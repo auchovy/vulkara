@@ -1205,8 +1205,6 @@ export const dict = {
   "titlebar.tabs": "标签页",
   "settings.tab.experimental": "实验",
   "settings.experimental.description": "尝试实验性功能",
-  "settings.experimental.row.newIcons.title": "新图标",
-  "settings.experimental.row.newIcons.description": "预览更新后的图标集",
   "settings.experimental.row.newQuestionUI.title": "新问题界面",
   "settings.experimental.row.newQuestionUI.description": "预览以键盘为优先的问题停靠栏",
   "settings.tab.memory": "记忆",

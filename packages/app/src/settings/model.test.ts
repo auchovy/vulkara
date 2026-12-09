@@ -62,7 +62,6 @@ describe("settings schema", () => {
       general: {
         showCustomAgents: false,
         timelineWidth: "comfortable",
-        newIcons: false,
         newQuestionUI: false,
         mobileTitlebarPosition: "top",
         followUpBehavior: "queue",

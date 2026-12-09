@@ -3,7 +3,6 @@ import { createEffect, createMemo } from "solid-js"
 import { createMediaQuery } from "@solid-primitives/media"
 import { Effect, Option, Predicate, Schema, SchemaGetter } from "effect"
 import { createSimpleContext } from "@vulkara/ui/context"
-import { setNewIcons } from "@vulkara/ui/icon"
 import { persisted } from "@/runtime/persistence/storage"
 import { Persistence } from "@/runtime/persistence/schema"
 import { ScopedKey, type ServerScope } from "@/runtime/server/scope"
@@ -39,8 +38,6 @@ const generalSchema = Persistence.struct({
   releaseNotes: Persistence.optional(Schema.Boolean),
   showCustomAgents: Schema.Boolean,
   timelineWidth: Schema.Literals(["focused", "comfortable", "wide"]),
-  // The "New icons" design experiment, off until it ships.
-  newIcons: Schema.Boolean,
   // The redesigned keyboard-first question dock, off until it ships.
   newQuestionUI: Schema.Boolean,
   mobileTitlebarPosition: Schema.Literals(["top", "bottom"]),
@@ -144,7 +141,6 @@ export const defaultSettings: Settings = {
   general: {
     showCustomAgents: false,
     timelineWidth: "comfortable",
-    newIcons: false,
     newQuestionUI: false,
     mobileTitlebarPosition: "top",
     followUpBehavior: "queue",
@@ -198,9 +194,6 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
       root.style.setProperty("--content-font-size", px(14))
     })
 
-    const newIcons = withFallback(() => store.general?.newIcons, defaultSettings.general.newIcons)
-    createEffect(() => setNewIcons(newIcons()))
-
     const reduceMotion = withFallback(() => store.appearance?.reduceMotion, defaultSettings.appearance.reduceMotion)
     const systemReducedMotion = createMediaQuery("(prefers-reduced-motion: reduce)")
 
@@ -241,10 +234,6 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
         timelineWidth,
         setTimelineWidth(value: TimelineWidth) {
           setStore("general", "timelineWidth", value)
-        },
-        newIcons,
-        setNewIcons(value: boolean) {
-          setStore("general", "newIcons", value)
         },
         newQuestionUI: withFallback(() => store.general?.newQuestionUI, defaultSettings.general.newQuestionUI),
         setNewQuestionUI(value: boolean) {

@@ -931,8 +931,6 @@ export const dict = {
   "settings.tab.extensions": "Extensions",
   "settings.tab.experimental": "Experimental",
   "settings.experimental.description": "Try experimental features",
-  "settings.experimental.row.newIcons.title": "New icons",
-  "settings.experimental.row.newIcons.description": "Preview the updated icon set",
   "settings.experimental.row.newQuestionUI.title": "New question UI",
   "settings.experimental.row.newQuestionUI.description": "Preview the keyboard-first question dock",
   "settings.tab.memory": "Memory",

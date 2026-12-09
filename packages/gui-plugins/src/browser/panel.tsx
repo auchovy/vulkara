@@ -1,6 +1,6 @@
 import { Popover } from "@kobalte/core/popover"
 import { Button } from "@vulkara/ui/button"
-import { Icon, newIcons } from "@vulkara/ui/icon"
+import { Icon } from "@vulkara/ui/icon"
 import type { IconName } from "@vulkara/ui/icons/catalog"
 import { IconButton } from "@vulkara/ui/icon-button"
 import { LineCommentEditor } from "@vulkara/ui/line-comment"
@@ -803,7 +803,7 @@ export default function SessionBrowserPane(props: {
                     disabled={!reachable()}
                     onPointerDown={(event) => event.preventDefault()}
                     onClick={() => system.openExternal(address())}
-                    icon={<Icon name={newIcons() ? "outline-square-arrow" : "outline-arrow-up-right"} />}
+                    icon={<Icon name="outline-square-arrow" />}
                   />
                 </Tooltip>
               </div>

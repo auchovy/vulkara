@@ -1,7 +1,7 @@
 import type { IconName } from "./catalog"
 
-// Artwork for the "New icons" experiment. Each body is the inner markup of a 16×16 SVG drawn with `currentColor`,
-// such as `<path d="…" stroke="currentColor"/>`. An empty body keeps today's artwork for every name it replaces.
+// The shipped icon artwork. Each body is the inner markup of a 16×16 SVG drawn with `currentColor`,
+// such as `<path d="…" stroke="currentColor"/>`. A missing body keeps the catalog's artwork for that name.
 // The project and message sets are drawn at catalog level already, so they carry no entry here.
 const newIcons = {
   checkmark: `<path d="M4.5 7.5L7 11.5L11.5 4.5" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor"/>`,
@@ -111,7 +111,7 @@ const replacements: Partial<Record<IconName, { name: NewIconName; rotate?: numbe
   "outline-globe-plus": { name: "globe-plus" },
 }
 
-// Still drawn with today's artwork under the experiment, awaiting a new design. Uses in the desktop app in brackets.
+// Still drawn with the catalog's artwork, awaiting a new design. Uses in the desktop app in brackets.
 // Pairs on one line likely share a design.
 //
 // Status:   circle-xmark (10) / circle-x (1), outline-hexagonal-warning (7) / warning (6), status / status-active (4),
@@ -128,7 +128,7 @@ const replacements: Partial<Record<IconName, { name: NewIconName; rotate?: numbe
 // Search:   magnifying-glass-menu (only passed to BasicTool, which draws no icon)
 
 /**
- * The new artwork a current name draws under the experiment, or undefined while it has none.
+ * The artwork a current name draws, or undefined while it has none and keeps the catalog's.
  * @param name - A current catalog name.
  */
 export function getNewIcon(name: IconName) {
