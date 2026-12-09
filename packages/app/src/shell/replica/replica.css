@@ -510,10 +510,15 @@ html[data-replica-window="translucent"] [data-slot="replica-titlebar"][data-empt
   line-height: var(--line-height-compact);
 }
 
+/* A workspace and a branch are written in lowercase, but `align-items: center` matches the mark to the label's line
+   box, which centres it on the cap height — about 1.5px above the lowercase body at 13px. The marks drop onto the
+   text's own centre so they read level with "vulkara" and "master" instead of floating above them. The label cannot
+   be trimmed instead: it truncates, and a trimmed box clips the ascenders and every CJK name. */
 .replica-workspace-badge-icon {
   flex: none;
   width: 12px;
   height: 12px;
+  translate: 0 1px;
 }
 
 .replica-workspace-badge-label {
