@@ -120,11 +120,38 @@ Object.assign(label.style, {
   whiteSpace: "nowrap",
 });
 
-host.append(outline, label);
+// The picker's own pointer, as the upstream picker drew it: a purple teardrop that follows the mouse,
+// with the system cursor hidden while picking.
+const pointer = document.createElement("div");
+Object.assign(pointer.style, {
+  position: "absolute",
+  display: "none",
+  zIndex: "2147483647",
+  width: "22px",
+  height: "22px",
+  pointerEvents: "none",
+  border: "2px solid #f1e8ff",
+  borderRadius: "2px 50% 50% 50%",
+  background: "#a968ffcc",
+  boxShadow: "0 2px 9px #0009, inset 0 0 0 3px #cda8ff55",
+  transform: "translate(3px, 3px) rotate(-8deg)",
+  transformOrigin: "top left",
+});
+
+const pointerDot = document.createElement("div");
+Object.assign(pointerDot.style, {
+  position: "absolute",
+  inset: "6px",
+  borderRadius: "50%",
+  background: "#fff",
+});
+
+pointer.append(pointerDot);
+host.append(outline, label, pointer);
 document.body.append(host);
 
 const cursor = document.createElement("style");
-cursor.textContent = "* { cursor: crosshair !important; }";
+cursor.textContent = "* { cursor: none !important; }";
 
 let active = false;
 
@@ -139,6 +166,7 @@ const hide = () => {
 const deactivate = () => {
   active = false;
   host.style.display = "none";
+  pointer.style.display = "none";
   cursor.remove();
   hide();
 };
@@ -146,6 +174,7 @@ const deactivate = () => {
 const activate = () => {
   active = true;
   host.style.display = "block";
+  pointer.style.display = "block";
   document.head.append(cursor);
 };
 
@@ -195,7 +224,11 @@ const track = (event) => {
 };
 
 window.addEventListener("pointermove", (event) => {
-  if (active) track(event);
+  if (!active) return;
+
+  pointer.style.left = event.clientX + "px";
+  pointer.style.top = event.clientY + "px";
+  track(event);
 }, true);
 
 window.addEventListener("click", async (event) => {
