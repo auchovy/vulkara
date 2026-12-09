@@ -1,0 +1,16 @@
+/*
+ * Stacking layers. Every cross-component z-index reads one of these; a local
+ * +1 inside a component's own stacking context stays a literal because it is
+ * relative to that context, not to the window.
+ */
+:root {
+  --layer-base: 0;
+  --layer-raised: 1;
+  --layer-sticky: 10;
+  --layer-dropdown: 20;
+  --layer-popover: 30;
+  --layer-overlay: 40;
+  --layer-dialog: 50;
+  --layer-toast: 60;
+  --layer-top: 1000;
+}

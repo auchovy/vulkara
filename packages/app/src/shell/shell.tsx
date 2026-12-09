@@ -1,0 +1,450 @@
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  lazy,
+  onCleanup,
+  onMount,
+  Show,
+  Suspense,
+  untrack,
+  type JSX,
+  type ParentProps,
+} from "solid-js"
+import { createMediaQuery } from "@solid-primitives/media"
+import { useDialog } from "@vulkara/ui/context/dialog"
+import { ToastRegion } from "@/shell/notifications/toast"
+import { UploadToastHost } from "@/composer/attachments/uploads"
+import { useSettings } from "@/settings/model"
+import { preloadSettings } from "@/settings/preload"
+import { PluginServerCover } from "@/runtime/plugin/server-shell"
+import { usePluginHost } from "@/runtime/plugin/host"
+import { findMainSurface } from "@/runtime/plugin/main-surface"
+import { MainSurface } from "@vulkara/vix/gui"
+import { PluginSlot } from "@/runtime/plugin/render"
+import { COMMAND_SEARCH_ID, useCommand } from "@/shell/commands/command"
+import { useLanguage } from "@/runtime/i18n/language"
+import { usePlatform } from "@/runtime/platform/platform"
+import { useGlobal } from "@/runtime/server/runtime"
+import { ServerConnection } from "@/runtime/server/registry"
+import { useTabs, type DraftTab } from "@/shell/tabs/tabs"
+import { useLayout } from "@/shell/state/layout"
+import { useLocation, useNavigate } from "@solidjs/router"
+import { ResizeHandle } from "@vulkara/ui/resize-handle"
+import { DestinationToggle } from "@/shell/titlebar/destination-toggle"
+import { createSessionInbox } from "@/shell/titlebar/inbox-model"
+import { ExploreInstalledProvider } from "@/explore/installed"
+import { InboxProvider } from "@/inbox/context"
+import { KnowledgeProvider } from "@/knowledge/context"
+import { ScheduledProvider } from "@/scheduled/context"
+import { ReplicaSidebar } from "./replica/sidebar"
+import { ReplicaTitleBar } from "./replica/titlebar"
+import "./replica/replica.css"
+
+const DraftPage = lazy(() => import("@/new-session/route").then((module) => ({ default: module.DraftPage })))
+
+export const sidebarToggleCommand = { id: "sidebar.toggle", keybind: "mod+shift+b" }
+
+/** The native View menu's FPS checkbox sends this to flip the same layout flag the titlebar meter reads. */
+export const perfMonitorToggleCommand = { id: "perfMonitor.toggle" }
+
+/**
+ * The replica frame is two full-height columns: the navigation sidebar on the left and the content on the right,
+ * separated by a hairline instead of a card edge. Pages keep their routes and data; the empty home route shows the
+ * new-conversation welcome.
+ */
+export default function Layout(props: ParentProps) {
+  return (
+    <InboxProvider>
+      <ScheduledProvider>
+        <KnowledgeProvider>
+          <ExploreInstalledProvider>
+            <ReplicaLayer {...props} />
+          </ExploreInstalledProvider>
+        </KnowledgeProvider>
+      </ScheduledProvider>
+    </InboxProvider>
+  )
+}
+
+/**
+ * Home is the new-chat page itself: the welcome header and the composer, rendered in place instead of a
+ * separate welcome screen. It opens the most recent draft, or starts one when none is open.
+ */
+function HomeNewChat() {
+  const tabs = useTabs()
+  const global = useGlobal()
+  const [draft, setDraft] = createSignal<DraftTab>()
+
+  createEffect(() => {
+    if (!tabs.ready()) return
+
+    const open = tabs.store.findLast((tab): tab is DraftTab => tab.type === "draft")
+
+    if (open) {
+      setDraft(open)
+
+      return
+    }
+
+    const conn = global.servers.list()[0]
+
+    if (!conn) return
+
+    const ctx = global.serverCtx(ServerConnection.key(conn))
+
+    if (!ctx) return
+
+    const directory = ctx.projects.last()?.worktree ?? ctx.projects.list()[0]?.worktree
+
+    if (!directory) return
+
+    void tabs
+      .newDraft({ server: ServerConnection.key(conn), directory }, undefined, undefined, { navigate: false })
+      .then((tab) => setDraft(tab))
+  })
+
+  return (
+    <Show when={draft()}>
+      {(value) => (
+        <Suspense>
+          <DraftPage draft={value()} />
+        </Suspense>
+      )}
+    </Show>
+  )
+}
+
+function ReplicaLayer(props: ParentProps) {
+  const preferences = useSettings()
+  const command = useCommand()
+  const language = useLanguage()
+  const platform = usePlatform()
+  const dialog = useDialog()
+  const layout = useLayout()
+  const host = usePluginHost()
+  const navigate = useNavigate()
+  const location = useLocation()
+  /**
+   * The routed page, resolved once per URL.
+   *
+   * `props.children` is a getter: every read re-runs the route's JSX and hands back new nodes. `Suspense`
+   * reads that getter inside its own effect, so any signal the route touches — including a plugin pushing
+   * its own state while opening another conversation — made the boundary drop the current page, wait, and
+   * mount the new one: a visible blank frame on every switch. Resolving the nodes once and handing `Suspense`
+   * a plain reference keeps the page it already has, and the URL key still rebuilds it on real navigation.
+   */
+  let pageCache: { key: string; node: JSX.Element } | undefined
+  const page = createMemo(() => {
+    const key = `${location.pathname}${location.search}${location.hash}`
+
+    if (pageCache?.key === key) return pageCache.node
+
+    const content = untrack(() => props.children)
+    const node = <Suspense>{content}</Suspense>
+    pageCache = { key, node }
+    return node
+  })
+  /**
+   * A plugin page keeps its own state in the plugin, so the router may unmount it like any other destination and
+   * rebuild it on the way back. Caching the routed node here instead kept the DOM but not its owner: after one
+   * navigation the visible page was inert, and its controls — the back button included — stopped responding.
+   */
+  const mobile = createMediaQuery("(max-width: 767px)")
+  const sessionInbox = createSessionInbox()
+
+  const pendingInbox = () =>
+    sessionInbox
+      .entries()
+      .filter((entry) => entry.status === "approval" || entry.status === "input" || entry.status === "failed").length
+
+  // The v6 column is 300px until dragging pins an explicit width, so the resize handle starts from the width
+  // the sidebar is really laid out at instead of snapping to another value on the first move.
+  // The window paints an opaque surface everywhere: a window-level system material made the compositor blur the
+  // whole frame on every frame, and the chrome reads the same without it. `translucent` stays in the stylesheet as
+  // the previous design, but no platform selects it.
+  createEffect(() => {
+    document.documentElement.dataset.replicaWindow = "opaque"
+
+    // The frame height differs per OS, so the stylesheet sizes the window bar from the platform, not the viewport.
+    if (platform.platform === "desktop" && platform.os) document.documentElement.dataset.os = platform.os
+  })
+
+  // The traffic lights sit in the window bar's left segment. That segment starts at the window's top edge and is a
+  // fixed 44px tall, so the buttons' centre is always 22px down and needs no DOM measurement.
+  const mac = () => platform.platform === "desktop" && platform.os === "macos"
+
+  createEffect(() => {
+    if (!mac()) return
+
+    const scale = platform.webviewZoom?.() ?? 1
+
+    void platform.setTrafficLightsPosition?.({ x: 14, y: Math.round(22 * scale - 7) })
+  })
+
+  // Hand the buttons back at the window's default position when the shell unmounts.
+  onCleanup(() => {
+    if (!mac()) return
+    void platform.setTrafficLightsPosition?.({ x: 14, y: 14 })
+  })
+
+  // Settings arrives as one lazy route chunk. Warm it once the shell has settled, so a menu or a keybind opens it
+  // without the chunk's first download, while startup keeps the network and the main thread to itself.
+  // The home welcome and `/new-session` share one more lazy chunk. Warm that one just after the first frame: the window
+  // bar paints before the route resolves, so without it the first new conversation shows the coloured bar and then
+  // waits for the download, while every later one opens immediately.
+  onMount(() => {
+    const draft = setTimeout(() => void import("@/new-session/route"), 200)
+    const settings = setTimeout(preloadSettings, 1500)
+    onCleanup(() => {
+      clearTimeout(draft)
+      clearTimeout(settings)
+    })
+  })
+
+  const sidebarWidth = () => preferences.appearance.sidebarWidth()
+  const [resizing, setResizing] = createSignal(false)
+  // The handle clamps while dragging; clamp again so an edited store cannot push the column out of range.
+  const sidebarSize = () => Math.min(Math.max(sidebarWidth(), 220), 480)
+
+  let root: HTMLDivElement | undefined
+  let draggingWidth: number | undefined
+  let frame = 0
+
+  // Dragging writes the slot's own flex-basis, coalesced to one write per frame. The root variable is left alone:
+  // changing an inherited custom property invalidates the whole tree's style, which is the cost this avoids.
+  const writeSidebarWidth = (width: number) => {
+    const next = Math.round(width / 2) * 2
+
+    if (next === draggingWidth) return
+    draggingWidth = next
+
+    if (frame) return
+
+    frame = requestAnimationFrame(() => {
+      frame = 0
+
+      if (draggingWidth === undefined) return
+
+      const slot = root?.querySelector<HTMLElement>('[data-slot="replica-sidebar-slot"]')
+
+      if (slot) slot.style.flexBasis = showSidebar() ? `${draggingWidth}px` : "0px"
+
+      // The window bar's left segment shares the column's width, so it follows the same frame write.
+      const bar = root?.querySelector<HTMLElement>('[data-slot="replica-titlebar-side"]')
+
+      if (bar) bar.style.flexBasis = draggingWidth ? `${draggingWidth}px` : "0px"
+    })
+  }
+
+  const commitSidebarWidth = () => {
+    if (frame) {
+      cancelAnimationFrame(frame)
+      frame = 0
+    }
+
+    const width = draggingWidth
+    draggingWidth = undefined
+
+    // Commit the width. The slot's own style now carries it, so the store write is the only hand-off needed: removing
+    // the inline value here would drop the column back to the stylesheet's default for a frame.
+    if (width !== undefined) preferences.appearance.setSidebarWidth(width)
+  }
+
+  // Every column follows the pointer live: the sidebar slot and the main column are flex items, so both reflow each
+  // frame of the drag and land where the pointer leaves them. No extra variable is written for the topbar, which now
+  // lives inside the content column and follows it for free.
+  const onDraggingChange = (value: boolean) => {
+    setResizing(value)
+
+    if (!value) commitSidebarWidth()
+  }
+
+  onCleanup(() => {
+    if (frame) cancelAnimationFrame(frame)
+  })
+
+  const sidebarOpen = () => preferences.appearance.sidebarOpen()
+  const toggleSidebar = () => preferences.appearance.setSidebarOpen(!sidebarOpen())
+  // Settings ships its own category column and search, so the navigation sidebar would duplicate it.
+  const showSidebar = () => !mobile() && sidebarOpen() && layout.route().type !== "settings"
+  const welcome = () => layout.route().type === "home"
+  // A new chat keeps the window bar as a draggable strip only: no history controls, title or usage readout above the
+  // welcome, so the empty state starts at the brand mark instead of under a toolbar.
+  const empty = () => welcome() || layout.route().type === "draft"
+  const settingsOpen = () => layout.route().type === "settings"
+  // A plugin page can take the window's top edge on the workspace side. The navigation column's head stays, so the
+  // window is still draggable from it and the traffic lights keep their room.
+  const workspaceFullBleed = () => {
+    const route = layout.route()
+    if (route.type !== "plugin") return false
+    return findMainSurface(host.items(MainSurface), route.plugin, route.surface)?.value.fullBleed === true
+  }
+
+  command.register("sidebar", () => [
+    {
+      ...sidebarToggleCommand,
+      title: language.t("command.sidebar.toggle"),
+      category: language.t("command.category.view"),
+      onSelect: toggleSidebar,
+    },
+  ])
+
+  // A native menu cannot read the store, so a checked View row only happens by sending every change back.
+  createEffect(() => void platform.setDesktopMenuToggle?.("perfMonitor", layout.perfMonitor.enabled()))
+
+  command.register("perf-monitor", () => [
+    {
+      ...perfMonitorToggleCommand,
+      title: language.t("desktop.menu.perfMonitor"),
+      hidden: true,
+      onSelect: () => layout.perfMonitor.setEnabled(!layout.perfMonitor.enabled()),
+    },
+  ])
+
+  const destinations = [
+    { id: "destination.home", path: "/", titleKey: "home.title", keybind: "mod+1" },
+    { id: "destination.inbox", path: "/inbox", titleKey: "inbox.title", keybind: "mod+2" },
+    { id: "destination.knowledge", path: "/knowledge", titleKey: "knowledge.title", keybind: "mod+3" },
+    { id: "destination.scheduled", path: "/scheduled", titleKey: "scheduled.title", keybind: "mod+4" },
+  ] as const
+
+  command.register("destinations", () =>
+    destinations.map((item) => ({
+      id: item.id,
+      title: language.t(item.titleKey),
+      category: language.t("command.category.view"),
+      keybind: item.keybind,
+      onSelect: () => navigate(item.path),
+    })),
+  )
+
+  command.register("palette", () => [
+    {
+      id: "command.palette",
+      title: language.t("command.palette"),
+      hidden: true,
+      onSelect: async () => {
+        const { Spotlight } = await import("@/shell/commands/spotlight")
+        void dialog.show(() => <Spotlight />)
+      },
+    },
+  ])
+  command.register("commands", () => [
+    {
+      id: COMMAND_SEARCH_ID,
+      title: language.t("command.commands.search"),
+      category: language.t("command.category.view"),
+      onSelect: async () => {
+        const { DialogCommandSearch } = await import("@/shell/commands/command-search")
+        void dialog.show(() => <DialogCommandSearch />)
+      },
+    },
+  ])
+
+  return (
+    <div
+      ref={root}
+      data-replica
+      class="relative flex min-h-0 min-w-0 flex-1 select-none flex-col [&_input]:select-text [&_textarea]:select-text [&_[contenteditable]]:select-text"
+      data-resizing={resizing() ? "" : undefined}
+      data-fullbleed={workspaceFullBleed() ? "" : undefined}
+      style={{
+        /* Every desktop window fills the workspace to the window edges and keeps only a rounded top-left corner, the
+           way the reference apps do. The values live on the shell root so the sidebar hairline and the workspace share
+           one origin. Web squares off instead: it has no window frame to align against. */
+        "--shell-inline-inset": "0px",
+        "--shell-top-inset": "0px",
+        "--shell-bottom-inset": "0px",
+        "--shell-panel-radius": "0px",
+      }}
+    >
+      {/* DEBUG guide (kept for future alignment checks): a line through the traffic lights' centre. The lights are
+          native and sit at y = 16 * zoom - 7 (14pt tall), which puts their centre at CSS 16px. Uncomment to show it.
+      <Show when={mac()}>
+        <div
+          data-slot="traffic-light-guide"
+          aria-hidden="true"
+          class="pointer-events-none absolute inset-x-0 z-[999] h-px bg-[#ff2d92]"
+          style={{ top: "16px" }}
+        />
+      </Show>
+      */}
+
+      {/* Settings is a full-workspace surface: it draws its own page heading, so the window bar would only push
+          it down and repeat the title one row above it. */}
+      <Show when={!settingsOpen()}>
+        <ReplicaTitleBar
+          sidebarOpen={showSidebar()}
+          width={showSidebar() ? sidebarSize() : 0}
+          empty={empty()}
+          workspace={!workspaceFullBleed()}
+        />
+      </Show>
+
+      <div data-slot="replica-shell">
+        <div
+          data-slot="replica-sidebar-slot"
+          data-collapsed={showSidebar() ? undefined : ""}
+          class="relative flex min-h-0 min-w-0"
+          /* The width stays on the slot itself. An inherited custom property on the shell root invalidated the style of
+             every element in the window on each toggle, so a collapse or expand restyled the whole transcript. */
+          style={{ "flex-basis": showSidebar() ? `${sidebarSize()}px` : "0px" }}
+        >
+          <ReplicaSidebar />
+          <Show when={showSidebar()}>
+            <ResizeHandle
+              direction="horizontal"
+              edge="end"
+              size={sidebarSize()}
+              min={220}
+              max={480}
+              onResize={writeSidebarWidth}
+              onDraggingChange={onDraggingChange}
+            />
+          </Show>
+        </div>
+
+        <main
+          data-slot="replica-main"
+          data-ui="main-workspace"
+          data-empty={empty() ? "" : undefined}
+          class="relative flex min-h-0 min-w-0 flex-col"
+        >
+          {/* The one workspace surface: every route mounts inside this container instead of each screen painting its
+              own sheet, so the fill and the corner belong to the workspace rather than to a session, a module or a
+              plugin. It clips, so nothing inside reaches the caption strip above it. */}
+          <div data-slot="workspace-sheet" class="relative flex min-h-0 min-w-0 flex-1 flex-col">
+            <Show when={welcome()}>
+              <div class="flex min-h-0 min-w-0 flex-1 flex-col">
+                <HomeNewChat />
+              </div>
+            </Show>
+
+            <Show when={!welcome()}>
+              <PluginServerCover>{page()}</PluginServerCover>
+            </Show>
+          </div>
+        </main>
+      </div>
+
+      <Show when={mobile()}>
+        <nav
+          data-slot="destination-bar"
+          class="relative z-10 flex shrink-0 items-stretch border-t border-[var(--color-divider)] bg-[var(--color-titlebar)] px-2 pt-1 pb-[env(safe-area-inset-bottom,0px)] [height:calc(52px+env(safe-area-inset-bottom,0px))] [&_[data-slot=destination-toggle]]:h-full [&_button]:h-full"
+        >
+          <DestinationToggle
+            pressed={(id) => layout.route().type === id}
+            pending={pendingInbox()}
+            onSelect={(id) => navigate(id === "home" ? "/" : `/${id}`)}
+          />
+        </nav>
+      </Show>
+
+      <div data-slot="composer-touch-bar-mount" class="order-last shrink-0" />
+      <PluginSlot at="window.bottom" input={{}} />
+      <ToastRegion />
+      <UploadToastHost />
+    </div>
+  )
+}

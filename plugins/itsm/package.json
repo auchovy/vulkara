@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json.schemastore.org/package.json",
+  "name": "@vulkara/plugin-itsm",
+  "version": "0.1.0",
+  "description": "长虹 ITSM 工单自动填报：模板 + 个人档案驱动确定性重放",
+  "type": "module",
+  "license": "MIT",
+  "private": true,
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": "./server/main.ts"
+  },
+  "scripts": {
+    "run": "bun src/cli.ts",
+    "build": "bun run script/build.ts",
+    "pack": "bun run script/pack.ts",
+    "typecheck": "bun check --no-script -p tsconfig.test.json",
+    "typecheck:gui": "bun check --no-script -p tsconfig.gui.json",
+    "typecheck:tsc": "tsc --noEmit -p tsconfig.test.json"
+  },
+  "dependencies": {
+    "@vulkara/vix": "workspace:*",
+    "@vulkara/client": "workspace:*",
+    "@vulkara/core": "workspace:*",
+    "@vulkara/schema": "workspace:*",
+    "effect": "catalog:",
+    "playwright-core": "1.60.0"
+  },
+  "devDependencies": {
+    "@tsconfig/bun": "catalog:",
+    "@types/bun": "catalog:",
+    "@typescript/native": "catalog:",
+    "solid-js": "catalog:",
+    "typescript": "catalog:",
+    "@babel/core": "7.29.7",
+    "@babel/preset-typescript": "7.27.1",
+    "babel-preset-solid": "1.9.16"
+  }
+}

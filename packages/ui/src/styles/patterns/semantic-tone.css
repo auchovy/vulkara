@@ -1,0 +1,59 @@
+/*
+ * Semantic tones. A container picks one tone; text, icon, surface and border
+ * then follow from it. Components never re-encode which red means "error".
+ *
+ * `--v2-state-*` is the one place a tone is defined for light and dark; the
+ * `--tone-*` roles below are what a component reads, so a rule can stay
+ * value-agnostic (`[data-tone]`, never `[data-tone="warning"]`) and the tone
+ * set stays defined once. Components that need one tone with no container
+ * around it read `--v2-state-*` directly.
+ */
+
+[data-tone="critical"],
+[data-tone="danger"] {
+  --tone-surface: var(--v2-state-bg-danger);
+  --tone-text: var(--v2-state-fg-danger);
+  --tone-border: var(--v2-state-border-danger);
+  --tone-icon: var(--v2-state-fg-danger);
+}
+
+[data-tone="warning"] {
+  --tone-surface: var(--v2-state-bg-warning);
+  --tone-text: var(--v2-state-fg-warning);
+  --tone-border: var(--v2-state-border-warning);
+  --tone-icon: var(--v2-state-fg-warning);
+}
+
+[data-tone="success"] {
+  --tone-surface: var(--v2-state-bg-success);
+  --tone-text: var(--v2-state-fg-success);
+  --tone-border: var(--v2-state-border-success);
+  --tone-icon: var(--v2-state-fg-success);
+}
+
+[data-tone="info"] {
+  --tone-surface: var(--v2-state-bg-info);
+  --tone-text: var(--v2-state-fg-info);
+  --tone-border: var(--v2-state-border-info);
+  --tone-icon: var(--v2-state-fg-info);
+}
+
+/* Named tones only. Value-less or numeric `data-tone` (category colours, status
+   dots) must not inherit a semantic role, and neither may an unknown name such
+   as `neutral`: the roles are simply undefined there. */
+:is([data-tone="critical"], [data-tone="danger"], [data-tone="warning"], [data-tone="success"], [data-tone="info"]) {
+  color: var(--tone-text);
+}
+
+:is([data-tone="critical"], [data-tone="danger"], [data-tone="warning"], [data-tone="success"], [data-tone="info"])
+  > [data-slot="icon-svg"],
+:is([data-tone="critical"], [data-tone="danger"], [data-tone="warning"], [data-tone="success"], [data-tone="info"])
+  > [data-slot="icon"] {
+  color: var(--tone-icon);
+}
+
+/* Opt in to a filled surface instead of plain text. */
+:is([data-tone="critical"], [data-tone="danger"], [data-tone="warning"], [data-tone="success"], [data-tone="info"])[data-tone-surface] {
+  background: var(--tone-surface);
+  box-shadow: inset 0 0 0 var(--hairline) var(--tone-border);
+}

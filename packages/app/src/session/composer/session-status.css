@@ -1,0 +1,151 @@
+/*
+ * The token usage card: one headed total over the cache split, on the same quiet type scale as the status line that
+ * opens it. The popover's own padding is dropped so rows reach the card's inset like the timeline's menus do.
+ */
+[data-component="popover-content"].session-status-card {
+  width: 248px;
+  max-width: calc(100vw - 16px);
+
+  [data-slot="popover-body"] {
+    padding: 4px;
+  }
+}
+
+[data-slot="session-status-card-body"] {
+  display: flex;
+  flex-direction: column;
+}
+
+[data-slot="session-status-head"] {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 26px;
+  padding-inline: 8px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--v2-text-text-base);
+  font-variant-numeric: tabular-nums;
+
+  > :first-child {
+    flex: 1;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: var(--font-weight-medium);
+  }
+}
+
+[data-slot="session-status-separator"] {
+  block-size: 1px;
+  margin: 2px 4px;
+  background: var(--v2-border-border-muted);
+  transform: scaleY(0.5);
+}
+
+[data-slot="session-status-row"] {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 24px;
+  padding-inline: 8px;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+[data-slot="session-status-value"] {
+  margin-inline-start: auto;
+  flex-shrink: 0;
+  color: var(--v2-text-text-base);
+  font-variant-numeric: tabular-nums;
+}
+
+[data-slot="session-status-budget"] {
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+}
+
+[data-slot="session-status-budget-head"] {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--v2-text-text-muted);
+}
+
+[data-slot="session-status-budget-total"] {
+  margin-inline-start: auto;
+  color: var(--v2-text-text-base);
+  font-weight: var(--font-weight-medium);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The track is the whole window and every part a share of it, so the widths add up to 100%. */
+[data-slot="session-status-budget-track"] {
+  display: flex;
+  gap: 2px;
+  block-size: 8px;
+  margin-block: 8px 4px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+}
+
+[data-slot="session-status-budget-track"] [data-part] {
+  display: block;
+  block-size: 100%;
+}
+
+[data-slot="session-status-budget-row"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 24px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--v2-text-text-muted);
+}
+
+[data-slot="session-status-budget-label"] {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+[data-slot="session-status-budget-label"] i[data-part] {
+  display: block;
+  inline-size: 7px;
+  block-size: 7px;
+  flex-shrink: 0;
+  border-radius: var(--radius-pill);
+}
+
+[data-slot="session-status-budget-percent"] {
+  margin-inline-start: auto;
+  color: var(--v2-text-text-base);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-medium);
+}
+
+/* The five parts are categories, so their hues stay theme-stable like a chart palette (design spec §18). */
+[data-slot="session-status-budget"] [data-part="system"] {
+  background: var(--v2-blue-600);
+}
+
+[data-slot="session-status-budget"] [data-part="history"] {
+  background: color-mix(in oklab, var(--v2-green-600) 55%, var(--v2-cyan-700));
+}
+
+[data-slot="session-status-budget"] [data-part="toolResults"] {
+  background: var(--v2-orange-500);
+}
+
+[data-slot="session-status-budget"] [data-part="output"] {
+  background: var(--v2-purple-500);
+}
+
+[data-slot="session-status-budget"] [data-part="safety"] {
+  background: var(--v2-grey-700);
+}

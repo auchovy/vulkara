@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none" aria-hidden="true">
+  <g transform="scale(21.333333)">
+    <defs>
+      <linearGradient id="hytim-cartoon-app" x1="0" y1="0" x2="24" y2="24" gradientUnits="userSpaceOnUse">
+        <stop stop-color="#FF6159"/>
+        <stop offset="1" stop-color="#CE2230"/>
+      </linearGradient>
+    </defs>
+    <rect width="24" height="24" rx="6" fill="url(#hytim-cartoon-app)"/>
+    <path d="M10.1 18.7c-.93 1.6-2.4 2.93-4 3.47.8-1.6 1.33-2.67 1.47-3.47Z" fill="#fff"/>
+    <rect x="3.8" y="4.4" width="16.4" height="14.4" rx="4.6" fill="#fff"/>
+    <circle cx="6.8" cy="13.2" r=".85" fill="#FFB0AB"/>
+    <circle cx="17.2" cy="13.2" r=".85" fill="#FFB0AB"/>
+    <circle cx="9" cy="10.7" r="1.25" fill="#CE2230"/>
+    <circle cx="15" cy="10.7" r="1.25" fill="#CE2230"/>
+    <circle cx="8.55" cy="10.3" r=".36" fill="#fff"/>
+    <circle cx="14.55" cy="10.3" r=".36" fill="#fff"/>
+    <path d="M9.6 13.5c.83 1.47 3.97 1.47 4.8 0" stroke="#CE2230" stroke-width="1.2" stroke-linecap="round"/>
+  </g>
+</svg>

@@ -1,0 +1,47 @@
+@layer theme, base, components, utilities;
+
+@import "./colors.css" layer(theme);
+@import "./theme.css" layer(theme);
+
+@import "./base.css" layer(base);
+@import "./scrollbar.css" layer(base);
+@import "katex/dist/katex.min.css" layer(base);
+
+@import "../data-display/accordion/accordion.css" layer(components);
+@import "../components/animated-number/animated-number.css" layer(components);
+@import "../components/rolling-number/rolling-number.css" layer(components);
+@import "../components/app-icon/app-icon.css" layer(components);
+@import "../components/card/card.css" layer(components);
+@import "../forms/checkbox/checkbox.css" layer(components);
+@import "../components/collapsible/collapsible.css" layer(components);
+@import "../components/context-menu/context-menu.css" layer(components);
+@import "../components/file-icon/file-icon.css" layer(components);
+@import "../components/hover-card/hover-card.css" layer(components);
+@import "../components/provider-icon/provider-icon.css" layer(components);
+@import "../components/dock-surface/dock-surface.css" layer(components);
+@import "../components/image-preview/image-preview.css" layer(components);
+@import "../forms/inline-input/inline-input.css" layer(components);
+@import "../components/text-field/text-field.css" layer(components);
+@import "../components/list/list.css" layer(components);
+@import "../components/logo/logo.css" layer(components);
+@import "../components/popover/popover.css" layer(components);
+@import "../components/progress/progress.css" layer(components);
+@import "../components/resize-handle/resize-handle.css" layer(components);
+@import "../components/spinner/spinner.css" layer(components);
+@import "../components/error-details/error-details.css" layer(components);
+@import "../components/scroll-view/scroll-view.css" layer(components);
+@import "../components/sticky-accordion-header/sticky-accordion-header.css" layer(components);
+@import "../navigation/tabs/tabs.css" layer(components);
+@import "../components/text-reveal/text-reveal.css" layer(components);
+@import "../components/text-strikethrough/text-strikethrough.css" layer(components);
+@import "../components/typewriter/typewriter.css" layer(components);
+
+/* Cross-component rules: semantic tones, error feedback, confirmation dialogs.
+   These live in one folder so a component never restyles them locally. */
+@import "./patterns/semantic-tone.css" layer(components);
+@import "./patterns/feedback.css" layer(components);
+@import "./patterns/confirm-dialog.css" layer(components);
+@import "./patterns/layers.css" layer(components);
+
+@import "./utilities.css" layer(utilities);
+@import "./animations.css" layer(utilities);

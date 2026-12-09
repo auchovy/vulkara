@@ -1,0 +1,167 @@
+/* The location card is a menu over the shared translucent surface, not a settings page. A provider row puts its name
+   on the first line and its path on the second, so a long directory truncates instead of squeezing the name into a
+   sliver. The search row is a line of text on the material; nothing is drawn as a second toolbar. */
+
+.new-session-location {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.new-session-location .palette-menu-search {
+  padding: 6px 8px 4px;
+}
+
+.new-session-location .palette-menu-search [data-component="text-input-v2"],
+.new-session-location .palette-menu-search [data-component="text-input-v2"]:where(:hover, :focus-within) {
+  height: 30px;
+  padding-inline: 6px;
+  border-radius: var(--radius-lg);
+  background: transparent;
+  box-shadow: none;
+  outline: 0;
+}
+
+.new-session-location .palette-menu-search [data-slot="text-input-v2-value"] {
+  gap: 6px;
+}
+
+.new-session-location .palette-menu-search [data-slot="text-input-v2-leading-icon"] {
+  padding-inline-start: 0;
+  color: var(--v2-icon-icon-muted);
+}
+
+.new-session-location .palette-menu-search [data-slot="text-input-v2-input"] {
+  font-size: 13px;
+  line-height: var(--line-height-compact);
+}
+
+.new-session-location .palette-menu-search [data-slot="text-input-v2-input"]::placeholder {
+  color: var(--v2-text-text-faint);
+  opacity: 1;
+}
+
+/* Nothing separates the field from the list but air; a rule here reads as a second toolbar. */
+.new-session-location-divider {
+  height: 2px;
+}
+
+.new-session-location-divider::after {
+  display: none;
+}
+
+.new-session-location-scroll {
+  max-height: min(420px, calc(100dvh - 220px));
+}
+
+.new-session-location .command-palette-results {
+  gap: 2px;
+  padding: 0 6px 6px;
+}
+
+.new-session-location .command-palette-group {
+  gap: 2px;
+}
+
+.new-session-location .command-palette-row-main {
+  gap: 8px;
+}
+
+.new-session-location .command-palette-row-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.new-session-location .command-palette-row-text {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+}
+
+.new-session-location .new-session-location-name {
+  max-width: 100%;
+  min-width: 0;
+  gap: 6px;
+}
+
+.new-session-location .palette-menu-title {
+  font-size: 13px;
+  font-weight: 400;
+  line-height: var(--line-height-compact);
+}
+
+.new-session-location .command-palette-description {
+  width: 100%;
+  color: var(--v2-text-text-muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* A path is data: it takes the code font so directory names stay legible, and a step down from the row's name. */
+.new-session-location .command-palette-description[dir="ltr"] {
+  font-family: var(--font-family-mono);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+
+/* The add action closes the list instead of being one more project next to the real ones. */
+.new-session-location .new-session-location-option .palette-menu-title {
+  color: var(--v2-text-text-muted);
+}
+
+/* A row is one quiet block, 42px tall because it carries two lines. */
+.new-session-location .palette-menu-row[data-size="compact"] {
+  height: auto;
+  min-height: 42px;
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: var(--radius-md);
+}
+
+.new-session-location .command-palette-results [data-slot="selection-indicator"] {
+  border-radius: var(--radius-md);
+  background: var(--v2-overlay-simple-overlay-pressed);
+  box-shadow: inset 0 0 0 var(--hairline) var(--v2-border-border-strong);
+}
+
+@media (hover: hover) {
+  .new-session-location .palette-menu-row:hover:not([data-active]) {
+    background: var(--v2-overlay-simple-overlay-hover);
+  }
+}
+
+.new-session-location .command-palette-group-title {
+  height: 24px;
+  padding: 0 8px;
+  color: var(--v2-text-text-faint);
+  font-size: 11px;
+  line-height: 16px;
+  letter-spacing: 0.04em;
+}
+
+.new-session-location-action-divider {
+  height: 1px;
+  margin: 4px 8px;
+  background: var(--v2-border-border-muted);
+  transform: none;
+}
+
+.new-session-location-tag {
+  max-width: 160px;
+  flex-shrink: 0;
+  gap: 2px;
+}
+
+.new-session-location-tag [data-slot="icon-svg"] {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+}
+
+.new-session-location-tag > span {
+  min-width: 0;
+  overflow: hidden;
+  line-height: var(--line-height-compact);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

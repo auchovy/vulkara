@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+
+PIDS=$(ps -ef | grep vulkara | grep -v grep | awk '{print $2}')
+kill -9 $PIDS
+echo "==> 已终止: $PIDS"
+LOG="${TMPDIR:-/tmp}/vulkara-dev-desktop.log"
+nohup bun run dev:desktop >"$LOG" 2>&1 &
+echo "==> 已后台启动，日志: $LOG"

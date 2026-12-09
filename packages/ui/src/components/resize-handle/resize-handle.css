@@ -1,0 +1,79 @@
+/* The handle is primarily a hit strip: the seam stays a hairline, and the pill only appears while the pointer is on
+   it or the drag is live, so neither column edge turns into a permanent mark. The pill sits centred on the seam the
+   handle overlaps, matching the scrollbar's 4px capsule. Handles that live in the panel they resize carry the whole
+   pill; a handle in a column that the neighbouring panel paints over would only show its own half, which is why the
+   side panel renders its own handle rather than sharing the chat column's. */
+[data-component="resize-handle"] {
+  position: absolute;
+  z-index: var(--layer-sticky);
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    border-radius: var(--radius-pill);
+    background-color: var(--v2-border-border-strong);
+    opacity: 0;
+    transition:
+      opacity 120ms ease,
+      background-color 120ms ease;
+    pointer-events: none;
+  }
+
+  &:where([data-direction="horizontal"])::after {
+    width: 4px;
+    height: 40px;
+  }
+
+  &:where([data-direction="vertical"])::after {
+    width: 40px;
+    height: 4px;
+  }
+
+  &:hover::after,
+  &[data-dragging]::after {
+    opacity: 1;
+  }
+
+  /* Pressed, the pill commits to the foreground colour: white on the dark canvas, ink on the light one. */
+  &[data-dragging]::after {
+    background-color: var(--v2-text-text-base);
+  }
+
+  &:where([data-direction="horizontal"]) {
+    inset-block: 0;
+    inset-inline-end: 0;
+    width: 8px;
+    transform: translateX(50%);
+    cursor: col-resize;
+
+    &[data-edge="start"] {
+      inset-inline-start: 0;
+      inset-inline-end: auto;
+      transform: translateX(-50%);
+    }
+
+    &:dir(rtl) {
+      transform: translateX(-50%);
+
+      &[data-edge="start"] {
+        transform: translateX(50%);
+      }
+    }
+  }
+
+  &:where([data-direction="vertical"]) {
+    inset-inline: 0;
+    inset-block-start: 0;
+    height: 8px;
+    transform: translateY(-50%);
+    cursor: row-resize;
+
+    &[data-edge="end"] {
+      inset-block-start: auto;
+      inset-block-end: 0;
+      transform: translateY(50%);
+    }
+  }
+}

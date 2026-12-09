@@ -1,0 +1,667 @@
+/* The split follows the page's own width, not the viewport, so a narrow shell narrows the page. */
+.scheduled-page {
+  container: scheduled / inline-size;
+}
+
+.scheduled-error {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 8px 12px;
+  border: var(--hairline) solid var(--v2-state-border-danger);
+  border-radius: var(--radius-md);
+  background: var(--v2-state-bg-danger);
+  color: var(--v2-state-fg-danger);
+  font-size: 12px;
+  line-height: var(--line-height-compact);
+}
+
+.scheduled-error-message {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.scheduled-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--v2-icon-icon-muted);
+}
+
+.scheduled-dot[data-status="active"] {
+  background: var(--v2-state-fg-success);
+}
+
+.scheduled-dot[data-status="paused"],
+.scheduled-dot[data-status="done"] {
+  background: var(--v2-text-text-faint);
+}
+
+.scheduled-dot[data-outcome="failed"] {
+  background: var(--v2-state-fg-danger);
+}
+
+.scheduled-sep {
+  flex: none;
+  width: 3px;
+  height: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--v2-text-text-faint);
+  opacity: 0.5;
+}
+
+/* Detail --------------------------------------------------------------- */
+
+.scheduled-detail {
+  flex: 1;
+  min-width: 420px;
+  min-height: 0;
+  padding: 20px 24px;
+  overflow-y: auto;
+}
+
+.scheduled-placeholder-description {
+  margin: 0;
+  font-size: 13px;
+  line-height: var(--line-height-base);
+  color: var(--v2-text-text-muted);
+}
+
+.scheduled-placeholder {
+  display: flex;
+  min-height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.scheduled-placeholder-title {
+  margin: 0;
+  font-size: 16px;
+  line-height: var(--line-height-base);
+}
+
+.scheduled-detail-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.scheduled-detail-heading {
+  flex: 1;
+  min-width: 0;
+}
+
+.scheduled-detail-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.scheduled-detail-title-row h2 {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.scheduled-detail-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: var(--line-height-compact);
+  color: var(--v2-text-text-muted);
+}
+
+.scheduled-detail-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Badges --------------------------------------------------------------- */
+
+.scheduled-badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 18px;
+  padding: 0 6px;
+  border: var(--hairline) solid var(--v2-border-border-base);
+  border-radius: var(--radius-pill);
+  background: var(--v2-background-bg-layer-02);
+  color: var(--v2-text-text-muted);
+  font-size: 11px;
+  line-height: var(--line-height-compact);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.scheduled-badge[data-tone] {
+  border-color: var(--tone-border);
+  background: var(--tone-surface);
+  color: var(--tone-text);
+}
+
+.scheduled-detail-title-row .scheduled-badge {
+  height: 21px;
+  padding: 0 8px;
+  font-size: 11px;
+}
+
+/* Facts ---------------------------------------------------------------- */
+
+.scheduled-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.scheduled-stat {
+  min-width: 0;
+  padding: 10px 12px;
+  border: var(--hairline) solid var(--v2-border-border-muted);
+  border-radius: var(--radius-md);
+  background: var(--v2-background-bg-deep);
+}
+
+.scheduled-stat-key {
+  font-size: 11px;
+  line-height: var(--line-height-compact);
+  letter-spacing: 0.02em;
+  color: var(--v2-text-text-faint);
+}
+
+.scheduled-stat-value {
+  margin-top: 4px;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scheduled-stat-path {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* Blocks --------------------------------------------------------------- */
+
+.scheduled-section {
+  margin-top: 24px;
+}
+
+.scheduled-section-label {
+  display: block;
+  margin-bottom: 10px;
+  font-size: 11px;
+  line-height: var(--line-height-compact);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--v2-text-text-faint);
+}
+
+.scheduled-run {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: var(--hairline) solid var(--v2-border-border-muted);
+  border-radius: var(--radius-md);
+  background: var(--v2-background-bg-base);
+  font-size: 12px;
+  line-height: var(--line-height-compact);
+  color: var(--v2-text-text-muted);
+}
+
+.scheduled-run-when {
+  flex: none;
+  min-width: 72px;
+  font-variant-numeric: tabular-nums;
+}
+
+.scheduled-run-out {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scheduled-run-right {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+.scheduled-prompt,
+.scheduled-output {
+  max-width: 720px;
+  margin: 0;
+  padding: 12px;
+  overflow-x: auto;
+  border: var(--hairline) solid var(--v2-border-border-muted);
+  border-radius: var(--radius-md);
+  background: var(--v2-background-bg-deep);
+  font-family: var(--v2-font-family-code);
+  font-size: 12px;
+  line-height: var(--line-height-base);
+  color: var(--v2-text-text-base);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Execution log -------------------------------------------------------- */
+
+.scheduled-log-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 12px;
+  border: var(--hairline) solid var(--v2-border-border-muted);
+  border-radius: var(--radius-md);
+  background: var(--v2-background-bg-deep);
+  font-size: 12px;
+  line-height: var(--line-height-compact);
+  color: var(--v2-text-text-muted);
+}
+
+.scheduled-logs {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 720px;
+}
+
+.scheduled-log {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: var(--hairline) solid var(--v2-border-border-muted);
+  border-radius: var(--radius-md);
+  background: var(--v2-background-bg-deep);
+}
+
+.scheduled-log-time {
+  font-size: 11px;
+  line-height: var(--line-height-compact);
+  font-variant-numeric: tabular-nums;
+  color: var(--v2-text-text-faint);
+}
+
+.scheduled-log-text {
+  margin: 0;
+  font-family: var(--v2-font-family-sans);
+  font-size: 12px;
+  line-height: var(--line-height-base);
+  color: var(--v2-text-text-base);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Create dialog -------------------------------------------------------- */
+
+/* The dialog body only lays out the form; the form owns the scroll, so the header and footer stay put. */
+.scheduled-create-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.scheduled-create-layout {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+}
+
+.scheduled-create-form {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  overflow-y: auto;
+}
+
+/* Both fields ship with a fixed 280px width, which reads as a broken column inside the dialog. */
+.scheduled-create-form [data-component="text-input-v2"],
+.scheduled-create-form [data-component="textarea-v2"] {
+  width: 100%;
+  background: var(--v2-background-bg-layer-02);
+}
+
+.scheduled-create [data-component="textarea-v2"] {
+  border-radius: var(--radius-lg);
+}
+
+.scheduled-create [data-component="textarea-v2"] [data-slot="textarea-v2-textarea"] {
+  padding: 8px 12px;
+  font-size: 13px;
+  line-height: var(--line-height-base);
+}
+
+.scheduled-create .scheduled-mono {
+  font-family: var(--v2-font-family-code);
+}
+
+/* Steps ---------------------------------------------------------------- */
+
+.scheduled-steps {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.scheduled-step {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  line-height: var(--line-height-compact);
+  color: var(--v2-text-text-faint);
+}
+
+/* A short rule between the two steps reads as a path without adding another row. */
+.scheduled-step:not(:last-child)::after {
+  content: "";
+  width: 10px;
+  height: var(--hairline);
+  background: var(--v2-border-border-muted);
+}
+
+.scheduled-step-index {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: var(--hairline) solid var(--v2-border-border-muted);
+  border-radius: var(--radius-pill);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.scheduled-step[data-state="current"] {
+  color: var(--v2-text-text-base);
+  font-weight: 600;
+}
+
+.scheduled-step[data-state="current"] .scheduled-step-index {
+  border-color: var(--v2-border-border-strong);
+  background: var(--v2-background-bg-layer-02);
+  color: var(--v2-text-text-base);
+}
+
+.scheduled-step[data-state="done"] .scheduled-step-index {
+  border-color: var(--v2-border-border-strong);
+  color: var(--v2-text-text-muted);
+}
+
+/* Fields --------------------------------------------------------------- */
+
+.scheduled-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.scheduled-field-label {
+  font-size: 13px;
+  line-height: var(--line-height-compact);
+  font-weight: 500;
+  color: var(--v2-text-text-base);
+}
+
+.scheduled-field-hint {
+  font-size: 12px;
+  line-height: var(--line-height-compact);
+  color: var(--v2-text-text-faint);
+}
+
+.scheduled-field-hint[data-tone] {
+  color: var(--tone-text);
+}
+
+.scheduled-create-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  margin-inline-end: auto;
+  font-size: 12px;
+  line-height: var(--line-height-compact);
+  color: var(--v2-text-text-muted);
+}
+
+.scheduled-create-status[data-tone] {
+  color: var(--tone-text);
+}
+
+/* Frequency ------------------------------------------------------------ */
+
+.scheduled-schedule-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  border: var(--hairline) solid var(--v2-border-border-muted);
+  border-radius: var(--radius-lg);
+  background: var(--v2-background-bg-layer-02);
+}
+
+/* Project and permission cards ---------------------------------------- */
+
+/* One bordered surface with hairline rows reads as a picker, not a stack of separate cards. */
+.scheduled-project-list,
+.scheduled-permission-list {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-height: 184px;
+  overflow-y: auto;
+  border: var(--hairline) solid var(--v2-border-border-muted);
+  border-radius: var(--radius-lg);
+  background: var(--v2-background-bg-layer-02);
+}
+
+.scheduled-project,
+.scheduled-permission {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 12px;
+  text-align: start;
+  border: 0;
+  background: transparent;
+  color: var(--v2-text-text-base);
+  cursor: default;
+}
+
+.scheduled-project + .scheduled-project,
+.scheduled-permission + .scheduled-permission {
+  border-top: var(--hairline) solid var(--v2-border-border-muted);
+}
+
+.scheduled-project:first-child,
+.scheduled-permission:first-child {
+  border-start-start-radius: 12px;
+  border-start-end-radius: 12px;
+}
+
+.scheduled-project:last-child,
+.scheduled-permission:last-child {
+  border-end-start-radius: 12px;
+  border-end-end-radius: 12px;
+}
+
+@media (hover: hover) {
+  .scheduled-project:hover,
+  .scheduled-permission:hover {
+    background: var(--v2-overlay-simple-overlay-hover);
+  }
+}
+
+.scheduled-project[aria-checked="true"],
+.scheduled-permission[aria-checked="true"] {
+  background: var(--v2-background-bg-layer-03);
+  box-shadow: inset 0 0 0 var(--hairline) var(--v2-border-border-strong);
+}
+
+.scheduled-project-icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-md);
+  background: var(--v2-background-bg-layer-01);
+  color: var(--v2-icon-icon-muted);
+}
+
+.scheduled-project[aria-checked="true"] .scheduled-project-icon {
+  background: var(--v2-background-bg-layer-03);
+  color: var(--v2-text-text-base);
+}
+
+.scheduled-project-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.scheduled-project-name {
+  overflow: hidden;
+  font-size: 13px;
+  line-height: var(--line-height-compact);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scheduled-project[aria-checked="true"] .scheduled-project-name {
+  font-weight: 600;
+}
+
+.scheduled-project-path {
+  overflow: hidden;
+  font-family: var(--v2-font-family-code);
+  font-size: 11px;
+  line-height: var(--line-height-compact);
+  color: var(--v2-text-text-faint);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scheduled-project-check {
+  flex: none;
+  color: var(--v2-icon-icon-muted);
+}
+
+.scheduled-project[aria-checked="true"] .scheduled-project-check {
+  color: var(--v2-text-text-base);
+}
+
+.scheduled-permission-radio {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--v2-border-border-base);
+  border-radius: var(--radius-pill);
+  background: transparent;
+}
+
+.scheduled-permission[aria-checked="true"] .scheduled-permission-radio {
+  border: 5px solid var(--v2-background-bg-inverse);
+  background: var(--v2-background-bg-base);
+}
+
+.scheduled-permission-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.scheduled-permission-title {
+  font-size: 13px;
+  line-height: var(--line-height-compact);
+  font-weight: 500;
+}
+
+.scheduled-permission-note {
+  font-size: 12px;
+  line-height: var(--line-height-compact);
+  color: var(--v2-text-text-muted);
+}
+
+/* Footer --------------------------------------------------------------- */
+
+/* The paused hint sits on the same fill as the rest of the sheet instead of a darker footer band. */
+.scheduled-create-note {
+  margin: 0;
+  margin-inline-end: auto;
+  font-size: 12px;
+  line-height: var(--line-height-base);
+  color: var(--v2-text-text-faint);
+}
+
+.scheduled-create-actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+/* Narrow shell --------------------------------------------------------- */
+
+@container scheduled (max-width: 760px) {
+  .scheduled-detail {
+    min-width: 0;
+  }
+
+  .scheduled-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

@@ -1,0 +1,52 @@
+/* Vite can link this before the app entry CSS, so name every layer here or `components` ranks below Tailwind's base reset. */
+@layer properties, theme, base, components, utilities;
+
+@layer components {
+  /* The primary key: one solid fill, the same black/white pair the text buttons use, so a send arrow and a dialog's
+     primary button read as the same object. No highlight gradient, rim or inner shadow — the design language is flat. */
+  [data-component="icon-button-v2"]:is([data-variant="submit"], [data-variant="contrast"]) {
+    background-color: var(--v2-background-bg-contrast);
+    background-image: none;
+    color: var(--v2-text-text-contrast);
+    text-shadow: none;
+    box-shadow: none;
+  }
+
+  @media (hover: hover) {
+    [data-component="icon-button-v2"]:is([data-variant="submit"], [data-variant="contrast"]):is(
+        :hover,
+        [data-state="hover"]
+      ):not(:disabled) {
+      background-image: linear-gradient(
+        90deg,
+        var(--v2-overlay-simple-overlay-contrast-hover) 0%,
+        var(--v2-overlay-simple-overlay-contrast-hover) 100%
+      );
+    }
+  }
+
+  [data-component="icon-button-v2"]:is([data-variant="submit"], [data-variant="contrast"]):is(
+      :active,
+      [data-state="pressed"]
+    ):not(:disabled) {
+    background-image: linear-gradient(
+      90deg,
+      var(--v2-overlay-simple-overlay-contrast-pressed) 0%,
+      var(--v2-overlay-simple-overlay-contrast-pressed) 100%
+    );
+  }
+
+  [data-component="icon-button-v2"]:is([data-variant="submit"], [data-variant="contrast"]):is(
+      :disabled,
+      [data-state="disabled"]
+    ) {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  /* Dark mode inverts the pair, exactly as the text buttons do: a paper key with an ink glyph. */
+  [data-color-scheme="dark"] [data-component="icon-button-v2"]:is([data-variant="submit"], [data-variant="contrast"]) {
+    background-color: var(--v2-grey-100);
+    color: var(--v2-grey-1100);
+  }
+}

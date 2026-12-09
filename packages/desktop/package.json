@@ -1,0 +1,72 @@
+{
+  "name": "@vulkara/desktop",
+  "private": true,
+  "version": "2.2.5",
+  "type": "module",
+  "license": "MIT",
+  "homepage": "https://github.com/vergeal/vulkara",
+  "author": {
+    "name": "luots",
+    "email": "luots@vip.qq.com"
+  },
+  "scripts": {
+    "typecheck": "bun check --no-script -b",
+    "typecheck:tsc": "tsc -b",
+    "test": "bun test --timeout 30000",
+    "dev": "bun run script/dev.ts",
+    "postinstall": "bun run script/embedding-model.ts",
+    "migration": "bun run script/migration.ts",
+    "build": "bun run script/build.ts",
+    "pack": "bun run script/pack.ts",
+    "preview": "electron-vite preview"
+  },
+  "main": "./out/main/index.js",
+  "dependencies": {
+    "@zip.js/zip.js": "2.7.62",
+    "electron-context-menu": "5.0.0",
+    "electron-log": "^5",
+    "electron-updater": "6.8.9",
+    "exceljs": "4.4.0",
+    "lighthouse": "13.4.1",
+    "mammoth": "1.13.0",
+    "turndown": "7.2.5"
+  },
+  "devDependencies": {
+    "@effect/platform-node": "catalog:",
+    "@hona/strobe": "catalog:",
+    "@lydell/node-pty": "catalog:",
+    "@vulkara/app": "workspace:*",
+    "@vulkara/bge": "workspace:*",
+    "@vulkara/gui-plugins": "workspace:*",
+    "@vulkara/vix": "workspace:*",
+    "@vulkara/client": "workspace:*",
+    "@vulkara/schema": "workspace:*",
+    "@vulkara/ui": "workspace:*",
+    "@sentry/solid": "catalog:",
+    "@solidjs/router": "catalog:",
+    "@types/bun": "catalog:",
+    "@types/node": "catalog:",
+    "@types/turndown": "5.0.6",
+    "@typescript/native": "catalog:",
+    "app-builder-lib": "26.15.7",
+    "drizzle-kit": "catalog:",
+    "drizzle-orm": "catalog:",
+    "effect": "catalog:",
+    "electron": "45.2.3",
+    "electron-builder": "26.15.7",
+    "electron-vite": "6.0.0-beta.1",
+    "htmlparser2": "8.0.2",
+    "magic-string": "0.30.21",
+    "solid-js": "catalog:",
+    "typescript": "catalog:",
+    "vite": "8.3.8"
+  },
+  "optionalDependencies": {
+    "@lydell/node-pty-darwin-arm64": "1.2.0-beta.12",
+    "@lydell/node-pty-darwin-x64": "1.2.0-beta.12",
+    "@lydell/node-pty-linux-arm64": "1.2.0-beta.12",
+    "@lydell/node-pty-linux-x64": "1.2.0-beta.12",
+    "@lydell/node-pty-win32-arm64": "1.2.0-beta.12",
+    "@lydell/node-pty-win32-x64": "1.2.0-beta.12"
+  }
+}

@@ -1,0 +1,854 @@
+/* The answer column mirrors the DSH conversation surface: its own label ramp and command surface. The transcript
+   takes the reader's UI font rather than a hardcoded system stack: a stack that resolved to a different face from
+   the rest of the app replaced every glyph the first time this column mounted, which read as the page jumping. */
+.answer-scope {
+  --answer-ink: rgb(15, 17, 21);
+  --answer-ink-secondary: rgb(97, 102, 107);
+  --answer-ink-tertiary: rgb(129, 133, 140);
+  --answer-surface: rgb(249, 250, 251);
+  /* Branch guides of a step tree; kept low so the rail never competes with the labels. */
+  --answer-guide: rgba(129, 133, 140, 0.45);
+  --answer-font-sans: var(--font-family-sans);
+  font-family: var(--answer-font-sans);
+  color: var(--answer-ink);
+}
+
+:root[data-color-scheme="dark"] .answer-scope {
+  --answer-ink: rgb(249, 250, 251);
+  --answer-ink-secondary: rgb(207, 211, 214);
+  --answer-ink-tertiary: rgb(173, 178, 184);
+  --answer-surface: var(--v2-background-bg-layer-01);
+  --answer-guide: rgba(173, 178, 184, 0.26);
+}
+
+.answer-scope .answer-markdown {
+  font-family: var(--answer-font-sans);
+  font-size: var(--content-font-size, 14px);
+  /* Body text adds 8px to the content size, matching the 14/22 and 16/24 pairs in the type scale. */
+  line-height: calc(var(--content-font-size, 14px) + 8px);
+  color: var(--answer-ink);
+}
+
+/* DSH list rhythm inside the answer column only; the shared markdown surface keeps its own spacing. The gap is
+   stated on both edges: a paragraph carries no top margin, so a list that closed with nothing left its next block
+   glued to the last item. The list ends flush at the answer's tail through the shared last-child reset. */
+.answer-scope .answer-markdown :is(ul, ol) {
+  margin-top: 16px;
+  margin-bottom: 16px;
+  padding-inline-start: 18px;
+}
+
+/* A nested list closes the item above it, so it keeps the shared tight seam instead of a full block gap. */
+.answer-scope .answer-markdown li > :is(ul, ol) {
+  margin-bottom: 0;
+}
+
+/* An answer that ends on a list keeps that gap inside the message, not under it: the shared last-child reset loses
+   to this scope's own list rule, so the tail is closed here. Only lists are named, so a trailing paragraph keeps the
+   spacing it always had. */
+.answer-scope .answer-markdown > [data-markdown-block]:last-child > :is(ul, ol):last-child {
+  margin-bottom: 0;
+}
+
+/* A mention keeps the accent the composer gave it; `components/mention.css` owns that mapping for every bubble. */
+
+/* A prompt bubble wraps the code it holds: the bubble clips its own box, so the shared sideways scroll
+   would hide everything past one long line instead of revealing it on scroll. */
+.answer-scope [data-slot="user-message-text"] .answer-input-markdown {
+  font-size: var(--content-font-size, 14px);
+  line-height: calc(var(--content-font-size, 14px) + 8px);
+  color: inherit;
+  /* The bubble keeps a typed line break, but the rendered tree also separates its blocks with newlines in the
+     markup. Under the bubble's `pre-wrap` each of those seams became an empty line as tall as the text. The
+     container collapses whitespace again; the paragraph below keeps the line break the writer typed. */
+  white-space: normal;
+}
+
+.answer-scope [data-slot="user-message-text"] .answer-input-markdown p {
+  white-space: pre-wrap;
+}
+
+/* One spacing model for the bubble's blocks: only the top edge carries a gap. Two neighbours can therefore never
+   add their margins, the first block starts flush, and the last one ends flush inside the bubble's own padding. */
+.answer-scope [data-slot="user-message-text"] .answer-input-markdown [data-markdown-block] > * {
+  margin-block: 0;
+}
+
+.answer-scope [data-slot="user-message-text"] .answer-input-markdown [data-markdown-block] > * + * {
+  margin-block-start: 8px;
+}
+
+/* A heading opens a section, so it takes one step more air above and belongs to the block under it, which closes
+   the gap again. */
+.answer-scope
+  [data-slot="user-message-text"]
+  .answer-input-markdown
+  [data-markdown-block]
+  > :is(h1, h2, h3, h4, h5, h6) {
+  margin-block-start: 16px;
+}
+
+.answer-scope
+  [data-slot="user-message-text"]
+  .answer-input-markdown
+  [data-markdown-block]
+  > :is(h1, h2, h3, h4, h5, h6)
+  + * {
+  margin-block-start: 6px;
+}
+
+/* A prompt that opens with a heading keeps the bubble's own top padding as its only lead-in. This sits after the
+   heading rule and before the block seam below, so a heading can still open a later block with its own gap. */
+.answer-scope
+  [data-slot="user-message-text"]
+  .answer-input-markdown
+  [data-markdown-block]
+  > :first-child {
+  margin-block-start: 0;
+}
+
+/* A long prompt arrives as several markdown blocks; the seam between them keeps the same gap. */
+.answer-scope
+  [data-slot="user-message-text"]
+  .answer-input-markdown
+  > [data-markdown-block]
+  + [data-markdown-block]
+  > :first-child {
+  margin-block-start: 8px;
+}
+
+/* A code block and a diagram carry their own outer margin inside the wrapper; the block gap above already
+   separates them from the text, so those inner edges collapse to nothing. */
+.answer-scope
+  [data-slot="user-message-text"]
+  .answer-input-markdown
+  [data-markdown-block]
+  > *
+  :is(pre, [data-slot="markdown-code-content"], [data-component="markdown-mermaid"]) {
+  margin-block: 0;
+}
+
+.answer-scope [data-slot="user-message-text"] .answer-input-markdown :is(pre, pre code) {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* The light bubble is a pale blue, so a block inside it lifts to the page surface instead of sinking: a neutral
+   grey on the blue reads as a dirty patch, and the chip wash already owns the darker-than-the-bubble step. */
+:root:not([data-color-scheme="dark"]) .answer-scope [data-slot="user-message-text"] .answer-input-markdown {
+  --markdown-code-block-surface: var(--v2-background-bg-base);
+}
+
+/* The bubble's own surface (`bg-layer-02`) sits close to the shared code surface, so a sent block takes one step
+   down: enough to read as a block, not the deepest layer, which belongs to the composer's black block. */
+:root[data-color-scheme="dark"] .answer-scope [data-slot="user-message-text"] .answer-input-markdown {
+  --markdown-code-block-surface: rgb(31, 31, 31);
+  --markdown-inline-code-surface: var(--v2-alpha-light-12);
+}
+
+/* A folded prompt is laid out whole and clipped, so copy, select-all and assistive tech still get all of it. Its
+   last lines fade out into the toggle. Opening and closing are instant. */
+.answer-scope [data-slot="user-message-fold"] {
+  overflow: hidden;
+
+  /* unicode-bidi isn't inherited, and each paragraph of mixed LTR and RTL text takes its own direction. */
+  > div {
+    unicode-bidi: plaintext;
+  }
+
+  &[data-folded] {
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), transparent);
+  }
+}
+
+.answer-scope [data-slot="user-message-fold-toggle"] {
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: 2px;
+  height: 24px;
+  margin-top: 2px;
+  margin-inline-start: auto;
+  padding: 0;
+  border: none;
+  background: none;
+  white-space: nowrap;
+  user-select: none;
+  cursor: pointer;
+  font-size: 13px;
+  line-height: var(--line-height-compact, 20px);
+  font-weight: 500;
+  color: var(--v2-text-text-muted);
+
+  [data-slot="icon-svg"] {
+    color: var(--v2-icon-icon-muted);
+    transition: transform 150ms ease;
+  }
+
+  &[aria-expanded="true"] [data-slot="icon-svg"] {
+    transform: rotate(180deg);
+  }
+
+  &:hover {
+    color: var(--v2-text-text-base);
+  }
+
+  &:focus-visible {
+    outline: 1px solid var(--v2-text-text-accent);
+    outline-offset: 2px;
+    border-radius: var(--radius-xs);
+  }
+}
+
+/* Pictures a prompt carried sit above its bubble, matching the conversation surface's attachment strip. */
+.answer-scope [data-slot="user-message-attachments"] {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  width: fit-content;
+  max-width: 100%;
+  margin-inline-start: auto;
+  margin-bottom: 4px;
+}
+
+.answer-scope [data-slot="user-message-attachment-image"] {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* One picture reads as a preview and each extra one steps the frame down, so four still fit a single row. The corner
+   softens with the frame, keeping the same rounded read from a 200px preview down to a 58px chip. */
+.answer-scope [data-slot="user-message-attachments"] {
+  --prompt-picture-width: 58px;
+  --prompt-picture-height: 46px;
+  --prompt-picture-radius: var(--radius-sm);
+}
+
+.answer-scope [data-slot="user-message-attachments"][data-pictures="1"] {
+  --prompt-picture-width: 200px;
+  --prompt-picture-height: 136px;
+  --prompt-picture-radius: var(--radius-lg);
+}
+
+.answer-scope [data-slot="user-message-attachments"][data-pictures="2"] {
+  --prompt-picture-width: 124px;
+  --prompt-picture-height: 84px;
+  --prompt-picture-radius: var(--radius-lg);
+}
+
+.answer-scope [data-slot="user-message-attachments"][data-pictures="3"] {
+  --prompt-picture-width: 86px;
+  --prompt-picture-height: 58px;
+  --prompt-picture-radius: var(--radius-md);
+}
+
+.answer-scope [data-slot="user-message-attachment"] {
+  width: var(--prompt-picture-width, 58px);
+  height: var(--prompt-picture-height, 46px);
+  border-radius: var(--prompt-picture-radius, 6px);
+}
+
+/* The loaded-skill caption an @skill mention earns: the server injects the skill body before the prompt text, and
+   without this row the load would leave no trace the reader can see. Same compact 13px register as the fold toggle. */
+.answer-scope [data-slot="user-message-skills"] {
+  display: inline-flex;
+  width: fit-content;
+  max-width: 100%;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: auto;
+  margin-bottom: 4px;
+  font-size: 13px;
+  line-height: var(--line-height-compact, 20px);
+  color: var(--v2-text-text-muted);
+
+  [data-slot="icon-svg"] {
+    flex-shrink: 0;
+    color: var(--v2-icon-icon-muted);
+  }
+}
+
+/* A file the prompt carried joins its own text as a link: the bubble already wraps the copy, so the filename reads
+   as the last line of what the writer said instead of a second, card-shaped block. */
+.answer-scope [data-slot="user-message-files"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin-top: 2px;
+}
+
+.answer-scope [data-slot="user-message-file-link"] {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  color: var(--v2-text-text-accent);
+
+  > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-decoration: underline;
+    text-decoration-color: color-mix(in oklch, var(--v2-text-text-accent) 30%, transparent);
+  }
+
+  [data-component="file-icon"] {
+    flex: none;
+    width: 16px;
+    height: 16px;
+  }
+
+  &:hover > span {
+    color: var(--v2-text-text-accent-hover);
+  }
+
+  &:focus-visible {
+    outline: 1px solid var(--v2-border-border-focus);
+    outline-offset: 2px;
+    border-radius: var(--radius-xs);
+  }
+}
+
+/* The prompt's action line belongs to the bubble above it, so it takes a small gap instead of sitting flush against
+   the bubble's bottom edge. The answer that follows adds only the remaining 26px, because this line already fills
+   the rest of the 50px bubble-to-answer distance with its 20px row and 4px gap. */
+.answer-scope [data-slot="user-message-body"] > [data-slot="user-message-actions"] {
+  padding-top: 4px;
+}
+
+/* The closing reply's facts take the same 20px row as the prompt's action line, and stay hidden until the reply
+   is hovered so a settled exchange reads as text alone. The row keeps its box, so revealing it never shifts the
+   transcript. */
+.answer-scope [data-slot="answer-reply-footer"] {
+  height: 24px;
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* The usage control carries its figure next to the icon, so it sizes like a small pill rather than a square button. */
+.answer-scope .answer-usage-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  /* The database mark sits 3.6px inside its 16px viewBox while the copy mark sits 1.5px, so the same 4px button
+     inset reads as a wider gap. Pull the leading edge in 2px to land the visible marks on the same 16px rhythm. */
+  padding-inline: 2px 4px;
+  border-radius: var(--radius-md);
+  color: var(--v2-icon-icon-muted);
+  font-size: var(--font-size-x-small);
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.answer-scope .answer-usage-trigger:is(:hover, :focus-visible, [data-expanded]) {
+  background-color: var(--v2-overlay-simple-overlay-hover);
+  color: var(--v2-icon-icon-base);
+}
+
+.answer-scope .answer-usage-trigger:focus-visible {
+  outline: none;
+}
+
+.answer-scope [data-slot="answer-row"]:hover [data-slot="answer-reply-footer"],
+.answer-scope [data-slot="answer-row"]:focus-within [data-slot="answer-reply-footer"],
+/* The usage card is portalled outside the row, so hovering it drops the row's :hover. Keep the footer up while the
+   card is open, so the trigger and its card read as one hover region. */
+.answer-scope [data-slot="answer-reply-footer"]:has(.answer-usage-trigger[data-expanded]) {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.answer-scope [data-slot="answer-reply-meta"] {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  font-size: 13px;
+  line-height: var(--line-height-compact, 20px);
+  white-space: nowrap;
+  color: var(--answer-ink-tertiary);
+}
+
+.answer-scope [data-slot="answer-reply-meta-item"] {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The usage card rides the shared hover-card surface, which paints the panel outside `.answer-scope`; only the width
+   is this call site's own. */
+[data-component="hover-card-content"].answer-usage-card {
+  width: 236px;
+  max-width: calc(100vw - 16px);
+}
+
+[data-slot="answer-usage-body"] {
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+}
+
+[data-slot="answer-usage-head"] {
+  display: flex;
+  align-items: center;
+  min-height: 26px;
+  padding-inline: 8px;
+  font-size: var(--font-size-x-small);
+  font-weight: var(--font-weight-medium);
+  line-height: 18px;
+  color: var(--v2-text-text-base);
+}
+
+[data-slot="answer-usage-row"] {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 22px;
+  padding-inline: 8px;
+  font-size: var(--font-size-x-small);
+  line-height: 18px;
+  color: var(--v2-text-text-muted);
+}
+
+[data-slot="answer-usage-row"] > :first-child {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-slot="answer-usage-row"][data-sub] {
+  min-height: 18px;
+  padding-inline-start: 16px;
+  font-size: var(--font-size-xx-small);
+  line-height: 16px;
+  color: var(--v2-text-text-faint);
+}
+
+[data-slot="answer-usage-value"] {
+  font-variant-numeric: tabular-nums;
+  color: var(--v2-text-text-base);
+}
+
+[data-slot="answer-usage-row"][data-sub] [data-slot="answer-usage-value"] {
+  color: var(--v2-text-text-muted);
+}
+
+[data-slot="answer-usage-separator"] {
+  block-size: 1px;
+  margin: 2px 4px;
+  background: var(--v2-border-border-muted);
+  transform: scaleY(0.5);
+}
+
+[data-slot="answer-usage-note"] {
+  padding: 0 8px 2px 16px;
+  font-size: var(--font-size-xx-small);
+  line-height: 16px;
+  color: var(--v2-text-text-faint);
+}
+
+/* Branch guides: a group body reads as a tree, one rail down the children and a short elbow per entry.
+   Each entry draws its own rail segment so the run stops on the last row's midline even when that row
+   is expanded, instead of running past it to the bottom of the body. */
+.answer-scope .answer-tree {
+  --answer-tree-indent: 16px;
+  --answer-tree-gap: 4px;
+  position: relative;
+  padding-inline-start: var(--answer-tree-indent);
+}
+
+/* A folded run nests one level deeper than the rows inside a group. */
+.answer-scope .answer-tree-nested {
+  --answer-tree-indent: 20px;
+}
+
+.answer-scope .answer-tree > * {
+  position: relative;
+}
+
+/* The elbow: from the rail to just before the entry's own icon. */
+.answer-scope .answer-tree > *::before {
+  content: "";
+  position: absolute;
+  top: 11.5px;
+  inset-inline-start: calc(var(--answer-tree-indent) / -2);
+  width: calc(var(--answer-tree-indent) / 2 - 3px);
+  border-top: 0.5px solid var(--answer-guide);
+}
+
+/* The rail: one segment per entry, down to the next entry's midline, and none after the last. */
+.answer-scope .answer-tree > *::after {
+  content: "";
+  position: absolute;
+  top: 12px;
+  bottom: calc((var(--answer-tree-gap) + 12px) * -1);
+  inset-inline-start: calc(var(--answer-tree-indent) / -2);
+  width: 0.5px;
+  background: var(--answer-guide);
+}
+
+.answer-scope .answer-tree > *:last-child::after {
+  display: none;
+}
+
+/* A settled process group caps its body in place, so reviewing a long run scrolls this panel instead of moving the
+   transcript. Only `data-capped` opens the scrollport: a running group still grows under the reader. The mask fades
+   whichever edge still has content, and the scrollbar reserves its gutter without drawing a track. */
+.answer-scope [data-slot="answer-group-body"][data-capped] {
+  --answer-group-max-height: min(50vh, 420px);
+  --answer-group-fade: 20px;
+  --answer-group-fade-top: 0px;
+  --answer-group-fade-bottom: 0px;
+  /* Hidden, not auto: a group shorter than the cap must stay transparent to the wheel so the transcript keeps
+     scrolling under the pointer. `hidden` still reports scrollHeight, which is how the overflow is measured. */
+  max-height: var(--answer-group-max-height);
+  overflow-y: hidden;
+  border-radius: var(--radius-md);
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 var(--answer-group-fade-top),
+    #000 calc(100% - var(--answer-group-fade-bottom)),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 var(--answer-group-fade-top),
+    #000 calc(100% - var(--answer-group-fade-bottom)),
+    transparent 100%
+  );
+}
+
+.answer-scope [data-slot="answer-group-body"][data-capped][data-overflowing] {
+  overflow-y: auto;
+  /* Only a scrollport that can actually move stops the wheel at its edge; a short body must not. */
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+
+.answer-scope [data-slot="answer-group-body"][data-capped][data-can-scroll-up] {
+  --answer-group-fade-top: var(--answer-group-fade);
+}
+
+.answer-scope [data-slot="answer-group-body"][data-capped][data-can-scroll-down] {
+  --answer-group-fade-bottom: var(--answer-group-fade);
+}
+
+.answer-scope [data-slot="answer-group-body"][data-capped][data-overflowing]:hover,
+.answer-scope [data-slot="answer-group-body"][data-capped][data-overflowing]:focus-visible {
+  scrollbar-color: var(--v2-border-border-base) transparent;
+}
+
+/* The inset keeps the ring inside the mask, which otherwise clips an outset outline. */
+.answer-scope [data-slot="answer-group-body"][data-capped][data-overflowing]:focus-visible {
+  outline: 2px solid var(--v2-border-border-focus);
+  outline-offset: -2px;
+}
+
+/* Only the output half of an IO card caps: a long result scrolls in place instead of pushing the rest of the step
+   down, while the input keeps its full size. The label row sticks so the copy control stays reachable. */
+.answer-scope [data-slot="answer-io-output"] {
+  --answer-io-max-height: 150px;
+  max-height: var(--answer-io-max-height);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+
+.answer-scope [data-slot="answer-io-output"] > [data-slot="answer-io-output-head"] {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--answer-surface);
+}
+
+/* The flex column would otherwise shrink the text box and let its content paint outside the scrollport. */
+.answer-scope [data-slot="answer-io-output"] > [data-slot="answer-io-output-text"] {
+  flex: none;
+}
+
+.answer-scope [data-slot="answer-io-output"]:hover,
+.answer-scope [data-slot="answer-io-output"]:focus-within {
+  scrollbar-color: var(--v2-border-border-base) transparent;
+}
+
+/* An expanded thought caps at ten lines and scrolls in place: a long one must not stretch the turn, and unlike a
+   step panel it has no heading to keep, so the edge fades are the only hint that more text is above or below. A
+   short thought never overflows, and the scrollbar stays out of the layout entirely. */
+.answer-scope [data-slot="answer-reasoning-body"] {
+  --answer-reasoning-line: calc(var(--content-font-size, 14px) + 8px);
+  --answer-reasoning-max-height: calc(var(--answer-reasoning-line) * 10 + 8px);
+  --answer-reasoning-fade: 16px;
+  --answer-reasoning-fade-top: 0px;
+  --answer-reasoning-fade-bottom: 0px;
+  max-height: var(--answer-reasoning-max-height);
+  overflow-y: auto;
+  scrollbar-width: none;
+  border-radius: var(--radius-sm);
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 var(--answer-reasoning-fade-top),
+    #000 calc(100% - var(--answer-reasoning-fade-bottom)),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 var(--answer-reasoning-fade-top),
+    #000 calc(100% - var(--answer-reasoning-fade-bottom)),
+    transparent 100%
+  );
+}
+
+.answer-scope [data-slot="answer-reasoning-body"][data-can-scroll-up] {
+  --answer-reasoning-fade-top: var(--answer-reasoning-fade);
+}
+
+.answer-scope [data-slot="answer-reasoning-body"][data-can-scroll-down] {
+  --answer-reasoning-fade-bottom: var(--answer-reasoning-fade);
+}
+
+/* The document glyph fills its 14-unit grid, so at 18px it reads heavier than the step icons drawn
+   inside a smaller area. Keep source rows at the same visual weight as the rest of the transcript. */
+.answer-scope [data-slot="answer-context-sources"] [data-slot="leading-idle"] [data-slot="icon-svg"] {
+  width: 16px;
+  height: 16px;
+}
+
+/* A memory is a document, not a log line. The scope names what it is and the trigger words that pull it in sit
+   beside it; the body is prose at the answer's own reading size, and the tags close the card. The card reuses the
+   answer surface and a hairline, so it reads as part of the transcript instead of a second design language. */
+.answer-scope [data-slot="answer-memory-entry"] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px;
+  border-radius: var(--radius-lg);
+  background: var(--answer-surface);
+  box-shadow: inset 0 0 0 0.5px var(--v2-border-border-muted);
+}
+
+.answer-scope [data-slot="answer-memory-head"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.answer-scope [data-slot="answer-memory-scope"] {
+  font-weight: var(--font-weight-medium);
+  letter-spacing: 0.01em;
+  color: var(--answer-ink);
+}
+
+.answer-scope [data-slot="answer-memory-triggers"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.answer-scope [data-slot="answer-memory-label"] {
+  color: var(--answer-ink-tertiary);
+}
+
+.answer-scope [data-slot="answer-memory-trigger"] {
+  padding: 0 4px;
+  border-radius: var(--radius-xs);
+  background: color-mix(in srgb, var(--answer-ink) 6%, transparent);
+  color: var(--answer-ink-secondary);
+  font-family: var(--v2-font-family-code);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+/* The body reads as a quotation — a remembered statement — so it wears the same left rule, indent, and muted ink
+   the markdown surface gives a blockquote. The rule is repeated here because this text sits outside that surface. */
+.answer-scope .answer-memory-text {
+  border-inline-start: 3px solid var(--v2-border-border-base);
+  padding-inline-start: 8px;
+  font-size: var(--content-font-size, 14px);
+  line-height: calc(var(--content-font-size, 14px) + 8px);
+  color: var(--answer-ink-secondary);
+}
+
+.answer-scope [data-slot="answer-memory-tags"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--answer-ink-tertiary);
+}
+
+/* The hash is decoration, not content: keeping it in the box would put it in the text the reader selects. */
+.answer-scope [data-slot="answer-memory-tag"]::before {
+  content: "#";
+  margin-inline-end: 1px;
+  opacity: 0.6;
+}
+
+.answer-scope [data-slot="answer-memory-empty"] {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--answer-ink-tertiary);
+}
+
+/* The files a turn changed, under its closing answer. A hairline separates the list from the prose without
+   boxing it in; each row is its own target, so the whole row answers a click and shows where it leads. */
+.answer-scope [data-slot="answer-changes"] {
+  margin-top: 16px;
+  padding: 12px 8px 0;
+  border-top: 0.5px solid var(--v2-border-border-muted);
+}
+
+.answer-scope [data-slot="answer-changes-heading"] {
+  margin-bottom: 6px;
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0.01em;
+  color: var(--answer-ink-tertiary);
+}
+
+.answer-scope [data-slot="answer-changes-list"] {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.answer-scope [data-slot="answer-change"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: calc(100% + 16px);
+  margin-inline: -8px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background-color: transparent;
+  color: var(--answer-ink);
+  text-align: start;
+  font: inherit;
+  font-size: var(--content-font-size, 14px);
+  line-height: 20px;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.answer-scope [data-slot="answer-change"]:hover {
+  background-color: color-mix(in srgb, var(--answer-ink) 4%, transparent);
+}
+
+.answer-scope [data-slot="answer-change"]:active {
+  background-color: color-mix(in srgb, var(--answer-ink) 7%, transparent);
+}
+
+.answer-scope [data-slot="answer-change"]:focus-visible {
+  outline: 2px solid var(--v2-border-border-focus);
+  outline-offset: -2px;
+}
+
+/* The icon is a fixed square; the text column grows and truncates from the left so the file name stays whole. */
+.answer-scope [data-slot="answer-change"] [data-component="file-icon"] {
+  width: 16px;
+  height: 16px;
+  /* The sprite's ink sits about a pixel high inside its box, so the drawn mark rides above the text's optical center. */
+  transform: translateY(0.5px);
+}
+
+.answer-scope [data-slot="answer-change-name"] {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: baseline;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.answer-scope [data-slot="answer-change-directory"] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  direction: rtl;
+  text-align: left;
+  color: var(--answer-ink-tertiary);
+}
+
+/* The outer span stays rtl so overflow trims the path's head; the inner span keeps the path itself LTR, so its
+   trailing slash stays at the end instead of being reordered to the front. */
+.answer-scope [data-slot="answer-change-directory-inner"] {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.answer-scope [data-slot="answer-change-filename"] {
+  flex-shrink: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--answer-ink);
+}
+
+.answer-scope [data-slot="answer-change-stats"] {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  margin-inline-start: auto;
+}
+
+.answer-scope [data-slot="answer-change-stats"] [data-component="diff-changes"] {
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+  Both 查看 sheets are native modals in the top layer, where the global reset drops the UA's centred margin, and
+  they used to sit on an opaque base. Centre them explicitly and reuse the model picker's glass: the strong
+  material fill over the same blurred scrim as the shared dialog overlay. `--v2-material-*` degrades to its opaque
+  twin under reduced transparency, so the sheet stays readable.
+*/
+.answer-scope :is([data-slot="answer-retry-dialog"], [data-slot="answer-inspect-dialog"]) {
+  margin: auto;
+  background: var(--v2-material-surface-strong);
+  backdrop-filter: var(--v2-material-blur-thick);
+  box-shadow: var(--v2-elevation-overlay);
+}
+
+.answer-scope :is([data-slot="answer-retry-dialog"], [data-slot="answer-inspect-dialog"])::backdrop {
+  background: var(--v2-overlay-dialog-scrim);
+  backdrop-filter: var(--v2-overlay-dialog-scrim-blur);
+}
+
+/* While the reader scrolls, the spinners stop. `animation: none` rather than `animation-play-state: paused`:
+   `spin-phase.ts` pins a running loop by setting its start time, and that makes a paused animation resume and ignore
+   its play state from then on. Removing the animation is the only stop the pin cannot undo; dropping this rule
+   restarts it, and `animationstart` re-pins every instance to the shared phase. The mark is on the root because the
+   spinners that cost the scroll frames sit in the sidebar rows, outside the scrolling element; a spinner only reports
+   that work is happening, so a short stop keeps the meaning and gives the scroll the frames.
+   `SCROLL_ANIMATION_IDLE` in `answer-timeline.tsx` clears the mark once scrolling rests. */
+:root[data-timeline-scrolling] [data-slot="spinner-dots"] {
+  animation: none !important;
+}

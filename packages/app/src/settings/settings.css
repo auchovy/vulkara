@@ -1,0 +1,3209 @@
+@import "@vulkara/ui/text-input.css";
+@import "@vulkara/ui/button.css";
+
+/* One metric scale for the whole settings surface: a 4px base, an 8/12/16/20/24 rhythm, radius 8/12/16/20/28 and
+   three control tiers. Every colour comes from the shared theme layer (--v2-*); this block only names metrics, so no
+   rule below restates a colour or a magic number. */
+:is(.settings-surface, .settings-screen, [data-component="dialog-v2"][data-variant="settings"]) {
+  --settings-space-1: 4px;
+  --settings-space-2: 8px;
+  --settings-space-3: 12px;
+  --settings-space-4: 16px;
+  --settings-space-5: 20px;
+  --settings-space-6: 24px;
+
+  --settings-radius-xs: var(--radius-xs);
+  --settings-radius-sm: var(--radius-md);
+  --settings-radius-md: var(--radius-lg);
+  --settings-radius-lg: var(--radius-lg);
+  --settings-radius-xl: var(--radius-lg);
+  --settings-radius-panel: var(--radius-lg);
+
+  --settings-control-sm: 24px;
+  --settings-control-md: 28px;
+  --settings-control-lg: 32px;
+
+  --settings-hairline: var(--hairline);
+
+  --settings-sidebar-width: 280px;
+  --settings-content-max: 760px;
+  --settings-content-inset: 32px;
+
+  --settings-nav: var(--settings-control-lg);
+  --settings-nav-item-height: var(--settings-nav);
+  --settings-nav-item-radius: var(--settings-radius-sm);
+  --settings-nav-icon: 20px;
+
+  --settings-row-control: var(--settings-control-lg);
+  --settings-row-min-height: 56px;
+  --settings-list-row-padding: var(--settings-space-4);
+  --settings-list-icon-gap: var(--settings-space-2);
+  --settings-row-control-min: 160px;
+
+  /* A card is a fill one step off the page plus a hairline; it does not float. Depth is reserved for overlays. */
+  --settings-card-radius: var(--settings-radius-lg);
+  /* Three readable depths: the page, the sidebar one step off it, and the cards one step above the sidebar. The
+     sidebar sinks in light and lifts in dark, which is the one thing a single layer token cannot express. Light's
+     step is opaque so the rail and its titlebar segment cannot drift apart over different backdrops; dark keeps the
+     translucent lift its two backdrops already agree on. */
+  --settings-sidebar-bg: var(--color-sidebar, light-dark(var(--v2-grey-200), var(--v2-grey-1100)));
+  --settings-card-bg: light-dark(var(--v2-grey-50), var(--v2-grey-800));
+  /* L2: cards and inputs share the same hairline, one step over the divider. */
+  --settings-card-border: var(--v2-border-border-base);
+
+  /* The page keeps one soft vertical fall of light: the canvas colour at the top edge settling one step at the
+     bottom. A tall settings page otherwise reads as a single flat sheet, and every card, input and divider has to
+     carry the depth alone. */
+  --settings-canvas: linear-gradient(180deg, var(--v2-background-bg-base) 0%, var(--v2-background-bg-deep) 100%);
+
+  /* Rings are outlines, not shadows: an outline stays outside layout, follows outline-offset and survives
+     forced-colors. */
+  --settings-focus-width: 2px;
+  --settings-focus-outline: var(--settings-focus-width) solid var(--v2-system-accent);
+}
+
+/* Light's rail is opaque: it is the one recessed step under a lit page, and a translucent fill let the canvas
+   gradient below it decide its colour, so the rail drifted away from the bar's segment across the seam. Dark keeps
+   its translucent lift, whose two backdrops already agree. */
+html:not([data-color-scheme="dark"]) :is(.settings-surface, .settings-screen) {
+  --settings-sidebar-bg: var(--v2-grey-200);
+}
+
+/* Settings sheets use the shared dialog shell; the old glass-token block lived here untested and unused. */
+
+/* Settings copy reads at regular weight; shared components keep their own emphasis outside settings. */
+:is(.settings-screen, [data-component="dialog-v2"][data-variant="settings"]) {
+  [data-component="button-v2"],
+  [data-slot="field-v2-label"],
+  [data-slot="dialog-title"],
+  [data-slot="dialog-header-title"],
+  [data-component="select-v2"][data-appearance="inline"] [data-slot="select-v2-value-text"],
+  [data-component="tag"] {
+    font-weight: 400;
+  }
+}
+
+[data-component="tabs-v2"][data-variant="settings"] {
+  height: 100%;
+}
+
+.settings-screen {
+  display: flex;
+  flex: 1;
+  width: calc(100% - var(--shell-inline-inset, 8px));
+  min-width: 0;
+  min-height: 0;
+  margin-inline: 0 var(--shell-inline-inset, 8px);
+  margin-block: var(--shell-top-inset, 8px) var(--shell-bottom-inset, 8px);
+  justify-content: center;
+  overflow: hidden;
+  border-radius: var(--settings-radius-md);
+  background: var(--settings-canvas);
+  color: var(--v2-text-text-base);
+  box-shadow: var(--v2-elevation-floating);
+  outline: none;
+  container: settings-screen / inline-size;
+  height: calc(100% - var(--shell-top-inset, 8px) - var(--shell-bottom-inset, 8px));
+}
+
+/* Two fixed columns: a 264px sidebar and a content column that takes the rest. The grid replaces the old
+   centered 1048px page so the sidebar sits directly on the shell surface with its own scroll. */
+.settings-screen > .settings {
+  display: grid;
+  grid-template-columns: var(--settings-sidebar-width) minmax(0, 1fr);
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Settings is the window: the bar and the two columns share one vertical surface, so the bar spans the whole width
+   instead of becoming a column of the page. */
+.settings-surface {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  --settings-rail-width: var(--settings-sidebar-width);
+}
+
+/* The window bar keeps the shell's own metrics: 48px tall, the left segment at the navigation column's width and
+   surface, and no rule under it, so bar and column read as one piece of chrome. */
+[data-settings] [data-slot="replica-titlebar"] {
+  flex: none;
+  background: transparent;
+  box-shadow: none;
+}
+
+[data-settings] [data-slot="replica-titlebar-side"] {
+  flex: 0 0 var(--settings-rail-width);
+  padding-inline-start: var(--sidebar-header-lead);
+  /* The segment only changes width when the rail collapses at the narrow breakpoint; it has no drag handle here, so
+     it must not ease that change the way the session sidebar does. */
+  transition: none;
+}
+
+/* The shared bar paints the brand wash on its navigation segment for the session sidebar. Settings has no wash over
+   its column, so the segment drops it as well, and it carries the rail's own surface instead of the shared navigation
+   tint: two translucent fills sit on different backdrops (the page canvas below the rail, the chrome tint behind the
+   bar), which split the 48px seam into two greys in light mode. Dark's two tints already agree, so the same value
+   reproduces its current surface. `html` leads the selector because the macOS dark wash is keyed to the slot alone and
+   otherwise outranks this rule, putting the home column's green light back over the settings bar. */
+html [data-settings] > [data-slot="replica-titlebar"] > [data-slot="replica-titlebar-side"] {
+  background: var(--settings-sidebar-bg);
+  background-image: none;
+}
+
+[data-settings] [data-slot="replica-titlebar-main"] {
+  padding-inline: var(--settings-space-5);
+  /* The surface under the bar carries the page canvas, so the caption leaves its segment transparent and shows that
+     exact fill: it used to paint a flat bg-base, which sat one step above or below the gradient the card started
+     from and left a line under the bar in both schemes. */
+  background: transparent;
+}
+
+.settings-titlebar-title {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-main);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The screen fills the surface under the bar instead of floating as a card inside the window. */
+.settings-surface > .settings-screen {
+  width: 100%;
+  height: auto;
+  flex: 1 1 0;
+  margin: 0;
+  border-radius: 0;
+  background: var(--settings-canvas);
+  box-shadow: none;
+}
+
+/* One canvas for the whole settings panel: the surface carries it, so the window bar, the card and its sticky
+   heading all paint the same gradient from the same origin. Giving each of them its own background is what left the
+   heading and the window bar as separate blocks of colour. The heading still needs an opaque fill to hide the rows
+   scrolling under it, so it repeats the same window-anchored canvas instead of going transparent. */
+[data-replica] .settings-surface {
+  background: var(--settings-canvas);
+  background-attachment: fixed;
+}
+
+[data-replica] .settings-screen {
+  background: transparent;
+}
+
+[data-replica] .settings-screen .settings-tab-header {
+  background: var(--settings-canvas);
+  background-attachment: fixed;
+}
+
+/* The page head hands off to the list with a fade rather than a hairline: the strip below the header repeats the same
+   window-anchored canvas and gives it up through a mask, so the seam disappears into the field and only content that
+   is actually scrolling under the head softens. With no hairline the two tones have to meet, so the mask starts from
+   the exact tone the page has at that height instead of a second flat fill. */
+.settings-tab-header::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline: 0;
+  height: 20px;
+  background: var(--settings-canvas);
+  background-attachment: fixed;
+  -webkit-mask-image: linear-gradient(to bottom, #000, transparent);
+  mask-image: linear-gradient(to bottom, #000, transparent);
+  pointer-events: none;
+}
+
+/* Dark's deep step is the window bottom rather than a lit canvas, so the page keeps its own fill and eases into the
+   first raised step at the bottom. This overrides the canvas token, not the property, so the heading above takes the
+   same fall and never draws a seam across the top of the page. */
+[data-color-scheme="dark"] :is(.settings-surface, .settings-screen) {
+  --settings-canvas: linear-gradient(180deg, var(--v2-background-bg-base) 0%, var(--v2-background-bg-layer-01) 100%);
+}
+
+/* The navigation reads as part of the workbench: the same row colors as the conversation sidebar. */
+[data-replica] .settings-sidebar .settings-nav-groups [data-slot="tabs-v2-trigger-wrapper"] {
+  color: var(--color-text-secondary);
+}
+
+[data-replica] .settings-nav-groups [data-slot="tabs-v2-trigger-wrapper"]:has([data-selected]) {
+  background: var(--color-selected);
+  box-shadow: inset 0 0 0 var(--hairline) var(--color-border);
+  color: var(--color-text-main);
+}
+
+/* Same two signals the conversation sidebar uses for its current row: the selected fill plus a 2px rail against the
+   start edge, so the row is legible without relying on colour alone. */
+[data-replica] .settings-nav-groups [data-slot="tabs-v2-trigger-wrapper"]:has([data-selected])::before {
+  position: absolute;
+  inset-block: 8px;
+  inset-inline-start: 0;
+  width: 2px;
+  border-radius: var(--radius-pill);
+  background: var(--color-text-primary);
+  content: "";
+  pointer-events: none;
+}
+
+[data-replica] .settings-nav-groups
+  [data-slot="tabs-v2-trigger-wrapper"]:has([data-selected])
+  [data-slot="tabs-v2-trigger"] {
+  color: var(--color-text-main);
+}
+
+@media (hover: hover) {
+  [data-replica] .settings-nav-groups [data-slot="tabs-v2-trigger-wrapper"]:not(:has([data-selected])):hover {
+    background: var(--color-hover);
+    color: var(--color-text-main);
+  }
+
+  [data-replica] .settings-nav-groups
+    [data-slot="tabs-v2-trigger-wrapper"]:not(:has([data-selected])):hover
+    [data-slot="tabs-v2-trigger"] {
+    color: var(--color-text-main);
+  }
+}
+
+@media (max-width: 767px) {
+  .settings-screen {
+    --settings-mobile-inner-inset: 16px;
+  }
+}
+
+.settings-screen
+  > .settings[data-component="tabs-v2"][data-variant="settings"][data-orientation="vertical"]
+  > .settings-sidebar {
+  width: var(--settings-sidebar-width);
+  min-width: var(--settings-sidebar-width);
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  /* The sidebar is the one recessed surface in Settings: one layer step off the page in both schemes, so the page,
+     the sidebar and the cards read as three depths instead of one flat field. */
+  background: var(--settings-sidebar-bg);
+  border-inline-end: var(--settings-hairline) solid var(--v2-border-border-muted);
+}
+
+.settings-screen > .settings > .settings-content {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  /* The content column owns its scrollbar; the shell itself never scrolls. Reserving the lane on the end edge alone
+     keeps the scrollbar against the window edge without shifting the centered column when it appears. */
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+
+.settings-nav {
+  display: flex;
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  min-height: 0;
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: var(--settings-space-3);
+  padding: var(--settings-space-3) var(--settings-space-2);
+}
+
+.settings-nav-groups {
+  display: flex;
+  width: 100%;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--settings-space-3);
+  overflow-y: auto;
+  overflow-x: hidden;
+  /* Reserve the scrollbar's lane on both edges so a list that starts to overflow does not shift every row and icon. */
+  scrollbar-gutter: stable both-edges;
+  min-height: 0;
+}
+
+@property --settings-nav-fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --settings-nav-fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* Each edge fades in once content is hidden behind it. A list that does not overflow has no scroll timeline, so it keeps both lengths at 0.
+   The same timeline keeps the wheel inside an overflowing list at its edges. Chromium contains even a list that fits,
+   which would stop a wheel over the page list from scrolling the page. */
+@supports (animation-timeline: scroll()) {
+  .settings-nav-groups {
+    mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      var(--v2-background-bg-inverse) var(--settings-nav-fade-start),
+      var(--v2-background-bg-inverse) calc(100% - var(--settings-nav-fade-end)),
+      transparent
+    );
+    animation:
+      settings-nav-fade-start linear both,
+      settings-nav-fade-end linear both,
+      settings-nav-contain linear both;
+    animation-timeline: scroll(self), scroll(self), scroll(self);
+    animation-range:
+      0 24px,
+      calc(100% - 24px) 100%,
+      normal;
+  }
+}
+
+@keyframes settings-nav-contain {
+  from,
+  to {
+    overscroll-behavior: contain;
+  }
+}
+
+@keyframes settings-nav-fade-start {
+  to {
+    --settings-nav-fade-start: 24px;
+  }
+}
+
+@keyframes settings-nav-fade-end {
+  from {
+    --settings-nav-fade-end: 24px;
+  }
+}
+
+.settings-sidebar .settings-nav-groups [data-slot="tabs-v2-trigger-wrapper"] {
+  position: relative;
+  width: 100%;
+  height: var(--settings-nav-item-height);
+  flex-shrink: 0;
+  border-radius: var(--settings-nav-item-radius);
+  color: var(--v2-text-text-muted);
+  transition: background-color 120ms ease-out;
+}
+
+/* The rail's tooltip trigger replaces the row button as the wrapper's flex item, so it must fill the row it names. */
+.settings-nav-tooltip {
+  display: flex;
+  width: 100%;
+  height: 100%;
+}
+
+.settings-sidebar .settings-nav-groups [data-slot="tabs-v2-trigger"] {
+  width: 100%;
+  height: 100%;
+  min-height: var(--settings-nav);
+  justify-content: flex-start;
+  gap: var(--settings-space-2);
+  padding: 0 var(--settings-space-3);
+  border: 1px solid transparent;
+  border-radius: var(--settings-nav-item-radius);
+  background: transparent;
+  color: var(--v2-text-text-muted);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 20px;
+  letter-spacing: -0.04px;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* The label is a flex item of the trigger's content row, so the trigger's own ellipsis never reaches it. */
+.settings-nav-group [data-slot="tabs-v2-trigger-content"] {
+  min-width: 0;
+}
+
+.settings-nav-group .settings-nav-item-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Selected row steps up from the unselected hover tint, so selection reads as a fill in both schemes and the 2px
+   accent rail below only anchors it. At overlay-hover the two states differed by the rail alone. */
+.settings-nav-groups [data-slot="tabs-v2-trigger-wrapper"]:has([data-selected]) {
+  background: var(--v2-overlay-simple-overlay-pressed);
+  color: var(--v2-text-text-base);
+}
+
+/* A filled row alone reads as a hover; the rail is the anchor that survives both schemes. */
+.settings-nav-groups [data-slot="tabs-v2-trigger-wrapper"]:has([data-selected])::before {
+  position: absolute;
+  inset-block: 6px;
+  inset-inline-start: 0;
+  width: 2px;
+  border-radius: var(--settings-radius-xs);
+  background: var(--v2-text-text-accent);
+  content: "";
+  pointer-events: none;
+}
+
+.settings-nav-groups
+  [data-slot="tabs-v2-trigger-wrapper"]:has([data-selected])
+  [data-slot="tabs-v2-trigger"] {
+  color: var(--v2-text-text-base);
+}
+
+@media (hover: hover) {
+  .settings-nav-groups
+    [data-slot="tabs-v2-trigger-wrapper"]:not(:has([data-selected])):not(
+      :has([data-slot="tabs-v2-trigger"]:disabled)
+    ):hover {
+    background: var(--v2-overlay-simple-overlay-hover);
+    color: var(--v2-text-text-base);
+  }
+
+  .settings-nav-groups
+    [data-slot="tabs-v2-trigger-wrapper"]:not(:has([data-selected])):not(
+      :has([data-slot="tabs-v2-trigger"]:disabled)
+    ):hover
+    [data-slot="tabs-v2-trigger"] {
+    color: var(--v2-text-text-base);
+  }
+}
+
+.settings-nav-groups [data-slot="tabs-v2-trigger"]:focus-visible {
+  outline: var(--settings-focus-outline);
+  outline-offset: -2px;
+}
+
+/* The wrapper is a div, so `:disabled` never matches it; the trigger button carries the attribute. */
+.settings-nav-groups [data-slot="tabs-v2-trigger-wrapper"]:has([data-slot="tabs-v2-trigger"]:disabled) {
+  opacity: .38;
+  cursor: not-allowed;
+}
+
+/* The sidebar search is the nav's text input: it sits at the nav item's 30px metric so the search and the rows
+   below it share one rhythm. Scoped to the nav so the page-level filter search keeps its own metrics. */
+.settings-nav .settings-search [data-component="text-input-v2"] {
+  height: 32px;
+  border-radius: var(--settings-radius-lg);
+}
+
+/* The search and the back button sit inside the nav list's reserved scrollbar lane, so the three share one column. */
+.settings-nav .settings-search {
+  margin-inline: var(--scrollbar-size, 8px);
+}
+
+:root[data-motion="reduce"] .settings-nav-groups [data-slot="tabs-v2-trigger-wrapper"] {
+  transition: none;
+}
+
+.settings-content > .settings-panel {
+  width: min(var(--settings-content-max), 100%);
+  min-width: 0;
+  min-height: 100%;
+  /* The panel must grow with its content so the sticky header keeps sticking for the whole page. */
+  height: auto;
+  margin-inline: auto;
+  /* The panel no longer insets its pages: the header and body own their 32px padding. It also must not
+     clip, so the content column is the one scroll container and the scrollbar sits on its edge. */
+  padding-inline: 0;
+  overflow: visible;
+}
+
+.settings-nav-group {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: var(--settings-space-1);
+}
+
+/* Each group carries a header, so the header names the boundary and the gap around it separates the groups. A
+   hairline under a 24px label would draw the same boundary twice. */
+.settings-nav-group + .settings-nav-group {
+  padding-block-start: var(--settings-space-3);
+}
+
+/* A sidebar label, not a control: small, quiet, and only interactive when it carries an action. It sits a step under
+   the nav rows in weight, at 13px so the CJK glyphs stay legible. */
+.settings-nav-group-header {
+  display: flex;
+  height: 28px;
+  min-height: 28px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-inline: 12px;
+  border-radius: var(--settings-radius-sm);
+  color: var(--v2-text-text-muted);
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: var(--line-height-compact);
+}
+
+.settings-nav-group-header [data-component="icon-button-v2"] {
+  opacity: 0;
+}
+
+.settings-nav-group-header:focus-within [data-component="icon-button-v2"] {
+  opacity: 1;
+}
+
+.settings-nav-group-header:focus-within {
+  background: var(--v2-overlay-simple-overlay-hover);
+}
+
+/* A header without an action is not a control, so only the variant that owns a button reacts to hover. */
+@media (hover: hover) {
+  .settings-nav-group-header:has([data-component="icon-button-v2"]):hover {
+    background: var(--v2-overlay-simple-overlay-hover);
+  }
+
+  .settings-nav-group-header:has([data-component="icon-button-v2"]):hover [data-component="icon-button-v2"] {
+    opacity: 1;
+  }
+}
+
+.settings-mobile-nav {
+  display: none;
+}
+
+.settings-mobile-menu-trigger {
+  min-width: 0;
+}
+
+.settings-mobile-actions {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-mobile-menu-trigger > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-mobile-menu[data-component="menu-v2-content"] {
+  max-width: calc(100vw - 32px);
+  max-height: var(--kb-popper-content-available-height);
+  overflow-y: auto;
+}
+
+.settings-about {
+  align-items: center;
+}
+
+.settings-about-content {
+  display: flex;
+  flex-shrink: 0;
+  width: 100%;
+  max-width: 560px;
+  min-height: 462px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 20px;
+  padding-block: 36px calc(32px + var(--settings-bottom-inset, 0px));
+  color: var(--v2-text-text-muted);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: var(--line-height-base);
+  letter-spacing: -0.04px;
+  text-align: center;
+}
+
+.settings-about-content p {
+  margin: 0;
+}
+
+/* The tagline is the page's own voice, so it sits at base color and 500; everything else stays in the muted
+   prose tier. The 12px tier below carries publication and product metadata. */
+.settings-about-content > p:not(.settings-about-faint) {
+  color: var(--v2-text-text-base);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.settings-about-publication > p,
+.settings-about-details > p {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: var(--line-height-compact);
+}
+
+.settings-about-intro,
+.settings-about-credits,
+.settings-about-publication,
+.settings-about-details {
+  display: flex;
+  flex-direction: column;
+}
+
+.settings-about-intro {
+  gap: 8px;
+}
+
+/* The version button and the update link are two controls, so they take the control-to-control step rather than the
+   inline 8px that separates a label from its value. */
+.settings-about-version-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.settings-about-version {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  min-height: 24px;
+  align-items: center;
+  gap: 6px;
+  margin-block: -2px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--settings-radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  line-height: var(--line-height-compact);
+  cursor: pointer;
+  transition: color 120ms ease;
+}
+
+.settings-about-version::before {
+  position: absolute;
+  z-index: -1;
+  inset-block: 0;
+  inset-inline: -6px;
+  border-radius: var(--settings-radius-sm);
+  background: transparent;
+  content: "";
+  transition: background-color 120ms ease;
+}
+
+.settings-about-version:hover {
+  color: var(--v2-text-text-base);
+}
+
+.settings-about-version:focus-visible {
+  color: var(--v2-text-text-base);
+  outline: var(--settings-focus-outline);
+  outline-offset: 2px;
+}
+
+.settings-about-version:hover::before,
+.settings-about-version:focus-visible::before {
+  background: var(--v2-background-bg-layer-02);
+}
+
+.settings-about-version:disabled {
+  cursor: default;
+}
+
+.settings-about-credits {
+  gap: 4px;
+  color: var(--v2-text-text-muted);
+  font-size: 13px;
+  line-height: var(--line-height-compact);
+}
+
+.settings-about-publication,
+.settings-about-details {
+  gap: 8px;
+}
+
+/* The Vulkara wordmark carries its own brand fill, so it needs no colour or opacity here; the height is set and
+   the width follows the SVG's 379.88:84.9 ratio. */
+.settings-about-wordmark {
+  width: auto;
+  height: 36px;
+  flex-shrink: 0;
+}
+
+.settings-about-identity {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-about-description {
+  color: var(--v2-text-text-base);
+  font-size: var(--font-size-small);
+  font-weight: 500;
+  line-height: var(--line-height-base);
+}
+
+.settings-about-copy {
+  display: flex;
+  max-width: 430px;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.settings-about-copy p {
+  color: var(--v2-text-text-muted);
+  font-size: 13px;
+  line-height: var(--line-height-compact);
+}
+
+.settings-about-author {
+  color: var(--v2-text-text-base);
+  font-size: var(--font-size-small);
+  font-weight: 500;
+  line-height: var(--line-height-base);
+}
+
+/* The upstream attribution line above the copyright footer. Muted, not faint, because faint sits at 3.8:1 and this
+   is real text. */
+.settings-about-faint {
+  color: var(--v2-text-text-muted);
+  font-size: 13px;
+  line-height: var(--line-height-compact);
+}
+
+.settings-about-legal {
+  width: 108px;
+  height: 20px;
+}
+
+.settings-about-copyright {
+  display: flex;
+  width: 100%;
+  flex-shrink: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  color: var(--v2-text-text-muted);
+  font-size: 12px;
+  line-height: var(--line-height-compact);
+}
+
+/* The brush SVG is one path filled at 20% opacity, so it works as a mask: the element's own colour supplies the ink
+   and the theme's text base keeps the mark readable on both schemes. */
+.settings-about-anomaly-brush {
+  display: block;
+  width: 127px;
+  height: 48px;
+  flex-shrink: 0;
+  background-color: var(--v2-text-text-base);
+  mask-image: url("./about/anomaly-brush.svg");
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: 100% 100%;
+  pointer-events: none;
+}
+
+.settings-about-content a {
+  color: inherit;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.settings-about-content a:hover,
+.settings-about-content a:focus-visible {
+  color: var(--v2-text-text-base);
+  text-decoration: underline;
+}
+
+.settings-about-link {
+  min-height: 24px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--v2-text-text-muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  line-height: var(--line-height-compact);
+  letter-spacing: inherit;
+}
+
+.settings-about-link:hover,
+.settings-about-link:focus-visible {
+  color: var(--v2-text-text-accent);
+  text-decoration: underline;
+}
+
+.settings-notices-scroll {
+  width: 100%;
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.settings-notices {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: 16px;
+  /* The dialog header insets its own copy by 16px; the list lines up with it instead of starting 4px further in. */
+  padding: 0 16px 16px;
+  color: var(--v2-text-text-muted);
+  font-size: 13px;
+  line-height: var(--line-height-base);
+}
+
+.settings-notice {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--settings-radius-md);
+  background: var(--v2-background-bg-layer-01);
+  box-shadow: inset 0 0 0 var(--settings-hairline) var(--v2-border-border-muted);
+}
+
+/* The crate sections keep the flat section rhythm; only the crate list is a card. */
+.settings-notice.settings-crates {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.settings-notice p {
+  margin: 0;
+}
+
+.settings-notice-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--v2-text-text-muted);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: var(--line-height-compact);
+}
+
+.settings-notice-heading span {
+  color: var(--v2-text-text-muted);
+  font-weight: 400;
+}
+
+.settings-notice-heading a {
+  color: inherit;
+}
+
+.settings-notice summary {
+  padding-block: 4px;
+  color: var(--v2-text-text-muted);
+  font-size: 12px;
+  line-height: var(--line-height-compact);
+  cursor: pointer;
+}
+
+.settings-notice pre {
+  margin: 0;
+  font-family: var(--font-family-mono);
+  font-size: 12px;
+  line-height: var(--line-height-compact);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.settings-notice details pre {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: var(--settings-radius-sm);
+  background: var(--v2-background-bg-deep);
+  color: var(--v2-text-text-muted);
+}
+
+.settings-crates {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.settings-crates h3,
+.settings-crates h4 {
+  margin: 0;
+  font-size: 13px;
+  line-height: var(--line-height-base);
+}
+
+.settings-crates h4 {
+  margin-top: 8px;
+  color: var(--v2-text-text-base);
+  font-weight: 400;
+}
+
+.settings-crate-list {
+  display: flex;
+  flex-direction: column;
+  margin: 8px 0 0;
+  padding: 0 16px;
+  /* One card material in this sheet: the same layer and inset hairline as the notice cards above it. */
+  border-radius: var(--settings-radius-md);
+  background: var(--v2-background-bg-layer-01);
+  box-shadow: inset 0 0 0 var(--settings-hairline) var(--v2-border-border-muted);
+  list-style: none;
+}
+
+.settings-crate {
+  display: flex;
+  min-height: 44px;
+  flex-direction: column;
+  justify-content: center;
+  padding-block: 10px;
+  color: var(--v2-text-text-base);
+  font-size: 12px;
+  line-height: var(--line-height-compact);
+}
+
+.settings-crate:not(:last-child) {
+  border-bottom: var(--hairline) solid var(--v2-border-border-base);
+}
+
+.settings-crate-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: var(--line-height-compact);
+}
+
+.settings-crate-heading > span:first-child {
+  color: var(--v2-text-text-muted);
+}
+
+.settings-crate-heading a {
+  color: var(--v2-text-text-base);
+}
+
+.settings-crate-heading > span:last-child {
+  flex-shrink: 0;
+  color: var(--v2-text-text-muted);
+}
+
+.settings-crate-heading strong {
+  color: var(--v2-text-text-base);
+  font-weight: 400;
+}
+
+.settings-crate p {
+  color: var(--v2-text-text-muted);
+  font-size: 13px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.settings-crates summary span {
+  margin-inline-start: 8px;
+}
+
+.settings-crates details > p {
+  margin-top: 8px;
+}
+
+.settings-back {
+  display: flex;
+  flex-shrink: 0;
+  height: 28px;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  padding-inline: 8px;
+  border: 0;
+  border-radius: var(--settings-radius-sm);
+  background: transparent;
+  color: var(--v2-text-text-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: var(--line-height-compact);
+  text-align: start;
+  cursor: pointer;
+  transition: background-color 120ms ease-out;
+}
+
+/* The desktop sidebar renders the back control as a full-width row on the same metric as the navigation items below
+   it; the mobile header keeps the 28px inline button so it still centers on the collapsed-sidebar toggle. The row
+   carries the nav list's scrollbar lane on the button itself, so it shares one width and one left edge with the
+   search field and the items instead of hanging 8px wider on each side. */
+.settings-nav > .settings-nav-back-tooltip {
+  display: flex;
+  margin-inline: var(--scrollbar-size, 8px);
+}
+
+.settings-nav .settings-back {
+  height: var(--settings-nav);
+  margin-inline: var(--scrollbar-size, 8px);
+  padding-inline: var(--settings-space-3);
+}
+
+.settings-back:hover,
+.settings-back:focus-visible {
+  background: var(--v2-overlay-simple-overlay-hover);
+  color: var(--v2-text-text-base);
+}
+
+[dir="rtl"] .settings-back-icon {
+  transform: scaleX(-1);
+}
+
+/* The shared container already paints the opaque material; a variant must not paint the translucent one back. */
+
+[data-component="dialog-v2"][data-variant="settings"] [data-slot="dialog-body"] {
+  padding: 0;
+  overflow: hidden;
+}
+
+.settings-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  /* The tab content slot defaults to `overflow: auto`, which made every page panel its own scroll container: the
+     scrollbar then sat on the panel's 760px edge, in the middle of the window. The page scrolls in .settings-content,
+     which spans the content column to the window edge, so the panel must not scroll. Dialog panels keep their own
+     scroll because the dialog body has a fixed height. */
+  overflow: visible;
+  user-select: none;
+  container: settings-panel / inline-size;
+}
+
+[data-component="dialog-v2"] .settings-panel {
+  height: 100%;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+/* `[data-component="tabs-v2"] [data-slot="tabs-v2-content"]` sets `overflow: auto` at (0,2,0), so the panel needs the
+   extra class to win over it. */
+.settings-screen [data-slot="tabs-v2-content"].settings-panel {
+  overflow: visible;
+}
+
+.settings-panel :is(input, textarea, [contenteditable="true"]) {
+  user-select: text;
+}
+
+.settings-tab-header {
+  position: sticky;
+  top: 0;
+  z-index: var(--layer-sticky);
+  /* The header opens the page: 24px above the title and 16px under it, so the title reads as the page heading
+     rather than a toolbar label. No hairline here: the fade below the head separates it from the list. */
+  padding: var(--settings-space-6) var(--settings-content-inset) var(--settings-space-4);
+  background: var(--v2-background-bg-base);
+}
+
+.settings-tab-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  min-width: 0;
+}
+
+.settings-tab-header-copy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.settings-tab-title {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 28px;
+  color: var(--v2-text-text-base);
+}
+
+.settings-tab-description {
+  margin: 0;
+  color: var(--v2-text-text-muted);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: var(--line-height-base);
+}
+
+/* As tall as the title's line box, so header actions center on the title rather than on the title and description. */
+.settings-tab-header-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-self: flex-start;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  height: 28px;
+}
+
+.settings-tab-header-actions:not(:has(*)) {
+  display: none;
+}
+
+.settings-server-switcher[data-component="button-v2"] {
+  min-width: 180px;
+  max-width: 280px;
+  gap: 6px;
+  padding-inline: 6px;
+}
+
+.settings-server-switcher-icon {
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  color: var(--v2-icon-icon-muted);
+  font-size: 11px;
+}
+
+.settings-server-switcher-label {
+  flex-shrink: 0;
+  color: var(--v2-text-text-muted);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+}
+
+.settings-server-switcher-name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--v2-text-text-base);
+  font-size: 13px;
+  line-height: var(--line-height-compact);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-server-switcher-chevron {
+  width: 16px;
+  flex-shrink: 0;
+  color: var(--v2-icon-icon-muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.settings-server-switcher-menu[data-component="menu-v2-content"] {
+  min-width: 220px;
+  max-width: min(260px, calc(100vw - 32px));
+}
+
+/* One grid for every row: a 16px status or icon column, the name, then the selection check. */
+.settings-server-switcher-menu [data-component="menu-v2-item"] {
+  padding-inline-start: 8px;
+}
+
+.settings-server-switcher-option {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: var(--v2-text-text-base);
+  font-size: 13px;
+  line-height: var(--line-height-compact);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-server-switcher-status {
+  flex-shrink: 0;
+  color: var(--v2-text-text-muted);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.settings-server-unavailable {
+  display: flex;
+  width: 100%;
+  min-height: 280px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 32px;
+  text-align: center;
+}
+
+.settings-server-unavailable-icon {
+  display: flex;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--settings-radius-md);
+  background: var(--v2-state-bg-warning);
+  color: var(--v2-state-fg-warning);
+}
+
+.settings-server-unavailable-title {
+  color: var(--v2-text-text-base);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+}
+
+.settings-server-unavailable-description {
+  max-width: 420px;
+  color: var(--v2-text-text-muted);
+  font-size: 13px;
+  line-height: var(--line-height-compact);
+}
+
+.settings-server-unavailable-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.settings-server-unavailable-error {
+  max-width: 480px;
+  padding: 10px 12px;
+  border-radius: var(--settings-radius-sm);
+  background: var(--v2-background-bg-deep);
+  box-shadow: inset 0 0 0 var(--hairline) var(--v2-border-border-muted);
+  color: var(--v2-text-text-muted);
+  font-size: 12px;
+  line-height: var(--line-height-compact);
+}
+
+.settings-tab-body {
+  display: flex;
+  flex-direction: column;
+  /* Sections are groups: 24px between them, 8px from a section title to its card. */
+  gap: var(--settings-space-6);
+  width: 100%;
+  padding: var(--settings-space-4) var(--settings-content-inset) calc(96px + var(--settings-bottom-inset, 0px));
+}
+
+.settings-tab-body--sectioned {
+  padding-top: var(--settings-space-5);
+}
+
+[data-slot="settings-row-description"] a.settings-link {
+  color: var(--v2-text-text-accent);
+  cursor: pointer;
+  text-decoration: none;
+}
+
+[data-slot="settings-row-description"] a.settings-link:hover {
+  color: var(--v2-text-text-accent-hover);
+}
+
+.settings-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--settings-space-2);
+}
+
+/* A group header names the boundary, so it sits below the rows in weight: muted ink, regular weight, one step under
+   the row title. A bold primary-colour label competed with the rows it was meant to organize. */
+.settings-section-title {
+  margin: 0;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: var(--line-height-compact);
+  color: var(--v2-text-text-muted);
+}
+
+/* A section's description sits under its title and above its card, in the same muted ink as a row description. */
+.settings-section-description {
+  margin: 0;
+  color: var(--v2-text-text-muted);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: var(--line-height-compact);
+}
+
+.settings-section-stack {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  min-width: 0;
+  gap: var(--settings-space-5);
+}
+
+[data-component="settings-list"] {
+  /* The card owns the inset and its rows own the fill: the list has no inline padding, and every direct child
+     receives the inset as its own padding. A row's box therefore reaches the card edge, so a hover or selected
+     background is a full-width band instead of stopping 16px short, while its content stays where it was. The
+     separator insets itself by the same variables. A caller must not re-apply the inset to a row. */
+  --settings-list-inset: var(--settings-space-4);
+  --settings-list-inset-start: var(--settings-list-inset);
+  --settings-list-inset-end: var(--settings-list-inset);
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  padding-inline: 0;
+  overflow: hidden;
+  /* One card material for every list: a fill one step off the page, a transparent border that keeps the box, and a
+     0.5px inset hairline that survives fractional widths. A card does not lift; depth is reserved for overlays. */
+  border: 1px solid transparent;
+  border-radius: var(--settings-card-radius);
+  background-color: var(--settings-card-bg);
+  box-shadow: inset 0 0 0 var(--settings-hairline) var(--settings-card-border);
+}
+
+/* `:where` keeps this a default: a child that needs its own inline padding (a provider row, a card inside a stack)
+   still wins, and nothing has to re-apply the card inset from outside. */
+:where([data-component="settings-list"]) > * {
+  padding-inline: var(--settings-list-inset-start) var(--settings-list-inset-end);
+}
+
+/* The separator is drawn, not laid out: a 0.5px border adds half a pixel to every row, which is why a 59px row
+   measured 59.5px. Absolute positioning keeps the hairline without touching the row's box. */
+[data-component="settings-list"] > [data-component="settings-row"] {
+  position: relative;
+}
+
+[data-component="settings-list"] > [data-component="settings-row"]:not(:last-child)::after {
+  position: absolute;
+  inset-inline: var(--settings-list-inset-start) var(--settings-list-inset-end);
+  bottom: 0;
+  height: var(--hairline);
+  background: var(--v2-border-border-muted);
+  content: "";
+}
+
+[data-component="settings-list"][data-variant="catalog"] {
+  --settings-list-row-padding: 10px;
+  --settings-list-icon-gap: var(--settings-space-2);
+}
+
+[data-component="settings-row"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--settings-space-4);
+  min-width: 0;
+  min-height: var(--settings-row-min-height, 44px);
+  padding-block: var(--settings-list-row-padding, 10px);
+}
+
+[data-component="settings-row"][data-align="start"] {
+  align-items: flex-start;
+}
+
+@media (min-width: 640px) {
+  [data-component="settings-row"] {
+    flex-wrap: nowrap;
+  }
+}
+[data-slot="settings-row-copy"] {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--settings-space-1);
+}
+
+[data-slot="settings-row-title"] {
+  font-style: normal;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: var(--line-height-base);
+  letter-spacing: -0.04px;
+  color: var(--v2-text-text-base);
+  overflow-wrap: anywhere;
+  font-variation-settings: "slnt" 0;
+}
+
+[data-slot="settings-row-description"] {
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 20px;
+  color: var(--v2-text-text-muted);
+  overflow-wrap: anywhere;
+}
+
+[data-slot="settings-row-control"] {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  width: 100%;
+  flex-shrink: 0;
+}
+
+/* Scoped to Settings: the same slot is used by the provider dialog's 16px checkbox column, which must not grow. */
+:is(.settings-screen, [data-component="dialog-v2"][data-variant="settings"])
+  [data-slot="settings-row-control"] {
+  min-height: var(--settings-row-control);
+}
+
+/* The :has() belongs on the control, not on its div. Chromium checks a div:has() subject against every div in the
+   document and flags each one, then restyles a flagged div whenever an element is inserted anywhere beneath it, which
+   is every ancestor of a streaming answer. No padding here: the switch's real hit area is the ::after below, because
+   padding on this wrapper never forwarded the click to the switch. */
+[data-slot="settings-row-control"]:has(> div [data-component="switch"]) > div,
+[data-slot="settings-row-control"] > [data-component="switch"] {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* switch.css paints the control at 24x16. The settings row needs a 28x28 target, and the two missing vertical pixels
+   are more than the horizontal ones, so the pad is asymmetric: it grows the hit area without moving the switch. */
+:is(.settings-screen, [data-component="dialog-v2"][data-variant="settings"])
+  [data-component="switch"]
+  [data-slot="switch-control"] {
+  position: relative;
+}
+
+:is(.settings-screen, [data-component="dialog-v2"][data-variant="settings"])
+  [data-component="switch"]
+  [data-slot="switch-control"]::after {
+  position: absolute;
+  inset: -6px -2px;
+  content: "";
+}
+
+/* select.css sizes a standalone select's value at 15px. In a settings row the value faces a 13px label, so a larger
+   value inverts the hierarchy. Keep the value on the row's compact metric; the 18px line height already matches. */
+:is([data-component="dialog-v2"][data-variant="settings"], .settings-screen)
+  [data-component="select-v2"]
+  [data-slot="select-v2-value-text"] {
+  font-size: 13px;
+  line-height: var(--line-height-compact);
+}
+
+/* base.css silences focus rings with `outline: none !important` for every button-like element, and a normal
+   declaration cannot beat that. Rings are restored here, inside settings only, which uses the compact switch: the
+   standard appearance draws its own ring, and the compact control keeps its elevation shadow, so the ring is an
+   outline on the control rather than a second shadow. */
+:is([data-component="dialog-v2"][data-variant="settings"], .settings-screen)
+  [data-component="switch"][data-appearance="compact"]
+  [data-slot="switch-input"]:focus-visible
+  ~ [data-slot="switch-control"] {
+  outline: var(--settings-focus-outline);
+  outline-offset: 2px;
+}
+
+:is([data-component="dialog-v2"][data-variant="settings"], .settings-screen)
+  [data-component="button-v2"]:focus-visible {
+  outline: var(--settings-focus-outline) !important;
+  outline-offset: 2px;
+}
+
+@media (min-width: 640px) {
+  [data-slot="settings-row-control"] {
+    width: auto;
+    /* A fixed control column keeps the left edge of every switch, select and button on one axis, so a page reads as
+       a column of answers instead of a ragged right edge. */
+    min-width: var(--settings-row-control-min);
+    flex-shrink: 0;
+  }
+}
+
+[data-slot="settings-row-control"] [data-component="text-input-v2"] {
+  width: 100%;
+}
+
+:is([data-component="dialog-v2"][data-variant="settings"], .settings-screen) [data-component="select-v2-root"] {
+  width: fit-content;
+  max-width: 100%;
+}
+
+:is([data-component="dialog-v2"][data-variant="settings"], .settings-screen) [data-component="select-v2"] {
+  max-width: 100%;
+}
+
+/* An inline select renders at 24px, so it sat on a different baseline than the row's 28px switch. Both controls in
+   the row now read --settings-row-control. */
+:is([data-component="dialog-v2"][data-variant="settings"], .settings-screen)
+  [data-slot="settings-row-control"]
+  [data-component="select-v2"][data-appearance="inline"] {
+  height: var(--settings-row-control);
+}
+
+:is([data-component="dialog-v2"][data-variant="settings"], .settings-screen) [data-component="button-v2"] {
+  width: fit-content;
+  max-width: 100%;
+}
+
+[data-component="tabs-v2"][data-variant="settings"][data-orientation="vertical"] > [data-slot="tabs-v2-list"] {
+  background-color: transparent;
+}
+
+/* Both columns scroll internally: .settings-nav-groups and .settings-content own their overflow, so the
+   shell never scrolls and the sidebar is no longer sticky inside a page scroller. */
+
+/* Windows: the settings sheet is a card inside the window rather than the window itself. The rail runs the full
+   height of the window and its first row clears the window edge, while the sheet keeps the workspace's rounded
+   top-left corner. The bar therefore carries only its workspace segment: the rail supplies its own head, and the
+   shared left segment (an empty placeholder here) would otherwise sit on top of the back row. */
+html[data-os="windows"] [data-settings].settings-surface > [data-slot="replica-titlebar"] {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  z-index: 3;
+  pointer-events: none;
+  /* A drag region is resolved by the OS, not by pointer events, so the bar must give its drag up here or the back
+     row underneath it never receives a click. */
+  -webkit-app-region: no-drag;
+}
+
+html[data-os="windows"] [data-settings].settings-surface > [data-slot="replica-titlebar"] > [data-slot="replica-titlebar-side"] {
+  display: none;
+}
+
+html[data-os="windows"] [data-settings].settings-surface > [data-slot="replica-titlebar"] > [data-slot="replica-titlebar-main"] {
+  margin-inline-start: var(--settings-rail-width);
+  /* The bar keeps the window draggable, but only over its own segment: the rail's back row below it stays clickable. */
+  pointer-events: auto;
+  -webkit-app-region: drag;
+  /* The caption reads as part of the page, not as the conversation chrome it shares the strip with. */
+  background: var(--settings-canvas);
+  background-attachment: fixed;
+}
+
+html[data-os="windows"] [data-settings].settings-surface > .settings-screen {
+  border-radius: var(--radius-card) 0 0 0;
+}
+
+/* The rail starts at the window's top edge, so its first row lands on the caption line. The page keeps a row of its
+   own for that line instead of scrolling under it: the rail spans both rows, the content starts under the caption,
+   and nothing can scroll behind the title. */
+html[data-os="windows"] [data-settings] .settings {
+  grid-template-rows: var(--titlebar-height) minmax(0, 1fr);
+}
+
+/* The rail's first row keeps the inset the menu has elsewhere: flush against the window edge the back button read as
+   part of the caption line instead of the first entry of the column. */
+html[data-os="windows"] [data-settings] .settings-nav {
+  padding-block-start: var(--settings-space-3);
+}
+
+html[data-os="windows"] [data-settings] .settings-sidebar {
+  grid-column: 1;
+  grid-row: 1 / -1;
+}
+
+html[data-os="windows"] [data-settings] .settings-content {
+  grid-column: 2;
+  grid-row: 2;
+  min-height: 0;
+}
+
+/* Narrow windows keep the rail, not a vanished menu: every row keeps its icon, names itself in a tooltip, and the
+   column stays at the bar's width so the bar and the column remain one piece. */
+@media (max-width: 1024px) {
+  .settings-surface {
+    --settings-rail-width: 56px;
+  }
+
+  /* The rail is narrower than the lights' lead, so the segment gives that room up and the buttons float over the
+     workspace segment instead. */
+  [data-settings] [data-slot="replica-titlebar-side"] {
+    padding-inline-start: 0;
+  }
+
+  html[data-os="macos"] [data-settings] [data-slot="replica-titlebar-main"] {
+    padding-inline-start: 92px;
+  }
+}
+
+@container settings-screen (max-width: 1024px) {
+  .settings-screen > .settings {
+    grid-template-columns: var(--settings-rail-width) minmax(0, 1fr);
+  }
+
+  .settings-screen
+    > .settings[data-component="tabs-v2"][data-variant="settings"][data-orientation="vertical"]
+    > .settings-sidebar {
+    width: var(--settings-rail-width);
+    min-width: var(--settings-rail-width);
+  }
+
+  .settings-nav {
+    padding-inline: var(--settings-space-2);
+  }
+
+  /* The rail has no room for the search field; Cmd+K still reaches every page. */
+  .settings-nav .settings-search {
+    display: none;
+  }
+
+  .settings-nav-group {
+    gap: 2px;
+  }
+
+  .settings-nav-group-header {
+    height: 16px;
+    min-height: 16px;
+    padding: 0;
+  }
+
+  .settings-nav-group-header > span {
+    display: none;
+  }
+
+  .settings-sidebar .settings-nav-groups [data-slot="tabs-v2-trigger"] {
+    justify-content: center;
+    padding: 0;
+  }
+
+  /* The rail keeps the way out as a bare icon on the same metric as the rows; its name lives in the tooltip. */
+  .settings-nav > .settings-nav-back-tooltip {
+    margin-inline: 0;
+    justify-content: center;
+  }
+
+  .settings-nav .settings-back {
+    width: var(--settings-nav);
+    margin-inline: 0;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .settings-back-label {
+    display: none;
+  }
+
+  .settings-nav-group .settings-nav-item-label {
+    display: none;
+  }
+}
+
+@container settings-screen (max-width: 640px) {
+  .settings-screen > .settings[data-component="tabs-v2"] {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .settings-mobile-nav {
+    position: relative;
+    z-index: calc(var(--layer-sticky) + 1);
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 8px var(--settings-mobile-inner-inset, 16px);
+    border-bottom: var(--hairline) solid var(--v2-border-border-muted);
+    background: var(--v2-background-bg-base);
+  }
+
+  .settings-mobile-nav .settings-back {
+    flex-shrink: 0;
+  }
+
+  .settings-screen > .settings > .settings-content {
+    flex: 1;
+    min-height: 0;
+    max-width: none;
+  }
+
+  .settings-screen > .settings {
+    --settings-content-inset: 16px;
+  }
+
+  .settings-screen
+    > .settings[data-component="tabs-v2"][data-variant="settings"][data-orientation="vertical"]
+    > .settings-sidebar {
+    width: 100%;
+    min-width: 0;
+    /* Stacked above the content column, the sidebar is a row of its own content height. The base
+       `height: 100%` would fill the whole column and squeeze .settings-content to zero height. */
+    height: auto;
+    padding: 8px var(--settings-mobile-inner-inset, 16px);
+    flex-shrink: 0;
+    /* The divider separates the two desktop columns; full width it would hang on the page edge. */
+    border-inline-end: 0;
+  }
+
+  .settings-nav {
+    width: 100%;
+    height: auto;
+    padding: 0;
+  }
+
+  /* The scrollbar lane is desktop-only: full width there is no lane to reserve, and the 8px margin would
+     push the search 8px past the back button in the mobile nav. */
+  .settings-nav .settings-search {
+    margin-inline: 0;
+  }
+
+  .settings-nav > .settings-nav-back-tooltip,
+  .settings-sidebar .settings-nav-groups[data-slot="tabs-v2-list"] {
+    display: none;
+  }
+
+  .settings-screen > .settings > .settings-sidebar[data-searchable="false"] {
+    display: none;
+  }
+
+  .settings-search [data-slot="text-input-v2-input"] {
+    font-size: 18px;
+  }
+
+  /* A 13px filter zooms the page when it takes focus on iOS, so the page-level filter uses the 16px input floor.
+     The prefix raises this above the base 13px rule further down the file; same specificity without it loses. */
+  .settings-screen .settings-filter-search [data-slot="text-input-v2-input"] {
+    font-size: 16px;
+  }
+}
+
+@container settings-panel (max-width: 520px) {
+  .settings-tab-header-row {
+    flex-wrap: wrap;
+  }
+
+  /* Wrapped below the description, the actions no longer share the title's line. */
+  .settings-tab-header-actions {
+    height: auto;
+  }
+
+  .settings-tab-header-row [data-component="select-v2-root"] {
+    width: 100%;
+  }
+
+  .settings-tab-header-row [data-component="select-v2"] {
+    width: 100%;
+  }
+
+  [data-component="settings-row"] {
+    flex-wrap: wrap;
+  }
+
+  [data-slot="settings-row-control"] {
+    width: 100%;
+  }
+
+  /* Same 16px floor as the page filter on a phone-width screen. */
+  .settings-screen .settings-filter-search [data-slot="text-input-v2-input"] {
+    font-size: 16px;
+  }
+}
+
+/* A section header names the group and counts it: the number is secondary to the label, so it takes the muted palette
+   and a compact pill instead of the title's weight. */
+.settings-section-title:has(.settings-section-count) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.settings-section-count {
+  display: inline-flex;
+  min-width: 18px;
+  height: 18px;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 4px;
+  border-radius: var(--settings-radius-sm);
+  background: var(--v2-overlay-simple-overlay-hover);
+  color: var(--v2-text-text-muted);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 18px;
+}
+
+[data-color-scheme="light"] .settings-section-count {
+  background: var(--v2-overlay-simple-overlay-hover);
+}
+
+.settings-tab-header.settings-tab-header--stacked {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.settings-tab-header--stacked > .settings-tab-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.settings-tab-search {
+  position: relative;
+  display: flex;
+  width: 100%;
+  max-width: 360px;
+  min-height: var(--settings-nav);
+  align-items: center;
+}
+
+.settings-tab-search [data-component="text-input-v2"] {
+  width: 100%;
+}
+
+/* Matches the sidebar search field's 30px box: both are page-level filters on the nav metric, not form inputs. */
+.settings-filter-search [data-component="text-input-v2"] {
+  height: var(--settings-nav);
+  border-radius: var(--settings-radius-lg);
+  background: var(--v2-background-bg-layer-01);
+  box-shadow: inset 0 0 0 var(--settings-hairline) var(--v2-border-border-muted);
+  transition: background-color 120ms ease-out;
+}
+
+.settings-filter-search [data-component="text-input-v2"]:is(:hover, :focus-within):not([data-disabled]) {
+  background: var(--v2-background-bg-layer-01);
+}
+
+.settings-filter-search [data-component="text-input-v2"]:focus-within:not([data-disabled]) {
+  box-shadow: inset 0 0 0 1px var(--v2-border-border-focus);
+}
+
+.settings-filter-search [data-slot="text-input-v2-input"] {
+  font-size: 13px;
+}
+
+:root[data-motion="reduce"] .settings-filter-search [data-component="text-input-v2"] {
+  transition: none;
+}
+
+.settings-filter-search [data-slot="text-input-v2-input"] {
+  padding-inline-end: 0;
+}
+
+.settings-filter-search [data-slot="text-input-v2-leading-icon"] {
+  padding-inline-start: 10px;
+}
+
+.settings-filter-search [data-slot="text-input-v2-value"] {
+  gap: 8px;
+}
+
+.settings-filter-search [data-slot="text-input-v2-icon-button"][data-variant="clear"] {
+  margin-inline-end: -4px;
+}
+
+.settings-tab-search-empty {
+  display: flex;
+  width: 60%;
+  justify-content: center;
+  margin-inline: auto;
+  padding-block: 32px;
+}
+
+.settings-tab-search-empty .settings-search-empty {
+  justify-content: center;
+  padding-inline: 0;
+}
+
+.settings-tab-search-empty .settings-search-empty-quoted {
+  flex: 0 1 auto;
+}
+
+.settings-project-empty-card {
+  display: flex;
+  width: 100%;
+  min-height: 180px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  border: var(--settings-hairline) dashed var(--v2-border-border-strong);
+  border-radius: var(--settings-radius-md);
+  background: var(--v2-background-bg-layer-01);
+  text-align: center;
+}
+
+/* Section spacing comes from `.settings-tab-body`'s shared 20px, and the group gap below is the 8px from a header to
+   its card. The page does not restate either. */
+.settings-models .settings-section {
+  gap: 8px;
+}
+
+/* A model group card is a surface, not an outline. The shared card fill is the canvas fill in the light scheme, so an
+   expanded group read as its rows floating on the page with only a hairline to hold them. Layer 2 is the first surface
+   a reader can see on the canvas in both schemes; dark already used it for this card. Scoped to this page: the manage
+   and connect dialogs paint their own surfaces. */
+.settings-tab-body.settings-models {
+  --settings-card-bg: var(--v2-background-bg-layer-02);
+}
+
+/* A provider section carries the card; its model list stays flush inside it. The card does not clip: every child that
+   could reach a corner is inset, so the rounded card edge still reads clean. */
+.settings-models .settings-section[data-component="settings-models-provider"] {
+  overflow: visible;
+  border: 1px solid transparent;
+  border-radius: var(--settings-card-radius);
+  background-color: var(--settings-card-bg);
+  box-shadow: inset 0 0 0 var(--settings-hairline) var(--settings-card-border);
+}
+
+.settings-models .settings-section > [data-component="settings-list"] {
+  /* Model rows start where a group label does: 12px header padding + 4px trigger padding + 20px chevron + 8px gap. */
+  --settings-list-inset-start: 44px;
+  --settings-list-inset-end: 12px;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  border-inline: 0;
+  border-bottom: 0;
+  border-top: var(--hairline) solid var(--v2-border-border-base);
+}
+
+.settings-models .settings-section[data-expanded] {
+  padding-bottom: 12px;
+}
+
+/* A collapsed card ends at its header, so the header also carries the card's bottom corners; otherwise its square
+   fill overhangs the card's rounded edge. Scoped to the settings page: the manage dialog keeps its square header. */
+.settings-tab-body.settings-models
+  .settings-section[data-component="settings-models-provider"]:not([data-expanded])
+  > .settings-models-group-header {
+  border-radius: var(--settings-card-radius);
+}
+
+/* One header for both tiers: the chevron leads, and the trigger keeps the same height and padding. Console groups
+   differ only by the indentation of their container. */
+.settings-models-group-header {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 44px;
+  align-items: center;
+  padding: 4px 12px;
+  /* The header is the top of its provider card, so it shares the card's top corners. */
+  border-radius: var(--settings-radius-md) var(--settings-radius-md) 0 0;
+}
+
+.settings-models-group-trigger:disabled {
+  cursor: default;
+}
+
+.settings-models-group-chevron {
+  display: flex;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  color: var(--v2-icon-icon-muted);
+}
+
+.settings-models-group-chevron svg {
+  transition: transform 150ms ease;
+}
+
+.settings-models-group-chevron svg.collapsed {
+  transform: rotate(-90deg);
+}
+
+:dir(rtl) .settings-models-group-chevron svg.collapsed {
+  transform: rotate(90deg);
+}
+
+.settings-models-group-label {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+}
+
+/* A group header names the section, so it reads quieter and denser than the rows it introduces: 12px/550 muted
+   against the rows' 13px/400 base. */
+.settings-models-group-title {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--v2-text-text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: var(--line-height-compact);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A step below the group title in size and weight: the count is metadata. It stays on the muted ink because faint at
+   11px falls under the 4.5:1 contrast a small text needs on both schemes, and 11px/400 still separates it from the
+   12px/550 title. */
+.settings-models-group-count,
+.provider-model-group-count {
+  flex-shrink: 0;
+  color: var(--v2-text-text-muted);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: var(--line-height-compact);
+  white-space: nowrap;
+}
+
+.provider-model-groups {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.settings-models-console-groups {
+  margin-inline-start: 12px;
+  padding-inline-start: 16px;
+  border-inline-start: var(--hairline) solid var(--v2-border-border-base);
+}
+
+.provider-model-group {
+  min-width: 0;
+  /* The header pins inside the card, so the card must not clip it. */
+  overflow: visible;
+  border: 1px solid transparent;
+  border-radius: var(--settings-card-radius);
+  background-color: var(--settings-card-bg);
+  box-shadow: inset 0 0 0 var(--settings-hairline) var(--settings-card-border);
+}
+
+.provider-model-group-header {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 44px;
+  align-items: center;
+  padding: 4px 12px;
+  /* The header tops its group card, so it takes the card's top corners; the list below squares them off. */
+  border-radius: var(--settings-radius-md) var(--settings-radius-md) 0 0;
+}
+
+/* Same step as the top-level header: a collapsed group ends at its header, so the header also carries the card's
+   bottom corners instead of leaving its square fill over the rounded edge. Scoped to the settings page: the manage and
+   connect dialogs keep the base radius, so their header reads the same expanded and collapsed. */
+.settings-tab-body.settings-models
+  .provider-model-group:not([data-expanded])
+  > .provider-model-group-header {
+  border-radius: var(--settings-card-radius);
+}
+
+/* Both tiers use the same trigger: one height, radius and padding, so a Console group differs only by the indentation
+   of its container. base.css silences button outlines, so the focus ring is the settings shadow, as on the rows. */
+.settings-models-group-trigger,
+.provider-model-group-trigger {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  height: 36px;
+  padding: 4px 8px 4px 4px;
+  border: 0;
+  border-radius: var(--settings-radius-xs);
+  background: transparent;
+  color: var(--v2-text-text-base);
+  text-align: start;
+}
+
+.provider-model-group-trigger:focus-visible,
+.settings-models-group-trigger:focus-visible {
+  outline: var(--settings-focus-outline) !important;
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .settings-models-group-trigger:not(:disabled):hover,
+  .provider-model-group-trigger:not(:disabled):hover {
+    background-color: var(--v2-background-bg-layer-02);
+  }
+}
+
+/* On the settings page the hover belongs to the band, not to the trigger inside it. The trigger is a block inset by
+   the header's own 12px gutter, so a fill on it read as a lit pill floating in the middle of the card while the
+   card's edges stayed flat. The reference is the connect dialog's provider list (`providers/connect/models.css`),
+   which paints `.provider-model-group-header` and covers the whole component. The header spans the card and already
+   carries its corners here: the top ones always, the bottom ones while collapsed (see the note above the radius
+   rules), so the wash cannot square off a rounded edge.
+   The wash is the shared hover overlay rather than a layer token: the card itself is layer 2 now, so a layer-2 hover
+   would have painted the resting colour and made the band look dead. */
+@media (hover: hover) {
+  .settings-tab-body.settings-models
+    .settings-section[data-component="settings-models-provider"]
+    > .settings-models-group-header:hover,
+  .settings-tab-body.settings-models .provider-model-group-header:hover {
+    background-color: var(--v2-overlay-simple-overlay-hover);
+  }
+
+  /* The band already answers the hover; a fill on the trigger would stack a second tone inside it. */
+  .settings-tab-body.settings-models .settings-models-group-trigger:not(:disabled):hover,
+  .settings-tab-body.settings-models .provider-model-group-trigger:not(:disabled):hover {
+    background-color: transparent;
+  }
+}
+
+/* Keyboard focus lights the same band, so the pointer and the tab order agree on what the chosen group is. The
+   trigger keeps its own ring, which is this page's focus convention (`base.css` silences button outlines). Scoped to
+   the same two headers as the hover rule above, so the Console section header is not lit by one and not the other. */
+.settings-tab-body.settings-models
+  .settings-section[data-component="settings-models-provider"]
+  > .settings-models-group-header:has(.settings-models-group-trigger:focus-visible),
+.settings-tab-body.settings-models
+  .provider-model-group-header:has(.provider-model-group-trigger:focus-visible) {
+  background-color: var(--v2-overlay-simple-overlay-hover);
+}
+
+.provider-model-group-trigger:disabled {
+  cursor: default;
+}
+
+/* A disabled trigger is a search in progress: the group is force-open and cannot collapse, so the chevron must not
+   suggest an expand action. Visibility keeps its box, so titles do not shift. */
+.settings-models-group-trigger:disabled .settings-models-group-chevron,
+.provider-model-group-trigger:disabled .provider-model-group-chevron {
+  visibility: hidden;
+}
+
+.provider-model-group-label {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.provider-model-group-title {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--v2-text-text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: var(--line-height-compact);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.provider-model-group-chevron {
+  order: -1;
+  flex-shrink: 0;
+  /* A 16px glyph in a 20px box leaves the same 8px gap to the provider icon as a direct provider's header. */
+  margin-inline: 2px;
+  color: var(--v2-icon-icon-muted);
+  transition: transform 150ms ease;
+}
+
+.provider-model-group-chevron.collapsed {
+  transform: rotate(-90deg);
+}
+
+:dir(rtl) .provider-model-group-chevron.collapsed {
+  transform: rotate(90deg);
+}
+
+.provider-model-group-actions {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  padding-inline-end: 0;
+}
+
+.provider-model-group-models {
+  padding-inline: 16px;
+}
+
+.provider-model-group-models > [data-component="settings-list"] {
+  --settings-list-inset: 0px;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  border-inline: 0;
+  border-bottom: 0;
+  border-top: var(--hairline) solid var(--v2-border-border-base);
+}
+
+/* The expanded header draws the line that was the first row's top border, so the group label and its list read as two
+   parts of one card. Conditional on `[data-expanded]`: a collapsed header ends the card, and an inner bottom line
+   there would cut across the rounded corner. The Console header is excluded: no list follows it directly. */
+.settings-tab-body.settings-models
+  .settings-section[data-component="settings-models-provider"][data-expanded]
+  > .settings-models-group-header,
+.settings-tab-body.settings-models .provider-model-group[data-expanded] > .provider-model-group-header {
+  border-bottom: var(--hairline) solid var(--v2-border-border-base);
+}
+
+/* With the header drawing that line, the list drops its own top border so no state shows two hairlines. Scoped to
+   the settings page: the manage and connect dialogs keep their header-less border, which is the only edge they have. */
+.settings-tab-body.settings-models
+  .settings-section[data-component="settings-models-provider"]
+  > [data-component="settings-list"],
+.settings-tab-body.settings-models .provider-model-group-models > [data-component="settings-list"] {
+  border-top: 0;
+}
+
+/* The header carries the fill of the card it heads, so the group label sits on the same surface as its rows. The
+   Console section is not a card (each provider inside it is), so its header keeps the page fill. */
+.settings-tab-body.settings-models [data-component="settings-models-provider"] > .settings-models-group-header,
+.settings-tab-body.settings-models .provider-model-group-header {
+  background-color: var(--settings-card-bg);
+}
+
+/* The manage dialog reads as one scrolling list: the card frame is gone, leaving only the provider hairline and the
+   row underlines. Headers sit on the dialog's glass rather than on a per-card fill. */
+.settings-manage-models-dialog .settings-models .settings-section[data-component="settings-models-provider"],
+.settings-manage-models-dialog .provider-model-group {
+  overflow: visible;
+  /* The shared card frame stops here: the dialog is one list, so only the section hairline and row underlines remain. */
+  border: 0;
+  border-radius: 0;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+}
+
+/* Group headers scroll with their rows in the dialog too: the sheet's own glass is already the fill behind them, and
+   a frozen band costs the list a fixed strip of height on every scroll. */
+.provider-model-groups--dialog {
+  padding-block: 2px;
+}
+
+:root[data-motion="reduce"] {
+  .settings-models-group-chevron svg,
+  .provider-model-group-chevron {
+    transition: none;
+  }
+}
+
+.settings-models [data-component="provider-icon"] {
+  color: var(--v2-icon-icon-base);
+}
+
+.settings-models [data-slot="settings-row-description"]:empty {
+  display: none;
+}
+
+.settings-models [data-slot="settings-row-copy"] {
+  gap: 0;
+}
+
+.settings-models [data-component="settings-row"] {
+  flex-wrap: nowrap;
+}
+
+.settings-models [data-slot="settings-row-control"] {
+  width: auto;
+  flex-shrink: 0;
+}
+
+.settings-models [data-slot="settings-row-title"] {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: var(--line-height-compact);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-models-status {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding-block: 48px;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: var(--line-height-compact);
+  color: var(--v2-text-text-muted);
+  text-align: center;
+}
+
+.settings-models-status-filter {
+  color: var(--v2-text-text-base);
+}
+
+.settings-shortcuts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--settings-space-6);
+}
+
+/* The keybind lists are ordinary cards now: they keep the shared card material instead of replacing it with a flat
+   fill and no stroke, so every list on the page reads as the same surface. */
+.settings-shortcuts [data-component="settings-list"] {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding-block: 0;
+  border-radius: var(--settings-card-radius);
+}
+
+.settings-shortcuts [data-component="settings-list"] > div {
+  position: relative;
+  display: flex;
+  min-height: var(--settings-row-min-height);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--settings-space-4);
+  padding-block: var(--settings-space-4);
+}
+
+/* The row box now runs to the card edge, so the divider is drawn on the text inset instead of using the row's own
+   full-width border. */
+.settings-shortcuts [data-component="settings-list"] > div:not(:last-child)::after {
+  position: absolute;
+  inset-inline: var(--settings-list-inset-start) var(--settings-list-inset-end);
+  bottom: 0;
+  height: var(--settings-hairline);
+  background: var(--v2-border-border-muted);
+  content: "";
+}
+
+.settings-shortcuts [data-component="settings-list"] > div > span {
+  min-width: 0;
+  font-weight: 400;
+  font-size: 14px;
+  line-height: var(--line-height-base);
+  letter-spacing: -0.04px;
+  color: var(--v2-text-text-base);
+  font-variation-settings: "slnt" 0;
+}
+
+/* The whole row starts a recording, so the command name is part of the hit area too. The card owns
+   overflow: hidden, so rows need no own first/last radius: giving them one made the first row rounded and the
+   second square. */
+.settings-shortcuts [data-component="settings-list"] > div.settings-shortcut-row {
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+/* Hover feedback is pointer-only: on touch it sticks to the row last tapped. */
+@media (hover: hover) {
+  .settings-shortcuts [data-component="settings-list"] > div.settings-shortcut-row:hover {
+    background: var(--v2-overlay-simple-overlay-hover);
+  }
+}
+
+/* Recording is a state, not a painted band. Like a selected account row on the providers page, the row keeps its
+   surface and only the control the user is acting on gains an accent edge; the old full-width wash read as a
+   rectangle pasted over the card. */
+.settings-shortcuts [data-component="settings-list"] > div.settings-shortcut-row[data-recording] {
+  position: relative;
+}
+
+/* Recording is a state, so it earns a shape signal: the same 2px accent rail the navigation uses for its selected
+   row. A full accent wash made the whole row read as a different surface rather than a selected one. */
+.settings-shortcuts [data-component="settings-list"] > div.settings-shortcut-row[data-recording]::before {
+  position: absolute;
+  inset-block: var(--settings-space-3);
+  /* The row box reaches the card edge now; the rail stays on the text inset where it has always sat. */
+  inset-inline-start: var(--settings-list-inset-start);
+  width: 2px;
+  border-radius: var(--radius-xs);
+  background: var(--v2-system-accent);
+  content: "";
+  pointer-events: none;
+}
+
+/* A plugin's command title can be long; it truncates instead of wrapping the row past its 44px metric. */
+.settings-shortcut-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The keys column is sized by its content, so a long chord no longer overflows to the left of a fixed 112px column,
+   and recording adds the Unbind button without narrowing the name by 40px. Every row's column still ends on the
+   row's right edge. The column may shrink to 112px, where the capture's keycaps wrap; the keycaps themselves keep
+   their own flex-shrink: 0, so a single cap is never squeezed. */
+.settings-shortcut-keys {
+  display: flex;
+  min-width: 112px;
+  max-width: 100%;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.settings-shortcut-capture {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: var(--settings-radius-sm);
+  background: transparent;
+  color: var(--v2-text-text-muted);
+  font-family: inherit;
+  font-size: 12px;
+  font-variation-settings: "slnt" 0;
+  line-height: var(--line-height-compact);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.settings-shortcut-capture:focus-visible {
+  outline: var(--settings-focus-outline);
+  outline-offset: 1px;
+}
+
+/* Recording is a state of the keys themselves, not only a change of text. An accent outline marks the capture
+   without painting a colour block on top of the row's own selected fill. */
+.settings-shortcut-capture[data-expanded] {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--v2-system-accent);
+}
+
+.settings-shortcut-capture[data-expanded]:hover {
+  background: color-mix(in srgb, var(--v2-system-accent) 8%, transparent);
+}
+
+.settings-shortcut-unassigned {
+  color: var(--v2-text-text-muted);
+}
+
+.settings-shortcut-press-keys {
+  color: var(--v2-text-text-base);
+}
+
+.settings-servers-row {
+  position: relative;
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-block: 10px;
+}
+
+/* The connection the settings screen is attached to gets a rail and a label, not just a shell action. The rail
+   sits in the tab body's 32px inset, just outside the section: at inset-inline-start: 0 it drew over the first
+   character of the heading, and indenting the section instead would misalign this card against the others. */
+.settings-server-connection[data-current] {
+  position: relative;
+}
+
+.settings-server-connection[data-current]::before {
+  position: absolute;
+  inset-block: 8px;
+  inset-inline-start: -8px;
+  width: 2px;
+  border-radius: var(--settings-radius-xs);
+  background: var(--v2-text-text-accent);
+  content: "";
+}
+
+/* A server name is user data, so a long one truncates like the row's own name rather than wrapping the heading. */
+.settings-server-connection .settings-section-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The row box reaches the card edge; the divider stays on the text inset, as in every other settings list. */
+.settings-servers-row:not(:last-child)::after {
+  position: absolute;
+  inset-inline: var(--settings-list-inset-start) var(--settings-list-inset-end);
+  bottom: 0;
+  height: var(--hairline);
+  background: var(--v2-border-border-base);
+  content: "";
+}
+
+.settings-servers-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.settings-servers-row .settings-servers-actions {
+  gap: 12px;
+}
+
+.settings-servers-lead {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+}
+
+.settings-servers-copy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.settings-servers-name-line {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+.settings-servers-name {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: var(--line-height-compact);
+  color: var(--v2-text-text-base);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-servers-current {
+  flex-shrink: 0;
+  padding-inline: 4px;
+  border-radius: var(--settings-radius-xs);
+  background: var(--v2-background-bg-layer-02);
+  color: var(--v2-text-text-muted);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+}
+
+.settings-servers-meta {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: var(--line-height-compact);
+  color: var(--v2-text-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-tab-body.settings-workspaces {
+  gap: 16px;
+}
+
+.settings-workspaces-toolbar {
+  display: flex;
+  min-width: 0;
+  min-height: 36px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 13px;
+  line-height: var(--line-height-compact);
+}
+
+.settings-workspaces-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-workspaces-delete-all {
+  color: var(--v2-state-fg-danger);
+}
+
+.settings-workspaces-inventory [data-component="settings-list"] {
+  --settings-list-inset: 0px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.settings-workspaces-row-motion {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  grid-template-rows: minmax(0, 1fr);
+  opacity: 1;
+}
+
+.settings-workspaces-row-motion[data-removing="true"] {
+  display: none;
+}
+
+.settings-workspaces-row {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 16px;
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: var(--settings-card-radius);
+  background-color: var(--settings-card-bg);
+  box-shadow: inset 0 0 0 var(--settings-hairline) var(--settings-card-border);
+}
+
+.settings-workspaces-empty-motion {
+  display: none;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.settings-workspaces-empty-motion[data-visible="true"] {
+  display: grid;
+  min-height: 180px;
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.settings-workspaces-empty-motion > .settings-workspaces-empty {
+  min-height: 0;
+  overflow: hidden;
+}
+
+:root[data-motion="reduce"] {
+  .settings-workspaces-row-motion {
+    transition: none;
+  }
+
+  .settings-workspaces-empty-motion {
+    transition: none;
+  }
+}
+
+.settings-workspaces-row-header {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.settings-workspaces-copy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.settings-workspaces-main {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-workspaces-row-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.settings-workspaces-main [data-component="tooltip-v2-trigger"] {
+  min-width: 0;
+}
+
+/* The same directory renders in the delete dialog as code, so the settings row uses the code font at 13px instead
+   of inventing a second presentation for one value. No letter-spacing: the dialog's `<code>` has none. */
+.settings-workspaces-path {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--v2-text-text-base);
+  font-family: var(--v2-font-family-code);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: var(--line-height-compact);
+  padding: 0;
+  text-align: left;
+  cursor: default;
+}
+
+/* A faint dot anchors the row before the path; long lists otherwise read as one grey block. */
+.settings-workspaces-path::before {
+  width: 4px;
+  height: 4px;
+  flex: none;
+  align-self: center;
+  margin-inline-end: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--v2-text-text-faint);
+  content: "";
+}
+
+/* The directory shrinks first, so the file name the design emphasizes stays readable. */
+.settings-workspaces-path > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The ellipsis eats the trailing separator, so a truncated directory gets one before the name. The separator is the
+   path's own, passed as data-separator: a CSS "\\" literal is a single backslash, which showed Windows paths on
+   every platform. */
+.settings-workspaces-path[data-truncated="true"] .settings-workspaces-path-name::before {
+  content: attr(data-separator);
+}
+
+.settings-workspaces-path-name {
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  flex: none;
+  color: var(--v2-text-text-base);
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-workspaces-meta {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: var(--line-height-compact);
+  color: var(--v2-text-text-muted);
+}
+
+.settings-workspaces-meta-project {
+  color: var(--v2-text-text-muted);
+  font-size: 12px;
+  line-height: var(--line-height-compact);
+}
+
+.settings-workspaces-active {
+  flex-shrink: 0;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: var(--line-height-compact);
+  color: var(--v2-text-text-muted);
+}
+
+/* The label is focusable so its tooltip works from the keyboard, which needs a visible focus ring. */
+.settings-workspaces-active:focus-visible {
+  border-radius: var(--settings-radius-xs);
+  outline: 2px solid var(--v2-border-border-focus);
+  outline-offset: 2px;
+}
+
+/* A 28px hit area: the shared small icon button is 20px, too small for a destructive action in a dense row. */
+.settings-workspaces-delete {
+  width: 28px;
+  height: 28px;
+}
+
+.settings-workspaces-delete:hover,
+.settings-workspaces-delete:focus-visible {
+  color: var(--v2-state-fg-danger);
+}
+
+.settings-workspaces-more {
+  align-self: flex-start;
+  font-size: 12px;
+  line-height: var(--line-height-compact);
+}
+
+.settings-workspaces-sessions {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.settings-workspaces-session {
+  display: flex;
+  min-width: 0;
+  min-height: 28px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-inline: 8px;
+  border-radius: var(--settings-radius-xs);
+  color: var(--v2-text-text-muted);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: var(--line-height-compact);
+}
+
+.settings-workspaces-session > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-workspaces-session-time {
+  flex-shrink: 0;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--v2-text-text-muted);
+}
+
+.settings-workspaces-empty {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--v2-text-text-muted);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: var(--line-height-compact);
+  text-align: center;
+}
+
+.settings-workspaces-empty-title {
+  color: var(--v2-text-text-base);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+}
+
+/* The notifications page: the OS permission note under its group, and the sound row's select plus preview button.
+   A step above the 12px row descriptions, so a group note reads as a note rather than as another row's detail. */
+.settings-notifications-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--v2-text-text-muted);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: var(--line-height-compact);
+}
+
+.settings-sounds-control {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.settings-sounds-select {
+  min-width: 128px;
+}
+
+@container settings-panel (max-width: 520px) {
+  .settings-workspaces-header {
+    padding-top: 24px;
+  }
+
+  .settings-workspaces-toolbar,
+  .settings-workspaces-main {
+    align-items: flex-start;
+  }
+
+  .settings-workspaces-toolbar {
+    flex-wrap: wrap;
+  }
+
+  .settings-workspaces-toolbar-actions {
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+
+  /* Stay on one line: wrapping broke paths mid-segment and pushed the row's dot out of alignment. */
+  .settings-workspaces-path {
+    flex-wrap: nowrap;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .settings-workspaces-active {
+    display: none;
+  }
+}
+
+/* The body owns the scroll, so the content shell only clips the header highlight. */
+[data-component="dialog-v2"] [data-slot="dialog-content"].settings-server-dialog {
+  align-items: stretch;
+  width: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.settings-server-dialog-label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: var(--line-height-compact);
+  color: var(--v2-text-text-base);
+}
+
+/* The plugins page outside a dialog reuses this class, so the theme color has to hold in both places. */
+.settings-server-dialog-error {
+  font-size: 12px;
+  font-weight: 400;
+  /* Pairing errors are full sentences that wrap. */
+  line-height: 18px;
+  color: var(--v2-state-fg-danger);
+}
+
+.settings-server-dialog-error:empty {
+  display: none;
+}
+
+.settings-server-dialog-hint {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--v2-text-text-muted);
+}
+
+.settings-server-dialog-notice {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border: var(--settings-hairline) solid var(--v2-border-border-muted);
+  border-radius: var(--settings-radius-sm);
+  background: var(--v2-overlay-simple-overlay-hover);
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--v2-text-text-muted);
+}
+
+.settings-server-dialog-notice [data-slot="icon-svg"] {
+  flex: none;
+  margin-block: 2px;
+  color: var(--v2-icon-icon-muted);
+}
+
+/* The subtabs are a segmented control over one page, so the track hugs its pills instead of spanning the panel. */
+.settings-subtabs[data-component="tabs-v2"][data-variant="pill"] > [data-slot="tabs-v2-list"] {
+  width: fit-content;
+  padding-inline: 0;
+}
+
+.settings-subtabs > [data-slot="tabs-v2-content"] {
+  padding-top: 24px;
+}
+
+.settings-extension-row {
+  position: relative;
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: var(--settings-list-row-padding, 10px);
+}
+
+/* The row box reaches the card edge; the divider stays on the text inset, as in every other settings list. */
+.settings-extension-row:not(:last-child)::after {
+  position: absolute;
+  inset-inline: var(--settings-list-inset-start) var(--settings-list-inset-end);
+  bottom: 0;
+  height: var(--hairline);
+  background: var(--v2-border-border-base);
+  content: "";
+}
+
+.settings-extension-trailing {
+  display: flex;
+  min-width: 60px;
+  flex-shrink: 0;
+  justify-content: flex-end;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: var(--line-height-compact);
+}
+
+/* A state the switch cannot show (not available here, or a reserved id): one reason line, not an error block.
+   12px matches every other note on the page. The row's own 10px padding carries the gap between the name and this
+   line; a block padding here grew every two-line row past the 48px metric. */
+.settings-extension-note {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: var(--line-height-compact);
+  color: var(--v2-text-text-muted);
+}
+
+.settings-extension-note[data-tone] {
+  color: var(--tone-text);
+}
+
+/* The plugin list's loading, error and empty lines: text with an optional control, never an empty card. */
+.settings-extension-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-block: 12px;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: var(--line-height-compact);
+  color: var(--v2-text-text-muted);
+}
+
+.settings-mcp-row .settings-extension-trailing {
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.settings-mcp-row {
+  gap: 16px;
+}
+
+/* The MCP status dot takes the icon's 16px slot, so names line up with the plugin and skill rows. */
+.settings-mcp-status {
+  display: grid;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  place-items: center;
+}
+
+.settings-mcp-row[data-status="disabled"] .settings-extension-name {
+  color: var(--v2-text-text-muted);
+}
+
+/* A quiet toggle under a plugin's error, its label lined up with the error text above it. The 24px box is the
+   smallest target this page uses (Button's own `small` is 26px), so the extra 4px stays inside error rows only;
+   an `::after` inset would keep 20px but would overlap the error text, where a drag to select text becomes a toggle. */
+.settings-plugin-error-toggle[data-component="button-v2"][data-size="small"] {
+  height: 24px;
+  margin-inline-start: -4px;
+  padding-inline: 4px;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+  letter-spacing: 0.05px;
+}
+
+.settings-extension-lead {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: var(--settings-list-icon-gap, 8px);
+}
+
+.settings-extension-name {
+  font-size: 13px;
+  font-weight: 400;
+  line-height: var(--line-height-compact);
+}
+
+.settings-extension-heading {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: var(--line-height-compact);
+}
+
+.settings-extension-heading,
+.settings-extension-name {
+  color: var(--v2-text-text-base);
+}
+
+.settings-extension-link[href] {
+  color: var(--v2-text-text-accent);
+  text-decoration: underline;
+}
+
+.settings-extension-link[href]:hover {
+  color: var(--v2-text-text-accent-hover);
+}
+
+.settings-subtabs[data-component="tabs-v2"][data-variant="pill"] > [data-slot="tabs-v2-list"]::before {
+  display: none;
+}
+
+.settings-subtabs[data-component="tabs-v2"][data-variant="pill"]
+  > [data-slot="tabs-v2-list"]
+  [data-slot="tabs-v2-trigger-wrapper"] {
+  /* The list hugs its pills, so each pill takes its label's width instead of an equal share of the panel. */
+  border-radius: var(--settings-radius-sm);
+}
+
+.settings-subtabs[data-component="tabs-v2"][data-variant="pill"]
+  > [data-slot="tabs-v2-list"]
+  [data-slot="tabs-v2-trigger"] {
+  padding-inline: 8px;
+}
+
+/* Scheme parity
+   Every surface, ink and hairline above resolves from the shared theme layer (--v2-*), which already carries a light
+   table and a dark table. There is no second colour block to keep in sync: a scheme change is a token change, so a
+   value can never be light-only or dark-only by accident. */
+
+/* The sidebar is the one recessed surface of Settings, and the base rule already gives it one layer step off the
+   page in both schemes. */
+
+[data-color-scheme="light"] [data-slot="settings-row-title"] {
+  color: var(--v2-text-text-base);
+}
+
+/* A 0.5px line at 8% ink lands near 4% once the device halves it, so the header's hairline takes one step up in light. */
+[data-color-scheme="light"] .settings-tab-header {
+  border-bottom-color: var(--v2-border-border-base);
+}
+
+/* Server dialog: the shared sheet variables already carry both schemes, so only the ink overrides remain. */
+[data-color-scheme="light"] .settings-server-dialog-label {
+  color: var(--v2-text-text-base);
+}
+
+[data-color-scheme="light"] .settings-server-dialog-hint {
+  color: var(--v2-text-text-muted);
+}
+
+[data-color-scheme="light"] .settings-server-dialog-notice {
+  border-color: var(--v2-border-border-muted);
+  background: var(--v2-overlay-simple-overlay-hover);
+  color: var(--v2-text-text-muted);
+}
+
+/* Focus rings
+   `packages/ui/src/styles/base.css` turns focus outlines off with `outline: none !important` for every button-like
+   element, and nothing scoped here can beat `!important`. `box-shadow` is not silenced, so the settings surfaces
+   draw the ring that way and keyboard focus stays visible wherever base.css removed it. Elements that already show
+   a ring are excluded so this shell never stacks a second one:
+   - `[data-component="button-v2"]` — restores the same ring above, once.
+   - `[data-slot="switch-input"]` — a hidden input; the visible control carries the switch's own ring.
+   - `[data-slot="text-input-v2-input"]` — its `:focus-within` wrapper is the field's focus mark.
+   - `[data-slot="textarea-v2-textarea"]` — the same for `Textarea`: its `[data-component="textarea-v2"]` wrapper
+     states a `:focus-within` outline that follows the field's corners, so a second ring on the text itself is a box.
+   - `[data-slot="input-input"]` — the same deal for `TextField`: its `[data-slot="input-wrapper"]` draws the ring on
+     `:focus-within`, and the input itself states `outline: none`.
+   - `.settings-workspaces-active` — a focusable span that keeps its own outline.
+   - `.search-list-row` — draws the inset ring from `providers/models/manage.css`.
+   - `input[type="range"]` — a native slider, whose UA focus ring is not suppressed.
+   The trailing `:not()` keeps the selector above the `box-shadow: none` that `select-v2` states on `:focus-within`
+   at the same specificity, so a focused select cannot lose the ring to source order. */
+:is(.settings-screen, [data-component="dialog-v2"][data-variant="settings"])
+  :is(
+    button,
+    [role="button"],
+    [role="combobox"],
+    [role="tab"],
+    [role="option"],
+    [role="menuitem"],
+    [role="menuitemcheckbox"],
+    [role="menuitemradio"],
+    a[href],
+    input,
+    select,
+    textarea,
+    [tabindex]:not([tabindex="-1"]),
+    [data-component="icon-button-v2"],
+    [data-component="split-button-v2-action"],
+    [data-component="split-button-v2-menu-trigger"]
+  ):not([data-disabled]):not(:disabled):not(
+    [data-component="button-v2"],
+    [data-slot="switch-input"],
+    [data-slot="text-input-v2-input"],
+    [data-slot="textarea-v2-textarea"],
+    [data-slot="input-input"],
+    .settings-workspaces-active,
+    .search-list-row,
+    input[type="range"]
+  ):focus-visible {
+  outline: var(--settings-focus-outline) !important;
+  outline-offset: 2px;
+}

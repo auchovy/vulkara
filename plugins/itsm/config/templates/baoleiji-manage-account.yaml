@@ -1,0 +1,132 @@
+# 流程模板：普通账号 - 系统管理账号权限申请（堡垒机）
+# 与人无关，可跨人导入导出。任何人的具体值都来自 profile / request，不写在这里。
+id: changhong.itsm.baoleiji.manage-account
+name: 堡垒机系统管理账号申请（生产）
+version: 3
+
+target:
+  urlPrefix: https://itsm.changhong.com:18081/docp/
+
+source:
+  modelId: 8bc6b3c54537492583a6a984b180e9ae
+  serviceItemId: 1be312e3bd3e4e6da5115fd851c292f6
+  catalogId: 6073dd99131940328c5b7c64adcaf48f
+  # ITSM 没有独立登录入口：拿 OA 的 token 换一张单点票据，直接换成 ITSM 会话；
+  # 工作台上点「IT服务」只是接口不通时的兜底。
+  oaUrl: https://oa.changhong.com/
+  createUrl: https://itsm.changhong.com:18081/docp/dosm/dosm/orderCreate?modelId=8bc6b3c54537492583a6a984b180e9ae&showType=create&catalogId=6073dd99131940328c5b7c64adcaf48f&testFlag=0&serviceItemId=1be312e3bd3e4e6da5115fd851c292f6
+
+guard:
+  # 阶段 1 由脚本提交；阶段 2（补充信息）停在提交前，由本人提交。
+  stopBeforeSubmit: false
+
+stages:
+  - id: create
+    name: 首次填写
+    steps:
+      - id: title
+        name: 填写工单标题
+        control: input
+        anchor: { label: 工单标题 }
+        value: ${request.title}
+        # 请求里没有标题时停下来问；这是导出之外唯一会打断执行的地方。
+        ask:
+          name: title
+          label: 工单标题
+          kind: text
+          placeholder: 例如：为张三开通堡垒机系统管理账号
+
+      - id: projectType
+        name: 选择项目类型
+        control: radio
+        anchor: { label: 项目类型 }
+        value: ${profile.defaults.projectType}
+
+      - id: downtime
+        name: 使用账号停机停服
+        control: radio
+        anchor: { label: 使用账号停机停服 }
+        value: ${profile.defaults.downtime}
+
+      - id: scope
+        name: 账号处理用户范围
+        control: radio
+        anchor: { label: 账号处理用户范围 }
+        value: ${profile.defaults.scope}
+
+      - id: businessTypes
+        name: 勾选处理业务类型
+        control: checkbox
+        anchor: { label: 处理业务类型-多选 }
+        value: ${profile.defaults.businessTypes}
+
+      - id: reason
+        name: 填写申请原因
+        control: richText
+        anchor: { label: 申请原因 }
+        value: ${profile.defaults.reason}
+
+      - id: resources
+        name: 关联堡垒机资源
+        control: tableForm
+        anchor: { label: 已备案资源查询 }
+        open: { text: 关联数据 }
+        modalTitle: 堡垒机资源
+        confirm: { text: 确定 }
+        value: ${request.resources}
+        # 关键词为空时必须问：空条件关联等于把整张资源表都勾上。
+        ask:
+          name: resources
+          label: 堡垒机资源关键词
+          kind: keywords
+          placeholder: 例如：虹云通、即时通讯
+
+      - id: supervisor
+        name: 选择运维主管
+        control: treeSelect
+        anchor: { label: 部门运维主管/项目技术负责人 }
+        expand: { text: 部门运维负责人 }
+        value: ${profile.defaults.supervisor}
+
+  - id: submit
+    name: 首次提交
+    steps:
+      - id: submit
+        name: 提交工单
+        control: button
+        anchor: { label: 提交 }
+
+  - id: supplement
+    name: 补充信息
+    steps:
+      # 提交后工单落在「我的待办 → 补充信息」节点，按标题找到刚提交的那张单。
+      - id: openOrder
+        name: 打开刚提交的工单
+        control: openTodo
+        value: ${request.title}
+        match:
+          status: 处理中
+          node: 补充信息
+
+      # 补充信息表的账号列一页 5 条会漏行，先切到 100 条。
+      - id: pageSize
+        name: 账号表设为每页 100 条
+        control: pageSize
+        anchor: { label: 申请信息 }
+        value: 100
+
+      # 先用 linkFieldContent 已有的每行选项做判断，再一次性写回表格状态。
+      - id: accounts
+        name: 选择账号并删除空行
+        control: accountTable
+        anchor: { label: 申请信息 }
+        column: Account_number
+        pageSize: 100
+        rule: ${profile.supplement.account}
+
+# 创建模板时应当问使用者的问题：只做引导，不参与执行。
+questions:
+  - key: supplement.account.ignore
+    text: 补充信息里的账号，哪些算「没有可用账号」、整行删掉？
+  - key: supplement.account.prefer
+    text: 一行有多个账号时优先选哪个？例如 sys-*。

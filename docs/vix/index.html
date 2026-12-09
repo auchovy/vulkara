@@ -1,0 +1,3592 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Vulkara .vix 插件开发手册</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+
+      html {
+        background: #ffffff;
+        scroll-behavior: smooth;
+        scroll-padding-top: 18px;
+      }
+
+      body {
+        margin: 0;
+        background: #ffffff;
+        color: #000000;
+        font-family: Georgia, "Songti SC", SimSun, "STSong", "Noto Serif CJK SC", serif;
+        font-size: 17.5px;
+        line-height: 1.62;
+      }
+
+      a {
+        color: #0033aa;
+        text-decoration: none;
+      }
+
+      a:hover {
+        text-decoration: underline;
+      }
+
+      .manhead {
+        display: flex;
+        justify-content: space-between;
+        gap: 16px;
+        border-top: 2px solid #000000;
+        border-bottom: 2px solid #000000;
+        padding: 4px 0;
+        margin: 0 24px;
+        font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Courier New", monospace;
+        font-size: 13.5px;
+        font-weight: 600;
+        color: #000000;
+      }
+
+      .manhead .ver {
+        white-space: nowrap;
+      }
+
+      .layout {
+        display: grid;
+        grid-template-columns: 276px minmax(0, 1fr);
+        max-width: 1200px;
+        margin: 0 auto;
+        align-items: start;
+      }
+
+      nav.toc {
+        position: sticky;
+        top: 0;
+        align-self: start;
+        max-height: 100vh;
+        overflow-y: auto;
+        padding: 18px 16px 40px 24px;
+        border-right: 2px solid #000000;
+        font-family: "Helvetica Neue", Helvetica, Arial, "PingFang SC", "Microsoft YaHei", sans-serif;
+        font-size: 14.5px;
+        line-height: 1.5;
+      }
+
+      nav.toc b {
+        display: block;
+        margin-bottom: 10px;
+        font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+        font-size: 12.5px;
+        font-weight: 800;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+      }
+
+      nav.toc ol {
+        margin: 0;
+        padding-left: 20px;
+      }
+
+      nav.toc ol ol {
+        margin: 2px 0 8px;
+        padding-left: 16px;
+      }
+
+      nav.toc > ol > li {
+        margin: 7px 0;
+        font-weight: 700;
+      }
+
+      nav.toc ol ol li {
+        margin: 2px 0;
+        font-weight: 400;
+      }
+
+      nav.toc li {
+        margin: 2px 0;
+      }
+
+      main.page {
+        min-width: 0;
+        padding: 0 24px 64px 30px;
+      }
+
+      header.masthead {
+        border-bottom: 3px solid #000000;
+        padding-bottom: 10px;
+        margin-bottom: 24px;
+      }
+
+      h1 {
+        font-family: "Helvetica Neue", Helvetica, Arial, "PingFang SC", sans-serif;
+        font-size: 44px;
+        line-height: 1.12;
+        margin: 24px 0 6px;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+      }
+
+      .subtitle {
+        margin: 0 0 6px;
+        font-size: 18px;
+        color: #111111;
+        font-style: italic;
+      }
+
+      .meta {
+        margin: 0;
+        font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+        font-size: 13px;
+        color: #333333;
+      }
+
+      h2 {
+        font-family: "Helvetica Neue", Helvetica, Arial, "PingFang SC", sans-serif;
+        font-size: 28px;
+        margin: 44px 0 12px;
+        padding-bottom: 5px;
+        border-bottom: 3px solid #000000;
+        font-weight: 800;
+        letter-spacing: -0.01em;
+      }
+
+      h3 {
+        font-family: "Helvetica Neue", Helvetica, Arial, "PingFang SC", sans-serif;
+        font-size: 20px;
+        margin: 28px 0 7px;
+        font-weight: 800;
+      }
+
+      h4 {
+        font-family: "Helvetica Neue", Helvetica, Arial, "PingFang SC", sans-serif;
+        font-size: 16.5px;
+        margin: 22px 0 5px;
+        font-weight: 800;
+      }
+
+      p {
+        margin: 10px 0;
+      }
+
+      ul,
+      ol {
+        margin: 8px 0;
+        padding-left: 28px;
+      }
+
+      li {
+        margin: 3px 0;
+      }
+
+      code {
+        font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Courier New", monospace;
+        font-size: 0.86em;
+        background: #eeeeee;
+        border: 1px solid #bbbbbb;
+        padding: 0 3px;
+      }
+
+      pre {
+        background: #f5f5f5;
+        border: 1px solid #000000;
+        padding: 10px 12px;
+        margin: 10px 0;
+        font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Courier New", monospace;
+        font-size: 14px;
+        line-height: 1.5;
+        overflow-x: auto;
+        white-space: pre;
+      }
+
+      pre code {
+        background: none;
+        border: 0;
+        padding: 0;
+        font-size: inherit;
+      }
+
+      pre .path {
+        display: block;
+        margin: -2px 0 8px;
+        padding-bottom: 4px;
+        border-bottom: 1px dotted #666666;
+        color: #333333;
+        font-size: 12.5px;
+        font-weight: 600;
+      }
+
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        margin: 12px 0 20px;
+        font-size: 15.5px;
+      }
+
+      th,
+      td {
+        border: 1px solid #000000;
+        padding: 5px 9px;
+        text-align: left;
+        vertical-align: top;
+      }
+
+      th {
+        background: #000000;
+        color: #ffffff;
+        font-family: "Helvetica Neue", Helvetica, Arial, "PingFang SC", sans-serif;
+        font-size: 14px;
+        font-weight: 700;
+        white-space: nowrap;
+      }
+
+      td code {
+        white-space: nowrap;
+      }
+
+      .note,
+      .warn,
+      .ok {
+        border: 1px solid #000000;
+        border-left: 6px solid #000000;
+        background: #fafafa;
+        padding: 9px 12px;
+        margin: 16px 0;
+        font-size: 16px;
+      }
+
+      .warn {
+        border-left-color: #990000;
+      }
+
+      .ok {
+        border-left-color: #006600;
+      }
+
+      .steps {
+        counter-reset: step;
+        list-style: none;
+        padding: 0;
+      }
+
+      .steps > li {
+        counter-increment: step;
+        position: relative;
+        padding-left: 36px;
+        margin: 22px 0;
+      }
+
+      .steps > li::before {
+        content: counter(step) ".";
+        position: absolute;
+        left: 0;
+        top: 0;
+        font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+        font-weight: 800;
+        font-size: 20px;
+        color: #000000;
+      }
+
+      .steps > li > h3 {
+        margin-top: 0;
+      }
+
+      details.dir {
+        border: 1px solid #000000;
+        padding: 7px 10px;
+        margin: 10px 0;
+        background: #fafafa;
+      }
+
+      details.dir summary {
+        cursor: pointer;
+        font-weight: 800;
+      }
+
+      .nav {
+        font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+        font-size: 14px;
+      }
+
+      .footer {
+        border-top: 3px solid #000000;
+        margin-top: 32px;
+        padding-top: 8px;
+        font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+        font-size: 12.5px;
+        color: #333333;
+      }
+
+      .two-col {
+        column-count: 2;
+        column-gap: 28px;
+      }
+
+      @media (max-width: 900px) {
+        .manhead {
+          margin: 0 14px;
+          font-size: 12px;
+        }
+
+        .layout {
+          grid-template-columns: minmax(0, 1fr);
+        }
+
+        nav.toc {
+          position: static;
+          max-height: none;
+          border-right: 0;
+          border-bottom: 2px solid #000000;
+          padding: 16px 14px;
+        }
+
+        main.page {
+          padding: 0 14px 48px;
+        }
+
+        h1 {
+          font-size: 34px;
+        }
+
+        h2 {
+          font-size: 24px;
+        }
+
+        .two-col {
+          column-count: 1;
+        }
+      }
+</style>
+  </head>
+  <body>
+    <div class="manhead">
+      <span>VULKARA(7)</span>
+      <span>Vulkara Plugin Manual</span>
+      <span class="ver">apiVersion 1 &middot; 2026-12-04</span>
+    </div>
+
+    <div class="layout">
+      <nav class="toc" aria-label="目录">
+        <b>目录</b>
+        <ol>
+          <li><a href="#s1">1. 简介与名词</a></li>
+          <li>
+            <a href="#s2">2. 工程目录</a>
+            <ol>
+              <li><a href="#s2-0">2.0 入口标准</a></li>
+              <li><a href="#s2-1">2.1 插件运行时（Python）</a></li>
+              <li><a href="#s2-2">2.2 完整目录树</a></li>
+              <li><a href="#s2-3">2.3 各文件的作用</a></li>
+              <li><a href="#s2-4">2.4 METAINF</a></li>
+              <li><a href="#s2-5">2.5 package.json（解包后）</a></li>
+              <li><a href="#s2-6">2.6 package.json（工程）</a></li>
+              <li><a href="#s2-7">2.7 tsconfig.json</a></li>
+              <li><a href="#s2-8">2.8 server/main.ts（服务端）</a></li>
+              <li><a href="#s2-9">2.9 gui/main.tsx（界面）</a></li>
+              <li><a href="#s2-10">2.10 skills/</a></li>
+              <li><a href="#s2-11">2.11 script/build.ts</a></li>
+              <li><a href="#s2-12">2.12 create-vix 脚手架（计划中）</a></li>
+            </ol>
+          </li>
+          <li>
+            <a href="#s3">3. 打包与分发</a>
+            <ol>
+              <li><a href="#s3-1">3.1 包格式</a></li>
+              <li><a href="#s3-2">3.2 script/pack.ts</a></li>
+              <li><a href="#s3-3">3.3 打包规则</a></li>
+              <li><a href="#s3-4">3.4 安装与自动加载</a></li>
+              <li><a href="#s3-5">3.5 版本与升级</a></li>
+              <li><a href="#s3-6">3.6 分发方式</a></li>
+            </ol>
+          </li>
+          <li>
+            <a href="#s4">4. API 参考</a>
+            <ol>
+              <li><a href="#s4-1">4.1 服务端上下文总表</a></li>
+              <li><a href="#s4-2">4.2 工具（tool）</a></li>
+              <li><a href="#s4-3">4.3 技能（skill）</a></li>
+              <li><a href="#s4-4">4.4 会话与 hooks</a></li>
+              <li><a href="#s4-5">4.5 权限</a></li>
+              <li><a href="#s4-6">4.6 变换域字段表</a></li>
+              <li><a href="#s4-7">4.7 GUI 窗口上下文</a></li>
+              <li><a href="#s4-8">4.8 GUI 主进程上下文</a></li>
+              <li><a href="#s4-9">4.9 GUI 注册表</a></li>
+              <li><a href="#s4-10">4.10 插槽 SlotMap</a></li>
+              <li><a href="#s4-11">4.11 ctx.ui 组件</a></li>
+              <li><a href="#s4-12">4.12 界面子 API</a></li>
+              <li><a href="#s4-13">4.13 可加载模块白名单</a></li>
+              <li><a href="#s4-14">4.14 声明（Declarations）</a></li>
+              <li><a href="#s4-15">4.15 事件订阅</a></li>
+              <li><a href="#s4-16">4.16 RPC（服务端）</a></li>
+              <li><a href="#s4-17">4.17 窗口桥（Ipc / Contract）</a></li>
+              <li><a href="#s4-18">4.18 收件箱（ctx.inbox）</a></li>
+            </ol>
+          </li>
+          <li><a href="#s5">5. 调试</a></li>
+          <li><a href="#s6">6. 错误信息对照</a></li>
+          <li><a href="#s7">7. 路径速查</a></li>
+          <li><a href="#s8">8. 能力边界与常见问题</a></li>
+        </ol>
+      </nav>
+      <main class="page">
+      <header class="masthead">
+        <h1>.vix 插件开发手册</h1>
+        <p class="subtitle">从空白目录到可安装的单文件插件</p>
+        <p class="meta">
+          适用于 Vulkara 2.2.x · 桌面版 · Bun 1.3 以上 &nbsp;|&nbsp; 本文档为纯静态 HTML，无脚本、无外部资源
+        </p>
+      </header>
+
+
+
+      <h2 id="s1">1. 简介与名词</h2>
+
+      <p>
+        <b>.vix</b> 是 Vulkara 的单文件插件格式。一个文件里包含服务端入口、可选的界面入口、技能正文和随包数据。
+        用户安装后，它被解包成普通插件目录，由宿主自动发现、加载和热更新。
+      </p>
+
+      <table>
+        <tr>
+          <th>名词</th>
+          <th>含义</th>
+        </tr>
+        <tr>
+          <td>服务端入口</td>
+          <td>在 Vulkara 服务进程里运行的代码，负责注册工具、技能、hooks。入口是 <code>server/main.ts</code>（或编译后的 <code>server/main.js</code>）。</td>
+        </tr>
+        <tr>
+          <td>GUI 入口</td>
+          <td>在桌面应用窗口里运行的界面代码，CommonJS 产物，入口是 <code>gui/main.cjs</code>（源码 <code>gui/main.tsx</code>）。</td>
+        </tr>
+        <tr>
+          <td>主进程入口</td>
+          <td>GUI 入口里的 <code>main</code> 字段，在 Electron 主进程运行，可操作窗口、菜单、系统能力。</td>
+        </tr>
+        <tr>
+          <td>清单</td>
+          <td><code>METAINF</code>，描述 id、版本、入口、展示信息。</td>
+        </tr>
+        <tr>
+          <td>安装目录</td>
+          <td><code>~/.vulkara/vix/&lt;id&gt;/</code>，宿主监听此目录，放入即加载。</td>
+        </tr>
+      </table>
+
+      <h2 id="s2">2. 工程目录</h2>
+
+      <h3 id="s2-0">2.0 入口标准（Entry Contract）</h3>
+
+      <p>
+        入口的文件名与目录名决定了插件能不能被加载。<b><code>METAINF</code> 的 <code>entry</code> 是唯一权威</b>：
+        每个部件声明成「相对插件根目录、不含扩展名、以 <code>/main</code> 结尾」的路径，宿主再按该部件的扩展名顺序去找文件。
+      </p>
+
+      <table>
+        <tr><th>项</th><th>规则</th></tr>
+        <tr>
+          <td>入口文件名</td>
+          <td>固定为 <code>main</code>。每个部件用自己的目录，目录名 = 入口名：<code>server/</code>、<code>gui/</code>、<code>tui/</code>、<code>rpc/</code>。</td>
+        </tr>
+        <tr>
+          <td><code>entry</code> 的值</td>
+          <td>
+            相对插件根目录、<b>不含扩展名</b>、以 <code>/main</code> 结尾，例如 <code>server/main</code>。
+            不能以 <code>/</code> 或 <code>./</code> 开头，不能含 <code>..</code> 段。
+            schema 校验这个形状；不合规的条目按<b>没写</b>处理，走下面的旧路径回退而不是直接报错。
+          </td>
+        </tr>
+        <tr>
+          <td><code>server</code> / <code>tui</code> / <code>rpc</code> 的扩展名</td>
+          <td>按 <code>.ts</code> → <code>.tsx</code> → <code>.js</code> → <code>.mjs</code> 取第一个存在的文件。</td>
+        </tr>
+        <tr>
+          <td><code>gui</code> 的扩展名</td>
+          <td>按 <code>.js</code> → <code>.cjs</code> 解析，<b>必须是 CommonJS</b>：应用用 <code>eval</code> 执行 CJS 文本，TS 源码与 ESM 都不能作为界面入口。</td>
+        </tr>
+        <tr>
+          <td><code>package.json</code></td>
+          <td>
+            <b>不参与本地目录的入口解析</b>，但要存在：清单没写 <code>id</code> 时，宿主用 <code>packageID</code>
+            读它的 <code>name</code> 兜底（再退到目录名）；从 npm 安装的包还要靠它自己的 <code>exports</code>
+            解析入口（过渡回退，见下）。
+          </td>
+        </tr>
+        <tr>
+          <td>打包产物</td>
+          <td>产物目录结构与源码一致，打包<b>不改写</b> <code>METAINF</code>。允许 <code>dist/server/main</code> 这类前缀，文件本身仍叫 <code>main</code>。</td>
+        </tr>
+      </table>
+
+      <pre><span class="path">METAINF</span><code>{
+  "entry": {
+    "server": "server/main",
+    "gui": "gui/main"
+  }
+}</code></pre>
+      <pre>my-plugin/
+├── METAINF
+├── package.json
+├── tsconfig.json
+├── server/
+│   └── main.ts
+├── gui/
+│   └── main.tsx
+└── skills/</pre>
+
+      <h4 id="s2-0-legacy">旧路径的回退（过渡性，非永久）</h4>
+
+      <p>入口解析是三步。<b>回退是正常加载，不是宽容错误</b>：</p>
+      <ol>
+        <li>先按 <code>entry</code> 声明的 <code>main</code> 找，按该部件的扩展名顺序取第一个存在的文件。</li>
+        <li>找不到就回退到旧路径，<b>照常加载</b>，同时打一条 deprecation 警告。</li>
+        <li>新旧都没有才拒绝，错误信息列出全部候选文件（见 <a href="#s6">6</a>）。</li>
+      </ol>
+
+      <table>
+        <tr><th>部件</th><th>回退顺序</th></tr>
+        <tr><td><code>server</code></td><td><code>server/index</code>、<code>src/index</code>、<code>index</code></td></tr>
+        <tr><td><code>tui</code></td><td><code>tui/index</code>、<code>tui</code></td></tr>
+        <tr><td><code>rpc</code></td><td><code>rpc/index</code>、<code>rpc</code></td></tr>
+        <tr><td><code>gui</code></td><td><code>gui/index</code>、<code>gui-experimental</code></td></tr>
+      </table>
+
+      <p>
+        <code>main</code> 与旧入口<b>并存</b>时用 <code>main</code>，<b>不报警告</b>：警告只在真的走到旧路径时出现。
+      </p>
+
+      <h4>警告长什么样</h4>
+      <p>
+        加载路径（<code>packages/core/src/plugin/module.ts</code>）记一条<b>结构化日志</b>，不是拼接字符串：
+      </p>
+      <pre><span class="path">服务端日志</span><code>msg:      "plugin uses a legacy entry"
+target:   "/Users/…/.vulkara/vix/changhong.vulkara.dbro"   # 插件目标或 id
+kind:     "server"
+found:    "server/index"                            # 实际命中的旧路径
+expected: "server/main"                             # 应该改成的路径</code></pre>
+      <p>
+        <code>Host.resolve</code> 本身是纯函数：只返回 <code>deprecated</code> 列表，由调用点决定怎么记。
+        配置发现与 <code>plugin list</code> 只把它当数据、<b>不记日志</b>——那两条路径在每次配置变化或列表刷新时都会跑，
+        每次都警告会刷屏。所以同一个插件可能「列表里已经出现」但日志还没警告。
+        安装期（<code>packages/core/src/plugin/bundle.ts</code>）仍是控制台警告：
+      </p>
+      <pre><span class="path">服务端日志</span><code>[vulkara] Plugin "test.bundle" server entry "server/index" is deprecated; this bundle should declare and ship "server/main".</code></pre>
+
+      <div class="warn">
+        <b>只进服务端日志。</b>这类警告没有界面通道、不需要 i18n：插件列表、设置页、toast 都不会提示。
+        它是给开发者查日志用的，用户看不到。
+      </div>
+
+      <p>
+        安装期同样接受旧路径（带警告）。<b>只有「<code>entry</code> 指向的文件在压缩包里根本不存在」这类真正不合规的形态才拒绝安装</b>，
+        错误为第 6 章的 <code>no &lt;kind&gt; entry ... tried ...</code>。等回退按下面的条件移除，旧路径才会重新变成硬性拒绝。
+      </p>
+
+      <p>
+        通过 npm 安装的包仍走 <code>package.json</code> 的 self-reference / <code>exports</code>
+        （<code>&lt;name&gt;/server</code>、<code>&lt;name&gt;</code>、<code>&lt;name&gt;/tui</code>、<code>&lt;name&gt;/rpc</code>、
+        <code>&lt;name&gt;/gui-experimental</code>）作为过渡回退。这条与上面的旧路径一起，按同样的条件移除。
+      </p>
+      <div class="note">
+        新插件不要依赖回退：它能加载，但每次都会打 deprecation 警告。
+        从零创建用 <a href="#s2-12">2.12</a> 的脚手架，生成的清单直接符合本节规则。
+      </div>
+
+      <h4 id="s2-0-exit">回退什么时候移除</h4>
+      <p>回退<b>不会因为「过了下个 minor」就自动消失</b>：只有在<b>四条全部满足</b>后才删——</p>
+      <ol>
+        <li><code>packages/plugins/*</code> 的内置插件全部在 <code>METAINF</code> 声明 <code>main</code>，且源码布局符合标准（目录名 = 入口名）。</li>
+        <li>本文档不再出现旧路径写法，2.0 里的旧行为描述与迁移对照表已删除。</li>
+        <li>至少经过一个 minor 的 deprecation 周期，并在 <code>CHANGELOG.md</code> 记录。</li>
+        <li>真实加载路径上不再出现回退警告。</li>
+      </ol>
+      <p>移除回退本身是一次独立的行为变更，必须在同一次改动里完成：</p>
+      <ul>
+        <li>删回退代码与 <code>LegacyEntrypoints</code> 列表。</li>
+        <li>删「旧入口仍可加载并警告」的回归测试，新增「旧入口被拒绝」的测试。</li>
+        <li>删掉 <code>module.ts</code> 里那处 <code>plugin uses a legacy entry</code> 警告。</li>
+        <li>
+          <b>删本文档 2.0 的「旧路径的回退」整节</b>：回退顺序表、npm self-reference 回退段、
+          「旧布局已废弃」的 note，以及第 6 章错误表里 <code>tried</code> 列出的旧候选。
+          <b>条件 2 就是这一步的验收</b>——只改代码、不改文档，条件 2 永远不满足。
+        </li>
+        <li>
+          第 6 章的 <code>A plugin's ./gui-experimental bundle must default-export a Plugin.define</code>
+          是宿主真实抛出的文案，<b>撤回退前保留</b>；撤回退时它随代码一起同步更新。
+        </li>
+      </ul>
+
+      <h4 id="s2-0-built">构建型插件：源码与产物同名</h4>
+      <p>
+        前面以源码直载为例（<code>entry</code> 指向 <code>server/main.ts</code>）。需要打包的插件——用 Bun 打包、
+        或带非 JS 资源——必须满足同一个入口形状：
+      </p>
+      <table>
+        <tr><th>位置</th><th>server 入口</th></tr>
+        <tr><td>源码（包根）</td><td><code>server/main.ts</code></td></tr>
+        <tr><td>构建产物</td><td><code>dist/server/main.js</code></td></tr>
+        <tr><td><code>METAINF</code>（两处都用这一份）</td><td><code>"entry": { "server": "server/main" }</code></td></tr>
+      </table>
+      <p>
+        包根与 <code>dist/</code> 共用一份 <code>METAINF</code>：宿主在包根按 <code>.ts</code> 命中源码，
+        在解包目录按 <code>.js</code> 命中产物，<code>entry</code> 不用改。所以构建输出<b>必须命名成 <code>main.js</code></b>，
+        不能沿用旧的 <code>index.js</code>。
+      </p>
+      <pre><span class="path">script/build.ts（片段）</span><code>const build = await Bun.build({
+  entrypoints: [join(root, "server", "main.ts")],
+  target: "bun",
+  format: "esm",
+  outdir: join(dist, "server"),
+  naming: "main.js",                 // → dist/server/main.js
+  external: [...manifest.externals, "node:*"],
+})</code></pre>
+      <p>
+        <code>dist/package.json</code> 的 <code>main</code> / <code>exports</code> 同样指向
+        <code>./server/main.js</code>。打包时把 <code>METAINF</code> 原样拷进 <code>dist/</code>，<b>不改写</b> <code>entry</code>。
+      </p>
+      <p>
+        <code>plugins/dbro</code> 就是这种形态：<code>server/main.ts</code> 构建成
+        <code>dist/server/main.js</code>，<code>entry.server</code> 始终是 <code>server/main</code>。
+      </p>
+      <div class="note">
+        <b>旧布局已废弃</b>（源码在 <code>src/index.ts</code>、<code>entry.server</code> 写 <code>server/index.js</code>）。
+        仓库内的插件都已迁到 <code>server/main</code>；回退分支只为仓库外尚未迁移的插件保留，
+        每次加载都会打警告，见上一小节。
+      </div>
+
+      <h3 id="s2-1">2.1 插件运行时（Python）</h3>
+
+      <p>
+        依赖 Python 的插件在清单里声明运行时与依赖。平台为每个插件准备一个独立环境，
+        <b>不写系统 site-packages，不改全局环境</b>。
+      </p>
+
+      <pre><span class="path">METAINF</span><code>"runtime": {
+  "python": "&gt;=3.10",
+  "dependencies": ["pymysql&gt;=1.0", "psycopg2-binary&gt;=2.9"]
+}</code></pre>
+      <p>
+        <code>python</code> 与 <code>dependencies</code> 都可选。目前只实现 Python，字段结构预留给以后的其他运行时。
+      </p>
+
+      <h4>环境位置</h4>
+      <table>
+        <tr><th>项</th><th>说明</th></tr>
+        <tr><td>目录（macOS / Linux）</td><td><code>~/.vulkara/plugin-runtime/&lt;id&gt;/</code>，id 里的 <code>/</code> 换成 <code>+</code>。</td></tr>
+        <tr>
+          <td>目录（Windows）</td>
+          <td>
+            <code>D:\.vulkara\plugin-runtime\&lt;id&gt;\</code>；<code>D:\</code> 不存在或不可写时回落
+            <code>%USERPROFILE%\.vulkara\plugin-runtime\&lt;id&gt;\</code>。判定细节见<a href="#s2-1-dirs">目录位置</a>。
+          </td>
+        </tr>
+        <tr><td>卸载时</td><td>整个目录删除。它是可重建的，与 <code>plugin-cache</code> 同一类。</td></tr>
+        <tr><td>标记文件</td><td>环境目录里的 <code>runtime.json</code> 记录约束与依赖的 hash、解释器版本和准备时间。</td></tr>
+      </table>
+
+      <h4 id="s2-1-dirs">目录位置（Windows 默认放 D 盘）</h4>
+      <p>
+        宿主给每个插件四个目录，<b>只有可重建的两项会挪到别的盘</b>：运行环境与缓存。
+        数据与日志始终留在用户主目录，所以掉盘最多损失一次重新准备，不会丢配置和日志。
+      </p>
+      <table>
+        <tr><th>目录</th><th>macOS / Linux</th><th>Windows</th></tr>
+        <tr>
+          <td>运行环境</td>
+          <td><code>~/.vulkara/plugin-runtime/&lt;id&gt;/</code></td>
+          <td><code>D:\.vulkara\plugin-runtime\&lt;id&gt;\</code>，否则 <code>%USERPROFILE%\.vulkara\plugin-runtime\&lt;id&gt;\</code></td>
+        </tr>
+        <tr>
+          <td>缓存</td>
+          <td><code>~/.vulkara/plugin-cache/&lt;id&gt;/</code></td>
+          <td><code>D:\.vulkara\plugin-cache\&lt;id&gt;\</code>，否则 <code>%USERPROFILE%\.vulkara\plugin-cache\&lt;id&gt;\</code></td>
+        </tr>
+        <tr>
+          <td>数据（<code>config.json</code>）</td>
+          <td><code>~/.vulkara/plugin-data/&lt;id&gt;/</code></td>
+          <td><code>%USERPROFILE%\.vulkara\plugin-data\&lt;id&gt;\</code></td>
+        </tr>
+        <tr>
+          <td>日志</td>
+          <td><code>~/.vulkara/logs/plugin/&lt;id&gt;.log</code></td>
+          <td><code>%USERPROFILE%\.vulkara\logs\plugin\&lt;id&gt;.log</code></td>
+        </tr>
+      </table>
+      <p>
+        判定条件是 <b><code>D:\</code> 存在且可写</b>（<code>accessSync("D:\\", W_OK)</code>）：只读盘、光驱不会被采用。
+        非 Windows 平台不看这个条件，四个目录都在 <code>~/.vulkara</code> 下，行为与之前完全相同。
+        <code>~/.vulkara/vix</code>、<code>~/.distribution/plugins</code>、<code>secrets/</code>、
+        <code>secrets.key</code> 的位置也没有变化。
+      </p>
+      <p><b>换盘之后</b></p>
+      <ul>
+        <li>新环境 <code>ready</code> 之后，旧根下的 <code>plugin-cache</code> 与 <code>plugin-runtime</code> 会被删除。</li>
+        <li><code>plugin-data</code> 与 <code>logs/plugin</code> 不动——它们本来就不随盘移动。</li>
+        <li>准备失败时<b>旧环境保留</b>，不清理，避免把还能用的环境删掉。</li>
+      </ul>
+      <p>
+        探测<b>两侧都不缓存</b>：每次要路径都重新探盘，探到可用就用 <code>D:</code>，探到不可用就回落主目录。
+        所以盘掉了下一次就会发现，盘插回来下一次就恢复，两个方向都不需要重启。调用点只有插件激活、卸载、
+        创建 host、读配置与准备环境这些低频动作，一次 <code>accessSync</code> 是微秒级，不必为它记住结果。
+      </p>
+      <div class="note">
+        <b>已知代价：</b>外接盘或网络盘在运行中掉线时，下一次插件激活、卸载或环境准备就会发现，
+        回落主目录并<b>重新准备一次</b>（几十秒）；盘插回来也在下一次调用时恢复，同样不需要重启。
+        这仍是有意的取舍——不加锁、不做健康检查，否则真实的存储问题会被掩盖而不是报出来，所以不要把它当成 bug。
+      </div>
+
+      <h4>检测与准备</h4>
+      <p>每次加载都会检测三项，任一项不过就重新准备：</p>
+      <ol>
+        <li>虚拟环境存在且解释器可用。</li>
+        <li>解释器版本满足 <code>runtime.python</code>。约束里的运算符（<code>&gt;=</code>、<code>^</code>、<code>~</code>）只用来取最低版本，比较时只校验下限，与 <code>requires.vulkara</code> 的判定方式相同。</li>
+        <li>依赖规范化后的 hash 与标记文件一致。</li>
+      </ol>
+      <ul>
+        <li>
+          解释器优先用 <code>uv</code>：<code>uv venv --python &lt;最低版本&gt;</code>。机器上没有 <code>uv</code>
+          时，宿主会自己下载一份（见下节）；连下载都不可用才回退系统 <code>python3</code>（<code>-m venv</code>），并先校验版本。
+        </li>
+        <li>依赖安装：有 <code>uv</code> 用 <code>uv pip install</code>，否则用 <code>python -m pip install</code>。</li>
+        <li>
+          两者都不满足 → <code>failed</code>，错误信息包含所需版本、实际版本与 uv 不可用的原因。
+          <b>失败不会自动重试。</b>
+        </li>
+      </ul>
+
+      <h4 id="s2-1-uv">uv 与镜像（国内优先）</h4>
+
+      <p>
+        用户不需要先装 <code>uv</code>：机器上没有时，宿主会下载一份可执行的 <code>uv</code>，
+        并且默认全部走国内镜像，不让首次准备卡在访问 GitHub 上。
+      </p>
+
+      <p><b>找 uv 的顺序</b></p>
+      <ol>
+        <li><code>VULKARA_UV_PATH</code> 指定的路径，能跑就用。</li>
+        <li><code>PATH</code> 里的 <code>uv</code>。</li>
+        <li>已经下载过、能跑的 <code>~/.vulkara/bin/uv</code>。</li>
+        <li>都没有才下载。</li>
+      </ol>
+
+      <p><b>下载源（三级回退，国内优先）</b></p>
+      <ol>
+        <li>中科大 GitHub release 镜像：<code>https://mirrors.ustc.edu.cn/github-release/astral-sh/uv/&lt;version&gt;/&lt;asset&gt;</code></li>
+        <li>代理：<code>https://gh-proxy.com/https://github.com/astral-sh/uv/releases/download/&lt;version&gt;/&lt;asset&gt;</code></li>
+        <li>官方 GitHub：<code>https://github.com/astral-sh/uv/releases/download/&lt;version&gt;/&lt;asset&gt;</code></li>
+      </ol>
+      <p>
+        每一级失败<b>静默进下一级</b>；三级都失败才回退系统 <code>python3</code>，
+        错误信息按源列出各自的原因（带主机名）。
+      </p>
+
+      <p><b>版本与平台</b></p>
+      <table>
+        <tr><th>项</th><th>规则</th></tr>
+        <tr><td>版本</td><td>固定 <code>0.13.8</code>，不跟 <code>latest</code>——一个代码版本对应一份工具链，环境可复现。用 <code>VULKARA_UV_VERSION</code> 覆盖。</td></tr>
+        <tr><td>平台</td><td><code>darwin-arm64</code>、<code>darwin-x64</code>、<code>linux-arm64</code>、<code>linux-x64</code>、<code>win32-x64</code>。其余组合 uv 没有可用构建，直接回退系统 <code>python3</code>。</td></tr>
+        <tr><td>包格式</td><td>macOS / Linux 是 <code>.tar.gz</code>；Windows 是 <code>.zip</code>。</td></tr>
+        <tr><td>解压</td><td><code>Bun.Archive</code> 只读 tar，所以 Windows 的 zip 由宿主自己读中央目录、用 <code>inflateRawSync</code> 取出 <code>uv.exe</code>。</td></tr>
+        <tr><td>校验和</td><td>源提供 <code>&lt;asset&gt;.sha256</code> 就校验，不匹配算本级失败；不提供就跳过。宿主不维护硬编码的 sha256 表。</td></tr>
+        <tr><td>幂等与并发</td><td><code>~/.vulkara/bin/uv</code> 能跑就不重复下载；先解压到临时目录，再 <code>rename</code> 原子落盘，两个插件同时准备也只下载一次。</td></tr>
+        <tr><td>下载后自检</td><td>落盘后会实际执行一次 <code>uv --version</code>，跑不起来算本级失败，不会留下一个不能 spawn 的路径。</td></tr>
+      </table>
+
+      <p><b>注入的环境变量</b></p>
+      <table>
+        <tr><th>用途</th><th>变量</th></tr>
+        <tr><td><code>uv venv</code> 取 CPython 的来源</td><td><code>UV_PYTHON_INSTALL_MIRROR</code></td></tr>
+        <tr><td>uv 的包索引</td><td><code>UV_DEFAULT_INDEX</code> 与 <code>UV_INDEX_URL</code>（同值，兼容旧版 uv）</td></tr>
+        <tr><td>系统 <code>pip</code> 的包索引</td><td><code>PIP_INDEX_URL</code></td></tr>
+      </table>
+      <p>默认全部指向中科大，可用这些变量覆盖：</p>
+      <table>
+        <tr><th>变量</th><th>作用</th></tr>
+        <tr><td><code>VULKARA_UV_PATH</code></td><td>强制使用指定的 uv 可执行文件。</td></tr>
+        <tr><td><code>VULKARA_UV_VERSION</code></td><td>换下载的 uv 版本。</td></tr>
+        <tr><td><code>VULKARA_UV_MIRROR</code></td><td>换 uv 下载镜像；设成空字符串则跳过镜像，只用代理与官方。</td></tr>
+        <tr><td><code>VULKARA_PYTHON_INSTALL_MIRROR</code></td><td>换 CPython 的下载镜像。</td></tr>
+        <tr><td><code>VULKARA_PYPI_INDEX</code></td><td>换包索引；空字符串表示回官方 PyPI。</td></tr>
+      </table>
+      <div class="note">
+        下载并执行 <code>uv</code> 与「安装插件声明的依赖」是同一层信任：用户装了一个声明 <code>runtime</code> 的插件，
+        就等于同意宿主在需要时取一次解释器工具链。仍然不写系统 site-packages。
+      </div>
+
+      <h4>状态与通知</h4>
+      <table>
+        <tr><th><code>Plugin.Info.runtime</code></th><th>含义</th></tr>
+        <tr>
+          <td><code>{ status: "preparing" }</code></td>
+          <td>
+            正在准备，但还没上报阶段。这个形态只存在于「进入准备」到「首次上报」之间：<code>phase</code>
+            在 <code>prepare</code> 的第一行就发，早于 uv 探测与下载。
+          </td>
+        </tr>
+        <tr><td><code>{ status: "preparing", phase: "runtime" }</code></td><td>正在准备运行时：取 <code>uv</code>、建虚拟环境、下载 Python。</td></tr>
+        <tr><td><code>{ status: "preparing", phase: "dependencies" }</code></td><td>正在安装依赖：<code>uv pip install</code> 或 <code>pip install</code>。</td></tr>
+        <tr><td><code>{ status: "ready" }</code></td><td>可用。</td></tr>
+        <tr><td><code>{ status: "failed", error, ref }</code></td><td>失败；<code>error</code> 是原因，<code>ref</code> 对应服务端的一条日志。</td></tr>
+      </table>
+      <p>
+        <code>phase</code> 是可选的 <code>"runtime" | "dependencies"</code>，<b>只在 <code>preparing</code> 时存在</b>：
+        <code>ready</code> 与 <code>failed</code> 没有可报的阶段，不带这个字段。没有依赖要装时不会出现
+        <code>dependencies</code> 阶段，准备完直接跳到 <code>ready</code>。
+      </p>
+      <p>
+        未声明 <code>runtime</code> 的插件<b>没有这个字段</b>。状态变化通过 <code>Plugin.Event.Updated</code> 通知客户端，
+        与插件列表的其他变化走同一条推送；<code>phase</code> 变化也会立即推一次，不用等整个准备结束。
+      </p>
+
+      <h4>异步，不阻塞安装</h4>
+      <ul>
+        <li>安装接口立即返回，环境在后台准备：<code>preparing</code> → <code>ready</code> / <code>failed</code>。</li>
+        <li><b>环境失败不等于插件失败</b>：插件保留、仍可加载，只是依赖它的功能用不了。</li>
+        <li>加载已有插件时也会检测，所以「先装好、之后才在清单里加 <code>runtime</code>」的场景会自动补装，不用重装插件。</li>
+      </ul>
+
+      <h4>失败后重新准备</h4>
+      <p>准备失败不会自动重试。修好环境（装 <code>uv</code>、装合适版本的 Python，或让宿主能访问镜像）后调端点，或点界面上的「重新准备」：</p>
+      <table>
+        <tr><th>方法 / 路径</th><th>请求</th><th>响应</th></tr>
+        <tr>
+          <td><code>POST /api/experimental/plugin/runtime/retry</code></td>
+          <td>query <code>LocationQuery</code>；body <code>{ "id": "&lt;plugin id&gt;" }</code></td>
+          <td>200 <code>{ id }</code>；404 <code>PluginNotFoundError</code>（id 不在 inventory，或该插件没有声明 <code>runtime</code>）</td>
+        </tr>
+      </table>
+      <p>
+        它<b>只重新准备环境，不重载插件</b>；要重载插件用 <a href="#s3-4-retry">3.4</a> 的 <code>plugin.reload</code>。
+        回复 200 只表示已开始准备，进度通过插件 inventory 的 <code>runtime.status</code> 观察。
+      </p>
+
+      <h4>界面表现</h4>
+      <ul>
+        <li>
+          插件详情页有「运行环境」一项：正在准备 / 已就绪 / 准备失败。
+          正在准备时还会显示<b>当前阶段</b>——「正在准备运行时」（<i>Preparing runtime</i>）或
+          「正在安装依赖」（<i>Installing dependencies</i>）。<code>ready</code> 与 <code>failed</code> 不显示阶段。
+        </li>
+        <li>
+          阶段在最开头就上报，<b>早于 uv 探测与下载</b>。所以第一次安装、机器上还没有 <code>uv</code> 时，
+          下载期间界面已经显示「正在准备运行时」，不会长时间停在无阶段的「正在准备」上。
+          uv 探测失败而回退系统 <code>python3</code> 时，报的也是当时正在做的阶段。
+        </li>
+        <li>失败时显示错误（复用插件失败的样式）与「重新准备」按钮。</li>
+        <li>安装成功且插件声明了 <code>runtime</code> 时，追加一条 toast「正在为 … 准备运行环境」，不阻塞安装对话框。</li>
+        <li>未声明 <code>runtime</code> 的插件不显示这一项。</li>
+      </ul>
+
+      <h4>安全边界</h4>
+      <div class="warn">
+        <code>pip install</code> 会执行依赖包里的构建步骤（包括 <code>setup.py</code>），等于在用户机器上运行代码。
+        这属于既有的<b>「插件完全信任」</b>模型：插件本来就能读写文件、启动进程、访问网络。
+        平台做的是「把依赖装进隔离目录」，<b>不是沙箱</b>——不要以为运行时准备提供了额外的安全隔离。
+      </div>
+
+      <h4>还没声明 runtime 的插件</h4>
+      <p>
+        dbro 这类现有插件目前自己解决解释器：用 <code>configuration.python</code>（默认 <code>python3</code>）指向可执行文件，
+        再用 <code>Bun.spawn</code> 调用脚本，找不到时提示「找不到 Python 解释器「…」。安装 python3，或在插件设置里把 python 指向可执行文件。」。
+        迁移到 <code>runtime</code> 后，这一步由平台负责。
+      </p>
+
+      <h3 id="s2-2">2.2 完整目录树</h3>
+
+      <p>下面是一个同时带服务端工具、技能和界面挂件的完整工程，可直接照此创建：</p>
+
+      <pre>echo-plugin/
+├── METAINF              # 【必需】插件清单
+├── package.json               # 【必需】工程依赖与脚本
+├── tsconfig.json              # 【可选】TypeScript 配置
+├── vite.config.ts             # 【可选】只在有界面时需要
+├── server/
+│   └── main.ts                # 【必需】服务端入口
+├── gui/
+│   └── main.tsx               # 【可选】界面入口
+├── skills/
+│   └── echo/
+│       └── SKILL.md           # 【可选】技能正文
+├── script/
+│   ├── build.ts               # 【必需】构建脚本
+│   └── pack.ts                # 【必需】打包脚本
+└── dist/                      # 构建产物（不提交）
+    ├── METAINF          # 打包时重写为带校验和的版本
+    ├── package.json           # 解包后解析外部依赖用
+    ├── server/main.js         # 服务端入口（entry 仍写 server/main）
+    ├── gui/main.cjs           # 界面入口（有界面时）
+    └── skills/echo/SKILL.md   # 技能正文</pre>
+      <p class="note">
+        产物的目录结构必须与源码一致，且 <code>METAINF</code> 不改写：<code>entry.server</code> 始终是
+        <code>server/main</code>，扩展名由宿主按 <a href="#s2-0">2.0</a> 的顺序补。
+      </p>
+
+      <h3 id="s2-3">2.3 各文件的作用</h3>
+
+      <table>
+        <tr>
+          <th>文件</th>
+          <th>谁读它</th>
+          <th>作用</th>
+        </tr>
+        <tr>
+          <td><code>METAINF</code></td>
+          <td>安装器、插件目录</td>
+          <td>校验 id/版本/完整性，展示名称与描述。</td>
+        </tr>
+        <tr>
+          <td><code>package.json</code>（工程）</td>
+          <td>Bun</td>
+          <td>开发依赖与 <code>build</code>/<code>pack</code> 脚本。</td>
+        </tr>
+        <tr>
+          <td><code>server/main.ts</code></td>
+          <td>服务进程</td>
+          <td>默认导出 <code>Plugin.define</code>，注册工具、技能、hooks。</td>
+        </tr>
+        <tr>
+          <td><code>gui/main.tsx</code></td>
+          <td>桌面窗口</td>
+          <td>默认导出 GUI 的 <code>Plugin.define</code>，注册界面。构建成 <code>gui/main.cjs</code>。</td>
+        </tr>
+        <tr>
+          <td><code>script/build.ts</code></td>
+          <td>开发者</td>
+          <td>编译入口、生成 <code>dist/package.json</code>、拷贝静态文件。</td>
+        </tr>
+        <tr>
+          <td><code>script/pack.ts</code></td>
+          <td>开发者</td>
+          <td>把 <code>dist/</code> 打成 <code>.vix</code>，写入校验和。</td>
+        </tr>
+        <tr>
+          <td><code>dist/</code></td>
+          <td>安装器、宿主</td>
+          <td>解包后的插件目录内容。</td>
+        </tr>
+      </table>
+
+      <h3 id="s2-4">2.4 METAINF</h3>
+
+      <pre><span class="path">echo-plugin/METAINF</span><code>{
+  "apiVersion": 1,
+  "id": "vulkara.echo",
+  "version": "0.1.0",
+  "requires": { "vulkara": "^2.2.0" },
+  "entry": {
+    "server": "server/main",
+    "gui": "gui/main"
+  },
+  "externals": [
+    "effect",
+    "@vulkara/vix",
+    "@vulkara/schema"
+  ],
+  "display": {
+    "name": "Echo",
+    "description": "把文本原样返回，并演示界面挂件。",
+    "category": "demo",
+    "tools": ["echo"],
+    "skills": [
+      {
+        "id": "echo",
+        "name": "Echo",
+        "description": "使用 echo 工具把文本原样返回。"
+      }
+    ]
+  },
+  "skills": [
+    {
+      "id": "echo",
+      "name": "Echo",
+      "description": "使用 echo 工具把文本原样返回。",
+      "path": "skills/echo/SKILL.md"
+    }
+  ],
+  "assets": [],
+  "configuration": {
+    "title": "Echo 设置",
+    "properties": {
+      "greeting": { "type": "string", "default": "你好" }
+    }
+  }
+}</code></pre>
+
+      <h4>字段说明</h4>
+      <table>
+        <tr>
+          <th>字段</th>
+          <th>类型</th>
+          <th>必需</th>
+          <th>说明</th>
+        </tr>
+        <tr>
+          <td><code>apiVersion</code></td>
+          <td>number</td>
+          <td>是</td>
+          <td>当前只接受 <code>1</code>；更高版本提示用户升级应用。</td>
+        </tr>
+        <tr>
+          <td><code>id</code></td>
+          <td>string</td>
+          <td>是</td>
+          <td>插件身份，同时是安装目录名。不能与内置插件 id 相同或前缀交叉。</td>
+        </tr>
+        <tr>
+          <td><code>version</code></td>
+          <td>string</td>
+          <td>是</td>
+          <td>语义化版本。同 id 新版本会替换安装目录。</td>
+        </tr>
+        <tr>
+          <td><code>requires</code></td>
+          <td>object</td>
+          <td>否</td>
+          <td>声明所需的最低 Vulkara 版本（如 <code>^2.2.0</code>）。安装时剥离 <code>^</code>/<code>~</code>/<code>&gt;=</code>/<code>v</code> 后与宿主版本比较，不满足则拒绝安装并提示当前版本。<br />这是<b>最低版本</b>判断，不是完整的 semver range：<code>^2.2.5</code> 等价于 <code>&gt;= 2.2.5</code>，<b>不设上界</b>。API 兼容性由 <code>apiVersion</code> 负责。</td>
+        </tr>
+        <tr>
+          <td><code>entry.server</code></td>
+          <td>string</td>
+          <td>是</td>
+          <td>服务端入口：相对路径、<b>不含扩展名</b>、以 <code>/main</code> 结尾，例如 <code>server/main</code>。见 <a href="#s2-0">2.0</a>。</td>
+        </tr>
+        <tr>
+          <td><code>entry.tui</code></td>
+          <td>string</td>
+          <td>否</td>
+          <td>TUI 入口，形状同 <code>server</code>，例如 <code>tui/main</code>。</td>
+        </tr>
+        <tr>
+          <td><code>entry.rpc</code></td>
+          <td>string</td>
+          <td>否</td>
+          <td>RPC 契约入口，形状同 <code>server</code>，例如 <code>rpc/main</code>。</td>
+        </tr>
+        <tr>
+          <td><code>entry.gui</code></td>
+          <td>string</td>
+          <td>否</td>
+          <td>界面入口，例如 <code>gui/main</code>；宿主只接受 CommonJS 产物（<code>.js</code> / <code>.cjs</code>）。见 <a href="#s2-0">2.0</a>。</td>
+        </tr>
+        <tr>
+          <td><code>externals</code></td>
+          <td>string[]</td>
+          <td>否</td>
+          <td>由宿主提供、不打进产物的模块。安装时软链到插件 node_modules。</td>
+        </tr>
+        <tr>
+          <td><code>display.name</code></td>
+          <td>string</td>
+          <td>否</td>
+          <td>安装时校验 <code>name</code>、<code>description</code> 必填，<code>category</code> 为字符串，<code>tools</code> 为字符串数组。<code>display</code> 不含技能字段，技能写在顶层 <code>skills</code>。</td>
+        </tr>
+        <tr>
+          <td><code>display.description</code></td>
+          <td>string</td>
+          <td>否</td>
+          <td>一句话描述。</td>
+        </tr>
+        <tr>
+          <td><code>display.icon</code></td>
+          <td>string</td>
+          <td>否</td>
+          <td>
+            插件自己的内联 SVG 标记，取代共享插件图标。带 <code>viewBox="0 0 24 24"</code>、不带
+            <code>width</code>/<code>height</code>；宿主把它铺满 40px、10px 圆角的图标容器，因此图形要自带满版底（<code>&lt;rect width="24" height="24" rx="6"&gt;</code>），前景留在 3–21 的安全区、用 2–3 个色相。只用静态图形，不要脚本、滤镜或外链图片；渐变 <code>id</code> 加插件前缀，避免同页冲突。技能条目的 <code>icon</code> 同此规则。
+          </td>
+        </tr>
+        <tr>
+          <td><code>display.category</code></td>
+          <td>string</td>
+          <td>否</td>
+          <td>插件目录的分组名。</td>
+        </tr>
+        <tr>
+          <td><code>display.tools</code></td>
+          <td>string[]</td>
+          <td>否</td>
+          <td>工具名前缀，如 <code>echo</code>、<code>acme.*</code>。</td>
+        </tr>
+        <tr>
+          <td><code>skills</code></td>
+          <td>array</td>
+          <td>否</td>
+          <td>技能清单，字段 <code>id</code>、<code>name</code>、<code>description</code>、<code>path</code>，可选 <code>icon</code>（内联 SVG）。安装时校验前四项齐全，且 <code>path</code> 在包内存在；不自动注册。</td>
+        </tr>
+        <tr>
+          <td><code>assets</code></td>
+          <td>string[]</td>
+          <td>否</td>
+          <td>随包数据目录。安装时校验为字符串数组。</td>
+        </tr>
+        <tr>
+          <td><code>configuration</code></td>
+          <td>object</td>
+          <td>否</td>
+          <td>声明用户级扁平配置项，见 <a href="#s4-1">4.1</a>「声明式配置」。只支持 <code>string</code>、<code>number</code>、<code>boolean</code>、<code>string[]</code>；<code>enum</code> 只能配 <code>string</code>，<code>array</code> 只支持 <code>items.type: "string"</code>。写错在安装时报可读错误。</td>
+        </tr>
+        <tr>
+          <td><code>files</code></td>
+          <td>array</td>
+          <td>打包生成</td>
+          <td><code>{ path, sha256 }[]</code>，安装时逐项校验。</td>
+        </tr>
+        <tr>
+          <td><code>runtime</code></td>
+          <td>object</td>
+          <td>否</td>
+          <td>
+            Python 运行时：<code>{ python?: string, dependencies?: string[] }</code>。<code>python</code> 是版本约束
+            （只校验下限），<code>dependencies</code> 是 pip requirements。见 <a href="#s2-1">2.1</a>。
+          </td>
+        </tr>
+      </table>
+
+      <h3 id="s2-5">2.5 package.json（解包后）</h3>
+
+      <p>
+        解包后的目录是一个普通插件包。<code>package.json</code> 要存在，但<b>理由不是入口解析</b>：
+        <code>packageID</code> 在清单没写 <code>id</code> 时读它的 <code>name</code>（再退到目录名）；
+        从 npm 安装的包靠它自己的 <code>exports</code> 解析入口，这是过渡回退，见 <a href="#s2-0-exit">2.0 的移除条件</a>。
+        注意 <code>externals</code> 的软链读的是<b>被链接模块</b>的 manifest，不是插件自己的。
+        本地目录的入口<b>不看</b> <code>main</code> / <code>exports</code>——入口只认
+        <code>METAINF</code> 的 <code>entry</code>。这个文件由 <code>build.ts</code> 生成，不手写。
+      </p>
+
+      <pre><span class="path">dist/package.json</span><code>{
+  "name": "vulkara.echo",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "./server/main.js",
+  "exports": {
+    ".": "./server/main.js"
+  }
+}</code></pre>
+
+      <p>
+        保留 <code>main</code> 与 <code>exports</code> 是为了通过 npm 分发：从 npm 安装的包仍按 self-reference
+        解析，这是过渡回退，见 <a href="#s2-0-exit">2.0 的移除条件</a>。
+      </p>
+
+      <div class="warn">
+        <b>入口以 <code>METAINF</code> 为准。</b>只把界面写进包内 <code>package.json</code> 的 <code>exports</code>、
+        却不在 <code>entry.gui</code> 里声明 <code>gui/main</code>，走本地目录加载时界面不会出现。
+      </div>
+
+      <h3 id="s2-6">2.6 package.json（工程本身）</h3>
+
+      <pre><span class="path">echo-plugin/package.json</span><code>{
+  "name": "vulkara-echo",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "bun run script/build.ts",
+    "pack": "bun run script/pack.ts"
+  },
+  "dependencies": {
+    "@vulkara/vix": "^2.2.0",
+    "@vulkara/schema": "^2.2.0",
+    "effect": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "vite": "^6.0.0"
+  }
+}</code></pre>
+
+      <p>安装依赖：</p>
+      <pre><span class="path">终端</span><code>bun install</code></pre>
+
+      <h3 id="s2-7">2.7 tsconfig.json</h3>
+
+      <pre><span class="path">echo-plugin/tsconfig.json</span><code>{
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "preserve",
+    "jsxImportSource": "solid-js",
+    "strict": true,
+    "skipLibCheck": true,
+    "types": ["bun"]
+  },
+  "include": ["src", "script"]
+}</code></pre>
+
+      <h3 id="s2-8">2.8 server/main.ts（服务端入口）</h3>
+
+      <p>
+        默认导出一个 <code>Plugin.define</code>。<code>id</code> 必须与清单一致；<code>activate</code> 在插件加载时执行
+        （旧名 <code>setup</code> 仍可用，等价于 <code>activate</code>，下一个 minor 移除）。
+        <code>defaultEnabled</code> 可选，默认 <code>true</code>；设为 <code>false</code> 时内置插件安装后保持停用，
+        等用户从插件浏览器里启用。
+      </p>
+
+      <pre><span class="path">echo-plugin/server/main.ts</span><code>import { Plugin } from "@vulkara/vix"
+import { Schema } from "effect"
+
+export default Plugin.define({
+  id: "vulkara.echo",
+
+  async activate(ctx) {
+    // 注册工具
+    await ctx.tool.transform((tools) =&gt; {
+      tools.add({
+        name: "echo",
+        description: "Echo the given text back to the caller.",
+        input: Schema.Struct({ text: Schema.String }),
+        output: Schema.Struct({ text: Schema.String }),
+        execute: async ({ text }) =&gt; ({ output: { text }, content: text }),
+      })
+    })
+  },
+})</code></pre>
+
+      <h3 id="s2-9">2.9 gui/main.tsx（界面入口）</h3>
+
+      <pre><span class="path">echo-plugin/gui/main.tsx</span><code>import { Command, Plugin, Slot } from "@vulkara/vix/gui"
+import { createSignal } from "solid-js"
+
+export default Plugin.define({
+  setup(ctx) {
+    ctx.add(Slot, {
+      at: "window.bottom",
+      render: () =&gt; &lt;Pet /&gt;,
+    })
+
+    ctx.add(Command, {
+      id: "ping",
+      title: "Echo: 打个招呼",
+      bind: "mod+shift+e",
+      run: () =&gt; ctx.toast.show({ title: "Echo 已就绪" }),
+    })
+  },
+})
+
+function Pet() {
+  const [touched, setTouched] = createSignal(0)
+
+  return (
+    &lt;div style={{ position: "fixed", insetInlineEnd: "16px", bottom: "12px", "z-index": 10 }}&gt;
+      &lt;button type="button" onClick={() =&gt; setTouched((value) =&gt; value + 1)}&gt;
+        🐾 摸摸 {touched()}
+      &lt;/button&gt;
+    &lt;/div&gt;
+  )
+}</code></pre>
+
+      <p>构建界面需要 <code>vite.config.ts</code>：</p>
+
+      <pre><span class="path">echo-plugin/vite.config.ts</span><code>import { defineConfig } from "vite"
+import { gui } from "@vulkara/vix/gui/vite"
+
+export default defineConfig({
+  plugins: [gui()],
+})</code></pre>
+
+      <h3 id="s2-10">2.10 skills/</h3>
+
+      <pre><span class="path">echo-plugin/skills/echo/SKILL.md</span><code>---
+name: Echo
+description: 使用 echo 工具把文本原样返回。
+---
+
+# Echo
+
+当用户要求验证插件链路时，调用 `echo` 工具，把用户给的文本作为 `text` 传入。
+返回结果应与输入完全一致。</code></pre>
+
+      <p>运行时注册技能（放在 <code>activate</code> 里，先读文件再注册）：</p>
+
+      <pre><span class="path">echo-plugin/server/main.ts（片段）</span><code>import { AbsolutePath } from "@vulkara/schema/schema"
+import { Skill } from "@vulkara/schema/skill"
+
+const file = new URL("../skills/echo/SKILL.md", import.meta.url)
+const content = await Bun.file(file).text()
+
+await ctx.skill.transform((skills) =&gt;
+  skills.add(
+    Skill.Info.make({
+      id: Skill.ID.make("echo"),
+      name: Skill.Name.make("Echo"),
+      description: "使用 echo 工具把文本原样返回。",
+      path: AbsolutePath.make(file.pathname),
+      content,
+    }),
+  ),
+)</code></pre>
+
+      <h3 id="s2-11">2.11 script/build.ts</h3>
+
+      <p>构建分三件事：编译服务端、可选编译界面、生成 <code>dist/package.json</code> 并拷贝静态文件。</p>
+
+      <pre><span class="path">echo-plugin/script/build.ts</span><code>import { cp, mkdir, rm, writeFile } from "node:fs/promises"
+import { join } from "node:path"
+
+const root = join(import.meta.dir, "..")
+const dist = join(root, "dist")
+const manifest = await Bun.file(join(root, "METAINF")).json()
+
+await rm(dist, { recursive: true, force: true })
+await mkdir(join(dist, "server"), { recursive: true })
+
+// 1. 服务端入口：server/main.ts -&gt; dist/server/main.js
+const build = await Bun.build({
+  entrypoints: [join(root, "server/main.ts")],
+  target: "bun",
+  format: "esm",
+  outdir: join(dist, "server"),
+  naming: "main.js",
+  external: [...manifest.externals, "node:*"],
+})
+
+if (!build.success) {
+  for (const log of build.logs) console.error(log)
+  process.exit(1)
+}
+
+// 2. 静态文件
+await cp(join(root, "skills"), join(dist, "skills"), { recursive: true }).catch(() =&gt; undefined)
+await cp(join(root, "METAINF"), join(dist, "METAINF"))
+
+// 3. 解包后的 package.json：entry 仍以 METAINF 为准，这里只是给依赖解析用
+await writeFile(
+  join(dist, "package.json"),
+  JSON.stringify(
+    {
+      name: manifest.id,
+      version: manifest.version,
+      type: "module",
+      main: "./server/main.js",
+      exports: { ".": "./server/main.js" },
+    },
+    null,
+    2,
+  ) + "\n",
+)
+
+console.log(`built ${manifest.id} ${manifest.version} -&gt; ${dist}`)</code></pre>
+
+      <div class="note">
+        <b>顺序：</b>先跑 <code>bun run script/build.ts</code>（它会清空 <code>dist/</code> 并编服务端），
+        再跑 <code>bunx vite build</code> 写 <code>dist/gui/main.cjs</code>。反过来会丢掉界面产物。
+        产物里的 <code>METAINF</code> 不需要改：<code>entry.server</code> 仍是 <code>server/main</code>，扩展名由宿主补。
+      </div>
+
+      <h3 id="s2-12">2.12 create-vix 脚手架（计划中）</h3>
+
+      <p>
+        <b>当前仓库没有可运行的脚手架。</b>下面的命令是规划中的入口，先以「插件创造」技能（<code>packages/core/src/plugin/skill/creator.md</code>）
+        生成的工程骨架为准；本节描述脚手架就绪后的行为。
+      </p>
+
+      <p>
+        不想手写目录与清单时，用仓库内的脚手架生成一个符合 <a href="#s2-0">2.0</a> 的工程骨架。
+      </p>
+
+      <pre><span class="path">shell</span><code>bun packages/create-vix/src/cli.ts &lt;directory&gt; [-t server|gui|tui] [-n "显示名"]</code></pre>
+
+      <table>
+        <tr><th>选项</th><th>说明</th></tr>
+        <tr><td><code>-t, --template</code></td><td><code>server</code>（默认）、<code>gui</code>、<code>tui</code>，决定额外生成哪些部件。</td></tr>
+        <tr><td><code>-n, --name</code></td><td>显示名；省略时从目录名推导。</td></tr>
+      </table>
+
+      <h4>生成的文件</h4>
+      <table>
+        <tr><th>模板</th><th>文件</th></tr>
+        <tr>
+          <td>全部</td>
+          <td><code>METAINF</code>、<code>package.json</code>、<code>tsconfig.json</code>、<code>server/main.ts</code>、<code>README.md</code>、<code>.gitignore</code></td>
+        </tr>
+        <tr><td><code>gui</code></td><td>额外 <code>gui/main.tsx</code> + <code>vite.config.ts</code></td></tr>
+        <tr><td><code>tui</code></td><td>额外 <code>tui/main.tsx</code></td></tr>
+      </table>
+
+      <p>
+        生成的 <code>METAINF</code> 直接符合入口标准：<code>server/main</code>，gui / tui 各写
+        <code>gui/main</code>、<code>tui/main</code>，<code>externals</code> 含 <code>@vulkara/vix</code>。
+        它<b>不生成</b> <code>runtime</code> 字段——需要 Python 就自己加，见 <a href="#s2-1">2.1</a>。
+      </p>
+      <pre><span class="path">生成后</span><code>packages/plugins/my-plugin/
+├── METAINF      # entry: { server: "server/main" }
+├── package.json       # workspace:* / catalog: 依赖
+├── tsconfig.json
+├── server/main.ts
+├── README.md
+└── .gitignore</code></pre>
+
+      <div class="warn">
+        脚手架只写 <code>workspace:*</code> 与 <code>catalog:</code> 依赖，所以<b>只能在 vulkara 仓库内</b>
+        （<code>packages/</code> 下）生成。目录在仓库外会直接报错，而不是生成一个装不上依赖的工程。
+      </div>
+
+      <p>
+        GUI 模板的 <code>vite.config.ts</code> 用 <code>@vulkara/vix/gui/vite</code> 的 <code>gui()</code>，
+        构建输出 <code>dist/gui/main.cjs</code>——就是宿主用 <code>eval</code> 执行的那个 CommonJS bundle。
+      </p>
+
+      <h2 id="s3">3. 打包与分发</h2>
+
+      <h3 id="s3-1">3.1 包格式</h3>
+
+      <p>
+        <code>.vix</code> 是 gzip 压缩的 tar 包。根目录必须有 <code>METAINF</code>，且清单里带
+        <code>files</code> 校验和。宿主<b>只认 <code>.vix</code></b>：发现目录与安装查找都按这个扩展名，
+        没有旧扩展名回退，旧包需要重新打包。
+      </p>
+
+      <pre>vulkara.echo-0.1.0.vix  (gzip tar)
+├── METAINF     &lt;- 带 files[].sha256
+├── package.json
+├── server/main.js
+├── gui/main.cjs
+└── skills/echo/SKILL.md</pre>
+
+      <h3 id="s3-2">3.2 script/pack.ts</h3>
+
+      <pre><span class="path">echo-plugin/script/pack.ts</span><code>import { createHash } from "node:crypto"
+import { mkdir, readdir, readFile } from "node:fs/promises"
+import { homedir } from "node:os"
+import { join, relative, sep } from "node:path"
+
+const root = join(import.meta.dir, "..")
+const dist = join(root, "dist")
+const manifest = await Bun.file(join(root, "METAINF")).json()
+
+async function walk(directory: string): Promise&lt;string[]&gt; {
+  const entries = await readdir(directory, { withFileTypes: true })
+  const nested = await Promise.all(
+    entries.map((entry) =&gt; {
+      const full = join(directory, entry.name)
+      return entry.isDirectory() ? walk(full) : [full]
+    }),
+  )
+  return nested.flat()
+}
+
+const paths = (await walk(dist))
+  .map((file) =&gt; relative(dist, file).split(sep).join("/"))
+  .filter((path) =&gt; path !== "METAINF")
+  .sort()
+
+const files: Record&lt;string, Uint8Array&gt; = {}
+const checks: { path: string; sha256: string }[] = []
+
+for (const path of paths) {
+  const bytes = new Uint8Array(await readFile(join(dist, ...path.split("/"))))
+  files[path] = bytes
+  checks.push({ path, sha256: createHash("sha256").update(bytes).digest("hex") })
+}
+
+files["METAINF"] = new TextEncoder().encode(
+  JSON.stringify({ ...manifest, files: checks }, null, 2) + "\n",
+)
+
+const out = join(homedir(), ".distribution", "plugins", manifest.id, manifest.version)
+await mkdir(out, { recursive: true })
+
+const archive = join(out, `${manifest.id}-${manifest.version}.vix`)
+await Bun.Archive.write(archive, files, { compress: "gzip", level: 9 })
+
+console.log(`packed ${archive}`)</code></pre>
+
+      <p>执行：</p>
+      <pre><span class="path">终端</span><code>bun run script/pack.ts</code></pre>
+
+      <h3 id="s3-3">3.3 打包规则</h3>
+
+      <table>
+        <tr>
+          <th>规则</th>
+          <th>说明</th>
+        </tr>
+        <tr>
+          <td>文件清单</td>
+          <td><code>dist/</code> 下所有普通文件，路径用 <code>/</code> 分隔。</td>
+        </tr>
+        <tr>
+          <td>清单重写</td>
+          <td>包根 <code>METAINF</code> 由打包脚本重写，包含 <code>files[].sha256</code>。</td>
+        </tr>
+        <tr>
+          <td>自引用</td>
+          <td><code>METAINF</code> 不列入 <code>files</code>，避免循环。</td>
+        </tr>
+        <tr>
+          <td>输出位置</td>
+          <td><code>~/.distribution/plugins/&lt;id&gt;/&lt;version&gt;/&lt;id&gt;-&lt;version&gt;.vix</code>。</td>
+        </tr>
+        <tr>
+          <td>单文件</td>
+          <td>每个版本目录只留一个 <code>.vix</code>，清单随包内的 <code>METAINF</code> 分发，不另写侧车文件。</td>
+        </tr>
+        <tr>
+          <td>列举代价</td>
+          <td>
+            探索页列出某个版本就要打开包读 <code>METAINF</code>，没有侧车可跳过解压。
+            大包（带 Python 执行器或浏览器驱动这类第三方资产）首次列举会稍慢，这是为保持目录干净接受的代价。
+          </td>
+        </tr>
+        <tr>
+          <td>压缩</td>
+          <td>gzip，压缩级别 9。</td>
+        </tr>
+        <tr>
+          <td>确定性</td>
+          <td><code>Bun.Archive</code> 写入当前时间戳，两次打包 sha256 不同。需要可复现构建请手写 tar 头（见 3.6）。</td>
+        </tr>
+      </table>
+
+      <h3 id="s3-4">3.4 安装与自动加载</h3>
+
+      <ol class="steps">
+        <li>
+          <h3>放入待安装目录</h3>
+          <p>把 <code>.vix</code> 放到 <code>~/.distribution/plugins/&lt;id&gt;/&lt;version&gt;/</code>。</p>
+        </li>
+        <li>
+          <h3>在应用中安装</h3>
+          <p>打开 Explore 页的插件列表，找到该条目，点安装。</p>
+        </li>
+        <li>
+          <h3>安装器校验</h3>
+          <ul>
+            <li><code>apiVersion === 1</code></li>
+            <li>清单 id 与请求 id 一致</li>
+            <li>版本一致（若指定）</li>
+            <li>每个 <code>files[].sha256</code> 匹配</li>
+          </ul>
+        </li>
+        <li>
+          <h3>解包</h3>
+          <p>
+            解包到 <code>~/.vulkara/vix/&lt;id&gt;/</code>，并按 <code>externals</code> 把宿主模块软链进插件的
+            <code>node_modules</code>。
+          </p>
+        </li>
+        <li>
+          <h3>自动加载</h3>
+          <p>
+            安装根目录被监听，文件变化触发重新加载：服务端重新执行 <code>activate</code>，广播
+            <code>plugin.updated</code>，桌面主进程把界面推给窗口。全程不需要重启应用。
+          </p>
+        </li>
+      </ol>
+
+      <h4 id="s3-4-retry">加载超时、退避与显式重试</h4>
+      <p>加载不再无限等待，失败后也不会被反复重试打死：</p>
+      <ul>
+        <li>
+          服务端单次加载超时 <b>15 秒</b>，超时按普通加载失败处理并进入退避。计时只覆盖 npm 安装/解析与模块导入，
+          读配置和 GUI bundle 不在其内。桌面端加载插件主代码同样是 <b>15 秒</b>，超时后不保留半启动的实例。
+        </li>
+        <li>
+          连续失败按 <code>min(2^count × 1000ms, 60s)</code> 递推退避；退避窗口内同一目标不再被解析或导入，
+          直接沿用上一次的失败结果。加载成功、配置项变化、显式重试都会把计数清零。退避只在进程内，重启应用后重新尝试。
+        </li>
+        <li>
+          带 <code>install</code> 的包安装不再阻塞激活：本地插件先服务，安装在后台完成后才并入注册表。
+        </li>
+      </ul>
+      <p>
+        插件连续失败进入退避窗口后，修好代码（或重新安装）不必等窗口过期，调下面这个端点即可立即重试：
+      </p>
+      <table>
+        <tr><th>方法 / 路径</th><th>请求</th><th>响应</th></tr>
+        <tr>
+          <td><code>POST /api/experimental/plugin/reload</code></td>
+          <td>query <code>LocationQuery</code>；body <code>{ "id": "&lt;plugin id&gt;" }</code></td>
+          <td>
+            200 <code>{ location, data: { id } }</code>；<br />
+            404 <code>PluginNotFoundError</code>（id 不在当前 location 的插件清单里）
+          </td>
+        </tr>
+      </table>
+      <pre><span class="path">HTTP</span><code>POST /api/experimental/plugin/reload
+Content-Type: application/json
+
+{ "id": "vulkara.echo" }</code></pre>
+      <p>
+        语义是「清掉该目标的加载退避，再通过 supervisor 既有的触发队列请求一次重新激活」，不会另起一条激活链。
+        <b>返回 200 只表示已排入重试，不表示插件已经加载成功</b>：要看插件状态，读
+        <code>GET /api/plugin</code> 里的 <code>state.status</code>。
+      </p>
+      <p>
+        客户端对应 <code>client.experimental.plugin.reload({ id })</code>。桌面端的插件详情页在
+        <code>state.status === "failed"</code> 且来源不是 <code>builtin</code> 时显示「重试」按钮，
+        请求期间按钮禁用并显示「正在重试…」，失败信息显示在按钮下方。
+      </p>
+      <div class="note">
+        这是实验性端点，可能在没有兼容保证的情况下变化。同类实验性路由（<code>install</code>、<code>uninstall</code>、
+        <code>check</code>）在 OpenAPI 的 <code>plugin</code> 分组下。
+      </div>
+
+      <h4 id="s3-4-activation">activate 的超时保护（30 秒）</h4>
+
+      <p>
+        服务端执行 <code>activate</code> 时挂一个 <b>30 秒</b>的<b>可中断挂起的超时保护</b>。
+        它不是「修复插件挂死」的通用药：只对能被中断的等待有效，越界的情形要提前知道。
+      </p>
+
+      <table>
+        <tr><th>activate 里的写法</th><th>30 秒后</th></tr>
+        <tr>
+          <td><code>Effect.never</code>、<code>Effect.sleep</code> 等可中断挂起</td>
+          <td>被中断，插件标记为失败。</td>
+        </tr>
+        <tr>
+          <td><code>Effect.promise(() =&gt; new Promise(() =&gt; {}))</code> 这类不可中断的 promise</td>
+          <td><b>不会被中断</b>，超时对它不起作用。</td>
+        </tr>
+        <tr>
+          <td>同步死循环</td>
+          <td>
+            <b>不会被中断</b>：它阻塞事件循环，任何 timeout 都无法触发。
+            这类代码要放到 worker 或独立进程里，<b>该隔离尚未实现</b>。
+          </td>
+        </tr>
+      </table>
+
+      <p>
+        超时后插件进入 <code>failed</code>，带
+        <code>reason: { kind: "activation-timeout", seconds: 30 }</code> 与
+        <code>ref: err_xxxxxxxx</code>。它<b>不进入 supervisor 的退避队列</b>——退避是挡「反复失败」的，
+        而超时的插件本身没坏，只是慢。要再次激活，得改它的 revision（重新安装、改配置或显式重载）。
+        激活是顺序进行的，语义不变：一个插件超时，后面的插件照常激活。
+      </p>
+
+      <div class="note">
+        <b>为什么是 30 秒、且没有配置项：</b>在 <code>activate</code> 里探测端口、拉远端配置的插件，
+        合法地超过 10 秒很常见。10 秒一刀切会把「慢」误判成「坏」，停掉一个其实正常的插件。
+        30 秒是硬编码的折中；一旦开放配置，每个插件都会把它调大，保护也就失去意义。
+      </div>
+
+      <h4 id="s3-4-reason">失败状态的结构（state.failed）</h4>
+
+      <p>
+        <code>failed</code> 由三段组成：<code>error</code>（服务端原始详情，英文堆栈）、可选的
+        <code>ref</code>（<code>err_xxxxxxxx</code>，对应日志）、可选的 <code>reason</code>（结构化原因）。
+        面向用户的部分读 <code>reason</code>：界面按它做本地化，原始 <code>error</code> 只出现在折叠详情里。
+      </p>
+
+      <table>
+        <tr><th><code>Plugin.Reason</code></th><th>含义</th></tr>
+        <tr>
+          <td><code>{ kind: "transform-failed", state }</code></td>
+          <td>某个状态域（如 <code>server</code>）在重建时抛错，该组注册被回滚，插件被停用。</td>
+        </tr>
+        <tr>
+          <td><code>{ kind: "activation-timeout", seconds }</code></td>
+          <td><code>activate</code> 超过 30 秒，见上一小节。</td>
+        </tr>
+        <tr>
+          <td><code>{ kind: "load-timeout", seconds }</code></td>
+          <td>模块加载与解析超过 15 秒，见上文。</td>
+        </tr>
+        <tr>
+          <td><code>{ kind: "load-failed" }</code></td>
+          <td>其余加载失败。</td>
+        </tr>
+      </table>
+
+      <p>
+        界面文案键在 <code>packages/app/src/runtime/i18n/{en,zh,zht}.ts</code>：
+        <code>explore.plugins.error.reason.transformFailed</code>（<code>{{state}}</code>）、
+        <code>explore.plugins.error.reason.activationTimeout</code>（<code>{{seconds}}</code>）、
+        <code>explore.plugins.error.reason.loadTimeout</code>（<code>{{seconds}}</code>）、
+        <code>explore.plugins.error.reason.loadFailed</code>。
+        旧的 <code>.reason.transform</code> / <code>.timeout</code> / <code>.load</code> 已改名删除。
+      </p>
+
+      <h3 id="s3-5">3.5 版本与升级</h3>
+
+      <p>
+        安装新版本时，安装器删除同 id 的旧目录再解包。Windows 上已被加载的文件可能无法删除，此时会明确报错而不是假装成功。
+        版本号必须递增，否则安装器认为已安装并直接返回。
+      </p>
+
+      <h3 id="s3-6">3.6 分发方式</h3>
+
+      <table>
+        <tr>
+          <th>方式</th>
+          <th>做法</th>
+          <th>适用</th>
+        </tr>
+        <tr>
+          <td>单文件</td>
+          <td>把 <code>.vix</code> 发给对方，放进 <code>~/.distribution/plugins/&lt;id&gt;/&lt;version&gt;/</code> 后安装。</td>
+          <td>手动试用、离线环境</td>
+        </tr>
+        <tr>
+          <td>目录</td>
+          <td>直接把 <code>dist/</code> 拷到 <code>~/.vulkara/vix/&lt;id&gt;/</code>，无需打包。</td>
+          <td>本地开发</td>
+        </tr>
+        <tr>
+          <td>可复现构建</td>
+          <td>手写 tar 头，路径排序、mtime 归零，参考 <code>plugins/dbro/script/pack.ts</code>。</td>
+          <td>发布、校验</td>
+        </tr>
+        <tr>
+          <td>npm / Git 包</td>
+          <td>不打包，配置 <code>plugins</code> 指向包名或本地目录。</td>
+          <td>团队内部、持续更新</td>
+        </tr>
+      </table>
+
+      <div class="warn">
+        <b>安全提示：</b>安装器只做 sha256 完整性校验，没有签名与来源验证。不要把来源不明的
+        <code>.vix</code> 放进安装目录——它会在服务进程和桌面窗口里执行任意代码。
+      </div>
+
+      <h2 id="s4">4. API 参考</h2>
+
+      <p>
+        插件有两套上下文：服务端 <code>ctx</code> 运行在 Vulkara 服务进程，界面 <code>ctx</code> 运行在桌面窗口，
+        两者之外还有主进程 <code>main(ctx)</code>。下面逐项列出。
+      </p>
+
+      <h3 id="s4-1">4.1 服务端上下文总表</h3>
+
+      <table>
+        <tr>
+          <th>属性</th>
+          <th>类型 / 方法</th>
+          <th>说明</th>
+        </tr>
+        <tr><td><code>ctx.app</code></td><td><code>name</code>、<code>version</code>、<code>channel</code></td><td>当前 Vulkara 应用信息。</td></tr>
+        <tr><td><code>ctx.location</code></td><td><code>Location.Info</code></td><td>插件运行的工作区位置。</td></tr>
+        <tr><td><code>ctx.options</code></td><td><code>Record&lt;string, any&gt;</code></td><td>配置里给插件的 options。</td></tr>
+        <tr><td><code>ctx.agent</code></td><td><code>transform</code>、<code>reload</code></td><td>增删改 agent。</td></tr>
+        <tr><td><code>ctx.aisdk</code></td><td><code>hook("sdk" | "language")</code></td><td>替换 AI SDK 模块或语言模型。</td></tr>
+        <tr><td><code>ctx.command</code></td><td><code>transform</code>、<code>reload</code></td><td>服务端命令。</td></tr>
+        <tr><td><code>ctx.config</code></td><td><code>get</code>、<code>update</code>、<code>onChange</code></td><td>清单声明的用户级配置，见下文「声明式配置」。</td></tr>
+        <tr><td><code>ctx.credential</code></td><td><code>activate</code></td><td>激活凭据。</td></tr>
+        <tr><td><code>ctx.event</code></td><td><code>subscribe</code></td><td>订阅服务端事件。只用 <code>types</code> 过滤后的事件，见 <a href="#s4-15">4.15</a>。</td></tr>
+        <tr><td><code>ctx.generate</code></td><td><code>text</code></td><td>已废弃，等价于 <code>ctx.experimental.generate.text</code>；新代码直接用 <code>ctx.experimental.generate</code>。</td></tr>
+        <tr><td><code>ctx.experimental</code></td><td><code>terminal.read</code>、<code>generate</code>（<code>text</code>、<code>image</code>、<code>decisions</code>）、<code>artifact</code></td><td>实验性能力。</td></tr>
+        <tr><td><code>ctx.inbox</code></td><td><code>publish</code>、<code>publishMany</code>、<code>list</code>、<code>update</code>、<code>remove</code>、<code>markSeen</code>、<code>onSeen</code></td><td>往应用收件箱投递给用户看的事项，只作用于本插件自己的消息，见 <a href="#s4-18">4.18</a>。</td></tr>
+        <tr><td><code>ctx.integration</code></td><td><code>transform</code>、<code>reload</code>、<code>connection</code></td><td>外部集成。</td></tr>
+        <tr><td><code>ctx.mcp</code></td><td><code>transform</code>、<code>reload</code></td><td>MCP 服务器。</td></tr>
+        <tr><td><code>ctx.memory</code></td><td><code>list</code>、<code>search</code>、<code>save</code>、<code>update</code>、<code>forget</code></td><td>本插件自己的长期记忆，按插件隔离，见下文「插件记忆」。</td></tr>
+        <tr><td><code>ctx.model</code></td><td><code>transform</code>、<code>reload</code></td><td>模型列表与限制。</td></tr>
+        <tr><td><code>ctx.permission</code></td><td><code>list</code>、<code>get</code>、<code>reply</code>、<code>assert</code>、<code>hook</code></td><td>权限规则与询问。</td></tr>
+        <tr><td><code>ctx.paths</code></td><td><code>data</code>、<code>cache</code>、<code>log</code></td><td>插件专属目录，见下文「插件目录」。</td></tr>
+        <tr><td><code>ctx.runtime</code></td><td><code>python</code></td><td>宿主按清单 <code>runtime</code> 准备好的解释器绝对路径；未声明运行时或尚未就绪时为 <code>undefined</code>。见 <a href="#s2-1">2.1</a>。</td></tr>
+        <tr><td><code>ctx.plugin</code></td><td><code>list</code></td><td>已加载插件列表。</td></tr>
+        <tr><td><code>ctx.provider</code></td><td><code>transform</code>、<code>reload</code></td><td>模型提供商。</td></tr>
+        <tr><td><code>ctx.reference</code></td><td><code>transform</code>、<code>reload</code></td><td>引用源。</td></tr>
+        <tr><td><code>ctx.rpc</code></td><td>按契约调用、<code>register</code></td><td>跨进程、跨插件的 RPC 契约，见 <a href="#s4-16">4.16</a>。</td></tr>
+        <tr><td><code>ctx.secrets</code></td><td><code>get</code>、<code>set</code>、<code>delete</code></td><td>加密保存的凭据，见下文「加密凭据」。</td></tr>
+        <tr><td><code>ctx.session</code></td><td>见 4.4</td><td>会话操作与 hooks。</td></tr>
+        <tr><td><code>ctx.shell</code></td><td><code>hook</code></td><td>shell 执行钩子。</td></tr>
+        <tr><td><code>ctx.skill</code></td><td><code>transform</code>、<code>reload</code></td><td>技能注册。</td></tr>
+        <tr><td><code>ctx.storage</code></td><td><code>get</code>、<code>set</code>、<code>remove</code>、<code>scan</code></td><td>异步，值只能是纯 JSON。三套存储语义见 <a href="#s4-14">4.14</a>。</td></tr>
+        <tr><td><code>ctx.tool</code></td><td><code>transform</code>、<code>reload</code>、<code>list</code>、<code>hook</code></td><td>模型工具。</td></tr>
+        <tr><td><code>ctx.vcs</code></td><td><code>transform</code>、<code>reload</code></td><td>版本控制。</td></tr>
+        <tr><td><code>ctx.websearch</code></td><td><code>transform</code>、<code>reload</code></td><td>联网搜索提供商。</td></tr>
+        <tr><td><code>ctx.worktree</code></td><td><code>transform</code>、<code>reload</code></td><td>工作树策略。</td></tr>
+      </table>
+
+      <h4>插件记忆（ctx.memory）</h4>
+      <p>
+        插件可以保存跨会话复用的条目：一段正文加最多 8 个标签，带创建与更新时间。它存在服务端，和用户的「记忆」共用一套存储与设置页，
+        但<b>按插件隔离</b>：每个插件只能读写自己 id 下的条目，看不到别的插件的记忆，也碰不到用户的项目记忆和全局记忆。
+      </p>
+      <p>
+        插件记忆<b>不会注入会话上下文</b>。它是插件自己的数据，什么时候读、读到什么由插件决定。用户可以在
+        「设置 → 记忆 → 插件记忆」里看到并删除它们，但不能替插件新增。
+      </p>
+      <table>
+        <tr><th>方法</th><th>参数</th><th>返回</th></tr>
+        <tr><td><code>list()</code></td><td>—</td><td><code>MemoryEntry[]</code>，按更新时间倒序。</td></tr>
+        <tr><td><code>search(query, options?)</code></td><td><code>query</code>；<code>options.limit</code> 默认 20</td><td>正文或标签匹配的条目，按更新时间倒序。</td></tr>
+        <tr><td><code>save({ text, tags? })</code></td><td>正文；标签</td><td>写入后的条目；正文为空时返回 <code>undefined</code>。正文相同的条目合并标签而不是新增一条。</td></tr>
+        <tr><td><code>update({ id, text?, tags? })</code></td><td>条目 id 与要改的字段</td><td>更新后的条目；id 不属于本插件时返回 <code>undefined</code>。</td></tr>
+        <tr><td><code>forget(id)</code></td><td>条目 id</td><td><code>true</code>。</td></tr>
+      </table>
+      <p>
+        <code>tags</code> 里的空串和重复项会被丢弃，最多保留 8 个、每个 30 字。<code>MemoryEntry</code> 的形状是
+        <code>{ id, text, tags, createdAt, updatedAt }</code>，两个时间都是 ISO 字符串。
+      </p>
+      <pre><span class="path">acme-plugin/server/main.ts</span><code>import { Plugin } from "@vulkara/vix"
+
+export default Plugin.define({
+  id: "acme.notes",
+
+  async activate(ctx) {
+    const saved = await ctx.memory.save({ text: "用户偏好 Markdown 笔记", tags: ["偏好"] })
+    if (!saved) return
+
+    // 正文相同的再次保存会合并标签，不新增条目。
+    await ctx.memory.save({ text: "用户偏好 Markdown 笔记", tags: ["笔记"] })
+
+    const hits = await ctx.memory.search("markdown")
+    await ctx.memory.update({ id: saved.id, tags: ["偏好", "笔记"] })
+    await ctx.memory.forget(saved.id)
+  },
+})</code></pre>
+      <p>
+        和 <code>ctx.storage</code> 的分工：任意 JSON、按 key 取用、只给插件自己用的状态放 <code>ctx.storage</code>；
+        需要用户能看见和管理、带标签和时间的「记忆」用 <code>ctx.memory</code>。
+      </p>
+
+      <h4>插件目录（ctx.paths）</h4>
+      <p>
+        宿主在 <code>activate</code> 之前用 <code>mkdir -p</code> 建好这些目录，插件入口不会看到不存在的路径。
+      </p>
+      <table>
+        <tr><th>字段</th><th>路径</th><th>卸载后</th></tr>
+        <tr><td><code>data</code></td><td><code>~/.vulkara/plugin-data/&lt;id&gt;</code></td><td>保留</td></tr>
+        <tr>
+          <td><code>cache</code></td>
+          <td><code>~/.vulkara/plugin-cache/&lt;id&gt;</code>；Windows 上默认是 <code>D:\.vulkara\plugin-cache\&lt;id&gt;</code></td>
+          <td>整个删除</td>
+        </tr>
+        <tr><td><code>log</code></td><td><code>~/.vulkara/logs/plugin/&lt;id&gt;.log</code></td><td>保留</td></tr>
+      </table>
+      <p>
+        <b>Windows 上 <code>cache</code> 可能不在主目录</b>（见 <a href="#s2-1-dirs">2.1 目录位置</a>），
+        所以永远用 <code>ctx.paths.cache</code>，不要自己拼 <code>~/.vulkara/plugin-cache</code> 去猜位置。
+      </p>
+      <p>
+        <code>cache</code> 里的东西必须可以随时重建。<code>data</code> 与 <code>log</code> 归插件所有，
+        需要清理就在 <code>onUninstall</code> 里自己做。桌面窗口的 <code>ctx</code> <b>不提供</b>
+        <code>paths</code>：窗口没有文件系统，需要读写文件的界面插件通过 <code>ctx.main</code> 的 Ipc 走主进程。
+        id 里的 <code>/</code> 与 <code>\</code> 都会替换成 <code>+</code>（<code>@scope/name</code> →
+        <code>@scope+name</code>），保证一个包名只占一层目录。
+      </p>
+
+      <h4>加密凭据（ctx.secrets）</h4>
+      <pre><span class="path">服务端</span><code>await ctx.secrets.set("token", apiKey)
+const token = await ctx.secrets.get("token")   // string | undefined
+await ctx.secrets.delete("token")</code></pre>
+      <p>
+        值用 AES-256-GCM 加密后写入 <code>~/.vulkara/secrets/&lt;id&gt;.json</code>，文件权限 <code>0600</code>；
+        密钥在 <code>~/.vulkara/secrets.key</code>，首次使用时生成，权限同样是 <code>0600</code>，
+        已存在时不会覆盖。明文从不落盘。
+      </p>
+      <ul>
+        <li>同一个 key 再次 <code>set</code> 是<b>覆盖写</b>，不保留旧值。</li>
+        <li><code>delete</code> 一个不存在的 key 是 no-op，不报错。</li>
+        <li><code>secrets.key</code> 已存在时不会覆盖；两个进程同时首次生成时以<b>先落盘者为准</b>，后写的进程沿用对方生成的密钥。</li>
+      </ul>
+      <div class="warn">
+        这套加密防的是误提交、误上传和明文备份泄漏，<b>防不了已经拿到本机读权限的人</b>：
+        密钥和密文在同一台机器上，能读文件就能解密。不要把它当成对抗本地攻击者的边界。
+      </div>
+
+      <h4>声明式配置（ctx.config）</h4>
+      <p>
+        清单的 <code>configuration</code> 声明一组扁平配置项，宿主据此校验和读写
+        <code>&lt;ctx.paths.data&gt;/config.json</code>。
+      </p>
+      <pre><span class="path">METAINF</span><code>"configuration": {
+  "title": "ACME 设置",
+  "properties": {
+    "endpoint": { "type": "string", "default": "" },
+    "timeout": { "type": "number", "default": 30 },
+    "mode": { "type": "string", "enum": ["ro", "rw"], "default": "ro" },
+    "sources": { "type": "array", "items": { "type": "string" }, "default": [] }
+  }
+}</code></pre>
+      <pre><span class="path">服务端</span><code>const config = await ctx.config.get()          // 已合并 default，未声明的键被裁掉
+await ctx.config.update({ timeout: 60 })       // 校验类型后写文件，再通知监听者
+ctx.config.onChange((next) =&gt; { ... })         // 随插件 scope 关闭自动移除</code></pre>
+      <ul>
+        <li><code>type</code> 只能是 <code>string</code>、<code>number</code>、<code>boolean</code>、<code>array</code>；不支持嵌套对象和对象数组。</li>
+        <li><code>enum</code> 只能配在 <code>string</code> 上；<code>array</code> 只支持 <code>items.type</code> 为 <code>"string"</code>。</li>
+        <li>这里是<b>用户级、运行时可变</b>的配置，不会与 <code>vulkara.json</code> 里给插件的 <code>options</code> 合并：<code>options</code> 是静态的、随项目提交的。</li>
+        <li>宿主不会按清单自动渲染设置页。插件仍自己 <code>ctx.add(SettingsPage)</code>，需要时通过自定义 RPC 调服务端的 <code>ctx.config.update</code>。</li>
+        <li>运行时错误文案固定为 <code>Unknown configuration key: &lt;name&gt;</code> 与 <code>Invalid configuration value for &lt;name&gt;</code>，插件可以按这两条判断失败原因。</li>
+        <li>多个 <code>onChange</code> 监听者的通知顺序<b>不保证</b>，不要依赖注册顺序。</li>
+      </ul>
+
+      <h3 id="s4-2">4.2 工具（tool）</h3>
+
+      <h4>注册</h4>
+      <pre><span class="path">服务端</span><code>await ctx.tool.transform((editor) =&gt; {
+  editor.namespace({ name: "acme", description: "ACME 工具" })
+  editor.add({ ... })
+  editor.update("acme.search", (tool) =&gt; { tool.description = "..." })
+  editor.remove("acme.legacy")
+})</code></pre>
+
+      <h4>Tool.Info 字段</h4>
+      <table>
+        <tr><th>字段</th><th>类型</th><th>说明</th></tr>
+        <tr><td><code>name</code></td><td>string</td><td>工具短名；命名空间由 <code>options.namespace</code> 指定。</td></tr>
+        <tr><td><code>description</code></td><td>string</td><td>给模型看的说明，写清输入含义与返回值。</td></tr>
+        <tr><td><code>input</code></td><td>Schema / JSON Schema</td><td>参数结构。</td></tr>
+        <tr><td><code>output</code></td><td>Schema（可选）</td><td>返回值结构。</td></tr>
+        <tr><td><code>execute</code></td><td>async 函数</td><td>返回 <code>{ output, content }</code>；<code>content</code> 是时间线展示内容。</td></tr>
+        <tr><td><code>options.namespace</code></td><td>string</td><td>工具名前缀。</td></tr>
+        <tr><td><code>options.permission</code></td><td>string</td><td>权限规则使用的动作名。</td></tr>
+        <tr><td><code>options.codemode</code></td><td>boolean</td><td>是否加入 Code Mode 目录。</td></tr>
+        <tr><td><code>options.pinned</code></td><td>boolean</td><td>是否常驻工具列表。</td></tr>
+      </table>
+
+      <h4>工具 hooks</h4>
+      <table>
+        <tr><th>钩子</th><th>时机</th><th>可改字段</th></tr>
+        <tr><td><code>ctx.tool.hook("execute.before", fn)</code></td><td>执行前</td><td><code>input</code></td></tr>
+        <tr><td><code>ctx.tool.hook("execute.after", fn)</code></td><td>执行后</td><td><code>result</code>（成功时）</td></tr>
+      </table>
+
+      <h4>列表与重载</h4>
+      <pre><span class="path">服务端</span><code>const tools = await ctx.tool.list()
+await ctx.tool.reload()</code></pre>
+
+      <h3 id="s4-3">4.3 技能（skill）</h3>
+
+      <pre><span class="path">服务端</span><code>await ctx.skill.transform((editor) =&gt; {
+  editor.add(
+    Skill.Info.make({
+      id: Skill.ID.make("acme"),
+      name: Skill.Name.make("ACME"),
+      description: "ACME 使用说明",
+      autoinvoke: false,
+      path: AbsolutePath.make("/abs/path/SKILL.md"),
+      content: "...",
+    }),
+  )
+})</code></pre>
+
+      <table>
+        <tr><th>字段</th><th>类型</th><th>说明</th></tr>
+        <tr><td><code>id</code></td><td><code>Skill.ID</code></td><td>技能 id。</td></tr>
+        <tr><td><code>name</code></td><td><code>Skill.Name</code></td><td>显示名。</td></tr>
+        <tr><td><code>description</code></td><td>string</td><td>模型判断是否加载的依据。</td></tr>
+        <tr><td><code>autoinvoke</code></td><td>boolean</td><td>是否允许自动加载。</td></tr>
+        <tr><td><code>path</code></td><td><code>AbsolutePath</code></td><td>技能文件绝对路径。</td></tr>
+        <tr><td><code>content</code></td><td>string</td><td>Markdown 正文。</td></tr>
+        <tr><td><code>icon</code></td><td>string</td><td>可选，技能自己的内联 SVG 标记，替代生成的彩色方块。</td></tr>
+      </table>
+
+      <h3 id="s4-4">4.4 会话与 hooks</h3>
+
+      <h4>ctx.session 方法</h4>
+      <table>
+        <tr><th>方法</th><th>说明</th></tr>
+        <tr><td><code>list</code> / <code>get</code> / <code>create</code> / <code>remove</code></td><td>会话基础操作。</td></tr>
+        <tr><td><code>prompt</code> / <code>generate</code> / <code>command</code> / <code>synthetic</code></td><td>发送提示、生成、执行命令、注入合成消息。</td></tr>
+        <tr><td><code>inbox</code></td><td>读取、取消、修改排队中的输入。</td></tr>
+        <tr><td><code>fork</code></td><td>在指定消息边界复制出一个新会话。</td></tr>
+        <tr><td><code>compact</code></td><td>压缩上下文。</td></tr>
+        <tr><td><code>interrupt</code></td><td>中断当前执行。</td></tr>
+        <tr><td><code>update</code> / <code>move</code> / <code>context</code></td><td>修改标题、移动位置、读取上下文。</td></tr>
+        <tr><td><code>switchAgent</code> / <code>switchModel</code></td><td>切换 agent 与模型。</td></tr>
+        <tr><td><code>wait</code> / <code>instructions</code></td><td>等待执行结束、读取指令。</td></tr>
+      </table>
+
+      <h4>会话 hooks</h4>
+      <table>
+        <tr><th>钩子</th><th>时机</th><th>典型用途</th></tr>
+        <tr><td><code>prompt</code></td><td>用户提交提示</td><td>改写提示、加系统信息。</td></tr>
+        <tr><td><code>context</code></td><td>请求发给模型前</td><td>增删工具、改工具描述、注入上下文。</td></tr>
+        <tr><td><code>compaction</code></td><td>压缩时</td><td>调整压缩策略。</td></tr>
+        <tr><td><code>generate</code></td><td>无会话生成</td><td>改写生成请求。</td></tr>
+        <tr><td><code>title</code></td><td>生成标题时</td><td>自定义标题。</td></tr>
+        <tr><td><code>model.request</code></td><td>模型请求</td><td>改参数、加请求头。</td></tr>
+        <tr><td><code>http.request</code> / <code>http.response</code></td><td>HTTP 往返</td><td>代理、审计、改写响应。</td></tr>
+        <tr><td><code>experimental.ws.handshake</code> / <code>.send</code> / <code>.receive</code></td><td>WebSocket</td><td>自定义实时通道。</td></tr>
+        <tr><td><code>retry</code></td><td>失败重试</td><td>决定是否重试与延迟。</td></tr>
+        <tr><td><code>experimental.idle</code></td><td>会话即将空闲</td><td>提交后续输入，形成自驱循环。</td></tr>
+      </table>
+
+      <pre><span class="path">示例</span><code>await ctx.session.hook("context", (event) =&gt; {
+  const tool = event.tools.echo
+  if (tool) tool.description = "把文本原样返回。"
+  delete event.tools.dangerous
+})
+
+await ctx.session.hook("retry", (event) =&gt; {
+  if (event.attempt &gt;= 3) event.decision = { retry: false }
+})</code></pre>
+
+      <h4>钩子参数</h4>
+      <p>
+        每个钩子的回调收到一个可改对象，<b>可改字段</b>之外的字段只读（<code>readonly</code>）。
+        改完直接返回，宿主读取同一份对象。
+      </p>
+      <table>
+        <tr><th>钩子</th><th>字段</th><th>可改</th></tr>
+        <tr>
+          <td><code>prompt</code></td>
+          <td><code>sessionID</code>、<code>messageID</code>、<code>prompt</code>、<code>metadata?</code>、<code>delivery</code></td>
+          <td><code>prompt</code>、<code>metadata</code></td>
+        </tr>
+        <tr>
+          <td><code>context</code></td>
+          <td><code>sessionID</code>、<code>model</code>、<code>agent</code>、<code>system</code>、<code>messages</code>、<code>options</code>、<code>tools</code>、<code>injected?</code></td>
+          <td><code>system</code>、<code>messages</code>、<code>options</code>、<code>tools</code>、<code>injected</code>（每项是 <code>{ key, text, layer?, items? }</code>，注入内容会作为 injected 来源出现在对话记录里）</td>
+        </tr>
+        <tr>
+          <td><code>compaction</code></td>
+          <td>同 <code>context</code>，另有 <code>result?</code></td>
+          <td><code>result</code>（设了就跳过模型请求）</td>
+        </tr>
+        <tr>
+          <td><code>generate</code></td>
+          <td>同 <code>context</code></td>
+          <td>同 <code>context</code></td>
+        </tr>
+        <tr>
+          <td><code>title</code></td>
+          <td><code>sessionID</code>、<code>model</code>、<code>system</code>、<code>messages</code>、<code>options</code>、<code>result?</code></td>
+          <td><code>result</code>（设了就跳过模型请求）</td>
+        </tr>
+        <tr>
+          <td><code>model.request</code></td>
+          <td><code>sessionID</code>、<code>agent</code>、<code>model</code>、<code>kind</code>、<code>baseURL?</code>、<code>headers</code></td>
+          <td><code>baseURL</code>、<code>headers</code></td>
+        </tr>
+        <tr>
+          <td><code>http.request</code></td>
+          <td><code>sessionID</code>、<code>agent</code>、<code>model</code>、<code>kind</code>、<code>request</code></td>
+          <td><code>request</code></td>
+        </tr>
+        <tr>
+          <td><code>http.response</code></td>
+          <td>同 <code>http.request</code>，另有 <code>response</code></td>
+          <td><code>response</code></td>
+        </tr>
+        <tr>
+          <td><code>experimental.ws.handshake</code></td>
+          <td><code>sessionID</code>、<code>agent</code>、<code>model</code>、<code>kind</code>、<code>url</code>、<code>headers</code></td>
+          <td><code>url</code>、<code>headers</code>（改了会重连 socket）</td>
+        </tr>
+        <tr>
+          <td><code>experimental.ws.send</code></td>
+          <td><code>sessionID</code>、<code>agent</code>、<code>model</code>、<code>kind</code>、<code>frame</code></td>
+          <td><code>frame</code></td>
+        </tr>
+        <tr>
+          <td><code>experimental.ws.receive</code></td>
+          <td>同 <code>.send</code></td>
+          <td><code>frame</code></td>
+        </tr>
+        <tr>
+          <td><code>retry</code></td>
+          <td><code>sessionID</code>、<code>agent</code>、<code>model</code>、<code>error</code>、<code>attempt</code>、<code>decision</code></td>
+          <td><code>decision</code>：<code>{ retry: false }</code> 或 <code>{ retry: true, delay }</code></td>
+        </tr>
+        <tr>
+          <td><code>experimental.idle</code></td>
+          <td><code>sessionID</code>、<code>background</code></td>
+          <td>无；在回调里提交后续输入即可形成自驱循环</td>
+        </tr>
+      </table>
+
+      <p>
+        <code>kind</code> 是请求来源：<code>primary</code>（agent 主循环）、<code>compaction</code>、
+        <code>title</code>、<code>generate</code>。辅助请求与主循环共用会话的 hook，用 <code>kind</code> 区分。
+        <code>options</code> 里已声明的生成参数有类型，其余键按 provider 选项原样透传。
+      </p>
+      <p>
+        <code>experimental.idle</code> 的 <code>background</code> 列出仍在运行的后台工作（<code>shell</code>、
+        <code>subagent</code>、<code>image</code>）；会话自己的 shell 或子 agent 结束时它会再次触发，
+        后代会话持有的工作只作提示。
+      </p>
+
+      <h3 id="s4-5">4.5 权限</h3>
+
+      <table>
+        <tr><th>成员</th><th>说明</th></tr>
+        <tr><td><code>list()</code> / <code>get(id)</code></td><td>读取当前权限规则。</td></tr>
+        <tr><td><code>reply(id, reply)</code></td><td>回答一次权限询问。</td></tr>
+        <tr><td><code>assert(input)</code></td><td>自行按规则校验；需要批准时弹出询问并等待结果。</td></tr>
+        <tr><td><code>hook("evaluate", fn)</code></td><td>在规则求值阶段改变 <code>effect</code> 或说明。</td></tr>
+      </table>
+
+      <h3 id="s4-6">4.6 变换域字段表</h3>
+
+      <p>所有 <code>transform</code> 都接收一个 editor，editor 提供下列通用方法（按域略有差异）：</p>
+
+      <table>
+        <tr><th>方法</th><th>说明</th></tr>
+        <tr><td><code>list()</code></td><td>当前条目。</td></tr>
+        <tr><td><code>get(id)</code></td><td>按 id 读取。</td></tr>
+        <tr><td><code>add(item)</code></td><td>新增。</td></tr>
+        <tr><td><code>update(id, fn)</code></td><td>可变草稿上修改。</td></tr>
+        <tr><td><code>remove(id)</code></td><td>删除。</td></tr>
+        <tr><td><code>namespace(...)</code></td><td>仅工具与部分域：设置命名空间。</td></tr>
+      </table>
+
+      <p>各域专属能力：</p>
+      <table>
+        <tr><th>域</th><th>额外成员</th></tr>
+        <tr><td><code>provider</code></td><td><code>default.get</code> / <code>default.set</code>（websearch 同）</td></tr>
+        <tr><td><code>integration</code></td><td><code>connection</code></td></tr>
+        <tr><td><code>rpc</code></td><td><code>register</code>，供界面 <code>ctx.rpc</code> 调用。</td></tr>
+        <tr><td><code>worktree</code></td><td><code>add({ id, create })</code>、<code>create/list/refresh/remove</code></td></tr>
+      </table>
+
+      <h3 id="s4-7">4.7 GUI 窗口上下文</h3>
+
+      <p>界面 <code>setup(ctx)</code> 收到的对象。<code>setup</code> 必须是同步函数。</p>
+
+      <h4>基础成员</h4>
+      <table>
+        <tr><th>成员</th><th>说明</th></tr>
+        <tr><td><code>ctx.id</code></td><td>插件 id。</td></tr>
+        <tr><td><code>ctx.options</code></td><td>配置里的 options。</td></tr>
+        <tr><td><code>ctx.signal</code></td><td>插件卸载或重载时中断。</td></tr>
+        <tr><td><code>ctx.client</code></td><td>服务端 SDK 客户端。</td></tr>
+        <tr><td><code>ctx.t(key, params?)</code></td><td>翻译文本：先查插件 <code>i18n</code> 字典，缺失的键回退到应用的共享键（如 <code>common.*</code>）。<code>{{name}}</code> 由 <code>params.name</code> 填充。</td></tr>
+        <tr><td><code>ctx.plural(key, count, params?)</code></td><td>按 CLDR 复数类别读取 <code>&lt;key&gt;.&lt;category&gt;</code>，再退到 <code>&lt;key&gt;.other</code>；<code>{{count}}</code> 自动填入。</td></tr>
+        <tr><td><code>ctx.add(registry, item | () =&gt; item)</code></td><td>向注册表贡献条目，返回撤销函数。</td></tr>
+        <tr><td><code>ctx.list(registry)</code></td><td>读取某注册表的全部条目。</td></tr>
+        <tr><td><code>ctx.stores</code></td><td>声明式存储的读取入口，键由 <code>Plugin.define({ stores })</code> 决定，见 <a href="#s4-14">4.14</a>。只在声明了 <code>stores</code> 的插件上存在，基础 <code>ctx</code> 没有该成员。</td></tr>
+        <tr><td><code>ctx.provide(token, impl)</code></td><td>提供契约或 IPC。</td></tr>
+        <tr><td><code>ctx.use(token)</code></td><td>跟随别的插件提供的契约。</td></tr>
+        <tr><td><code>ctx.main(token)</code></td><td>调用自己主进程入口提供的 IPC。</td></tr>
+        <tr><td><code>ctx.log</code></td><td>写桌面日志，形状与主进程 <code>MainContext.log</code> 一致：<code>write(level, message, data?)</code>。<br />只在<b>桌面窗口</b>经主进程落到同一条日志链路；纯 Web 窗口没有主进程，输出只留在浏览器 console。<code>data</code> 会被序列化进同一行：循环引用记为 <code>[circular]</code>，<code>BigInt</code> 转成字符串。</td></tr>
+      </table>
+
+      <h4>界面子系统</h4>
+      <table>
+        <tr><th>属性</th><th>成员</th></tr>
+        <tr><td><code>ctx.layout</code></td><td><code>narrow</code>、<code>ready</code>、<code>open</code>、<code>close</code>、<code>toggle</code>、<code>hide</code>、<code>state</code>、<code>stored</code>、<code>side</code>、<code>sidebar</code>、<code>scroll</code>、<code>settings</code>、<code>project</code>、<code>draft</code></td></tr>
+        <tr><td><code>ctx.sessions</code></td><td><code>list</code>、<code>current</code></td></tr>
+        <tr><td><code>ctx.screen</code></td><td><code>current</code></td></tr>
+        <tr><td><code>ctx.storage</code></td><td><code>store</code>、<code>memory</code>、<code>remove</code></td></tr>
+        <tr><td><code>ctx.system</code></td><td><code>copy</code>、<code>save</code>、<code>openExternal</code></td></tr>
+        <tr><td><code>ctx.chat</code></td><td><code>complete</code></td></tr>
+        <tr><td><code>ctx.desktop</code></td><td><code>os</code>、<code>zoom</code>、<code>launch</code>、<code>reveal</code>、<code>installed</code>、<code>pick</code>（仅桌面）</td></tr>
+        <tr><td><code>ctx.inbox</code></td><td><code>publish</code></td></tr>
+        <tr><td><code>ctx.dialogs</code></td><td><code>open</code>、<code>active</code>、<code>confirm</code>、<code>alert</code>、<code>prompt</code>、<code>select</code></td></tr>
+        <tr><td><code>ctx.toast</code></td><td><code>show</code>、<code>progress</code></td></tr>
+        <tr><td><code>ctx.tabs</code></td><td><code>list</code>、<code>open</code>、<code>focus</code>、<code>move</code>、<code>close</code></td></tr>
+        <tr><td><code>ctx.attention</code></td><td><code>notify</code></td></tr>
+        <tr><td><code>ctx.commands</code></td><td><code>run</code>、<code>list</code></td></tr>
+        <tr><td><code>ctx.links</code></td><td><code>open</code>、<code>exists</code></td></tr>
+        <tr><td><code>ctx.embeds</code></td><td><code>View</code>、<code>capture</code></td></tr>
+        <tr><td><code>ctx.ui</code></td><td>见 4.11</td></tr>
+        <tr><td><code>ctx.app</code></td><td><code>name</code>、<code>version</code>、<code>channel</code>、<code>platform</code>、<code>packaged</code></td></tr>
+        <tr><td><code>ctx.locale</code></td><td><code>locale</code>、<code>direction</code></td></tr>
+        <tr><td><code>ctx.appearance</code></td><td><code>font</code>、<code>mode</code></td></tr>
+        <tr><td><code>ctx.router</code></td><td><code>routing</code>、<code>path</code></td></tr>
+        <tr><td><code>ctx.keybinds</code></td><td><code>keybind</code>、<code>keys</code>、<code>matches</code></td></tr>
+        <tr><td><code>ctx.servers</code></td><td><code>list</code>、<code>get</code></td></tr>
+        <tr><td><code>ctx.workspaces</code></td><td><code>on</code></td></tr>
+      </table>
+
+      <h4>会话屏幕对象</h4>
+      <p><code>ctx.screen.current()</code> 返回 <code>MountedSession</code>，常用成员：</p>
+      <table>
+        <tr><th>成员</th><th>说明</th></tr>
+        <tr><td><code>composer</code></td><td><code>text</code>、<code>insert</code>、<code>setText</code>、<code>model</code>、<code>setModel</code>、<code>setVariant</code>、<code>attach</code>、<code>quotable</code>、<code>focus</code>、<code>update</code>、<code>detach</code>、<code>focused</code></td></tr>
+        <tr><td><code>files</code></td><td><code>root</code>、<code>ready</code>、<code>resolve</code>、<code>absolute</code>、<code>get</code>、<code>missing</code>、<code>sync</code>、<code>unwatch</code>、<code>exists</code>、<code>search</code>、<code>selection</code>、<code>scroll</code>、<code>tree</code></td></tr>
+        <tr><td><code>comments</code></td><td><code>list</code>、<code>add</code>、<code>update</code>、<code>remove</code>、<code>focus</code>、<code>active</code></td></tr>
+      </table>
+
+      <h3 id="s4-8">4.8 GUI 主进程上下文</h3>
+
+      <p>界面 <code>Plugin.define</code> 的 <code>main(ctx)</code>，运行在 Electron 主进程。可以是 async。</p>
+
+      <table>
+        <tr><th>成员</th><th>说明</th></tr>
+        <tr><td><code>ctx.onCleanup(fn)</code></td><td>插件卸载时清理，异步清理最多等待 3 秒。</td></tr>
+        <tr><td><code>ctx.storage.store(key, options)</code> / <code>remove(key)</code></td><td>同步持久化存储，跨窗口共享。</td></tr>
+        <tr><td><code>ctx.log.write(level, message, data?)</code></td><td>写桌面日志。</td></tr>
+        <tr><td><code>ctx.app</code></td><td>应用信息，<code>platform</code> 固定为 <code>desktop</code>。</td></tr>
+        <tr><td><code>ctx.serverEndpoints.get(name)</code></td><td>读取本地服务器地址与凭据。</td></tr>
+        <tr><td><code>ctx.windows.get/list/focused/on</code></td><td>已有窗口的读取与事件。<b>没有创建窗口的 API。</b></td></tr>
+        <tr><td><code>ctx.embeds.create(view, window)</code></td><td>把 <code>WebContentsView</code> 放进窗口布局。</td></tr>
+        <tr><td><code>ctx.cli.version/command/binary/development</code></td><td>随应用附带的命令行程序。</td></tr>
+        <tr><td><code>ctx.provide(token, impl)</code></td><td>向窗口和其他插件提供 IPC。</td></tr>
+        <tr><td><code>ctx.add(MenubarItem, item)</code></td><td>原生菜单项。</td></tr>
+      </table>
+
+      <p>需要独立窗口时，主进程入口可以直接 <code>require("electron")</code> 创建 <code>BrowserWindow</code>；这不在公开 API 内，升级不保证兼容。相关边界见 <a href="#s8">8. 能力边界与常见问题</a>。</p>
+
+      <h3 id="s4-9">4.9 GUI 注册表</h3>
+
+      <p>全部通过 <code>ctx.add(Registry, item)</code> 贡献。下表列出每个注册表的条目字段。</p>
+
+      <h4><code>Command</code> — 命令面板、快捷键、斜杠命令</h4>
+      <table>
+        <tr><th>字段</th><th>说明</th></tr>
+        <tr><td><code>id</code></td><td>局部 id，宿主拼成 <code>&lt;插件 id&gt;.&lt;id&gt;</code>。</td></tr>
+        <tr><td><code>title</code></td><td>命令面板标题。</td></tr>
+        <tr><td><code>description</code></td><td>第二行说明。</td></tr>
+        <tr><td><code>keywords</code></td><td>额外搜索词，空格分隔。</td></tr>
+        <tr><td><code>group</code></td><td>面板分组。</td></tr>
+        <tr><td><code>section</code></td><td>快捷键设置里的分区：<code>general</code>、<code>session</code>、<code>navigation</code>、<code>model</code>、<code>terminal</code>、<code>prompt</code>。</td></tr>
+        <tr><td><code>bind</code></td><td>默认快捷键，如 <code>mod+shift+e</code>。</td></tr>
+        <tr><td><code>slash</code></td><td><code>{ name, arguments?, after? }</code>，同时作为斜杠命令。</td></tr>
+        <tr><td><code>hidden</code></td><td>不进面板，只保留快捷键。</td></tr>
+        <tr><td><code>suggested</code> / <code>featured</code></td><td>面板推荐位。</td></tr>
+        <tr><td><code>enabled</code></td><td>响应式开关。</td></tr>
+        <tr><td><code>scope</code> / <code>editable</code></td><td>生效范围与是否可改键。</td></tr>
+        <tr><td><code>run</code></td><td>执行函数。</td></tr>
+      </table>
+
+      <h4><code>SearchProvider</code> — 聚焦搜索（Ctrl+K）</h4>
+      <p>把插件内容接进全局聚焦搜索。用户每次输入，宿主都会搜索所有启用中的搜索源，并把每个源的结果列在它自己的分组标题下，排在内置结果（会话、聊天内容、文件、知识库等）之后。</p>
+      <table>
+        <tr><th>字段</th><th>说明</th></tr>
+        <tr><td><code>id</code></td><td>源 id，插件内唯一。</td></tr>
+        <tr><td><code>title</code></td><td>结果的分组标题。用 getter 读取，跟随语言切换。</td></tr>
+        <tr><td><code>icon</code></td><td>结果没有单独给图标时使用的图标。</td></tr>
+        <tr><td><code>order</code></td><td>多个源之间的排序，升序，默认 0。</td></tr>
+        <tr><td><code>search({ query, signal })</code></td><td>返回 <code>SearchResult[]</code> 或它的 Promise。每次输入都会重新调用：在 <code>signal</code> 中止时停下并返回已有结果；抛错或 Promise 拒绝只会让该源在这次查询里没有结果。</td></tr>
+      </table>
+      <p><code>SearchResult</code> 的字段：<code>id</code>（源内唯一）、<code>title</code>（第一行）、<code>description</code>（第二行，可省略）、<code>icon</code>（可省略）、<code>run()</code>（用户选中时执行；宿主先关闭搜索）。</p>
+      <pre><span class="path">gui/main.tsx</span><code>ctx.add(SearchProvider, {
+  id: "notes",
+  get title() {
+    return ctx.t("search.title")
+  },
+  icon: "file-document",
+  async search({ query, signal }) {
+    const notes = await loadNotes({ query, signal })
+    return notes.map((note) =&gt; ({
+      id: note.id,
+      title: note.title,
+      description: note.path,
+      run: () =&gt; ctx.layout.settings("notes"),
+    }))
+  },
+})</code></pre>
+
+      <h4><code>MenuItem</code> — 菜单项</h4>
+      <table>
+        <tr><th>字段</th><th>说明</th></tr>
+        <tr><td><code>menu</code></td><td><code>session.panel</code>（侧面板 + 菜单）、<code>server.add</code>、<code>server.row</code>。</td></tr>
+        <tr><td><code>id</code>、<code>title</code>、<code>order</code></td><td>标识、显示与排序。</td></tr>
+        <tr><td><code>icon</code>、<code>keybind</code>、<code>description</code></td><td>仅 <code>session.panel</code>：图标（插件自己提供的内联 SVG，16 栅格、<code>currentColor</code>，宿主按 14px 渲染；省略则这一行没有图标）、快捷键提示、副文本。</td></tr>
+        <tr><td><code>opened</code>、<code>primary</code></td><td>仅 <code>session.panel</code>：标签是否已打开、是否作为主操作直接执行。</td></tr>
+        <tr><td><code>when(server)</code>、<code>enabled(server)</code></td><td>仅 <code>server.row</code>：按服务器过滤与禁用。</td></tr>
+        <tr><td><code>run(server?)</code></td><td>执行；<code>server.row</code> 的 run 收到服务器 key。</td></tr>
+      </table>
+
+      <h4><code>Panel</code> — 侧面板</h4>
+      <table>
+        <tr><th>字段</th><th>说明</th></tr>
+        <tr><td><code>id</code></td><td>面板 id，插件内唯一。</td></tr>
+        <tr><td><code>region</code></td><td>固定为 <code>"side"</code>：侧边区域的标签。</td></tr>
+        <tr><td><code>wide</code> / <code>width</code></td><td>是否请求更宽的最小宽度；<code>width</code> 可为像素数或 <code>"narrow"</code>。</td></tr>
+        <tr><td><code>transient</code></td><td>标签不恢复：不再列出的旧标签从栏中移除。</td></tr>
+        <tr><td><code>normalize(input)</code></td><td>把同一个标签的多种存储形式归一。</td></tr>
+        <tr><td><code>mobile</code></td><td>窄屏视图：<code>title</code>、<code>order</code>、<code>kind</code>（<code>tab</code>/<code>menu</code>/<code>drawer</code>）、<code>icon</code>、<code>cached</code>。</td></tr>
+        <tr><td><code>list(input)</code></td><td>返回 <code>PanelTab[]</code>，<code>input</code> 含 <code>session</code>、<code>screen</code>、<code>open</code>。</td></tr>
+        <tr><td><code>render(props)</code></td><td>渲染内容，<code>props</code> 含 <code>tab</code>、<code>session</code>、<code>screen</code>。</td></tr>
+        <tr><td><code>close</code> / <code>closed</code> / <code>restore</code> / <code>focus</code> / <code>enter</code></td><td>关闭、最近关闭列表、恢复、聚焦与进入钩子。</td></tr>
+      </table>
+
+      <h4><code>PanelTab</code> — 面板内的标签</h4>
+      <table>
+        <tr><th>字段</th><th>说明</th></tr>
+        <tr><td><code>id</code>、<code>title</code>、<code>label</code></td><td>标识与显示。</td></tr>
+        <tr><td><code>pinned</code>、<code>draggable</code>、<code>closable</code>、<code>transient</code></td><td>标签行为。</td></tr>
+        <tr><td><code>group</code>、<code>missing</code>、<code>hidden</code>、<code>file</code>、<code>tabbable</code></td><td>分组与可见性。</td></tr>
+      </table>
+
+      <h4><code>SettingsPage</code> — 设置页或设置区块</h4>
+      <table>
+        <tr><th>字段</th><th>说明</th></tr>
+        <tr><td><code>id</code></td><td>页面 id，也是路由参数。</td></tr>
+        <tr><td><code>page</code></td><td>挂到已有页面：<code>general</code>、<code>servers</code>。省略则新建页面。</td></tr>
+        <tr><td><code>section</code></td><td>挂到某个区块。</td></tr>
+        <tr><td><code>group</code></td><td>导航分组，如 <code>about</code>。</td></tr>
+        <tr><td><code>title</code>、<code>icon</code></td><td>导航显示。</td></tr>
+        <tr><td><code>entries</code></td><td>搜索索引条目。</td></tr>
+        <tr><td><code>render(input)</code></td><td>用 <code>ctx.ui.SettingsLayout/Section/Row</code> 渲染。</td></tr>
+      </table>
+
+      <h4><code>MainSurface</code> — 一级导航页</h4>
+      <p>页面地址是 <code>/plugins/&lt;插件 id&gt;/&lt;id&gt;</code>，渲染在主工作区；插件被停用时导航行一起消失。</p>
+      <p>导航行和会话面板菜单的图标是宿主挂载的插件身份标：由插件自己给内联 SVG，画在 16 栅格上、只用 <code>currentColor</code>，包围盒中心落在 <code>(8, 8)</code>（描边算进去），线稿统一 1.33 描边、圆头圆角。标上只写 <code>viewBox</code>，不要写 <code>width</code>/<code>height</code>：宿主在导航行按 16px、在面板菜单里按 14px 铺开，颜色随所在行，不查自己的图标目录。探索页用的 <code>METAINF.display.icon</code> 是另一套 24 栅格彩色应用标，两者不要共用。</p>
+      <table>
+        <tr><th>字段</th><th>说明</th></tr>
+        <tr><td><code>id</code></td><td>页面 id，插件内唯一；建议只用小写字母、数字和连字符，地址可读。</td></tr>
+        <tr><td><code>title</code></td><td>导航显示名。用 getter 读取，跟随语言切换。</td></tr>
+        <tr><td><code>icon</code></td><td>导航图标：插件自己提供的内联 SVG，16 栅格单色线稿、只用 <code>currentColor</code>；宿主按 16px 渲染，不查自己的图标目录。</td></tr>
+        <tr><td><code>order</code></td><td>排在应用自有入口之后的顺序，升序。</td></tr>
+        <tr><td><code>badge()</code></td><td>导航行徽标数字，≤ 0 不显示；响应式。</td></tr>
+        <tr><td><code>hidden</code></td><td>不进导航，但直接访问地址仍可打开。</td></tr>
+        <tr><td><code>titlebar()</code></td><td>页面打开时窗口顶栏的配色，返回 <code>{ background, foreground }</code>。它只改顶栏在页面上方的那一段（工作区段）：底色、标题、图标、悬停层和分隔线一起换成给定颜色，左侧导航栏保持应用配色；<code>foreground</code> 同时决定 Windows 窗口按钮颜色。<code>background</code> 接受任意 CSS 背景值：页面分栏时可以用渐变，让顶栏每一段都接上下面的栏。<code>foreground</code> 是颜色。函数会被响应式重读，主题切换或拖动分栏后返回新的颜色即可；离开页面自动恢复应用顶栏。省略则沿用应用顶栏。</td></tr>
+        <tr><td><code>fullBleed</code></td><td>让页面顶到窗口上沿：收起顶栏的<strong>工作区段</strong>（前进后退、标题、右侧动作一起消失），页面从 y=0 开始铺满主工作区。<strong>左侧导航列的顶栏保留</strong>——红绿灯的位置和拖动窗口的手柄都靠它，所以应用外壳不受影响。默认 <code>false</code>。页面要自己画顶部一行控件时用它。页面第一行用 <code>ctx.ui.WindowBar</code> 画：宿主把那一行设为窗口拖动区（和应用顶栏一样），行内的按钮、链接、输入框自动可点，窗口按钮的位置也由宿主让出；不经过 <code>WindowBar</code> 的页面顶边不是拖动区，插件不需要写任何 <code>-webkit-app-region</code>。</td></tr>
+        <tr><td><code>render()</code></td><td>渲染整块内容区。</td></tr>
+      </table>
+      <pre><span class="path">gui/main.tsx</span><code>ctx.add(MainSurface, {
+  id: "chat",
+  title: "虹云通",
+  // 16 栅格单色标，由插件自己给：宿主只按 16px 渲染，不查图标目录。
+  icon: `&lt;svg viewBox="0 0 16 16" aria-hidden="true"&gt;
+    &lt;g fill="none" stroke="currentColor" stroke-width="1.33" stroke-linecap="round" stroke-linejoin="round"&gt;
+      &lt;path d="M3.2 3.2h9.6a2.1 2.1 0 0 1 2.1 2.1v3.1a2.1 2.1 0 0 1-2.1 2.1h-2.2v2.3l-2.3-2.3H3.2a2.1 2.1 0 0 1-2.1-2.1V5.3A2.1 2.1 0 0 1 3.2 3.2Z"/&gt;
+    &lt;/g&gt;
+    &lt;circle cx="5.9" cy="6.8" r="1" fill="currentColor"/&gt;
+    &lt;circle cx="10.1" cy="6.8" r="1" fill="currentColor"/&gt;
+  &lt;/svg&gt;`,
+  // 顶栏跟着页面配色走：深浅两套各给一份。
+  titlebar: () =&gt;
+    ctx.appearance.mode() === "dark"
+      ? { background: "#1a1e23", foreground: "#e3e8ed" }
+      : { background: "#ffffff", foreground: "#1b2430" },
+  render: () =&gt; &lt;Chat /&gt;,
+})
+
+// 页面自己画顶部一行时，把宿主的工作区顶栏让出来。
+// Tickets 的第一行用 &lt;ui.WindowBar&gt;：窗口从那条栏拖动，栏里的控件照常可点。
+ctx.add(MainSurface, {
+  id: "tickets",
+  title: "工单代填",
+  // 夹子用 currentColor 填实：16px 下描边版会和板身顶边糊成一条。
+  icon: `&lt;svg viewBox="0 0 16 16" aria-hidden="true"&gt;
+    &lt;g fill="none" stroke="currentColor" stroke-width="1.33" stroke-linecap="round" stroke-linejoin="round"&gt;
+      &lt;rect x="3.4" y="3.55" width="9.2" height="10" rx="2.1"/&gt;
+      &lt;path d="M5.3 8H10.7M5.3 10.8H9.1"/&gt;
+    &lt;/g&gt;
+    &lt;rect x="6.1" y="2.45" width="3.8" height="2.5" rx="1.1" fill="currentColor"/&gt;
+  &lt;/svg&gt;`,
+  fullBleed: true,
+  render: () =&gt; &lt;Tickets /&gt;,
+})</code></pre>
+
+      <h4><code>TitlebarItem</code> — 标题栏按钮</h4>
+      <table>
+        <tr><th>字段</th><th>说明</th></tr>
+        <tr><td><code>id</code>、<code>label</code>、<code>title</code>、<code>icon</code></td><td>标识与显示。</td></tr>
+        <tr><td><code>busy</code>、<code>pressed</code></td><td>加载与按下状态。</td></tr>
+        <tr><td><code>run</code></td><td>点击执行。</td></tr>
+      </table>
+
+      <h4><code>ComposerPill</code> — 输入框上方 pill</h4>
+      <table>
+        <tr><th>字段</th><th>说明</th></tr>
+        <tr><td><code>id</code>、<code>order</code></td><td>标识与排序。</td></tr>
+        <tr><td><code>show(input)</code></td><td>返回 <code>{ label, icon, tone, title, rows }</code> 或 undefined；<code>input</code> 含 <code>session</code>、<code>screen</code>。</td></tr>
+        <tr><td><code>menu(input)</code></td><td>点击后展示的菜单行。</td></tr>
+      </table>
+
+      <h4><code>CodeBlock</code> / <code>CodeBlockAction</code></h4>
+      <table>
+        <tr><th>注册表</th><th>字段</th></tr>
+        <tr><td><code>CodeBlock</code></td><td><code>languages</code>、<code>render({ code, language, session })</code></td></tr>
+        <tr><td><code>CodeBlockAction</code></td><td><code>id</code>、<code>languages</code>、<code>icon</code>、<code>title</code>、<code>order</code>、<code>run</code></td></tr>
+      </table>
+
+      <h4><code>Server</code> — 额外服务器</h4>
+      <table>
+        <tr><th>字段</th><th>说明</th></tr>
+        <tr><td><code>ready</code></td><td>为 true 时 <code>entries</code> 视为完整清单。</td></tr>
+        <tr><td><code>order</code></td><td>排序。</td></tr>
+        <tr><td><code>entries</code></td><td><code>readonly ServerEntry[]</code>，每项含 <code>id</code>、<code>name</code>、<code>label</code>、<code>state</code>、<code>listed</code>、<code>http</code>、<code>reconnect</code>、<code>connect</code>、<code>remove</code>、设置行配置。</td></tr>
+      </table>
+
+      <h4><code>LinkHandler</code></h4>
+      <table>
+        <tr><th>字段</th><th>说明</th></tr>
+        <tr><td><code>priority</code></td><td>匹配优先级。</td></tr>
+        <tr><td><code>match(link)</code>、<code>open(link)</code>、<code>exists(link)</code></td><td>判断与打开链接。</td></tr>
+      </table>
+
+      <h4><code>Style</code> / <code>Theme</code></h4>
+      <table>
+        <tr><th>注册表</th><th>值</th></tr>
+        <tr><td><code>Style</code></td><td>一段 CSS 字符串。</td></tr>
+        <tr><td><code>Theme</code></td><td><code>{ name, id, light, dark }</code>，两套色板。</td></tr>
+      </table>
+
+      <h3 id="s4-10">4.10 插槽 SlotMap</h3>
+
+      <p>用 <code>ctx.add(Slot, { at, order?, render })</code> 挂载。输入参数按插槽不同。</p>
+
+      <table>
+        <tr><th>插槽</th><th>位置</th><th>输入</th></tr>
+        <tr>
+          <td><code>window.bottom</code></td>
+          <td>窗口内容下方、Toast 上方的全宽条</td>
+          <td>无</td>
+        </tr>
+        <tr>
+          <td><code>session.header</code></td>
+          <td>时间线标题行</td>
+          <td><code>screen</code>、<code>session</code>、<code>active</code>、<code>compact</code></td>
+        </tr>
+        <tr>
+          <td><code>session.location.menu</code></td>
+          <td>项目/位置菜单项</td>
+          <td><code>screen</code>、<code>session</code>、<code>shown</code></td>
+        </tr>
+        <tr>
+          <td><code>session.panel.end</code></td>
+          <td>侧面板标签栏末端</td>
+          <td><code>screen</code>、<code>session</code></td>
+        </tr>
+      </table>
+
+      <pre><span class="path">示例</span><code>ctx.add(Slot, {
+  at: "window.bottom",
+  order: 0,
+  render: () =&gt; &lt;div style={{ position: "fixed", right: 16, bottom: 12 }}&gt;...&lt;/div&gt;,
+})</code></pre>
+
+      <h3 id="s4-11">4.11 ctx.ui 组件</h3>
+
+      <p>界面里不直接引用应用组件库，统一通过 <code>ctx.ui</code>：</p>
+
+      <p>下表列出每个组件的 props。<code>?</code> 表示可选；带默认值的已注明。</p>
+
+      <table>
+        <tr><th>组件</th><th>props</th></tr>
+        <tr>
+          <td><code>Icon</code></td>
+          <td><code>name</code>（图标目录里的名字）、<code>size?</code>（<code>small</code> 14px / <code>normal</code> 16px / <code>large</code> 20px）、<code>class?</code></td>
+        </tr>
+        <tr>
+          <td><code>Button</code></td>
+          <td><code>children</code>、<code>onClick?</code>、<code>variant?</code>（<code>neutral</code> / <code>contrast</code> / <code>ghost</code> / <code>ghost-muted</code> / <code>danger</code>）、<code>size?</code>、<code>icon?</code>、<code>disabled?</code>、<code>busy?</code>、<code>type?</code>（<code>button</code> / <code>submit</code>）、<code>autofocus?</code>、<code>class?</code></td>
+        </tr>
+        <tr>
+          <td><code>IconButton</code></td>
+          <td><code>icon</code>、<code>label</code>（无障碍名，不显示）、<code>onClick?</code>、<code>variant?</code>（<code>neutral</code> / <code>ghost</code> / <code>ghost-muted</code>）、<code>size?</code>、<code>disabled?</code>、<code>pressed?</code>（切换态）、<code>busy?</code>、<code>class?</code></td>
+        </tr>
+        <tr>
+          <td><code>Tooltip</code></td>
+          <td><code>value</code>、<code>keys?</code>、<code>placement?</code>（<code>top</code> / <code>bottom</code> / <code>left</code> / <code>right</code>）、<code>children</code></td>
+        </tr>
+        <tr>
+          <td><code>WindowBar</code></td>
+          <td><code>children?</code>、<code>class?</code>；<code>fullBleed</code> 页面的第一行用它，宿主负责窗口拖动区和窗口按钮让位</td>
+        </tr>
+        <tr>
+          <td><code>Menu</code></td>
+          <td><code>label</code>、<code>items</code>（<code>UiMenuEntry[]</code>）、<code>trigger?</code>（<code>icon</code> / <code>button</code>）、<code>icon?</code>、<code>placement?</code>（<code>bottom-start</code>/<code>bottom-end</code>/<code>top-start</code>/<code>top-end</code>）、<code>disabled?</code></td>
+        </tr>
+        <tr>
+          <td><code>MenuItem</code></td>
+          <td><code>label</code>、<code>icon?</code>、<code>keys?</code>、<code>disabled?</code>、<code>onSelect()</code>；在宿主渲染的菜单里用</td>
+        </tr>
+        <tr>
+          <td><code>MenuSeparator</code></td>
+          <td>无</td>
+        </tr>
+        <tr>
+          <td><code>MenuGroup</code></td>
+          <td><code>label</code>、<code>children</code></td>
+        </tr>
+        <tr>
+          <td><code>MenuSub</code></td>
+          <td><code>label</code>、<code>icon?</code>、<code>disabled?</code>、<code>onOpenChange?(open)</code>、<code>children</code></td>
+        </tr>
+        <tr>
+          <td><code>Loader</code></td>
+          <td><code>size?</code>（<code>small</code> / <code>normal</code> / <code>large</code>）、<code>class?</code></td>
+        </tr>
+        <tr>
+          <td><code>Dialog</code></td>
+          <td><code>title</code>、<code>description?</code>、<code>children?</code>、<code>footer?</code>、<code>size?</code>（<code>fit</code> / <code>normal</code> / <code>large</code> / <code>x-large</code>）、<code>closable?</code>（默认 true）</td>
+        </tr>
+        <tr>
+          <td><code>Switch</code></td>
+          <td><code>checked</code>、<code>onChange(checked)</code>、<code>label</code>、<code>hideLabel?</code>、<code>description?</code>、<code>disabled?</code></td>
+        </tr>
+        <tr>
+          <td><code>TextInput</code></td>
+          <td><code>value</code>、<code>onInput(value)</code>、<code>label</code>、<code>placeholder?</code>、<code>onSubmit?</code>、<code>type?</code>（<code>text</code> / <code>password</code> / <code>search</code> / <code>url</code>）、<code>size?</code>、<code>disabled?</code>、<code>invalid?</code>、<code>autofocus?</code>、<code>class?</code></td>
+        </tr>
+        <tr>
+          <td><code>Select</code></td>
+          <td><code>options</code>（<code>{ value, label }[]</code>）、<code>value</code>（可为 <code>undefined</code>）、<code>onChange(value)</code>、<code>label</code>、<code>placeholder?</code>、<code>disabled?</code>、<code>invalid?</code>、<code>placement?</code>、<code>class?</code></td>
+        </tr>
+        <tr>
+          <td><code>Keybind</code></td>
+          <td><code>keys</code>（<code>keybinds.keybind()</code> 或 <code>keys()</code> 的返回值）、<code>class?</code></td>
+        </tr>
+        <tr>
+          <td><code>Markdown</code></td>
+          <td><code>text</code>、<code>class?</code></td>
+        </tr>
+        <tr>
+          <td><code>Code</code></td>
+          <td><code>content</code>、<code>language?</code>（高亮器 id 或常见别名；<code>mermaid</code> 会画图）、<code>class?</code></td>
+        </tr>
+        <tr>
+          <td><code>SettingsLayout</code></td>
+          <td><code>title</code>、<code>description?</code>、<code>actions?</code>、<code>children</code></td>
+        </tr>
+        <tr>
+          <td><code>SettingsSection</code></td>
+          <td><code>title?</code>、<code>children</code>、<code>footer?</code></td>
+        </tr>
+        <tr>
+          <td><code>SettingsRow</code></td>
+          <td><code>title</code>、<code>description?</code>、<code>id?</code>（设置搜索定位到的 <code>SettingEntry.id</code>）、<code>children?</code>（行尾控件）</td>
+        </tr>
+      </table>
+
+      <p>
+        <code>MenuItem</code>、<code>MenuSeparator</code>、<code>MenuGroup</code>、<code>MenuSub</code>
+        渲染在宿主提供的菜单里（例如 <code>session.location.menu</code> 插槽）；脱离菜单渲染会抛错，宿主记录错误后该贡献不显示。
+        <code>Dialog</code> 只从 <code>ctx.dialogs.open</code> 里渲染。
+        <code>WindowBar</code> 渲染成页面的 <code>&lt;header&gt;</code>；只有 <code>fullBleed</code> 的主工作区页会把它当窗口栏（可拖动、内部控件自动 <code>no-drag</code>、Windows 右侧给原生按钮留位），其余页面里它只是一行普通内容。
+      </p>
+
+      <h3 id="s4-12">4.12 界面子 API 摘要</h3>
+
+      <table>
+        <tr><th>API</th><th>常用方法</th><th>说明</th></tr>
+        <tr><td><code>ctx.layout</code></td><td><code>open(id, session, options?)</code>、<code>close</code>、<code>toggle</code>、<code>hide</code>、<code>state</code>、<code>stored</code>、<code>side</code>、<code>sidebar</code>、<code>scroll</code>、<code>settings</code>、<code>project</code>、<code>draft</code></td><td>打开侧面板、设置页、项目对话框。<code>side.menu()</code> 列出所有侧面板菜单项，<code>side.width(panel)</code> / <code>side.resize(panel, width)</code> 读写侧栏宽度，<code>draft({ server, directory, prompt })</code> 用给定提示开一个新草稿标签。</td></tr>
+        <tr><td><code>ctx.tabs</code></td><td><code>open</code>、<code>focus</code>、<code>move</code>、<code>close</code></td><td>会话标签。</td></tr>
+        <tr><td><code>ctx.dialogs</code></td><td><code>open(render, { replace? })</code>、<code>active</code>、<code>confirm</code>、<code>alert</code>、<code>prompt</code>、<code>select</code></td><td>对话框；<code>replace: true</code> 先关掉所有已打开的对话框（含其他插件的）。</td></tr>
+        <tr><td><code>ctx.toast</code></td><td><code>show({ title, variant, persistent })</code>、<code>progress({ title, current, total })</code></td><td>角落提示，返回可关闭句柄。确定性进度用 <code>progress</code>，返回 <code>update(current, total?)</code> 与 <code>done()</code>。<br />已知限制：<code>update</code> 内部是关掉旧 toast 再重建同位置的新 toast，会<b>重播入场动画</b>；它不显示百分比进度条，只显示 <code>current / total</code> 文本。插件卸载时自动关闭。</td></tr>
+        <tr><td><code>ctx.storage</code></td><td><code>store(key, { schema, initial, scope, from })</code>、<code>memory</code>、<code>remove</code></td><td>响应式持久化存储；与声明式 <code>ctx.stores</code> 的取舍见 <a href="#s4-14">4.14</a>。</td></tr>
+        <tr><td><code>ctx.system</code></td><td><code>copy</code>、<code>save</code>、<code>openExternal</code></td><td>剪贴板、保存文件、打开浏览器。</td></tr>
+        <tr><td><code>ctx.chat</code></td><td><code>complete</code></td><td>一次性模型调用：插件自带系统提示词与对话，宿主按调用方给的 token 预算拒绝超长请求，见 <a href="#s4-12-chat">4.12.3</a>。</td></tr>
+        <tr><td><code>ctx.sessions</code></td><td><code>current</code>、<code>list</code></td><td>打开中的会话。</td></tr>
+        <tr><td><code>ctx.attention</code></td><td><code>notify({ title, message?, variant?, session?, sound?, id? })</code></td><td>系统通知；<code>id</code> 用于跨窗口去重，<code>sound</code> 控制提示音。</td></tr>
+        <tr><td><code>ctx.commands</code></td><td><code>run(id)</code>、<code>list()</code></td><td>执行命令；<code>list()</code> 返回与 <code>run</code> 可见范围一致的 <code>{ id, title, enabled }[]</code>（有 <code>run</code> 且未 <code>hidden</code>，<code>enabled</code> 与能否执行一致）。<br />返回里<b>包含应用自身的命令</b>，其 id 不是稳定 API，可能随版本变化；界面挂载前返回空数组。</td></tr>
+        <tr><td><code>ctx.links</code></td><td><code>open({ href, base, session })</code>、<code>exists</code></td><td>链接解析与打开。</td></tr>
+        <tr><td><code>ctx.embeds</code></td><td><code>View</code>、<code>capture</code></td><td>嵌入网页视图。</td></tr>
+        <tr><td><code>ctx.keybinds</code></td><td><code>matches</code>、<code>keys</code></td><td>快捷键匹配。</td></tr>
+        <tr><td><code>ctx.servers</code></td><td><code>list</code>、<code>get</code></td><td>已配置服务器。</td></tr>
+      </table>
+
+      <h4 id="s4-12-toast">4.12.1 内部通知卡片（ctx.toast）</h4>
+
+      <p>
+        <code>ctx.toast</code> 用的就是客户端自己的通知卡片——「已复制」这类轻提示是同一张，插件不要自绘浮层。
+        它只在窗口内出现，不弹系统通知；需要系统级通知时用 <code>ctx.attention.notify</code>。
+      </p>
+
+      <table>
+        <tr><th>字段</th><th>类型</th><th>说明</th></tr>
+        <tr><td><code>title</code></td><td><code>string</code></td><td>必填，卡片主标题。</td></tr>
+        <tr><td><code>description</code></td><td><code>string?</code></td><td>标题下的一行说明；长文本会换行，不要塞整段日志。</td></tr>
+        <tr><td><code>variant</code></td><td><code>"default" | "success" | "error" | "loading"</code></td><td>语气。<code>success</code> 默认带对勾图标，<code>error</code> 走危险色。</td></tr>
+        <tr><td><code>icon</code></td><td><code>IconName | JSX.Element?</code></td><td>图标目录里的名字，或插件自己的 mark（例如 METAINF 的 <code>display.icon</code>）作为元素传入。</td></tr>
+        <tr><td><code>duration</code></td><td><code>number?</code></td><td>自动关闭的毫秒数，默认 5000。</td></tr>
+        <tr><td><code>persistent</code></td><td><code>boolean?</code></td><td>为真时不自动关闭，等用户或句柄关闭。<code>loading</code> 配它用。</td></tr>
+        <tr><td><code>actions</code></td><td><code>readonly { label, run }[]?</code></td><td>卡片上的按钮；点击后先执行 <code>run</code>，再关闭卡片。</td></tr>
+      </table>
+
+      <pre><code>// 复制后的轻确认，和客户端「已复制」保持一致
+await ctx.system.copy(account)
+ctx.toast.show({ variant: "success", title: "已复制" })
+
+// 带插件图标、说明与动作
+ctx.toast.show({
+  variant: "success",
+  title: ctx.t("chat.copied"),
+  description: account,
+  icon: &lt;HytMark /&gt;,
+  actions: [{ label: ctx.t("chat.open"), run: () =&gt; ctx.tabs.open(session) }],
+})
+
+// 确定性进度：先 persistent，结束时 dismiss
+const task = ctx.toast.progress({ title: "正在同步", current: 0, total: 3 })
+task.update(1)
+task.done()</code></pre>
+
+      <ul>
+        <li>标题、说明、变体、时长、持久化与按钮标签都相同的卡片会<b>替换</b>正在显示的那张，不会堆叠。</li>
+        <li>插件被停用、重载或移除时，它弹出的卡片自动关闭；<code>show</code> 返回的句柄可以提前关掉。</li>
+        <li><code>progress.update</code> 目前是关闭旧卡再在原位重建，会重播入场动画，不显示百分比进度条。</li>
+      </ul>
+
+      <h4 id="s4-12-image">4.12.2 内置看图</h4>
+
+      <p>
+        图片消息用<b>插件自己的看图浮层</b>打开，不要用 <code>ctx.desktop.launch</code> 交给系统看图工具：
+        系统工具会抢焦点、跳到另一个窗口，用户回来时已经找不到刚才看到哪。
+      </p>
+
+      <ul>
+        <li>点击图片时先经 IPC 取回字节（主进程读本地文件并转成 data URL），窗口侧只负责画。</li>
+        <li>浮层铺满窗口（<code>position: fixed</code> + <code>inset: 0</code>），图片按 <code>max-width</code>/<code>max-height: 100%</code> 缩放，不放大到超过原图。</li>
+        <li>关闭按钮是无障碍名明确的按钮，再补 <code>Esc</code> 与点遮罩关闭；关闭后把焦点还给触发它的缩略图。</li>
+        <li>浮层只在图片解码完成后出现，取字节失败时报错并保持原页面，不要先开一个空浮层。</li>
+      </ul>
+
+      <h4 id="s4-12-chat">4.12.3 一次性模型调用（ctx.chat）</h4>
+
+      <p>
+        <code>ctx.chat.complete</code> 用来让插件做一次短小的模型调用：解析用户的一句话、给几个选项分类、抽一个字段。
+        它<b>没有会话、没有历史、没有工具</b>，也读不到用户正在聊的内容；插件传哪几轮，模型就看到哪几轮。
+        系统提示词由插件自己写，宿主不补充任何指令。
+      </p>
+
+      <pre><span class="path">gui/main.tsx</span><code>const { text, usage } = await ctx.chat.complete({
+  system: "只输出 JSON：{\"title\": string, \"keywords\": string[]}。不要编造用户没说的系统名。",
+  messages: [{ role: "user", content: draft() }],
+  budget: 800,
+})</code></pre>
+
+      <table>
+        <tr><th>字段</th><th>类型</th><th>说明</th></tr>
+        <tr><td><code>system</code></td><td><code>string</code></td><td>必填，插件的系统提示词，原样传给模型。</td></tr>
+        <tr><td><code>messages</code></td><td><code>{ role: "user" | "assistant", content: string }[]</code></td><td>必填，按时间顺序；至少一条。</td></tr>
+        <tr><td><code>budget</code></td><td><code>number?</code></td><td>提示词的 token 预算，默认 4000，宿主上限 32000。估算规则见下；超过预算的请求在调用模型前直接拒绝。</td></tr>
+        <tr><td><code>small</code></td><td><code>boolean?</code></td><td>用提供商最小的文本模型，默认 <code>true</code>。这个接口面向短任务，不建议当长文生成用。</td></tr>
+      </table>
+
+      <ul>
+        <li>返回 <code>{ text, usage: { input, budget } }</code>；<code>text</code> 原样返回，宿主不解析、不裁剪。</li>
+        <li>预算按字符估算：一个中日韩字符约 1 token，其余字符约 1/4 token。这是防滥用的护栏，不是精确计费。</li>
+        <li>预算不合法（非正数、超过 32000）或提示词超预算时抛错，不会发出模型请求；没有可用模型、提供商失败时同样抛错。</li>
+        <li>多轮对话由插件自己把 <code>assistant</code> 消息带回 <code>messages</code>；宿主不保存任何一轮。</li>
+      </ul>
+
+      <h3 id="s4-13">4.13 可加载模块白名单</h3>
+
+      <p>界面 bundle 只能 <code>require</code> 下列模块，其余会被构建器拒绝：</p>
+
+      <h4>两个进程共享</h4>
+      <ul>
+        <li><code>effect</code></li>
+        <li><code>@vulkara/vix/gui</code></li>
+        <li><code>@vulkara/vix/gui/main</code></li>
+        <li><code>@vulkara/vix/rpc</code></li>
+        <li><code>@vulkara/schema/rpc</code></li>
+        <li><code>@vulkara/client</code></li>
+        <li><code>@vulkara/client/effect</code></li>
+      </ul>
+
+      <h4>仅窗口</h4>
+      <ul>
+        <li><code>solid-js</code>、<code>solid-js/web</code>、<code>solid-js/store</code></li>
+        <li><code>@vulkara/client/solid</code></li>
+        <li><code>@vulkara/vix/gui/file</code></li>
+        <li><code>@vulkara/vix/gui/review</code></li>
+        <li><code>@vulkara/vix/gui/browser</code></li>
+      </ul>
+
+      <p>构建时另可用 <code>electron</code> 与 Node 内置模块（只在主进程入口有效）。</p>
+
+      <h3 id="s4-14">4.14 声明（Declarations）</h3>
+
+      <p>
+        <code>Plugin.define</code> 除 <code>id</code> / <code>setup</code> / <code>main</code> 外，还有一组声明：
+        <code>os</code>、<code>i18n</code>、<code>stores</code>。宿主在任何 <code>setup</code> 执行之前读取它们，
+        所以声明里不能引用运行时才知道的值。
+      </p>
+
+      <pre><span class="path">gui/main.tsx</span><code>export default Plugin.define({
+  os: ["macos", "windows"],
+  i18n: { en: { title: "Acme" }, "zh-CN": { title: "Acme 工具" } },
+  stores: {
+    prefs: Store.global(Prefs, { shown: true }, "plugin.acme.settings"),
+    view: Store.session(View, { open: [] }),
+  },
+  setup(ctx) {
+    const shown = () =&gt; ctx.stores.prefs.value.shown
+    const open = (session) =&gt; ctx.stores.view(session).value?.open ?? []
+  },
+})</code></pre>
+
+      <h4>os</h4>
+      <table>
+        <tr><th>值</th><th>含义</th></tr>
+        <tr><td><code>"macos"</code></td><td>macOS。</td></tr>
+        <tr><td><code>"windows"</code></td><td>Windows。</td></tr>
+        <tr><td><code>"linux"</code></td><td>Linux 及其他桌面平台。</td></tr>
+      </table>
+      <p>
+        省略表示全平台。从配置安装的插件只在桌面版运行；内置插件若列出了任一 OS，则在 Web 端不运行
+        （Web 端没有可判断的 OS）。
+      </p>
+
+      <h4>i18n</h4>
+      <p>形状是 <code>{ en: Messages } &amp; { [locale: string]: Messages }</code>。</p>
+      <ul>
+        <li><code>Messages</code> 是 <code>Record&lt;string, string&gt;</code>：键到模板。</li>
+        <li>英文必填，同时作为其他语言缺失键的兜底。</li>
+        <li>插值写 <code>{{name}}</code>，由 <code>ctx.t(key, { name })</code> 填充。</li>
+        <li>复数键带 CLDR 后缀，如 <code>files.one</code> / <code>files.other</code>，用 <code>ctx.plural("files", 3)</code> 读取；<code>{{count}}</code> 自动填入。</li>
+      </ul>
+      <p>
+        <code>ctx.t</code> 的回退链：先查插件字典，再交给应用的语言模块解析共享键（如 <code>common.*</code>）。
+        <code>ctx.plural</code> 则先读 <code>&lt;key&gt;.&lt;category&gt;</code>，再读 <code>&lt;key&gt;.other</code>。
+      </p>
+
+      <h4>stores</h4>
+      <p>
+        用 <code>Store.global</code> 或 <code>Store.session</code> 声明。键名就是 <code>ctx.stores</code> 上的属性名，
+        实际存储键是 <code>plugin.&lt;id&gt;.&lt;name&gt;</code>。
+      </p>
+      <table>
+        <tr><th>工厂</th><th>作用域</th><th>读取</th></tr>
+        <tr>
+          <td><code>Store.global(schema, initial, from?)</code></td>
+          <td>整个应用一份，<code>setup</code> 之前加载完成</td>
+          <td><code>ctx.stores.prefs.value</code>，永不为 <code>undefined</code></td>
+        </tr>
+        <tr>
+          <td><code>Store.session(schema, initial, from?)</code></td>
+          <td>每个会话一份，会话挂载时开始加载</td>
+          <td><code>ctx.stores.view(session).value</code>，加载完成前与位置未知时为 <code>undefined</code></td>
+        </tr>
+      </table>
+      <p>
+        <code>schema</code> 必须是对象 schema。字段缺失或解码失败时取 <code>initial</code>；
+        整体解码失败时读作 <code>initial</code>。
+      </p>
+      <p>
+        <code>from</code> 是一次性的旧键迁移：只在该 store 还没有值时导入，可以是单个键或「从新到旧」的列表
+        （第一个有值的被导入）。例如 <code>Store.global(Prefs, { shown: true }, "plugin.acme.settings")</code>。
+        旧键会保留自己的副本，直到用 <code>ctx.storage.remove</code> 连 <code>from</code> 一起删除。
+      </p>
+      <p>每个声明出来的 store 都是 <code>Persisted</code>，有四个成员：</p>
+      <table>
+        <tr><th>成员</th><th>说明</th></tr>
+        <tr><td><code>value</code></td><td>存储值；窗口里是响应式的，加载完成前为 <code>undefined</code>（global store 例外）。</td></tr>
+        <tr><td><code>ready()</code></td><td>是否已加载；主进程里恒为 true。</td></tr>
+        <tr><td><code>update(draft =&gt; undefined)</code></td><td>在深可变草稿上原地修改；不能返回替代值。</td></tr>
+        <tr><td><code>set(next)</code></td><td>整体替换，用于原始类型或替换整个对象。</td></tr>
+      </table>
+
+      <h4>三套存储的差别</h4>
+      <table>
+        <tr><th>位置</th><th>接口</th><th>同步</th><th>说明</th></tr>
+        <tr>
+          <td>服务端 <code>ctx.storage</code></td>
+          <td><code>get</code>、<code>set</code>、<code>remove</code>、<code>scan</code></td>
+          <td>否（Promise）</td>
+          <td>值必须是 <code>Schema.Json</code>，即纯 JSON。</td>
+        </tr>
+        <tr>
+          <td>GUI 窗口 <code>ctx.storage</code></td>
+          <td><code>store(key, { schema, initial, scope, from })</code>、<code>memory(key, { initial })</code>、<code>remove(key, { scope, from })</code></td>
+          <td>否（响应式）</td>
+          <td>给运行时才知道的键用（例如按服务器与目录生成的键）。<code>memory</code> 只活在当前窗口，插件重载后仍在，窗口重载后丢失。</td>
+        </tr>
+        <tr>
+          <td>GUI 窗口 <code>ctx.stores</code></td>
+          <td>声明式，见上</td>
+          <td>否（响应式）</td>
+          <td>键在定义时就已知时优先用它，宿主负责在读取前加载。</td>
+        </tr>
+        <tr>
+          <td>主进程 <code>ctx.storage</code></td>
+          <td><code>store(key, options)</code>、<code>remove(key)</code></td>
+          <td>是</td>
+          <td>同步读写，跨窗口共享；主进程没有声明式 <code>stores</code>。</td>
+        </tr>
+      </table>
+
+      <h4>生命周期钩子</h4>
+      <p>
+        服务端插件用声明式方法描述生命周期，由宿主按确定规则调用。三个钩子都可选；都不写时行为与从前一致。
+      </p>
+      <pre><span class="path">服务端</span><code>export default Plugin.define({
+  id: "vulkara.acme",
+
+  async activate(ctx) {},     // 每次加载都跑；旧名 setup
+  async onInstall(ctx) {},    // 本进程内首次加载
+  async onUninstall(ctx) {},  // 卸载，删目录之前，运行中的旧实例
+})</code></pre>
+      <table>
+        <tr><th>钩子</th><th>触发时机</th><th>接收者</th></tr>
+        <tr><td><code>activate</code>（旧名 <code>setup</code>）</td><td>每次加载</td><td>新实例</td></tr>
+        <tr><td><code>onInstall</code></td><td>本进程内首次加载</td><td>新实例</td></tr>
+        <tr><td><code>onUninstall</code></td><td>卸载，插件目录删除之前</td><td>运行中的旧实例</td></tr>
+      </table>
+      <p>判定规则：</p>
+      <ul>
+        <li>首次加载：<code>onInstall</code> → <code>activate</code>。</li>
+        <li>同 id、revision 不变：什么都不跑。</li>
+        <li>同 id、revision 变化：旧实例 <code>onCleanup</code> → 新实例 <code>activate</code>，不触发 <code>onInstall</code>，也不触发 <code>onUninstall</code>。</li>
+        <li>停用后重新启用：只跑 <code>activate</code>，<b>不触发</b> <code>onInstall</code>。</li>
+        <li>
+          <code>onInstall</code> / <code>onUninstall</code> 最多 <b>3 秒</b>，抛错只记 warning，不阻塞加载或卸载。
+          <code>activate</code> 是 <b>30 秒</b>，且只对可中断挂起有效，见
+          <a href="#s3-4-activation">3.4 的 activate 超时保护</a>。
+        </li>
+        <li>已停用的插件不跑 <code>onUninstall</code>，也不会为了跑它而临时加载。</li>
+        <li><code>onInstall</code> 是本进程内的判定：重启后会再触发一次，实现必须幂等。</li>
+        <li><b>没有 <code>onReload</code> 钩子</b>：重载就是「旧实例 cleanup + 新实例 <code>activate</code>」，与 VSCode 的语义一致。需要跨重载保留的状态放 <code>ctx.paths.data</code> 或 <code>ctx.storage</code>，不要指望一个重载专用回调。</li>
+        <li>桌面界面入口不提供这三个钩子；界面侧只有 <code>setup</code> / <code>main</code>。</li>
+      </ul>
+
+      <h3 id="s4-15">4.15 事件订阅</h3>
+
+      <p>两个入口读同一条公开事件流，但传输方式和拿得到的东西不同：</p>
+
+      <table>
+        <tr><th>入口</th><th>传输</th><th><code>server.connected</code></th></tr>
+        <tr>
+          <td>服务端 <code>ctx.event.subscribe(options?)</code></td>
+          <td>进程内事件总线，返回异步可迭代对象</td>
+          <td>拿不到：类型上已排除</td>
+        </tr>
+        <tr>
+          <td>GUI 窗口 <code>ctx.client.event.subscribe(options?)</code></td>
+          <td>HTTP SSE，连本地服务端</td>
+          <td>能拿到：每次连接的首帧必定是它；订阅时若流已就绪，也会立刻收到一次</td>
+        </tr>
+      </table>
+
+      <p><code>SubscribeOptions</code> 只有三个字段：</p>
+      <table>
+        <tr><th>字段</th><th>说明</th></tr>
+        <tr><td><code>types?</code></td><td>事件类型白名单。省略会收到全部事件。</td></tr>
+        <tr><td><code>signal?</code></td><td>中断订阅。</td></tr>
+        <tr><td><code>onActivity?</code></td><td>传输层活动回调，包含不带事件的 keepalive 帧。</td></tr>
+      </table>
+
+      <p>
+        <b>没有 <code>after</code> 游标</b>：断线期间的事件不会补发。GUI 侧收到 <code>server.connected</code>、
+        或任一入口收到活动信号后，重新拉一次状态快照，不要假设事件是连续的。
+      </p>
+
+      <pre><span class="path">服务端</span><code>for await (const event of ctx.event.subscribe({
+  types: ["session.execution.succeeded", "session.execution.failed", "session.execution.interrupted"],
+})) {
+  if (event.type === "session.execution.succeeded") {
+    // event.properties.sessionID
+  }
+}</code></pre>
+
+      <pre><span class="path">界面</span><code>for await (const event of ctx.client.event.subscribe({
+  types: ["session.execution.succeeded"],
+  signal: ctx.signal,
+})) {
+  // server.connected 也会出现在这里，可用来触发一次重拉
+}</code></pre>
+
+      <h4>必须用 types 过滤</h4>
+      <p>
+        <code>session.text.delta</code>、<code>session.reasoning.delta</code> 在生成时每秒几十条；
+        不过滤会让界面与服务端都被无意义的事件占满。只订阅真正要处理的那几个类型。
+      </p>
+
+      <h4>判断「任务结束」</h4>
+      <p>
+        用 <code>session.execution.succeeded</code> / <code>.failed</code> / <code>.interrupted</code>，
+        不要用 <code>session.status</code> 或 <code>session.idle</code>：
+      </p>
+      <ul>
+        <li><code>session.status</code> 是 ephemeral 的整体状态（<code>idle</code> / <code>busy</code> / <code>retry</code>），断开即丢。</li>
+        <li><code>session.idle</code> 已废弃，不要用。</li>
+        <li>子 agent 会话也会发 <code>session.execution.*</code>，需要时按 <code>parentID</code> 过滤。</li>
+      </ul>
+
+      <h4>durable 与 ephemeral</h4>
+      <p>
+        下表按持久性分列。<b>durable</b> 写入事件日志，可被回放；<b>ephemeral</b> 不落盘，断开即丢，
+        只能靠重新拉快照补齐。ephemeral 列共 8 个在用事件，另有已废弃的 <code>session.idle</code>。
+      </p>
+
+      <table>
+        <tr><th>分组</th><th>durable</th><th>ephemeral</th></tr>
+        <tr>
+          <td>执行</td>
+          <td><code>session.execution.started</code>、<code>session.execution.succeeded</code>、<code>session.execution.failed</code>、<code>session.execution.interrupted</code></td>
+          <td>—</td>
+        </tr>
+        <tr>
+          <td>步骤</td>
+          <td><code>session.step.started</code>、<code>session.step.streamed</code>、<code>session.step.ended</code>、<code>session.step.failed</code></td>
+          <td>—</td>
+        </tr>
+        <tr>
+          <td>文本</td>
+          <td><code>session.text.started</code>、<code>session.text.ended</code></td>
+          <td><code>session.text.delta</code></td>
+        </tr>
+        <tr>
+          <td>推理</td>
+          <td><code>session.reasoning.started</code>、<code>session.reasoning.ended</code></td>
+          <td><code>session.reasoning.delta</code></td>
+        </tr>
+        <tr>
+          <td>工具</td>
+          <td><code>session.tool.called</code>、<code>session.tool.input.started</code>、<code>session.tool.input.ended</code>、<code>session.tool.success</code>、<code>session.tool.failed</code></td>
+          <td><code>session.tool.input.delta</code>、<code>session.tool.progress</code></td>
+        </tr>
+        <tr>
+          <td>收件箱</td>
+          <td><code>session.inbox.enqueued</code>、<code>session.inbox.delivered</code>、<code>session.inbox.cancelled</code>、<code>session.inbox.delivery.changed</code></td>
+          <td>—</td>
+        </tr>
+        <tr>
+          <td>压缩</td>
+          <td><code>session.compaction.started</code>、<code>session.compaction.ended</code>、<code>session.compaction.failed</code></td>
+          <td><code>session.compaction.delta</code></td>
+        </tr>
+        <tr>
+          <td>回滚</td>
+          <td><code>session.revert.staged</code>、<code>session.revert.committed</code>、<code>session.revert.cleared</code></td>
+          <td>—</td>
+        </tr>
+        <tr>
+          <td>生命周期</td>
+          <td><code>session.created</code>、<code>session.deleted</code>、<code>session.archived</code>、<code>session.unarchived</code>、<code>session.moved</code>、<code>session.renamed</code>、<code>session.forked</code>、<code>session.viewed</code>、<code>session.pinned</code>、<code>session.unpinned</code></td>
+          <td>—</td>
+        </tr>
+        <tr>
+          <td>选择与元数据</td>
+          <td><code>session.agent.selected</code>、<code>session.model.selected</code>、<code>session.permissions</code>、<code>session.instructions.updated</code>、<code>session.metadata.updated</code>、<code>session.prompt.updated</code></td>
+          <td>—</td>
+        </tr>
+        <tr>
+          <td>Shell</td>
+          <td><code>session.shell.started</code>、<code>session.shell.ended</code></td>
+          <td>—</td>
+        </tr>
+        <tr>
+          <td>技能</td>
+          <td><code>session.skill.activated</code></td>
+          <td>—</td>
+        </tr>
+        <tr>
+          <td>用量</td>
+          <td><code>session.usage.recorded</code></td>
+          <td><code>session.usage.updated</code>、<code>session.stats.updated</code></td>
+        </tr>
+        <tr>
+          <td>重试与合成</td>
+          <td><code>session.retry.scheduled</code>、<code>session.synthetic</code>、<code>session.message.content.updated</code>（仅回放）</td>
+          <td>—</td>
+        </tr>
+        <tr>
+          <td>状态</td>
+          <td>—</td>
+          <td><code>session.status</code>、<code>session.idle</code>（已废弃）</td>
+        </tr>
+      </table>
+
+      <p>
+        <code>session.*</code> 共 59 个。其他域的公开事件同样在这条流里：<code>permission.*</code>、
+        <code>filesystem.*</code>、<code>project.*</code>、<code>worktree.*</code>、<code>workspace.*</code>、
+        <code>mcp.*</code>、<code>lsp.*</code>、<code>pty.*</code>、<code>shell.*</code>、<code>plugin.*</code>、
+        <code>credential.*</code>、<code>provider.*</code>、<code>model.*</code>、<code>agent.*</code>、
+        <code>vcs.*</code>、<code>command.*</code>、<code>config.*</code>、<code>skill.*</code>、
+        <code>server.connected</code>、<code>rpc.*</code>。
+      </p>
+      <p>
+        用量统计只能依赖 durable 的 <code>session.usage.recorded</code>；<code>session.usage.updated</code>
+        是 ephemeral 的快照推送，断线后会丢。
+      </p>
+
+      <h3 id="s4-16">4.16 RPC（服务端）</h3>
+
+      <p>
+        <code>ctx.rpc</code> 是服务端侧的 <code>RpcDomain</code>：用 <code>@vulkara/vix/rpc</code> 的
+        <code>Rpc.define</code> 定义契约，走服务端的 RPC 端点，可以被其他插件与界面调用。
+      </p>
+
+      <h4>调用方</h4>
+      <pre><span class="path">契约</span><code>import { Rpc } from "@vulkara/vix/rpc"
+import { Schema } from "effect"
+
+export const Acme = Rpc.define({
+  id: "acme.search",
+  methods: {
+    search: {
+      input: Schema.Struct({ query: Schema.String }),
+      output: Schema.Struct({ hits: Schema.Array(Schema.String) }),
+    },
+  },
+})</code></pre>
+
+      <pre><span class="path">调用</span><code>const client = ctx.rpc(Acme)
+const { hits } = await client.search({ query: "acme" })
+const stop = client.on("indexed", (data) =&gt; { ... })</code></pre>
+
+      <h4>提供方</h4>
+      <pre><span class="path">服务端</span><code>const registration = await ctx.rpc.register(Acme, {
+  async search(input, context) {
+    if (context.signal.aborted) return context.error.Aborted()
+    return { hits: [] }
+  },
+})
+
+await registration.events.emit("indexed", { count: 3 })</code></pre>
+
+      <table>
+        <tr><th>成员</th><th>说明</th></tr>
+        <tr><td><code>ctx.rpc(definition)</code></td><td>返回客户端：每个方法一个异步函数，另有 <code>on(name, listener)</code> 订阅该契约的事件。</td></tr>
+        <tr><td><code>ctx.rpc.register(definition, handlers)</code></td><td>注册实现。每个 handler 收到 <code>(input, context)</code>，<code>context</code> 有 <code>signal</code> 与错误工厂 <code>error</code>。返回对象含 <code>events.emit(name, data)</code>。</td></tr>
+      </table>
+
+      <p>
+        与 <a href="#s4-17">4.17</a> 的区别：<code>ctx.rpc</code> 是服务端契约，跨进程按 RPC 端点寻址；
+        窗口桥的 <code>Ipc</code> 只在自己的主进程与自己的窗口之间传递。
+      </p>
+
+      <h3 id="s4-17">4.17 窗口桥（Ipc / Contract）</h3>
+
+      <p>界面侧有两套进程间/插件间通信，别混用：</p>
+
+      <table>
+        <tr><th>机制</th><th>范围</th><th>定义</th><th>提供</th><th>读取</th></tr>
+        <tr>
+          <td><code>Contract</code></td>
+          <td>同一进程内（窗口到窗口）</td>
+          <td><code>Contract.define&lt;T, Id&gt;(id)</code></td>
+          <td><code>ctx.provide(token, impl)</code></td>
+          <td><code>ctx.use(token)</code></td>
+        </tr>
+        <tr>
+          <td><code>Ipc</code></td>
+          <td>插件的主进程与它的窗口，走 Electron 桥</td>
+          <td><code>Ipc.define({ id, state?, methods, events? })</code></td>
+          <td>主进程 <code>ctx.provide(token, impl)</code></td>
+          <td><code>ctx.main(token)</code>（自己的）/ <code>ctx.use(token)</code>（别人的）</td>
+        </tr>
+      </table>
+
+      <h4>Ipc 定义</h4>
+      <pre><span class="path">契约</span><code>import { Ipc } from "@vulkara/vix/gui"
+import { Schema } from "effect"
+
+export const Pairing = Ipc.define({
+  id: "pairing",
+  state: Schema.Struct({ active: Schema.Boolean }),
+  methods: {
+    screenActive: { output: Schema.Boolean },
+  },
+  events: {
+    paired: Schema.Struct({ device: Schema.String }),
+  },
+})</code></pre>
+
+      <h4>主进程提供</h4>
+      <pre><span class="path">main</span><code>let active = false
+const provider = ctx.provide(Pairing, {
+  state: () =&gt; ({ active }),
+  screenActive: async () =&gt; active,
+})
+
+// 状态变化后推给窗口；不调用时窗口读到的是上一次快照
+active = true
+provider.changed()
+provider.emit("paired", { device: "phone" })</code></pre>
+
+      <h4>窗口读取</h4>
+      <pre><span class="path">gui</span><code>const pairing = ctx.main(Pairing)
+pairing.state()            // 主进程最后一次推送的状态，未到达前为 undefined
+const active = await pairing.screenActive()
+const stop = pairing.on("paired", (data) =&gt; { ... })</code></pre>
+
+      <table>
+        <tr><th>成员</th><th>说明</th></tr>
+        <tr><td>方法调用</td><td><code>IpcClient</code> 上每个方法一个异步函数：输入按 schema 编码、回复按 schema 解码；编码失败、Ipc 已撤销或主进程抛错时 reject。</td></tr>
+        <tr><td><code>state()</code></td><td>本窗口看到的状态，响应式；事件总是胜过更旧的快照。Ipc 撤销后回到 <code>undefined</code>。</td></tr>
+        <tr><td><code>on(name, listener)</code></td><td>监听一个事件，返回移除函数。随当前 owner（如某个 <code>createKeyed</code> 作用域）或插件一起移除。</td></tr>
+        <tr><td><code>IpcProvider.changed(window?)</code></td><td>重新读取 <code>impl.state</code> 并推给订阅的窗口；传窗口 id 只推一个。</td></tr>
+        <tr><td><code>IpcProvider.emit(name, data, window?)</code></td><td>发一个事件；编码失败写日志而不抛错，未知事件名抛错。</td></tr>
+        <tr><td><code>IpcProvider.dispose()</code></td><td>提前撤销。窗口看到它处于 <code>pending</code>，调用会等待，直到重新提供或实例销毁。</td></tr>
+      </table>
+
+      <p>
+        Ipc 的 id 必须是插件自己的 id 或其子路径（<code>&lt;id&gt;.&lt;name&gt;</code>），否则 <code>ctx.provide</code> 抛错。
+        实例销毁时宿主自动撤销它提供的一切；窗口侧看到的是「等待」，不是错误。
+      </p>
+
+      <h3 id="s4-18">4.18 收件箱（ctx.inbox）</h3>
+
+      <p>
+        <code>ctx.inbox</code> 让服务端插件往应用的收件箱里投递「给用户看的事项」：一条待审的评审请求、
+        一个待填的表单、一次后台任务的结果。它只存在于<b>服务端 Context</b>；GUI 窗口的 <code>ctx</code>
+        没有 <code>inbox</code>。
+      </p>
+
+      <pre><span class="path">服务端</span><code>const id = await ctx.inbox.publish({
+  externalID: "pull-42",                    // 插件自己的消息 id
+  title: "新的评审请求",
+  summary: "仓库 acme/api 的 #42 需要你审一次",
+  status: "pending",
+  payload: { repo: "acme/api", number: 42 },
+})
+
+await ctx.inbox.publishMany([{ externalID: "a", title: "A", summary: "…" }])
+
+const records = await ctx.inbox.list()      // 只有本插件投递的消息
+await ctx.inbox.update(id, { status: "done" })
+await ctx.inbox.markSeen(id)
+await ctx.inbox.remove(id)
+
+ctx.inbox.onSeen((ids) =&gt; {                // 用户把本插件的消息标记为已读
+  console.log(ids)
+})</code></pre>
+
+      <table>
+        <tr><th>成员</th><th>签名</th><th>说明</th></tr>
+        <tr><td><code>publish</code></td><td><code>(message: InboxMessage) =&gt; Promise&lt;InboxID&gt;</code></td><td>投递一条；同一 <code>externalID</code> 再投递是更新而不是新增。</td></tr>
+        <tr><td><code>publishMany</code></td><td><code>(messages: InboxMessage[]) =&gt; Promise&lt;InboxID[]&gt;</code></td><td>批量投递，返回与输入同序的 id。</td></tr>
+        <tr><td><code>list</code></td><td><code>() =&gt; Promise&lt;InboxRecord[]&gt;</code></td><td>只返回本插件投递的消息。每条的 <code>createdAt</code> 一定存在，但<b>不含</b> <code>plugin</code> 字段（平台端点与界面侧才有，见下文）。<b>不保证按时间排序</b>，顺序与存储扫描顺序一致。</td></tr>
+        <tr><td><code>update</code></td><td><code>(id: InboxID, patch: InboxPatch) =&gt; Promise&lt;void&gt;</code></td><td>只改 <code>title</code>、<code>summary</code>、<code>status</code>、<code>expiresAt</code>、<code>payload</code>。<code>expiresAt: null</code> 清除截止时间；<code>externalID</code> 与 <code>createdAt</code> 不会被改。</td></tr>
+        <tr><td><code>remove</code></td><td><code>(id: InboxID) =&gt; Promise&lt;void&gt;</code></td><td>硬删除记录与索引。删后用同一个 <code>externalID</code> 再 <code>publish</code>，会生成<b>新的 id</b>。插件只能删自己的；用户随时可以删任意插件的一条（见下文「消息不是永久的」）。</td></tr>
+        <tr><td><code>markSeen</code></td><td><code>(id: InboxID) =&gt; Promise&lt;void&gt;</code></td><td>把消息标记为已读。<b>不触发</b>自己的 <code>onSeen</code>：那是用户的动作才算数。已经是已读时是 no-op，不刷新 <code>updatedAt</code>。</td></tr>
+        <tr><td><code>onSeen</code></td><td><code>(callback: (ids: InboxID[]) =&gt; void) =&gt; void</code></td><td>用户把本插件的消息读掉（例如在收件箱里打开一条）时回调，参数是那次操作读到的 id。回调抛错只记日志，不影响标记请求。监听者随插件实例一起释放。</td></tr>
+      </table>
+
+      <h4>类型</h4>
+      <pre><span class="path">@vulkara/vix</span><code>type InboxStatus = "pending" | "done" | "failed"
+
+type InboxMessage = {
+  externalID: string        // 同插件内重复投递按更新处理
+  title: string
+  summary: string
+  status?: InboxStatus      // 默认 "pending"
+  createdAt?: number        // 默认投递时间
+  expiresAt?: number
+  payload?: unknown
+}
+
+type InboxRecord = InboxMessage & {
+  id: InboxID
+  seen: boolean
+  updatedAt: number
+}
+
+type InboxPatch = {
+  title?: string
+  summary?: string
+  status?: InboxStatus
+  expiresAt?: number | null
+  payload?: unknown
+}</code></pre>
+
+      <p>三种途径拿到的 record 略有差别：</p>
+      <table>
+        <tr><th>途径</th><th>是否含 <code>plugin</code></th></tr>
+        <tr><td><code>ctx.inbox.list()</code></td><td>否。只有本插件的消息，发布者不言自明；<code>createdAt</code> 一定存在。</td></tr>
+        <tr><td><code>GET /api/experimental/plugin/inbox</code></td><td>是。一次返回该 location 里所有插件投递的消息，需要 <code>plugin</code> 区分来源；按 <code>createdAt</code> <b>降序</b>（最新在前）。</td></tr>
+        <tr><td><code>InboxContent.render(record)</code></td><td>是。宿主用 <code>record.plugin</code> 把消息路由到发布者的渲染器。</td></tr>
+      </table>
+      <p>
+        <code>payload</code> 对平台是不透明的，但它会存进 JSON 存储，<b>必须能走一遍 <code>JSON.stringify</code></b>：
+        循环引用、<code>BigInt</code>、函数这类值在投递时就会出错。
+      </p>
+
+      <h4>行为</h4>
+      <table>
+        <tr><th>行为</th><th>说明</th></tr>
+        <tr>
+          <td>完全隔离</td>
+          <td><code>list()</code> 只返回本插件投递的消息；对不属于自己的 id 做 <code>update</code> / <code>remove</code> / <code>markSeen</code> 静默无效，不报错。</td>
+        </tr>
+        <tr>
+          <td>幂等</td>
+          <td>
+            同一 <code>externalID</code> 重复投递是更新，不新增记录。更新<b>不覆盖</b> <code>status</code>、<code>seen</code>
+            与 <code>createdAt</code>；<code>payload</code> / <code>expiresAt</code> 传了新值就覆盖，没传则保留旧值。
+          </td>
+        </tr>
+        <tr>
+          <td>两个独立维度</td>
+          <td><code>status</code> 由插件控制，<code>seen</code> 由用户控制。插件改不动 <code>seen</code>，用户也改不动 <code>status</code>。</td>
+        </tr>
+        <tr>
+          <td>持久化与多端共享</td>
+          <td>
+            记录存在服务端该 location 的数据库里，不是某个窗口的内存。<b>多个窗口与多个客户端读同一份记录和已读状态</b>，
+            在一个窗口标记已读，另一个窗口刷新后也是已读。
+          </td>
+        </tr>
+        <tr>
+          <td><code>remove</code> 是硬删除</td>
+          <td>
+            从存储中删掉记录与索引，删后不在列表、也不在历史；用同一个 <code>externalID</code> 再
+            <code>publish</code> 会生成<b>新的 id</b>。没有「已撤回」状态、软删标记或墓碑。
+          </td>
+        </tr>
+        <tr>
+          <td>历史不自动清理</td>
+          <td>宿主不设 TTL。插件不再投递、但用户处理过的消息会留在历史里，只有用户手动删除或插件显式 <code>remove</code> 才会消失。</td>
+        </tr>
+        <tr>
+          <td>没有全局 markAll</td>
+          <td>插件只能 <code>markSeen(id)</code>，没有「把本插件全部标记已读」的接口。</td>
+        </tr>
+      </table>
+
+      <h4>平台端点（给应用与客户端用）</h4>
+      <p>
+        插件自己不调这些端点：<code>ctx.inbox</code> 就是它们的插件侧封装。它们由桌面应用与客户端使用，
+        都属于实验性路由。
+      </p>
+      <table>
+        <tr><th>方法 / 路径</th><th>请求</th><th>响应</th></tr>
+        <tr>
+          <td><code>GET /api/experimental/plugin/inbox</code></td>
+          <td>query <code>LocationQuery</code></td>
+          <td>200，该 location 里<b>所有</b>插件投递的消息，每条含 <code>plugin</code>，按 <code>createdAt</code> 降序；应用据此展示跨插件的统一列表。</td>
+        </tr>
+        <tr>
+          <td><code>POST /api/experimental/plugin/inbox/mark</code></td>
+          <td>query <code>LocationQuery</code>；body <code>{ "id": "&lt;InboxID&gt;" }</code></td>
+          <td>204 无内容。未知 id 是 no-op。</td>
+        </tr>
+        <tr>
+          <td><code>POST /api/experimental/plugin/inbox/delete</code></td>
+          <td>query <code>LocationQuery</code>；body <code>{ "id": "&lt;InboxID&gt;" }</code></td>
+          <td>
+            204 无内容。一次删掉一条消息的三个 KV 键（见下），未知 id 是 no-op，重复删除安全。
+            这是<b>用户</b>的清理入口，不限于某个插件。
+          </td>
+        </tr>
+      </table>
+      <p>
+        OpenAPI identifier 分别是 <code>experimental.plugin.inbox.list</code>、
+        <code>experimental.plugin.inbox.mark</code> 与 <code>experimental.plugin.inbox.delete</code>。
+        <code>mark</code> 代表<b>用户</b>把一条消息标记为已读，
+        所以会触发发布者的 <code>ctx.inbox.onSeen</code>；已经读过的 id 不会重复通知。
+        <code>delete</code> 则<b>不产生任何回调</b>，插件只能靠 <code>list()</code> 感知。
+      </p>
+      <pre><span class="path">HTTP</span><code>GET /api/experimental/plugin/inbox
+
+POST /api/experimental/plugin/inbox/mark
+Content-Type: application/json
+
+{ "id": "7f3a…" }
+
+POST /api/experimental/plugin/inbox/delete
+Content-Type: application/json
+
+{ "id": "7f3a…" }</code></pre>
+      <div class="note">
+        三者都标注 Experimental，可能在没有兼容保证的情况下变化。
+      </div>
+
+      <h4 id="s4-18-delete">消息不是永久的：用户可随时删除</h4>
+      <p>
+        收件箱是<b>用户的</b>列表，不是插件的存储。用户能在详情页把任意一条插件消息直接删掉，不论它来自哪个插件。
+        插件必须按这个前提写：
+      </p>
+      <ul>
+        <li>
+          不得假设自己投递过的消息仍然存在；<code>ctx.inbox.list()</code> 是<b>唯一事实来源</b>，
+          需要时重新读，不要缓存一份旧的当作真相。
+        </li>
+        <li>
+          平台<b>不保证「删了别再来」</b>：用同一个 <code>externalID</code> 重新投递会生成一条<b>新消息</b>，
+          被删的记录不留墓碑。要「只提醒一次」的插件，得在自己的 <code>ctx.storage</code> 或
+          <code>ctx.paths.data</code> 里记录提醒过什么，而不是指望收件箱记住。
+        </li>
+        <li>
+          删除没有事件。没有 <code>onRemoved</code> 之类的回调，插件通过 <code>list()</code>
+          或用户下一次交互发现消息消失。
+        </li>
+      </ul>
+
+      <p>
+        <code>plugin.inbox.delete</code> 最终调用 <code>PluginInbox.remove</code>：一条消息在 KV 里是三个键
+        （<code>packages/core/src/plugin/inbox.ts</code>），硬删除时三个一起删。
+      </p>
+      <table>
+        <tr><th>键</th><th>作用</th></tr>
+        <tr><td><code>plugin-inbox:msg:&lt;plugin&gt;:&lt;id&gt;</code></td><td>消息本体（record）。</td></tr>
+        <tr><td><code>plugin-inbox:ext:&lt;plugin&gt;:&lt;externalID&gt;</code></td><td><code>externalID</code> 索引，让重投成为更新。</td></tr>
+        <tr><td><code>plugin-inbox:own:&lt;id&gt;</code></td><td>owner 索引，让应用在不知道发布者时也能标记已读、删除。</td></tr>
+      </table>
+      <p>
+        <code>&lt;plugin&gt;</code> 与 <code>&lt;externalID&gt;</code> 在键里按每个字符 4 位十六进制转义，
+        避免分隔符产生歧义。三个键不是一个事务：写入中途崩溃可能留下没有 record 的索引，读取时按缺失处理。
+        没有墓碑，所以同一个 <code>externalID</code> 之后重投得到的是一条全新消息，而不是「复活」旧记录。
+      </p>
+
+      <h4>内容页渲染</h4>
+      <p>
+        导航区（侧边栏列表、过滤、搜索、未读点与排序）由宿主渲染，插件不能改。插件能自定义的是<b>单条消息的内容页</b>，
+        而且只对自己的消息生效。
+      </p>
+      <pre><span class="path">gui</span><code>import { InboxContent } from "@vulkara/vix/gui"
+
+ctx.add(InboxContent, {
+  render: (record) =&gt; &lt;MailMessage id={record.id} payload={record.payload} /&gt;,
+})</code></pre>
+      <p>
+        <code>render</code> 收到的 <code>record</code> 比服务端的 <code>InboxRecord</code> 多一个
+        <code>plugin</code> 字段（发布者的插件 id），其余字段一致。返回 <code>undefined</code> 表示这一条继续用宿主默认页；
+        渲染抛错时该页渲染为空并记录错误。页面自身的响应式更新要自己负责。
+      </p>
+      <p>
+        内容页底部还有一条<b>宿主操作条</b>，其中的「删除消息」由宿主提供，位于插件自定义渲染<b>之外</b>：
+        插件有没有自带页面，用户都能删掉这条消息。文案键是
+        <code>inbox.detail.action.deleteMessage</code>；它与本地历史记录的
+        <code>inbox.detail.action.delete</code>（「Delete from history」）不是一回事，后者只删本地的历史条目。
+        删除后 <code>ctx.inbox.list()</code> 与应用的收件箱都不再包含该条。
+      </p>
+
+      <h4>默认内容页与已读</h4>
+      <p>
+        没注册渲染器（或 <code>render</code> 返回 <code>undefined</code>）时走宿主默认页：显示标题、摘要、来源插件、
+        状态与创建时间，<b>不显示 <code>payload</code></b>——要展示 payload 就自己注册 <code>InboxContent</code>。
+      </p>
+      <p>
+        列表每一行的图标由宿主按 <code>status</code> 选：<code>pending</code> → output、<code>done</code> → result、
+        <code>failed</code> → failure。图标只反映状态，不改变排序或过滤。
+      </p>
+      <p>
+        <b>打开一条插件消息即视为已读</b>：应用会调 <code>POST /api/experimental/plugin/inbox/mark</code>，
+        服务端写入 <code>seen</code> 并触发发布者的 <code>onSeen</code>；刷新后与多窗口看到的状态一致。
+      </p>
+      <p>
+        收件箱列表的顺序由宿主决定：<b>按 <code>createdAt</code> 降序</b>，最新的在前。
+        插件侧 <code>ctx.inbox.list()</code> 目前<b>不排序</b>，顺序与 KV 扫描一致；需要特定顺序就自己排。
+      </p>
+      <div class="note">
+        <b>已知差距（后续批次）：</b>插件侧 <code>ctx.inbox.list()</code> 尚未按时间排序，
+        计划在下个 minor 与宿主列表统一为此处的降序。在那之前不要把它的返回顺序当作时间顺序。
+      </div>
+
+      <h4>它不是会话消息队列</h4>
+      <div class="note">
+        <code>session_inbox</code> 是<b>会话的投递队列</b>：用户消息的排队、<code>steer</code> / <code>queue</code>
+        两种投递方式、附件与合成消息都在那里，归会话运行时所有，插件不该碰。收件箱（本节）是给<b>用户看的事项列表</b>，
+        与某个会话的执行顺序无关。两者名字相近，别混用。
+      </div>
+
+      <h2 id="s5">5. 调试</h2>
+
+      <h3>5.1 确认插件被加载</h3>
+      <p>在 <code>activate</code> 开头写一行日志：</p>
+      <pre><span class="path">server/main.ts</span><code>export default Plugin.define({
+  id: "vulkara.echo",
+  async activate(ctx) {
+    console.log("[echo] loaded")
+    ...
+  },
+})</code></pre>
+      <p>覆盖安装目录后看服务端日志。没有这一行说明插件没有被发现或加载失败。</p>
+
+      <h3>5.2 确认界面被加载</h3>
+      <ol>
+        <li>插件处于启用状态。</li>
+        <li><code>METAINF</code> 的 <code>entry.gui</code> 是 <code>gui/main</code>，产物是 <code>gui/main.cjs</code> 或 <code>gui/main.js</code>。</li>
+        <li>bundle 是 CommonJS，不含 <code>import</code>/<code>export</code> 语句。</li>
+        <li>在桌面端运行；Web 端不加载第三方界面。</li>
+      </ol>
+
+      <h3>5.3 确认工具被调用</h3>
+      <ol>
+        <li>让模型「列出可用工具」，看工具名是否出现。</li>
+        <li>直接要求调用，观察时间线里的参数与结果。</li>
+        <li>输入 Schema 不匹配时，模型会收到校验错误并可能自行重试。</li>
+      </ol>
+
+      <h3>5.4 热更新不生效</h3>
+      <ol>
+        <li>确认覆盖的是 <code>~/.vulkara/vix/&lt;id&gt;/</code>，不是项目里的 <code>dist/</code>。</li>
+        <li>确认构建产物时间戳已更新。</li>
+        <li>手动触碰目录：<code>touch ~/.vulkara/vix/&lt;id&gt;</code>。</li>
+      </ol>
+      <p>
+        如果插件已经进入加载失败后的退避窗口，改文件不会立刻重试：见
+        <a href="#s3-4-retry">3.4「加载超时、退避与显式重试」</a>，用重试端点或插件详情页的「重试」按钮立即恢复。
+        若原因是 <code>activate</code> 超时（<code>reason.kind === "activation-timeout"</code>），它本来就不进退避，
+        改文件或点「重试」都会重新激活，见 <a href="#s3-4-activation">3.4 的 activate 超时保护</a>。
+      </p>
+
+      <h2 id="s6">6. 错误信息对照</h2>
+
+      <table>
+        <tr><th>错误</th><th>原因与处理</th></tr>
+        <tr><td>This bundle needs a newer Vulkara (format N)</td><td><code>apiVersion</code> 高于宿主支持。升级应用或改回 1。</td></tr>
+        <tr><td>This plugin needs Vulkara &gt;= x.y.z; this app is a.b.c.</td><td>清单 <code>requires.vulkara</code> 高于当前应用版本。升级应用，或改低要求。</td></tr>
+        <tr><td>This plugin bundle has a display without a name and description.</td><td><code>display</code> 缺 <code>name</code> 或 <code>description</code>。</td></tr>
+        <tr><td>This plugin bundle is incomplete: &lt;path&gt; is missing.</td><td><code>skills[].path</code> 指向的文件不在包里。</td></tr>
+        <tr><td>This plugin bundle has an invalid configuration: ...</td><td><code>configuration</code> 用了不支持的类型（嵌套对象、非 string 数组等）。</td></tr>
+        <tr><td>This is not a plugin bundle: METAINF is missing.</td><td>压缩包根目录没有清单。</td></tr>
+        <tr>
+          <td>This plugin bundle has no <i>kind</i> entry. Expected <i>kind</i>/main (...); tried ...</td>
+          <td>
+            该部件的入口文件不在包里。例子：<code>no server entry. Expected server/main (.ts, .tsx, .js, .mjs); tried server/main.ts, server/main.tsx, server/main.js, server/main.mjs, server/index.ts, ...</code>。
+            <code>Expected</code> 后的括号是该部件接受的扩展名（gui 只列 <code>.js</code>、<code>.cjs</code>），
+            <code>tried</code> 后是按顺序实际尝试过的候选文件。按 <a href="#s2-0">2.0</a> 补文件即可。
+          </td>
+        </tr>
+        <tr><td>Plugin activation did not finish within 30s</td><td><code>activate</code> 超过 30 秒被中断（仅对可中断挂起有效），插件标记为 <code>failed</code> 且不进退避，见 <a href="#s3-4-activation">3.4</a>。</td></tr>
+        <tr><td>Plugin load timed out after 15s</td><td>模块加载或解析超过 15 秒。属于普通加载失败，会进入退避，见 <a href="#s3-4-retry">3.4</a>。</td></tr>
+        <tr><td>This bundle is damaged: &lt;path&gt; does not match its checksum.</td><td>打包后文件被改动，或校验和生成有误。重新打包。</td></tr>
+        <tr><td>This bundle is &lt;id&gt;, not &lt;requested id&gt;.</td><td>清单 id 与安装请求不一致。</td></tr>
+        <tr><td>This bundle is version X, not Y.</td><td>清单版本与请求版本不一致。</td></tr>
+        <tr><td>No &lt;id&gt; bundle was found in ...</td><td>没有放到 <code>~/.distribution/plugins/&lt;id&gt;/&lt;version&gt;/</code>，或那里的文件不是 <code>.vix</code>。</td></tr>
+        <tr><td>This plugin bundle has an invalid runtime: python must be a version constraint and dependencies a list of package specs.</td><td><code>runtime</code> 结构不对：<code>python</code> 必须是版本约束字符串，<code>dependencies</code> 必须是字符串数组。见 <a href="#s2-1">2.1</a>。</td></tr>
+        <tr><td>Plugin entrypoint not found: &lt;target&gt;</td><td>解包目录缺少可用入口。先看 <code>METAINF</code> 的 <code>entry</code>，再确认对应文件按 <a href="#s2-0">2.0</a> 的扩展名顺序确实存在。</td></tr>
+        <tr><td>A plugin's ./gui-experimental bundle must default-export a Plugin.define</td><td>界面入口没有默认导出 <code>Plugin.define</code>。</td></tr>
+        <tr><td>A plugin's GUI must have a window setup, a main setup, or both</td><td>界面定义里 <code>setup</code> 与 <code>main</code> 都没有。</td></tr>
+        <tr><td>&lt;module&gt; is not a module the Vulkara app provides to plugin GUIs</td><td>界面 bundle 引用了白名单外的模块。</td></tr>
+        <tr><td>404 <code>PluginNotFoundError</code></td><td>端点里的插件 id 不在当前 location 的清单里：id 拼错、插件已删，或 <code>location</code> query 指向了没有该插件的目录。<code>plugin.runtimeRetry</code> 还会在插件<b>没有声明 <code>runtime</code></b> 时返回 404（见 <a href="#s2-1">2.1</a>）；重载端点见 <a href="#s3-4-retry">3.4</a>。</td></tr>
+      </table>
+
+      <h2 id="s7">7. 路径速查</h2>
+
+      <table>
+        <tr><th>路径</th><th>作用</th></tr>
+        <tr><td><code>~/.vulkara/vix/&lt;id&gt;/</code></td><td>已安装插件；自动扫描、监听，放入即加载。</td></tr>
+        <tr><td><code>~/.vulkara/plugin-data/&lt;id&gt;/</code></td><td>插件数据目录（<code>ctx.paths.data</code>），卸载后保留；<code>config.json</code> 也在这里。</td></tr>
+        <tr><td><code>~/.vulkara/plugin-cache/&lt;id&gt;/</code></td><td>插件缓存目录（<code>ctx.paths.cache</code>），卸载时整个删除。Windows 上默认在 <code>D:\.vulkara\plugin-cache\&lt;id&gt;\</code>，见 <a href="#s2-1-dirs">2.1</a>。</td></tr>
+        <tr><td><code>~/.vulkara/plugin-runtime/&lt;id&gt;/</code></td><td>Python 运行时环境（<a href="#s2-1">2.1</a>），id 里的 <code>/</code> 换成 <code>+</code>；卸载时删除，可按清单重建。Windows 上默认在 <code>D:\.vulkara\plugin-runtime\&lt;id&gt;\</code>。</td></tr>
+        <tr><td><code>~/.vulkara/bin/uv</code></td><td>宿主按需下载的 <code>uv</code>（<a href="#s2-1-uv">2.1 uv 与镜像</a>），所有插件共用；不随插件卸载删除。</td></tr>
+        <tr><td><code>~/.vulkara/logs/plugin/&lt;id&gt;.log</code></td><td>插件日志（<code>ctx.paths.log</code>），卸载后保留。</td></tr>
+        <tr><td><code>~/.vulkara/secrets.key</code></td><td>加密凭据的主密钥，首次使用生成，权限 <code>0600</code>。</td></tr>
+        <tr><td><code>~/.vulkara/secrets/&lt;id&gt;.json</code></td><td>加密后的凭据密文，权限 <code>0600</code>。</td></tr>
+        <tr><td><code>~/.distribution/plugins/&lt;id&gt;/&lt;version&gt;/</code></td><td>本地发现目录：每个版本只有一个 <code>&lt;id&gt;-&lt;version&gt;.vix</code>（清单在包内）；探索页从这里列出可安装版本。</td></tr>
+        <tr><td><code>&lt;project&gt;/.vulkara/plugins/</code></td><td>项目级插件目录。</td></tr>
+        <tr><td><code>vulkara.json</code> 的 <code>plugins</code></td><td>显式声明插件包或本地目录。</td></tr>
+        <tr><td><code>~/.config/vulkara/vulkara.json</code></td><td>全局配置，可写插件 options。</td></tr>
+      </table>
+
+      <h2 id="s8">8. 能力边界与常见问题</h2>
+
+      <h3>能力边界</h3>
+
+      <p>下面是「能不能做桌面级能力」这个问题的准确答案，按代价从低到高排列。</p>
+
+      <h4>一、只差公开暴露（内部已实现）</h4>
+      <table>
+        <tr><th>能力</th><th>现状</th></tr>
+        <tr>
+          <td>已有窗口的读取与事件</td>
+          <td><code>ctx.windows.get/list/focused/on</code> 已公开，是唯一受支持的窗口入口。</td>
+        </tr>
+        <tr>
+          <td>页面嵌入</td>
+          <td><code>ctx.embeds.create(view, window)</code> 把 <code>WebContentsView</code> 放进已有窗口布局。</td>
+        </tr>
+        <tr>
+          <td>显示器信息</td>
+          <td>主进程内部已有 <code>screen.getAllDisplays</code> 等封装（窗口状态恢复在用），尚未作为 <code>ctx</code> 成员公开。</td>
+        </tr>
+      </table>
+
+      <h4>二、需要新增受管实现</h4>
+      <p>
+        这些能力本身在 Electron 里存在，主进程 bundle 也能 <code>require("electron")</code>，缺的是公开 API、
+        生命周期绑定和权限声明。不做这些，插件只能走非公开路径，插件重载或停用后资源会残留。
+      </p>
+      <table>
+        <tr><th>能力</th><th>缺什么</th></tr>
+        <tr><td>Overlay 窗口（透明、无框、置顶、穿透）</td><td>创建 API、渲染入口、窗口类型标记、与插件实例绑定的销毁。</td></tr>
+        <tr><td>托盘图标</td><td>创建、菜单、点击事件；仓库里没有现成的 <code>Tray</code> 封装。</td></tr>
+        <tr><td>全局快捷键</td><td>注册、冲突检测、按插件隔离与自动释放；仓库里没有 <code>globalShortcut</code> 封装。</td></tr>
+        <tr><td>开机自启</td><td>该设置属于整个应用，多插件会互相覆盖，需要宿主合并后才能公开。</td></tr>
+      </table>
+
+      <h4>三、需要改架构</h4>
+      <p>补 overlay 前必须先解决，否则会污染主窗口的恢复与退出语义：</p>
+      <ul>
+        <li>事件广播目前只发给注册的主窗口，overlay 窗口收不到插件事件。</li>
+        <li>渲染入口没有窗口类型分支，overlay 需要与主窗口共用同一份 renderer bundle，靠启动参数区分。</li>
+        <li><code>window-all-closed</code> 与 <code>activate</code> 会把 overlay 当成主窗口，导致「还有窗口就不退出」的错误判断。</li>
+      </ul>
+
+      <h4>四、明确不做</h4>
+      <ul>
+        <li>把 <code>BrowserWindow</code> 或 <code>webContents</code> 实例直接交给插件：无法撤销，插件重载后窗口残留。</li>
+        <li>为插件新增独立 HTML 入口：插件 bundle 的求值依赖应用的模块白名单，独立入口会绕开它。</li>
+        <li>清单字段 <code>entry.gui</code> / <code>entry.tui</code> / <code>entry.rpc</code> 的自动消费：当前安装器只读 <code>entry.server</code>，写这些字段不会产生任何效果。</li>
+      </ul>
+
+      <h4>卸载回调的边界</h4>
+      <p><code>onUninstall</code> 钩子（见 4.14）有这些限制：</p>
+      <ul>
+        <li>只有<b>运行中</b>的插件会收到。已停用的插件没有活动实例，调用卸载时直接跳过，不会为了执行回调而临时加载插件代码。</li>
+        <li><b>重载</b>（插件 revision 变化）、<b>停用</b>（配置变化）与<b>进程退出</b>都不触发它，只走正常的 scope 关闭与 <code>ctx.onCleanup</code>。</li>
+        <li>只在被卸载时触发；<code>onInstall</code> 是本进程内的判定，重启后会再触发一次，实现必须幂等。</li>
+        <li>每个钩子最多 3 秒；超时记 warning 并继续删除，钩子抛错也不阻塞卸载。</li>
+        <li>卸载时宿主删 <code>ctx.paths.cache</code>，保留 <code>ctx.paths.data</code> 与 <code>ctx.paths.log</code>；需要清理就在这个钩子里自己做。</li>
+        <li>第一版只覆盖服务端入口。桌面端的插件重载逻辑只知道插件从列表消失，分不清「卸载」与「停用」，贸然触发会在用户停用插件时删掉数据，所以 GUI 侧继续只用 <code>ctx.onCleanup</code>。</li>
+      </ul>
+
+      <h4>尚未实现</h4>
+      <p>下面三项在文档里不写成已有能力，属于路线图：</p>
+      <table>
+        <tr><th>项</th><th>现状</th></tr>
+        <tr><td>事件补发（<code>after</code> 游标）</td><td><code>SubscribeOptions</code> 只有 <code>types</code> / <code>signal</code> / <code>onActivity</code>，没有游标；durable 事件无法从指定位置续订，ephemeral 事件永远无法补发。</td></tr>
+        <tr><td><code>permissions</code> 声明</td><td><code>METAINF</code> 没有权限字段，安装时也没有逐项授权提示。安装器只校验清单结构，不做权限告知。</td></tr>
+        <tr><td>声明式配置 → 设置页</td><td>不会根据 <code>configuration</code> 自动渲染设置页；插件仍自己 <code>ctx.add(SettingsPage)</code> 并通过自定义 RPC 调 <code>ctx.config.update</code>。</td></tr>
+      </table>
+
+      <h4>容易误解的契约边界</h4>
+      <table>
+        <tr><th>说法</th><th>实际</th></tr>
+        <tr>
+          <td>「收件箱就是会话消息队列」</td>
+          <td>
+            不是。<code>session_inbox</code> 是会话的投递队列（用户消息排队、<code>steer</code> / <code>queue</code>、
+            附件与合成消息），归会话运行时所有，插件不该碰。<code>ctx.inbox</code> 是给<b>用户看的事项列表</b>，
+            与某个会话的执行顺序无关。详见 <a href="#s4-18">4.18</a>。
+          </td>
+        </tr>
+        <tr>
+          <td>「<code>requires.vulkara</code> 是完整 semver range」</td>
+          <td>
+            不是。安装器只解析出<b>最低版本</b>再比较：<code>^2.2.5</code> 等价于 <code>&gt;= 2.2.5</code>，
+            <b>不限制上界</b>。真正的兼容性契约是 <code>apiVersion</code>，它不变就意味着插件 API 兼容。
+          </td>
+        </tr>
+        <tr>
+          <td>「<code>configuration</code> 的 <code>enum</code> 可以枚举数字或布尔」</td>
+          <td>
+            <code>enum</code> 只能配在 <code>string</code> 上；<code>array</code> 只支持
+            <code>items.type</code> 为 <code>"string"</code>。<code>default</code> 必须与声明的类型匹配
+            （含 <code>enum</code> 成员、数组元素必须是字符串），否则 manifest 校验直接拒绝安装，
+            错误为 <code>This plugin bundle has an invalid configuration: ...</code>。
+          </td>
+        </tr>
+      </table>
+
+      <h3>Q: 清单里声明了 entry.gui，界面为什么不出来？</h3>
+      <p>按顺序检查这四项：</p>
+      <ul>
+        <li><code>entry.gui</code> 是 <code>gui/main</code> 这类以 <code>/main</code> 结尾的路径，不是带扩展名的文件名。</li>
+        <li>产物是 <code>gui/main.cjs</code> 或 <code>gui/main.js</code> 的 CommonJS 文件，不含 <code>import</code>/<code>export</code> 语句。</li>
+        <li>在桌面端运行；Web 端不加载第三方界面。</li>
+        <li>插件处于启用状态。</li>
+      </ul>
+
+      <h3>Q: 能做独立桌面窗口吗？</h3>
+      <p>
+        公开 API 只提供已有窗口的读取（<code>ctx.windows</code>）与页面嵌入（<code>ctx.embeds</code>）。
+        主进程入口可以 <code>require("electron")</code> 自行创建窗口，但属于非公开路径，升级不保证兼容，
+        也不受插件生命周期管理。哪些能力只差暴露、哪些要改架构、哪些明确不做，见上文「能力边界」。
+      </p>
+
+      <h3>Q: 能不能直接改 Vulkara 的内置界面？</h3>
+      <p>
+        不能替换内置组件的渲染逻辑。可以新增注册表条目、插槽内容，或注入 CSS 与主题；
+        与内置插件同 id 的插件会被判定冲突，界面不加载。
+      </p>
+
+      <h3>Q: 为什么工具参数校验失败？</h3>
+      <p>
+        <code>input</code> 用了 Effect Schema，字段名与类型必须与模型传入一致。给字段加
+        <code>Schema.optional</code> 可以让参数变为可选。
+      </p>
+
+      <h3>Q: 打包后安装提示校验失败？</h3>
+      <p>
+        检查生成校验和的是否就是最终写入压缩包的字节。先写文件再计算哈希，不要在打包后修改
+        <code>dist/</code>。
+      </p>
+
+      <h3>Q: 插件可以同时有服务端与界面吗？</h3>
+      <p>
+        可以，同一个包内放 <code>server/main.ts</code> 与 <code>gui/main.tsx</code>，
+        清单和 <code>package.json</code> 同时声明两个入口即可。界面通过 <code>ctx.client</code> 或
+        <code>ctx.rpc</code> 调用服务端。
+      </p>
+
+      <hr />
+
+      <p class="nav">
+        [ <a href="#s1">回到顶部</a> ] &nbsp; [ <a href="#s2">工程目录</a> ] &nbsp; [ <a href="#s3">打包</a> ] &nbsp;
+        [ <a href="#s4">API 参考</a> ]
+      </p>
+
+      <p class="footer">
+        本文档描述 <code>.vix</code> 格式 <code>apiVersion 1</code>。实现依据：
+        <code>packages/core/src/plugin/{bundle,local,module}.ts</code>、
+        <code>packages/vix/src/{host,gui/*,promise/*,effect/*}.ts</code>、
+        <code>packages/schema/src/{session-event,session-status-event,event-manifest}.ts</code>、
+        <code>packages/client/src/shared-events.ts</code>、<code>plugins/dbro</code>。
+        <br />
+        手写 HTML · 无脚本 · 无外部资源 · 建议使用 1024×768 以上分辨率浏览。
+      </p>
+      </main>
+    </div>
+  </body>
+</html>

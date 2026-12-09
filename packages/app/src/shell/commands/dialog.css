@@ -1,0 +1,345 @@
+.command-palette {
+  overflow: hidden;
+}
+
+.command-palette-body {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+}
+
+.command-palette-scroll {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+}
+
+/* The list is the positioning context for its selection indicator; without it the block is measured against an
+   ancestor and stops travelling with the rows that scroll. */
+.command-palette-results {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 6px 6px 8px;
+}
+
+.command-palette-group {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.command-palette-group-title {
+  margin: 6px 0;
+  padding: 0 12px;
+  color: var(--v2-text-text-muted);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 18px;
+  letter-spacing: -0.04px;
+  user-select: none;
+}
+
+.command-palette-row-main {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+}
+
+.command-palette-row-icon {
+  flex-shrink: 0;
+  color: var(--v2-icon-icon-muted);
+}
+
+.command-palette-row-text {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+.command-palette-description,
+.command-palette-meta {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--v2-text-text-muted);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 18px;
+  letter-spacing: -0.04px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.command-palette-meta {
+  flex-shrink: 0;
+}
+
+.command-palette-file-path {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  font-size: 14px;
+  line-height: 18px;
+  letter-spacing: -0.04px;
+}
+
+.command-palette-file-dir {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--v2-text-text-muted);
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.command-palette-file-name {
+  flex-shrink: 0;
+  color: var(--v2-text-text-base);
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.command-palette-state {
+  display: flex;
+  min-height: 148px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  color: var(--v2-text-text-muted);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: var(--line-height-compact);
+  letter-spacing: -0.01px;
+  text-align: center;
+
+  [data-slot="command-palette-state-icon"] {
+    display: flex;
+    width: 24px;
+    height: 24px;
+    align-items: center;
+    justify-content: center;
+    color: var(--v2-icon-icon-muted);
+  }
+}
+
+@media (max-width: 640px) {
+  .command-palette-row-text {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+  }
+
+  .command-palette-title,
+  .command-palette-description {
+    max-width: 100%;
+  }
+}
+
+/* Like the project picker, results grow down from a stable search-field anchor. Other picker dialogs keep their layout. */
+[data-component="dialog-v2"]:has(.command-palette-compact) {
+  /* One scale for the palette: row and the icon controls inside a row. Width, radius, material and elevation come
+     from the shared `normal` size. */
+  --command-palette-radius-row: var(--radius-md);
+  --command-palette-radius-control: var(--radius-md);
+  --command-palette-row-height: 36px;
+  --command-palette-row-inset: 8px;
+  --command-palette-panel-max-height: 520px;
+
+  align-items: flex-start;
+}
+
+[data-component="dialog-v2"]:has(.command-palette-compact) [data-slot="dialog-container"] {
+  height: auto;
+  max-height: min(calc(100vh - 112px), var(--command-palette-panel-max-height));
+  min-height: 0;
+  /* Sits above the optical centre so the eye lands on the field, not the empty lower half. */
+  margin-top: max(56px, calc((100vh - var(--command-palette-panel-max-height)) / 2.5));
+}
+
+.command-palette-compact {
+  [data-slot="search-list-search"] {
+    position: relative;
+    padding: 10px 10px 12px;
+
+    /* A short hairline on the rows' spine, not a rule across the whole panel. */
+    &::after {
+      position: absolute;
+      inset-inline: 10px;
+      bottom: 5px;
+      border-top: var(--hairline) solid var(--v2-border-border-muted);
+      content: "";
+    }
+
+    [data-component="text-input-v2"] {
+      height: 36px;
+      padding-inline-end: 8px;
+      border-radius: var(--radius-lg);
+      background: color-mix(in srgb, var(--v2-background-bg-layer-02) 55%, transparent);
+    }
+
+    /* The field reads as a well, not a floating pill: fill deepens on engagement instead of drawing a border. */
+    [data-component="text-input-v2"]:where(:hover):not([data-disabled], [data-invalid]) {
+      background: color-mix(in srgb, var(--v2-background-bg-layer-02) 80%, transparent);
+    }
+
+    [data-component="text-input-v2"]:where(:focus-within):not([data-disabled], [data-invalid]) {
+      background: var(--v2-background-bg-layer-02);
+      outline: 1px solid var(--v2-border-border-strong);
+      outline-offset: -1px;
+      box-shadow: none;
+    }
+
+    [data-slot="text-input-v2-value"] {
+      gap: 8px;
+    }
+
+    [data-slot="text-input-v2-leading-icon"] {
+      padding-inline-start: 8px;
+      color: var(--v2-icon-icon-muted);
+
+      :is(svg, [data-slot="icon-svg"]) {
+        width: 16px;
+        height: 16px;
+      }
+    }
+
+    [data-slot="text-input-v2-input"]::placeholder {
+      color: var(--v2-text-text-faint);
+      opacity: 1;
+    }
+  }
+
+  [data-slot="search-list-results"] {
+    padding: 0 8px 8px;
+  }
+
+  [data-slot="search-list-section"] {
+    gap: 4px;
+
+    &:not(:last-child) {
+      padding-bottom: 8px;
+    }
+  }
+
+  /* The header bleeds to the viewport edge so rows scroll under an opaque band, while its text stays on the row spine. */
+  [data-slot="search-list-header"] {
+    margin-inline: -8px;
+    padding-inline: 16px;
+    color: var(--v2-text-text-faint);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 20px;
+    letter-spacing: 0.06em;
+  }
+
+  [data-slot="search-list-row"],
+  [data-slot="search-list-row"][data-size="compact"] {
+    position: relative;
+    height: var(--command-palette-row-height);
+    padding-inline: var(--command-palette-row-inset);
+    border-radius: var(--command-palette-radius-row);
+  }
+
+  /* The chosen row is one sliding block; its fill and hairline travel with the keyboard instead of snapping row to
+     row. See docs/standard/design/13-motion.md. */
+  [data-slot="search-list-results"] [data-slot="selection-indicator"] {
+    border-radius: var(--command-palette-radius-row);
+    background: var(--v2-overlay-simple-overlay-pressed);
+    box-shadow: inset 0 0 0 var(--hairline) var(--v2-border-border-strong);
+  }
+
+  /* Pointer hover is a whisper. The row the field has chosen carries the sliding block. */
+  @media (hover: hover) {
+    [data-component="search-list"] [data-slot="search-list-row"]:hover:not([data-active]) {
+      background: var(--v2-overlay-simple-overlay-hover);
+    }
+  }
+
+  /* A row that takes focus itself (Tab) gets a quiet 1px ring; normally the search field owns focus. */
+  [data-component="search-list"] [data-slot="search-list-row"]:focus-visible {
+    background: var(--v2-overlay-simple-overlay-pressed);
+    outline: none;
+    box-shadow: inset 0 0 0 1px var(--v2-border-border-strong);
+  }
+
+  /* One weight for text, a medium group label, and no bold key caps. */
+  .palette-menu-title {
+    font-weight: 400;
+  }
+
+  .command-palette-row-text {
+    flex: 1;
+  }
+
+  .command-palette-row-text:has(.command-palette-description) > .command-palette-title {
+    max-width: 60%;
+    flex-shrink: 0;
+  }
+
+  .command-palette-description {
+    flex: 1;
+    color: var(--v2-text-text-muted);
+    font-size: 13px;
+    line-height: 16px;
+  }
+
+  .command-palette-meta {
+    color: var(--v2-text-text-faint);
+    font-size: 12px;
+    line-height: 16px;
+  }
+
+  [data-component="keybind-v2"] [data-slot="keybind-v2-key"] {
+    border-radius: var(--radius-xs);
+    background: var(--v2-background-bg-layer-02);
+  }
+
+  [data-component="keybind-v2"] [data-slot="keybind-v2-label"] {
+    font-weight: 500;
+  }
+
+  [data-slot="text-input-v2-icon-button"] {
+    border-radius: var(--command-palette-radius-control);
+  }
+}
+
+@media (max-width: 640px) {
+  .command-palette-compact {
+    [data-slot="search-list-row"]:has(.command-palette-description) {
+      min-height: 40px;
+    }
+
+    .command-palette-row-text:has(.command-palette-description) > .command-palette-title {
+      max-width: 100%;
+    }
+
+    .command-palette-description {
+      flex: none;
+    }
+  }
+}
+
+/* The panel already paints the strong material behind the list, so a header that paints it again stacks a second
+   layer and reads brighter than the panel around it. Blurring what scrolls beneath the header keeps rows legible
+   without that extra tint. */
+[data-component="dialog-v2"]:has(.command-palette-compact) [data-slot="search-list-header"] {
+  background: transparent;
+  backdrop-filter: var(--v2-material-blur-thick);
+}
+
+@media (pointer: coarse) {
+  .command-palette-compact [data-slot="search-list-row"],
+  .command-palette-compact [data-slot="search-list-row"]:has(.command-palette-description),
+  .command-palette-compact [data-slot="search-list-search"] [data-component="text-input-v2"] {
+    min-height: 44px;
+  }
+}

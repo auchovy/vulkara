@@ -1,0 +1,119 @@
+[data-component="references-panel"] {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+}
+
+[data-slot="references-empty"] {
+  margin: 0;
+  padding: 16px 8px;
+  font-size: 13px;
+  line-height: var(--line-height-compact);
+  color: var(--v2-text-text-faint);
+}
+
+[data-slot="references-group"] {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+[data-slot="references-group-title"] {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 8px 8px 4px;
+  font-size: 12px;
+  font-weight: var(--font-weight-medium);
+  line-height: 16px;
+  color: var(--v2-text-text-faint);
+}
+
+[data-slot="references-row"] {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  column-gap: 10px;
+  align-items: center;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  transition: background-color 120ms ease-out;
+}
+
+[data-slot="references-row"]:is(:hover, :focus-visible) {
+  background-color: var(--v2-overlay-simple-overlay-hover);
+}
+
+[data-slot="references-row"]:focus-visible {
+  outline: 1px solid var(--v2-border-border-focus);
+  outline-offset: -1px;
+}
+
+[data-slot="references-icon"] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  color: var(--v2-icon-icon-faint);
+}
+
+/* A memory and a knowledge hit have no file type of their own, so each wears a tinted tile of the avatar
+   palette: the colour names the source, and the glyph stays the one the answer body uses for it. */
+[data-slot="references-icon"][data-tint="memory"] {
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--v2-avatar-bg-purple) 14%, transparent);
+  color: var(--v2-avatar-bg-purple);
+}
+
+[data-slot="references-icon"][data-tint="knowledge"] {
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--v2-avatar-bg-blue) 14%, transparent);
+  color: var(--v2-avatar-bg-blue);
+}
+
+[data-slot="references-text"] {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+[data-slot="references-title"] {
+  overflow: hidden;
+  font-size: 13px;
+  line-height: var(--line-height-compact);
+  color: var(--v2-text-text-base);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-slot="references-detail"] {
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--v2-text-text-faint);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-slot="references-body"] {
+  margin: 0;
+  padding: 0 8px 8px 32px;
+  font-size: 13px;
+  line-height: var(--line-height-base);
+  color: var(--v2-text-text-muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+:root[data-motion="reduce"] [data-slot="references-row"] {
+  transition: none;
+}

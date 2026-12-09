@@ -1,0 +1,164 @@
+/* The trigger uses the same transparent geometry as the other settings rows' selects, so the font rows no longer
+   look like a different control. The selected face still renders in its own family. */
+button[data-component="font-picker"] {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  width: fit-content;
+  max-width: 100%;
+  height: var(--settings-row-control);
+  padding-block: 4px;
+  padding-inline: 8px 4px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--v2-text-text-base);
+  font-size: 13px;
+  line-height: var(--line-height-compact);
+  text-align: start;
+  user-select: none;
+  cursor: default;
+  transition: background 85ms ease-out;
+}
+
+button[data-component="font-picker"]:hover,
+button[data-component="font-picker"][data-expanded] {
+  background: var(--v2-overlay-simple-overlay-hover);
+}
+
+button[data-component="font-picker"]:active:not([data-expanded]) {
+  background: var(--v2-overlay-simple-overlay-pressed);
+}
+
+button[data-component="font-picker"]:focus-visible {
+  outline: 2px solid var(--v2-border-border-focus);
+  outline-offset: 2px;
+}
+
+button[data-component="font-picker"] [data-slot="font-picker-value"] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+button[data-component="font-picker"] svg {
+  flex: none;
+  color: var(--v2-icon-icon-muted);
+  transform: rotate(180deg);
+  transform-origin: 50% 50%;
+}
+
+button[data-component="font-picker"][data-expanded] svg {
+  transform: rotate(0deg);
+}
+
+[data-slot="font-picker-panel"] {
+  position: fixed;
+  z-index: var(--layer-toast);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  border-radius: var(--radius-popover);
+  background: var(--v2-material-surface-strong);
+  backdrop-filter: var(--v2-material-blur-thick);
+  background-clip: padding-box;
+  box-shadow:
+    0 0 0 var(--hairline) var(--v2-border-border-base),
+    var(--v2-elevation-floating);
+  color: var(--v2-text-text-base);
+  font-size: 13px;
+  line-height: var(--line-height-compact);
+}
+
+[data-slot="font-picker-search"] {
+  flex: none;
+  box-sizing: border-box;
+  width: 100%;
+  height: 28px;
+  padding-inline: 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--v2-text-text-base);
+  font-size: 13px;
+  outline: none;
+}
+
+[data-slot="font-picker-search"]::placeholder {
+  color: var(--v2-text-text-muted);
+}
+
+/* The input clears its own outline, so the keyboard ring is the only focus cue inside the popover. */
+[data-slot="font-picker-search"]:focus-visible {
+  box-shadow: 0 0 0 3px var(--v2-focus-ring-color);
+}
+
+:root[data-motion="reduce"] button[data-component="font-picker"] {
+  transition: none;
+}
+
+/* The rows scroll inside the MenuScroll viewport, not here: a native scrollbar on this box took 8px of layout from
+   the rows, so the highlight measured against a row that stopped short of the panel's end edge. */
+[data-slot="font-picker-list"] {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+[data-slot="font-picker-panel"] [data-slot="menu-scroll-viewport"] {
+  overscroll-behavior: contain;
+}
+
+[data-slot="font-picker-list"] [data-slot="selection-indicator"] {
+  border-radius: var(--radius-md);
+}
+
+[data-slot="font-picker-option"] {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding-inline: 8px;
+  border-radius: var(--radius-md);
+  color: var(--v2-text-text-base);
+  cursor: default;
+  user-select: none;
+}
+
+[data-slot="font-picker-option-name"] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-slot="font-picker-badge"] {
+  flex: none;
+  margin-inline-start: auto;
+  padding-inline: 4px;
+  border-radius: var(--radius-xs);
+  background: var(--v2-background-bg-layer-01);
+  color: var(--v2-text-text-muted);
+  font-family: var(--font-family-sans);
+  font-size: 11px;
+  line-height: 16px;
+  letter-spacing: 0.02em;
+}
+
+[data-slot="font-picker-check"] {
+  flex: none;
+  color: var(--v2-text-text-base);
+}
+
+[data-slot="font-picker-empty"] {
+  padding: 10px 8px;
+  color: var(--v2-text-text-muted);
+}

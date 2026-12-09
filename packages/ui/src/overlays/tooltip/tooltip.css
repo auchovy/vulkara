@@ -1,0 +1,128 @@
+[data-component="tooltip-v2-trigger"] {
+  display: flex;
+}
+
+[data-popper-positioner]:has([data-component="tooltip-v2"]) {
+  z-index: var(--layer-top);
+}
+
+[data-component="tooltip-v2"] {
+  z-index: var(--layer-top);
+  box-sizing: border-box;
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  padding: 4px 12px;
+  gap: 6px;
+  max-width: min(320px, calc(100vw - 32px));
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
+
+  /* macOS draws tooltips as a dark, slightly translucent bubble over the content, without a light
+     surface behind them. That contrast is the whole point of the style. */
+  background: color-mix(in srgb, var(--v2-grey-1200) 84%, transparent);
+  backdrop-filter: var(--v2-material-blur-regular);
+  box-shadow:
+    0 4px 12px var(--v2-alpha-dark-20),
+    0 0 0 var(--hairline) var(--v2-alpha-light-16);
+  /* A rounded bubble, not a capsule: long hints wrap inside a card corner instead of stretching into a pill. */
+  border-radius: var(--radius-popover);
+
+  font-style: normal;
+  font-weight: 500;
+  font-size: 12px;
+  line-height: 14px;
+  letter-spacing: 0.05px;
+  color: var(--v2-grey-50);
+  font-variant-numeric: tabular-nums;
+  font-variation-settings: "slnt" 0;
+
+  user-select: none;
+  pointer-events: none;
+
+  animation: tooltipV2In 120ms ease-out;
+  transform-origin: var(--kb-tooltip-content-transform-origin);
+
+  &[data-closed] {
+    animation: tooltipV2Out 85ms ease-in forwards;
+  }
+}
+
+[data-component="tooltip-v2"][data-appearance="standard"] {
+  display: block;
+  max-width: 320px;
+  padding: 8px 16px;
+  border: none;
+  /* 18px read as a pill on a single line; a card corner keeps the same bubble when a long path wraps. */
+  border-radius: var(--radius-popover);
+  background: color-mix(in srgb, var(--v2-grey-1200) 84%, transparent);
+  backdrop-filter: var(--v2-material-blur-regular);
+  color: var(--v2-grey-50);
+  box-shadow:
+    0 4px 12px var(--v2-alpha-dark-20),
+    0 0 0 var(--hairline) var(--v2-alpha-light-16);
+  font-family: var(--font-family-sans);
+  font-size: var(--font-size-small);
+  font-style: normal;
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-large);
+  letter-spacing: var(--letter-spacing-normal);
+  font-variant-numeric: normal;
+  font-variation-settings: normal;
+  user-select: text;
+  animation: none;
+
+  &[data-closed]:not([data-force-open="true"]) {
+    opacity: 0;
+    animation: none;
+  }
+}
+
+[data-component="tooltip-v2"][data-appearance="large"] {
+  padding: 12px 20px;
+  font-size: 14px;
+  line-height: var(--line-height-compact);
+  letter-spacing: -0.04px;
+}
+
+@keyframes tooltipV2In {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes tooltipV2Out {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+:root[data-motion="reduce"] {
+  [data-component="tooltip-v2"],
+  [data-component="tooltip-v2"][data-closed] {
+    animation: none;
+  }
+}
+
+/* Light theme: the bubble sits on the light surface it overlooks. Tooltip contents (model details, hints) draw their
+   own v2 text colours, which are dark in this scheme, so the dark bubble above left them unreadable there. Dark keeps
+   the macOS-style dark bubble. */
+[data-color-scheme="light"] [data-component="tooltip-v2"] {
+  background: var(--v2-material-surface-strong);
+  backdrop-filter: var(--v2-material-blur-thick);
+  color: var(--v2-text-text-base);
+  box-shadow:
+    0 0 0 var(--hairline) var(--v2-border-border-base),
+    var(--v2-elevation-floating);
+}

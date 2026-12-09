@@ -1,0 +1,51 @@
+[data-slot="first-launch-logo"] {
+  animation: first-launch-logo-in 900ms ease-out both;
+}
+
+[data-component="first-launch-splash"][data-drawing="pending"] [data-slot="first-launch-logo"] {
+  animation-play-state: paused;
+}
+
+@keyframes first-launch-logo-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Waiting on startup: the product mark breathes instead of sitting still. */
+[data-component="startup-splash"] [data-component="brand-wordmark"] {
+  animation: startup-logo-breathe 1600ms ease-in-out infinite;
+}
+
+@keyframes startup-logo-breathe {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+
+  50% {
+    opacity: 0.9;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="first-launch-logo"] {
+    animation: none;
+  }
+
+  [data-component="startup-splash"] [data-component="brand-wordmark"] {
+    animation: none;
+    opacity: 0.7;
+  }
+}
+
+:root[data-motion="reduce"] [data-component="startup-splash"] [data-component="brand-wordmark"] {
+  animation: none;
+  opacity: 0.7;
+}

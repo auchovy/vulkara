@@ -1,0 +1,641 @@
+/* Registered so hover can cross-fade instead of swapping the gradient fill in one frame. */
+@property --tab-overlay {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
+[data-titlebar-tab] [data-slot="tab-close"] {
+  position: absolute;
+  top: 4px;
+  inset-inline-end: 4px;
+  display: flex;
+  height: 20px;
+  width: 20px;
+  align-items: center;
+  justify-content: center;
+}
+
+[data-titlebar-tab] :is([data-slot="tab-status-dot"], [data-slot="tab-avatar-unread-dot"]) {
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-pill);
+  background: var(--v2-background-bg-accent);
+  pointer-events: none;
+}
+
+[data-titlebar-tab] [data-slot="project-avatar-slot"] {
+  position: relative;
+}
+
+[data-titlebar-tab] :is([data-mark="attention"], [data-status="attention"] [data-slot="tab-avatar-unread-dot"]) {
+  background: var(--v2-state-fg-warning);
+}
+
+[data-titlebar-tab] [data-slot="tab-avatar-unread-dot"] {
+  position: absolute;
+  display: none;
+  inset-inline-end: -3px;
+  top: -3px;
+}
+
+/* Status sits where the close button appears; marks and the hover swap change instantly. */
+[data-titlebar-tab] [data-slot="tab-status"] {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  display: grid;
+  margin-block: auto;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  pointer-events: none;
+}
+
+[data-titlebar-tab] [data-slot="tab-status"] > [data-mark] {
+  grid-area: 1 / 1;
+  display: none;
+}
+
+[data-titlebar-tab][data-status="busy"] [data-mark="busy"],
+[data-titlebar-tab][data-status="attention"] [data-mark="attention"],
+[data-titlebar-tab][data-status="unread"] [data-mark="unread"] {
+  display: block;
+}
+
+[data-titlebar-tab] [data-slot="tab-close"] > button {
+  transition: none;
+}
+
+/* Every row, the active one included, shows the close button only on hover or keyboard focus. */
+[data-titlebar-tab]:is(:hover, :has(:focus-visible), [data-editing="true"]) [data-slot="tab-close"] > button {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  [data-titlebar-tab]:not(:where([data-slot="mobile-tabs-drawer"] *)):is(:hover, :has(:focus-visible))
+    [data-slot="tab-status"] {
+    opacity: 0;
+  }
+}
+
+[data-titlebar-tab],
+[data-titlebar-tab-action] {
+  --tab-base: var(--v2-background-bg-deep);
+  --tab-overlay: transparent;
+  background: linear-gradient(var(--tab-overlay), var(--tab-overlay)), var(--tab-base);
+  transition: --tab-overlay 120ms ease;
+}
+
+[data-titlebar-tab][data-orientation="vertical"]:has([data-slot="tab-project"]) {
+  height: 45px;
+}
+
+[data-titlebar-tab][data-orientation="vertical"]:has([data-slot="tab-project"]) [data-slot="tab-link"] {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  grid-template-rows: repeat(2, var(--line-height-compact));
+  align-content: center;
+  column-gap: 6px;
+  row-gap: 0;
+  font-size: 14px;
+  line-height: var(--line-height-compact);
+}
+
+[data-titlebar-tab][data-orientation="vertical"] [data-slot="project-avatar-slot"] {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+[data-titlebar-tab][data-orientation="vertical"] [data-slot="tab-title"] {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+[data-titlebar-tab][data-orientation="vertical"] [data-slot="tab-project"] {
+  grid-column: 2;
+  grid-row: 2;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--v2-text-text-muted);
+  font-size: 14px;
+  line-height: var(--line-height-compact);
+  white-space: nowrap;
+}
+
+[data-titlebar-tab][data-orientation="vertical"] [data-slot="tab-close"] {
+  top: 0;
+  bottom: 0;
+  margin-block: auto;
+}
+
+[data-titlebar-tab]:not(:where([data-slot="mobile-tabs-drawer"] *)):is(
+    :hover,
+    :has(> [data-slot="tab-link"]:focus-visible)
+  ):not([data-state="pressed"]):not([data-dragging="true"]):not([data-editing="true"]) {
+  --tab-overlay: var(--v2-overlay-simple-overlay-hover);
+}
+
+[data-titlebar-tab]:is([data-state="pressed"], [data-dragging="true"], [data-editing="true"]) {
+  --tab-overlay: var(--v2-overlay-simple-overlay-pressed);
+}
+
+[data-titlebar-tab-action]:is(:hover, :focus-visible) {
+  --tab-overlay: var(--v2-overlay-simple-overlay-hover);
+}
+
+[data-titlebar-tab-action]:is(:active, [data-state="pressed"]) {
+  --tab-overlay: var(--v2-overlay-simple-overlay-pressed);
+}
+
+[data-titlebar-tab]:is(:hover, :has(:focus-visible), [data-state="pressed"], [data-status]) [data-slot="tab-close"] {
+  background: linear-gradient(var(--tab-overlay), var(--tab-overlay)), var(--tab-base);
+}
+
+[data-titlebar-tab][data-editing="true"] [data-slot="tab-close"] {
+  display: none;
+}
+
+[data-titlebar-tab-list] {
+  gap: 6px;
+}
+
+[data-titlebar-tab-list][data-orientation="vertical"] {
+  gap: 2px;
+}
+
+[data-slot="vertical-tabs-sidebar"] [data-titlebar-tab-list][data-orientation="vertical"] {
+  gap: 2px;
+}
+
+/* The workbench sidebar is a compact list: 30px rows at 14px, one line per session, and the
+   active row sits on the same neutral grey the session rows use. */
+[data-slot="vertical-tabs-sidebar"] [data-titlebar-tab],
+[data-slot="vertical-tabs-sidebar"] [data-titlebar-tab-action] {
+  height: 30px;
+  border-radius: var(--radius-md);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+[data-slot="vertical-tabs-sidebar"] [data-titlebar-tab] [data-slot="tab-link"],
+[data-slot="vertical-tabs-sidebar"] [data-titlebar-tab-action] {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--v2-text-text-muted);
+}
+
+/* Home, the inbox and the active tab share one selected surface: the same pressed-overlay grey as a
+   selected session row, with no glass pane. The shorthand also replaces the base gradient fill. */
+[data-slot="vertical-tabs-sidebar"] [data-titlebar-tab][data-active="true"],
+[data-slot="vertical-tabs-sidebar"] [data-titlebar-tab-action][data-state="pressed"] {
+  background: var(--v2-overlay-simple-overlay-pressed);
+}
+
+[data-slot="vertical-tabs-sidebar"] [data-titlebar-tab][data-active="true"] [data-slot="tab-link"] {
+  color: var(--v2-text-text-base);
+  font-weight: 500;
+}
+
+/* Sessions read as one line; the project and branch stay in the hover preview. */
+[data-slot="vertical-tabs-sidebar"] [data-titlebar-tab][data-orientation="vertical"]:has([data-slot="tab-project"]) {
+  height: 30px;
+}
+
+[data-slot="vertical-tabs-sidebar"] [data-titlebar-tab][data-orientation="vertical"] [data-slot="tab-project"] {
+  display: none;
+}
+
+[data-slot="vertical-tabs-sidebar"]
+  [data-titlebar-tab][data-orientation="vertical"]:has([data-slot="tab-project"])
+  [data-slot="tab-link"] {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  line-height: 18px;
+}
+
+[data-slot="vertical-tabs-sidebar"] [data-component="resize-handle"] {
+  inset-inline-end: calc(-1 * var(--shell-inline-inset, 8px));
+  width: calc(var(--sidebar-inset-end) + var(--shell-inline-inset, 8px));
+  transform: none;
+}
+
+/* Only visible trailing controls need room over the title. */
+@media (hover: hover) {
+  [data-slot="vertical-tabs-sidebar"]
+    [data-titlebar-tab][data-title-overflow="true"]:not(
+      [data-editing="true"],
+      :hover,
+      :has(:focus-visible),
+      [data-status]
+    )
+    [data-slot="tab-link"] {
+    --tab-title-fade-offset: var(--tab-link-inset);
+  }
+
+  [data-slot="vertical-tabs-sidebar"]
+    [data-titlebar-tab]:not(:hover, :has(:focus-visible), [data-status])
+    [data-slot="tab-close"] {
+    background: transparent;
+  }
+}
+
+/* Each link owns half the gap, without expanding its painted background or close button. */
+[data-slot="vertical-tabs-sidebar"] [data-titlebar-tab] {
+  --tab-hit-before: 0px;
+  --tab-hit-after: 0px;
+  --tab-link-inset: 8px;
+  overflow: visible;
+  padding-inline: 0;
+}
+
+[data-slot="vertical-tabs-sidebar"] [data-titlebar-tab-link] {
+  column-gap: 8px;
+  align-self: flex-start;
+  height: calc(100% + var(--tab-hit-before) + var(--tab-hit-after));
+  margin-block-start: calc(-1 * var(--tab-hit-before));
+  padding-block: var(--tab-hit-before) var(--tab-hit-after);
+  padding-inline: var(--tab-link-inset);
+}
+
+[data-slot="vertical-tabs-sidebar"] [data-titlebar-tab-slot] + [data-titlebar-tab-slot] [data-titlebar-tab] {
+  --tab-hit-before: 2px;
+}
+
+[data-slot="vertical-tabs-sidebar"] [data-titlebar-tab-slot]:has(+ [data-titlebar-tab-slot]) [data-titlebar-tab] {
+  --tab-hit-after: 2px;
+}
+
+[data-titlebar-tab-slot] {
+  --tab-separator: var(--v2-background-bg-layer-03);
+  position: relative;
+}
+
+[data-color-scheme="dark"] [data-titlebar-tab-slot] {
+  --tab-separator: var(--v2-background-bg-layer-02);
+}
+
+[data-titlebar-tab-slot]:not(:first-child):not([data-active="true"])::before {
+  content: "";
+  position: absolute;
+  top: 8px;
+  inset-inline-start: -3.75px;
+  width: 1.5px;
+  height: 12px;
+  border-radius: var(--radius-pill);
+  background: var(--tab-separator);
+}
+
+[data-titlebar-tab-slot][data-active="true"] + [data-titlebar-tab-slot]::before {
+  display: none;
+}
+
+[data-titlebar-tab-slot]:not([data-active="true"]):has([data-titlebar-tab]:hover)::before,
+[data-titlebar-tab-slot]:not([data-active="true"]):has([data-titlebar-tab]:hover) + [data-titlebar-tab-slot]::before {
+  display: none;
+}
+
+[data-titlebar-tab-list][data-orientation="vertical"] [data-titlebar-tab-slot]::before,
+[data-titlebar-tab-slot]:has([data-titlebar-tab][data-orientation="vertical"])::before {
+  display: none;
+}
+
+[data-titlebar-tab][data-title-overflow="true"]:not([data-editing="true"]) [data-slot="tab-link"],
+[data-titlebar-tab]:is(:hover, :has(:focus-visible), [data-active="true"], [data-status]):not([data-editing="true"])
+  [data-slot="tab-link"] {
+  --tab-title-fade-offset: calc(4px + var(--tab-link-inset, 0px));
+  -webkit-mask-image: linear-gradient(
+    to right,
+    black 0,
+    black calc(100% - var(--tab-title-fade-offset) - 16px),
+    transparent calc(100% - var(--tab-title-fade-offset)),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    black 0,
+    black calc(100% - var(--tab-title-fade-offset) - 16px),
+    transparent calc(100% - var(--tab-title-fade-offset)),
+    transparent 100%
+  );
+}
+
+[data-titlebar-tab][data-title-overflow="true"]:not([data-editing="true"]):dir(rtl) [data-slot="tab-link"],
+[data-titlebar-tab]:is(:hover, :has(:focus-visible), [data-active="true"], [data-status]):not(
+    [data-editing="true"]
+  ):dir(rtl)
+  [data-slot="tab-link"] {
+  -webkit-mask-image: linear-gradient(
+    to left,
+    black 0,
+    black calc(100% - var(--tab-title-fade-offset) - 16px),
+    transparent calc(100% - var(--tab-title-fade-offset)),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to left,
+    black 0,
+    black calc(100% - var(--tab-title-fade-offset) - 16px),
+    transparent calc(100% - var(--tab-title-fade-offset)),
+    transparent 100%
+  );
+}
+
+[data-titlebar-tab]:is(:hover, :has(:focus-visible), [data-active="true"], [data-status]):not([data-editing="true"])
+  [data-slot="tab-link"] {
+  --tab-title-fade-offset: calc(24px + var(--tab-link-inset, 0px));
+}
+
+[data-titlebar-tab][data-title-overflow="true"]:not(:hover):not([data-active="true"]):not([data-editing="true"])
+  [data-slot="tab-link"] {
+  padding-inline-end: var(--tab-link-inset, 0px);
+}
+
+[data-titlebar-tab] [data-slot="tab-title"] {
+  min-width: 0;
+}
+
+[data-titlebar-tab][data-editing="true"] [data-slot="tab-title"] {
+  min-width: 0;
+  max-width: 100%;
+  flex: 1 1 auto;
+  overflow-x: auto;
+  overflow-y: hidden;
+  white-space: nowrap;
+  scrollbar-width: none;
+}
+
+[data-titlebar-tab][data-editing="true"] [data-slot="tab-title"]::-webkit-scrollbar {
+  display: none;
+}
+
+@media (hover: none) {
+  [data-titlebar-tab] [data-slot="tab-status"] {
+    inset-inline-end: 20px;
+  }
+
+  [data-titlebar-tab] [data-slot="tab-close"] {
+    background: linear-gradient(var(--tab-overlay), var(--tab-overlay)), var(--tab-base);
+  }
+
+  [data-titlebar-tab]:not([data-editing="true"]) [data-slot="tab-link"],
+  [data-titlebar-tab][data-title-overflow="true"]:not([data-editing="true"]) [data-slot="tab-link"] {
+    --tab-title-fade-offset: calc(24px + var(--tab-link-inset, 0px));
+    --tab-title-fade-direction: to right;
+    -webkit-mask-image: linear-gradient(
+      var(--tab-title-fade-direction),
+      black 0,
+      black calc(100% - var(--tab-title-fade-offset) - 16px),
+      transparent calc(100% - var(--tab-title-fade-offset)),
+      transparent 100%
+    );
+    mask-image: linear-gradient(
+      var(--tab-title-fade-direction),
+      black 0,
+      black calc(100% - var(--tab-title-fade-offset) - 16px),
+      transparent calc(100% - var(--tab-title-fade-offset)),
+      transparent 100%
+    );
+  }
+
+  [data-titlebar-tab]:dir(rtl) [data-slot="tab-link"] {
+    --tab-title-fade-direction: to left;
+  }
+
+  [data-titlebar-tab][data-status]:not([data-editing="true"]) [data-slot="tab-link"] {
+    --tab-title-fade-offset: calc(44px + var(--tab-link-inset, 0px));
+  }
+}
+
+@container (44px < width <= 64px) {
+  [data-titlebar-tab]:not([data-orientation="vertical"]):not([data-editing="true"]):is(
+      :hover,
+      :has(:focus-visible),
+      [data-active="true"],
+      [data-status]
+    )
+    [data-slot="tab-link"] {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  [data-titlebar-tab]:not([data-orientation="vertical"]):not([data-editing="true"]):is(
+      :hover,
+      :has(:focus-visible),
+      [data-active="true"],
+      [data-status]
+    )
+    [data-titlebar-tab-title] {
+    visibility: hidden;
+  }
+}
+
+@container (max-width: 44px) {
+  [data-titlebar-tab]:not([data-orientation="vertical"]) [data-slot="tab-avatar-unread-dot"] {
+    display: block;
+    width: 6px;
+    height: 6px;
+  }
+
+  [data-titlebar-tab]:not([data-orientation="vertical"]) [data-titlebar-tab-link] {
+    justify-content: center;
+    gap: 0;
+    padding-inline: 0;
+  }
+
+  [data-titlebar-tab]:not([data-orientation="vertical"]):not([data-editing="true"]) [data-slot="tab-link"],
+  [data-titlebar-tab]:not([data-orientation="vertical"]):not([data-editing="true"]):dir(rtl) [data-slot="tab-link"] {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  [data-titlebar-tab]:not([data-orientation="vertical"]) [data-titlebar-tab-title] {
+    display: none;
+  }
+
+  [data-titlebar-tab]:not([data-orientation="vertical"]):not([data-active="true"]):not([data-status="busy"])
+    [data-slot="tab-close"] {
+    display: none;
+  }
+
+  @media (hover: hover) {
+    [data-titlebar-tab]:not([data-orientation="vertical"]):not([data-status="busy"]):not(:hover):not(
+        :has(:focus-visible)
+      )
+      [data-slot="tab-close"] {
+      display: none;
+    }
+  }
+
+  [data-titlebar-tab]:not([data-orientation="vertical"]) [data-slot="tab-close"] {
+    right: auto;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+
+  /* Icon-only tabs have no room on the right, so a busy one spins over its icon. */
+  [data-titlebar-tab][data-status="busy"]:not([data-orientation="vertical"]):not([data-active="true"])
+    [data-slot="tab-close"]
+    > button {
+    visibility: hidden;
+  }
+
+  [data-titlebar-tab][data-status="busy"]:not([data-orientation="vertical"]):not([data-active="true"])
+    [data-slot="tab-status"] {
+    opacity: 1;
+  }
+
+  [data-titlebar-tab][data-status="busy"]:not([data-orientation="vertical"]) [data-slot="project-avatar-slot"] {
+    visibility: hidden;
+  }
+}
+
+/* A prompt that arrives in a background tab rings it once, like the TUI's prompt pulse. */
+[data-titlebar-tab] [data-slot="tab-prompt-pulse"] {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow: inset 0 0 0 1px var(--v2-border-border-strong);
+  animation: tab-prompt-pulse 900ms ease-out;
+}
+
+@keyframes tab-prompt-pulse {
+  20% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+:root[data-motion="reduce"] {
+  [data-titlebar-tab] [data-slot="tab-prompt-pulse"] {
+    animation: none;
+  }
+}
+
+/* The top row keeps the search keybind at its end; navigation starts on the next row, so the
+   sidebar reads as a macOS navigation column. */
+[data-slot="vertical-tabs-sidebar"] [data-slot="sidebar-header"] {
+  padding: 4px 8px 8px;
+}
+[data-slot="vertical-tabs-sidebar"] [data-slot="sidebar-brand-search"] {
+  margin-inline-start: auto;
+  border: var(--hairline) solid var(--v2-border-border-muted);
+  border-radius: var(--radius-xs);
+  padding: 2px 4px;
+  background: var(--v2-background-bg-base);
+  color: var(--v2-text-text-faint);
+  font-size: 11px;
+  line-height: var(--line-height-compact);
+}
+
+[data-slot="vertical-tabs-sidebar"] [data-slot="sidebar-brand-search"]:hover {
+  color: var(--v2-text-text-base);
+}
+
+/* New session is the one primary action above the destinations, a size taller than a navigation row. */
+[data-slot="vertical-tabs-sidebar"] [data-action="vertical-tabs-new-session"] {
+  height: 32px;
+}
+
+/* The design leaves 18px between groups: 12px from the label inset plus 6px of group spacing. */
+[data-slot="vertical-tabs-sidebar"] [data-slot="sidebar-inbox-scroll"] > div + div:not([aria-hidden]) {
+  margin-top: 8px;
+}
+
+/* Section labels follow the design's uppercase scale and start a group rather than a row. */
+[data-slot="vertical-tabs-sidebar"] [data-slot="sidebar-section-label"] {
+  height: auto;
+  padding: 12px 8px 4px;
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Sidebar sessions are one macOS-style line: the project mark, the title, and the run's state at the end. The
+   project, path and server stay in the row's tooltip, so the list stays dense and the mark shares the navigation's
+   icon column: an 8px inset and an 8px gap put both on one line, clear of the 30px capsule's end cap. */
+[data-slot="vertical-tabs-sidebar"] [data-slot="sidebar-inbox-item"] {
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+  height: 30px;
+  padding-block: 0;
+  padding-inline: 8px;
+  border-radius: var(--radius-md);
+  background: transparent;
+  /* The fill follows the cursor instead of appearing row by row. */
+  transition: background-color 120ms ease;
+}
+
+[data-slot="vertical-tabs-sidebar"] [data-slot="sidebar-inbox-item"] [data-slot="inbox-row-title"] {
+  font-size: 13px;
+  line-height: 16px;
+}
+
+[data-slot="vertical-tabs-sidebar"] [data-slot="sidebar-inbox-item"] [data-slot="inbox-row-status"] {
+  font-size: 11px;
+  line-height: 14px;
+}
+
+/* Touch keeps a full-size target even though the pointer rows are compact. */
+@media (pointer: coarse) {
+  [data-slot="vertical-tabs-sidebar"] [data-slot="sidebar-inbox-item"] {
+    min-height: 44px;
+  }
+}
+
+/* A selected session keeps the sidebar's capsule shape and simply sits on a neutral grey surface, matching the
+   sidebar's own material in either colour scheme instead of adding a glass pane on top of it. */
+[data-slot="vertical-tabs-sidebar"] [data-slot="sidebar-inbox-item"][data-state="active"] {
+  background-color: var(--v2-overlay-simple-overlay-pressed);
+}
+
+[data-slot="vertical-tabs-sidebar"]
+  [data-slot="sidebar-inbox-item"][data-state="active"]
+  [data-slot="inbox-row-title"] {
+  font-weight: 500;
+}
+
+/* The row's own transparent background would otherwise win over the option's hover utility, so the hover surface is
+   set here, and the selected row holds its grey while hovered. */
+[data-slot="vertical-tabs-sidebar"] [data-slot="sidebar-inbox-item"]:hover {
+  background-color: var(--v2-overlay-simple-overlay-hover);
+}
+
+[data-slot="vertical-tabs-sidebar"] [data-slot="sidebar-inbox-item"]:is(:hover, :focus-visible)[data-state="active"] {
+  background-color: var(--v2-overlay-simple-overlay-pressed);
+}
+
+[data-slot="vertical-tabs-sidebar"] [data-slot="sidebar-inbox-item"]:focus-visible {
+  background-color: var(--v2-overlay-simple-overlay-hover);
+}
+
+/* The archive reads as a macOS panel: a compact title block over a hairline, then a padded list.
+   The container class sits below the dialog's own selectors, so match the same depth to win. */
+[data-component="dialog-v2"] .archived-sessions-dialog [data-slot="dialog-content"] {
+  [data-slot="dialog-header"] {
+    padding: 12px 16px 12px;
+    border-bottom: var(--hairline) solid var(--v2-border-border-muted);
+  }
+
+  [data-slot="dialog-header"] [data-slot="dialog-title"] {
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  [data-slot="dialog-header"] [data-slot="dialog-description"] {
+    font-size: 12px;
+    line-height: 16px;
+  }
+}

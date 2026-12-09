@@ -1,0 +1,4 @@
+/* The orb's own stylesheet owns its size, shape and colors; this hook only keeps flex rows from shrinking it. */
+[data-component="session-progress-indicator-v2"] {
+  flex-shrink: 0;
+}

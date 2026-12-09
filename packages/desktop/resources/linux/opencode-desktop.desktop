@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Vulkara
+Exec=/opt/vulkara/changhong.vulkara %U
+Terminal=false
+Type=Application
+Icon=changhong.vulkara
+StartupWMClass=changhong.vulkara.desktop
+NoDisplay=true
+Comment=Open source AI coding agent
+Categories=Development;

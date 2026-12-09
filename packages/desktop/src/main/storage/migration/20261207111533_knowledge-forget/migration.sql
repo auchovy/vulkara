@@ -1,0 +1,1 @@
+ALTER TABLE `knowledge_file` ADD `removed` integer DEFAULT false NOT NULL;

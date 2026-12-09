@@ -1,0 +1,40 @@
+{
+  "name": "@vulkara/pty",
+  "version": "0.4.0",
+  "description": "Persistent PTY service for Vulkara",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/anomalyco/opencode.git",
+    "directory": "packages/process-daemon/npm"
+  },
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "vulkara-pty": "./bin/vulkara-pty.js"
+  },
+  "files": [
+    "bin",
+    "index.d.ts",
+    "index.js"
+  ],
+  "optionalDependencies": {
+    "@vulkara/pty-darwin-arm64": "0.4.0",
+    "@vulkara/pty-darwin-x64": "0.4.0",
+    "@vulkara/pty-linux-arm64-gnu": "0.4.0",
+    "@vulkara/pty-linux-arm64-musl": "0.4.0",
+    "@vulkara/pty-linux-x64-gnu": "0.4.0",
+    "@vulkara/pty-linux-x64-musl": "0.4.0",
+    "@vulkara/pty-win32-arm64": "0.4.0",
+    "@vulkara/pty-win32-x64": "0.4.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

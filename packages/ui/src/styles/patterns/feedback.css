@@ -1,0 +1,45 @@
+/*
+ * Error feedback. The design language defines four layers: field, region, toast,
+ * dialog. These rules own the two inline ones so every surface renders the same
+ * mark, spacing and colour instead of restyling an alert per screen.
+ */
+
+[data-slot="field-error"] {
+  margin-block-start: 4px;
+  color: var(--text-on-critical-base);
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 400;
+}
+
+[data-slot="error-block"] {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  background: var(--surface-critical-weak);
+  box-shadow: inset 0 0 0 var(--hairline) var(--border-critical-base);
+  color: var(--text-on-critical-strong);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+[data-slot="error-block"] > [data-slot="icon-svg"] {
+  flex: none;
+  margin-block-start: 1px;
+  color: var(--icon-critical-base);
+}
+
+/* The inline error inside a dialog footer keeps the buttons on their row: the
+   message takes the free space, the actions stay right-aligned. */
+[data-slot="dialog-footer"] > [role="alert"] {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  color: var(--text-on-critical-base);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+  text-align: start;
+}

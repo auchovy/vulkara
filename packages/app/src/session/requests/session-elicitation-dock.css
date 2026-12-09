@@ -1,0 +1,71 @@
+[data-component="session-elicitation-dock"] {
+  /* A plain question scrolls its own option list; an elicitation puts its fields straight into the shared content
+     slot, which has no scroll of its own. Without this, a short window clips the last field against the footer. */
+  [data-slot="question-content"] {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    padding-block-end: 4px;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
+
+  [data-slot="elicitation-fields"] {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 0;
+  }
+
+  /* A form title may wrap once, unlike a question heading, which keeps to one line. */
+  [data-slot="question-header-title"][data-multiline] {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+  }
+
+  [data-slot="elicitation-field"] {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-inline-size: 0;
+  }
+
+  [data-slot="elicitation-label"] {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  [data-slot="elicitation-title"] {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--v2-text-text-base);
+  }
+
+  [data-slot="elicitation-description"] {
+    font-size: 13px;
+    color: var(--v2-text-text-muted);
+  }
+
+  [data-slot="elicitation-external"] {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-inline-size: 0;
+  }
+
+  [data-slot="elicitation-url"] {
+    flex: 1;
+    min-inline-size: 0;
+    font-family: var(--v2-font-family-code);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+    user-select: text;
+    color: var(--v2-text-text-base);
+  }
+}

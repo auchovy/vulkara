@@ -1,0 +1,555 @@
+/*
+ * Settings > Providers > one custom provider, as a single sheet.
+ *
+ * Two columns: the connection record on the left (endpoint, identity, accounts) and the model list on the right.
+ * The sheet's size is fixed, so opening it never moves the window and filtering the model list cannot resize it.
+ * One hairline separates the columns; the model list is the only bordered block, and the manual-add row is its last
+ * row rather than a second control under it.
+ */
+
+/* --- The sheet --------------------------------------------------------------------------------------------- */
+
+[data-component="dialog-v2"][data-size="x-large"]:has(.settings-provider-dialog) > [data-slot="dialog-container"] {
+  height: min(calc(100vh - 92px), 660px);
+}
+
+/* The container query measures the sheet, not the window. */
+.settings-provider-dialog {
+  container-type: inline-size;
+}
+
+[data-component="dialog-v2"] .settings-provider-dialog [data-slot="dialog-header"] {
+  align-items: flex-start;
+  padding-block-end: 8px;
+}
+
+.settings-provider-dialog-close {
+  margin-block-start: 2px;
+  margin-inline-end: -4px;
+  flex: none;
+}
+
+/* The sheet never scrolls as a whole: the frame is fixed and only the two lists inside it scroll. A body scroll hid
+   the field labels and the footer behind a moving surface. */
+[data-component="dialog-v2"]
+  [data-slot="dialog-container"]
+  .settings-provider-dialog
+  [data-slot="dialog-body"] {
+  padding: 0;
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.settings-provider-dialog-wrap {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  flex-direction: column;
+  padding: var(--settings-space-3) var(--settings-space-6) var(--settings-space-5);
+}
+
+/* --- The record and its models ------------------------------------------------------------------------------ */
+
+/* Two columns that both end at the sheet's edge. Left is the provider's record: endpoint, identity, then the accounts
+   under them. Right is what the record produces: the model list over the full column. Each column takes its own share
+   of the height and scrolls inside itself, so the sheet never shows a dead band under the shorter one. */
+.settings-provider-dialog-grid {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  flex: 1 1 0;
+  grid-template-columns: 340px minmax(0, 1fr);
+  gap: var(--settings-space-6);
+}
+
+.settings-provider-dialog-pane {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  gap: var(--settings-space-4);
+  overflow: hidden;
+}
+
+/* The account block is the only block in the record column that gives way: it shrinks when the rows outgrow the
+   column and its list scrolls, never stretching the rows to fill the space. */
+.settings-provider-dialog-pane--record > .settings-provider-dialog-group:last-child {
+  min-height: 0;
+  flex: 0 1 auto;
+  flex: 0 1 auto;
+}
+
+.settings-provider-dialog-pane--models > .settings-provider-dialog-group {
+  min-height: 0;
+  flex: 1 1 0;
+}
+
+.settings-provider-dialog-group {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--settings-space-3);
+}
+
+.settings-provider-dialog-group-head {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--settings-space-2);
+}
+
+/* A group title names a boundary. It is a label, not a heading: base ink at label weight, so the fields under it
+   stay the loudest thing in the column. */
+.settings-provider-dialog-group-title {
+  margin: 0;
+  color: var(--v2-text-text-base);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: var(--line-height-compact);
+}
+
+.settings-provider-dialog-group-aside {
+  flex: none;
+  color: var(--v2-text-text-faint);
+  font-size: 11px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.settings-provider-dialog-count {
+  color: var(--v2-text-text-muted);
+}
+
+/* The account block is only as tall as its rows. It shrinks only when the rows outgrow the column, and then the list
+   scrolls; the add slot and the add form stay on screen under it. */
+.settings-provider-dialog-group > [data-component="provider-accounts"] {
+  min-height: 0;
+  max-height: 100%;
+  flex: 0 1 auto;
+  overflow: hidden;
+}
+
+.settings-provider-dialog-group
+  > [data-component="provider-accounts"]
+  > .provider-accounts-list {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.settings-provider-dialog-pane--models .settings-provider-dialog-models {
+  min-height: 0;
+  flex: 1 1 0;
+}
+
+/* The list is narrower here than on the list page, so the masked key gives way before the account name does. */
+.settings-provider-dialog-pane--record .provider-account-key {
+  width: 88px;
+}
+
+/* --- Fields ------------------------------------------------------------------------------------------------ */
+
+.settings-provider-dialog-fields {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--settings-space-4);
+}
+
+/* Name and provider id are one short pair; the endpoint keeps a line of its own because its value is long. */
+.settings-provider-dialog-fields--pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--settings-space-4);
+}
+
+.settings-provider-dialog-field {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* The input primitive is a fixed 280px box; in a column it has to follow the column instead, or it overflows a
+   narrower pane and the right column drifts out of the sheet's margins. */
+.settings-provider-dialog-field > [data-component="text-input-v2"] {
+  width: 100%;
+  min-width: 0;
+}
+
+.settings-provider-dialog-label {
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+  color: var(--v2-text-text-base);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: var(--line-height-compact);
+}
+
+/* Required is a muted star, never red text. */
+.settings-provider-dialog-required {
+  color: var(--v2-text-text-muted);
+}
+
+.settings-provider-dialog-hint {
+  margin: 0;
+  color: var(--v2-text-text-muted);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+}
+
+/* An error states the reason and carries an icon, so the field never relies on colour alone. */
+.settings-provider-dialog-error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--settings-space-1);
+  margin: 0;
+  color: var(--v2-state-fg-danger);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+}
+
+.settings-provider-dialog-error [data-slot="icon-svg"] {
+  flex: none;
+  margin-block-start: 2px;
+}
+
+.settings-provider-dialog-mono [data-slot="text-input-v2-input"] {
+  font-family: var(--font-family-mono);
+  font-size: 12px;
+  letter-spacing: 0;
+}
+
+/* The failure of the request, not of a field: wash, ink and icon, the three parts colour alone cannot carry. */
+.settings-provider-dialog-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--settings-space-2);
+  padding: var(--settings-space-3);
+  border-radius: var(--settings-radius-sm);
+  background: var(--v2-state-bg-danger);
+  color: var(--v2-state-fg-danger);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.settings-provider-dialog-alert > [data-slot="icon-svg"] {
+  flex: none;
+  margin-block-start: 2px;
+}
+
+.settings-provider-dialog-alert-copy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.settings-provider-dialog-alert-hint {
+  color: var(--v2-text-text-muted);
+}
+
+/* --- Models ------------------------------------------------------------------------------------------------ */
+
+.settings-provider-dialog-models {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--settings-space-3);
+}
+
+.settings-provider-dialog-models-bar,
+.settings-provider-dialog-models-add {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--settings-space-2);
+}
+
+/* A field that fills its row: the input primitive is 280 wide and the column is not. */
+.settings-provider-dialog-models-search,
+.settings-provider-dialog-models-add [data-component="text-input-v2"] {
+  width: 100%;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.settings-provider-dialog-models-bar > [data-component="button-v2"],
+.settings-provider-dialog-models-add > [data-component="button-v2"] {
+  flex: none;
+}
+
+.settings-provider-dialog-models-meta {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--settings-space-3);
+}
+
+/* Select all sits at the far end of the filter row, the same line as the scope, so it never costs a row of height. */
+.settings-provider-dialog-models-selectall {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--v2-text-text-muted);
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.settings-provider-dialog-models-selectall-label {
+  white-space: nowrap;
+}
+
+.settings-provider-dialog-models-filter {
+  width: 200px;
+}
+
+.settings-provider-dialog-models-count {
+  color: var(--v2-text-text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.settings-provider-dialog-models-note {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  color: var(--v2-text-text-muted);
+  font-size: 12px;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 列表直接铺在弹窗表面上，不再叠一块更暗的底板：弹窗、卡片、菜单是同一张浮起表面，嵌套底色会让两者看起来
+   不是一套。手动添加行仍固定在列表底部，所以切换筛选、搜索或失败态都不会改变弹窗尺寸。 */
+.settings-provider-dialog-models-surface {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 0;
+  min-width: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: var(--settings-radius-md);
+  background: transparent;
+}
+
+.settings-provider-dialog-models-list {
+  height: auto;
+  min-height: 0;
+  flex: 1 1 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* The padding lives on the viewport so rows scroll to the edge under the thumb. */
+.settings-provider-dialog-models-viewport {
+  height: 100%;
+  padding: var(--settings-space-1);
+}
+
+/* The rows are positioned in the content box, which scrolls with them, so the shared marker travels with the list. */
+.settings-provider-dialog-models-list [data-slot="menu-scroll-content"] {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.settings-provider-dialog-models-marker {
+  border-radius: var(--settings-radius-sm);
+}
+
+.settings-provider-dialog-model[data-slot="checkbox-v2"] {
+  padding: var(--settings-space-1) var(--settings-space-2);
+  border-radius: var(--settings-radius-sm);
+}
+
+.settings-provider-dialog-model [data-slot="checkbox-v2-row"] {
+  width: 100%;
+  align-items: center;
+  gap: var(--settings-space-2);
+}
+
+.settings-provider-dialog-model [data-slot="checkbox-v2-control-stack"] {
+  height: 16px;
+}
+
+.settings-provider-dialog-model [data-slot="checkbox-v2-control"] {
+  top: 0;
+}
+
+.settings-provider-dialog-model [data-slot="checkbox-v2-text"] {
+  min-width: 0;
+  flex: 1;
+}
+
+.settings-provider-dialog-model [data-slot="checkbox-v2-label"] {
+  display: flex;
+  min-width: 0;
+  width: 100%;
+  align-items: center;
+  gap: var(--settings-space-2);
+  line-height: var(--line-height-compact);
+}
+
+.settings-provider-dialog-model-id {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: var(--v2-text-text-base);
+  font-size: 13px;
+  line-height: var(--line-height-compact);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-provider-dialog-model-tag {
+  flex: none;
+  height: 18px;
+  padding-inline: var(--settings-space-1);
+  border-radius: var(--radius-pill);
+  background: var(--v2-background-bg-layer-02);
+  color: var(--v2-text-text-muted);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 18px;
+}
+
+.settings-provider-dialog-model-code {
+  max-width: 45%;
+  flex: none;
+  overflow: hidden;
+  color: var(--v2-text-text-faint);
+  font-family: var(--font-family-mono);
+  font-size: 11px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-provider-dialog-models-add {
+  padding: var(--settings-space-2);
+  border-block-start: var(--settings-hairline) solid var(--v2-border-border-muted);
+}
+
+/* The empty and skeleton states hold the list's height, so a read never collapses the column. */
+.settings-provider-dialog-models-empty,
+.settings-provider-dialog-models-skeleton {
+  display: flex;
+  min-height: 172px;
+  flex: 1 1 0;
+}
+
+.settings-provider-dialog-models-empty {
+  margin: 0;
+  align-items: center;
+  justify-content: center;
+  padding: var(--settings-space-6) var(--settings-space-4);
+  color: var(--v2-text-text-muted);
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+}
+
+.settings-provider-dialog-models-skeleton {
+  flex-direction: column;
+  gap: var(--settings-space-1);
+  padding: var(--settings-space-2);
+}
+
+.settings-provider-dialog-models-skeleton > span {
+  height: 32px;
+  border-radius: var(--settings-radius-sm);
+  background: var(--v2-background-bg-layer-02);
+  animation: settings-provider-dialog-pulse 1500ms ease-in-out infinite;
+}
+
+@keyframes settings-provider-dialog-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* --- Footer ------------------------------------------------------------------------------------------------ */
+
+[data-component="dialog-v2"] .settings-provider-dialog [data-slot="dialog-footer"] {
+  border-top: var(--settings-hairline) solid var(--v2-border-border-muted);
+}
+
+/* Controls use the system's 8px corner, not the shared pill: a button is a control, not a tag. */
+.settings-provider-dialog [data-component="button-v2"] {
+  border-radius: var(--settings-radius-sm);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* --- Narrow sheets ----------------------------------------------------------------------------------------- */
+
+/* On a narrow sheet the two lists stop being a pair: the models go under the accounts, and the sheet scrolls as a
+   whole because there is no room left for two independent viewports. */
+@container (max-width: 620px) {
+  .settings-provider-dialog-grid {
+    overflow-y: auto;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .settings-provider-dialog-pane--record > .settings-provider-dialog-group:last-child,
+  .settings-provider-dialog-pane--models > .settings-provider-dialog-group {
+    flex: none;
+  }
+
+  .settings-provider-dialog-fields--pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-provider-dialog-models-skeleton > span {
+    animation: none;
+  }
+}
+
+:root[data-motion="reduce"] .settings-provider-dialog-models-skeleton > span {
+  animation: none;
+}
+
+/* --- Delete confirmation ----------------------------------------------------------------------------------- */
+
+/* The delete sheet is the shared shape; only its title takes the dialog's 18/600 step. */
+.settings-provider-delete-dialog [data-slot="dialog-title"] {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 24px;
+  letter-spacing: -0.01em;
+}
+
+.settings-provider-delete-dialog [data-component="settings-provider-delete-details"] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--settings-space-1);
+  margin: 0;
+  padding: 0 0 var(--settings-space-3);
+  list-style: none;
+}
+
+.settings-provider-delete-dialog [data-component="settings-provider-delete-details"] > li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--settings-space-2);
+  color: var(--v2-text-text-muted);
+  font-size: 13px;
+  line-height: var(--line-height-compact);
+}
+
+.settings-provider-delete-dialog [data-component="settings-provider-delete-details"] > li > [data-slot="icon-svg"] {
+  flex: none;
+  margin-block-start: 2px;
+  color: var(--v2-icon-icon-muted);
+}

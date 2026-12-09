@@ -1,0 +1,312 @@
+---
+title: Troubleshooting
+description: Common issues and how to resolve them.
+---
+
+To debug issues with Vulkara, start by checking the logs and local data it stores on disk.
+
+---
+
+## Logs
+
+CLI and server logs are written to:
+
+- **macOS/Linux**: `~/.local/share/vulkara/log/vulkara.log`
+- **Windows**: Press `WIN+R` and paste `%USERPROFILE%\.local\share\vulkara\log`
+
+Logs are appended to `vulkara.log`. Run `vulkara debug paths` to find the log directory if you use custom XDG paths.
+
+You can set the log level with the `--log-level` command-line option to get more detailed debug information. For example, `vulkara --log-level DEBUG`.
+
+---
+
+## Storage
+
+vulkara stores session data and other application data on disk at:
+
+- **macOS/Linux**: `~/.local/share/vulkara/`
+- **Windows**: Press `WIN+R` and paste `%USERPROFILE%\.local\share\vulkara`
+
+This directory contains:
+
+- `auth.json` - Authentication data like API keys, OAuth tokens
+- `log/` - Application logs
+- `vulkara.db` - SQLite database containing projects, sessions, and messages
+- `snapshot/` - Project snapshots used for undo
+
+Run `vulkara db path` to find the active database. Custom `VULKARA_DB` settings and development channels can use a different filename.
+
+---
+
+## Uninstall
+
+To uninstall the Vulkara CLI and remove its related files, run:
+
+```bash
+vulkara uninstall
+```
+
+The command shows what will be removed and asks for confirmation. See the [CLI reference](/docs/cli#uninstall) for options to keep your configuration or application data.
+
+To remove Vulkara Desktop, uninstall the application through your operating system's app management tools.
+
+---
+
+## Desktop app
+
+Vulkara Desktop uses Electron and runs a local Vulkara server in the background. Most issues are caused by a misbehaving plugin, a corrupted cache, or a bad server setting.
+
+Desktop logs are stored in timestamped directories under `logs/` in the [desktop app data directory](#reset-desktop-app-storage-last-resort).
+
+### Quick checks
+
+- Fully quit and relaunch the app.
+- If the app shows an error screen, click **Restart** and copy the error details.
+- macOS only: `Vulkara` menu -> **Reload Webview** (helps if the UI is blank/frozen).
+
+---
+
+### Disable plugins
+
+If the desktop app is crashing on launch, hanging, or behaving strangely, start by disabling plugins.
+
+#### Check the global config
+
+Open your global config file and look for a `plugin` key.
+
+- **macOS/Linux**: `~/.config/vulkara/vulkara.jsonc` (or `~/.config/vulkara/vulkara.json`)
+- **macOS/Linux** (older installs): `~/.local/share/vulkara/vulkara.jsonc`
+- **Windows**: Press `WIN+R` and paste `%USERPROFILE%\.config\vulkara\vulkara.jsonc`
+
+If you have plugins configured, temporarily disable them by removing the key or setting it to an empty array:
+
+```jsonc
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugin": [],
+}
+```
+
+#### Check plugin directories
+
+Vulkara can also load local plugins from disk. Temporarily move these out of the way (or rename the folder) and restart the desktop app:
+
+- **Global plugins**
+  - **macOS/Linux**: `~/.config/vulkara/plugins/`
+  - **Windows**: Press `WIN+R` and paste `%USERPROFILE%\.config\vulkara\plugins`
+- **Project plugins** (only if you use per-project config)
+  - `<your-project>/.vulkara/plugins/`
+
+If the app starts working again, re-enable plugins one at a time to find which one is causing the issue.
+
+---
+
+### Clear the cache
+
+If disabling plugins doesn't help (or a plugin install is stuck), clear the cache so Vulkara can rebuild it.
+
+1. Quit Vulkara Desktop completely.
+2. Delete the cache directory:
+
+- **macOS**: Finder -> `Cmd+Shift+G` -> paste `~/.cache/vulkara`
+- **Linux**: delete `~/.cache/vulkara` (or run `rm -rf ~/.cache/vulkara`)
+- **Windows**: Press `WIN+R` and paste `%USERPROFILE%\.cache\vulkara`
+
+3. Restart Vulkara Desktop.
+
+---
+
+### Fix server connection issues
+
+Vulkara Desktop can either start its own local server (default) or connect to a server URL you configured.
+
+If you see a **"Connection Failed"** dialog (or the app never gets past the splash screen), check for a custom server URL.
+
+#### Clear the desktop default server URL
+
+From the Home screen, click the server name (with the status dot) to open the Server picker. In the **Default server** section, click **Clear**.
+
+#### Remove `server.port` / `server.hostname` from your config
+
+If your `vulkara.json(c)` contains a `server` section, temporarily remove it and restart the desktop app.
+
+#### Check environment variables
+
+If you have `VULKARA_PORT` set in your environment, the desktop app will try to use that port for the local server.
+
+- Unset `VULKARA_PORT` (or pick a free port) and restart.
+
+---
+
+### Linux: Wayland / X11 issues
+
+On Linux, some Wayland setups can cause blank windows or compositor errors.
+
+- Try launching under an X11 session to check whether the issue is specific to Wayland.
+
+---
+
+### Windows: General performance issues
+
+If you're experiencing slow performance, file access issues, or terminal problems on Windows, try using [WSL (Windows Subsystem for Linux)](/docs/windows-wsl). WSL provides a Linux environment that works more seamlessly with Vulkara's features.
+
+---
+
+### Notifications not showing
+
+Vulkara Desktop only shows system notifications when:
+
+- notifications are enabled for Vulkara in your OS settings, and
+- the app window is not focused.
+
+---
+
+### Reset desktop app storage (last resort)
+
+If the app won't start and you can't clear settings from inside the UI, reset the desktop app's saved state.
+
+1. Quit Vulkara Desktop.
+2. Find and delete these files (they live in the Vulkara Desktop app data directory):
+
+- `vulkara.settings` (desktop settings, including the default server URL)
+- `vulkara.global.dat` and `vulkara.workspace.*.dat` (UI state like recent servers/projects)
+
+For the stable release, the desktop app data directory is:
+
+- **macOS**: `~/Library/Application Support/ai.vulkara.desktop/`
+- **Linux**: `~/.config/ai.vulkara.desktop/` (or `$XDG_CONFIG_HOME/ai.vulkara.desktop/`)
+- **Windows**: `%APPDATA%\ai.vulkara.desktop\`
+
+Beta and development builds use the `ai.vulkara.desktop.beta` and `ai.vulkara.desktop.dev` directories instead.
+
+---
+
+## Getting help
+
+If you're experiencing issues with Vulkara:
+
+1. **Report issues on GitHub**
+
+   The best way to report bugs or request features is through our GitHub repository:
+
+   [**github.com/anomalyco/opencode/issues**](https://github.com/anomalyco/opencode/issues)
+
+   Before creating a new issue, search existing issues to see if your problem has already been reported.
+
+2. **Join our Discord**
+
+   For real-time help and community discussion, join our Discord server:
+
+   [**opencode.ai/discord**](https://opencode.ai/discord)
+
+---
+
+## Common issues
+
+Here are some common issues and how to resolve them.
+
+---
+
+### Vulkara won't start
+
+1. Check the logs for error messages
+2. Try running with `--print-logs` to see output in the terminal
+3. Ensure you have the latest version with `vulkara upgrade`
+
+---
+
+### Authentication issues
+
+1. Try re-authenticating with the `/connect` command in the TUI
+2. Check that your API keys are valid
+3. Ensure your network allows connections to the provider's API
+
+---
+
+### Model not available
+
+1. Check that you've authenticated with the provider
+2. Verify the model name in your config is correct
+3. Some models may require specific access or subscriptions
+
+If you encounter `ProviderModelNotFoundError` you are most likely incorrectly
+referencing a model somewhere.
+Models should be referenced like so: `<providerId>/<modelId>`
+
+Examples:
+
+- `openai/gpt-6.1-sol`
+- `openrouter/google/gemini-3.8-flash`
+- `opencode/kimi-k2`
+
+To figure out what models you have access to, run `vulkara models`
+
+---
+
+### ProviderInitError
+
+If you encounter a ProviderInitError, you likely have an invalid or corrupted configuration.
+
+To resolve this:
+
+1. First, verify your provider is set up correctly by following the [providers guide](/docs/providers)
+2. If the issue persists, try clearing your stored configuration:
+
+   ```bash
+   rm -rf ~/.local/share/vulkara
+   ```
+
+   On Windows, press `WIN+R` and delete: `%USERPROFILE%\.local\share\vulkara`
+
+3. Re-authenticate with your provider using the `/connect` command in the TUI.
+
+---
+
+### AI_APICallError and provider package issues
+
+If you encounter API call errors, this may be due to outdated provider packages. vulkara dynamically installs provider packages (OpenAI, Anthropic, Google, etc.) as needed and caches them locally.
+
+To resolve provider package issues:
+
+1. Clear the provider package cache:
+
+   ```bash
+   rm -rf ~/.cache/vulkara
+   ```
+
+   On Windows, press `WIN+R` and delete: `%USERPROFILE%\.cache\vulkara`
+
+2. Restart vulkara to reinstall the latest provider packages
+
+This will force vulkara to download the most recent versions of provider packages, which often resolves compatibility issues with model parameters and API changes.
+
+---
+
+### Copy/paste not working on Linux
+
+Linux users need to have one of the following clipboard utilities installed for copy/paste functionality to work:
+
+**For X11 systems:**
+
+```bash
+apt install -y xclip
+# or
+apt install -y xsel
+```
+
+**For Wayland systems:**
+
+```bash
+apt install -y wl-clipboard
+```
+
+**For headless environments:**
+
+```bash
+apt install -y xvfb
+# and run:
+Xvfb :99 -screen 0 1024x768x24 > /dev/null 2>&1 &
+export DISPLAY=:99.0
+```
+
+vulkara will detect if you're using Wayland and prefer `wl-clipboard`, otherwise it will try to find clipboard tools in order of: `xclip` and `xsel`.

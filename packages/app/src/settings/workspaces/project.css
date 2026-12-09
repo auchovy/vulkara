@@ -1,0 +1,604 @@
+.project-settings-extension-tabs {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+  overflow: visible;
+}
+
+.project-settings-extension-tabs[data-component="tabs-v2"][data-variant="pill"] > [data-slot="tabs-v2-list"] {
+  width: auto;
+}
+
+.project-settings-extension-tabs [data-slot="tabs-v2-content"] {
+  overflow-y: auto;
+}
+
+.project-settings-extension-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.project-settings-extension-section-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: var(--line-height-compact);
+}
+
+.project-settings-extension-section-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--text-strong);
+}
+
+.project-settings-extension-section-header > :last-child {
+  color: var(--v2-text-text-muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.project-settings-extension-empty-description {
+  color: var(--v2-text-text-muted);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+}
+
+.project-settings-extension-row-icon {
+  flex-shrink: 0;
+  color: var(--v2-icon-icon-muted);
+}
+
+.project-settings-extension-row-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-settings-extension-row-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.project-settings-extension-row-description {
+  color: var(--v2-text-text-muted);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+
+.project-settings-extension-row-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  color: var(--v2-text-text-muted);
+  font-size: 12px;
+  line-height: var(--line-height-compact);
+}
+
+.project-settings-extension-row-status-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: var(--radius-pill);
+  background: var(--v2-state-fg-warning);
+}
+
+/* ---------------------------------------------------------------- shared group (extensions) */
+
+.project-settings-shared {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.project-settings-shared-trigger {
+  width: fit-content;
+  align-self: flex-start;
+}
+
+.project-settings-shared-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.project-settings-shared-chevron {
+  color: var(--v2-icon-icon-muted);
+  transition: transform 120ms ease;
+  transform: rotate(-90deg);
+}
+
+.project-settings-shared-chevron.open {
+  transform: rotate(0deg);
+}
+
+[dir="rtl"] .project-settings-shared-chevron {
+  transform: rotate(90deg);
+}
+
+[dir="rtl"] .project-settings-shared-chevron.open {
+  transform: rotate(0deg);
+}
+
+.project-settings-shared-count {
+  display: inline-flex;
+  min-width: 16px;
+  height: 16px;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 4px;
+  border-radius: var(--radius-xs);
+  background: var(--v2-background-bg-layer-02);
+  color: var(--v2-text-text-muted);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: var(--line-height-compact);
+}
+
+/* ---------------------------------------------------------------- folder missing */
+
+.project-settings-folder-missing {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  background-color: var(--v2-background-bg-layer-01);
+  box-shadow: inset 0 0 0 var(--hairline) var(--v2-border-border-muted);
+  color: var(--v2-text-text-muted);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: var(--line-height-base);
+}
+
+.project-settings-folder-missing-icon {
+  flex-shrink: 0;
+  color: var(--v2-state-fg-warning);
+}
+
+.project-settings-folder-missing-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.project-settings-folder-missing-title {
+  color: var(--v2-text-text-base);
+  font-weight: 400;
+}
+
+.project-settings-folder-missing-path {
+  font-family: var(--font-family-mono);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+/* ---------------------------------------------------------------- project detail header */
+
+/* The project's own mark is one folder, so the header carries the name and the path instead of a picture. */
+.settings-project-heading {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+}
+
+/* A tinted tile gives the folder mark the same weight as the title block, so the header has a left edge instead of
+   two bare lines. */
+.settings-project-heading-badge {
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--settings-radius-md);
+  background: var(--v2-background-bg-layer-02);
+  color: var(--v2-icon-icon-muted);
+}
+
+.settings-project-heading-icon[data-component="project-folder"] {
+  width: 20px;
+  height: 20px;
+}
+
+.settings-project-heading-icon[data-component="project-folder"] > [data-slot="icon-svg"] {
+  width: 20px;
+  height: 20px;
+}
+
+.settings-project-subtitle {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  color: var(--v2-text-text-muted);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: var(--line-height-compact);
+}
+
+.settings-project-path {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-settings-server-link {
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--v2-text-text-muted);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: var(--line-height-compact);
+  text-align: start;
+  cursor: pointer;
+}
+
+.project-settings-server-link:hover,
+.project-settings-server-link:focus-visible {
+  color: var(--v2-text-text-base);
+  text-decoration: underline;
+}
+
+.project-settings-server-link:focus-visible {
+  outline: 2px solid var(--v2-focus-ring-color);
+  outline-offset: 2px;
+}
+
+/* A long field takes the row's full width under its label, so a textarea never squeezes the description. */
+.settings-project-field {
+  flex-wrap: wrap;
+  align-items: stretch;
+}
+
+.settings-project-field [data-slot="settings-row-control"] {
+  width: 100%;
+  flex: 1 1 100%;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+}
+
+.settings-project-field-body {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.settings-project-field-hint {
+  gap: 2px;
+  color: var(--v2-text-text-muted);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+}
+
+.settings-project-field-hint code {
+  padding-inline: 4px;
+  border-radius: var(--radius-xs);
+  background: var(--v2-background-bg-layer-02);
+  color: var(--v2-text-text-base);
+  font-family: var(--font-family-mono);
+  font-size: 13px;
+  unicode-bidi: isolate;
+}
+
+.settings-project-name {
+  width: 100%;
+}
+
+/* The page writes on request, so the save control keeps one width while its label becomes a spinner or a check;
+   without the floor the header would shift on every save. */
+.settings-project-save {
+  min-width: 64px;
+  justify-content: center;
+}
+
+/* A failed write keeps the draft and reports itself above the fields, not only in a toast that can scroll away. */
+.settings-project-save-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--settings-radius-md);
+  background: var(--v2-state-bg-danger);
+  color: var(--v2-state-fg-danger);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: var(--line-height-base);
+  overflow-wrap: anywhere;
+}
+
+.settings-project-save-error [data-slot="icon-svg"] {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+/* ---------------------------------------------------------------- project fields */
+
+/* Each field is its own card instead of one long divided list: a project form is read field by field, and cards give
+   the label, the description and the control one clear group. */
+.settings-project-page > [data-component="settings-list"] {
+  --settings-list-inset: 0px;
+  gap: 10px;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.settings-project-page > [data-component="settings-list"] > [data-component="settings-row"] {
+  gap: 10px;
+  padding: 16px;
+  border-radius: var(--settings-radius-md);
+  background: var(--settings-card-bg);
+  box-shadow: inset 0 0 0 var(--settings-hairline) var(--settings-card-border);
+}
+
+.settings-project-page > [data-component="settings-list"] > [data-component="settings-row"]::after {
+  display: none;
+}
+
+.settings-project-page [data-slot="settings-row-title"] {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: var(--line-height-compact);
+}
+
+.settings-project-page [data-slot="settings-row-description"] {
+  font-size: 12px;
+  line-height: 18px;
+}
+
+/* The field is a rounded surface with a hairline, not a raised input: depth belongs to overlays in this page. Focus
+   only steadies that stroke to a full pixel, so nothing draws a second frame around the editor. */
+.settings-project-page [data-component="text-input-v2"],
+.settings-project-page [data-component="textarea-v2"] {
+  border-radius: var(--settings-radius-lg);
+  outline: none;
+  background: var(--v2-background-bg-base);
+  box-shadow: inset 0 0 0 var(--settings-hairline) var(--settings-card-border);
+}
+
+.settings-project-page [data-component="text-input-v2"]:where(:hover):not(
+    :focus-within,
+    [data-disabled],
+    [data-invalid]
+  ),
+.settings-project-page [data-component="textarea-v2"]:where(:hover):not(
+    :focus-within,
+    [data-disabled],
+    [data-invalid]
+  ) {
+  box-shadow: inset 0 0 0 1px var(--settings-card-border);
+}
+
+/* Focus keeps the neutral hairline: these editors fill the width of their card, so a blue ring around the box read as
+   a second frame rather than as focus. The caret and the field's own content say focus, and the invalid state below
+   still recolours the same stroke. */
+.settings-project-page [data-component="text-input-v2"]:where(:focus-within):not([data-disabled], [data-invalid]),
+.settings-project-page [data-component="textarea-v2"]:where(:focus-within):not([data-disabled], [data-invalid]) {
+  outline: none;
+  box-shadow: inset 0 0 0 1px var(--settings-card-border);
+}
+
+.settings-project-page [data-component="text-input-v2"]:where([data-invalid]):not([data-disabled]),
+.settings-project-page [data-component="textarea-v2"]:where([data-invalid]):not([data-disabled]) {
+  box-shadow: inset 0 0 0 1px var(--v2-state-fg-danger);
+}
+
+/* ---------------------------------------------------------------- project list row */
+
+/* The row is a settings row: the leading area opens the project and names it, the options menu trails it. */
+[data-project-row] {
+  padding-block: 8px;
+}
+
+.project-row-open {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.project-row-open:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 1px var(--v2-border-border-focus);
+}
+
+.project-row-text {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.project-row-name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--v2-text-text-base);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: var(--line-height-compact);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-row-path {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--v2-text-text-muted);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-project-row][data-menu="true"] {
+  background: var(--v2-overlay-simple-overlay-hover);
+}
+
+.project-row-editor {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+}
+
+.project-row-editor-input {
+  width: 100%;
+  color: var(--v2-text-text-base);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: var(--line-height-compact);
+  outline: none;
+}
+
+/* ---------------------------------------------------------------- project list groups */
+
+.settings-projects-group-trigger {
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.settings-projects-group-trigger:focus-visible {
+  outline: none;
+}
+
+.settings-projects-group-trigger:focus-visible .settings-section-title {
+  text-decoration: underline;
+}
+
+.settings-projects-group-chevron {
+  display: flex;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  color: var(--v2-icon-icon-muted);
+}
+
+.settings-projects-group-chevron > [data-slot="icon-svg"] {
+  transition: transform 150ms ease;
+  transform: rotate(-90deg);
+}
+
+.settings-projects-group-chevron.open > [data-slot="icon-svg"] {
+  transform: rotate(0deg);
+}
+
+:dir(rtl) .settings-projects-group-chevron > [data-slot="icon-svg"] {
+  transform: rotate(90deg);
+}
+
+:dir(rtl) .settings-projects-group-chevron.open > [data-slot="icon-svg"] {
+  transform: rotate(0deg);
+}
+
+/* ---------------------------------------------------------------- knowledge */
+
+.project-settings-knowledge-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+}
+
+.project-settings-knowledge-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.project-settings-knowledge-description {
+  color: var(--v2-text-text-muted);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+}
+
+.project-settings-knowledge-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding-block: 12px;
+}
+
+/* The empty state is the only thing this card shows when no library exists, so it gets a mark and a two-line block
+   instead of two bare sentences. */
+.project-settings-knowledge-empty-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.project-settings-knowledge-empty-icon {
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--settings-radius-sm);
+  background: var(--v2-background-bg-layer-02);
+  color: var(--v2-icon-icon-muted);
+}
+
+.project-settings-knowledge-empty-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.project-settings-knowledge-empty-title {
+  color: var(--v2-text-text-base);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: var(--line-height-compact);
+}
+
+:root[data-motion="reduce"] {
+  .settings-projects-group-chevron > [data-slot="icon-svg"],
+  .project-settings-shared-chevron {
+    transition: none;
+  }
+}

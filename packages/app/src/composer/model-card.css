@@ -1,0 +1,167 @@
+/* The model card is a menu, not a settings page. A menu has two parts only: a section label that names the provider,
+   and option rows that carry the choices. No cards, no pills, no indent staircase — those draw the hierarchy a second
+   time and turn a 264px list into decoration. The label is small and grey, the option is the readable line, and the
+   checkmark owns a fixed column on the left the way a desktop menu does it. */
+
+[data-slot="composer-model-panel"] {
+  /* The list scrolls inside the card; the panel never outgrows the window and the popover stays anchored. */
+  max-height: min(400px, calc(100dvh - 180px));
+}
+
+[data-slot="composer-model-panel"] [data-slot="model-selector-search"] {
+  padding: 4px 8px 8px;
+}
+
+/* The search field keeps the pill shape on the settings page, where it sits in a wide column. In a 264px card the
+   pill's round ends crowd the card's corner, so it takes the same 8px radius as a row. */
+[data-slot="composer-model-panel"]
+  [data-component="text-input-v2"]:has([data-slot="text-input-v2-input"][type="search"]) {
+  height: 28px;
+  border-radius: var(--radius-lg);
+}
+
+[data-slot="composer-model-panel"] [data-slot="model-selector-results"] {
+  display: flex;
+  flex-direction: column;
+}
+
+/* One scroll container inside the card: the settings panel lets its page scroll, which would otherwise expand the
+   card instead of scrolling the list. Sections are its direct children here, so this gap is the space between
+   providers. */
+[data-slot="composer-model-panel"] .settings-panel {
+  flex: 1 1 auto;
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding: 0 8px 8px;
+  gap: 10px;
+}
+
+/* Sections carry no surface of their own. The provider label already says where a group starts; a second fill or
+   hairline around the whole group would nest a card in a card. */
+[data-slot="composer-model-panel"] .settings-models .settings-section {
+  gap: 1px;
+}
+
+[data-slot="composer-model-panel"] .settings-models .settings-section[data-component="settings-models-provider"],
+[data-slot="composer-model-panel"] .provider-model-group {
+  border: 0;
+  border-radius: 0;
+  background-color: transparent;
+  box-shadow: none;
+}
+
+[data-slot="composer-model-panel"] .settings-models .settings-section[data-expanded] {
+  padding-bottom: 0;
+}
+
+[data-slot="composer-model-panel"] .settings-models .settings-section > [data-component="settings-list"],
+[data-slot="composer-model-panel"] .provider-model-group-models > [data-component="settings-list"],
+[data-slot="composer-model-panel"] [data-component="settings-list"][data-variant="catalog"] {
+  --settings-list-inset: 0px;
+  border-top: 0;
+}
+
+[data-slot="composer-model-panel"] [data-component="settings-list"][data-variant="catalog"] {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+/* The settings card insets its rows by 16px; in the menu every block runs the card's own 8px inset, and the indent
+   is not needed here at all. */
+[data-slot="composer-model-panel"] .provider-model-group-models {
+  padding-inline: 0;
+}
+
+[data-slot="composer-model-panel"] .provider-model-groups {
+  gap: 10px;
+}
+
+/* The provider label is the quietest thing in the card: 12px, muted, no surface. It earns its place by standing a
+   little apart from the rows above it, not by being loud. */
+[data-slot="composer-model-panel"] .settings-models-group-header,
+[data-slot="composer-model-panel"] .provider-model-group-header {
+  min-height: 28px;
+  padding: 0 8px;
+  border-radius: 0;
+  background: none;
+}
+
+[data-slot="composer-model-panel"] .settings-models-group-trigger,
+[data-slot="composer-model-panel"] .provider-model-group-trigger {
+  height: 28px;
+  gap: 6px;
+  padding: 0;
+  border-radius: var(--radius-sm);
+}
+
+[data-slot="composer-model-panel"] .settings-models-group-chevron {
+  order: 2;
+  width: 14px;
+  height: 14px;
+  margin-inline-start: auto;
+}
+
+[data-slot="composer-model-panel"] .settings-models-group-label {
+  gap: 6px;
+}
+
+[data-slot="composer-model-panel"] .settings-models-group-title,
+[data-slot="composer-model-panel"] .provider-model-group-title {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  letter-spacing: 0.01em;
+}
+
+[data-slot="composer-model-panel"] .settings-models-group-count,
+[data-slot="composer-model-panel"] .provider-model-group-count {
+  font-size: 11px;
+  line-height: 16px;
+}
+
+/* A Console group nests behind a hairline in Settings; in a 264px card that indent costs a truncation letter, so it
+   collapses to a small step. */
+[data-slot="composer-model-panel"] .settings-models-console-groups {
+  margin-inline-start: 0;
+  padding-inline-start: 8px;
+}
+
+/* An option row: the checkmark keeps a fixed 16px column on the leading edge, the model name follows it, and the
+   whole row lights up as one block under the pointer or the keyboard. Nothing else is drawn. */
+[data-slot="composer-model-panel"] [data-component="settings-row"] {
+  width: 100%;
+  margin-inline: 0;
+  gap: 8px;
+  min-height: 28px;
+  padding: 4px 8px;
+  border-radius: var(--radius-md);
+}
+
+[data-slot="composer-model-panel"] [data-slot="settings-row-control"] {
+  order: -1;
+  width: 16px;
+  flex-shrink: 0;
+  justify-content: center;
+}
+
+[data-slot="composer-model-panel"] [data-slot="settings-row-title"] {
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 20px;
+}
+
+[data-slot="composer-model-panel"] [data-component="settings-row"]:hover,
+[data-slot="composer-model-panel"] [data-component="settings-row"][data-active] {
+  background-color: var(--v2-overlay-simple-overlay-hover);
+}
+
+[data-slot="composer-model-panel"] [data-component="settings-list"] > [data-component="settings-row"]::after {
+  display: none;
+}
+
+[data-slot="composer-model-panel"] .settings-models-status {
+  padding-block: 20px;
+}

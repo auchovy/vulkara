@@ -1,0 +1,45 @@
+/* `width` and `height` props arrive as variables, so classes and other CSS still size the spinner over them, as they
+   did over an SVG's attributes. */
+[data-slot="spinner-dots"] {
+  position: relative;
+  display: block;
+  width: var(--spinner-width, 18px);
+  height: var(--spinner-height, auto);
+  aspect-ratio: 1;
+  /* The ring turns on this box, not on the SVG inside it. An animated transform on an SVG child keeps the ring on the
+     main thread every frame; rotating the HTML box leaves the ring itself static and only moves the box. The rotation
+     uses the independent `rotate` property so `transform` stays free for the 3D hint that asks for a layer, and
+     `--spinner-time` still scales the loop for the story's speed control. */
+  transform: translateZ(0);
+  animation: spinner-ring calc(0.9s * var(--spinner-time, 1)) linear infinite;
+}
+
+[data-component="spinner"] {
+  color: inherit;
+  flex-shrink: 0;
+}
+
+[data-slot="spinner-dots"] > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+@keyframes spinner-ring {
+  to {
+    rotate: 360deg;
+  }
+}
+
+/* syncSpinPhase marks spinners out of view; `!important` beats the animation the ring carries. */
+[data-slot="spinner-dots"][data-offscreen] {
+  animation-play-state: paused !important;
+}
+
+:root[data-motion="reduce"] [data-slot="spinner-dots"] {
+  /* Beats the animation the ring carries; the ring stays as a still arc. */
+  animation: none !important;
+  transform: none;
+}

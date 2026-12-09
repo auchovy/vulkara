@@ -1,0 +1,119 @@
+.ssh-prompt {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--font-family-mono);
+  font-size: 13px;
+  line-height: var(--line-height-compact);
+  max-height: 200px;
+  overflow: auto;
+  user-select: text;
+}
+
+/* Mirrors the app's server dialog in settings.css, which may not be loaded when the palette opens this one. The scrim
+   comes from the shared overlay tokens rather than a local copy, so every modal dims and blurs the same way. The copy
+   classes are scoped to the sheet as well: they are plain class names the app's Extensions page reuses, so a bare rule
+   here would repaint it. */
+[data-component="dialog-v2"]:has(.settings-server-dialog) {
+  z-index: calc(var(--layer-dialog) + 1);
+  padding: 24px;
+  background: var(--v2-overlay-dialog-scrim);
+  backdrop-filter: var(--v2-overlay-dialog-scrim-blur);
+}
+
+[data-component="dialog-v2"]:has(.settings-server-dialog) > [data-slot="dialog-container"] {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 520px;
+  max-width: calc(100vw - 48px);
+  height: auto;
+  min-height: 0;
+  max-height: calc(100vh - 48px);
+  overflow: hidden;
+  border-radius: var(--radius-popover);
+  box-shadow: var(--v2-elevation-sheet);
+}
+
+[data-component="dialog-v2"] [data-slot="dialog-content"].settings-server-dialog {
+  align-items: stretch;
+  width: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+[data-component="dialog-v2"] .settings-server-dialog [data-slot="dialog-header"] {
+  position: relative;
+  z-index: 1;
+  align-items: center;
+  min-height: 56px;
+  padding: 16px;
+  border-bottom: 0.5px solid rgba(255, 255, 255, 0.07);
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.15);
+}
+
+[data-component="dialog-v2"] .settings-server-dialog [data-slot="dialog-body"] {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 16px;
+  overflow-y: auto;
+}
+
+[data-component="dialog-v2"] .settings-server-dialog [data-slot="dialog-footer"] {
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 16px 16px;
+  border-top: 0.5px solid rgba(255, 255, 255, 0.07);
+}
+
+[data-component="dialog-v2"] .settings-server-dialog .settings-server-dialog-label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
+  color: #d8d8dc;
+}
+
+[data-component="dialog-v2"] .settings-server-dialog .settings-server-dialog-error {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+  color: #ff6961;
+}
+
+[data-component="dialog-v2"] .settings-server-dialog .settings-server-dialog-error:empty {
+  display: none;
+}
+
+[data-component="dialog-v2"] .settings-server-dialog .settings-server-dialog-hint {
+  font-size: 12px;
+  line-height: 18px;
+  color: #929298;
+}
+
+[data-component="dialog-v2"] .settings-server-dialog .settings-server-dialog-notice {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border: 0.5px solid rgba(255, 255, 255, 0.07);
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 12px;
+  line-height: 18px;
+  color: #b8b8be;
+}
+
+[data-component="dialog-v2"] .settings-server-dialog .settings-server-dialog-notice [data-slot="icon-svg"] {
+  flex: none;
+  margin-block: 2px;
+  color: var(--v2-icon-icon-muted);
+}

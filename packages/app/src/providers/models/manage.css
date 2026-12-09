@@ -1,0 +1,152 @@
+.manage-models-search {
+  flex-shrink: 0;
+  padding: 0 16px 12px;
+}
+
+/*
+ * One scrolling list: MenuScroll hides the native scrollbar, so the rows keep the same end inset whether or not it
+ * overflows. --manage-models-edge is the viewport's own inset, measured from the dialog edge. A direct provider's
+ * rows sit 8px further in (their own padding), so its header adds the same 8px. Console provider rows add a group
+ * inset, and their header's actions inset matches that.
+ *
+ * The viewport keeps the settings-panel class for the settings metrics, and this three-class selector outranks the
+ * dialog's `.settings-panel` height so the panel never reasserts its own scroll box.
+ */
+.settings-manage-models-dialog .settings-panel.settings-models {
+  gap: 0;
+}
+
+.settings-manage-models-dialog .settings-panel.settings-models.settings-manage-models-viewport {
+  --manage-models-edge: 12px;
+  flex: 1;
+  min-height: 0;
+  height: auto;
+  scrollbar-gutter: auto;
+  padding: 0 var(--manage-models-edge) var(--manage-models-edge);
+}
+
+/* A keyboard reveal clears only the bands it actually scrolls under: one 44px header, or two inside the Console
+   section (its header, then the provider group's). The row keeps the base 8px end inset. */
+.settings-manage-models-dialog .manage-models-rows .search-list-row {
+  scroll-margin-block-start: 44px;
+}
+
+.settings-manage-models-dialog .provider-model-group-models .manage-models-rows .search-list-row {
+  scroll-margin-block-start: 88px;
+}
+
+.settings-manage-models-dialog .settings-models .settings-section {
+  gap: 4px;
+  padding-block: 8px;
+}
+
+.settings-manage-models-dialog .settings-models .settings-section[data-expanded] {
+  padding-bottom: 8px;
+}
+
+.settings-manage-models-dialog .settings-models .settings-section + .settings-section {
+  /* A section boundary sits above the row underlines, so it is muted rather than the rows' base line. */
+  border-top: var(--hairline) solid var(--v2-border-border-muted);
+}
+
+.settings-manage-models-dialog .provider-model-groups {
+  gap: 8px;
+}
+
+.settings-manage-models-dialog .provider-model-group-header {
+  padding: 4px 12px;
+  border-radius: 0;
+}
+
+/*
+ * The bulk switch in a direct provider header lines up with that provider's rows: the viewport pads 8px and the header
+ * pads another 8px, matching each row's own 8px padding. Console provider headers are covered by the rule below.
+ */
+.settings-manage-models-dialog .settings-models-group-header {
+  padding-inline-end: var(--manage-models-edge);
+  border-radius: 0;
+}
+
+/* The group trigger is the same control as a direct provider's; only its end padding differs, to clear the row of
+   actions pinned over the header. */
+.settings-manage-models-dialog .provider-model-group-trigger {
+  padding-inline-end: 40px;
+}
+
+.settings-manage-models-dialog .provider-model-group-actions {
+  position: absolute;
+  top: 50%;
+  inset-inline-end: 16px;
+  padding: 0;
+  transform: translateY(-50%);
+}
+
+.settings-manage-models-dialog .provider-model-group-models {
+  padding: 0 8px 8px;
+}
+
+.settings-manage-models-dialog .provider-model-group-models > .manage-models-rows {
+  padding-top: 4px;
+}
+
+.manage-models-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.manage-models-rows .search-list-row {
+  position: relative;
+  height: 36px;
+  padding-inline: 8px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+/* A direct provider's header runs chevron, provider icon, then its name, so the row starts where that name does: the
+   check column then sits under the provider icon. Console rows already line up inside their own group. */
+.settings-manage-models-dialog
+  .settings-section[data-component="settings-models-provider"]
+  > .manage-models-rows
+  .search-list-row {
+  padding-inline-start: 44px;
+}
+
+/* The global reset removes every outline, so the row carries its own focus ring. Inset, so the row's 6px radius still
+   clips it and nothing bleeds into the sticky headers. */
+.manage-models-rows .search-list-row:focus-visible {
+  outline: none;
+  box-shadow: inset var(--settings-focus-ring);
+}
+
+/* Always rendered so every title aligns; the check marks the session's current model. */
+.manage-model-current {
+  display: flex;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  color: var(--v2-text-text-accent);
+}
+
+.manage-models-rows .search-list-row:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  inset-inline: 8px;
+  bottom: -0.75px;
+  height: var(--hairline);
+  background: var(--v2-border-border-base);
+  pointer-events: none;
+}
+
+@media (hover: hover) {
+  .manage-models-rows .search-list-row:hover {
+    background: var(--v2-overlay-simple-overlay-hover);
+  }
+
+  .manage-models-rows .search-list-row:hover::after,
+  .manage-models-rows .search-list-row:has(+ .search-list-row:hover)::after {
+    opacity: 0;
+  }
+}

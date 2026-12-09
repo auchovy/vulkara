@@ -1,0 +1,548 @@
+[data-component="composer-editor"] {
+  /* A writing surface, not a one-line strip: two lines of text plus the card's own 14px/6px padding. */
+  min-height: calc(var(--line-height-base) * 2 + 12px);
+
+  /* A drafted tick reads like a code block in a finished answer: the chip and the block keep separate
+     greys, and the dark scheme flips the ink so a tick never shows black text on a white fill. */
+  --composer-code-ink: #1a1a1a;
+  /* The inline chip reads softer than a fenced block, matching the answer's chip: dimmer ink and a lighter
+     weight keep drafted code from looking like bold text. Blocks keep `--composer-code-ink`. */
+  --composer-code-inline-ink: #3a3a3a;
+  --composer-code-inline-surface: rgb(233, 234, 234);
+  --composer-code-block-surface: rgb(233, 234, 234);
+}
+
+:root[data-color-scheme="dark"] [data-component="composer-editor"] {
+  --composer-code-ink: #eeeeee;
+  --composer-code-inline-ink: #eeeeee;
+  /* The card is a fixed `rgb(50, 50, 50)` glass surface, so a solid layer token cannot be trusted to sit above
+     it: `bg-layer-02` resolves to `rgb(46, 46, 46)` in this scheme — four levels *below* the card — and the chip
+     vanished into it. A light alpha overlay steps up from whatever surface the draft really sits on, the same
+     fill `bg-button-neutral` and the palette rows take in the dark scheme. */
+  --composer-code-inline-surface: var(--v2-alpha-light-12);
+  /* The card is a fixed `rgb(50, 50, 50)` surface, so the block drops to black: the only step that reads as a
+     block beneath it. The inline chip stays a shade brighter. */
+  --composer-code-block-surface: rgb(0, 0, 0);
+}
+
+[data-component="composer-editor"]:empty::before {
+  content: "\200B";
+}
+
+[data-component="composer-editor"] {
+  caret-color: var(--v2-system-accent);
+}
+
+/* The attachment strip's edge fades only mark chips that are actually scrolled out of view, so a single attachment
+   never sits under a gradient. The strip reports its overflow as data attributes. */
+[data-slot="composer-attachments-fade-left"],
+[data-slot="composer-attachments-fade-right"] {
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+[data-slot="composer-attachments-scroll"][data-overflow-start="true"] ~ [data-slot="composer-attachments-fade-left"],
+[data-slot="composer-attachments-scroll"][data-overflow-end="true"] ~ [data-slot="composer-attachments-fade-right"] {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="composer-attachments-fade-left"],
+  [data-slot="composer-attachments-fade-right"] {
+    transition: none;
+  }
+}
+
+/* The strip is the part that changes size, so it is the part that moves: it opens from zero and the auto-height card
+   follows the same layout every frame, which is the only way picture, text and card stay in one motion. A height
+   tween on the card itself would be a second timeline and always disagree with the content it was measured from.
+   `interpolate-size: allow-keywords` on `:root` (packages/ui/src/styles/utilities.css) is what lets `auto` end the
+   keyframe, and the clip is only needed while the strip is shorter than its content. */
+@keyframes composer-strip-open {
+  from {
+    height: 0;
+    opacity: 0;
+  }
+}
+
+[data-component="composer-attachments"] {
+  overflow: hidden;
+  animation: composer-strip-open 200ms cubic-bezier(0.645, 0.045, 0.355, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-component="composer-attachments"] {
+    animation: none;
+  }
+}
+
+/* One frame for every attachment, picture or file: a lone one reads as a preview at 200x136, and each extra one steps
+   the frame down so four still sit in a single row. The corner and the icon scale with the frame, so a large chip does
+   not look like a small one blown up. */
+[data-slot="composer-attachment-frame"] {
+  --composer-attachment-width: 58px;
+  --composer-attachment-height: 46px;
+  --composer-attachment-radius: var(--radius-sm);
+  --composer-attachment-icon: 16px;
+  --composer-attachment-label-size: 11px;
+  --composer-attachment-label-line: var(--line-height-tight);
+  --composer-attachment-gap: 2px;
+  box-sizing: border-box;
+  width: var(--composer-attachment-width);
+  height: var(--composer-attachment-height);
+  min-width: var(--composer-attachment-width);
+  min-height: var(--composer-attachment-height);
+  max-width: var(--composer-attachment-width);
+  max-height: var(--composer-attachment-height);
+  flex: none;
+
+  /* The frame steps down as more attachments join the row, and the card grows and shrinks with it. Both ride one
+     200ms tween (docs/standard/design/13-motion.md §11): pictures that snap to their next size while the card
+     catches up a beat later read as two separate motions. */
+  --composer-attachment-motion: 200ms cubic-bezier(0.645, 0.045, 0.355, 1);
+  transition:
+    width var(--composer-attachment-motion),
+    height var(--composer-attachment-motion),
+    min-width var(--composer-attachment-motion),
+    min-height var(--composer-attachment-motion),
+    max-width var(--composer-attachment-motion),
+    max-height var(--composer-attachment-motion);
+}
+
+[data-slot="composer-attachment-frame"]
+  :is([data-component="tooltip-v2-trigger"], [data-slot="composer-attachment-file"], [data-slot="composer-attachment-outline"]) {
+  transition: border-radius var(--composer-attachment-motion);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="composer-attachment-frame"],
+  [data-slot="composer-attachment-frame"] *,
+  [data-slot="composer-attachment-file"] {
+    transition: none;
+  }
+}
+
+[data-slot="composer-attachment-frame"][data-frame="triple"] {
+  --composer-attachment-width: 86px;
+  --composer-attachment-height: 58px;
+  --composer-attachment-radius: var(--radius-md);
+  --composer-attachment-icon: 20px;
+  --composer-attachment-label-size: 12px;
+  --composer-attachment-label-line: 16px;
+}
+
+[data-slot="composer-attachment-frame"][data-frame="pair"] {
+  --composer-attachment-width: 124px;
+  --composer-attachment-height: 84px;
+  --composer-attachment-radius: var(--radius-lg);
+  --composer-attachment-icon: 24px;
+  --composer-attachment-label-size: 12px;
+  --composer-attachment-label-line: 16px;
+  --composer-attachment-gap: 4px;
+}
+
+[data-slot="composer-attachment-frame"][data-frame="single"] {
+  --composer-attachment-width: 200px;
+  --composer-attachment-height: 136px;
+  --composer-attachment-radius: var(--radius-lg);
+  --composer-attachment-icon: 32px;
+  --composer-attachment-label-size: 13px;
+  --composer-attachment-label-line: var(--line-height-compact);
+  --composer-attachment-gap: 6px;
+}
+
+/* The tooltip adopts its child into a flex trigger, so the frame's size must pass through it; otherwise a picture
+   keeps its natural height and the frame shows a gap instead of the picture filling it. The trigger clips too, so a
+   tall picture is cropped inside the frame instead of stretching the prompt. A comment nests a second trigger, so the
+   rule reaches both. */
+[data-slot="composer-attachment-frame"] [data-component="tooltip-v2-trigger"] {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  border-radius: var(--composer-attachment-radius);
+  background: transparent;
+}
+
+[data-slot="composer-attachment-frame"]
+  :is([data-slot="composer-attachment-image"], [data-slot="composer-attachment-placeholder"]) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: var(--composer-attachment-radius);
+}
+
+[data-slot="composer-attachment-image"] {
+  object-fit: cover;
+  cursor: zoom-in;
+}
+
+[data-slot="composer-attachment-frame"] [data-slot="composer-attachment-outline"] {
+  border-radius: var(--composer-attachment-radius);
+}
+
+/* A comment chip fills the same frame as a picture. Its title, the quote's source and the icon step with the frame,
+   so a quoted passage beside an image reads as the same object rather than a smaller one. */
+[data-slot="composer-attachment-frame"] [data-component="attachment-card"] {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  height: 100%;
+  justify-content: center;
+  gap: var(--composer-attachment-gap);
+  border-radius: var(--composer-attachment-radius);
+  transition: border-radius var(--composer-attachment-motion);
+}
+
+[data-slot="composer-attachment-frame"] [data-component="attachment-card"] [data-slot="attachment-card-title"],
+[data-slot="composer-attachment-frame"] [data-component="attachment-card"] [data-slot="attachment-card-subtitle"] {
+  font-size: var(--composer-attachment-label-size);
+  line-height: var(--composer-attachment-label-line);
+}
+
+[data-slot="composer-attachment-frame"] [data-component="attachment-card"] [data-slot="icon-svg"],
+[data-slot="composer-attachment-frame"] [data-component="attachment-card"] [data-component="file-icon"] {
+  width: var(--composer-attachment-icon);
+  height: var(--composer-attachment-icon);
+  flex: none;
+}
+
+/* A file, context pick or upload fills the same frame as a picture: the icon and the type share the box, and the
+   filename lives in the tooltip. */
+[data-slot="composer-attachment-file"] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--composer-attachment-gap);
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding-inline: 6px;
+  border-radius: var(--composer-attachment-radius);
+  background: var(--v2-background-bg-layer-02);
+  box-shadow: inset 0 0 0 var(--hairline) var(--v2-border-border-base);
+  color: var(--v2-text-text-muted);
+  font-size: var(--composer-attachment-label-size);
+  line-height: var(--composer-attachment-label-line);
+  transition:
+    gap var(--composer-attachment-motion),
+    border-radius var(--composer-attachment-motion),
+    font-size var(--composer-attachment-motion),
+    line-height var(--composer-attachment-motion);
+}
+
+[data-slot="composer-attachment-file"]
+  :is([data-component="file-icon"], [data-component="progress-circle"]) {
+  width: var(--composer-attachment-icon);
+  height: var(--composer-attachment-icon);
+  flex: none;
+  transition:
+    width var(--composer-attachment-motion),
+    height var(--composer-attachment-motion);
+}
+
+[data-slot="composer-attachment-file-label"] {
+  max-width: calc(100% - 8px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The attachment strip and the draft are two rows of one card: the strip ends flush and the draft starts 6px later,
+   so they read as one stack instead of two separately padded blocks. */
+[data-slot="composer-content"]:has(> [data-component="composer-attachments"]) [data-component="composer-editor"],
+[data-slot="composer-content"]:has(> [data-component="composer-attachments"]) [data-slot="composer-placeholder"] {
+  padding-top: 8px;
+}
+
+/* One quiet surface: a faint fill and a hairline, no drop shadow and no second edge. Focus only strengthens the
+   hairline - no accent ring, so clicking the prompt does not flash a coloured frame around it. Only the prompt
+   reacts; a focused chip already draws its own ring inside the toolbar. */
+/* The card's edge belongs to the replica shell, which draws one fill, one hairline and one shadow on
+   `[data-ui="composer"]` (see shell/replica/replica.css). The form itself stays edgeless. */
+[data-component="composer"] {
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--v2-background-bg-layer-01);
+}
+
+/* The bottom row shares the card's 12px inset with the prompt and the attachments. Pills carry 6px of their
+   own inner pad, so the end pills pull back by that much and their glyphs sit on the same column as the text. */
+/* The agent and model triggers read as plain text until hovered, then take a soft pill. Every control in the
+   toolbar shares one 28px height and one 13px meta size, so the row never steps. */
+[data-component="composer"]
+  [data-slot="composer-controls"]
+  :is([data-component="button-v2"], [data-component="icon-button-v2"]),
+[data-component="composer"]
+  [data-slot="composer-actions"]
+  :is([data-action="composer-model"], [data-action="composer-exit-shell"]) {
+  height: 28px;
+  border-radius: var(--radius-md);
+  border: 0;
+  background-color: transparent;
+  font-size: 13px;
+  line-height: var(--line-height-compact);
+  transition:
+    background-color 120ms ease,
+    transform 85ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Presses keep their fill change; the old scale made every click flash by shrinking the control. */
+
+/* The debug reasoning-replay toggle reads as an on/off state, not a press: a filled pill while it is on, so
+   it never looks like the neighbouring submit or model chips in their resting state. */
+[data-component="composer"] [data-action="composer-replay-reasoning"] {
+  height: 28px;
+  width: 28px;
+  color: var(--v2-icon-icon-muted);
+}
+
+[data-component="composer"]
+  [data-action="composer-replay-reasoning"]:is(:hover, [aria-pressed="true"]) {
+  background-color: var(--v2-overlay-simple-overlay-hover);
+}
+
+[data-component="composer"] [data-action="composer-replay-reasoning"][aria-pressed="true"] {
+  color: var(--v2-icon-icon-accent);
+}
+
+[data-component="composer"]
+  [data-slot="composer-controls"]
+  :is([data-component="button-v2"], [data-component="icon-button-v2"]):is(
+    :hover,
+    [data-state="hover"],
+    [data-expanded]
+  ),
+[data-component="composer"] [data-slot="composer-actions"] [data-action="composer-model"]:is(:hover, [data-expanded]) {
+  background-color: var(--v2-overlay-simple-overlay-hover);
+}
+
+/* The draft stays plain text; only code is drawn as code. Inline ticks are hidden spans that keep the
+   source characters in place, so the caret, selection and undo keep working on plain text. */
+/* A fenced block's own fence line carries a line break. Taking it out of the flow with absolute
+   positioning keeps it out of the caret's line boxes without leaving a display:none element between the
+   draft and the block, which Chromium resolves to the wrong insertion point. */
+[data-component="composer-editor"] [data-md-marker-block] {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Inline code renders as a chip over the text. The chip uses the same fixed surface and ink as a completed
+   answer, so the draft reads the same before and after sending. The 2px below the baseline is the same
+   font-metric correction the answer's chip makes: an inline box is as tall as ascent plus descent, so
+   without it the tint sits high and the glyph looks off-centre in its own chip. */
+[data-component="composer-editor"] [data-md-code] {
+  padding: 0 4px 2px;
+  border-radius: var(--radius-md);
+  background: var(--composer-code-inline-surface);
+  color: var(--composer-code-inline-ink);
+  font-weight: 400;
+}
+
+/* A code tick only paints the markdown; it must not occupy a character box or the draft reads as if
+   the code had a space around it. Fence markers stay editable and keep their box so a block can be
+   deleted. */
+[data-component="composer-editor"] [data-md-marker][contenteditable="false"] {
+  font-size: 0;
+}
+
+/* Fenced code renders as one block: code font on a soft layer between two hidden fence lines. The block
+   reads as a surface of its own: one line of room plus padding, growing with its content. */
+[data-component="composer-editor"] [data-md-code-block] {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: calc(var(--line-height-base) + 24px);
+  margin-block: 6px;
+  padding: 12px 12px;
+  border-radius: var(--radius-lg);
+  background: var(--composer-code-block-surface);
+  color: var(--composer-code-ink);
+  font-family: var(--font-family-mono);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: var(--line-height-base);
+  white-space: pre-wrap;
+  tab-size: 2;
+}
+
+/* Inline code also paints through the Highlight API, but only for the code the chip cannot wrap (a range
+   that crosses a mention chip) — see `paint` in code-decoration.ts. A highlight paints a square rect over the
+   element's own background, so painting a range the chip already holds filled the chip's rounded notch and
+   the tint read as two colours. The custom properties may not reach a highlight pseudo-element in every
+   engine, so each value keeps its light fallback and the dark scheme restates both; the dark fill uses the
+   theme's own layer token, because the chip steps with the theme and a pinned grey disagreed with it. */
+::highlight(composer-md-code) {
+  color: var(--composer-code-inline-ink, #3a3a3a);
+  background-color: var(--composer-code-inline-surface, rgb(233, 234, 234));
+}
+
+:root[data-color-scheme="dark"] ::highlight(composer-md-code) {
+  color: #eeeeee;
+  background-color: var(--v2-alpha-light-12, rgb(75, 75, 75));
+}
+
+[data-component="composer-editor"] [data-mention="session"] {
+  color: var(--v2-text-text-muted);
+}
+
+/* The submit key is one 28px circle. Its fill, glyph and highlight come from the shared submit variant, so the
+   light theme gets the dark key and the dark theme the light one, instead of a hard-coded colour that reads as
+   black on black. Only the size belongs to the composer. */
+:root [data-component="composer"] [data-action="composer-submit"] {
+  width: 28px;
+  height: 28px;
+  padding: 6px;
+  border-radius: var(--radius-pill);
+}
+
+/* Empty draft: the key keeps a visible quiet disc instead of fading to 0.4, so the composer still reads as
+   having a primary target. Typing flips it to the full contrast pair, making "empty" and "ready" two states
+   rather than one grey control that only varies in opacity. */
+:root [data-component="composer"] [data-action="composer-submit"]:is(:disabled, [data-state="disabled"]) {
+  background-color: var(--v2-background-bg-layer-03);
+  background-image: none;
+  color: var(--v2-text-text-faint);
+  opacity: 1;
+}
+
+/* Send and stop are one key changing state, not two icons swapping: the outgoing glyph shrinks and fades at the
+   centre while the incoming one settles back to full size, the way an SF Symbol replace transition reads. All four
+   glyphs stay mounted and share one grid cell, so only their attributes change and the cross-fade can run. */
+[data-slot="composer-submit-glyphs"] {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+}
+
+[data-slot="composer-submit-glyph"] {
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transform: scale(0.62);
+  transition:
+    opacity 120ms cubic-bezier(0.2, 0, 0, 1),
+    transform 240ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+[data-slot="composer-submit-glyphs"][data-mode="normal"]:not([data-stopping], [data-held]) [data-glyph="send"],
+[data-slot="composer-submit-glyphs"][data-mode="shell"]:not([data-stopping], [data-held]) [data-glyph="undo"],
+[data-slot="composer-submit-glyphs"][data-stopping] [data-glyph="stop"],
+[data-slot="composer-submit-glyphs"][data-held] [data-glyph="loader"] {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="composer-submit-glyph"] {
+    transition: none;
+  }
+}
+
+/* Matches the 16px session title fade. Both fades track the scroll, so a resting draft never sits behind a
+   gradient: the top one only opens once text has scrolled under the edge. */
+[data-component="composer-scroll"],
+[data-slot="composer-content"][data-history-preview] {
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    black var(--composer-fade-top, 0px),
+    black calc(100% - var(--composer-fade-bottom, 0px)),
+    transparent
+  );
+}
+
+/* Chromium reveals the caret flush with the viewport edge after Enter or typing, ignoring the editor padding, so the
+   last line would land under the fade. Keep revealed carets clear of both 16px fades. */
+[data-component="composer-scroll"],
+[data-slot="composer-content"][data-history-preview] {
+  scroll-padding-block: 16px;
+}
+
+/* Reserving the scrollbar keeps a long prompt from rewrapping when it starts to scroll; the editor's end padding gives
+   the reserved width back, so text keeps the same 12px inset. */
+[data-component="composer-scroll"] {
+  --composer-scroll-end: calc(16px - var(--scrollbar-size, 0px));
+  scrollbar-gutter: stable;
+}
+
+/* History scrolls text and attachments together, so only the outer viewport applies the mask. */
+[data-slot="composer-content"][data-history-preview] [data-component="composer-scroll"] {
+  mask-image: none;
+}
+
+/* Masks only cover hidden content; they do not reserve space in the toolbar. */
+[data-slot="composer-controls"][data-overflow-start="true"] {
+  --mask-start: 16px;
+}
+
+[data-slot="composer-controls"][data-overflow-end="true"] {
+  --mask-end: 16px;
+}
+
+/* Focus scrolls a control clear of the 16px fade instead of under it. */
+[data-slot="composer-controls"] {
+  scroll-padding-inline: 16px;
+}
+
+[data-slot="composer-controls"]:dir(rtl) {
+  --mask-direction: to left;
+}
+
+[data-slot="composer-controls"]:is([data-overflow-start="true"], [data-overflow-end="true"]) {
+  mask-image: linear-gradient(
+    var(--mask-direction, to right),
+    transparent,
+    black var(--mask-start, 0px),
+    black calc(100% - var(--mask-end, 0px)),
+    transparent
+  );
+}
+
+/* The controls viewport scrolls and clips, so toolbar rings sit inside each control where no edge can cut them. */
+[data-component="composer"]
+  :is([data-component="button-v2"], [data-component="icon-button-v2"]):is(:focus-visible, [data-state="focus"]) {
+  outline-offset: -2px;
+}
+
+/* The suggestion panel takes the shared overlay surface, so it no longer needs a scheme-specific fill. */
+
+/* The drag-in-progress state must override the shared composer surface, and the dock sets that surface
+   inline, so the retained-state override needs a forced value — allowed by the acceptance standard when
+   the reason is written down. */
+[data-moving][data-dock-border-underlay]
+  :is([data-component="composer"], [data-component="dock-prompt"], [data-component="session-websearch-dock"]) {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-component="composer"] {
+    transition: none;
+  }
+
+  [data-component="composer"]
+    [data-slot="composer-controls"]
+    :is([data-component="button-v2"], [data-component="icon-button-v2"]):active,
+  [data-component="composer"]
+    [data-slot="composer-actions"]
+    :is([data-action="composer-model"], [data-action="composer-exit-shell"]):active {
+    transform: none;
+  }
+}

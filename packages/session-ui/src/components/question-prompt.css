@@ -1,0 +1,744 @@
+/* ── The shared dock shell ──────────────────────────────────────────────────────────────────────────────────────
+   Every request dock is one card: a light glass fill over the conversation, the same thick backdrop blur and the
+   same 12px panel radius as the dialog surface, with a floating elevation because it rides above the timeline
+   rather than sitting in it. A kind only changes density and colour inside this shell. The rules below repeat the
+   kind selectors so they win over the older surface block in message-part.css (same specificity, later in the
+   cascade); `--v2-material-*` degrades to its opaque twin under reduced transparency in base.css. */
+[data-component="dock-prompt"],
+[data-component="dock-prompt"][data-kind="permission"],
+[data-component="dock-prompt"][data-variant="experimental"] {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  min-block-size: 0;
+  max-inline-size: 100%;
+  max-block-size: var(--question-prompt-max-height, 100dvh);
+  background-color: var(--v2-material-surface-strong);
+  backdrop-filter: var(--v2-material-blur-thick);
+  border-radius: var(--radius-popover);
+  box-shadow: var(--v2-elevation-floating);
+  overflow: clip;
+  isolation: isolate;
+  font-family: var(--v2-font-family-sans);
+}
+
+[data-color-scheme="dark"] [data-component="dock-prompt"][data-kind="permission"],
+[data-color-scheme="dark"] [data-component="dock-prompt"][data-variant="experimental"] {
+  background-color: var(--v2-material-surface-strong);
+}
+
+/* A title is a single line: the dock never grows to fit a long question heading, the readable text sits under it. */
+[data-component="dock-prompt"] [data-slot="question-header-title"]:not([data-multiline]) {
+  min-inline-size: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+[data-component="dock-prompt"][data-kind="question"]:not([data-variant="experimental"]) {
+  --v2-question-answer-bg-selected: color-mix(in srgb, var(--v2-border-border-focus) 15%, transparent);
+  --question-feedback-duration: 120ms;
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-block-size: 0;
+  max-block-size: var(--question-prompt-max-height, 100dvh);
+  font-family: var(--v2-font-family-sans);
+  isolation: isolate;
+
+  /* The shell owns the surface now: the body only lays content out, so there is one card, not a card in a card. */
+  [data-slot="question-body"] {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    flex: 1;
+    min-block-size: 0;
+    overflow: clip;
+    padding: 12px 12px 0;
+  }
+
+  [data-slot="question-header"] {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex-shrink: 0;
+    min-block-size: 0;
+    min-inline-size: 0;
+  }
+
+  [data-slot="question-header-top"] {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-block-size: 28px;
+    min-inline-size: 0;
+  }
+
+  [data-slot="question-header-title"] {
+    min-inline-size: 0;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: var(--line-height-base);
+    color: var(--v2-text-text-muted);
+    overflow-wrap: anywhere;
+  }
+
+  [data-slot="question-header-actions"] {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+
+    [data-component="icon-button-v2"] {
+      flex-shrink: 0;
+      color: var(--v2-icon-icon-muted);
+    }
+
+    [data-slot="icon-svg"] {
+      flex-shrink: 0;
+    }
+  }
+
+  /* Two lines of explanation at most. Only the open dock scrolls; a minimized dock has already clamped the text
+     itself, so capping it there would cut a half line. */
+  [data-slot="question-details"] {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-block-size: 0;
+    min-inline-size: 0;
+  }
+
+  [data-slot="question-details"][data-scrollable] {
+    max-block-size: calc(2 * var(--line-height-compact));
+    overflow-y: auto;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
+
+  [data-slot="question-text"] {
+    font-size: 14px;
+    font-weight: 500;
+    line-height: var(--line-height-compact);
+    color: var(--v2-text-text-base);
+    overflow-wrap: anywhere;
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
+  [data-slot="question-hint"] {
+    font-size: 12px;
+    font-weight: 400;
+    line-height: var(--line-height-tight);
+    color: var(--v2-text-text-faint);
+    overflow-wrap: anywhere;
+  }
+
+  [data-slot="question-progress"] {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+
+  [data-slot="question-progress-segment"] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    inline-size: 20px;
+    block-size: 20px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-xs);
+    background: transparent;
+    cursor: pointer;
+    touch-action: manipulation;
+
+    &[data-answered="true"]:not([data-active="true"]) [data-slot="question-progress-bar"]::before {
+      opacity: 1;
+    }
+
+    &[data-active="true"] [data-slot="question-progress-bar"]::after {
+      opacity: 1;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--v2-focus-ring-color);
+      outline-offset: 1px;
+    }
+
+    &:disabled {
+      cursor: not-allowed;
+      opacity: 0.5;
+    }
+  }
+
+  [data-slot="question-progress-bar"] {
+    position: relative;
+    inline-size: 14px;
+    block-size: 2px;
+    flex-shrink: 0;
+    background-color: var(--v2-background-bg-layer-04);
+
+    &::before,
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+    }
+
+    &::before {
+      background-color: var(--v2-background-bg-accent);
+      transition: opacity var(--question-feedback-duration) ease;
+    }
+
+    &::after {
+      background-color: var(--v2-icon-icon-muted);
+    }
+  }
+
+  [data-slot="question-content"] {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-block-size: 0;
+    min-inline-size: 0;
+  }
+
+  [data-slot="question-options"] {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex: 1 1 auto;
+    min-block-size: 0;
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
+
+  [data-slot="question-option"] {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    flex-shrink: 0;
+    box-sizing: border-box;
+    inline-size: 100%;
+    padding: 10px;
+    border: 0;
+    border-radius: var(--radius-md);
+    background-color: var(--v2-background-bg-layer-01);
+    box-shadow: inset 0 0 0 0.5px var(--v2-border-border-base);
+    color: var(--v2-text-text-base);
+    text-align: start;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: background-color var(--question-feedback-duration) ease;
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      border-radius: inherit;
+      background-color: var(--v2-question-answer-bg-selected);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--question-feedback-duration) ease;
+    }
+
+    &[data-picked="true"] {
+      box-shadow: none;
+
+      &::before {
+        opacity: 1;
+      }
+    }
+
+    &:focus-visible {
+      outline: 1px solid var(--v2-border-border-focus);
+      outline-offset: -1px;
+    }
+
+    &:disabled,
+    &[data-disabled="true"] {
+      cursor: not-allowed;
+      opacity: 0.5;
+    }
+  }
+
+  [data-slot="question-option-check"] {
+    -webkit-user-select: none;
+    user-select: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: 18px;
+    block-size: 20px;
+    flex: 0 0 18px;
+  }
+
+  [data-slot="question-option-box"] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    inline-size: 18px;
+    block-size: 18px;
+    position: relative;
+    isolation: isolate;
+    border-radius: var(--radius-pill);
+    background-color: var(--v2-background-bg-layer-03);
+    box-shadow: inset 0 0 0 0.5px var(--v2-border-border-base);
+    color: var(--v2-text-text-muted);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+
+    [data-slot="icon-svg"] {
+      inline-size: 16px;
+      block-size: 16px;
+      flex: 0 0 16px;
+      opacity: 0;
+      color: var(--v2-icon-icon-contrast);
+      transition: opacity var(--question-feedback-duration) ease;
+    }
+
+    &[data-type="radio"] {
+      border-radius: var(--radius-pill);
+    }
+
+    [data-slot="question-option-radio-dot"] {
+      inline-size: 6px;
+      block-size: 6px;
+      flex: 0 0 6px;
+      border-radius: var(--radius-pill);
+      background-color: var(--v2-grey-300);
+      box-shadow: var(--v2-elevation-elements);
+      opacity: 0;
+      transition: opacity var(--question-feedback-duration) ease;
+    }
+
+    &[data-picked="true"] {
+      background:
+        linear-gradient(180deg, var(--v2-alpha-light-20), var(--v2-alpha-light-0)), var(--v2-background-bg-accent);
+
+      [data-slot="icon-svg"],
+      [data-slot="question-option-radio-dot"] {
+        opacity: 1;
+      }
+
+      &[data-type="radio"] {
+        box-shadow: none;
+      }
+    }
+  }
+
+  [data-slot="question-option-main"] {
+    -webkit-user-select: text;
+    user-select: text;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-inline-size: 0;
+    flex: 1;
+  }
+
+  [data-slot="question-option-shortcut"] {
+    -webkit-user-select: none;
+    user-select: none;
+    --keybind-font-size: 11px;
+    --keybind-font-weight: var(--font-weight-regular);
+    --keybind-transition-duration: var(--question-feedback-duration);
+    align-self: center;
+    block-size: 20px;
+    pointer-events: none;
+  }
+
+  [data-slot="option-label"] {
+    font-family: var(--v2-font-family-sans);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: var(--line-height-base);
+    letter-spacing: -0.04px;
+    color: var(--v2-text-text-base);
+    overflow-wrap: anywhere;
+  }
+
+  [data-slot="option-description"] {
+    min-inline-size: 0;
+    font-family: var(--v2-font-family-sans);
+    font-size: 14px;
+    font-weight: 400;
+    line-height: var(--line-height-base);
+    color: var(--v2-text-text-muted);
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  [data-slot="question-option"][data-custom="true"] {
+    align-items: center;
+    block-size: 40px;
+    min-block-size: 40px;
+    max-block-size: 40px;
+    padding-block: 0;
+    padding-inline: 10px;
+
+    &[data-editing="true"] .question-custom-field[data-component="text-input-v2"] {
+      background:
+        linear-gradient(180deg, var(--v2-alpha-light-2), var(--v2-alpha-light-0)), var(--v2-background-bg-base);
+      box-shadow: inset 0 0 0 1px var(--v2-border-border-focus);
+
+      [data-slot="text-input-v2-input"] {
+        padding-inline: 8px;
+
+        &::placeholder {
+          color: var(--v2-text-text-faint);
+        }
+      }
+    }
+  }
+
+  [data-slot="question-custom-toggle"] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: 16px;
+    block-size: 20px;
+    flex: 0 0 16px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-xs);
+    background: transparent;
+    cursor: pointer;
+    touch-action: manipulation;
+
+    &:focus-visible {
+      outline: 2px solid var(--v2-border-border-focus);
+      outline-offset: 2px;
+    }
+
+    &:disabled {
+      cursor: not-allowed;
+    }
+  }
+
+  [data-slot="question-option"] .question-custom-field[data-component="text-input-v2"] {
+    flex: 1;
+    inline-size: 100%;
+    min-inline-size: 0;
+    block-size: 28px;
+    align-self: center;
+    padding: 0;
+    gap: 0;
+    border: 0;
+    border-radius: var(--radius-md);
+    background: transparent;
+    box-shadow: none;
+    outline: none;
+    opacity: 1;
+    transition: none;
+
+    [data-slot="text-input-v2-value"] {
+      min-inline-size: 0;
+      min-block-size: 0;
+      gap: 0;
+    }
+
+    [data-slot="text-input-v2-input"] {
+      box-sizing: border-box;
+      inline-size: 100%;
+      min-inline-size: 0;
+      block-size: 28px;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      outline: none;
+      font-family: var(--v2-font-family-sans);
+      font-size: 14px;
+      font-weight: 400;
+      line-height: var(--line-height-compact);
+      color: var(--v2-text-text-base);
+      text-align: start;
+      cursor: text;
+
+      &::placeholder {
+        color: var(--v2-text-text-base);
+        opacity: 1;
+      }
+
+      &:disabled {
+        cursor: not-allowed;
+      }
+    }
+  }
+
+  /* The footer is part of the card, not a shelf under it: no border, no second fill, no negative margin. The hint
+     rides on the action side so the shortcut reminder sits next to the keys it explains. */
+  [data-slot="question-footer"] {
+    position: relative;
+    z-index: 0;
+    display: flex;
+    box-sizing: border-box;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+    padding: 8px 12px 12px;
+  }
+
+  [data-slot="question-footer-actions"] {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    min-inline-size: 0;
+  }
+
+  [data-slot="question-footer-hint"] {
+    min-inline-size: 0;
+    font-size: 12px;
+    font-weight: 400;
+    line-height: var(--line-height-tight);
+    color: var(--v2-text-text-faint);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  @media (max-width: 560px) {
+    [data-slot="question-footer-hint"] {
+      display: none;
+    }
+  }
+
+  /* While a switch runs, the dock draws the footer buttons frame by frame; at rest these rules place them. */
+  [data-slot="question-footer-back"][data-shown="false"] {
+    visibility: hidden;
+    opacity: 0;
+  }
+
+  [data-slot="question-advance"] {
+    position: relative;
+    display: flex;
+  }
+
+  [data-slot="question-advance-face"] {
+    display: flex;
+  }
+
+  [data-slot="question-advance-face"][data-active="false"] {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-end: 0;
+    visibility: hidden;
+    opacity: 0;
+  }
+
+  [data-slot="question-advance-face"][data-active="true"] {
+    z-index: 1;
+  }
+
+  /* Keep both labels in layout so the button doesn't change width. */
+  [data-slot="question-advance-labels"] {
+    display: inline-grid;
+    place-items: center;
+  }
+
+  [data-slot="question-advance-label"] {
+    grid-area: 1 / 1;
+    white-space: nowrap;
+    opacity: 0;
+    transition: opacity var(--question-feedback-duration) ease-out;
+
+    &[data-active="true"] {
+      opacity: 1;
+    }
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    [data-slot="question-progress-segment"]:hover:not(:disabled) {
+      background-color: var(--v2-overlay-simple-overlay-hover);
+    }
+
+    [data-slot="question-option"]:hover:not(:disabled):not([data-disabled="true"]):not([data-picked="true"]) {
+      background-color: var(--v2-background-bg-layer-02);
+    }
+  }
+
+  [data-component="session-question-dock"][data-keyboard="true"] &,
+  :root[data-motion="reduce"] & {
+    --question-feedback-duration: 0s;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :root:not([data-motion="full"]) & {
+      --question-feedback-duration: 0s;
+    }
+  }
+
+  :root[data-motion="reduce"] & {
+    [data-slot="question-option"],
+    .question-custom-field[data-component="text-input-v2"] {
+      transition: none;
+    }
+  }
+}
+
+/* ── Permission ─────────────────────────────────────────────────────────────────────────────────────────────────
+   A permission request is not a question, even though it shares the shell: it opens with a warning badge, keeps
+   the muted approval colours, and puts the one destructive action on a danger label, so it never reads as another
+   answer list. These selectors repeat the kind to win over the older permission block in message-part.css, which
+   loads earlier at the same specificity. */
+[data-component="dock-prompt"][data-kind="permission"] {
+  max-block-size: var(--question-prompt-max-height, 100dvh);
+
+  [data-slot="permission-body"] {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    flex: 1;
+    min-block-size: 0;
+    padding: 12px 12px 0;
+  }
+
+  [data-slot="permission-header"] {
+    padding: 0;
+  }
+
+  [data-slot="permission-row"] {
+    display: grid;
+    grid-template-columns: 20px 1fr;
+    column-gap: 8px;
+    align-items: start;
+  }
+
+  [data-slot="permission-row"][data-variant="header"] {
+    align-items: center;
+  }
+
+  /* The badge states the kind before the title does, the way a macOS alert leads with its icon. */
+  [data-slot="permission-icon"] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: 20px;
+    block-size: 20px;
+    border-radius: var(--radius-sm);
+    background-color: var(--v2-state-bg-warning);
+    color: var(--v2-state-fg-warning);
+  }
+
+  [data-slot="permission-icon"] [data-slot="icon-svg"] {
+    color: var(--v2-state-fg-warning);
+  }
+
+  [data-slot="permission-header-title"] {
+    min-inline-size: 0;
+    font-family: var(--v2-font-family-sans);
+    font-size: 14px;
+    font-weight: var(--font-weight-medium);
+    line-height: var(--line-height-base);
+    color: var(--v2-text-text-base);
+  }
+
+  [data-slot="permission-content"] {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex: 1;
+    min-block-size: 0;
+  }
+
+  [data-slot="permission-hint"] {
+    font-family: var(--v2-font-family-sans);
+    font-size: 14px;
+    font-weight: var(--font-weight-regular);
+    line-height: var(--line-height-base);
+    color: var(--v2-text-text-muted);
+    padding: 0;
+    overflow-wrap: anywhere;
+  }
+
+  [data-slot="permission-action"] {
+    font-family: var(--v2-font-family-code);
+    font-size: 13px;
+    font-weight: 400;
+    line-height: var(--line-height-base);
+    letter-spacing: -0.04px;
+    color: var(--v2-text-text-base);
+  }
+
+  /* The arguments and the matched paths are data, not prose, so each sits in one quiet code panel. */
+  [data-slot="permission-input"],
+  [data-slot="permission-patterns"] {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-block-size: 160px;
+    margin: 0;
+    padding: 8px 10px;
+    border-radius: var(--radius-md);
+    background-color: var(--v2-background-bg-layer-01);
+    box-shadow: inset 0 0 0 0.5px var(--v2-border-border-base);
+    overflow-y: auto;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+
+    code {
+      font-family: var(--v2-font-family-code);
+      font-size: 13px;
+      font-weight: 400;
+      line-height: var(--line-height-compact);
+      letter-spacing: -0.04px;
+      white-space: pre-wrap;
+    }
+  }
+
+  [data-slot="permission-footer"] {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-shrink: 0;
+    padding: 8px 12px 12px;
+  }
+
+  [data-slot="permission-footer-actions"] {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 8px;
+
+    [data-component="button-v2"] {
+      padding-left: 12px;
+      padding-right: 12px;
+    }
+  }
+}

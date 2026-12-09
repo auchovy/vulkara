@@ -1,0 +1,36 @@
+/* One shared highlight for keyboard and pointer selection. Lists do not paint the selected row themselves; this layer
+   travels between rows so the eye can follow the selection. See docs/standard/design/13-motion.md. */
+[data-slot="selection-indicator"] {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  border-radius: var(--radius-md);
+  background: var(--v2-overlay-simple-overlay-hover);
+  opacity: 0;
+}
+
+[data-slot="selection-indicator"][data-visible] {
+  opacity: 1;
+}
+
+/* 选项过渡动画（option transition animation）——已停用，恢复时取消整段注释即可。
+   这是共享选中背景块在选项之间滑动的动画。 */
+/*
+[data-slot="selection-indicator"][data-animated] {
+  transition:
+    transform 150ms ease-out,
+    width 150ms ease-out,
+    height 150ms ease-out;
+}
+
+:root[data-motion="reduce"] [data-slot="selection-indicator"] {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="selection-indicator"] {
+    transition: none;
+  }
+}
+*/

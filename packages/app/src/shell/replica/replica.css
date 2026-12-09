@@ -1,0 +1,1691 @@
+/* v6 workbench: the window is one continuous surface. Three columns share the frame with the titlebar,
+   and every size below comes from the v6 token table rather than ad-hoc component values. */
+[data-replica] {
+  /* The window bar spans the whole window at the reference's 48px, split at the sidebar boundary: its left segment
+     heads the navigation column, its right segment heads the workspace. */
+  --titlebar-height: 48px;
+  /* macOS traffic lights are 14px buttons whose top edge the shell places at 15px, so their centres ride 22px below
+     the window's top edge, not the bar's 24px geometric centre. Every segment of the bar centres its contents on
+     that line, and `--titlebar-axis-gutter` is what is left below it. */
+  --titlebar-axis: 22px;
+  --titlebar-axis-gutter: max(0px, calc(var(--titlebar-height) - 2 * var(--titlebar-axis)));
+
+  --navigation-sidebar-width: 280px;
+  --sidebar-header-height: 32px;
+  --sidebar-header-padding-inline: 14px;
+  /* macOS draws the traffic lights here; other platforms keep a normal inset. */
+  --sidebar-header-lead: 14px;
+  --sidebar-list-gutter-inline: 8px;
+  --sidebar-row-padding-inline: 8px;
+  --sidebar-new-chat-height: 31px;
+  --sidebar-section-height: 25px;
+  --sidebar-row-height: 29px;
+  --sidebar-project-row-height: 30px;
+  --sidebar-child-indent: 21px;
+  --sidebar-section-gap: 8px;
+
+  --conversation-content-max-width: 650px;
+  --workspace-content-max-width: 820px;
+  --composer-max-width: 650px;
+  --composer-height: 88px;
+  --composer-bottom-gap: 14px;
+  --composer-radius: var(--radius-lg);
+
+  --font-size-workspace-title: 19px;
+  --font-size-sidebar: 14px;
+  --font-size-section: 13px;
+  --font-size-body: 14px;
+  --font-size-secondary: 12px;
+
+  /* The window backdrop, titlebar and navigation column share one soft grey with a hint of translucency. On macOS
+     they sit on the window's vibrancy material, so the tints stay light enough to let it read as glass. Opaque
+     windows (web) have nothing behind the chrome but the painted root, so those tints stay close to solid: a thin
+     wash only greys the surface without ever reading as glass. */
+  --color-titlebar: rgb(247 247 247 / 86%);
+  --color-rail: rgb(247 247 247 / 86%);
+  /* The navigation column sits one step below the canvas on the design system's neutral ramp (#f5f5f5 over white),
+     so the two columns read as one surface with a level change rather than a wash of near-white. */
+  --color-sidebar: rgb(245 245 245 / 92%);
+  --color-main: #ffffff;
+  --color-composer: #ffffff;
+  --replica-composer-fill: #ffffff;
+  --color-hover: rgb(0 0 0 / 5%);
+  --color-selected: #e8e8e8;
+  --color-muted-surface: #f5f5f5;
+  --color-border: rgb(0 0 0 / 10%);
+  --color-divider: rgb(0 0 0 / 5%);
+  --color-text-primary: #3a3e3f;
+  --color-text-main: #242424;
+  --color-text-secondary: #858585;
+  --color-text-tertiary: #999999;
+  --color-text-placeholder: #bfc0c2;
+  --color-icon-primary: #383c3d;
+  --color-icon-secondary: #858b89;
+  --color-accent-blue: #69b6f7;
+  --color-accent-orange: #ed641b;
+  --color-send-bg: #929596;
+  --color-send-fg: #ffffff;
+  /* The chrome reads as one material: a flat tint on the window's opaque surface. */
+
+  /* The window has one light source: the mark's red head at the top edge and its deeper red tail at the bottom. The
+     navigation column and the canvas read the same pair, so the two halves are lit by one lamp instead of each
+     carrying its own tint. The canvas anchors its lights outside its own edges, which spreads the same alpha over a
+     wider falloff, so it reads a step softer without needing a weaker colour. */
+  --replica-light-top: rgb(210 68 43 / 6%);
+  --replica-light-bottom: rgb(210 68 43 / 4%);
+
+  /* A new chat is the one place where the bar and the page are a single lit surface. They are two boxes — the bar's
+     workspace segment and the canvas below it — so each paints this field with `background-attachment: fixed`: the
+     coordinates come from the window instead of from the box, and no seam, resize or sidebar width can make the two
+     disagree. Every other page keeps the bar's flat canvas tone; the light there belongs to the page, not the chrome. */
+  --replica-light-field-empty: radial-gradient(ellipse 86% 66% at 60% -6%, var(--replica-light-top), transparent 70%);
+
+  --radius-row: var(--radius-md);
+  --radius-control: var(--radius-md);
+  --radius-card: var(--radius-lg);
+  --radius-message: var(--radius-lg);
+  --radius-composer: var(--radius-2xl);
+  --radius-composer-single-line: var(--radius-2xl);
+  --radius-dialog: var(--radius-popover);
+
+  /* The draft scrolls inside the card once it outgrows this height. A single line already fills a short card, so
+     the composer keeps this with the radius steps rather than with the fixed heights above. */
+  --composer-text-max-height: 336px;
+
+  /* The dock leaves 14px under the card; a taller blur would be clipped by the work area's bottom edge.
+     One stroke plus two soft layers: the card lifts off the conversation without greying it. */
+  --shadow-composer:
+    0 0 0 var(--hairline) rgb(0 0 0 / 9%), 0 1px 2px rgb(0 0 0 / 5%), 0 10px 26px -14px rgb(0 0 0 / 16%);
+  /* The composer card's own hairline, without the glow. The queue tray above it is the same surface, so it redraws
+     the edge that the card would have drawn there and leaves both drop shadows to the composer. */
+  --shadow-composer-edge: 0 0 0 var(--hairline) rgb(0 0 0 / 9%);
+  --shadow-popover: 0 6px 24px rgba(0, 0, 0, 0.1);
+  --shadow-dialog: 0 16px 44px rgba(0, 0, 0, 0.15);
+
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--color-rail);
+  color: var(--color-text-primary);
+  font-family: var(--font-family-sans);
+  font-size: var(--font-size-body);
+  font-weight: 400;
+  letter-spacing: 0;
+  font-kerning: normal;
+  font-optical-sizing: auto;
+}
+
+/* Windows has no traffic lights: the reference harness gives its caption row 40px and centres the controls on it,
+   so the bar and its axis shrink together and `--titlebar-axis-gutter` still resolves to a positive step. */
+html:not([data-os="macos"]) [data-replica] {
+  --titlebar-height: 40px;
+  --titlebar-axis: 20px;
+}
+
+/* The Windows caption row is the reference desktop app's 40px band, and the native overlay that draws the three window
+   buttons is set to the same 40, so the menu and the buttons share one band and centre on it. Reading the height back
+   from `env(titlebar-area-height)` keeps the strip from drifting away from the buttons if the overlay changes. */
+html[data-os="windows"] [data-replica] {
+  --titlebar-height: env(titlebar-area-height, 40px);
+  /* Windows has no traffic lights to clear, so the bar's content centres on the whole band instead of sitting above
+     a control row that is not there. */
+  --titlebar-axis-gutter: 0px;
+}
+
+/* The dialog layer portals to the document body, outside the replica root, so a full-window layer there cannot inherit
+   the band's height from the app tree. Publish it on the document as well: both resolve the same native overlay. */
+html[data-os="windows"] {
+  --titlebar-height: env(titlebar-area-height, 40px);
+  /* Every full-window layer takes its origin from here instead of the viewport: a dialog's dim, its stack layer, a
+     modal sheet and any viewer all start under the caption strip, so nothing paints over the window buttons. The
+     components read this variable, never the platform, so a new overlay inherits the lock without knowing about it. */
+  --overlay-inset-block-start: var(--titlebar-height);
+}
+
+/* Dark mode follows the design system's neutral implementation: the canvas is a near-black (#111111) and the
+   navigation column lifts one quiet step above it (#1a1a1a). Both are pure neutral greys: the previous
+   cool-blue canvas beside a blue-violet sidebar made the split read as two different materials. */
+[data-color-scheme="dark"] [data-replica] {
+  --color-titlebar: rgb(20 20 20 / 86%);
+  --color-rail: rgb(20 20 20 / 86%);
+  /* The navigation column takes the design system's surface (#232324) over the canvas (#141414): one step of
+     lightness, the same step the reference draws between the two halves of the window. */
+  --color-sidebar: rgb(35 35 36 / 95%);
+  --color-navigation: rgb(35 35 36 / 92%);
+  --color-main: #141414;
+  /* The composer sits one step above the canvas: a neutral #323232 fill reads as the same surface family as the
+     #141414 canvas, without the warmer cast of the design system's layer-02. */
+  --color-composer: #232323;
+  --replica-composer-fill: #232323;
+  --color-hover: rgb(255 255 255 / 8%);
+  /* The selected row steps up to the design system's layer-3 (#353638) instead of a wash: a wash of white over the
+     surface never separated the row from its neighbours. */
+  --color-selected: #353638;
+  --color-border: rgb(255 255 255 / 10%);
+  --color-divider: rgb(255 255 255 / 10%);
+  --color-text-primary: var(--v2-text-text-base);
+  --color-text-main: var(--v2-text-text-base);
+  --color-text-secondary: var(--v2-text-text-muted);
+  --color-text-tertiary: var(--v2-text-text-faint);
+  --color-text-placeholder: var(--v2-text-text-faint);
+  --color-icon-primary: var(--v2-icon-icon-base);
+  --color-icon-secondary: var(--v2-icon-icon-muted);
+  --color-send-bg: var(--v2-background-bg-layer-04);
+  --color-send-fg: var(--v2-text-text-contrast);
+
+  /* A dark fill swallows the card's own edge, so the composer keeps a faint inner light along its boundary. */
+  --shadow-composer:
+    0 0 0 var(--hairline) rgb(255 255 255 / 10%), 0 1px 2px rgb(0 0 0 / 40%), 0 10px 26px -14px rgb(0 0 0 / 55%),
+    inset 0 var(--hairline) 0 rgb(255 255 255 / 6%);
+  --shadow-composer-edge: 0 0 0 var(--hairline) rgb(255 255 255 / 10%), inset 0 var(--hairline) 0 rgb(255 255 255 / 6%);
+}
+
+/* One titlebar split at the sidebar boundary: window controls on the left, conversation title on the right. */
+/* Desktop windows sit on a system material — vibrancy, acrylic, or the Linux compositor's blur — so the page root
+   gives up its opaque fill and the frame colour above sits directly on the desktop. Web keeps the painted root. */
+html[data-replica-window="translucent"]:has([data-replica]),
+html[data-replica-window="translucent"] #root:has([data-replica]) {
+  /* The theme paints the root from an inline style, so only an important rule clears it. */
+  background-color: transparent !important;
+}
+
+/* The frame keeps the single chrome tint so the whole window is one sheet of glass; the columns and the title bar
+   sit on that tint instead of washing it a second time. The workbench still gives up its fill, because everything
+   inside it is either the opaque conversation or the navigation column's own tint. */
+/* Over the vibrancy material these tints are the only paint between the desktop and the chrome, so they carry most of
+   the glass: one thickness for the frame and the rail, one step brighter for the navigation column. Below 75% the
+   wallpaper moved through the chrome and the window read as two unrelated themes — a bright rail beside an opaque
+   conversation. The steps below keep the sheet translucent while it still reads as one material. */
+html[data-replica-window="translucent"] [data-replica] {
+  /* macOS 的 sidebar 材质自己就是一层带亮度补偿的浅色玻璃，CSS 的亚克力再叠一层模糊与饱和。玻璃感靠这层
+     半透明白 + 系统材质的透光：90% 是既能透出壁纸冷暖、又不让亮壁纸冲淡文字的一档。 */
+  --color-rail: rgb(247 247 247 / 90%);
+  --color-sidebar: rgb(245 245 245 / 92%);
+  /* 导航面与它上方那 44px 顶栏段必须是同一层：两侧都只在 rail 上叠这一档中性白，所以接缝没有任何色差。浅色
+     没有暗色那种抬升面，「导航色」就等于这层白；两块都读同一个 token，不能各写各的。 */
+  --color-navigation: rgb(255 255 255 / 8%);
+  /* Rows sit on glass too, so their hover and pressed fills are washes of ink rather than the opaque greys the
+     opaque window uses. An opaque #f3f3f3 replaces the wallpaper colour under the row and reads as a sticker
+     pressed onto the chrome; at these alphas the wash keeps the material visible through it and still stacks to
+     roughly the old luminance on the 90% tint. */
+  --color-hover: rgb(0 0 0 / 5%);
+  --color-selected: rgb(0 0 0 / 9%);
+  /* 标题栏和导航列是同一片材质：transparent 规则下标题栏不单独上色，所以这里跟随 rail，
+     只有 reduced-transparency 分支会把这个值实体化。 */
+  --color-titlebar: var(--color-rail);
+}
+
+html[data-replica-window="translucent"][data-color-scheme="dark"] [data-replica] {
+  /* 暗色玻璃要兜住亮壁纸，否则浅色文字压在透出来的亮背景上；rail 与导航列保持同一片材质，只差一档明度。 */
+  --color-titlebar: rgb(20 20 20 / 90%);
+  --color-rail: rgb(20 20 20 / 90%);
+  --color-navigation: rgb(35 35 36 / 95%);
+  --color-sidebar: rgb(35 35 36 / 95%);
+  /* The glass group above redeclares these as ink washes for the light theme; without this pair a dark window
+     inherits the 5% black hover and every button's fill disappears on the near-black chrome. */
+  --color-hover: rgb(255 255 255 / 8%);
+  --color-selected: #353638;
+}
+
+/* 实现 A 的窗户是纯中性灰：面板与抬升面只差明度，没有任何色相偏移。之前那层「受光」蓝紫渐变把导航面染成了
+   另一个色族，和画布拼在一起像两种材质，所以这里只铺纯色。 */
+html[data-replica-window="translucent"] [data-replica] {
+  background: var(--color-rail);
+}
+
+html[data-replica-window="translucent"] [data-slot="replica-sidebar"],
+html[data-replica-window="translucent"] [data-slot="destination-bar"] {
+  background: transparent;
+}
+
+/* The navigation column reads a step above the window tint: `--color-navigation` is that thin white wash in light
+   (see the token block above), so the column adds one layer instead of a second opaque sheet and the wallpaper's
+   colour still comes through the glass. Dark skips the wash: the shell already carries a subtle lift above the
+   canvas, and a second wash there pushed the column into a bluer tint than the canvas, so the two halves read as
+   different materials. */
+
+/* The frame carries the navigation step in dark instead of the shell: the bar's left segment and the column below it
+   both stack their own fill on this one surface, so the 44px seam and the column agree to the pixel. Painting it on
+   the shell left the bar's segment a layer short and the seam visible. */
+html[data-replica-window="translucent"][data-color-scheme="dark"] [data-replica] {
+  background-color: var(--color-navigation);
+}
+
+/* The shell is clear: the frame already carries the navigation surface, and a second fill here would give the column
+   one layer more than the bar's segment heads it. */
+html[data-replica-window="translucent"][data-color-scheme="dark"] [data-slot="replica-shell"] {
+  background-color: transparent;
+}
+
+/* The chrome surfaces paint their own tint on the window's opaque background: no backdrop filter, so nothing
+   pays for blurring a material that is no longer behind the frame. */
+
+/* The window bar spans the whole window, split at the sidebar boundary: the left segment heads the navigation column
+   and shares its surface, the right segment heads the workspace on the canvas. A 0.5px hairline closes the bar off
+   against the content; the bar itself stays draggable so the window can move from anywhere along the top row. */
+[data-slot="replica-titlebar"] {
+  position: relative;
+  z-index: var(--layer-sticky);
+  display: flex;
+  flex: none;
+  align-items: stretch;
+  height: var(--titlebar-height);
+  min-height: var(--titlebar-height);
+  background: transparent;
+  font-family: var(--font-family-sans);
+  /* No rule across the whole bar: its navigation segment continues the column below it, so a hairline there would
+     cut one surface into two. The workspace segment closes itself off instead (below). */
+  box-shadow: none;
+  -webkit-app-region: drag;
+}
+
+
+/* The navigation column's head: its width follows the column, its surface is the column's own, so the bar's left half
+   and the column below read as one piece of chrome rather than two stacked tints. */
+[data-slot="replica-titlebar-side"] {
+  position: relative;
+  display: flex;
+  flex: 0 0 var(--navigation-sidebar-width);
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+  padding-inline-start: var(--sidebar-header-lead);
+  padding-inline-end: 8px;
+  padding-block-end: var(--titlebar-axis-gutter);
+  background: var(--color-sidebar);
+  /* Every property that changes on a collapse rides the column's own clock. Padding was left out, so the segment's
+     content box snapped 22px (96px on macOS) narrower on the first frame while its width was still travelling. Opacity
+     is here for the same reason: the column below fades its whole surface out, so a segment that kept its solid fill
+     read as the bar still closing for a few frames after the column had gone. */
+  transition:
+    flex-basis 200ms cubic-bezier(0.2, 0, 0, 1),
+    padding-inline-start 200ms cubic-bezier(0.2, 0, 0, 1),
+    padding-inline-end 200ms cubic-bezier(0.2, 0, 0, 1),
+    opacity 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+[data-slot="replica-titlebar-side"] :where(button, a, input, [role="button"]) {
+  -webkit-app-region: no-drag;
+}
+
+/* Collapsed, the segment gives its width back to the workspace; the way to reopen the column moves into the bar's
+   right half. */
+[data-slot="replica-titlebar-side"][data-collapsed] {
+  flex-basis: 0;
+  padding-inline-start: 0;
+  padding-inline-end: 0;
+  opacity: 0;
+}
+
+/* The workspace's head: canvas, the conversation title, and the window actions at its trailing edge. No rule under
+   it: the bar, the navigation column and the page below read as one piece of chrome, and the seam between them stays
+   invisible in both schemes. */
+[data-slot="replica-titlebar-main"] {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding-inline: 20px;
+  padding-block-end: var(--titlebar-axis-gutter);
+  background: var(--color-main);
+  box-shadow: none;
+  /* macOS gives the floating traffic lights their room here while the column is gone. Without a transition that 72px
+     landed in one frame and the title jumped sideways ahead of the column that was still closing. */
+  transition: padding-inline-start 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* A full-bleed plugin page runs to the window's top edge on the workspace side. The bar leaves the flow so the
+   workspace can start at y = 0, and only the navigation column's head stays: it keeps the traffic lights' room and
+   the window still drags from it. A page's plain top edge is not a drag region — a plugin that draws controls there
+   must be able to click them. A page that means its top row to be the window bar says so with `Ui.WindowBar`, and
+   that row drags while its controls stay clickable (below). */
+[data-replica][data-fullbleed] > [data-slot="replica-titlebar"] {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  pointer-events: none;
+  -webkit-app-region: no-drag;
+}
+
+[data-replica][data-fullbleed] > [data-slot="replica-titlebar"] > [data-slot="replica-titlebar-side"] {
+  pointer-events: auto;
+  -webkit-app-region: drag;
+}
+
+/* The bar a plugin draws with `Ui.WindowBar`: the window drags from it the way it drags from the app's titlebar, and
+   the controls inside it keep their own hit area. */
+[data-replica][data-fullbleed] [data-component="window-bar"] {
+  -webkit-app-region: drag;
+}
+
+[data-replica][data-fullbleed]
+  [data-component="window-bar"]
+  :where(button, a, input, textarea, select, [role="button"], [contenteditable], [data-no-drag]) {
+  -webkit-app-region: no-drag;
+}
+
+/* Windows paints its three caption buttons over the window's trailing edge, and a full-bleed bar spans that edge too,
+   so the bar keeps their width clear instead of putting its own controls under them. */
+html[data-os="windows"] [data-replica][data-fullbleed] [data-component="window-bar"] {
+  padding-inline-end: 138px;
+}
+
+/* Collapsed, the navigation column is gone and the traffic lights float over the workspace's corner, right where a
+   full-bleed page's bar starts. Give its first control the same room the app's own bar takes (see the titlebar rule
+   above) so nothing runs under the lights. */
+html[data-os="macos"]
+  [data-replica][data-fullbleed]:has(
+    > [data-slot="replica-shell"] > [data-slot="replica-sidebar-slot"][data-collapsed]
+  )
+  [data-component="window-bar"] {
+  padding-inline-start: 92px;
+}
+
+/* The column below starts under the head it shares a surface with, exactly as it does when the bar is in flow. */
+[data-replica][data-fullbleed] > [data-slot="replica-shell"] > [data-slot="replica-sidebar-slot"] {
+  padding-block-start: var(--titlebar-height);
+}
+
+/* A diagram in full screen paints the canvas edge to edge with `--v2-background-bg-base`. The bar above it would
+   otherwise keep the chrome tint and read as a darker strip across the top, so the chrome joins the same surface while
+   the overlay is open, and both seams that closed the bar off from the page drop with it. */
+[data-replica]:has([data-component="markdown-mermaid"][data-fullscreen]) [data-slot="replica-titlebar-side"],
+[data-replica]:has([data-component="markdown-mermaid"][data-fullscreen]) [data-slot="replica-titlebar-main"] {
+  background: var(--v2-background-bg-base);
+}
+
+[data-replica]:has([data-component="markdown-mermaid"][data-fullscreen]) [data-slot="replica-titlebar-rule"] {
+  opacity: 0;
+}
+
+/* The collapsed way back into the column, measured as a track rather than inserted: 0fr → 1fr keeps the title's
+   start edge moving on the column's clock instead of jumping by the control's width the moment the column is gone. */
+[data-slot="replica-titlebar-collapsed-slot"] {
+  display: grid;
+  flex: 0 0 auto;
+  grid-template-columns: minmax(0, 0fr);
+  transition: grid-template-columns 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+[data-slot="replica-titlebar-collapsed-slot"][data-shown] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+[data-slot="replica-titlebar-collapsed-slot"] > [data-slot="replica-titlebar-collapsed"] {
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* The usage readout trims its line box to the cap height and the baseline. A 16px line box keeps half a pixel of
+   descent space under the baseline, which leaves 12px numerals 0.26px below the bar's axis while the vector ring
+   beside them sits exactly on it; the trim moves the digits' own centre onto the same line. */
+[data-ui="titlebar-context"] > span {
+  display: block;
+  text-box-trim: trim-both;
+  text-box-edge: cap alphabetic;
+}
+
+/* The panel's own head: the session side region writes its width, so the workspace segment ends where the workspace
+   does instead of running under the panel. The panel itself rises over this segment, which only wears the panel's
+   surface for the frames it travels in. It is not a window drag region: the panel's strip and its tabs sit there, and
+   Electron resolves a drag region by geometry, so it would swallow every click on them. */
+[data-slot="replica-titlebar-panel"] {
+  flex: 0 0 0;
+  min-width: 0;
+  /* 顶栏三段共用画布色。主题的 bg-base 在深色下是 #242424，会在顶栏右端画出一条比 #141414 亮的带子。 */
+  background: var(--color-main, var(--v2-background-bg-base));
+  -webkit-app-region: no-drag;
+}
+
+/* A new chat keeps the window bar as a draggable strip, not a toolbar: the bar stays transparent so the left segment
+   keeps the column's own translucent surface, and only the workspace segment paints the canvas. Conversation-only
+   controls are hidden, but the collapse control stays so navigation is never lost. */
+[data-slot="replica-titlebar"][data-empty] {
+  box-shadow: none;
+  background: transparent;
+}
+
+html[data-replica-window="translucent"] [data-slot="replica-titlebar"][data-empty] {
+  background: transparent;
+}
+
+[data-slot="replica-titlebar"][data-empty] [data-slot="replica-titlebar-main"] {
+  background-color: var(--color-main);
+  background-image: var(--replica-light-field-empty);
+  background-attachment: fixed;
+  box-shadow: none;
+}
+
+/* A new chat hides what describes a conversation, but keeps the way back to the column: the collapse control and
+   the window's own chrome stay, so the empty state does not lose navigation. */
+[data-slot="replica-titlebar"][data-empty] [data-session-only],
+[data-slot="replica-titlebar"][data-empty] [data-component="desktop-menu-bar"] {
+  display: none;
+}
+
+/* The sidebar header, the content topbar and the top of the workspace are one continuous surface: no rule,
+   border or shadow is drawn between them, so the top of the window reads as a single undivided area. */
+
+[data-slot="replica-titlebar"] [data-replica-control] {
+  -webkit-app-region: no-drag;
+}
+
+/* The reused session location sits at titlebar scale and stays clickable inside the window's drag region. */
+[data-slot="replica-titlebar"] [data-slot="session-location-trigger"] {
+  -webkit-app-region: no-drag;
+  block-size: 22px;
+  font-size: 13px;
+  line-height: var(--line-height-compact);
+  letter-spacing: 0;
+  color: var(--color-text-secondary);
+}
+
+/* The location keeps its whole crumb inside the title's row: it never shrinks below the width its
+   project, worktree and branch need, so the title is the part that gives way and truncates. */
+[data-slot="replica-titlebar-main"] .session-location-tooltip {
+  flex-shrink: 0;
+  max-inline-size: min(60%, 560px);
+}
+
+/* The workspace the conversation runs in, named beside its title: its directory first, then the branch checked out
+   there. It keeps the bar's own scale and never widens past its share, so the title is what gives way and truncates. */
+.replica-workspace-badge {
+  display: inline-flex;
+  flex: none;
+  min-width: 0;
+  max-width: min(40%, 360px);
+  height: 22px;
+  align-items: center;
+  gap: 4px;
+  padding-inline: 8px;
+  border-radius: var(--radius-control);
+  background: var(--color-hover);
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  line-height: var(--line-height-compact);
+}
+
+.replica-workspace-badge-icon {
+  flex: none;
+  width: 12px;
+  height: 12px;
+}
+
+.replica-workspace-badge-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.replica-workspace-badge-divider {
+  flex: none;
+  width: 1px;
+  height: 10px;
+  background: var(--color-divider);
+}
+
+[data-slot="replica-shell"] {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* The navigation column carries the design system's own neutral set: secondary text is a mid grey, and hover and
+   press are washes that lighten in dark mode and sit as an ink wash in light mode. They are declared on the column
+   itself so the conversation beside it keeps its tokens untouched. */
+[data-slot="replica-sidebar"] {
+  --color-hover: rgb(0 0 0 / 6%);
+  --color-selected: #e8e8e8;
+  --color-text-secondary: #666666;
+  --color-text-tertiary: #8a8a8a;
+  --color-icon-secondary: #8a8a8a;
+}
+
+html[data-color-scheme="dark"] [data-slot="replica-sidebar"] {
+  --color-hover: rgb(255 255 255 / 8%);
+  /* The selected row steps up to layer-3 instead of a white wash: a wash never separated the row from the surface. */
+  --color-selected: #353638;
+  --color-text-secondary: #c2c2c2;
+  --color-text-tertiary: #8f8f8f;
+  --color-icon-secondary: #8f8f8f;
+}
+
+/* The sidebar and the content are two full-height columns of one surface with no rule between them: the column's
+   own tint step is the only thing that separates the navigation from the workspace, so the two halves read as one
+   continuous window instead of two panels meeting at an edge. */
+[data-slot="replica-sidebar-slot"] {
+  position: relative;
+  display: flex;
+  /* The live width is written on the slot itself, so toggling the column never restyles the tree that inherits it. */
+  flex: 0 0 var(--navigation-sidebar-width);
+  min-width: 0;
+  min-height: 0;
+  transition:
+    flex-basis 200ms cubic-bezier(0.2, 0, 0, 1),
+    opacity 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* The workspace's own panels paint at z-index 10 and come later in the DOM than this handle, so they covered the
+   half of the resize pill that hangs over the seam and left the navigation handle looking narrower than the
+   review panel's. Keep the handle above the panels it separates. */
+[data-slot="replica-sidebar-slot"] > [data-component="resize-handle"] {
+  z-index: var(--layer-dropdown);
+}
+
+/* Collapsed, the column keeps its element so the width can animate; its contents are clipped and inert. */
+[data-slot="replica-sidebar-slot"][data-collapsed] {
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* Dragging writes the width every frame, so the transition would lag behind the pointer: both the column and the
+   bar's left segment follow the pointer without easing. */
+[data-replica][data-resizing] [data-slot="replica-titlebar-side"],
+[data-replica][data-resizing] [data-slot="replica-sidebar-slot"] {
+  transition: none;
+}
+
+/* While dragging, the whole frame keeps the resize cursor and stops selecting the panels' text. */
+[data-replica][data-resizing] {
+  cursor: col-resize;
+  user-select: none;
+}
+
+/* Every column follows the pointer live. The sidebar keeps its own overflow while it resizes, so its rows recompute
+   only where they truncate instead of painting past the slot. The clip edge gives back the resize pill's half-width,
+   since the pill straddles the seam and a tight clip would slice it in half. */
+[data-replica][data-resizing] [data-slot="replica-sidebar-slot"] {
+  overflow: clip;
+  overflow-clip-margin: 4px;
+}
+
+[data-slot="replica-sidebar"] {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  /* The column starts 8px below the window bar, as the reference does, so the product mark has the same air above it
+     as it has to either side. */
+  padding-block-start: 8px;
+  background: var(--color-sidebar);
+  /* The navigation text follows the appearance font instead of the replica's fixed system stack. */
+  font-family: var(--font-family-sans);
+}
+
+/* The selected row carries two signals, not just a fill: the design system's selected surface plus a 2px bar along
+   the start edge, so the current row is legible without relying on colour alone. */
+[data-slot="replica-row"][data-state="pressed"],
+[data-slot="replica-primary-nav"] [data-state="pressed"] {
+  position: relative;
+  background: var(--color-selected);
+  box-shadow: inset 0 0 0 var(--hairline) var(--color-border);
+}
+
+[data-slot="replica-row"][data-state="pressed"]::before,
+[data-slot="replica-primary-nav"] [data-state="pressed"]::before {
+  content: "";
+  position: absolute;
+  inset-block: 8px;
+  inset-inline-start: 0;
+  width: 2px;
+  border-radius: var(--radius-pill);
+  background: var(--color-text-primary);
+  pointer-events: none;
+}
+
+/* The navigation column's surface is a plain neutral step above the canvas, with the product mark's own two-light
+   wash: the logo's green head rises from the top edge, its blue tail settles at the bottom, so the chrome carries the
+   brand rather than a borrowed tint. The top wash is measured against the window height, not the element's own
+   height, so the bar's `--titlebar-height` segment and the column below it paint the identical gradient and the seam
+   stays invisible. Both schemes paint the same two ends: the near-white chrome of light keeps the wash a faint halo where
+   the near-black chrome of dark keeps it a faint glow, so neither scheme reads it as a tinted panel. */
+html[data-replica-window="translucent"] [data-slot="replica-sidebar"] {
+  background-image:
+    radial-gradient(120% calc(46vh - 20px) at 50% 0%, var(--replica-light-top), transparent 68%),
+    radial-gradient(120% calc(34vh - 15px) at 50% 100%, var(--replica-light-bottom), transparent 70%);
+  background-repeat: no-repeat;
+  /* 顶光的圆心属于窗口顶边，不属于这一列的顶边：上级那 48px 顶栏段画的是同一盏灯，圆心若低 48px 就会在接缝处
+     断成两段。border-box 丢掉列自身 8px 的起头内边距（默认 background-origin 是 padding-box，那段还会露出没
+     有洗色的实底色），负位移再把最亮的一点抬到顶栏上面去。 */
+  background-origin: border-box;
+  background-position: 0 calc(-1 * var(--titlebar-height)), 0 0;
+}
+
+/* The bar's left segment heads that column, so it carries the same top wash on the same window-relative geometry. */
+html[data-replica-window="translucent"] [data-slot="replica-titlebar-side"] {
+  background-image: radial-gradient(120% calc(46vh - 20px) at 50% 0%, var(--replica-light-top), transparent 68%);
+  background-repeat: no-repeat;
+  /* 与下面那一列共用同一个坐标系：默认的 padding-box 会把 macOS 88px 的标题内边距算进定位区，圆心偏离列中线，
+     120% 的宽度也缩窄，接缝两侧的亮度就接不上了。 */
+  background-origin: border-box;
+}
+
+/* An opaque window drops the system material. The brand lamp belongs to the home page's own layer, not to the
+   chrome: over the near-white navigation column it read as a green cast, so light paints the column's flat tone and
+   only dark keeps the faint glow, where it stays a light rather than a tint. Same geometry as the glass version above,
+   because the top light's centre belongs to the window's edge rather than to either box. */
+html[data-os="macos"][data-color-scheme="dark"] [data-slot="replica-sidebar"] {
+  background-image:
+    radial-gradient(120% calc(46vh - 20px) at 50% 0%, var(--replica-light-top), transparent 68%),
+    radial-gradient(120% calc(34vh - 15px) at 50% 100%, var(--replica-light-bottom), transparent 70%);
+  background-repeat: no-repeat;
+  background-origin: border-box;
+  background-position: 0 calc(-1 * var(--titlebar-height)), 0 0;
+}
+
+html[data-os="macos"][data-color-scheme="dark"] [data-slot="replica-titlebar-side"] {
+  background-image: radial-gradient(120% calc(46vh - 20px) at 50% 0%, var(--replica-light-top), transparent 68%);
+  background-repeat: no-repeat;
+  background-origin: border-box;
+}
+
+/* The sidebar header is the window's top-left corner, so the traffic lights sit in its start and it is draggable.
+   Only the header carries the drag region; every control inside it opts out. */
+[data-slot="replica-sidebar-header"] {
+  padding-inline-start: var(--sidebar-header-lead);
+  -webkit-app-region: drag;
+}
+
+[data-slot="replica-sidebar-header"] :where(button, a, input, [role="button"]) {
+  -webkit-app-region: no-drag;
+}
+
+/* macOS traffic lights end 88px from the window edge (14px origin + 74px pitch), so the header keeps that much room. */
+html[data-os="macos"] [data-replica] {
+  --sidebar-header-lead: 88px;
+}
+
+/* Collapsed, the sidebar is gone and the lights float over the workspace bar's corner: give its first control the
+   same room so nothing runs under them. */
+html[data-os="macos"] [data-slot="replica-titlebar-side"][data-collapsed] + [data-slot="replica-titlebar-main"] {
+  padding-inline-start: 92px;
+}
+
+[data-slot="replica-primary-nav"],
+[data-slot="replica-primary-footer"] {
+  background: transparent;
+}
+
+/* The column's own edges fade to signal that the list scrolls, and the shared native scrollbar from
+   `styles/scrollbar.css` draws its 4px thumb over the rows while the column is hovered. Keep `scrollbar-width` at auto:
+   `none` would hide it, and `thin` would hand the column back to Chromium's native Windows scrollbar instead of the
+   shared thumb. */
+
+/* Rows leave the list through its top and bottom edges. Fade those edges so a row fades out instead of being cut
+   off mid-height. A list that still fits fades nowhere: the sidebar marks only the edges it can actually scroll to. */
+[data-slot="replica-sidebar-scroll"] {
+  /* Reaching either end must not hand the gesture to the shell, whose elastic response reads as the list bouncing. */
+  overscroll-behavior-y: contain;
+  --sidebar-fade: 20px;
+  --sidebar-fade-top: 0px;
+  --sidebar-fade-bottom: 0px;
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    black var(--sidebar-fade-top),
+    black calc(100% - var(--sidebar-fade-bottom)),
+    transparent 100%
+  );
+}
+
+[data-slot="replica-sidebar-scroll"][data-fade-top] {
+  --sidebar-fade-top: var(--sidebar-fade);
+}
+
+[data-slot="replica-sidebar-scroll"][data-fade-bottom] {
+  --sidebar-fade-bottom: var(--sidebar-fade);
+}
+
+/* A project row turns one chevron instead of swapping two glyphs, and its sessions fold under it by grid rows: the
+   list is clipped away as the row closes and grows back as it opens. There is no fade here on purpose — fading the
+   rows out first reads as "the list vanished, then the gap shrank", which is what looked like no animation at all. */
+.replica-project-chevron {
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-slot="replica-project-row"][aria-expanded="false"] .replica-project-chevron {
+  transform: rotate(-90deg);
+}
+
+.replica-project-sessions {
+  display: grid;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
+  visibility: visible;
+  transition: grid-template-rows 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* A project row and its first session sit 2px apart, the same gap the rows below use, so the project's hover
+   background never reads as one block with the session's. Folded groups keep their plain 2px rhythm: Solid writes
+   `data-collapsed={false}` as the string "false", so the open state is matched by value, not by absence. */
+.replica-project-sessions[data-collapsed="false"] {
+  margin-block-start: 2px;
+}
+
+/* `visibility` switches only after the row has finished closing, so the rows stay painted while the list is clipped;
+   switching it up front made the content disappear before the height moved. Opening reveals it at once. */
+.replica-project-sessions[data-collapsed="true"] {
+  grid-template-rows: minmax(0, 0fr);
+  visibility: hidden;
+  transition:
+    grid-template-rows 200ms cubic-bezier(0.2, 0, 0, 1),
+    visibility 0s linear 200ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .replica-project-sessions {
+    transition: none;
+  }
+}
+
+:root[data-motion="reduce"] .replica-project-sessions,
+:root[data-motion="reduce"] .replica-project-chevron,
+:root[data-motion="reduce"] .replica-project-icon,
+:root[data-motion="reduce"] [data-slot="replica-project-name"],
+:root[data-motion="reduce"] [data-slot="replica-sidebar"] [data-slot="replica-row"][data-dragging],
+:root[data-motion="reduce"] [data-slot="replica-sidebar"] [data-slot="replica-project-row"][data-dragging] {
+  transition: none;
+}
+
+[data-slot="replica-sidebar"] [data-slot="replica-row"][data-dragging],
+[data-slot="replica-sidebar"] [data-slot="replica-project-row"][data-dragging] {
+  opacity: 0.45;
+  transition: opacity 120ms ease;
+}
+
+/* The landing slot is a single fixed bar over the list rather than a placeholder row: nothing in the list moves
+   while a row is carried, so the line is the only thing written per slot. It is centred on the boundary between two
+   rows, which keeps it in the 2px gap instead of overlapping either row. */
+[data-slot="replica-drop-line"] {
+  position: fixed;
+  height: 2px;
+  transform: translateY(-50%);
+  border-radius: var(--radius-pill);
+  background-color: var(--v2-system-accent);
+  pointer-events: none;
+  /* Above the carried row's shadow: the marker is the landing, so the copy in flight must not paint over it. */
+  z-index: calc(var(--layer-popover) + 1);
+}
+
+/* The bar closes at both ends with a chevron, so a slot reads as a marked span instead of a stray rule. */
+[data-slot="replica-drop-line"]::before,
+[data-slot="replica-drop-line"]::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  border-top: 1.5px solid var(--v2-system-accent);
+  border-right: 1.5px solid var(--v2-system-accent);
+}
+
+[data-slot="replica-drop-line"]::before {
+  left: -7px;
+  transform: translateY(-50%) rotate(45deg);
+}
+
+[data-slot="replica-drop-line"]::after {
+  right: -7px;
+  transform: translateY(-50%) rotate(-135deg);
+}
+
+/* The carried row's shadow: a copy of the row that rides the pointer over the list, lifted off the surface so it
+   reads as the thing being moved rather than another row. Only its transform changes while it is in flight. */
+[data-slot="replica-drag-ghost"] {
+  position: fixed;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  z-index: var(--layer-popover);
+  border-radius: var(--radius-row);
+  background-color: var(--color-sidebar);
+  box-shadow:
+    0 10px 24px -8px rgb(0 0 0 / 24%),
+    0 2px 6px rgb(0 0 0 / 8%);
+  will-change: transform;
+}
+
+/* The folder of the project that holds the open session turns accent blue, and its name steps up to primary while
+   the rest of the tree keeps one quieter step. No fill, no edge bar: the icon alone marks the place. */
+[data-slot="replica-project-row"] .replica-project-icon {
+  color: var(--color-icon-secondary);
+  transition: color 120ms ease;
+}
+
+[data-slot="replica-project-row"] [data-slot="replica-project-name"] {
+  color: var(--color-text-secondary);
+  transition: color 120ms ease;
+}
+
+[data-slot="replica-project-row"][data-state="active"] .replica-project-icon {
+  color: var(--v2-icon-icon-accent);
+}
+
+[data-slot="replica-project-row"][data-state="active"] [data-slot="replica-project-name"] {
+  color: var(--color-text-primary);
+}
+
+[data-slot="replica-sidebar"] [data-slot="replica-row"] {
+  height: var(--sidebar-row-height);
+  min-height: var(--sidebar-row-height);
+  margin: 0;
+  padding: 0 var(--sidebar-row-padding-inline);
+  border: 0;
+  border-radius: var(--radius-row);
+  font-size: var(--font-size-sidebar);
+  font-weight: 400;
+  line-height: 20px;
+  white-space: nowrap;
+  /* A row's hover or width change otherwise invalidates the whole sidebar list; containing layout and style
+     keeps the recalculation inside the row. */
+  contain: layout style;
+}
+
+/* An installed plugin reads as a small block: mark, name and description. It keeps its own metrics because the
+   one-line row above pins a 29px height and never wraps. */
+[data-slot="replica-sidebar"] [data-slot="replica-installed-row"] {
+  display: flex;
+  width: 100%;
+  min-height: 60px;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 8px;
+  border: 0;
+  border-radius: var(--radius-row);
+  background: transparent;
+  text-align: start;
+  white-space: normal;
+}
+
+[data-slot="replica-sidebar"] [data-slot="replica-installed-row"]:hover {
+  background: var(--color-hover);
+}
+
+[data-slot="replica-sidebar"] [data-slot="replica-installed-row"][data-state="pressed"],
+[data-slot="replica-sidebar"] [data-slot="replica-installed-row"][data-state="pressed"]:hover {
+  background: var(--color-selected);
+}
+
+/* The same mark and tile Explore gives the plugin, sized to span its name and description. */
+[data-slot="replica-installed-icon"] {
+  display: flex;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-md);
+  background: var(--v2-background-bg-layer-02);
+  color: var(--v2-icon-icon-muted);
+}
+
+[data-slot="replica-installed-icon"] svg {
+  width: 28px;
+  height: 28px;
+}
+
+[data-slot="replica-installed-copy"] {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+[data-slot="replica-installed-name"] {
+  overflow: hidden;
+  font-size: 13px;
+  line-height: var(--line-height-compact);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-slot="replica-installed-description"] {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 16px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* The project row is a row too, so it takes the same hover background as the sessions folded under it. */
+[data-slot="replica-sidebar"] [data-slot="replica-row"]:hover,
+[data-slot="replica-sidebar"] [data-slot="replica-project-row"]:hover {
+  background: var(--color-hover);
+}
+
+[data-slot="replica-sidebar"] [data-slot="replica-row"][data-state="pressed"],
+[data-slot="replica-sidebar"] [data-slot="replica-row"][data-state="pressed"]:hover {
+  background: var(--color-selected);
+}
+
+/* The window bar carries the conversation name and the context usage; the timeline's title row is not rendered. */
+[data-replica] [data-session-title],
+[data-replica] .session-header-fade {
+  display: none;
+}
+
+/* Without the title row the first prompt would start on the window bar's edge. It keeps the gap the composer leaves
+   at the other end, and rows scrolling up fade out at the top edge instead of ending on a hard cut. */
+[data-replica] [data-session-first-message] {
+  padding-block-start: 32px;
+}
+
+[data-replica] [data-slot="session-timeline-scroll"] > .scroll-view__viewport {
+  --session-timeline-fade-top: 20px;
+}
+
+[data-slot="replica-main"] {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+  /* 工作区的底色只由主题决定：纯白或 #141414。灯效属于首页，不属于画布——它由 `[data-empty]` 自己刷一层，
+     别的页面不继承。画布自己带光，等于把首页的观感复制到每个入口。 */
+  background-color: var(--color-main);
+  background-image: none;
+  /* The conversation follows the appearance font the user selected; the chrome keeps the system stack. */
+  font-family: var(--font-family-sans);
+}
+
+[data-color-scheme="dark"] [data-slot="replica-main"] {
+  background-color: var(--color-main);
+  background-image: none;
+}
+
+/* Workspace content keeps a readable measure instead of stretching across the whole panel. */
+[data-slot="replica-main"] [data-ui="workspace-content"] {
+  width: 100%;
+  max-width: var(--workspace-content-max-width);
+  margin-inline: auto;
+}
+
+/* A route panel would otherwise paint the theme's base layer (#161616) over the work area, so the answer
+   read a step lighter than the surface around it. The dark shell keeps one flat fill here, and the draft
+   page's own panel takes the same fill so arriving at a new chat does not shift the shade. */
+[data-color-scheme="dark"] [data-slot="replica-main"] [data-slot="session-panel"],
+[data-color-scheme="dark"] [data-slot="replica-main"] [data-component="new-session"] {
+  background: transparent;
+}
+
+/* 这两个面板还各自带着 --v2-elevation-raised 的 0.5px 白色描边：在独立的窗口里那是面板自己的边缘，但外壳是一整块
+   连续画布，于是它表现为标题栏下方横贯屏幕的一条线，把刚融合好的顶部又切开。描边属于窗框，不属于内容，所以在外壳
+   里一律去掉；右侧的 review-panel 早就这么处理了。 */
+[data-replica] [data-slot="replica-main"] [data-slot="session-panel"],
+[data-replica] [data-slot="replica-main"] [data-component="new-session"] {
+  box-shadow: none;
+}
+
+/* 页面外壳不再自己画画布色：回答页根本不用 PagePanel，而模块页用它，两边的底色必须来自同一边（`main`），
+   否则光被一层实色盖住。这里只留透明，让工作区的光透上来。 */
+[data-color-scheme="dark"] [data-slot="replica-main"] [data-slot="page-panel"] {
+  background: transparent;
+}
+
+/* The empty state's composer is the reference's 24px card; the docked composer in a conversation keeps 20px, so the
+   two surfaces are tuned apart instead of sharing one radius. */
+[data-replica] [data-component="new-session"] {
+  --radius-composer: var(--radius-2xl);
+  --radius-composer-single-line: var(--radius-2xl);
+}
+
+/* The prompt card overhangs the content column by 16px a side, so its inner text still sits on the column's left
+   edge while the card keeps room for its hairline. The prompt's own 12px inset would then sit 4px left of every row
+   above it, so the empty state widens that inset to match the overhang. */
+[data-component="new-session"] [data-component="composer-editor"],
+[data-component="new-session"] [data-slot="composer-placeholder"] {
+  padding-left: 20px;
+}
+
+[data-component="new-session"] [data-component="composer"] [data-slot="composer-toolbar"] {
+  padding-inline: 12px;
+}
+
+/* The conversation scroll area owns its own scrollbar; the window never scrolls. */
+[data-slot="replica-compose-card"] {
+  height: 88px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-composer);
+  background: var(--color-composer);
+  box-shadow: var(--shadow-composer);
+}
+
+[data-slot="replica-utility-bar"] {
+  height: 26px;
+  border-radius: var(--radius-card);
+  background: var(--color-muted-surface);
+}
+
+[data-slot="replica-main"] [data-component="session-composer-dock"] > div {
+  max-width: min(var(--container-session, 840px), calc(100% - 2 * max(14px, 10%)));
+}
+
+[data-slot="replica-main"] [data-component="session-composer-dock"] {
+  padding-bottom: 12px;
+}
+
+/* The composer face ends in the status line, which the design keeps 2px off the panel edge instead of the docks' 14px. */
+[data-slot="replica-main"] [data-component="session-composer-dock"][data-face="composer"] {
+  padding-bottom: 2px;
+}
+
+/* The v6 card is 82px tall: the editor holds a 38px input region and the toolbar keeps its own row. */
+[data-slot="replica-main"] [data-component="composer-editor"] {
+  min-height: 38px;
+}
+
+[data-slot="replica-main"] [data-component="session-composer-dock"] {
+  pointer-events: none;
+}
+
+[data-replica] [data-ui="composer"],
+[data-replica] [data-slot="replica-compose-card"] {
+  /* The input card is one flat fill: the editor's edge fades and toolbar inherit it instead of a grey layer. */
+  --v2-background-bg-layer-01: var(--replica-composer-fill);
+  --v2-background-bg-base: var(--replica-composer-fill);
+  background: var(--replica-composer-fill);
+  /* No stroke: the fill step and the soft shadow already carry the edge, as in the reference composer. */
+  border: 0;
+  border-radius: var(--radius-composer);
+  box-shadow: var(--shadow-composer);
+  transition: border-radius 150ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-replica] [data-ui="composer"],
+  [data-replica] [data-slot="replica-compose-card"] {
+    transition: none;
+  }
+}
+
+/* One line is a capsule. Attachments or a second line mean the card is no longer a single row of text, so its corner
+   steps down to the resting radius. The editor marks its own shape from its measured height. */
+[data-replica] [data-ui="composer"]:has([data-component="composer-editor"][data-lines="single"]),
+[data-slot="replica-compose-card"]:has([data-component="composer-editor"][data-lines="single"]),
+[data-replica]
+  [data-slot="composer-morph"][data-dock-border-underlay]:has([data-component="composer-editor"][data-lines="single"]) {
+  border-radius: var(--radius-composer-single-line);
+}
+
+/* The shell owns the card edge: the border, radius and shadow are drawn once on the wrapper, so the shared
+   composer form keeps no edge of its own and its 0.5px inset hairline cannot drift inside the rounded corner. */
+[data-replica] [data-component="composer"] {
+  border-radius: inherit;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* The docking underlay sits behind the same card, so it takes the card's radius and fill instead of the shared
+   12px rounded surface that peeked out at the corners. */
+[data-replica] [data-slot="composer-morph"][data-dock-border-underlay],
+[data-color-scheme="dark"] [data-replica] [data-slot="composer-morph"][data-dock-border-underlay] {
+  border-radius: var(--radius-composer);
+  background: var(--replica-composer-fill);
+}
+
+/* The queue sheet is not the top of the composer card: it keeps its own 12px corner, its deeper fill and its 16px
+   inset on both sides from the shared panel, so only the composer carries the capsule shape. */
+
+/* The model chip is a quiet label, not a form control: no blue focus ring when it opens its menu. */
+[data-replica] [data-action="composer-model"]:is(:focus-visible, [data-state="focus"]) {
+  outline: none;
+  box-shadow: none;
+}
+
+/* The v6 idle composer is a single 88px card: the editor keeps the full width and the toolbar sits under it. */
+[data-replica] [data-component="composer-editor"] {
+  min-height: 0;
+}
+
+/* The reference input card is 100px tall: a 56px draft region over the shared 44px toolbar. The shared composer
+   ships a tighter 10px/4px inset, so the replica restates the draft's own padding rather than resizing the card. */
+[data-replica] [data-component="composer"] [data-component="composer-editor"],
+[data-replica] [data-component="composer"] [data-slot="composer-placeholder"] {
+  padding-top: 16px;
+  padding-bottom: 16px;
+}
+
+/* A card that carries attachments is no longer one row of draft text: the strip owns the top padding, so the draft
+   keeps its 6px lead under it. */
+[data-replica]
+  [data-component="composer"]
+  [data-slot="composer-content"]:has(> [data-component="composer-attachments"])
+  :is([data-component="composer-editor"], [data-slot="composer-placeholder"]) {
+  padding-top: 6px;
+  padding-bottom: 10px;
+}
+
+/* The side panel is part of the conversation surface, not a card floating beside it: it takes the shell's corner
+   radius, sits flush against the conversation instead of an 8px gutter, and is marked by a hairline rather than its
+   own elevation. */
+[data-replica] [data-pane-row] {
+  gap: 0;
+}
+
+[data-replica] #review-panel {
+  /* The panel starts at the window's top edge, so the tab strip inside it is the third titlebar, level with the
+     navigation's and the workspace's. The bar segment above it only reserves its width. */
+  margin-block-start: calc(-1 * var(--titlebar-height));
+  height: calc(100% + var(--titlebar-height));
+  z-index: var(--layer-dropdown);
+  box-shadow: none;
+  /* Electron resolves a window drag region by geometry, and the lifted head sits inside the window bar's drag strip.
+     Without this the strip's tabs and their close buttons lose clicks to the drag region at random. */
+  -webkit-app-region: no-drag;
+}
+
+/* The panel is a flex item of the pane row and no ancestor between it and the shell opens a stacking context, so this
+   lift carries it over the window bar's panel segment: the strip in the panel is the head that shows there. */
+[data-replica] [data-slot="session-side-panel-presence"] {
+  z-index: var(--layer-dropdown);
+}
+
+/* The panel's handle rides its leading edge instead of the chat column's trailing edge, so the pill can hang over the
+   seam from above: the panel paints at 20, the conversation at 10, and only a handle inside the panel keeps the half
+   that crosses into it. It has to outrank the panel's own content (also 20), which would otherwise cover that half. */
+[data-slot="session-side-resize"] > [data-component="resize-handle"] {
+  inset-inline-start: 0;
+  inset-inline-end: auto;
+  transform: translateX(-50%);
+  z-index: var(--layer-popover);
+}
+
+/* The workspace column clips its content, which would cut off the head the panel lifts into the window bar. Only an
+   open panel needs that escape; every other route keeps the clip, the empty state's wash included. The shell around it
+   clips the same way, and it starts below the bar, so it hands that strip back too. */
+/* Windows keeps the workspace closed: the panel head used to lift into the caption strip, which meant the workspace
+   and the shell had to stop clipping for as long as a panel was open. The strip belongs to the window buttons there,
+   so the workspace clips its own content on every route and screen contents never travel outside it. */
+html:not([data-os="windows"]) [data-replica] [data-slot="replica-main"]:has(#review-panel:not([aria-hidden="true"])),
+html:not([data-os="windows"]) [data-replica] [data-slot="replica-shell"]:has(#review-panel:not([aria-hidden="true"])) {
+  overflow: visible;
+}
+
+/* The panel's own head keeps the bars' height, so all three heads share one baseline; the split pane below keeps the
+   taller strip of an inner tab row. The strip's own rule in the tabs stylesheet pins 52px, so this one outranks it. */
+[data-replica] #review-panel [data-slot="session-side-pane"]:first-child [data-component="tabs"] {
+  --tabs-bar-height: var(--titlebar-height);
+}
+
+/* The head keeps its trailing actions on the window edge while the panel animates open. A head narrower than its
+   content would otherwise push them right, past the edge, and they would slide back as the panel widens. */
+:root body [data-replica] #review-panel .session-review-v2-tabs-bar {
+  justify-content: end;
+  border-bottom: none;
+  box-shadow: none;
+}
+
+:root [data-replica] #review-panel [data-slot="session-side-pane"]:first-child [data-component="tabs"]
+  [data-slot="tabs-list"] {
+  height: var(--titlebar-height);
+}
+
+/* The panel's selected tab reads as the same capsule as the titlebar's FPS control: one filled pill, no outline and
+   no underline. The shared tab stylesheet draws a rounded rectangle with a border and a bottom rule. */
+[data-replica]
+  #review-panel
+  [data-component="tabs"]
+  [data-slot="tabs-trigger-wrapper"]:has([data-selected]) {
+  border-color: transparent;
+  /* The reference harness fills a selected tab with its markdown-tag step (#f1f3f5 / #2c2c2e) on an 8px corner,
+     not a full capsule: the strip reads as tabs, not as pills. */
+  border-radius: var(--radius-md);
+  background-color: var(--v2-background-bg-layer-02);
+}
+
+[data-replica]
+  #review-panel
+  [data-component="tabs"]
+  [data-slot="tabs-trigger-wrapper"]:has([data-selected])::after {
+  display: none;
+}
+
+[data-replica] #review-panel:not([aria-hidden="true"]) {
+  /* The reference harness marks the panel's edge at its l4 step (16% ink in light, 20% in dark), which the border
+     system stores as `strong`; the 10% `base` step reads as a smudge on the opaque sheet. */
+  border-inline-start: var(--hairline) solid var(--v2-border-border-strong);
+}
+
+@media (max-width: 767px) {
+  [data-slot="replica-sidebar"] {
+    display: none;
+  }
+}
+
+/* Accessibility fallbacks. Chromium 156, which Electron 45 ships, evaluates all three media features, so the
+   surfaces can drop their translucency from CSS alone and need no signal from the main process.
+   Support was confirmed with matchMedia, not CSS.supports: CSS.supports("(prefers-reduced-transparency: reduce)")
+   returns false here even though the feature works, so do not turn this into a supports() guard. */
+
+/* The chrome reads as glass only because its tints are translucent over vibrancy. Reduced transparency turns the
+   window opaque while keeping the same three surface levels. */
+@media (prefers-reduced-transparency: reduce) {
+  html[data-replica-window="translucent"] [data-replica] {
+    --color-titlebar: rgb(247 247 247);
+    --color-rail: rgb(247 247 247);
+    --color-sidebar: rgb(245 245 245);
+  }
+
+  /* A solid tint has nothing to blur; keeping the filter would only blur the surface's own edge. The selector
+     repeats the translucent prefix so it outranks the filter above at the same specificity. */
+  html[data-replica-window="translucent"] [data-slot="replica-titlebar"],
+  html[data-replica-window="translucent"] [data-slot="replica-sidebar"],
+  html[data-replica-window="translucent"] [data-slot="destination-bar"] {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  html[data-replica-window="translucent"][data-color-scheme="dark"] [data-replica] {
+    --color-titlebar: rgb(20 20 20);
+    --color-rail: rgb(20 20 20);
+    --color-sidebar: rgb(35 35 36);
+    --color-navigation: rgb(35 35 36);
+    /* Dark mode clears the frame so the shell can carry the navigation surface; an opaque window paints it. */
+    background: var(--color-rail);
+  }
+
+  /* The page root gave up its fill so vibrancy could show through. Give it back: otherwise the desktop still
+     tints the window through the material behind a solid page. */
+  html[data-replica-window="translucent"]:has([data-replica]),
+  html[data-replica-window="translucent"] #root:has([data-replica]) {
+    background-color: rgb(246 246 246) !important;
+  }
+
+  html[data-replica-window="translucent"][data-color-scheme="dark"]:has([data-replica]),
+  html[data-replica-window="translucent"][data-color-scheme="dark"] #root:has([data-replica]) {
+    background-color: rgb(20 20 20) !important;
+  }
+
+  /* Translucent mode clears these elements so the frame tint shows through once. With solid tints each paints its
+     own surface again, and the sidebar keeps the step above the rail it has in an opaque window. */
+  html[data-replica-window="translucent"] [data-slot="replica-titlebar"] {
+    background: var(--color-titlebar);
+  }
+
+  html[data-replica-window="translucent"] [data-slot="replica-sidebar"] {
+    background: var(--color-sidebar);
+  }
+
+  /* The light-theme wash above carries a :not() on the scheme, which outranks the plain rule above. Repeat the
+     selector so an opaque window keeps the sidebar's step instead of the 10% wash over the solid tint. */
+  html[data-replica-window="translucent"]:not([data-color-scheme="dark"]) [data-slot="replica-sidebar"] {
+    background: var(--color-sidebar);
+  }
+
+  html[data-replica-window="translucent"] [data-slot="destination-bar"] {
+    background: var(--color-rail);
+  }
+}
+
+/* The workbench border and the bar's rule sit on the chrome tint, where a 6% grey almost disappears. Step the
+   divider up so the panel edge stays visible. */
+@media (prefers-contrast: more) {
+  [data-replica] {
+    --color-divider: #c9c9c9;
+  }
+
+  [data-color-scheme="dark"] [data-replica] {
+    --color-divider: rgb(255 255 255 / 30%);
+  }
+}
+
+/* The navigation column, the titlebar and the gutter around the workspace are one surface: they all take
+   `--color-rail`, so the top of the window reads as a single undivided area. Each platform keeps its own rail value
+   — Windows an opaque solid, macOS its vibrancy sheet, Linux the compositor's blur — so the colour is shared without
+   forcing one platform's material on the others. `data-color-scheme` is here for specificity: the glass blocks above
+   set these three tokens per theme, and this rule has to outrank them to land one step instead of two. */
+/* The bar's right segment sits on the chrome tint; the navigation column keeps its own surface token, one step above
+   the canvas, so the two halves stay distinguishable instead of collapsing into a single flat grey. */
+html[data-replica-window="translucent"][data-color-scheme] [data-replica] {
+  --color-titlebar: var(--color-rail);
+}
+
+/* Windows draws acrylic behind the chrome, but over a desktop it reads as a grey film rather than glass: the
+   wallpaper loses its detail and the chrome sits a step away from the opaque conversation. Windows keeps an opaque
+   window instead — a solid rail, no transparency and no light wash. */
+html[data-replica-window="translucent"][data-os="windows"]:not([data-color-scheme="dark"]) [data-replica] {
+  --color-rail: #f7f7f7;
+  background: var(--color-rail);
+}
+
+html[data-replica-window="translucent"][data-os="windows"][data-color-scheme="dark"] [data-replica] {
+  --color-rail: #1a1a1a;
+  background: transparent;
+}
+
+html[data-replica-window="translucent"] [data-slot="replica-shell"] {
+  /* One tint behind every column: a subpixel seam opened by the sidebar's clip during a resize would otherwise show
+     this layer as a darker hairline between the navigation column and the workspace. */
+  background: var(--color-titlebar);
+}
+
+/* The workspace is the canvas itself: the full window height below the bar, squared off against every edge. No
+   inset card, no rounded corner, no gutter of chrome around it. */
+html[data-replica-window="translucent"] [data-slot="replica-main"] {
+  background-color: var(--color-main);
+}
+
+/* The workspace canvas sits a step below the navigation surface: the design system's near-black rather than the
+   chrome tint. Only the main column is retinted; dialogs and menus portal outside it. */
+html[data-replica-window="translucent"][data-color-scheme="dark"] [data-slot="replica-main"] {
+  --v2-background-bg-base: rgb(20 20 20);
+}
+
+/* Painted explicitly as well: the dark shell normally forces these panels transparent so they inherit the canvas,
+   which would keep the design-system tone and ignore the variable above. */
+html[data-replica-window="translucent"][data-color-scheme="dark"]
+  [data-slot="replica-main"] :is(
+    [data-component="new-session"],
+    [data-slot="session-panel"],
+    [data-slot="home-panel"],
+    [data-slot="page-panel"],
+    [data-testid="settings-screen"]
+  ) {
+  background-color: rgb(20 20 20);
+}
+
+/* A new chat keeps the panel transparent: the welcome is drawn over the canvas wash behind the mark, and an opaque
+   panel would paint over that light and leave the empty state flat. */
+html[data-replica-window="translucent"][data-color-scheme="dark"]
+  [data-slot="replica-main"][data-empty]
+  [data-component="new-session"] {
+  background-color: transparent;
+}
+
+/* The empty state is the canvas itself, not a card floating on it. */
+[data-slot="replica-main"][data-empty] [data-component="new-session"] {
+  background-color: transparent;
+  box-shadow: none;
+}
+
+/* A new chat is the window itself, not a card on it: the bar above and the page below are one lit surface, so the
+   canvas drops the conversation's fall to a deeper step and keeps only the lamp, attached to the window so it runs
+   straight through the seam. The light lands above the page's edge and fades before it closes into a disc. */
+[data-slot="replica-main"][data-empty] {
+  background-color: var(--color-main);
+  background-image: var(--replica-light-field-empty);
+  background-attachment: fixed;
+}
+
+/* The workspace fills the window on every side, so its panels square off instead of carrying a corner radius. */
+html[data-replica-window="translucent"]
+  [data-slot="replica-main"] :is(
+    [data-component="new-session"],
+    [data-slot="session-panel"],
+    [data-slot="home-panel"],
+    [data-slot="page-panel"],
+    .settings-screen
+  ) {
+  border-radius: 0;
+}
+
+/* The new-session page (a fresh tab) is a plain filled surface: it squares off at every corner instead of carrying
+   the workspace's rounded top-left corner. */
+html[data-replica-window="translucent"] [data-slot="replica-main"] [data-component="new-session"] {
+  border-radius: 0;
+}
+
+/* The review panel sits against the window's right and bottom edges, so its four rounded corners would open a wedge
+   of chrome around it. It squares off like the workspace. */
+html[data-replica-window="translucent"] #review-panel {
+  border-radius: 0;
+}
+
+/* The navigation column takes the shared rail tint, so the chrome reads as one bar across the top while the
+   workspace sits below it. It uses the navigation token rather than the titlebar alias: the light glass column
+   normally adds an 8% white wash over the material, and beside the titlebar that made the top row read as two
+   translucent halves. */
+html[data-replica-window="translucent"] [data-slot="replica-sidebar"] {
+  background-color: var(--color-navigation);
+}
+
+/* The bar's left segment carries the column's surface, so the column reads as one piece from the window's top edge
+   down. It paints the same `--color-navigation` layer the column paints over the rail, so the 44px segment and the
+   column never differ by a shade at the seam. The right segment keeps the workspace canvas instead of the chrome
+   tint: the workspace is not chrome. */
+html[data-replica-window="translucent"] [data-slot="replica-titlebar-side"] {
+  /* Setting only the colour leaves the brand wash on `background-image`, which a shorthand would have reset. */
+  background-color: var(--color-navigation);
+}
+
+html[data-replica-window="translucent"] [data-slot="replica-titlebar-main"] {
+  background: var(--color-main);
+}
+
+/* The back/forward controls open the workspace bar at its own left edge, so they align with the panel below
+   instead of sitting one gutter in from it. */
+html[data-replica-window="translucent"][data-os="windows"] [data-slot="replica-titlebar-main"] {
+  padding-inline-start: 12px;
+}
+
+/* Collapsed, the toggle moves into the workspace bar and the workspace starts at the window edge. Keep the 6px gap
+   it has in the column's head so it never sits flush against the frame. */
+html[data-replica-window="translucent"][data-os="windows"]
+  [data-slot="replica-titlebar-side"][data-collapsed]
+  + [data-slot="replica-titlebar-main"] {
+  padding-inline-start: 6px;
+}
+
+/* Both the column's head and the collapsed workspace bar lead with the toggle, so it holds one 6px gap from the
+   window's start edge in either state. */
+html[data-replica-window="translucent"][data-os="windows"] [data-replica] {
+  --sidebar-header-lead: 6px;
+}
+
+/* Windows draws its three caption buttons over the window's trailing edge, so the workspace bar keeps their width
+   clear: the context, panel and FPS controls end flush against the native controls' hit area rather than under them.
+   The buttons are 46px each at 1x. Kept fixed rather than dropped while the side panel is open: the panel's 200ms
+   close animates its titlebar segment's width, and following that width made the actions trail the widening bar out
+   to the caption buttons and snap back when the animation ended. */
+html[data-replica-window="translucent"][data-os="windows"] [data-slot="replica-titlebar-main"] {
+  padding-inline-end: 138px;
+}
+
+/* Windows draws no traffic lights over the window's start edge, so the column's head leads with its controls
+   there. macOS keeps them clear of the lights instead, which is why its lead padding is wider and its content
+   rides at the segment's end. */
+html[data-replica-window="translucent"][data-os="windows"] [data-slot="replica-titlebar-side"] {
+  justify-content: flex-start;
+}
+
+/* The bar keeps its flat surfaces in dark mode: no gradient glides across the split between its two halves. */
+html[data-replica-window="translucent"][data-color-scheme="dark"] [data-slot="replica-titlebar"] {
+  background-image: none;
+}
+
+/* The window root gives up its fill for translucent windows so the system material can show. Windows paints it
+   again, because nothing below the chrome should let the desktop through. */
+html[data-replica-window="translucent"][data-os="windows"]:not([data-color-scheme="dark"]):has([data-replica]),
+html[data-replica-window="translucent"][data-os="windows"]:not([data-color-scheme="dark"]) #root:has([data-replica]) {
+  background-color: #f5f6f8 !important;
+}
+
+html[data-replica-window="translucent"][data-os="windows"][data-color-scheme="dark"]:has([data-replica]),
+html[data-replica-window="translucent"][data-os="windows"][data-color-scheme="dark"] #root:has([data-replica]) {
+  background-color: #0c0c0e !important;
+}
+
+/* The window bar is opaque where it heads the workspace: that segment sits over the canvas, which is already
+   opaque, so the desktop never shows through the chrome. Its left segment is not the workspace's bar but the
+   navigation column's head — the column below it is glass, and painting the segment solid gave the seam two
+   materials and a visible shade step, so the segment keeps the column's own `--color-navigation` layer instead
+   (see the left-segment rule above). Only the bar's own element goes clear: each segment supplies its surface. */
+[data-replica] [data-slot="replica-titlebar"],
+html[data-replica-window="translucent"] [data-slot="replica-titlebar"] {
+  background-color: transparent;
+}
+
+/* Forced colors replaces the palette with system colours, which cannot express a translucent tint or an inset
+   light line. Hand the surfaces back as Canvas and drop the highlight. The declarations are important because the
+   dark-theme highlight rules are more specific than a plain element selector. */
+@media (forced-colors: active) {
+  [data-replica],
+  [data-slot="replica-titlebar"],
+  [data-slot="replica-sidebar"],
+  [data-slot="replica-shell"],
+  [data-slot="replica-sidebar-slot"],
+  [data-slot="destination-bar"] {
+    background: Canvas !important;
+    box-shadow: none !important;
+  }
+
+  html[data-replica-window="translucent"]:has([data-replica]),
+  html[data-replica-window="translucent"] #root:has([data-replica]) {
+    background-color: Canvas !important;
+  }
+
+  [data-replica] {
+    color: CanvasText;
+  }
+}
+
+/* Windows: the caption strip is the navigation surface. The bar keeps only the column's own controls and the native
+   window buttons; the conversation's title and actions live in the workspace panel's head, and the panel begins under
+   the strip with only its top-left corner rounded, the way the reference apps draw it. */
+html[data-os="windows"] [data-slot="replica-titlebar-main"] {
+  /* The window is opaque, so a translucent tint has nothing to reveal: the 8% alpha only let the window's own
+     background sit under a caption band that is native window chrome. Same colour, without the alpha. */
+  background: rgb(from var(--color-sidebar) r g b / 1);
+}
+
+/* A new chat keeps the same strip instead of painting the canvas wash across it. */
+html[data-os="windows"] [data-slot="replica-titlebar"][data-empty] [data-slot="replica-titlebar-main"] {
+  background-color: rgb(from var(--color-sidebar) r g b / 1);
+  background-image: none;
+}
+
+/* The collapse control and the menu bar stay: they head the navigation column. Everything that describes the
+   conversation moves into the panel, so the bar does not repeat it. */
+html[data-os="windows"] [data-slot="replica-titlebar-main"] > [data-slot="replica-titlebar-nav"],
+html[data-os="windows"] [data-slot="replica-titlebar-main"] > span[data-session-only],
+html[data-os="windows"] [data-slot="replica-titlebar-main"] > div.ms-auto,
+html[data-os="windows"] [data-slot="replica-titlebar-main"] > [data-slot="replica-titlebar-rule"] {
+  display: none;
+}
+
+/* The window's controls lead the strip beside the column's toggle instead of trailing the column's width. */
+html[data-os="windows"] [data-slot="replica-titlebar-side"] {
+  justify-content: flex-start;
+  /* The strip is one opaque band across all three columns, so every segment carries the same solid tint. */
+  background: rgb(from var(--color-sidebar) r g b / 1);
+}
+
+/* The workspace sits on the navigation surface, so the panel's rounded corner reads against it instead of against a
+   second canvas tint. */
+html[data-os="windows"] [data-slot="replica-main"] {
+  background: var(--color-sidebar);
+}
+
+/* The workspace container owns the surface: one fill and one corner for the conversation, the home page, a module page
+   and a plugin page alike. The screens inside stopped painting their own sheet, so a new route cannot arrive in another
+   shade or with its own edge. Only the top-left corner is rounded; the other three sit on the window edges. */
+html[data-os="windows"] [data-slot="workspace-sheet"] {
+  background: var(--color-main);
+  border-radius: var(--radius-card) 0 0 0;
+  /* Windows clips the workspace so nothing inside reaches the caption strip above it. The clip lives here rather than
+     in the shared class because the reference's side panel still lifts its head into the titlebar on other platforms. */
+  overflow: hidden;
+}
+
+/* The screens inside only lay their content out now: whatever they used to paint as their own card would cover the
+   workspace's fill and square off its corner. */
+html[data-os="windows"] [data-slot="workspace-sheet"] [data-slot="session-panel"],
+html[data-os="windows"] [data-slot="workspace-sheet"] [data-slot="page-panel"],
+html[data-os="windows"] [data-slot="workspace-sheet"] [data-component="new-session"],
+html[data-os="windows"] [data-slot="workspace-sheet"] [data-slot="home-panel"] {
+  background: transparent;
+  border-radius: 0;
+}
+
+/* Full-window layers are locked by the mechanism, not by a component list: they read `--overlay-inset-block-start`
+   (documented on the Windows document block above). Menus, tooltips and toasts are deliberately outside it — they open
+   from a control the user already aimed at, and pushing them under the bar would move their first row. */
+
+/* The caption strip belongs to the window buttons on Windows, so the side panel stops lifting its own head into it:
+   it starts under the strip, level with the workspace panel beside it, and leaves the top row to the system. */
+html[data-os="windows"] [data-replica] #review-panel {
+  margin-block-start: 0;
+  height: 100%;
+  /* A region inside the workspace, not a card floating on it: the workspace paints the surface and the edge. */
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* Sitting level with the workspace panel, the side panel takes that panel's fill too: the theme's own base step is a
+   shade darker, which showed as a seam along the top row the two panels share. */
+html[data-os="windows"] [data-replica] #review-panel,
+html[data-os="windows"] [data-replica] #review-panel [data-slot="session-side-pane"],
+html[data-os="windows"] [data-replica] #review-panel [data-component="tabs"],
+html[data-os="windows"] [data-replica] #review-panel .session-review-v2-tabs-bar,
+html[data-os="windows"] [data-replica] #review-panel [data-slot="tabs-list"] {
+  background: var(--color-main);
+}
+
+/* The bar segment that reserves the side panel's width is still part of the caption strip, so it wears the strip's
+   fill instead of the panel's darker base: the window buttons sit on one unbroken band across the whole window. */
+html[data-os="windows"] [data-slot="replica-titlebar-panel"] {
+  background: rgb(from var(--color-sidebar) r g b / 1);
+}
+
+/* The toggle's glyph carries a one-pixel lift that suits the macOS header; on the Windows caption row it leaves the
+   icon above the menu text's centre line, so the lift goes. */
+html[data-os="windows"] [data-ui="titlebar-side"] .-top-px {
+  top: 0;
+}
+
+/* The side panel's head ends on the same rule as the workspace head beside it. A border would add its own 1px to the
+   bar's auto height and drop the line below the conversation's, and an inset shadow is covered by the tab row that
+   fills the bar. The line is drawn on the bar's bottom edge instead, above its own content. */
+html[data-os="windows"] [data-replica] #review-panel .session-review-v2-tabs-bar::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 1px;
+  background: var(--v2-border-border-base);
+  pointer-events: none;
+}
+
+/* The workspace head and the side panel's tab bar are one row, so they share one height: 50px gives the conversation
+   title room under the caption strip. */
+html[data-os="windows"] [data-replica] {
+  --panel-head-height: 50px;
+}
+
+html[data-os="windows"] [data-slot="session-panel-head"] {
+  height: var(--panel-head-height);
+}
+
+html[data-os="windows"]
+  [data-replica]
+  #review-panel
+  [data-slot="session-side-pane"]:first-child
+  [data-component="tabs"] {
+  --tabs-bar-height: var(--panel-head-height);
+}
+
+html[data-os="windows"]
+  [data-replica]
+  #review-panel
+  [data-slot="session-side-pane"]:first-child
+  [data-component="tabs"]
+  [data-slot="tabs-list"] {
+  height: var(--panel-head-height);
+}

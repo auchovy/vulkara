@@ -1,0 +1,39 @@
+Vulkara
+=======
+
+An open source AI agent client. It connects your models, tools, and projects
+in one desktop workspace, so you can work with an AI agent without leaving
+your flow.
+
+Quick Start
+-----------
+
+Bun 1.4.4 or later is required.
+
+* Install dependencies: bun install
+* Start the desktop client: bun run dev:desktop
+* Build the desktop app: bun run --cwd packages/desktop build
+
+Development
+-----------
+
+Engineering conventions live in AGENTS.md. The essentials:
+
+* Branch names: at most three hyphenated words, e.g. session-recovery.
+* Commits: conventional format, e.g. feat(app): land a reopened timeline.
+* Typecheck a package: run bun typecheck inside that package.
+* Lint changed files: bun run lint:changed.
+* Run tests from the package directory, never the repository root.
+* Client UI follows the design language in docs/design-language.md.
+
+Documentation
+-------------
+
+* Plugin development manual: docs/vix/index.html
+* Plugins: packages/web/src/content/docs/zh-cn/plugins.mdx
+* Contributing: CONTRIBUTING.md
+
+License
+-------
+
+MIT. See LICENSE.

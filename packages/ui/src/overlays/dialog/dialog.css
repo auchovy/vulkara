@@ -1,0 +1,300 @@
+/* [data-component="dialog-trigger"] { } */
+
+[data-component="dialog-overlay"] {
+  position: fixed;
+  inset: 0;
+  /* A platform whose top band belongs to the window chrome publishes that band here, so a full-window layer starts
+     below it instead of painting over the window's own buttons. Every other platform keeps the viewport origin. */
+  inset-block-start: var(--overlay-inset-block-start, 0px);
+  z-index: var(--layer-dialog);
+  background-color: var(--v2-overlay-dialog-scrim);
+  backdrop-filter: var(--v2-overlay-dialog-scrim-blur);
+}
+
+/* Every modal shares one shape: a 480px reading column, 24px corners and 24px of horizontal inset. A dialog that
+   needs room asks for `large` or `x-large`; none grows past 760px, so a sentence or a form never spans a wall of
+   empty surface.
+
+   A sheet is frosted, not see-through: it needs much more blur than a menu, because what sits behind it is a page
+   of text rather than a wallpaper. At menu depth (30px) every paragraph still surfaces as a cloud; at 72px the page
+   reads as one smooth wash, which is what keeps the rows legible over any document. */
+[data-component="dialog-v2"] {
+  position: fixed;
+  inset: 0;
+  /* Same content origin as the dim and the layer: a centered sheet is measured against the content area. */
+  inset-block-start: var(--overlay-inset-block-start, 0px);
+  z-index: var(--layer-dialog);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+
+  [data-slot="dialog-container"] {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    width: min(calc(100vw - 32px), 480px);
+    height: auto;
+    min-height: 0;
+    max-height: calc(100vh - 48px);
+    background: transparent;
+    /* 弹窗与卡片、菜单共用同一张浮起表面：同一套材质、同一条描边、同一个投影。 */
+    box-shadow:
+      0 0 0 var(--hairline) var(--v2-border-border-base),
+      var(--v2-elevation-floating);
+    border-radius: var(--radius-popover);
+    overflow: hidden;
+    pointer-events: auto;
+    animation: dialog-sheet-in 150ms cubic-bezier(0.22, 1, 0.36, 1);
+
+    /* The glass sits on a pseudo-element that overshoots the box by 4px. Chromium samples a backdrop-filter at the
+       element's own edge from the *unblurred* page, which paints a bright seam wherever text sits behind the border;
+       the container's rounded clip trims the seam away. Do not move these two properties onto the container. */
+    &::before {
+      content: "";
+      position: absolute;
+      inset: -4px;
+      z-index: -1;
+      border-radius: calc(var(--radius-popover) + 4px);
+      background: var(--v2-material-surface-strong);
+      backdrop-filter: var(--v2-material-blur-thick);
+    }
+
+    [data-slot="dialog-content"] {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      align-self: stretch;
+      width: 100%;
+      max-height: 100%;
+      flex: 1;
+      overflow: auto;
+      background: transparent;
+
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      &::-webkit-scrollbar {
+        display: none;
+      }
+
+      [data-slot="dialog-header"] {
+        display: flex;
+        flex-direction: row;
+        align-items: flex-start;
+        align-self: stretch;
+        width: 100%;
+        gap: 12px;
+        padding: 20px 24px 12px;
+        flex-shrink: 0;
+
+        [data-slot="dialog-header-title"] {
+          margin: 0;
+          flex: 1;
+          min-width: 0;
+          user-select: none;
+          font-weight: 500;
+          font-size: 14px;
+          line-height: 20px;
+          letter-spacing: -0.04px;
+          color: var(--v2-text-text-base);
+          font-variation-settings: "slnt" 0;
+        }
+
+        [data-slot="dialog-title-group"] {
+          display: flex;
+          flex-direction: column;
+          align-items: flex-start;
+          gap: 6px;
+          flex: 1;
+          min-width: 0;
+        }
+
+        [data-slot="dialog-title"] {
+          margin: 0;
+          flex: none;
+          flex-grow: 0;
+          user-select: none;
+          font-weight: var(--font-weight-medium);
+          font-size: 16px;
+          line-height: 24px;
+          letter-spacing: -0.02em;
+          color: var(--v2-text-text-base);
+          font-variation-settings: "slnt" 0;
+        }
+
+        [data-slot="dialog-description"] {
+          flex: none;
+          flex-grow: 0;
+          min-width: 0;
+          max-width: 100%;
+          overflow-wrap: anywhere;
+          user-select: none;
+          font-weight: 400;
+          font-size: 13px;
+          line-height: var(--line-height-compact);
+          letter-spacing: -0.04px;
+          color: var(--v2-text-text-muted);
+          font-variation-settings: "slnt" 0;
+        }
+
+        [data-slot="dialog-close-button"] {
+          display: flex;
+          justify-content: center;
+          align-items: center;
+          width: 24px;
+          height: 24px;
+          margin-top: -2px;
+          margin-inline-end: -4px;
+          margin-inline-start: auto;
+          border-radius: var(--radius-md);
+          flex-shrink: 0;
+          cursor: pointer;
+          color: var(--v2-icon-icon-muted);
+          transition: background-color 85ms ease-out, color 85ms ease-out;
+
+          &:hover {
+            background: var(--v2-overlay-simple-overlay-hover);
+            color: var(--v2-icon-icon-base);
+          }
+        }
+
+        &[data-hide-close] [data-slot="dialog-close-button"] {
+          display: none;
+        }
+      }
+
+      [data-slot="dialog-footer"] {
+        display: flex;
+        flex-direction: row;
+        justify-content: flex-end;
+        align-items: center;
+        padding: 8px 24px 20px;
+        gap: 8px;
+        align-self: stretch;
+        flex-shrink: 0;
+      }
+
+      [data-slot="dialog-body"] {
+        width: 100%;
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+
+        &:focus-visible {
+          outline: none;
+        }
+      }
+      &:focus-visible {
+        outline: none;
+      }
+    }
+  }
+
+  &[data-fit] {
+    [data-slot="dialog-container"] {
+      height: auto;
+
+      [data-slot="dialog-content"] {
+        min-height: 0;
+      }
+    }
+  }
+
+  &[data-size="large"] [data-slot="dialog-container"] {
+    width: min(calc(100vw - 32px), 600px);
+    height: min(calc(100vh - 48px), 560px);
+  }
+
+  &[data-size="x-large"] [data-slot="dialog-container"] {
+    width: min(calc(100vw - 32px), 760px);
+    height: min(calc(100vh - 92px), 600px);
+  }
+}
+
+@keyframes dialog-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Body scroll edges: content fades as it leaves the top or bottom, the same scroll timeline the settings nav uses.
+   A body that does not overflow keeps both lengths at 0, so nothing fades. */
+@property --dialog-fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --dialog-fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@supports (animation-timeline: scroll()) {
+  [data-component="dialog-v2"] [data-slot="dialog-body"]:is([data-scrollable], [class*="overflow"]),
+  [data-component="dialog-v2"] [data-slot="dialog-body"] [data-scrollable] {
+    mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      var(--v2-background-bg-inverse) var(--dialog-fade-start),
+      var(--v2-background-bg-inverse) calc(100% - var(--dialog-fade-end)),
+      transparent
+    );
+    animation:
+      dialog-fade-start linear both,
+      dialog-fade-end linear both;
+    animation-timeline: scroll(self), scroll(self);
+    animation-range:
+      0 24px,
+      calc(100% - 24px) 100%;
+  }
+}
+
+@keyframes dialog-fade-start {
+  to {
+    --dialog-fade-start: 24px;
+  }
+}
+
+@keyframes dialog-fade-end {
+  from {
+    --dialog-fade-end: 24px;
+  }
+}
+
+/* Body inset lives in the base layer so a caller that already lays its content out (a padding utility, its own
+   class, or `data-flush`) still wins without having to know about this default. */
+@layer base {
+  [data-component="dialog-v2"] [data-slot="dialog-body"] {
+    padding: 0 24px 20px;
+  }
+
+  /* The footer opens with its own inset, so the body only closes the gap above it. */
+  [data-component="dialog-v2"]
+    [data-slot="dialog-content"]:has([data-slot="dialog-footer"])
+    [data-slot="dialog-body"] {
+    padding-block-end: 0;
+  }
+
+  /* An opt-out for bodies that own their layout from edge to edge, such as search and command palettes. */
+  [data-component="dialog-v2"] [data-slot="dialog-body"][data-flush] {
+    padding: 0;
+  }
+}
+
+:root[data-motion="reduce"] [data-component="dialog-v2"] [data-slot="dialog-container"] {
+  animation: none;
+}

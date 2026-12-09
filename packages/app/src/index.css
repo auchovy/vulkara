@@ -1,0 +1,405 @@
+@import "@vulkara/ui/styles/tailwind";
+@import "@vulkara/session-ui/styles";
+@import "@vulkara/ui/styles/tokens";
+@import "tw-animate-css";
+
+/* Set on the timeline viewport and changed on every frame while the composer region grows. Neither inherits, so a change
+   restyles the viewport alone instead of every row inside it. */
+@property --session-timeline-inset {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --session-timeline-fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* The top fade's length. The replica shell sets it where the window bar replaces the timeline's title row. */
+@property --session-timeline-fade-top {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* Panel motion sets this on the one element whose own layout reads it. An inherited property would restyle every
+   element under that element each time a flight starts or lands. */
+@property --panel-hold-width {
+  syntax: "*";
+  inherits: false;
+}
+
+@media (display-mode: standalone) {
+  /* WebKit excludes safe-area insets from dvh in installed apps. */
+  #root {
+    height: 100vh;
+  }
+}
+
+/* iOS can report navigator.standalone without matching display-mode. */
+#root[data-standalone="true"] {
+  height: 100vh;
+}
+
+@layer components {
+  [data-slot="session-chat-panel"][data-scrollbar-hidden="true"]
+    [data-slot="session-timeline-visible"]
+    .scroll-view__thumb {
+    visibility: hidden;
+  }
+
+  /* The timeline scrolls on under the composer region, passing behind its floating pill, and fades out as it reaches
+     the region's opaque card. A mask fades the content itself, so the edge works over any theme's background;
+     smoothstep stops avoid a visible horizon. The top edge fades only where the shell sets `--session-timeline-fade-top`,
+     so a title row that already covers it keeps its own fade. */
+  [data-slot="session-timeline-scroll"] > .scroll-view__viewport {
+    --session-timeline-fade-start: var(--session-timeline-inset, 0px);
+    --session-timeline-fade-top-end: var(--session-timeline-fade-top, 0px);
+    scroll-padding-bottom: var(--session-timeline-inset, 0px);
+    mask-image: linear-gradient(
+      to bottom,
+      transparent 0,
+      rgb(0 0 0 / 0.16) calc(var(--session-timeline-fade-top-end) * 0.25),
+      rgb(0 0 0 / 0.5) calc(var(--session-timeline-fade-top-end) * 0.5),
+      rgb(0 0 0 / 0.84) calc(var(--session-timeline-fade-top-end) * 0.75),
+      #000 var(--session-timeline-fade-top-end),
+      #000 calc(100% - var(--session-timeline-fade-start) - 20px),
+      rgb(0 0 0 / 0.84) calc(100% - var(--session-timeline-fade-start) - 15px),
+      rgb(0 0 0 / 0.5) calc(100% - var(--session-timeline-fade-start) - 10px),
+      rgb(0 0 0 / 0.16) calc(100% - var(--session-timeline-fade-start) - 5px),
+      transparent calc(100% - var(--session-timeline-fade-start))
+    );
+  }
+
+  /* The restore gate: while an activation fetches and places its remembered row, the rows keep their layout for
+     measurement but paint nothing, so no intermediate position of the activation is ever visible. When the gate
+     lifts, the final placement fades in; the reduced-motion override below stops the animation entirely.
+     The gate hides with opacity rather than `visibility`: an element hidden that way drops its painted text, so
+     lifting the gate repaints the whole subtree and a table's background lands a frame before its glyphs do — a
+     ring with no text in it. Opacity keeps the raster and shares the channel the reveal animates. */
+  [data-slot="session-timeline-scroll"][data-restore-pending="true"] .scroll-view__viewport [data-answer-key] {
+    opacity: 0;
+  }
+
+  @keyframes timeline-restore-reveal {
+    from {
+      opacity: 0;
+    }
+  }
+
+  [data-slot="session-timeline-scroll"][data-restore-reveal="true"] .scroll-view__viewport [data-answer-key] {
+    animation: timeline-restore-reveal 200ms ease-out;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    [data-slot="session-timeline-scroll"][data-restore-reveal="true"] .scroll-view__viewport [data-answer-key] {
+      animation: none;
+    }
+  }
+
+  /* The review panel's visible width, which the header fade below tracks while the panel animates. Its fixed-width
+     content holds nothing else that reads it. */
+  #review-panel,
+  #bottom-panel {
+    container-type: inline-size;
+  }
+
+  /* Like the composer toolbar, fade only the strip's clipped end without reserving layout space. The mask belongs to
+     the scrolling strip alone: the side panel's trailing actions sit beside it in the same bar, and compositing them
+     through this fade would erase the toggle at exactly the edge it now occupies. */
+  #review-panel [data-slot="tabs-list"] {
+    --session-review-header-fade: clamp(0px, calc(100% - 100cqi), 24px);
+    mask-image: linear-gradient(
+      to right,
+      #000 calc(100% - 40px - var(--session-review-header-fade)),
+      transparent calc(100% - 40px)
+    );
+
+    &:dir(rtl) {
+      mask-image: linear-gradient(
+        to left,
+        #000 calc(100% - 40px - var(--session-review-header-fade)),
+        transparent calc(100% - 40px)
+      );
+    }
+  }
+
+  /* A running inbox row reads in the status colour. The shimmer sweep that used to carry it is gone. */
+  [data-slot="sidebar-inbox-working-status"] [data-component="text-shimmer"] {
+    color: var(--v2-state-fg-info);
+  }
+
+  /* Root rules reach every element where highlights inherit; see quote-highlight.css in session-ui. */
+  @supports selector(:host-context(*)) {
+    :root::highlight(timeline-search-hit) {
+      background-color: color-mix(in srgb, var(--v2-icon-icon-accent) 28%, transparent);
+    }
+
+    :root::highlight(timeline-search-hit-active) {
+      background-color: var(--v2-icon-icon-accent);
+      color: var(--v2-background-bg-deep);
+    }
+  }
+
+  @supports not selector(:host-context(*)) {
+    ::highlight(timeline-search-hit) {
+      background-color: color-mix(in srgb, var(--v2-icon-icon-accent) 28%, transparent);
+    }
+
+    ::highlight(timeline-search-hit-active) {
+      background-color: var(--v2-icon-icon-accent);
+      color: var(--v2-background-bg-deep);
+    }
+  }
+
+  [data-component="menu-v2-content"].desktop-app-menu {
+    min-width: 160px;
+    padding: 4px;
+  }
+
+  [data-component="menu-v2-content"].desktop-app-menu:not(.desktop-app-menu-sub) {
+    width: 160px;
+  }
+
+  /* The titlebar bar drops its list straight under the label, so the list sizes to its rows instead of the
+     hamburger's fixed column. */
+  [data-component="menu-v2-content"].desktop-app-menu.desktop-app-menu-bar {
+    width: max-content;
+    min-width: 180px;
+    max-width: min(360px, calc(100vw - 24px));
+  }
+
+  [data-component="menu-v2-content"].desktop-app-menu-sub {
+    width: max-content;
+    min-width: 240px;
+    max-width: min(360px, calc(100vw - 24px));
+  }
+
+  [data-component="menu-v2-content"].desktop-app-menu [data-slot="menu-v2-group-label"] {
+    display: flex;
+    align-items: center;
+    height: 26px;
+    padding: 0 calc(var(--spacing) * 2);
+    font-size: var(--font-size-xx-small);
+    font-weight: var(--font-weight-medium);
+    line-height: 1;
+    letter-spacing: 0.02em;
+    color: var(--text-weak);
+  }
+
+  [data-component="menu-v2-content"].desktop-app-menu [data-component="menu-v2-item"] {
+    min-height: 30px;
+    padding: 0 calc(var(--spacing) * 2);
+    gap: var(--spacing);
+    font-weight: var(--font-weight-regular);
+    line-height: var(--line-height-base);
+  }
+
+  [data-component="menu-v2-content"].desktop-app-menu [data-slot="menu-v2-item-content"] {
+    white-space: nowrap;
+    /* A label wider than the list's max width ends in an ellipsis instead of drawing over the shortcut. */
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  [data-component="menu-v2-content"].desktop-app-menu [data-slot="menu-v2-item-shortcut"] {
+    margin-left: auto;
+    color: var(--text-weak);
+    font-size: var(--font-size-xx-small);
+    font-weight: var(--font-weight-regular);
+    white-space: nowrap;
+  }
+
+  .home-session-group-header::before {
+    content: "";
+    position: absolute;
+    top: -12px;
+    left: 0;
+    width: 100%;
+    height: 12px;
+    background: var(--v2-background-bg-base);
+  }
+
+  .home-session-group-header::after {
+    content: "";
+    position: absolute;
+    top: 100%;
+    left: 0;
+    width: 100%;
+    height: 16px;
+    pointer-events: none;
+    background: linear-gradient(
+      180deg,
+      var(--v2-background-bg-base) 0%,
+      color-mix(in srgb, var(--v2-background-bg-base) 92.0456%, transparent) 7.93%,
+      color-mix(in srgb, var(--v2-background-bg-base) 84.9947%, transparent) 14.14%,
+      color-mix(in srgb, var(--v2-background-bg-base) 78.6813%, transparent) 19%,
+      color-mix(in srgb, var(--v2-background-bg-base) 72.9394%, transparent) 22.85%,
+      color-mix(in srgb, var(--v2-background-bg-base) 67.6028%, transparent) 26.05%,
+      color-mix(in srgb, var(--v2-background-bg-base) 62.5055%, transparent) 28.95%,
+      color-mix(in srgb, var(--v2-background-bg-base) 57.4815%, transparent) 31.91%,
+      color-mix(in srgb, var(--v2-background-bg-base) 52.3647%, transparent) 35.27%,
+      color-mix(in srgb, var(--v2-background-bg-base) 46.989%, transparent) 39.4%,
+      color-mix(in srgb, var(--v2-background-bg-base) 41.1884%, transparent) 44.65%,
+      color-mix(in srgb, var(--v2-background-bg-base) 34.7969%, transparent) 51.36%,
+      color-mix(in srgb, var(--v2-background-bg-base) 27.6484%, transparent) 59.9%,
+      color-mix(in srgb, var(--v2-background-bg-base) 19.5767%, transparent) 70.62%,
+      color-mix(in srgb, var(--v2-background-bg-base) 10.416%, transparent) 83.87%,
+      transparent 100%
+    );
+  }
+
+  [data-slot="titlebar-update-loader"] {
+    display: block;
+    flex-shrink: 0;
+    margin: 1px;
+    width: 12px;
+    height: 12px;
+    border-radius: var(--radius-pill);
+    border: 2px solid color-mix(in srgb, var(--v2-icon-icon-accent) 30%, transparent);
+    border-top-color: var(--v2-icon-icon-accent);
+    animation: titlebar-update-loader-spin 0.67s linear infinite;
+    transform-origin: 50% 50%;
+  }
+
+  :root[data-motion="reduce"] {
+    [data-slot="titlebar-update-loader"] {
+      animation: none;
+    }
+  }
+
+  @keyframes titlebar-update-loader-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  @keyframes home-projects-fade-top {
+    from {
+      visibility: hidden;
+    }
+    to {
+      visibility: visible;
+    }
+  }
+
+  @keyframes session-dropzone-enter {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes session-dropzone-content-enter {
+    from {
+      opacity: 0;
+      transform: translateY(4px) scale(0.96);
+    }
+  }
+
+  @keyframes session-dropzone-upload-enter {
+    from {
+      opacity: 0;
+      transform: translateY(4px) scale(0.92);
+    }
+  }
+
+  @keyframes session-dropzone-stripes-drift {
+    to {
+      background-position: 33.941px 0;
+    }
+  }
+
+  [data-component="session-dropzone"][data-visible="true"] {
+    animation: session-dropzone-enter 200ms cubic-bezier(0.215, 0.61, 0.355, 1);
+  }
+
+  [data-component="session-dropzone"][data-visible="true"] [data-slot="session-dropzone-content"] {
+    animation: session-dropzone-content-enter 200ms cubic-bezier(0.215, 0.61, 0.355, 1);
+  }
+
+  [data-component="session-dropzone"][data-visible="true"] [data-slot="session-dropzone-upload"] {
+    animation: session-dropzone-upload-enter 240ms cubic-bezier(0.215, 0.61, 0.355, 1);
+  }
+
+  [data-component="session-dropzone"][data-visible="true"] [data-slot="session-dropzone-stripes"] {
+    animation: session-dropzone-stripes-drift 3s linear infinite;
+  }
+
+  [data-component="session-dropzone"] {
+    --session-dropzone-wash: 4%;
+    --session-dropzone-stripe: 7%;
+    --session-dropzone-card: var(--v2-background-bg-base);
+  }
+
+  [data-color-scheme="dark"] [data-component="session-dropzone"] {
+    --session-dropzone-wash: 6%;
+    --session-dropzone-stripe: 14%;
+    --session-dropzone-card: var(--v2-background-bg-layer-01);
+  }
+
+  [data-component="timeline-quote"] {
+    background-color: var(--v2-background-bg-base);
+  }
+
+  [data-color-scheme="dark"] [data-component="timeline-quote"] {
+    background-color: var(--v2-background-bg-layer-02);
+  }
+
+  :root[data-motion="reduce"] {
+    [data-component="session-dropzone"][data-visible="true"],
+    [data-component="session-dropzone"][data-visible="true"] [data-slot="session-dropzone-content"],
+    [data-component="session-dropzone"][data-visible="true"] [data-slot="session-dropzone-upload"],
+    [data-component="session-dropzone"][data-visible="true"] [data-slot="session-dropzone-stripes"] {
+      animation: none;
+    }
+  }
+
+  /* A mask fades the rows themselves, so the edges work over any background, including the dropdown's. */
+  [data-slot="home-projects-viewport"][data-fade-top] {
+    --mask-start: 16px;
+  }
+
+  [data-slot="home-projects-viewport"][data-fade-bottom] {
+    --mask-end: 16px;
+  }
+
+  [data-slot="home-projects-viewport"]:is([data-fade-top], [data-fade-bottom]) {
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      black var(--mask-start, 0px),
+      black calc(100% - var(--mask-end, 0px)),
+      transparent
+    );
+    mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      black var(--mask-start, 0px),
+      black calc(100% - var(--mask-end, 0px)),
+      transparent
+    );
+  }
+
+  :root body [data-slot="session-turn-diffs-header"] {
+    height: 24px;
+    padding-block: 0;
+  }
+}
+
+/* A turn header owns the gap above the turn's first row. The row after a folded turn is that first row too, so it
+   must not also carry the group spacing its position would normally give it. Unlayered on purpose: the padding lives
+   in a utility class, and a layered rule cannot override the utilities layer. */
+[data-session-first-assistant] [data-timeline-row="AssistantPart"] {
+  padding-top: 0;
+}
+
+/* The desktop menu portal mounts on the document body, and the menu stylesheet is unlayered with its own
+   `[data-appearance="standard"]` row radius, so it outranks the component-layer rules under `.desktop-app-menu`
+   above. Match that specificity plus the appearance attribute so a dropdown row keeps the same 8px row radius as
+   the rest of the menu system. The portal sits outside `[data-replica]`, so the step is read from the shared
+   `--radius-md` token rather than a replica-local one. */
+[data-component="menu-v2-content"][data-appearance].desktop-app-menu [data-component="menu-v2-item"] {
+  border-radius: var(--radius-md);
+}

@@ -1,0 +1,31 @@
+[data-component="confirm-dialog-details"] {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--spacing) * 2);
+  margin: 0 calc(var(--spacing) * 4);
+  padding: calc(var(--spacing) * 3);
+  list-style: none;
+  border-radius: var(--radius-md);
+  background: var(--v2-background-bg-layer-02);
+}
+
+[data-component="confirm-dialog-details"] > li {
+  position: relative;
+  padding-inline-start: calc(var(--spacing) * 4);
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-compact);
+  color: var(--v2-text-text-muted);
+  overflow-wrap: anywhere;
+}
+
+[data-component="confirm-dialog-details"] > li::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: calc(var(--spacing) * 1.5);
+  top: calc(var(--line-height-compact) / 2);
+  width: 3px;
+  height: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--v2-text-text-faint);
+  transform: translateY(-50%);
+}

@@ -1,0 +1,64 @@
+/* Every pill in the composer lane shares one capsule: its surface, overlays, focus ring and touch size.
+   The surface is the menu's liquid-glass material, so a pill floating over the timeline reads as an overlay
+   rather than a solid chip. */
+[data-composer-pill] {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  min-width: 0;
+  max-width: 100%;
+  padding-inline: 10px;
+  /* The elevation draws the hairline; a second border would double it. */
+  border: var(--hairline) solid transparent;
+  border-radius: var(--radius-lg);
+  background: var(--v2-material-surface-strong);
+  backdrop-filter: var(--v2-material-blur-thick);
+  box-shadow: var(--v2-elevation-raised);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: var(--line-height-compact);
+  letter-spacing: -0.04px;
+  white-space: nowrap;
+  color: var(--v2-text-text-base);
+  outline: none;
+
+  &:focus-visible {
+    outline: 2px solid var(--v2-border-border-focus);
+    outline-offset: 2.5px;
+  }
+
+  /* Overlays layer over the capsule's own surface. */
+  @media (hover: hover) {
+    &:hover:not(:active, [data-expanded]) {
+      background-image: linear-gradient(var(--v2-overlay-simple-overlay-hover), var(--v2-overlay-simple-overlay-hover));
+    }
+  }
+
+  &:active:not([data-expanded]) {
+    background-image: linear-gradient(
+      var(--v2-overlay-simple-overlay-pressed),
+      var(--v2-overlay-simple-overlay-pressed)
+    );
+  }
+
+  /* While its popover is open, the pill stays on the same glass and only takes the pressed overlay. */
+  &[data-expanded] {
+    background-color: var(--v2-material-surface-strong);
+    background-image: linear-gradient(
+      var(--v2-overlay-simple-overlay-pressed),
+      var(--v2-overlay-simple-overlay-pressed)
+    );
+  }
+
+  /* The timeline's tail reserves this height (tailSize in timeline/virtualizer.tsx); change both together. */
+  @media (hover: none) {
+    min-height: 44px;
+  }
+}
+
+/* The pill panels wear the shared floating surface; only their width belongs to the composer. */
+[data-composer-pill-panel] {
+  max-width: calc(100vw - 56px);
+}

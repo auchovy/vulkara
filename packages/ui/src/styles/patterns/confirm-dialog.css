@@ -1,0 +1,26 @@
+/*
+ * Confirmation dialog. Only irreversible, destructive actions open one. The
+ * footer keeps cancel on the left and the confirming action on the right; the
+ * order is DOM order, these rules only keep the row stable.
+ */
+
+[data-component="dialog-v2"] [data-slot="dialog-footer"] {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+}
+
+/* A destructive confirmation never shrinks its own label or wraps the row. */
+[data-component="dialog-v2"] [data-slot="dialog-footer"] > [data-variant="danger"] {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* Cancel is the autofocus target; the destructive button stays out of reach of
+   a stray Enter until the user moves to it on purpose. */
+[data-component="dialog-v2"] [data-slot="dialog-footer"] > [data-variant="danger"]:focus-visible {
+  outline-offset: 2px;
+}

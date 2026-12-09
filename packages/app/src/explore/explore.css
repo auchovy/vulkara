@@ -1,0 +1,1247 @@
+/* Explore: one page for the plugins and skills a server makes available. */
+@import "@vulkara/ui/document-surface.css";
+
+.explore-content {
+  width: 100%;
+  min-height: 0;
+  /* The pane inside owns its scrolling, so the page never scrolls as a whole. */
+  overflow: hidden;
+}
+
+/* The page scrolls at the panel's edge; its contents keep the session reading measure and stay centred. */
+.explore-note {
+  margin: 16px 0 0;
+  font-size: 12px;
+  line-height: var(--line-height-compact);
+  color: var(--v2-text-text-faint);
+}
+
+.explore-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  background: var(--v2-background-bg-layer-02);
+  font-size: 12px;
+  line-height: var(--line-height-base);
+  color: var(--v2-text-text-base);
+}
+
+.explore-form-error {
+  margin: 0;
+  font-size: 12px;
+  line-height: var(--line-height-base);
+  color: var(--v2-state-fg-danger);
+  overflow-wrap: anywhere;
+}
+
+/* A failed plugin's error: the summary names the failure, while the whole stack stays folded in a bounded, scrollable
+   box so a long `Cause.pretty` cannot stretch the page. */
+.explore-plugin-error {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 20px;
+  padding: 12px 12px;
+  min-width: 0;
+  border-radius: var(--radius-md);
+  background: var(--v2-background-bg-layer-01);
+  box-shadow: inset 0 0 0 var(--hairline) var(--v2-border-border-muted);
+}
+
+.explore-plugin-error-summary {
+  margin: 0;
+  font-size: 13px;
+  line-height: var(--line-height-base);
+  font-weight: var(--font-weight-medium);
+  color: var(--v2-state-fg-danger);
+  overflow-wrap: anywhere;
+}
+
+.explore-plugin-error-details {
+  min-width: 0;
+}
+
+.explore-plugin-error-details > summary {
+  cursor: pointer;
+  font-size: 12px;
+  line-height: var(--line-height-compact);
+  color: var(--v2-text-text-muted);
+}
+
+.explore-plugin-error-pre {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  max-height: 240px;
+  overflow: auto;
+  border-radius: var(--radius-md);
+  background: var(--v2-background-bg-layer-02);
+  font-family: var(--font-family-mono);
+  font-size: 12px;
+  line-height: var(--line-height-base);
+  color: var(--v2-text-text-base);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.explore-plugin-error-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.explore-plugin-error-ref {
+  min-width: 0;
+  font-family: var(--font-family-mono);
+  font-size: 12px;
+  color: var(--v2-text-text-base);
+  overflow-wrap: anywhere;
+}
+
+.explore-plugin-error-export {
+  margin: 0;
+  font-size: 12px;
+  line-height: var(--line-height-base);
+  color: var(--v2-state-fg-danger);
+  overflow-wrap: anywhere;
+}
+
+/* The manual recovery for a failed plugin: a retry button, with its own error kept under it. */
+.explore-plugin-retry {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* Plugins: a full-width catalog grouped by category; opening one replaces it with that plugin's page. */
+
+/* Rows the settings extension list reuses, kept here because both surfaces share the same quiet row treatment. The
+   list card gives every row a box that reaches the card edge and applies the horizontal inset as padding, so the
+   hover and selected fills span the card without the row bleeding itself. The fill is a band, not a chip, so the
+   6px radius goes with it. */
+.explore-plugin-row {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: default;
+}
+
+/* The select is one half of a row: the lead bleeds to the card's left edge only, and stops before the actions. It
+   cancels exactly the row's inset, so it stays flush at any card width without a literal 16px. */
+.explore-plugin-select {
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
+  margin-inline-start: calc(-1 * var(--settings-list-inset-start));
+  padding-inline-start: var(--settings-list-inset-start);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .explore-plugin-row:hover,
+  .explore-plugin-select:hover {
+    background: var(--v2-overlay-simple-overlay-hover);
+  }
+}
+
+.explore-plugin-row[data-selected],
+.explore-plugin-row[data-selected]:hover,
+.explore-plugin-select[data-selected],
+.explore-plugin-select[data-selected]:hover {
+  background: var(--v2-overlay-simple-overlay-pressed);
+}
+
+.explore-plugin-row:focus-visible,
+.explore-plugin-select:focus-visible {
+  outline: 2px solid var(--v2-border-border-focus);
+  outline-offset: -2px;
+}
+
+.explore-catalog-about {
+  margin: 24px 0 0;
+  font-size: 13px;
+  line-height: var(--line-height-base);
+  color: var(--v2-text-text-base);
+}
+
+.explore-catalog-section {
+  margin-top: 36px;
+}
+
+.explore-catalog-section-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  padding-bottom: 8px;
+  border-bottom: var(--hairline) solid var(--v2-border-border-base);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: var(--line-height-base);
+  color: var(--v2-text-text-base);
+}
+
+.explore-catalog-section-count {
+  color: var(--v2-text-text-muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.explore-catalog-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.explore-catalog-list-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+}
+
+.explore-catalog-list-icon {
+  display: flex;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-md);
+  background: var(--v2-background-bg-layer-02);
+  color: var(--v2-icon-icon-muted);
+}
+
+.explore-catalog-list-icon > svg {
+  width: 15px;
+  height: 15px;
+}
+
+.explore-catalog-list-name {
+  min-width: 0;
+  font-size: 13px;
+  line-height: var(--line-height-compact);
+  color: var(--v2-text-text-base);
+}
+
+.explore-catalog-skill {
+  align-items: flex-start;
+}
+
+.explore-catalog-skill-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.explore-catalog-skill-description {
+  font-size: 12px;
+  line-height: var(--line-height-base);
+  color: var(--v2-text-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.explore-catalog-facts {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: 12px;
+  margin: 32px 0 0;
+  padding-block: 16px;
+  border-block: var(--hairline) solid var(--v2-border-border-base);
+}
+
+.explore-catalog-facts > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.explore-catalog-facts dt {
+  margin: 0;
+  font-size: 12px;
+  line-height: var(--line-height-compact);
+  color: var(--v2-text-text-muted);
+}
+
+.explore-catalog-facts dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  line-height: var(--line-height-compact);
+  color: var(--v2-text-text-base);
+  overflow-wrap: anywhere;
+}
+
+.explore-catalog-facts code {
+  font-family: var(--v2-font-family-code);
+  font-size: 12px;
+  line-height: var(--line-height-compact);
+  color: var(--v2-text-text-base);
+  user-select: text;
+}
+
+.explore-catalog-feature {
+  padding: 1px 6px;
+  border-radius: var(--radius-xs);
+  background: var(--v2-background-bg-layer-02);
+  font-size: 11px;
+  line-height: var(--line-height-compact);
+  color: var(--v2-text-text-muted);
+}
+
+.explore-catalog-detail-note {
+  margin-bottom: 12px;
+}
+
+/* Skills: the same detail page as plugins, plus the SKILL.md the skill carries. */
+
+.explore-catalog-path {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: var(--line-height-compact);
+  color: var(--v2-text-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  user-select: text;
+}
+
+.explore-catalog-reference {
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: var(--v2-font-family-code);
+  font-size: 12px;
+  line-height: var(--line-height-compact);
+  color: var(--v2-text-text-muted);
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .explore-catalog-reference:hover {
+    color: var(--v2-text-text-base);
+  }
+}
+
+.explore-catalog-reference:focus-visible {
+  border-radius: var(--radius-xs);
+  outline: 2px solid var(--v2-border-border-focus);
+  outline-offset: 2px;
+}
+
+.explore-catalog-actions {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+/* The skill page fixes its header and scrolls the SKILL.md in a full-width scrollport, so the scrollbar sits
+   on the panel edge while the document stays on the session reading measure. */
+.explore-skill-detail {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.explore-skill-head {
+  flex-shrink: 0;
+  /* The scrollport reserves its gutter even when empty; reserve the same on the header so both columns centre alike. */
+  padding-inline-end: var(--scrollbar-size, 8px);
+}
+
+.explore-skill-head .explore-catalog-page-body {
+  padding-block-end: 0;
+}
+
+.explore-skill-head .explore-catalog-section-title {
+  margin-top: 36px;
+}
+
+.explore-skill-document-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.explore-skill-document-column {
+  display: flex;
+  width: 100%;
+  max-width: var(--container-session, 840px);
+  min-height: 100%;
+  flex-direction: column;
+  margin-inline: auto;
+  /* The scrollport runs to the panel edge so its scrollbar sits there; the document surface keeps its own bottom
+     inset here, so the SKILL.md panel does not end flush with the window. */
+  padding: 16px 24px 40px;
+}
+
+.explore-skill-document-surface {
+  flex: 1;
+  padding: 32px 24px;
+}
+
+.explore-skill-document-content {
+  width: 100%;
+  max-width: 768px;
+  margin-inline: auto;
+}
+
+/* The autoinvoke switch sits in its own row under the introduction. */
+.explore-catalog-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-top: 24px;
+  padding-block: 16px;
+  border-block: var(--hairline) solid var(--v2-border-border-base);
+}
+
+.explore-catalog-toggle-copy {
+  min-width: 0;
+}
+
+.explore-catalog-toggle-title {
+  display: block;
+  font-size: 13px;
+  line-height: var(--line-height-compact);
+  color: var(--v2-text-text-base);
+}
+
+.explore-catalog-toggle-description {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: var(--line-height-compact);
+  color: var(--v2-text-text-muted);
+}
+
+/* Install and remove dialogs share one reading column. */
+
+.explore-install-body {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  gap: 12px;
+  /* 4px here plus the header's own 16px gives the section its 20px rhythm. */
+  padding: 4px 16px 0;
+  overflow-y: auto;
+}
+
+.explore-install-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: var(--line-height-base);
+  color: var(--v2-text-text-muted);
+}
+
+/* A catalog plugin is already chosen, so the dialog shows what will be installed instead of an empty field. */
+.explore-install-target {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 12px;
+  border-radius: var(--radius-lg);
+  background: var(--v2-background-bg-layer-02);
+}
+
+.explore-install-target-name {
+  font-size: var(--font-size-base);
+  font-weight: 500;
+  line-height: var(--line-height-compact);
+  color: var(--v2-text-text-base);
+}
+
+.explore-install-target-package {
+  font-family: var(--v2-font-family-code);
+  font-size: var(--font-size-x-small);
+  line-height: var(--line-height-base);
+  color: var(--v2-text-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.explore-install-path {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  background: var(--v2-background-bg-layer-02);
+  font-family: var(--v2-font-family-code);
+  font-size: var(--font-size-x-small);
+  line-height: var(--line-height-base);
+  color: var(--v2-text-text-base);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.explore-field {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* The shared fields default to 280px; inside a dialog a field follows its column instead. */
+.explore-field [data-component="text-input-v2"],
+.explore-field [data-component="textarea-v2"] {
+  width: 100%;
+  min-width: 0;
+}
+
+.explore-field-label {
+  font-size: var(--font-size-x-small);
+  line-height: var(--line-height-compact);
+  color: var(--v2-text-text-muted);
+}
+
+.explore-field-hint {
+  font-size: var(--font-size-x-small);
+  line-height: var(--line-height-compact);
+  color: var(--v2-text-text-faint);
+}
+
+/* Install card: the mark, the name and version, then what the plugin brings. */
+.explore-install-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.explore-install-head-icon {
+  display: flex;
+  width: 40px;
+  height: 40px;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-md);
+  background: var(--v2-background-bg-layer-02);
+}
+
+.explore-install-head-text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.explore-install-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+}
+
+.explore-install-facts > div {
+  display: flex;
+  gap: 10px;
+  font-size: 13px;
+  line-height: var(--line-height-compact);
+}
+
+.explore-install-facts dt {
+  flex: none;
+  width: 44px;
+  color: var(--v2-text-text-muted);
+}
+
+.explore-install-facts dd {
+  min-width: 0;
+  margin: 0;
+  color: var(--v2-text-text-base);
+  overflow-wrap: anywhere;
+}
+
+/* The installed plugin page ends with its one management action. */
+.explore-catalog-detail-actions {
+  display: flex;
+  justify-content: flex-start;
+  margin-top: 20px;
+}
+
+/* Install review: one sheet of paper shows the catalog skill, so the dialog reads as the document it becomes. */
+.explore-skill-body {
+  min-height: 0;
+}
+
+.explore-skill-scroll {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  padding: 0 16px 16px;
+  overflow-y: auto;
+}
+
+/* The sheet grows with the skill it holds. Without this the flex item shrinks to the scrollport and the body text
+   spills past the sheet's border, while the sheet stays the height of the visible area. */
+.explore-skill-paper {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 100%;
+  flex: 0 0 auto;
+  padding: 56px clamp(24px, 9%, 72px) 48px;
+}
+
+.explore-skill-page {
+  display: flex;
+  width: 100%;
+  max-width: 640px;
+  margin-inline: auto;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* The skill's title and standfirst, read only: the catalog entry owns this copy, so the sheet never turns into a form. */
+.explore-skill-preview-name {
+  margin: 0;
+  font-size: var(--font-size-x-large);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-large);
+  letter-spacing: -0.02em;
+  color: var(--v2-text-text-base);
+}
+
+.explore-skill-preview-summary {
+  margin: 0;
+  font-size: var(--font-size-base);
+  line-height: var(--line-height-base);
+  color: var(--v2-text-text-muted);
+}
+
+.explore-skill-preview-body {
+  min-width: 0;
+}
+
+.explore-skill-divider {
+  height: 1px;
+  margin-block: 6px 4px;
+  background: var(--v2-border-border-muted);
+}
+
+.explore-skill-foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 4px 0;
+}
+
+.explore-skill-hint {
+  margin: 0;
+  font-size: var(--font-size-x-small);
+  line-height: var(--line-height-compact);
+  color: var(--v2-text-text-faint);
+}
+
+.explore-skill-path {
+  margin: 0;
+  min-width: 0;
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xx-small);
+  line-height: var(--line-height-compact);
+  color: var(--v2-text-text-faint);
+  overflow-wrap: anywhere;
+  text-align: end;
+}
+
+/* Version pills in the install card: one tap picks which local bundle the host unpacks. */
+.explore-version-options {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.explore-version-option {
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--v2-background-bg-layer-02);
+  color: var(--v2-text-text-muted);
+  font-size: var(--font-size-x-small);
+  line-height: var(--line-height-compact);
+  font-variant-numeric: tabular-nums;
+  cursor: default;
+}
+
+.explore-version-option:hover {
+  background: var(--v2-overlay-simple-overlay-hover);
+  color: var(--v2-text-text-base);
+}
+
+.explore-version-option[data-selected] {
+  background: var(--v2-overlay-simple-overlay-pressed);
+  color: var(--v2-text-text-base);
+}
+
+.explore-version-option:focus-visible {
+  outline: 2px solid var(--v2-border-border-focus);
+  outline-offset: 1px;
+}
+
+/* ---------- inside a fused module card: the same detail sections, at the card's own 12px rhythm ---------- */
+
+.module-card-body .explore-catalog-about,
+.module-card-body .explore-catalog-section,
+.module-card-body .explore-catalog-facts,
+.module-card-body .explore-catalog-toggle,
+.module-card-body .explore-plugin-error,
+.module-card-body .explore-plugin-retry,
+.module-card-body .explore-note {
+  margin-top: 0;
+}
+
+.module-card-body .explore-catalog-facts {
+  padding-block: 12px;
+}
+
+.module-card-body .explore-catalog-toggle {
+  padding-block: 12px;
+}
+
+/* A skill's SKILL.md fills the space the page has left, so the window's bottom edge is not left empty. */
+.module-skill-doc {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: var(--v2-background-bg-layer-02);
+}
+
+.module-skill-doc [data-slot="artifact-markdown-content"] {
+  min-width: 0;
+}
+
+/* Rows pack into columns; each one opens its own page instead of expanding in place. */
+.module-grid.explore-grid {
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  align-items: start;
+}
+
+/* An entry's own page: the same facts and sections the card body used, on the reading measure. The detail
+   column absorbs the page's remaining height so a document inside it can reach the window's bottom edge. */
+.explore-detail {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.explore-detail .explore-catalog-about,
+.explore-detail .explore-catalog-facts,
+.explore-detail .explore-catalog-section,
+.explore-detail .explore-catalog-toggle,
+.explore-detail .explore-plugin-error,
+.explore-detail .explore-plugin-retry,
+.explore-detail .explore-note {
+  margin-top: 0;
+}
+
+.explore-detail .explore-catalog-facts {
+  padding-block: 0;
+}
+
+.explore-detail .explore-note {
+  margin-top: 4px;
+}
+
+/* A detail page that ends in a document keeps a token bottom inset, not the list page's reading measure. */
+.module-page-inner:has(> .explore-detail) {
+  padding-bottom: 24px;
+}
+
+/* A page whose body is one long document fills the window height instead of growing past it: the page itself keeps no
+   overflow, the document is the only scrollport, and the bottom inset above is the only space under it. */
+.module-page-inner:has(.module-skill-doc) {
+  height: 100%;
+  min-height: 0;
+}
+
+/* ---------- the market list: one centred column of categories, one install action per row ---------- */
+
+/* The list takes the widest reading measure the other module pages allow, so two columns of rows fit. */
+.module-page-inner[data-wide]:has(> .explore-market) {
+  max-width: 948px;
+  gap: 0;
+  padding: 24px 24px 88px;
+}
+
+.explore-market {
+  display: flex;
+  flex-direction: column;
+  container-type: inline-size;
+}
+/* The shelf switch sits above the title as two quiet labels, the way the reference splits its two pages. */
+/* The tab row keeps the page's own rhythm; the control itself owns every pixel of
+   its track, segments and motion. */
+/* A shelf switcher is as wide as its two labels: the column's stretch would
+   otherwise turn it into two 450px bars. */
+.explore-market-tabs {
+  align-self: flex-start;
+  margin: 16px 0 20px;
+}
+
+.explore-market-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.explore-market-head h1 {
+  margin: 0;
+  color: var(--v2-text-text-base);
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 28px;
+  letter-spacing: -0.03em;
+}
+
+.explore-market-sub {
+  margin: 8px 0 0;
+  color: var(--v2-text-text-muted);
+  font-size: 14px;
+  line-height: var(--line-height-base);
+}
+
+.explore-market-tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding-top: 2px;
+}
+
+.explore-market-search {
+  display: flex;
+  width: 200px;
+  height: 32px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  border-radius: var(--radius-lg);
+  background: var(--v2-background-bg-layer-01);
+  box-shadow: inset 0 0 0 var(--hairline) var(--v2-border-border-base);
+  color: var(--v2-text-text-muted);
+  transition:
+    background 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.explore-market-search:focus-within {
+  background: var(--v2-background-bg-layer-02);
+  box-shadow: inset 0 0 0 1px var(--v2-border-border-strong);
+}
+
+.explore-market-search-icon {
+  flex: none;
+  color: var(--v2-text-text-faint);
+}
+
+.explore-market-search input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  background: none;
+  outline: none;
+  color: var(--v2-text-text-base);
+  font: inherit;
+  font-size: 13px;
+  line-height: var(--line-height-compact);
+}
+
+.explore-market-search input::placeholder {
+  color: var(--v2-text-text-faint);
+}
+
+.explore-market-icon {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--v2-icon-icon-muted);
+  cursor: default;
+  transition:
+    background 120ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 120ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (hover: hover) {
+  .explore-market-icon:hover:not(:disabled) {
+    background: var(--v2-overlay-simple-overlay-hover);
+    color: var(--v2-text-text-base);
+  }
+}
+
+.explore-market-icon:disabled {
+  opacity: 0.45;
+}
+
+.explore-market-icon:focus-visible {
+  outline: 2px solid var(--v2-border-border-focus);
+  outline-offset: 1px;
+}
+
+/* The one high-contrast control on the page, matching the reference's white pill. */
+.explore-market-add {
+  display: inline-flex;
+  height: 32px;
+  margin-left: 4px;
+  padding: 0 12px;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--v2-text-text-base);
+  color: var(--v2-background-bg-base);
+  font: inherit;
+  font-size: 13px;
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-compact);
+  cursor: default;
+  transition: opacity 120ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (hover: hover) {
+  .explore-market-add:hover {
+    opacity: 0.86;
+  }
+}
+
+.explore-market-add:focus-visible {
+  outline: 2px solid var(--v2-border-border-focus);
+  outline-offset: 2px;
+}
+
+.explore-market-section + .explore-market-section {
+  margin-top: 24px;
+}
+
+/* A category inside a shelf: smaller and quieter than the shelf heading, so the two levels read apart. */
+.explore-market-section-title {
+  margin: 0 0 8px;
+  color: var(--v2-text-text-muted);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: var(--line-height-compact);
+  letter-spacing: 0;
+}
+
+.explore-market-groups {
+  margin-top: 32px;
+}
+
+.explore-market-group + .explore-market-group {
+  margin-top: 56px;
+}
+
+.explore-market-group-head {
+  display: flex;
+  margin: 0 0 12px;
+  align-items: center;
+  gap: 12px;
+}
+
+.explore-market-group-title {
+  flex: none;
+  margin: 0;
+  color: var(--v2-text-text-base);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+  letter-spacing: -0.014em;
+}
+
+/* One hairline carries the group across the content column, so the rows below read as its contents. */
+.explore-market-group-rule {
+  flex: 1;
+  border-top: var(--hairline) solid var(--v2-border-border-muted);
+}
+
+.explore-market-items {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 44px;
+}
+
+.explore-market-row {
+  display: grid;
+  height: 60px;
+  margin: 0 -10px;
+  padding: 0 10px;
+  grid-template-columns: 40px minmax(0, 1fr) 26px;
+  align-items: center;
+  gap: 12px;
+  border-radius: var(--radius-md);
+  cursor: default;
+  transition: background 120ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (hover: hover) {
+  .explore-market-row:hover {
+    background: var(--v2-overlay-simple-overlay-hover);
+  }
+}
+
+.explore-market-row:focus-visible {
+  outline: none;
+  background: var(--v2-overlay-simple-overlay-hover);
+  box-shadow: inset 0 0 0 1px var(--v2-border-border-strong);
+}
+
+/* The tile is the entry's identity: its manifest mark, or its initial over a colour of its own. The palette is
+   brand identity, the one place a fixed colour is the content rather than the chrome. */
+.explore-market-tile {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  overflow: hidden;
+  /* Match a rounded avatar's corner (radius-sm, as the org avatar uses), not a quarter of the tile: at 40px
+     that read far too round beside the list rows. */
+  border-radius: var(--radius-sm);
+  background: var(--v2-background-bg-layer-03);
+  color: var(--v2-text-text-contrast);
+}
+
+/* A mark that paints its own background fills the plate, so the plate must not paint one behind it: its fill would
+   show as a rim along the mark's antialiased edge and read as a frame around it. The plate still paints the tone for
+   the shared glyphs, which carry no background of their own. */
+.explore-market-tile:has(> .explore-market-mark) {
+  background: transparent;
+}
+
+.explore-market-tile[data-tone="0"] {
+  background: #2f66d0;
+}
+
+.explore-market-tile[data-tone="1"] {
+  background: #5b46d9;
+}
+
+.explore-market-tile[data-tone="2"] {
+  background: #2b7a4b;
+}
+
+.explore-market-tile[data-tone="3"] {
+  background: #c47a12;
+}
+
+.explore-market-tile[data-tone="4"] {
+  background: #0f8f8a;
+}
+
+.explore-market-tile[data-tone="5"] {
+  background: #c04a5c;
+}
+
+.explore-market-tile[data-tone="6"] {
+  background: #4a5568;
+}
+
+.explore-market-tile[data-tone="7"] {
+  background: #a03bd6;
+}
+
+/* A skill without its own mark keeps the shared glyph on its generated colour, so every skill row reads as a skill. */
+.explore-market-glyph {
+  display: block;
+  width: 24px;
+  height: 24px;
+}
+
+/* An entry's own mark is drawn on the tile itself: it fills the 40px square and paints its own background, and the
+   tile clips its corners instead of framing it. */
+.explore-market-mark {
+  display: block;
+  width: 40px;
+  height: 40px;
+}
+
+.explore-market-mark > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.explore-market-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.explore-market-title {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+.explore-market-name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--v2-text-text-base);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: var(--line-height-compact);
+  letter-spacing: -0.006em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A 12px meta chip beside the name: the name truncates first, the chip never does. */
+.explore-market-badge {
+  display: inline-flex;
+  height: 18px;
+  flex: none;
+  padding: 0 6px;
+  align-items: center;
+  border-radius: var(--radius-sm);
+  background: var(--v2-background-bg-layer-02);
+  color: var(--v2-text-text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.explore-market-desc {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--v2-text-text-muted);
+  font-size: 13px;
+  line-height: var(--line-height-compact);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.explore-market-row[data-failed] .explore-market-desc {
+  color: var(--v2-state-fg-danger);
+}
+
+.explore-market-act {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--v2-icon-icon-faint);
+  cursor: default;
+  transition:
+    background 120ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 120ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (hover: hover) {
+  .explore-market-row:hover .explore-market-act {
+    color: var(--v2-text-text-base);
+  }
+
+  .explore-market-act:hover {
+    background: var(--v2-overlay-simple-overlay-hover);
+  }
+}
+
+.explore-market-act:focus-visible {
+  outline: 2px solid var(--v2-border-border-focus);
+  outline-offset: -2px;
+}
+
+.explore-market-empty {
+  padding: 64px 0;
+}
+
+.explore-market-empty strong {
+  display: block;
+  color: var(--v2-text-text-base);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: var(--line-height-base);
+}
+
+.explore-market-empty span {
+  display: block;
+  margin-top: 6px;
+  color: var(--v2-text-text-muted);
+  font-size: 13px;
+  line-height: var(--line-height-compact);
+}
+
+.explore-market-loading {
+  display: grid;
+  padding: 72px 0;
+  place-items: center;
+  color: var(--v2-text-text-muted);
+}
+
+@container (max-width: 640px) {
+  .explore-market-items {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 900px) {
+  .explore-market-head {
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .explore-market-tools {
+    width: 100%;
+  }
+
+  .explore-market-search {
+    width: auto;
+    min-width: 150px;
+    flex: 1;
+  }
+
+  .explore-market-head h1 {
+    font-size: 24px;
+    line-height: 28px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .explore-market-row,
+  .explore-market-act,
+  .explore-market-search,
+  .explore-market-add,
+  .explore-market-icon,
+  .explore-market-tabs button {
+    transition: none;
+  }
+}
+

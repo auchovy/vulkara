@@ -1,0 +1,177 @@
+[data-slot="mobile-drawer-content"]:has([data-slot="model-selector-drawer"]) {
+  padding-left: 0;
+  padding-right: 0;
+}
+
+[data-slot="model-selector-drawer"] {
+  /* Keep the gutter inside each scroll boundary so outlines are not clipped. */
+  [data-slot="model-selector-search"],
+  .settings-models,
+  [data-slot="model-selector-actions"] {
+    padding-left: max(12px, env(safe-area-inset-left, 0px));
+    padding-right: max(12px, env(safe-area-inset-right, 0px));
+  }
+
+  [data-component="settings-list"][data-variant="catalog"] {
+    --settings-list-inset: 12px;
+  }
+
+  .settings-models-console-groups {
+    margin-inline-start: 4px;
+    padding-inline-start: 8px;
+  }
+
+  .provider-model-group-trigger {
+    padding-inline: 12px;
+  }
+
+  /* The nested model list carries the row inset itself, so the group does not add a second one. */
+  .provider-model-group-models {
+    padding-inline: 0;
+  }
+}
+
+/*
+ * The palette's container, search field, row metrics and header come from the compact block in
+ * `shell/commands/dialog.css`, which this file loads after. Repeating a visual rule here would therefore win and drift
+ * away from it, so only what the model list adds on top lives in this block.
+ */
+.model-dialog {
+  /*
+   * Sections have no box (see below), so the list cannot measure them for its own top fade; the header draws that
+   * instead.
+   */
+  [data-component="search-list"] [data-slot="search-list-fade"] {
+    display: none;
+  }
+
+  /*
+   * Without a box, a section no longer bounds its header, so every header sticks for the whole list and the next one
+   * slides over it, as on the home page, instead of pushing it away. Losing the section box also loses its row gap, so
+   * the results box carries it.
+   */
+  [data-component="search-list"] [data-slot="search-list-section"] {
+    display: contents;
+  }
+
+  [data-component="search-list"] [data-slot="search-list-results"] {
+    gap: 4px;
+  }
+
+  /*
+   * The compact block owns the header's typography, padding and material. The model list only adds the fade, since
+   * `display: contents` leaves the shared list nothing to measure for its own top fade.
+   */
+  [data-component="search-list"] [data-slot="search-list-header"] {
+    /* A short, plain fade: a tall multi-stop gradient plus blur reads as a smudge between dense groups. */
+    &::after {
+      position: absolute;
+      top: 100%;
+      inset-inline: 0;
+      height: 8px;
+      background: linear-gradient(var(--v2-material-surface-strong), transparent);
+      content: "";
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    &[data-stuck]::after {
+      opacity: var(--model-dialog-header-fade, 0);
+    }
+  }
+
+  [data-component="search-list"] [data-slot="search-list-row"] {
+    justify-content: flex-start;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: var(--line-height-compact);
+    letter-spacing: -0.01px;
+  }
+
+  [data-slot="model-dialog-check"] {
+    display: flex;
+    width: 20px;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    color: var(--v2-icon-icon-accent);
+  }
+
+  [data-slot="model-dialog-name"] {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    align-items: center;
+    gap: 6px;
+
+    /* The provider belongs to the model as a qualifier, so it sits quieter and closer than a peer column. */
+    > .text-v2-text-text-faint {
+      font-size: 12px;
+      font-weight: 400;
+    }
+  }
+
+  [data-slot="model-dialog-variant"] {
+    display: flex;
+    min-width: 0;
+    max-width: 140px;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 2px;
+    padding: 1px 8px;
+    border-radius: var(--radius-pill);
+    background: var(--v2-background-bg-layer-02);
+    color: var(--v2-text-text-muted);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 18px;
+
+    &[data-default] {
+      color: var(--v2-text-text-faint);
+    }
+  }
+
+  [data-slot="model-dialog-hints"] {
+    display: flex;
+    height: 32px;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+    padding: 0 12px;
+    border-top: var(--hairline) solid var(--v2-border-border-muted);
+    color: var(--v2-text-text-faint);
+    font-size: 11px;
+
+    > span {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+  }
+}
+
+/*
+ * The model list is a picker, not a settings list: a row highlights as one rounded block. The shared full-height
+ * divider would cut through the selected row, and rounding only the first and last rows leaves a square block in the
+ * middle, so the list drops the divider and every row carries its own corner radius.
+ */
+.model-dialog [data-component="settings-list"][data-variant="catalog"],
+[data-slot="model-selector-drawer"] [data-component="settings-list"][data-variant="catalog"] {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.model-dialog [data-component="settings-list"][data-variant="catalog"] > [data-component="settings-row"],
+[data-slot="model-selector-drawer"] [data-component="settings-list"][data-variant="catalog"] > [data-component="settings-row"] {
+  border-radius: var(--settings-radius-sm);
+}
+
+.model-dialog [data-component="settings-list"][data-variant="catalog"] > [data-component="settings-row"]::after,
+[data-slot="model-selector-drawer"]
+  [data-component="settings-list"][data-variant="catalog"]
+  > [data-component="settings-row"]::after {
+  display: none;
+}

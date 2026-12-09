@@ -1,0 +1,556 @@
+@import "@vulkara/ui/document-surface.css";
+
+[data-slot="knowledge-panel"] {
+  /* Tones are picked per card so a flat grid still reads as a set of distinct collections. */
+  --knowledge-tone: var(--v2-blue-500);
+}
+
+.knowledge-scroll {
+  scrollbar-width: none;
+}
+
+/* The document pane fills the panel; the page has no sheet, frame or shadow of its own. */
+.knowledge-preview {
+  container-type: inline-size;
+}
+
+[data-slot="knowledge-document"] {
+  min-height: 100%;
+}
+
+[data-slot="knowledge-document"] [data-slot="artifact-markdown-page"] {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 32px 40px 48px;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* `document-surface` paints its hairline border in a pseudo-element, so the page switches it off. */
+[data-slot="knowledge-document"] [data-slot="artifact-markdown-page"]::after {
+  display: none;
+}
+
+[data-slot="knowledge-document"] [data-slot="artifact-markdown-content"] {
+  width: 100%;
+  max-width: none;
+}
+
+@container (max-width: 800px) {
+  [data-slot="knowledge-document"] [data-slot="artifact-markdown-page"] {
+    padding: 20px 16px 32px;
+  }
+}
+
+.knowledge-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(228px, 1fr));
+}
+
+.knowledge-card[data-tone="0"] {
+  --knowledge-tone: var(--v2-blue-500);
+}
+
+.knowledge-card[data-tone="1"] {
+  --knowledge-tone: var(--v2-purple-500);
+}
+
+.knowledge-card[data-tone="2"] {
+  --knowledge-tone: var(--v2-orange-500);
+}
+
+.knowledge-card[data-tone="3"] {
+  --knowledge-tone: var(--v2-green-500);
+}
+
+.knowledge-card[data-tone="4"] {
+  --knowledge-tone: var(--v2-pink-500);
+}
+
+.knowledge-card[data-tone="5"] {
+  --knowledge-tone: var(--v2-cyan-500);
+}
+
+.knowledge-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 128px;
+  padding: 12px;
+  overflow: hidden;
+  border: var(--hairline) solid var(--v2-border-border-muted);
+  border-radius: var(--radius-lg);
+  text-align: start;
+  background:
+    linear-gradient(160deg, color-mix(in oklab, var(--knowledge-tone) 14%, transparent), transparent 60%),
+    var(--v2-background-bg-layer-01);
+}
+
+.knowledge-card:hover {
+  border-color: color-mix(in oklab, var(--knowledge-tone) 55%, var(--v2-border-border-muted));
+}
+
+.knowledge-card-icon {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-md);
+  color: var(--knowledge-tone);
+  background: color-mix(in oklab, var(--knowledge-tone) 18%, transparent);
+}
+
+.knowledge-card-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 128px;
+  padding: 12px;
+  border: 1px dashed var(--v2-border-border-muted);
+  border-radius: var(--radius-lg);
+  color: var(--v2-text-text-faint);
+}
+
+.knowledge-card-add:hover {
+  border-color: var(--v2-border-border-strong);
+  color: var(--v2-text-text-base);
+}
+
+/* The shared field fixes its width at 280px; the dialog's name field spans the dialog instead. */
+.knowledge-name-field[data-component="text-input-v2"] {
+  width: 100%;
+}
+
+/* The file search follows the resizable list column instead of the shared 280px field width. */
+.knowledge-file-search[data-component="text-input-v2"] {
+  width: 100%;
+}
+
+.knowledge-description-field[data-component="textarea-v2"] {
+  width: 100%;
+}
+
+/* Selection lives on the row wrapper so the checkbox and the name share one hover surface. */
+.knowledge-file-item {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  padding-inline-start: 6px;
+  border-radius: var(--radius-sm);
+  color: var(--v2-text-text-muted);
+}
+
+.knowledge-file-item:hover,
+.knowledge-file-item[data-selected] {
+  color: var(--v2-text-text-base);
+  background: var(--v2-background-bg-layer-02);
+}
+
+.knowledge-file-item [data-component="checkbox"] {
+  gap: 0;
+}
+
+.knowledge-file-row {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  padding-block: 6px;
+  padding-inline-end: 8px;
+  color: inherit;
+  text-align: start;
+}
+
+.knowledge-select-all {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.knowledge-select-all [data-component="checkbox"] {
+  min-width: 0;
+  gap: 6px;
+}
+
+.knowledge-select-all [data-slot="checkbox-checkbox-label"] {
+  font-size: 12px;
+  line-height: var(--line-height-compact);
+  color: var(--v2-text-text-muted);
+}
+
+.knowledge-file-preview {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.knowledge-preview-error {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border: var(--hairline) solid var(--v2-state-fg-danger);
+  border-radius: var(--radius-md);
+  color: var(--v2-state-fg-danger);
+  font-size: 12px;
+  line-height: var(--line-height-compact);
+}
+
+.knowledge-preview-error-message {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.knowledge-ghost-button {
+  display: flex;
+  height: 28px;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  padding-inline: 8px;
+  border-radius: var(--radius-md);
+  color: var(--v2-text-text-muted);
+  font-size: 13px;
+  line-height: var(--line-height-compact);
+}
+
+.knowledge-ghost-button:hover {
+  color: var(--v2-text-text-base);
+}
+
+/* Removing everything the library marked is destructive, so it carries the warning color. */
+.knowledge-flag-action,
+.knowledge-flag-action:hover {
+  color: var(--v2-state-fg-warning);
+}
+
+.knowledge-flag-action:hover {
+  background: var(--v2-background-bg-layer-02);
+}
+
+/* Selection actions are icon-only so three of them fit beside the selected count. */
+.knowledge-icon-button {
+  display: flex;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-md);
+  color: var(--v2-text-text-muted);
+}
+
+.knowledge-icon-button:hover {
+  background: var(--v2-background-bg-layer-02);
+  color: var(--v2-text-text-base);
+}
+
+.knowledge-chip {
+  flex-shrink: 0;
+  border-radius: var(--radius-xs);
+  padding-inline: 4px;
+  background: var(--v2-background-bg-layer-03);
+  color: var(--v2-text-text-faint);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.knowledge-ext-badge {
+  flex-shrink: 0;
+  border-radius: var(--radius-xs);
+  padding-inline: 4px;
+  background: var(--v2-background-bg-layer-03);
+  color: var(--v2-text-text-faint);
+  font-size: 11px;
+  line-height: 14px;
+}
+
+/* A quiet warning, not an error: the document stays until the user decides. */
+.knowledge-flag {
+  flex-shrink: 0;
+  border: 0;
+  border-radius: var(--radius-xs);
+  padding-inline: 6px;
+  padding-block: 2px;
+  background: transparent;
+  color: var(--v2-state-fg-warning);
+  font-size: 11px;
+  line-height: 16px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.knowledge-flag:hover {
+  background: var(--v2-background-bg-layer-02);
+}
+
+.knowledge-error {
+  display: flex;
+  flex-shrink: 0;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 6px 16px;
+  border-block: var(--hairline) solid var(--v2-border-border-muted);
+  color: var(--v2-state-fg-danger);
+  font-size: 12px;
+  line-height: var(--line-height-compact);
+}
+
+/* One fixed-width column keeps the pipeline readable while file names scroll past. */
+.knowledge-progress-card {
+  display: flex;
+  width: 100%;
+  max-width: 420px;
+  min-width: 0;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border: var(--hairline) solid var(--v2-border-border-muted);
+  border-radius: var(--radius-lg);
+  background: var(--v2-background-bg-layer-01);
+}
+
+.knowledge-progress-track {
+  position: relative;
+  height: 4px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--v2-background-bg-layer-03);
+}
+
+.knowledge-progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--v2-icon-icon-base, currentColor);
+  transition: width 150ms ease-out;
+}
+
+/* While a folder is still being walked the total is unknown, so the bar sweeps instead. */
+.knowledge-progress-track[data-indeterminate] .knowledge-progress-fill {
+  position: absolute;
+  width: 35%;
+  animation: knowledge-progress-sweep 1200ms ease-in-out infinite;
+}
+
+@keyframes knowledge-progress-sweep {
+  from {
+    inset-inline-start: -35%;
+  }
+
+  to {
+    inset-inline-start: 100%;
+  }
+}
+
+/* A skipped-file chip becomes a button only when the library kept the matching detail list. */
+.knowledge-chip-button {
+  border: 0;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.knowledge-chip-button:hover {
+  background: var(--v2-background-bg-layer-02);
+  color: var(--v2-text-text-muted);
+}
+
+.knowledge-chip-button[data-selected] {
+  background: var(--v2-background-bg-layer-02);
+  color: var(--v2-text-text-base);
+}
+
+.knowledge-discards {
+  min-height: 0;
+}
+
+.knowledge-discard-filters {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 16px 8px;
+}
+
+.knowledge-discard-list {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 16px 16px;
+  scrollbar-width: none;
+}
+
+.knowledge-discard-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding-block: 8px;
+  border-top: var(--hairline) solid var(--v2-border-border-muted);
+}
+
+.knowledge-discard-item:first-child {
+  border-top: 0;
+}
+
+/* ---------- fused page: the library meta line, the file rows and their preview ---------- */
+
+.knowledge-page-meta {
+  display: flex;
+  min-height: 18px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  color: var(--v2-text-text-muted);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.knowledge-page-meta .knowledge-ghost-button {
+  height: 18px;
+  padding-inline: 0;
+  font-size: 12px;
+}
+
+.knowledge-files-bar {
+  display: flex;
+  min-height: 24px;
+  align-items: center;
+  gap: 8px;
+  padding-inline: 4px;
+  color: var(--v2-text-text-muted);
+}
+
+.knowledge-files-count {
+  color: var(--v2-text-text-faint);
+  font-size: 12px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.knowledge-files-push {
+  flex: 1;
+}
+
+/* A file is a card, so its preview opens under the row instead of in a separate pane. */
+.module-file-row {
+  display: flex;
+  min-height: 40px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px 0 12px;
+  color: var(--v2-text-text-muted);
+}
+
+.module-file-row [data-component="checkbox"] {
+  gap: 0;
+}
+
+.module-file-open {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  align-self: stretch;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  text-align: start;
+  cursor: default;
+}
+
+.module-file-open:hover {
+  color: var(--v2-text-text-base);
+}
+
+.module-card[data-open] .module-file-open {
+  color: var(--v2-text-text-base);
+}
+
+/* The stored Markdown page already paints its own sheet; inside a card the card is the sheet. */
+.module-card-body [data-slot="knowledge-document"] [data-slot="artifact-markdown-page"] {
+  padding: 0;
+}
+
+.module-card-body .knowledge-file-preview {
+  margin: 0;
+}
+
+/* ---------- 框架：侧栏 + 内容列 ---------- */
+
+.kbw .kb-body {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
+.kbw .kb-side {
+  display: flex;
+  width: 232px;
+  flex: none;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+  padding: 16px 10px 12px;
+  border-right: var(--hairline) solid var(--v2-border-border-muted);
+  background: var(--v2-background-bg-raised, var(--v2-background-bg-base));
+}
+
+.kbw .kb-side-label {
+  margin: 16px 8px 4px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--v2-text-text-faint);
+}
+
+.kbw .kb-side-item {
+  display: flex;
+  height: 34px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  border-radius: var(--radius-md, 8px);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.kbw .kb-side-item:hover {
+  background: var(--v2-background-bg-hover, color-mix(in srgb, var(--v2-text-text-base) 5%, transparent));
+}
+
+.kbw .kb-side-item[aria-current="page"] {
+  background: var(--v2-state-bg-info, color-mix(in srgb, var(--v2-icon-icon-accent) 12%, transparent));
+}
+
+.kbw .kb-side-item .ico {
+  flex: none;
+  color: var(--v2-icon-icon-muted);
+}
+
+.kbw .kb-side-item[aria-current="page"] .ico {
+  color: var(--v2-icon-icon-accent);
+}
+
+.kbw .kb-side-item span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.kbw .kb-side-item .n {
+  flex: none;
+  font-size: 12px;
+  color: var(--v2-text-text-faint);
+  font-variant-numeric: tabular-nums;
+}

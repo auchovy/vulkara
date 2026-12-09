@@ -1,0 +1,53 @@
+/* One mention contract for both renderers: the composer editor marks `data-mention`, the message bubble marks
+   `data-highlight`, and this file alone maps those kinds to colors. A session mention carries no color of its own:
+   both renderers show its title in the text color, and only the answer bubble turns it into a button. */
+:is([data-mention="file"], [data-mention="reference"], [data-highlight="file"], [data-highlight="reference"]) {
+  color: var(--syntax-property);
+  font-weight: 400;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+:is([data-mention="agent"], [data-highlight="agent"]) {
+  color: var(--syntax-type);
+  font-weight: 400;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+:is([data-mention="skill"], [data-highlight="skill"]) {
+  color: var(--syntax-constant);
+  font-weight: 400;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+[data-highlight][data-clickable] {
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+}
+
+/* The bubble's session reference reads as the prompt's own text, not a chip: no underline until hovered. */
+.markdown-session-link {
+  padding: 0;
+  text-align: start;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  text-decoration: none;
+
+  &:hover {
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-color: currentColor;
+    text-underline-offset: 2px;
+  }
+}
+
+[data-slot="user-message-mention-prefix"] {
+  color: inherit;
+}

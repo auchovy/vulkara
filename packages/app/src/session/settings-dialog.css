@@ -1,0 +1,166 @@
+/* Session settings is an inspector sheet, not a blank form: the sheet title names the surface, the identity block
+   says which conversation is being edited, and the prompt field is the one large surface between that context and
+   the actions. Everything else is a caption set around the field on one 8px rhythm with 24px sheet gutters.
+
+   The dialog styles are unlayered and nested several levels deep, so these overrides repeat the container scope and
+   win on specificity instead of depending on stylesheet order. */
+[data-component="dialog-v2"]
+  [data-slot="dialog-container"].session-settings-dialog
+  [data-slot="dialog-content"]
+  [data-slot="dialog-header"] {
+  padding: 24px 24px 12px;
+}
+
+[data-component="dialog-v2"]
+  [data-slot="dialog-container"].session-settings-dialog
+  [data-slot="dialog-content"]
+  [data-slot="dialog-body"] {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 0 24px;
+}
+
+[data-component="dialog-v2"]
+  [data-slot="dialog-container"].session-settings-dialog
+  [data-slot="dialog-content"]
+  [data-slot="dialog-footer"] {
+  padding: 16px 24px 24px;
+}
+
+/* Two quiet lines answer "which session": a real title in reading colour, then the folder and model as captions.
+   The block sits flush with the field below it instead of nested in a card. */
+.session-settings-body [data-slot="session-settings-identity"] {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.session-settings-body [data-slot="session-settings-identity-title"] {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: var(--line-height-compact);
+  color: var(--v2-text-text-base);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.session-settings-body [data-slot="session-settings-identity-meta"] {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+  line-height: var(--line-height-compact);
+  color: var(--v2-text-text-muted);
+}
+
+.session-settings-body
+  [data-slot="session-settings-identity-meta"]
+  > :is([data-slot="session-settings-identity-project"], [data-slot="session-settings-identity-model"]) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Paths read as paths. */
+.session-settings-body [data-slot="session-settings-identity-project"] {
+  font-family: var(--v2-font-family-code);
+}
+
+.session-settings-body [data-slot="session-settings-identity-separator"] {
+  flex: none;
+  width: 2px;
+  height: 2px;
+  border-radius: var(--radius-pill);
+  background: currentColor;
+  opacity: 0.55;
+}
+
+/* The field block: label and budget share a line, then the editor, then one caption slot. */
+.session-settings-body [data-slot="session-settings-field"] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.session-settings-body [data-slot="session-settings-field-meta"] {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.session-settings-body [data-slot="session-settings-label"] {
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: var(--line-height-compact);
+  color: var(--v2-text-text-muted);
+}
+
+/* The editor is the sheet's one surface: a quiet page with a hairline at rest and the accent ring on focus. */
+.session-settings-body [data-component="textarea-v2"] {
+  width: 100%;
+  height: 200px;
+  min-height: 0;
+  padding: 0;
+  border-radius: var(--radius-md);
+  background: var(--v2-background-bg-layer-02);
+  box-shadow: inset 0 0 0 var(--hairline) var(--v2-border-border-muted);
+}
+
+/* Hold the surface still on hover and focus; only the ring answers. */
+.session-settings-body [data-component="textarea-v2"]:is(:hover, :focus-within):not([data-disabled], [data-invalid]) {
+  background: var(--v2-background-bg-layer-02);
+  box-shadow: inset 0 0 0 var(--hairline) var(--v2-border-border-base);
+}
+
+.session-settings-body [data-component="textarea-v2"]:focus-within:not([data-disabled], [data-invalid]) {
+  outline-color: var(--v2-border-border-focus);
+}
+
+.session-settings-body [data-component="textarea-v2"] [data-slot="textarea-v2-textarea"] {
+  flex: 1;
+  padding: 12px 16px;
+  font-size: 14px;
+  line-height: var(--line-height-base);
+  letter-spacing: 0;
+  resize: none;
+}
+
+/* Over budget, the count, the ring, the caption and the save button agree; the prompt keeps its reading colours. */
+.session-settings-body [data-component="textarea-v2"][data-invalid]:not([data-disabled]) {
+  outline-color: var(--v2-state-fg-danger);
+  box-shadow: inset 0 0 0 var(--hairline) var(--v2-border-border-muted);
+}
+
+.session-settings-body
+  [data-component="textarea-v2"][data-invalid]:not([data-disabled])
+  [data-slot="textarea-v2-textarea"] {
+  color: var(--v2-text-text-base);
+  caret-color: var(--v2-text-text-base);
+}
+
+.session-settings-body
+  [data-component="textarea-v2"][data-invalid]:not([data-disabled])
+  [data-slot="textarea-v2-textarea"]::placeholder {
+  color: var(--v2-text-text-faint);
+  opacity: 1;
+}
+
+/* The scope note under the editor. It keeps a two-line slot so the sheet does not resize while the note wraps. */
+.session-settings-body [data-slot="session-settings-note"] {
+  min-height: calc(var(--line-height-compact) * 2);
+  margin: 0;
+  font-size: 12px;
+  line-height: var(--line-height-compact);
+  color: var(--v2-text-text-muted);
+  text-wrap: pretty;
+}

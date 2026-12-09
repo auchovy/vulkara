@@ -1,0 +1,8 @@
+# 一次请求：聊天里说一句话之后，由 AI 解析出来的这一单，跑完就丢。
+title: 虹云通系统管理账号权限申请
+
+resources:
+  matchLogic: or
+  match:
+    - { column: 资源名称, op: 包含, keyword: 虹云通 }
+    - { column: 资源名称, op: 包含, keyword: 即时通讯 }

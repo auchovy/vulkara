@@ -1,0 +1,11 @@
+/* A plugin's own mark: an inline SVG with a viewBox and no dimensions, sized by this wrapper. */
+.plugin-glyph {
+  display: block;
+  flex: none;
+}
+
+.plugin-glyph > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}

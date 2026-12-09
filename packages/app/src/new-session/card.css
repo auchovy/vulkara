@@ -1,0 +1,59 @@
+/* New-session cards wear the shared floating surface from `popover.css`; this file only settles what sits on it.
+   Branch names are code identifiers, so they read in the code font, and the chosen row marks itself on the leading
+   edge the way the model menu does instead of parking a check against the right wall. */
+
+[data-slot="new-session-branch-card"] > div {
+  font-size: 13px;
+  line-height: var(--line-height-compact);
+}
+
+/* The search row is a line of text on the material, not a well: no fill, and no rule under it. */
+[data-slot="new-session-branch-card"] > div > div:first-child {
+  height: 30px;
+  padding-inline: 10px 8px;
+  gap: 6px;
+}
+
+[data-slot="new-session-branch-card"] > div > div:first-child input {
+  height: 28px;
+  font-size: 13px;
+}
+
+[data-slot="new-session-branch-card"] > div > div:nth-child(2) {
+  display: none;
+}
+
+[data-slot="new-session-branch-card"] [data-slot="menu-scroll-viewport"] {
+  padding: 2px 6px 6px;
+}
+
+[data-slot="new-session-branch-card"] [role="option"] {
+  position: relative;
+  height: 30px;
+  gap: 6px;
+  padding-inline: 24px 6px;
+  border-radius: var(--radius-md);
+  font-family: var(--font-family-mono);
+  font-size: 12px;
+}
+
+/* The check owns a fixed leading column without taking part in layout: every branch name starts on one spine,
+   whether or not it is the chosen one. */
+[data-slot="new-session-branch-card"] [role="option"] [data-slot="icon-svg"] {
+  position: absolute;
+  inset-inline-start: 6px;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  margin-inline-start: 0;
+  transform: translateY(-50%);
+  color: var(--v2-icon-icon-muted);
+}
+
+[data-slot="new-session-branch-card"] [data-slot="selection-indicator"] {
+  border-radius: var(--radius-md);
+}
+
+[data-slot="new-session-branch-card"] [data-slot="menu-scroll-viewport"] [role="option"] {
+  scroll-margin-block: 2px;
+}
