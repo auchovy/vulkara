@@ -1702,6 +1702,9 @@ it.live("discovers and reads MCP resources through Code Mode", () =>
         })
 
       // The SDK walks every page, so one call returns the full catalog.
+      // MCP App views (`ui://`) are UI for the client to render, not content for the model.
+      server.state.resources = [...server.state.resources, { name: "App", uri: "ui://app/index.html" }]
+      server.state.templates = [...server.state.templates, { name: "AppView", uriTemplate: "ui://app/{id}" }]
       const listed = yield* run('return await tools.vulkara.list_mcp_resources({ server: "resources" })')
       expect(JSON.parse(listed.output.output)).toEqual({
         resources: [
