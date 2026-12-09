@@ -210,9 +210,7 @@ export function SettingsScreen() {
           page. */}
       <header data-slot="replica-titlebar" data-ui="content-topbar" data-settings>
         <div data-slot="replica-titlebar-side" data-ui="titlebar-side" aria-hidden="true" />
-        <div data-slot="replica-titlebar-main" data-ui="titlebar-main">
-          <span class="settings-titlebar-title">{language.t("settings.title")}</span>
-        </div>
+        <div data-slot="replica-titlebar-main" data-ui="titlebar-main" />
       </header>
       <div
         ref={root}

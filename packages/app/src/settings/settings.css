@@ -165,18 +165,6 @@ html [data-settings] > [data-slot="replica-titlebar"] > [data-slot="replica-titl
   background: transparent;
 }
 
-.settings-titlebar-title {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--color-text-main);
-  font-size: 14px;
-  font-weight: 500;
-  line-height: 20px;
-  letter-spacing: 0;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 /* The screen fills the surface under the bar instead of floating as a card inside the window. */
 .settings-surface > .settings-screen {
   width: 100%;
