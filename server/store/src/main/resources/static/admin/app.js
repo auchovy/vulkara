@@ -1,0 +1,362 @@
+const TOKEN_KEY = "vulkara.store.token";
+
+const state = {
+  kind: "plugin",
+  token: localStorage.getItem(TOKEN_KEY) || "",
+  items: [],
+  loading: false,
+  error: "",
+};
+
+const $ = (selector) => document.querySelector(selector);
+
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+
+  for (const [key, value] of Object.entries(props)) {
+    if (value === undefined || value === null) continue;
+    if (key === "class") node.className = value;
+    else if (key === "text") node.textContent = value;
+    else if (key.startsWith("on")) node.addEventListener(key.slice(2).toLowerCase(), value);
+    else node.setAttribute(key, value);
+  }
+
+  for (const child of children.flat()) {
+    if (child === undefined || child === null) continue;
+    node.append(child instanceof Node ? child : document.createTextNode(String(child)));
+  }
+
+  return node;
+}
+
+async function api(path, options = {}) {
+  const headers = new Headers(options.headers || {});
+  if (state.token) headers.set("Authorization", `Bearer ${state.token}`);
+
+  const response = await fetch(path, { ...options, headers });
+  const text = await response.text();
+  const body = text ? safeJson(text) : null;
+
+  if (!response.ok) {
+    if (response.status === 401) throw new Error("管理令牌无效或未设置");
+    throw new Error((body && body.error) || `请求失败（${response.status}）`);
+  }
+
+  return body;
+}
+
+function safeJson(text) {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+let toastTimer;
+function toast(message) {
+  const node = $("#toast");
+  node.textContent = message;
+  node.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    node.hidden = true;
+  }, 3000);
+}
+
+function field(label, input) {
+  return el("label", { class: "field" }, el("span", { text: label }), input);
+}
+
+function fileInput(name, accept, multiple = false) {
+  const input = el("input", { type: "file", name });
+  if (accept) input.accept = accept;
+  if (multiple) input.multiple = true;
+  return input;
+}
+
+function textInput(name, placeholder) {
+  const input = el("input", { type: "text", name });
+  input.placeholder = placeholder;
+  input.autocomplete = "off";
+  input.spellcheck = false;
+  return input;
+}
+
+function selectInput(name, values) {
+  const select = el("select", { name });
+  for (const value of values) select.append(el("option", { value }, value));
+  return select;
+}
+
+function submitButton(label) {
+  return el("div", { class: "actions" }, el("button", { type: "submit", class: "button primary" }, label));
+}
+
+function renderUpload() {
+  const panel = $("#upload-panel");
+  const hint = $("#upload-hint");
+  panel.replaceChildren();
+
+  const form = el("form", { class: "upload-form" });
+
+  if (state.kind === "plugin") {
+    hint.textContent = "只接受 .vix。id 和版本从包内 METAINF 读取，上传时会校验包内每个文件的哈希。";
+    form.append(field("插件包（.vix）", fileInput("file", ".vix")));
+    form.append(submitButton("上传插件"));
+  } else if (state.kind === "skill") {
+    hint.textContent = "技能是一个 SKILL.md；icon.svg 可选，会覆盖 frontmatter 里的 icon。";
+    form.append(field("技能 id", textInput("id", "例如 creator")));
+    form.append(field("版本", textInput("version", "例如 1.0.0")));
+    form.append(field("SKILL.md", fileInput("file", ".md,text/markdown")));
+    form.append(field("icon.svg（可选）", fileInput("icon", ".svg,image/svg+xml")));
+    form.append(submitButton("上传技能"));
+  } else {
+    hint.textContent = "每个文件单独一条记录。更新 feed 读取同 channel 下最新上传的同名文件。";
+    form.append(field("通道", selectInput("channel", ["latest", "beta", "dev"])));
+    form.append(field("平台（可选）", textInput("platform", "例如 darwin-arm64")));
+    form.append(field("版本（可选）", textInput("version", "例如 2.2.5")));
+    form.append(field("构建文件", fileInput("file", "", true)));
+    form.append(submitButton("上传文件"));
+  }
+
+  const error = el("p", { class: "form-error" });
+  error.hidden = true;
+  form.append(error);
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    void submitUpload(form, error);
+  });
+
+  panel.append(form);
+}
+
+async function submitUpload(form, error) {
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  error.hidden = true;
+
+  try {
+    if (state.kind === "app") {
+      await uploadApp(form);
+    } else {
+      const data = new FormData(form);
+      data.append("kind", state.kind);
+      await api("/api/admin/artifacts", { method: "POST", body: data });
+    }
+    form.reset();
+    toast("已上传");
+    await load();
+  } catch (failure) {
+    error.textContent = failure.message;
+    error.hidden = false;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function uploadApp(form) {
+  const files = form.querySelector('input[type="file"]').files;
+  if (files.length === 0) throw new Error("请选择构建文件");
+
+  const channel = form.querySelector('[name="channel"]').value;
+  const platform = form.querySelector('[name="platform"]').value;
+  const version = form.querySelector('[name="version"]').value;
+
+  for (const file of files) {
+    const data = new FormData();
+    data.append("kind", "app");
+    data.append("channel", channel);
+    data.append("platform", platform);
+    data.append("version", version);
+    data.append("file", file);
+    await api("/api/admin/artifacts", { method: "POST", body: data });
+  }
+}
+
+function renderList() {
+  const panel = $("#list-panel");
+  panel.replaceChildren();
+
+  if (state.loading) {
+    panel.append(el("div", { class: "loader" }));
+    return;
+  }
+
+  if (state.error) {
+    panel.append(el("p", { class: "form-error", text: state.error }));
+    return;
+  }
+
+  if (state.items.length === 0) {
+    panel.append(el("p", { class: "empty", text: "还没有已发布的条目" }));
+    return;
+  }
+
+  const columns =
+    state.kind === "app"
+      ? ["文件", "通道", "平台", "版本", "大小", "时间", "状态", ""]
+      : ["名称", "id", "版本", "大小", "时间", "状态", ""];
+
+  const table = el(
+    "table",
+    { class: "table" },
+    el("thead", {}, el("tr", {}, ...columns.map((column) => el("th", { text: column })))),
+    el("tbody", {}, ...state.items.map((item) => row(item))),
+  );
+
+  panel.append(table);
+}
+
+function row(item) {
+  const cells = [];
+
+  if (state.kind === "app") {
+    cells.push(cell(item.fileName, "mono name"));
+    cells.push(cell(item.channel));
+    cells.push(cell(item.platform || "—"));
+    cells.push(cell(item.version || "—"));
+  } else {
+    cells.push(cell(item.name, "name"));
+    cells.push(cell(item.artifactId, "mono"));
+    cells.push(cell(item.version));
+  }
+
+  cells.push(cell(formatSize(item.size)));
+  cells.push(cell(formatDate(item.createdAt)));
+  cells.push(
+    el(
+      "td",
+      {},
+      el(
+        "span",
+        { class: "pill", "data-state": item.published ? "published" : "draft" },
+        item.published ? "已发布" : "已下架",
+      ),
+    ),
+  );
+  cells.push(
+    el(
+      "td",
+      {},
+      el(
+        "div",
+        { class: "row-actions" },
+        el(
+          "button",
+          { type: "button", class: "link", onClick: () => void toggle(item) },
+          item.published ? "下架" : "发布",
+        ),
+        el(
+          "button",
+          { type: "button", class: "link danger", onClick: () => void remove(item) },
+          "删除",
+        ),
+      ),
+    ),
+  );
+
+  return el("tr", {}, ...cells);
+}
+
+function cell(value, className) {
+  const node = el("td", { text: value === undefined || value === null ? "" : String(value) });
+  if (className) node.className = className;
+  return node;
+}
+
+async function toggle(item) {
+  try {
+    await api(`/api/admin/artifacts/${encodeURIComponent(item.id)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ published: !item.published }),
+    });
+    await load();
+  } catch (failure) {
+    toast(failure.message);
+  }
+}
+
+async function remove(item) {
+  const label = item.name || item.fileName;
+  if (!confirm(`删除 ${label} ${item.version || ""}？文件也会一并移除。`)) return;
+
+  try {
+    await api(`/api/admin/artifacts/${encodeURIComponent(item.id)}`, { method: "DELETE" });
+    toast("已删除");
+    await load();
+  } catch (failure) {
+    toast(failure.message);
+  }
+}
+
+async function load() {
+  state.loading = true;
+  state.error = "";
+
+  if (!state.token) {
+    state.items = [];
+    state.loading = false;
+    state.error = "先填入管理令牌";
+    renderList();
+    return;
+  }
+
+  renderList();
+
+  try {
+    state.items = await api(`/api/admin/artifacts?kind=${state.kind}`);
+  } catch (failure) {
+    state.items = [];
+    state.error = failure.message;
+  } finally {
+    state.loading = false;
+    renderList();
+  }
+}
+
+function setKind(kind) {
+  state.kind = kind;
+  for (const tab of document.querySelectorAll(".tab")) {
+    tab.setAttribute("aria-selected", String(tab.dataset.kind === kind));
+  }
+  renderUpload();
+  void load();
+}
+
+function formatSize(bytes) {
+  if (!Number.isFinite(bytes)) return "";
+  const units = ["B", "KB", "MB", "GB"];
+  let value = bytes;
+  let index = 0;
+  while (value >= 1024 && index < units.length - 1) {
+    value /= 1024;
+    index += 1;
+  }
+  return `${value.toFixed(index === 0 ? 0 : 1)} ${units[index]}`;
+}
+
+function formatDate(iso) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleString("zh-CN", { hour12: false });
+}
+
+$("#token").value = state.token;
+
+$("#save-token").addEventListener("click", () => {
+  state.token = $("#token").value.trim();
+  localStorage.setItem(TOKEN_KEY, state.token);
+  void load();
+});
+
+$("#refresh").addEventListener("click", () => void load());
+
+for (const tab of document.querySelectorAll(".tab")) {
+  tab.addEventListener("click", () => setKind(tab.dataset.kind));
+}
+
+renderUpload();
+void load();

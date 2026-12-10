@@ -1,0 +1,27 @@
+server:
+  port: ${STORE_PORT:8080}
+
+spring:
+  application:
+    name: vulkara-store
+  datasource:
+    url: jdbc:sqlite:${store.data-dir}/store.db
+    driver-class-name: org.sqlite.JDBC
+    hikari:
+      # SQLite allows one writer; a single connection keeps the admin API free of SQLITE_BUSY retries.
+      maximum-pool-size: 1
+  sql:
+    init:
+      mode: always
+  servlet:
+    multipart:
+      # A plugin may ship a browser driver; a desktop build is larger still.
+      max-file-size: 512MB
+      max-request-size: 512MB
+
+store:
+  data-dir: ${STORE_DATA_DIR:./data}
+  # An empty token disables the admin API instead of leaving it open.
+  admin-token: ${STORE_ADMIN_TOKEN:}
+  # Absolute base used in catalog download URLs. Empty emits paths relative to the request.
+  public-url: ${STORE_PUBLIC_URL:}

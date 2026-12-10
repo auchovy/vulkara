@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Vulkara 插件、技能与安装包分发。" />
+    <link rel="icon" href="data:," />
+    <title>Vulkara Store</title>
+    <link rel="stylesheet" href="./style.css?v=5" />
+  </head>
+  <body>
+    <div class="frame">
+      <div class="manhead">
+        <span class="brand">
+          <span class="name">VULKARA STORE</span>
+          <span class="ver">分发服务</span>
+        </span>
+        <div class="auth">
+          <input
+            id="token"
+            type="password"
+            placeholder="管理令牌"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <button id="save-token" type="button" class="button">保存</button>
+        </div>
+      </div>
+
+      <h1>Distribution</h1>
+
+      <nav class="tabs" role="tablist" aria-label="制品类型">
+        <button type="button" class="tab" data-kind="plugin" role="tab" aria-selected="true">插件</button>
+        <button type="button" class="tab" data-kind="skill" role="tab" aria-selected="false">技能</button>
+        <button type="button" class="tab" data-kind="app" role="tab" aria-selected="false">应用</button>
+      </nav>
+
+      <main class="page">
+        <section>
+          <div class="section">上传</div>
+          <p id="upload-hint" class="note"></p>
+          <div id="upload-panel"></div>
+        </section>
+
+        <section>
+          <div class="section">已发布</div>
+          <div class="panel-head">
+            <span class="muted">当前分类的全部记录，含已下架。</span>
+            <button id="refresh" type="button" class="button">刷新</button>
+          </div>
+          <div id="list-panel"></div>
+        </section>
+      </main>
+
+      <div class="foot">
+        <span>Vulkara Store</span>
+        <span>MIT</span>
+      </div>
+    </div>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+    <script src="./app.js?v=5"></script>
+  </body>
+</html>
