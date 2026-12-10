@@ -183,7 +183,7 @@ describe("internal notifications TUI plugin", () => {
       type: "session.execution.failed",
       data: {
         sessionID: "session",
-        error: { type: "provider.go-limit", message: "Vulkara Go usage limit reached." },
+        error: { type: "provider.go-limit", message: "OpenCode Go usage limit reached." },
       },
     } as VulkaraEvent)
     expect(harness.toasts).toHaveLength(2)

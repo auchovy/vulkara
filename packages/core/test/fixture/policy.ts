@@ -12,12 +12,12 @@ import { WebSearch } from "@vulkara/core/websearch"
 import { Effect, Schema, Stream } from "effect"
 import { host } from "../plugin/host"
 
-/** A connected organization's policy as the Vulkara Console delivers it: an integration config document. */
+/** A connected organization's policy as the OpenCode Console delivers it: an integration config document. */
 export function organizationPolicy(policies: ConfigPolicy.Info[], organization?: string) {
   return new ConfigIntegration.Document({
     type: "document",
     integrationID: Integration.ID.make("opencode"),
-    connection: { type: "env", name: "VULKARA_API_KEY" },
+    connection: { type: "env", name: "OPENCODE_API_KEY" },
     organization,
     info: Schema.decodeUnknownSync(Info)({ policies }),
   })

@@ -19,7 +19,7 @@ import {
 } from "./shared"
 
 const integrationPriority = new Map([
-  ["vulkara-go", 0],
+  ["opencode-go", 0],
   ["opencode", 1],
   ["openai", 2],
   ["github-copilot", 3],

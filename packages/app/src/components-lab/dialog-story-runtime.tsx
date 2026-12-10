@@ -112,8 +112,8 @@ export const STORY_PROJECTS = [
 ]
 
 const defaultProviders = [
-  { id: "vulkara-go", name: "Vulkara Go", package: "vulkara-go", activation: "enabled" },
-  { id: "vulkara", name: "Vulkara Zen", package: "opencode", activation: "enabled" },
+  { id: "opencode-go", name: "OpenCode Go", package: "opencode-go", activation: "enabled" },
+  { id: "vulkara", name: "OpenCode Zen", package: "opencode", activation: "enabled" },
   { id: "anthropic", name: "Anthropic", package: "anthropic", activation: "enabled" },
 ]
 
@@ -148,7 +148,7 @@ function modelRecord(input: {
 const defaultModels = [
   modelRecord({
     id: "deepseek-v4-pro",
-    providerID: "vulkara-go",
+    providerID: "opencode-go",
     name: "DeepSeek V4 Pro",
     inputCost: 1,
     outputCost: 3,
@@ -156,7 +156,7 @@ const defaultModels = [
   }),
   modelRecord({
     id: "glm-5",
-    providerID: "vulkara-go",
+    providerID: "opencode-go",
     name: "GLM-5",
     inputCost: 1,
     outputCost: 2,
@@ -164,7 +164,7 @@ const defaultModels = [
   }),
   modelRecord({
     id: "kimi-k3",
-    providerID: "vulkara-go",
+    providerID: "opencode-go",
     name: "Kimi K3",
     inputCost: 1,
     outputCost: 3,
@@ -219,16 +219,16 @@ const integrations = [
   },
   {
     id: "vulkara",
-    name: "Vulkara Console",
+    name: "OpenCode Console",
     methods: [
-      { type: "oauth", id: "console", label: "Vulkara Console account" },
+      { type: "oauth", id: "console", label: "OpenCode Console account" },
       { type: "key", label: "API key (service account)" },
     ],
     connections: [],
   },
   {
-    id: "vulkara-go",
-    name: "Vulkara Go",
+    id: "opencode-go",
+    name: "OpenCode Go",
     methods: [{ type: "oauth", id: "go", label: "Sign in with Vulkara" }],
     connections: [],
   },

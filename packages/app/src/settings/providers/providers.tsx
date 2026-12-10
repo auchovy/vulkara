@@ -55,7 +55,7 @@ type PendingRemoval = {
 
 const PROVIDER_NOTES = [
   { match: (id: string) => id === "vulkara", key: "dialog.provider.vulkara.note" },
-  { match: (id: string) => id === "vulkara-go", key: "dialog.provider.vulkaraGo.tagline" },
+  { match: (id: string) => id === "opencode-go", key: "dialog.provider.opencodeGo.tagline" },
   { match: (id: string) => id === "anthropic", key: "dialog.provider.anthropic.note" },
   { match: (id: string) => id === "claude-agent", key: "dialog.provider.claudeAgent.note" },
   { match: (id: string) => id.startsWith("github-copilot"), key: "dialog.provider.copilot.note" },
@@ -194,7 +194,7 @@ export const SettingsProviders: Component<{
     })
   }
 
-  // Console-managed providers (`vulkara-go`, `console-*`) connect through the `opencode`
+  // Console-managed providers (`opencode-go`, `console-*`) connect through the `opencode`
   // integration, so the lookup must follow `integrationID` rather than the provider id.
   const integration = (item: ProviderItem) => {
     const id = item.integrationID ?? item.id
@@ -268,7 +268,7 @@ export const SettingsProviders: Component<{
           consoleConnected ||
           Object.values(provider.models).some((model) => model.cost.input > 0),
       )
-      .toSorted((a, b) => Number(b.id === "vulkara-go") - Number(a.id === "vulkara-go"))
+      .toSorted((a, b) => Number(b.id === "opencode-go") - Number(a.id === "opencode-go"))
   })
 
   // Tells the machine which providers the server catalog lists, so a confirmed removal stops hiding a
@@ -881,7 +881,7 @@ export const SettingsProviders: Component<{
                     <div class="settings-provider-copy">
                       <div class="settings-provider-main">
                         <span class="settings-provider-name">{item.name}</span>
-                        <Show when={item.id === "vulkara" || item.id === "vulkara-go"}>
+                        <Show when={item.id === "vulkara" || item.id === "opencode-go"}>
                           <Badge variant="accent">{language.t("dialog.provider.tag.recommended")}</Badge>
                         </Show>
                       </div>

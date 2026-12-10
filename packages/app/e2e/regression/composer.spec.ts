@@ -7,6 +7,7 @@ test.use({ permissions: ["clipboard-read", "clipboard-write"] })
 
 test("renders sent Markdown with the shared component", async ({ page }) => {
   const prompts: Parameters<NonNullable<MockServerConfig["onPrompt"]>>[0]["body"][] = []
+
   const view = await openSession(page, {
     name: "MarkdownComposer",
     sessions: [{ id: "ses_markdown_composer", title: "Markdown composer" }],
@@ -190,9 +191,9 @@ test("the free usage limit opens the Go dialog once, leaves a readable notice, a
         ...(state.authorized
           ? [
               {
-                id: "vulkara-go",
-                integrationID: "vulkara-go",
-                name: "Vulkara Go",
+                id: "opencode-go",
+                integrationID: "opencode-go",
+                name: "OpenCode Go",
                 models: {
                   "glm-5-go": {
                     id: "glm-5-go",
@@ -205,27 +206,27 @@ test("the free usage limit opens the Go dialog once, leaves a readable notice, a
             ]
           : []),
       ],
-      connected: state.authorized ? ["opencode", "vulkara-go"] : ["opencode"],
+      connected: state.authorized ? ["opencode", "opencode-go"] : ["opencode"],
       default: { build: "opencode/big-pickle" },
     }),
     integrations: () => [
       {
         id: "vulkara",
-        name: "Vulkara Console",
-        methods: [{ id: "device", type: "oauth", label: "Vulkara Console account" }],
+        name: "OpenCode Console",
+        methods: [{ id: "device", type: "oauth", label: "OpenCode Console account" }],
         connections: state.authorized
           ? [{ type: "credential", id: "cred_console", label: "Anomaly", method: "oauth" }]
           : [],
       },
       {
-        id: "vulkara-go",
-        name: "Vulkara Go",
+        id: "opencode-go",
+        name: "OpenCode Go",
         methods: [{ type: "key" }],
         connections: state.authorized ? [{ type: "credential", id: "cred_go", label: "Go key", method: "key" }] : [],
       },
     ],
     onConnectKey: (input) => {
-      if (input.integrationID === "vulkara-go") state.authorized = true
+      if (input.integrationID === "opencode-go") state.authorized = true
     },
     pageMessages: () => ({
       items: [
@@ -266,10 +267,10 @@ test("the free usage limit opens the Go dialog once, leaves a readable notice, a
 
   // Subscribe -> Go API key -> Continue switches the model in the current session without opening a new draft tab.
   await upsell.getByRole("button", { name: "Subscribe", exact: true }).click()
-  const connect = page.getByRole("dialog", { name: "Connect Vulkara Go", exact: true })
+  const connect = page.getByRole("dialog", { name: "Connect OpenCode Go", exact: true })
   await connect.getByPlaceholder("API key").fill("sk-go-test")
   await connect.getByRole("button", { name: "Continue", exact: true }).click()
-  const connected = page.getByRole("dialog", { name: "Connected to Vulkara Go" })
+  const connected = page.getByRole("dialog", { name: "Connected to OpenCode Go" })
   await expect(connected.getByRole("radio", { name: "GLM-5 Go", exact: true })).toHaveAttribute("aria-checked", "true")
   await connected.getByRole("button", { name: "Continue", exact: true }).click()
   await expect(page.getByRole("dialog")).toHaveCount(0)
@@ -348,7 +349,7 @@ test("the free usage limit opens the Go dialog once, leaves a readable notice, a
 test("the Go usage limit restores the prompt when switching models through the picker", async ({ page }) => {
   await page.clock.setFixedTime(T0)
   const sessionID = "ses_go_limit"
-  const model = { id: "glm-5-go", providerID: "vulkara-go" }
+  const model = { id: "glm-5-go", providerID: "opencode-go" }
 
   const view = await openSession(page, {
     name: "GoLimit",
@@ -369,8 +370,8 @@ test("the Go usage limit restores the prompt when switching models through the p
           },
         },
         {
-          id: "vulkara-go",
-          name: "Vulkara Go",
+          id: "opencode-go",
+          name: "OpenCode Go",
           models: {
             "glm-5-go": {
               id: "glm-5-go",
@@ -381,8 +382,8 @@ test("the Go usage limit restores the prompt when switching models through the p
           },
         },
       ],
-      connected: ["opencode", "vulkara-go"],
-      default: { build: "vulkara-go/glm-5-go" },
+      connected: ["opencode", "opencode-go"],
+      default: { build: "opencode-go/glm-5-go" },
     }),
     pageMessages: () => ({
       items: [
@@ -394,7 +395,7 @@ test("the Go usage limit restores the prompt when switching models through the p
 
   await expect(page.getByText("Refactor the parser", { exact: true })).toBeVisible()
 
-  // The refusal Vulkara Console sends a Go subscriber at a limit, as core records it.
+  // The refusal OpenCode Console sends a Go subscriber at a limit, as core records it.
   const body = {
     type: "error",
     error: { type: "GoUsageLimitError", message: "Go usage limit exceeded" },
@@ -413,7 +414,7 @@ test("the Go usage limit restores the prompt when switching models through the p
         assistantMessageID: "msg_go_assistant",
         error: {
           type: "provider.go-limit",
-          message: "Vulkara Go 5 hour usage limit reached.",
+          message: "OpenCode Go 5 hour usage limit reached.",
           status: 429,
           response: { body: JSON.stringify(body) },
           retryAfterMs: 3_600_000,
@@ -425,7 +426,7 @@ test("the Go usage limit restores the prompt when switching models through the p
   // The tray above the composer is gone: the limit hands the prompt back and opens nothing on its own.
   await expect(page.locator('[data-component="session-go-limit-tray"]')).toHaveCount(0)
   await expect(view.editor).toHaveText("Refactor the parser")
-  await expect(page.getByText("Vulkara Go 5 hour usage limit reached.")).toHaveCount(0)
+  await expect(page.getByText("OpenCode Go 5 hour usage limit reached.")).toHaveCount(0)
   await expect(page.getByRole("dialog")).toHaveCount(0)
 
   await page.locator('[data-action="composer-model"]').click()
@@ -906,9 +907,11 @@ test("keeps a line added at the end of a scrolling prompt clear of the bottom fa
         const viewport = element.closest('[data-component="composer-scroll"]')!
         const range = document.createRange()
         range.selectNodeContents(element)
+
         const line = Array.from(range.getClientRects()).reduce((last, rect) =>
           rect.bottom > last.bottom ? rect : last,
         )
+
         const fade = parseFloat(getComputedStyle(viewport).getPropertyValue("--composer-fade-bottom"))
 
         return Math.max(0, Math.round(line.bottom - (viewport.getBoundingClientRect().bottom - fade)))
@@ -923,6 +926,7 @@ test("keeps the card the same height as its draft as the draft grows and empties
   await editor.pressSequentially("first line")
 
   const text = page.locator('[data-slot="composer-text"]')
+
   const heights = () =>
     text.evaluate((element) => ({
       card: Math.round(element.getBoundingClientRect().height),

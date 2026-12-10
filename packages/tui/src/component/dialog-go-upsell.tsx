@@ -169,7 +169,7 @@ export function DialogGoUpsell(props: {
                 You've used today's free messages.{props.reset ? ` Resets at ${props.reset}.` : ""}
               </text>
               <text fg={theme.text.muted} bg={textBg()} wrapMode="word">
-                Vulkara Go gives you reliable access to the best open-source models for $10/month.
+                OpenCode Go gives you reliable access to the best open-source models for $10/month.
               </text>
               <Link href={GO_URL} fg={primary()} bg={textBg()} wrapMode="none" />
             </scrollbox>
@@ -180,7 +180,7 @@ export function DialogGoUpsell(props: {
               You've used today's free messages.{props.reset ? ` Resets at ${props.reset}.` : ""}
             </text>
             <text fg={theme.text.muted} bg={textBg()} wrapMode="word">
-              Vulkara Go gives you reliable access to the best open-source models for $10/month.
+              OpenCode Go gives you reliable access to the best open-source models for $10/month.
             </text>
           </box>
           <box ref={setAnchor} height={7} paddingBottom={1} alignItems="center" justifyContent="flex-end">
@@ -242,7 +242,7 @@ function DialogGoUpsellConnect(props: { canContinue?: () => boolean; onSubscribe
       return
     }
     const goModel = (data.location.model.list(location) ?? []).find(
-      (item) => item.providerID === "vulkara-go" && item.status !== "deprecated",
+      (item) => item.providerID === "opencode-go" && item.status !== "deprecated",
     )
     if (goModel) {
       local.model.set({ providerID: goModel.providerID, modelID: goModel.id }, { recent: true })
@@ -272,7 +272,7 @@ function DialogGoUpsellConnect(props: { canContinue?: () => boolean; onSubscribe
     if (closed || dialog.stack.length === 0) return false
     if (!valid()) return null
     if (announce) {
-      toast.show({ variant: "success", message: `Connected ${integration()?.name ?? "Vulkara Console"}` })
+      toast.show({ variant: "success", message: `Connected ${integration()?.name ?? "OpenCode Console"}` })
     }
     finish()
     return true

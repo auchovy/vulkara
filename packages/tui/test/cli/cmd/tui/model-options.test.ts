@@ -37,12 +37,12 @@ describe("sortModelOptions", () => {
     expect(titles.slice(1)).toEqual(matches.map((item) => item.title).filter((title) => title !== "Claude Haiku Free"))
   })
 
-  test("orders Vulkara Go before Zen and other providers", () => {
+  test("orders OpenCode Go before Zen and other providers", () => {
     const sorted = sortModelOptions([
       { providerID: "openai", providerName: "OpenAI", title: "GPT 5" },
-      { providerID: "vulkara", providerName: "Vulkara Zen", title: "Claude Sonnet 4" },
+      { providerID: "vulkara", providerName: "OpenCode Zen", title: "Claude Sonnet 4" },
       { providerID: "anthropic", providerName: "Anthropic", title: "Claude Opus 4" },
-      { providerID: "vulkara-go", providerName: "Vulkara Go", title: "Kimi K3" },
+      { providerID: "opencode-go", providerName: "OpenCode Go", title: "Kimi K3" },
     ])
 
     expect(sorted.map((model) => model.title)).toEqual(["Kimi K3", "Claude Sonnet 4", "Claude Opus 4", "GPT 5"])
@@ -51,7 +51,7 @@ describe("sortModelOptions", () => {
   test("keeps ungrouped results free-first regardless of Vulkara provider", () => {
     const sorted = sortModelOptions(
       [
-        { providerID: "vulkara-go", title: "Go model" },
+        { providerID: "opencode-go", title: "Go model" },
         { providerID: "vulkara", title: "Free Zen model", free: true },
         { providerID: "anthropic", title: "Anthropic model" },
       ],
@@ -93,7 +93,7 @@ describe("sortModelOptions", () => {
     const options = serverOrder.map((title, index) => ({
       value: { providerID: "vulkara", modelID: title.toLowerCase().replaceAll(" ", "-") },
       providerID: "vulkara",
-      providerName: "Vulkara Zen",
+      providerName: "OpenCode Zen",
       releaseDate: index === 0 ? 1000 : 5000 - index,
       title,
       free: true,

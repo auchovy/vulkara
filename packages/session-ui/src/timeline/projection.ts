@@ -360,6 +360,7 @@ export namespace Timeline {
         if (!execution) return
         execution.files.add(stat.file)
         const prior = execution.stats.get(stat.file)
+
         const merged: TimelineRow.TurnDiffStat = {
           file: stat.file,
           status: stat.status,
@@ -726,7 +727,7 @@ function usageLimit(
   return { kind, resetAt: base + delay }
 }
 
-// Vulkara Console says when the budget resets in its refusal's metadata, which every protocol's envelope names `resetsAt`.
+// OpenCode Console says when the budget resets in its refusal's metadata, which every protocol's envelope names `resetsAt`.
 function budgetLimit(message: Pick<SessionMessageAssistant, "error">) {
   const type = message.error?.type
 
@@ -904,6 +905,7 @@ const selectionByMetadata = new WeakMap<object, Partial<UserSelection>>()
 function localSelection(message: SessionMessageUser): Partial<UserSelection> {
   const metadata = message.metadata
 
+  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- session metadata is decoded from a message and may be absent
   if (!metadata || typeof metadata !== "object") return {}
 
   const cached = selectionByMetadata.get(metadata)
@@ -912,6 +914,7 @@ function localSelection(message: SessionMessageUser): Partial<UserSelection> {
 
   const localModel = Option.getOrUndefined(decodeLocalModel(metadata))?.model
   const localModelID = localModel?.id ?? localModel?.modelID
+
   const selection: Partial<UserSelection> = {
     agent: Option.getOrUndefined(decodeLocalAgent(metadata))?.agent,
     model:
@@ -919,6 +922,7 @@ function localSelection(message: SessionMessageUser): Partial<UserSelection> {
         ? { id: localModelID, providerID: localModel.providerID, variant: localModel.variant }
         : undefined,
   }
+
   selectionByMetadata.set(metadata, selection)
 
   return selection

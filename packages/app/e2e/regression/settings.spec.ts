@@ -1090,7 +1090,7 @@ for (const row of [
         all: [
           {
             id: "vulkara",
-            name: "Vulkara Zen",
+            name: "OpenCode Zen",
             models: {
               "claude-sonnet-4-6": {
                 id: "claude-sonnet-4-6",
@@ -1106,14 +1106,14 @@ for (const row of [
       integrations: [
         {
           id: "vulkara",
-          name: "Vulkara Console",
+          name: "OpenCode Console",
           methods: [
-            { id: "device", type: "oauth", label: "Vulkara Console account" },
+            { id: "device", type: "oauth", label: "OpenCode Console account" },
             { type: "key", label: "API key (service account)" },
           ],
           connections: row.connections,
         },
-        { id: "vulkara-go", name: "Vulkara Go", methods: [{ type: "key" }], connections: [] },
+        { id: "opencode-go", name: "OpenCode Go", methods: [{ type: "key" }], connections: [] },
         { id: "anthropic", name: "Anthropic", methods: [{ type: "key" }], connections: [] },
       ],
     })
@@ -1122,55 +1122,55 @@ for (const row of [
     await expect(settings.getByRole("heading", { name: "Popular providers" })).toBeVisible()
     const connected = settings.locator('[data-component="connected-providers-section"]')
 
-    if (row.paid) await expect(connected.getByText("Vulkara Zen", { exact: true })).toBeVisible()
+    if (row.paid) await expect(connected.getByText("OpenCode Zen", { exact: true })).toBeVisible()
 
     if (!row.paid) await expect(settings.getByText("No connected providers")).toBeVisible()
     // Anthropic only exists in the integration fixture, so its row proves the integration list has loaded.
     await expect(settings.getByText("Anthropic", { exact: true })).toBeVisible()
-    await expect(settings.getByText("Vulkara Console", { exact: true })).toHaveCount(row.console ? 1 : 0)
+    await expect(settings.getByText("OpenCode Console", { exact: true })).toHaveCount(row.console ? 1 : 0)
   })
 }
 
 const consoleIntegrations = [
   {
     id: "vulkara",
-    name: "Vulkara Console",
+    name: "OpenCode Console",
     methods: [
-      { id: "device", type: "oauth", label: "Vulkara Console account" },
+      { id: "device", type: "oauth", label: "OpenCode Console account" },
       { type: "key", label: "API key (service account)" },
     ],
     connections: [],
   },
-  { id: "vulkara-go", name: "Vulkara Go", methods: [{ type: "key" }], connections: [] },
+  { id: "opencode-go", name: "OpenCode Go", methods: [{ type: "key" }], connections: [] },
 ]
 
-test("providers: Vulkara Console signs in from its method list", async ({ page, context }) => {
+test("providers: OpenCode Console signs in from its method list", async ({ page, context }) => {
   const url = "https://auth.example.test/device?user_code=ABCD-EFGH"
   await context.route("https://auth.example.test/**", (route) => route.fulfill({ body: "Sign in" }))
   const { settings } = await open(page, { integrations: consoleIntegrations, onIntegrationOAuth: () => ({ url }) })
 
   await settings.getByRole("tab", { name: "Providers", exact: true }).click()
   await settings
-    .locator(".settings-provider-row", { hasText: "Vulkara Console" })
+    .locator(".settings-provider-row", { hasText: "OpenCode Console" })
     .getByRole("button", { name: "Connect", exact: true })
     .click()
-  const methods = page.getByRole("dialog", { name: "Connect Vulkara Console", exact: true })
+  const methods = page.getByRole("dialog", { name: "Connect OpenCode Console", exact: true })
   // The methods come from the integration in the TUI's order: sign-ins first, API keys last.
   await expect(methods.locator('[data-action="provider-connect-method"]')).toHaveText([
-    "Vulkara Console account",
+    "OpenCode Console account",
     "API key (service account)",
   ])
 
   const popup = page.waitForEvent("popup")
-  await methods.getByRole("button", { name: "Vulkara Console account", exact: true }).click()
+  await methods.getByRole("button", { name: "OpenCode Console account", exact: true }).click()
   await expect(await popup).toHaveURL(url)
 
-  const signIn = page.getByRole("dialog", { name: "Connecting to Vulkara Console", exact: true })
+  const signIn = page.getByRole("dialog", { name: "Connecting to OpenCode Console", exact: true })
   await expect(signIn.getByRole("group", { name: "Device code: ABCD-EFGH", exact: true })).toBeVisible()
   await expect(signIn.getByRole("button", { name: "Copy sign-in link", exact: true })).toBeVisible()
 })
 
-test("providers: Vulkara Go connects with its own methods, not the Console sign-in", async ({ page }) => {
+test("providers: OpenCode Go connects with its own methods, not the Console sign-in", async ({ page }) => {
   const attempts: string[] = []
 
   const { settings } = await open(page, {
@@ -1184,10 +1184,10 @@ test("providers: Vulkara Go connects with its own methods, not the Console sign-
 
   await settings.getByRole("tab", { name: "Providers", exact: true }).click()
   await settings
-    .locator(".settings-provider-row", { hasText: "Vulkara Go" })
+    .locator(".settings-provider-row", { hasText: "OpenCode Go" })
     .getByRole("button", { name: "Connect", exact: true })
     .click()
-  const dialog = page.getByRole("dialog", { name: "Connect Vulkara Go", exact: true })
+  const dialog = page.getByRole("dialog", { name: "Connect OpenCode Go", exact: true })
   await expect(dialog.getByPlaceholder("API key")).toBeVisible()
   expect(attempts).toEqual([])
 })
@@ -1289,7 +1289,7 @@ test("providers: the free tier upsell opens Go on its own, sized to its content"
     .getByRole("button", { name: "Subscribe", exact: true })
     .click()
 
-  const dialog = page.getByRole("dialog", { name: "Connect Vulkara Go", exact: true })
+  const dialog = page.getByRole("dialog", { name: "Connect OpenCode Go", exact: true })
   const container = page.locator('[data-slot="dialog-container"]')
   await expect(dialog.getByPlaceholder("API key")).toBeVisible()
   // Nothing to go back to: the upsell opened the dialog straight on Go.
@@ -1403,10 +1403,10 @@ test("providers: adding an account starts a lone method once", async ({ page, co
 
   const { settings } = await open(page, {
     integrations: [
-      ...consoleIntegrations.filter((integration) => integration.id !== "vulkara-go"),
+      ...consoleIntegrations.filter((integration) => integration.id !== "opencode-go"),
       {
-        id: "vulkara-go",
-        name: "Vulkara Go",
+        id: "opencode-go",
+        name: "OpenCode Go",
         methods: [{ type: "key" }],
         connections: [{ type: "credential", id: "cred_go", label: "Go key", method: "key" }],
       },
@@ -1427,7 +1427,7 @@ test("providers: adding an account starts a lone method once", async ({ page, co
   await settings.getByRole("tab", { name: "Providers", exact: true }).click()
   await settings.getByRole("button", { name: "Show more providers", exact: true }).click()
   const dialog = page.getByRole("dialog")
-  await dialog.locator('[data-provider-id="vulkara-go"]').click()
+  await dialog.locator('[data-provider-id="opencode-go"]').click()
   await dialog.getByRole("button", { name: "Add account", exact: true }).click()
   await expect(dialog.getByPlaceholder("API key")).toBeVisible()
   expect(attempts).toEqual([])
@@ -1550,7 +1550,7 @@ test("providers: switching to a Zen API key does not wait for a Console workspac
             all: [
               {
                 id: "vulkara",
-                name: "Vulkara Zen",
+                name: "OpenCode Zen",
                 models: { paid: { id: "paid", name: "Paid", cost: { input: 3 } } },
               },
             ],
@@ -1560,8 +1560,8 @@ test("providers: switching to a Zen API key does not wait for a Console workspac
     integrations: () => [
       {
         id: "vulkara",
-        name: "Vulkara Console",
-        methods: [{ id: "device", type: "oauth", label: "Vulkara Console account" }],
+        name: "OpenCode Console",
+        methods: [{ id: "device", type: "oauth", label: "OpenCode Console account" }],
         connections: accounts.toSorted((a, b) => Number(b.id === state.active) - Number(a.id === state.active)),
       },
     ],
@@ -1571,7 +1571,7 @@ test("providers: switching to a Zen API key does not wait for a Console workspac
   })
 
   await settings.getByRole("tab", { name: "Providers", exact: true }).click()
-  const trigger = settings.getByRole("button", { name: "Manage Vulkara Console accounts", exact: true })
+  const trigger = settings.getByRole("button", { name: "Manage OpenCode Console accounts", exact: true })
   await expect(trigger).toHaveText("Anomaly")
   await trigger.click()
 
@@ -1582,7 +1582,7 @@ test("providers: switching to a Zen API key does not wait for a Console workspac
       catalogReads.push(request.url())
   })
   await page.getByRole("menuitemradio", { name: "Zen key", exact: true }).click()
-  await expect(page.getByText("Vulkara Console account switched")).toBeVisible()
+  await expect(page.getByText("OpenCode Console account switched")).toBeVisible()
   // One refresh after the switch; a Console workspace poll would keep reading the catalog.
   expect(catalogReads).toHaveLength(1)
 })
@@ -1617,14 +1617,14 @@ test("providers: adding a Console account keeps the Console row in place", async
     integrations: () => [
       {
         id: "vulkara",
-        name: "Vulkara Console",
-        methods: [{ id: "device", type: "oauth", label: "Vulkara Console account" }],
+        name: "OpenCode Console",
+        methods: [{ id: "device", type: "oauth", label: "OpenCode Console account" }],
         connections: [
           { type: "credential", id: "cred_console", label: "Anomaly", method: "oauth" },
           ...(state.authorized ? [{ type: "credential", id: "cred_clara", label: "Clara", method: "oauth" }] : []),
         ],
       },
-      { id: "vulkara-go", name: "Vulkara Go", methods: [{ type: "key" }], connections: [] },
+      { id: "opencode-go", name: "OpenCode Go", methods: [{ type: "key" }], connections: [] },
     ],
     onIntegrationOAuth: () => ({ url: "https://auth.example.test/device?user_code=GOGO-1234" }),
     onIntegrationOAuthStatus: () => {
@@ -1639,10 +1639,10 @@ test("providers: adding a Console account keeps the Console row in place", async
 
   await settings.getByRole("tab", { name: "Providers", exact: true }).click()
   const connected = settings.locator('[data-component="connected-providers-section"]')
-  await expect(connected.getByText("Vulkara Console", { exact: true })).toBeVisible()
+  await expect(connected.getByText("OpenCode Console", { exact: true })).toBeVisible()
   await connected.evaluate((element) => {
     new MutationObserver(() => {
-      if (!element.textContent?.includes("Vulkara Console")) element.dataset.flashed = ""
+      if (!element.textContent?.includes("OpenCode Console")) element.dataset.flashed = ""
     }).observe(element, { childList: true, subtree: true, characterData: true })
   })
 
@@ -1652,9 +1652,9 @@ test("providers: adding a Console account keeps the Console row in place", async
   const popup = page.waitForEvent("popup")
   await dialog.getByRole("button", { name: "Add account", exact: true }).click()
   await popup
-  await expect(page.getByText("Vulkara Console connected", { exact: true })).toBeVisible()
+  await expect(page.getByText("OpenCode Console connected", { exact: true })).toBeVisible()
 
-  await expect(connected.getByText("Vulkara Console", { exact: true })).toBeVisible()
+  await expect(connected.getByText("OpenCode Console", { exact: true })).toBeVisible()
   await expect(connected).not.toHaveAttribute("data-flashed")
 })
 
@@ -1694,8 +1694,8 @@ test("providers: switching Console accounts keeps the list until the new workspa
     integrations: () => [
       {
         id: "vulkara",
-        name: "Vulkara Console",
-        methods: [{ id: "device", type: "oauth", label: "Vulkara Console account" }],
+        name: "OpenCode Console",
+        methods: [{ id: "device", type: "oauth", label: "OpenCode Console account" }],
         connections: accounts.toSorted((a, b) => Number(b.id === state.active) - Number(a.id === state.active)),
       },
     ],
@@ -1707,7 +1707,7 @@ test("providers: switching Console accounts keeps the list until the new workspa
 
   await settings.getByRole("tab", { name: "Providers", exact: true }).click()
   const connected = settings.locator('[data-component="connected-providers-section"]')
-  const trigger = connected.getByRole("button", { name: "Manage Vulkara Console accounts", exact: true })
+  const trigger = connected.getByRole("button", { name: "Manage OpenCode Console accounts", exact: true })
   await expect(trigger).toHaveText("Clara")
   await connected.evaluate((element) => {
     new MutationObserver(() => {
@@ -1717,7 +1717,7 @@ test("providers: switching Console accounts keeps the list until the new workspa
 
   await trigger.click()
   await page.getByRole("menuitemradio", { name: "Anomaly", exact: true }).click()
-  await expect(page.getByText("Vulkara Console account switched")).toBeVisible()
+  await expect(page.getByText("OpenCode Console account switched")).toBeVisible()
   await expect(trigger).toHaveText("Anomaly")
   await expect(connected).not.toHaveAttribute("data-flashed")
 })

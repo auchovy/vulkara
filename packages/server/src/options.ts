@@ -26,13 +26,13 @@ export const ServerOptions = Schema.Struct({
   ),
   models: Schema.optional(ModelsDev.Options),
   /**
-   * Replaces `globalThis.fetch` for Vulkara's own HTTP requests: Vulkara Console config, model requests, web fetch
+   * Replaces `globalThis.fetch` for Vulkara's own HTTP requests: OpenCode Console config, model requests, web fetch
    * and search, well-known config, and remote MCP servers. Agent code in Code Mode keeps `globalThis.fetch`. For
    * example, a Cloudflare Worker can route requests through a Service Binding.
    */
   fetch: Schema.optional(Schema.declare((input): input is LayerNodePlatform.Fetch => typeof input === "function")),
   /**
-   * How a connected Vulkara Console's config stays fresh. `poll` (default `true`) re-checks it every minute in the
+   * How a connected OpenCode Console's config stays fresh. `poll` (default `true`) re-checks it every minute in the
    * background. With `poll: false` it refreshes only when a prompt starts, so a host that suspends between prompts,
    * such as a Durable Object, can stay idle.
    */

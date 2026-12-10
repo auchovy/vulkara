@@ -803,7 +803,7 @@ function ProviderConnection(props: {
     if (consoleSignIn())
       return props.onTitle(
         language.t(
-          props.provider === "vulkara-go" ? "provider.connect.console.titleGo" : "provider.connect.console.title",
+          props.provider === "opencode-go" ? "provider.connect.console.titleGo" : "provider.connect.console.title",
         ),
       )
 

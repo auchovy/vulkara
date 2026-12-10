@@ -37,8 +37,8 @@ test("creates a session in a new project and selects its model", async ({ page }
           },
         },
         {
-          id: "vulkara-go",
-          name: "Vulkara Go",
+          id: "opencode-go",
+          name: "OpenCode Go",
           models: {
             "go-model-1": {
               id: "go-model-1",
@@ -49,7 +49,7 @@ test("creates a session in a new project and selects its model", async ({ page }
           },
         },
       ],
-      connected: ["opencode", "vulkara-go"],
+      connected: ["opencode", "opencode-go"],
       default: { providerID: "vulkara", modelID: "free-model" },
     }),
     sessions: [],
@@ -63,9 +63,9 @@ test("creates a session in a new project and selects its model", async ({ page }
       JSON.stringify({
         user: [
           { providerID: "vulkara", modelID: "free-model", visibility: "show" },
-          { providerID: "vulkara-go", modelID: "go-model-1", visibility: "show" },
+          { providerID: "opencode-go", modelID: "go-model-1", visibility: "show" },
         ],
-        recent: [{ providerID: "vulkara-go", modelID: "go-model-1" }],
+        recent: [{ providerID: "opencode-go", modelID: "go-model-1" }],
         variant: {},
       }),
     )
@@ -143,23 +143,28 @@ test("restores each existing session's model and variant when switching tabs", a
   const composer = page.locator('[data-component="composer"]')
   const modelControl = composer.locator('[data-action="composer-model"]')
   const slider = composer.getByRole("slider")
+
   const chooseVariant = async (label: string) => {
     await modelControl.click()
     await expect(slider).toBeVisible()
     await slider.focus()
     await slider.press("Home")
+
     for (let step = 0; step < 12; step++) {
       if ((await slider.getAttribute("aria-valuetext")) === label) break
       await slider.press("ArrowRight")
     }
+
     await expect(slider).toHaveAttribute("aria-valuetext", label)
     await page.keyboard.press("Escape")
   }
+
   const expectVariant = async (label: string) => {
     await modelControl.click()
     await expect(slider).toHaveAttribute("aria-valuetext", label)
     await page.keyboard.press("Escape")
   }
+
   await expect(modelControl).toHaveText("Vulkara / Model A")
   await expectVariant("balanced")
   await chooseVariant("high")

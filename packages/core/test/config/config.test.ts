@@ -497,7 +497,7 @@ describe("Config", () => {
                 integration,
                 ConfigIntegration.make({
                   integrationID: integration,
-                  connection: { type: "env", name: "VULKARA_API_KEY" },
+                  connection: { type: "env", name: "OPENCODE_API_KEY" },
                   info: decodeInfo(named("console")),
                 }),
               ),
@@ -541,7 +541,7 @@ describe("Config", () => {
                 integration,
                 ConfigIntegration.make({
                   integrationID: integration,
-                  connection: { type: "env", name: "VULKARA_API_KEY" },
+                  connection: { type: "env", name: "OPENCODE_API_KEY" },
                   organization: "Acme",
                   info: decodeInfo({ policies: [shell("shell:rm*", "allow"), shell("shell:*", "deny")] }),
                 }),

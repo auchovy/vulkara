@@ -109,7 +109,7 @@ test("shows what the workspace's limits leave and why a refused turn stopped", a
           data: [
             {
               id: "vulkara",
-              name: "Vulkara Console",
+              name: "OpenCode Console",
               methods: [],
               connections: [{ type: "credential", method: "oauth", id: "cred_console", label: "Acme" }],
             },

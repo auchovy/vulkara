@@ -2,7 +2,7 @@ import { useServer } from "@/runtime/server/current"
 import { ServerScope } from "@/runtime/server/scope"
 
 const providers = [
-  "vulkara-go",
+  "opencode-go",
   "opencode",
   "anthropic",
   "openai",

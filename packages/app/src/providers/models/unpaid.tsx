@@ -22,7 +22,7 @@ type ModelState = ModelSelection
  * Two claims the previous layout made are false for this client, and both are gone. It headed a block "free models
  * provided by Vulkara" over a list that can never fill it: a free model here requires `provider.id === "vulkara"`
  * with a zero input cost (`models.tsx` `isFreeModel`), and this build ships no such tier, so the section was its own
- * heading above nothing. It then listed providers from a grid hardcoded beside it — `opencode`, `vulkara-go`,
+ * heading above nothing. It then listed providers from a grid hardcoded beside it — `opencode`, `opencode-go`,
  * Anthropic, Google, Copilot, but not DeepSeek — under a line promising "70+ more providers".
  *
  * The rows now come from the server's own integration list, limited to the pinned set in `catalog/order.ts` the same
