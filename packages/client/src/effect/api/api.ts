@@ -131,6 +131,12 @@ export interface PluginApi<E = never> {
   /** @deprecated Use `client.experimental.plugin.local`. Removed in the next minor. */
   readonly local: ExperimentalPluginLocalOperation<E>
 
+  /** @deprecated Use `client.experimental.plugin.catalog`. Removed in the next minor. */
+  readonly catalog: ExperimentalPluginCatalogOperation<E>
+
+  /** @deprecated Use `client.experimental.plugin.readme`. Removed in the next minor. */
+  readonly readme: ExperimentalPluginReadmeOperation<E>
+
   /** @deprecated Use `client.experimental.plugin.bundle`. Removed in the next minor. */
   readonly bundle: ExperimentalPluginBundleOperation<E>
 
@@ -173,10 +179,37 @@ export type ExperimentalPluginLocalOperation<E = never> = (
   input?: ExperimentalPluginLocalInput,
 ) => Effect.Effect<ExperimentalPluginLocalOutput, E>
 
+export type ExperimentalPluginCatalogInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+}
+export type ExperimentalPluginCatalogOutput = {
+  readonly location: Location.PublicRef
+  readonly data: ReadonlyArray<Plugin.LocalEntry>
+}
+export type ExperimentalPluginCatalogOperation<E = never> = (
+  input?: ExperimentalPluginCatalogInput,
+) => Effect.Effect<ExperimentalPluginCatalogOutput, E>
+
+export type ExperimentalPluginReadmeInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+  readonly id: Plugin.ID
+  readonly version?: string | undefined
+}
+export type ExperimentalPluginReadmeOutput = {
+  readonly location: Location.PublicRef
+  readonly data: { readonly details: string }
+}
+export type ExperimentalPluginReadmeOperation<E = never> = (
+  input: ExperimentalPluginReadmeInput,
+) => Effect.Effect<ExperimentalPluginReadmeOutput, E>
+
 export type ExperimentalPluginBundleInput = {
   readonly location?: { readonly directory?: string | undefined } | undefined
   readonly id: Plugin.ID
   readonly version?: string | undefined
+  readonly bundle?:
+    | { readonly url: string; readonly sha256?: string | undefined; readonly size?: number | undefined }
+    | undefined
 }
 export type ExperimentalPluginBundleOutput = {
   readonly location: Location.PublicRef
@@ -272,6 +305,8 @@ export type ExperimentalPluginInboxDeleteOperation<E = never> = (
 
 export interface ExperimentalPluginApi<E = never> {
   readonly local: ExperimentalPluginLocalOperation<E>
+  readonly catalog: ExperimentalPluginCatalogOperation<E>
+  readonly readme: ExperimentalPluginReadmeOperation<E>
   readonly bundle: ExperimentalPluginBundleOperation<E>
   readonly uninstall: ExperimentalPluginUninstallOperation<E>
   readonly reload: ExperimentalPluginReloadOperation<E>
@@ -3573,6 +3608,24 @@ export type PluginLocalOutput = ExperimentalPluginLocalOutput
 
 /** @deprecated Use `ExperimentalPluginLocalOperation`. Removed in the next minor. */
 export type PluginLocalOperation<E = never> = ExperimentalPluginLocalOperation<E>
+
+/** @deprecated Use `ExperimentalPluginCatalogInput`. Removed in the next minor. */
+export type PluginCatalogInput = ExperimentalPluginCatalogInput
+
+/** @deprecated Use `ExperimentalPluginCatalogOutput`. Removed in the next minor. */
+export type PluginCatalogOutput = ExperimentalPluginCatalogOutput
+
+/** @deprecated Use `ExperimentalPluginCatalogOperation`. Removed in the next minor. */
+export type PluginCatalogOperation<E = never> = ExperimentalPluginCatalogOperation<E>
+
+/** @deprecated Use `ExperimentalPluginReadmeInput`. Removed in the next minor. */
+export type PluginReadmeInput = ExperimentalPluginReadmeInput
+
+/** @deprecated Use `ExperimentalPluginReadmeOutput`. Removed in the next minor. */
+export type PluginReadmeOutput = ExperimentalPluginReadmeOutput
+
+/** @deprecated Use `ExperimentalPluginReadmeOperation`. Removed in the next minor. */
+export type PluginReadmeOperation<E = never> = ExperimentalPluginReadmeOperation<E>
 
 /** @deprecated Use `ExperimentalPluginBundleInput`. Removed in the next minor. */
 export type PluginBundleInput = ExperimentalPluginBundleInput

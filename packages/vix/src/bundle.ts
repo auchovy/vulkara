@@ -46,8 +46,10 @@ export async function install(input: {
   readonly cwd: string
   readonly home: string
   readonly vulkaraVersion?: string
+  /** A bundle already on disk, such as a download a caller checked; absent searches the discover directory. */
+  readonly file?: string
 }): Promise<Result> {
-  const file = await find(input)
+  const file = input.file ?? (await find(input))
   const archive = new Bun.Archive(new Uint8Array(await readFile(file)))
   const entries = await archive.files()
   const manifest = await readManifest(entries, input.vulkaraVersion)

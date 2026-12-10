@@ -26,6 +26,10 @@ import type {
   PluginUpdateOutput,
   ExperimentalPluginLocalInput,
   ExperimentalPluginLocalOutput,
+  ExperimentalPluginCatalogInput,
+  ExperimentalPluginCatalogOutput,
+  ExperimentalPluginReadmeInput,
+  ExperimentalPluginReadmeOutput,
   ExperimentalPluginBundleInput,
   ExperimentalPluginBundleOutput,
   ExperimentalPluginUninstallInput,
@@ -500,11 +504,24 @@ const EndpointExperimentalPluginLocal = (raw: RawClient["server.plugin"]) => (in
     raw["plugin.local"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
   )
 
+const EndpointExperimentalPluginCatalog =
+  (raw: RawClient["server.plugin"]) => (input?: ExperimentalPluginCatalogInput) =>
+    preserveEffect<ExperimentalPluginCatalogOutput>()(
+      raw["plugin.catalog"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
+    )
+
+const EndpointExperimentalPluginReadme = (raw: RawClient["server.plugin"]) => (input: ExperimentalPluginReadmeInput) =>
+  preserveEffect<ExperimentalPluginReadmeOutput>()(
+    raw["plugin.readme"]({ query: { location: input["location"], id: input["id"], version: input["version"] } }).pipe(
+      Effect.mapError(mapClientError),
+    ),
+  )
+
 const EndpointExperimentalPluginBundle = (raw: RawClient["server.plugin"]) => (input: ExperimentalPluginBundleInput) =>
   preserveEffect<ExperimentalPluginBundleOutput>()(
     raw["plugin.bundle"]({
       query: { location: input["location"] },
-      payload: { id: input["id"], version: input["version"] },
+      payload: { id: input["id"], version: input["version"], bundle: input["bundle"] },
     }).pipe(Effect.mapError(mapClientError)),
   )
 
@@ -573,6 +590,8 @@ const EndpointExperimentalPluginInboxDelete =
 
 const adaptGroupExperimentalPlugin = (raw: RawClient["server.plugin"]) => ({
   local: EndpointExperimentalPluginLocal(raw),
+  catalog: EndpointExperimentalPluginCatalog(raw),
+  readme: EndpointExperimentalPluginReadme(raw),
   bundle: EndpointExperimentalPluginBundle(raw),
   uninstall: EndpointExperimentalPluginUninstall(raw),
   reload: EndpointExperimentalPluginReload(raw),
@@ -2443,6 +2462,10 @@ const adaptClient = (raw: RawClient) => {
       ...client.plugin,
       /** @deprecated Use `client.experimental.plugin.local`. Removed in the next minor. */
       local: client.experimental.plugin.local,
+      /** @deprecated Use `client.experimental.plugin.catalog`. Removed in the next minor. */
+      catalog: client.experimental.plugin.catalog,
+      /** @deprecated Use `client.experimental.plugin.readme`. Removed in the next minor. */
+      readme: client.experimental.plugin.readme,
       /** @deprecated Use `client.experimental.plugin.bundle`. Removed in the next minor. */
       bundle: client.experimental.plugin.bundle,
       /** @deprecated Use `client.experimental.plugin.uninstall`. Removed in the next minor. */

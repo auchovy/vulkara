@@ -1,0 +1,120 @@
+import { Plugin } from "@vulkara/schema/plugin"
+import { PluginManifest } from "@vulkara/schema/plugin-manifest"
+import { PluginLocal } from "@vulkara/vix/local"
+import { Schema } from "effect"
+import path from "node:path"
+import { readFile } from "node:fs/promises"
+
+/**
+ * The published catalog, read from the distribution service and merged with what this machine already has.
+ *
+ * The registry is a deployment setting, not a client one: a client may talk to a server on another machine, so the
+ * server resolves the base URL and the renderer never fetches the registry itself (its origin is often a self-signed
+ * address, and a renderer cannot be given a trust anchor).
+ */
+const Entry = Schema.Struct({
+  id: Schema.String,
+  display: Plugin.Display.pipe(Schema.optional),
+  // The store sends `null` for a plugin that declares no interpreter.
+  runtime: Schema.NullOr(PluginManifest.Runtime).pipe(Schema.optional),
+  versions: Schema.Array(
+    Schema.Struct({
+      version: Schema.String,
+      file: Schema.String,
+      url: Schema.String,
+      sha256: Schema.String,
+      size: Schema.Finite,
+    }),
+  ),
+})
+
+const Catalog = Schema.Struct({ plugins: Schema.Array(Entry) })
+
+/** A registry entry as this machine's catalog speaks it: the same shape, with the download fields kept. */
+const fromRegistry = (entries: typeof Catalog.Type.plugins): Plugin.LocalEntry[] =>
+  entries.map((entry) => ({
+    id: entry.id,
+    ...(entry.display === undefined ? {} : { display: entry.display }),
+    ...(entry.runtime === undefined || entry.runtime === null ? {} : { runtime: entry.runtime }),
+    versions: entry.versions.map((version) => ({
+      version: version.version,
+      file: version.file,
+      url: version.url,
+      sha256: version.sha256,
+      size: version.size,
+    })),
+  }))
+
+/**
+ * One entry per plugin id. The local bundle wins for what it knows best (its display and its README), the registry
+ * wins for what only it can say (a download URL and its checksum), and versions are unioned newest first so the app's
+ * "first version" is the newest either side has.
+ */
+export function merge(local: readonly Plugin.LocalEntry[], registry: readonly Plugin.LocalEntry[]) {
+  const entries = new Map<string, Plugin.LocalEntry>(registry.map((entry) => [entry.id, entry]))
+
+  for (const entry of local) {
+    const remote = entries.get(entry.id)
+    entries.set(
+      entry.id,
+      remote === undefined ? entry : { ...remote, ...entry, versions: versions(entry.versions, remote.versions) },
+    )
+  }
+
+  return [...entries.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+}
+
+function versions(local: Plugin.LocalEntry["versions"], registry: Plugin.LocalEntry["versions"]) {
+  const byVersion = new Map(local.map((version) => [version.version, version]))
+
+  for (const version of registry) byVersion.set(version.version, { ...byVersion.get(version.version), ...version })
+
+  return [...byVersion.values()].sort((a, b) => -PluginLocal.compareVersions(a.version, b.version))
+}
+
+function settings() {
+  return { url: process.env.VULKARA_REGISTRY_URL?.trim() ?? "", ca: process.env.VULKARA_REGISTRY_CA?.trim() ?? "" }
+}
+
+/** The registry's published catalog, or nothing when this deployment configures no registry. */
+export async function catalog(): Promise<Plugin.LocalEntry[]> {
+  const { url } = settings()
+
+  if (url === "") return []
+
+  const response = await request(new URL("/api/v1/catalog", url))
+
+  if (!response.ok) throw new Error(`The registry answered ${response.status} for its catalog.`)
+
+  return fromRegistry(Schema.decodeUnknownSync(Catalog)(await response.json()).plugins)
+}
+
+/** One plugin's README as the registry publishes it, checked against this plugin id. */
+export async function readme(id: string, version?: string): Promise<string> {
+  const { url } = settings()
+
+  if (url === "") throw new Error("This deployment configures no plugin registry.")
+
+  const target = new URL(`/api/v1/plugins/${encodeURIComponent(id)}/readme`, url)
+  if (version !== undefined && version !== "") target.searchParams.set("version", version)
+
+  const response = await request(target)
+
+  if (!response.ok) throw new Error(`The registry answered ${response.status} for the ${id} README.`)
+
+  return await response.text()
+}
+
+/**
+ * A registry certificate that is not in the system store is trusted through `VULKARA_REGISTRY_CA` (a PEM path) rather
+ * than by turning verification off: the deployment adds one anchor, nothing else changes.
+ */
+async function request(target: URL) {
+  const { ca } = settings()
+
+  return fetch(target, {
+    headers: { accept: "application/json", "accept-encoding": "identity" },
+    signal: AbortSignal.timeout(15_000),
+    ...(ca === "" ? {} : { tls: { ca: await readFile(path.resolve(ca), "utf8") } }),
+  })
+}

@@ -85,6 +85,10 @@ export const Manifest = Schema.Struct({
   display: Schema.Struct({
     name: Schema.String,
     description: Schema.String,
+    /** The person or team behind the plugin, shown under the name. */
+    author: Schema.optional(Schema.String),
+    /** Where the source lives, shown as the detail page's link. */
+    repository: Schema.optional(Schema.String),
     /** The shelf the plugin browser files this plugin under; the client owns the value set. */
     category: Schema.optional(Catalog.Category),
     tools: Schema.optional(Schema.Array(Schema.String)),

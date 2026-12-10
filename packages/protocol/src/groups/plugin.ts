@@ -88,9 +88,58 @@ export const PluginGroup = HttpApiGroup.make("server.plugin")
       ),
   )
   .add(
+    HttpApiEndpoint.get("plugin.catalog", "/api/experimental/plugin/catalog", {
+      query: LocationQuery,
+      success: Location.response(Schema.Array(Plugin.LocalEntry)),
+    })
+      .annotateMerge(locationQueryOpenApi)
+      .annotateMerge(
+        OpenApi.annotations({
+          identifier: "experimental.plugin.catalog",
+          summary: "List the plugin catalog",
+          description:
+            "Experimental: may change without compatibility guarantees. List this machine's plugin bundles merged with the ones the configured registry publishes. A version that the registry serves carries its download URL, sha256 and size; one that exists only here carries none.",
+        }),
+      ),
+  )
+  .add(
+    HttpApiEndpoint.get("plugin.readme", "/api/experimental/plugin/readme", {
+      query: Schema.Struct({
+        ...LocationQuery.fields,
+        id: Plugin.ID,
+        version: Schema.String.pipe(Schema.optional),
+      }),
+      success: Location.response(Schema.Struct({ details: Schema.String })),
+      error: [PluginNotFoundError, ServiceUnavailableError],
+    })
+      .annotateMerge(locationQueryOpenApi)
+      .annotateMerge(
+        OpenApi.annotations({
+          identifier: "experimental.plugin.readme",
+          summary: "Read a published plugin's README",
+          description:
+            "Experimental: may change without compatibility guarantees. Read the README the registry published for one plugin, at its newest version unless a version is named. Fails with not found when the registry serves no such plugin or no README for it.",
+        }),
+      ),
+  )
+  .add(
     HttpApiEndpoint.post("plugin.bundle", "/api/experimental/plugin/bundle", {
       query: LocationQuery,
-      payload: Schema.Struct({ id: Plugin.ID, version: Schema.String.pipe(Schema.optional) }),
+      payload: Schema.Struct({
+        id: Plugin.ID,
+        version: Schema.String.pipe(Schema.optional),
+        /**
+         * A published bundle to fetch first. Absent installs the copy this machine already has in its discover directory;
+         * present downloads exactly that file, checks it, and installs it.
+         */
+        bundle: Schema.Struct({
+          url: Schema.String,
+          /** When given, the download must hash to this value or nothing is unpacked. */
+          sha256: Schema.String.pipe(Schema.optional),
+          /** When given, a larger or smaller download is refused before it is read into a file. */
+          size: Schema.Finite.pipe(Schema.optional),
+        }).pipe(Schema.optional),
+      }),
       success: Location.response(Schema.Struct({ id: Plugin.ID, version: Schema.String, path: Schema.String })),
       error: InvalidRequestError,
     })
@@ -100,7 +149,7 @@ export const PluginGroup = HttpApiGroup.make("server.plugin")
           identifier: "experimental.plugin.bundle",
           summary: "Install a plugin bundle",
           description:
-            "Experimental: may change without compatibility guarantees. Find a local .vix bundle for this plugin id, verify its checksums, unpack it into the config plugins directory, and load it.",
+            "Experimental: may change without compatibility guarantees. Install one plugin bundle. With `bundle` it is downloaded from that URL and checked against the given sha256 and size; without it the local discover directory is searched instead. Either way the bundle's own checksums are verified, it is unpacked into the config plugins directory, and loaded.",
         }),
       ),
   )

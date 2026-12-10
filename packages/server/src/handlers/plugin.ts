@@ -10,8 +10,13 @@ import { InvalidRequestError, PluginNotFoundError, ServiceUnavailableError } fro
 import { Cause, Effect, Exit } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 import { KV } from "@vulkara/core/kv"
+import { createHash } from "node:crypto"
+import { mkdtemp, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import path from "node:path"
 import { Api } from "../api"
 import { response } from "../location"
+import { catalog, merge, readme } from "../registry"
 
 export const PluginHandler = HttpApiBuilder.group(Api, "server.plugin", (handlers) =>
   handlers
@@ -142,10 +147,48 @@ export const PluginHandler = HttpApiBuilder.group(Api, "server.plugin", (handler
         return yield* response(Effect.succeed(entries))
       }),
     )
+    .handle("plugin.catalog", () =>
+      Effect.gen(function* () {
+        const global = yield* Global.Service
+        const local = yield* Effect.promise(() => PluginLocal.list({ home: global.home }))
+        // A registry that is down or unconfigured must not take the local catalog with it.
+        const published = yield* Effect.promise(() => catalog()).pipe(
+          Effect.catch((error) =>
+            Effect.logWarning("registry catalog unavailable", { cause: error }).pipe(Effect.as([])),
+          ),
+        )
+        return yield* response(Effect.succeed(merge(local, published)))
+      }),
+    )
+    .handle("plugin.readme", (ctx) =>
+      Effect.gen(function* () {
+        const details = yield* Effect.tryPromise({
+          try: () => readme(ctx.query.id, ctx.query.version),
+          catch: (error) =>
+            new PluginNotFoundError({
+              pluginID: ctx.query.id,
+              message: error instanceof Error ? error.message : String(error),
+            }),
+        })
+        return yield* response(Effect.succeed({ details }))
+      }),
+    )
     .handle("plugin.bundle", (ctx) =>
       Effect.gen(function* () {
         const global = yield* Global.Service
         const app = yield* App.Metadata
+        // A published bundle is fetched and checked before anything is unpacked; a local one is used where it lies.
+        const bundle = ctx.payload.bundle
+        const staged = bundle
+          ? yield* Effect.tryPromise({
+              try: () => download(bundle),
+              catch: (error) =>
+                new InvalidRequestError({
+                  message: error instanceof Error ? error.message : String(error),
+                  field: "bundle",
+                }),
+            })
+          : undefined
         const installed = yield* Effect.tryPromise({
           try: () =>
             PluginBundle.install({
@@ -155,13 +198,14 @@ export const PluginHandler = HttpApiBuilder.group(Api, "server.plugin", (handler
               cwd: process.cwd(),
               home: global.home,
               vulkaraVersion: app.version,
+              ...(staged ? { file: staged.file } : {}),
             }),
           catch: (error) =>
             new InvalidRequestError({
               message: error instanceof Error ? error.message : String(error),
               field: "id",
             }),
-        })
+        }).pipe(Effect.ensuring(staged ? Effect.promise(staged.remove) : Effect.void))
         // The install only wrote files. Wait for the plugin source to reload and activate so every session's next
         // step and this response observe the same settled inventory.
         yield* settle(ctx.payload.id, true)
@@ -229,4 +273,68 @@ function settle(pluginID: Plugin.ID, present: boolean) {
       yield* Effect.sleep(100)
     }
   })
+}
+
+/** The largest bundle the store may hand over in one install, so a bad catalog cannot fill the disk. */
+const MAX_BUNDLE_BYTES = 512 * 1024 * 1024
+
+type Staged = { readonly file: string; readonly remove: () => Promise<void> }
+
+/**
+ * Fetches a published bundle before it is installed. What the catalog said about it is the whole point: a file that
+ * is bigger than announced, or that hashes to something else, is refused before it can be unpacked. Redirects are not
+ * followed, so a catalog cannot hand the download on to somewhere else.
+ */
+async function download(bundle: { url: string; sha256?: string; size?: number }): Promise<Staged> {
+  const url = new URL(bundle.url)
+
+  if (url.protocol !== "https:" && url.protocol !== "http:")
+    throw new Error(`A bundle must be downloaded over http or https: ${bundle.url}`)
+
+  const limit = bundle.size ?? MAX_BUNDLE_BYTES
+
+  if (limit > MAX_BUNDLE_BYTES) throw new Error(`This bundle claims to be larger than ${MAX_BUNDLE_BYTES} bytes.`)
+
+  const response = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(120_000) })
+
+  if (!response.ok || !response.body)
+    throw new Error(`Could not download the bundle: ${response.status} ${response.statusText} (${url}).`)
+
+  const directory = await mkdtemp(path.join(tmpdir(), "vulkara-bundle-"))
+  const file = path.join(directory, "bundle.vix")
+  const remove = () => rm(directory, { recursive: true, force: true })
+  const digest = createHash("sha256")
+  const writer = Bun.file(file).writer()
+  const reader = response.body.getReader()
+  let total = 0
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      total += value.byteLength
+      if (total > limit) throw new Error(`The bundle is larger than the ${limit} bytes its catalog published.`)
+      digest.update(value)
+      writer.write(value)
+    }
+    await writer.end()
+  } catch (error) {
+    await Promise.resolve(writer.end()).catch(() => undefined)
+    await remove()
+    throw error
+  }
+
+  const actual = digest.digest("hex")
+
+  if (bundle.sha256 !== undefined && actual !== bundle.sha256) {
+    await remove()
+    throw new Error(`The downloaded bundle is not the one its catalog published: ${actual} instead of ${bundle.sha256}.`)
+  }
+
+  if (bundle.size !== undefined && total !== bundle.size) {
+    await remove()
+    throw new Error(`The downloaded bundle is ${total} bytes, not the ${bundle.size} its catalog published.`)
+  }
+
+  return { file, remove }
 }

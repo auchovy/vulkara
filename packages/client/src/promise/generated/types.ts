@@ -512,6 +512,8 @@ export type PluginState =
 export type PluginDisplay = {
   name: string
   description: string
+  author?: string
+  repository?: string
   category?: CatalogCategory
   icon?: string
   skills?: Array<{ id: string; name: string; description: string; icon?: string }>
@@ -1278,14 +1280,16 @@ export type PluginInfo = {
   features: PluginFeatures
   state: PluginState
   display?: PluginDisplay
+  details?: string
   runtime?: PluginRuntime
 }
 
 export type PluginLocalEntry = {
   id: string
   display?: PluginDisplay
+  details?: string
   runtime?: PluginManifestRuntime
-  versions: Array<{ version: string; file: string }>
+  versions: Array<{ version: string; file: string; url?: string; sha256?: string; size?: number }>
 }
 
 export type GenerateImageResult = {
@@ -3582,10 +3586,27 @@ export type ExperimentalPluginLocalInput = {
 
 export type ExperimentalPluginLocalOutput = { location: LocationPublicRef; data: Array<PluginLocalEntry> }
 
+export type ExperimentalPluginCatalogInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+}
+
+export type ExperimentalPluginCatalogOutput = { location: LocationPublicRef; data: Array<PluginLocalEntry> }
+
+export type ExperimentalPluginReadmeInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+  readonly id: string
+  readonly version?: string | undefined
+}
+
+export type ExperimentalPluginReadmeOutput = { location: LocationPublicRef; data: { details: string } }
+
 export type ExperimentalPluginBundleInput = {
   readonly location?: { readonly directory?: string | undefined } | undefined
   readonly id: string
   readonly version?: string | undefined
+  readonly bundle?:
+    | { readonly url: string; readonly sha256?: string | undefined; readonly size?: number | undefined }
+    | undefined
 }
 
 export type ExperimentalPluginBundleOutput = {
@@ -5474,6 +5495,18 @@ export type PluginLocalInput = ExperimentalPluginLocalInput
 
 /** @deprecated Use `ExperimentalPluginLocalOutput`. Removed in the next minor. */
 export type PluginLocalOutput = ExperimentalPluginLocalOutput
+
+/** @deprecated Use `ExperimentalPluginCatalogInput`. Removed in the next minor. */
+export type PluginCatalogInput = ExperimentalPluginCatalogInput
+
+/** @deprecated Use `ExperimentalPluginCatalogOutput`. Removed in the next minor. */
+export type PluginCatalogOutput = ExperimentalPluginCatalogOutput
+
+/** @deprecated Use `ExperimentalPluginReadmeInput`. Removed in the next minor. */
+export type PluginReadmeInput = ExperimentalPluginReadmeInput
+
+/** @deprecated Use `ExperimentalPluginReadmeOutput`. Removed in the next minor. */
+export type PluginReadmeOutput = ExperimentalPluginReadmeOutput
 
 /** @deprecated Use `ExperimentalPluginBundleInput`. Removed in the next minor. */
 export type PluginBundleInput = ExperimentalPluginBundleInput

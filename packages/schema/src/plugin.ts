@@ -74,6 +74,10 @@ export interface Display extends Schema.Schema.Type<typeof Display> {}
 export const Display = Schema.Struct({
   name: Schema.String,
   description: Schema.String,
+  /** The person or team behind the plugin, shown under the name. */
+  author: Schema.String.pipe(optional),
+  /** Where the plugin's source lives, shown as the detail page's link. */
+  repository: Schema.String.pipe(optional),
   /** The shelf the plugin browser groups the entry under. */
   category: Catalog.Category.pipe(optional),
   /**
@@ -118,6 +122,11 @@ export const Info = Schema.Struct({
   features: Features,
   state: State,
   display: Display.pipe(optional),
+  /**
+   * The plugin package's README, the longer introduction its own page shows under the one-line description. Absent
+   * when the package ships none, which is every built-in plugin.
+   */
+  details: Schema.String.pipe(optional),
   runtime: Runtime.pipe(optional),
 }).annotate({ identifier: "Plugin.Info" })
 
@@ -129,6 +138,8 @@ export interface LocalEntry extends Schema.Schema.Type<typeof LocalEntry> {}
 export const LocalEntry = Schema.Struct({
   id: Schema.String,
   display: Display.pipe(optional),
+  /** The newest bundle's README, read out of the archive: the detail page's longer introduction. */
+  details: Schema.String.pipe(optional),
   /** The interpreter requirement the newest bundle declares, so a card can say what installing it prepares. */
   runtime: PluginManifest.Runtime.pipe(optional),
   versions: Schema.Array(
@@ -136,6 +147,12 @@ export const LocalEntry = Schema.Struct({
       version: Schema.String,
       /** The `.vix` file name inside the version's directory. */
       file: Schema.String,
+      /** Where a catalog serves this bundle for download. Absent for a bundle only this machine has. */
+      url: Schema.String.pipe(optional),
+      /** The bundle file's sha256, checked after the download and before anything is unpacked. */
+      sha256: Schema.String.pipe(optional),
+      /** The bundle file's size in bytes, so a download can be bounded before it is read. */
+      size: Schema.Finite.pipe(optional),
     }),
   ),
 }).annotate({ identifier: "Plugin.LocalEntry" })

@@ -32,7 +32,7 @@ type Manifest = {
   runtime?: unknown
 }
 
-type Found = { version: string; file: string; manifest?: Manifest }
+type Found = { version: string; file: string; manifest?: Manifest; details?: string }
 
 /** Every id with at least one bundle, newest version first, keyed by id. */
 export async function list(input: { home: string }): Promise<Plugin.LocalEntry[]> {
@@ -69,9 +69,12 @@ async function read(directory: string, id: string): Promise<Plugin.LocalEntry | 
   // The newest bundle describes the plugin; older versions keep their own bundle but share the entry's copy.
   const display = found.map((entry) => displayOf(entry.manifest)).find((entry) => entry !== undefined)
   const runtime = found.map((entry) => runtimeOf(entry.manifest)).find((entry) => entry !== undefined)
+  // `found` is newest first, so the introduction comes from the version the card offers to install.
+  const details = found[0]?.details
   return {
     id,
     ...(display ? { display } : {}),
+    ...(details ? { details } : {}),
     ...(runtime ? { runtime } : {}),
     versions: found.map((entry) => ({ version: entry.version, file: entry.file })),
   }
@@ -82,10 +85,10 @@ async function readVersion(directory: string, version: string): Promise<Found | 
   const files = await readdir(folder).catch(() => [])
   const file = files.find((name) => name.endsWith(".vix"))
   if (!file) return undefined
-  const manifest = await readManifest(path.join(folder, file))
+  const { manifest, details } = await readBundle(path.join(folder, file))
   // A bundle naming a category the client does not ship has no shelf to land on, so it is not discoverable either.
   if (!hasKnownCategory(manifest)) return undefined
-  return { version, file, manifest }
+  return { version, file, manifest, details }
 }
 
 function hasKnownCategory(manifest: Manifest | undefined) {
@@ -98,13 +101,21 @@ function hasKnownCategory(manifest: Manifest | undefined) {
  * The manifest travels inside the archive, so listing a version opens it. A bundle is self-contained on purpose:
  * the version directory holds one `.vix` and nothing else. Opening a large bundle (a plugin that ships a browser
  * driver) is the accepted cost of keeping the distribution directory clean.
+ *
+ * The same open reads the bundle's README, which every generated plugin project writes and packs: that is the
+ * introduction a card shows once it is opened, in place of the manifest's one-line description.
  */
-async function readManifest(file: string): Promise<Manifest | undefined> {
+async function readBundle(file: string): Promise<{ manifest?: Manifest; details?: string }> {
   const archive = new Bun.Archive(new Uint8Array(await readFile(file)))
-  const declared = (await archive.files()).get("METAINF")
-  if (!declared) return undefined
+  const files = await archive.files()
+  const declared = files.get("METAINF")
+  if (!declared) return {}
   const parsed: unknown = await declared.json().catch(() => undefined)
-  return isManifest(parsed) ? parsed : undefined
+  const readme = (await files.get("README.md")?.text())?.trim()
+  return {
+    manifest: isManifest(parsed) ? parsed : undefined,
+    ...(readme ? { details: readme } : {}),
+  }
 }
 
 function isManifest(input: unknown): input is Manifest {
@@ -126,14 +137,24 @@ export function displayOf(manifest: { display?: unknown; skills?: unknown } | un
   const display = manifest.display as Partial<Plugin.Display>
   if (typeof display.name !== "string" || typeof display.description !== "string") return undefined
   const skills = skillsOf(display.skills) ?? skillsOf(manifest.skills)
+  const author = text(display.author)
+  const repository = text(display.repository)
+  const icon = text(display.icon)
   return {
     name: display.name,
     description: display.description,
+    ...(author ? { author } : {}),
+    ...(repository ? { repository } : {}),
     ...(Catalog.isCategory(display.category) ? { category: display.category } : {}),
-    ...(typeof display.icon === "string" && display.icon.trim() !== "" ? { icon: display.icon } : {}),
+    ...(icon ? { icon } : {}),
     ...(Array.isArray(display.tools) ? { tools: display.tools } : {}),
     ...(skills ? { skills } : {}),
   } as Plugin.Display
+}
+
+/** A declared string worth showing. A blank declaration reads as absent, so the card falls back to what it has. */
+function text(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim() !== "" ? value : undefined
 }
 
 /** `display.skills` and a bundle's top-level `skills` share the fields a card reads; `path` only matters in the pack. */
@@ -144,12 +165,13 @@ function skillsOf(input: unknown): Plugin.Display["skills"] {
     const skill = item as { id?: unknown; name?: unknown; description?: unknown; icon?: unknown }
     if (typeof skill.id !== "string" || typeof skill.name !== "string" || typeof skill.description !== "string")
       return []
+    const icon = text(skill.icon)
     return [
       {
         id: skill.id,
         name: skill.name,
         description: skill.description,
-        ...(typeof skill.icon === "string" && skill.icon.trim() !== "" ? { icon: skill.icon } : {}),
+        ...(icon ? { icon } : {}),
       },
     ]
   })

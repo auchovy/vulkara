@@ -20,6 +20,10 @@ import type {
   PluginUpdateOutput,
   ExperimentalPluginLocalInput,
   ExperimentalPluginLocalOutput,
+  ExperimentalPluginCatalogInput,
+  ExperimentalPluginCatalogOutput,
+  ExperimentalPluginReadmeInput,
+  ExperimentalPluginReadmeOutput,
   ExperimentalPluginBundleInput,
   ExperimentalPluginBundleOutput,
   ExperimentalPluginUninstallInput,
@@ -681,13 +685,37 @@ export function make(options: ClientOptions) {
             },
             requestOptions,
           ),
+        catalog: (input?: ExperimentalPluginCatalogInput, requestOptions?: RequestOptions) =>
+          request<ExperimentalPluginCatalogOutput>(
+            {
+              method: "GET",
+              path: `/api/experimental/plugin/catalog`,
+              query: { location: input?.["location"] },
+              successStatus: 200,
+              declaredStatuses: [400, 401, 404],
+              empty: false,
+            },
+            requestOptions,
+          ),
+        readme: (input: ExperimentalPluginReadmeInput, requestOptions?: RequestOptions) =>
+          request<ExperimentalPluginReadmeOutput>(
+            {
+              method: "GET",
+              path: `/api/experimental/plugin/readme`,
+              query: { location: input["location"], id: input["id"], version: input["version"] },
+              successStatus: 200,
+              declaredStatuses: [400, 401, 404, 503],
+              empty: false,
+            },
+            requestOptions,
+          ),
         bundle: (input: ExperimentalPluginBundleInput, requestOptions?: RequestOptions) =>
           request<ExperimentalPluginBundleOutput>(
             {
               method: "POST",
               path: `/api/experimental/plugin/bundle`,
               query: { location: input["location"] },
-              body: { id: input["id"], version: input["version"] },
+              body: { id: input["id"], version: input["version"], bundle: input["bundle"] },
               successStatus: 200,
               declaredStatuses: [400, 401, 404],
               empty: false,
@@ -3234,6 +3262,10 @@ export function make(options: ClientOptions) {
       ...client.plugin,
       /** @deprecated Use `client.experimental.plugin.local`. Removed in the next minor. */
       local: client.experimental.plugin.local,
+      /** @deprecated Use `client.experimental.plugin.catalog`. Removed in the next minor. */
+      catalog: client.experimental.plugin.catalog,
+      /** @deprecated Use `client.experimental.plugin.readme`. Removed in the next minor. */
+      readme: client.experimental.plugin.readme,
       /** @deprecated Use `client.experimental.plugin.bundle`. Removed in the next minor. */
       bundle: client.experimental.plugin.bundle,
       /** @deprecated Use `client.experimental.plugin.uninstall`. Removed in the next minor. */
