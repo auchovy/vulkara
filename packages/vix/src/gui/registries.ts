@@ -1167,6 +1167,12 @@ export interface MainSurface {
    */
   readonly fullBleed?: boolean
   /**
+   * Hides the navigation column while this page is open, so the page fills the whole window instead of the workspace
+   * beside the column. The column keeps the user's own open/collapsed preference and comes back when the page closes;
+   * a page with no in-page way out should not ask for this. Implies the window-edge behavior of `fullBleed`.
+   */
+  readonly immersive?: boolean
+  /**
    * Renders the page in the main workspace, as its whole content area. A throw renders the host's unavailable page and
    * records the error under your plugin; the plugin keeps running.
    */

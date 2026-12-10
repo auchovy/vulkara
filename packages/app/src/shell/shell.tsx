@@ -266,18 +266,32 @@ function ReplicaLayer(props: ParentProps) {
 
   const sidebarOpen = () => preferences.appearance.sidebarOpen()
   const toggleSidebar = () => preferences.appearance.setSidebarOpen(!sidebarOpen())
+
+  // A plugin page that asks for immersive mode owns the whole window while it is open. The user's own sidebar
+  // preference is untouched, so the column returns as they leave the page.
+  const immersive = () => {
+    const route = layout.route()
+    if (route.type !== "plugin") return false
+
+    return findMainSurface(host.items(MainSurface), route.plugin, route.surface)?.value.immersive === true
+  }
+
   // Settings ships its own category column and search, so the navigation sidebar would duplicate it.
-  const showSidebar = () => !mobile() && sidebarOpen() && layout.route().type !== "settings"
+  const showSidebar = () => !mobile() && sidebarOpen() && layout.route().type !== "settings" && !immersive()
   const welcome = () => layout.route().type === "home"
   // A new chat keeps the window bar as a draggable strip only: no history controls, title or usage readout above the
   // welcome, so the empty state starts at the brand mark instead of under a toolbar.
   const empty = () => welcome() || layout.route().type === "draft"
   const settingsOpen = () => layout.route().type === "settings"
   // A plugin page can take the window's top edge on the workspace side. The navigation column's head stays, so the
-  // window is still draggable from it and the traffic lights keep their room.
+  // window is still draggable from it and the traffic lights keep their room. An immersive page takes that edge too:
+  // it owns the whole window, so the workspace's own top bar has nowhere left to sit.
   const workspaceFullBleed = () => {
+    if (immersive()) return true
+
     const route = layout.route()
     if (route.type !== "plugin") return false
+
     return findMainSurface(host.items(MainSurface), route.plugin, route.surface)?.value.fullBleed === true
   }
 
