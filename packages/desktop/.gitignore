@@ -26,5 +26,6 @@ out/
 
 resources/opencode-cli*
 resources/distribution
+resources/builtin
 resources/icons
 resources/*.metainfo.xml
