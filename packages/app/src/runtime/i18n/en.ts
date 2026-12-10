@@ -1178,7 +1178,7 @@ export const dict = {
   "explore.plugins.install.success": "Installed {{name}}",
   "explore.plugins.installed": "Installed",
   "explore.plugins.switchVersion": "Switch version",
-  "explore.plugins.discover.version.count": "{count} versions",
+  "explore.plugins.discover.version.count": "{{count}} versions",
   "explore.plugins.enabled": "Enabled {{name}}",
   "explore.plugins.enable.title": "Enable plugin",
   "explore.plugins.enable.description": "This plugin ships with Vulkara, so enabling it makes it available right away",

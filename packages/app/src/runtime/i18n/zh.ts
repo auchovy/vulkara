@@ -1019,7 +1019,7 @@ export const dict = {
   "explore.plugins.install.success": "已安装 {{name}}",
   "explore.plugins.installed": "已安装",
   "explore.plugins.switchVersion": "切换版本",
-  "explore.plugins.discover.version.count": "共 {count} 个版本",
+  "explore.plugins.discover.version.count": "共 {{count}} 个版本",
   "explore.plugins.enabled": "已启用 {{name}}",
   "explore.plugins.enable.title": "启用插件",
   "explore.plugins.enable.description": "这个插件已随 Vulkara 提供，启用后马上就能用",
