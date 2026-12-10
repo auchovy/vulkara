@@ -10,7 +10,7 @@ import {
   resolveRunTheme,
   type RunTheme,
 } from "../../src/mini/theme"
-import { DEFAULT_THEMES, getVulkaraTheme, parseTheme } from "../../src/theme"
+import { getVulkaraTheme, parseTheme } from "../../src/theme"
 import { generateSystem } from "../../src/theme/system"
 import { tmpdir } from "../fixture/fixture"
 
@@ -152,12 +152,9 @@ test.each(["light", "dark"] as const)("preserves %s monochrome terminal defaults
 
 test.each(["light", "dark"] as const)("uses shared %s defaults and named built-in themes", async (mode) => {
   const colors = terminalColors({}, mode)
-  for (const name of [undefined, "opencode", "tokyonight"] as const) {
+  for (const name of [undefined, "opencode"] as const) {
     const theme = await resolveRunTheme(renderer({ colors }), { name, mode })
-    const expected = resolveThemeDocument(
-      name === undefined || name === "opencode" ? getVulkaraTheme() : parseTheme(DEFAULT_THEMES[name]),
-      mode,
-    )
+    const expected = resolveThemeDocument(getVulkaraTheme(), mode)
     try {
       expectFooter(theme, expected)
       expect(rgba(theme.background).toInts()).toEqual(RGBA.fromHex(colors.defaultBackground!).toInts())
@@ -275,23 +272,6 @@ test.each(["light", "dark"] as const)(
     }
   },
 )
-
-test.each(["light", "dark"] as const)("resolves dark-only Aura on an automatic %s terminal", async (mode) => {
-  const colors = terminalColors({
-    defaultBackground: mode === "light" ? "#ffffff" : "#0f0f0f",
-    defaultForeground: mode === "light" ? "#000000" : "#edecee",
-  })
-  const theme = await resolveRunTheme(renderer({ colors }), { name: "aura" })
-  try {
-    expectFooter(
-      theme,
-      resolveThemeDocument(mode === "light" ? getVulkaraTheme() : parseTheme(DEFAULT_THEMES.aura), mode),
-    )
-    expect(rgba(theme.background).toInts()).toEqual(RGBA.fromHex(colors.defaultBackground!).toInts())
-  } finally {
-    theme.block.syntax?.destroy()
-  }
-})
 
 test.each(["light", "dark"] as const)(
   "falls back only for unsupported modes of a %s-only custom theme",

@@ -23,7 +23,6 @@
 @import "../forms/inline-input/inline-input.css" layer(components);
 @import "../components/text-field/text-field.css" layer(components);
 @import "../components/list/list.css" layer(components);
-@import "../components/logo/logo.css" layer(components);
 @import "../components/popover/popover.css" layer(components);
 @import "../components/progress/progress.css" layer(components);
 @import "../components/resize-handle/resize-handle.css" layer(components);

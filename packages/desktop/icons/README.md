@@ -19,7 +19,7 @@ extracted `icon_128x128@2x.png` from that channel's `icon.icns` so the dev Dock 
 
 ## Current artwork (2026-11)
 
-The mark now comes from `packages/ui/src/assets/brand/favicon-logo.svg`: a 24-unit grid with a 2-unit ring, scaled so the mark
+The mark now comes from `packages/desktop/icons/app-icon.svg`: a 24-unit grid with a 2-unit ring, scaled so the mark
 fills 62% of the icon body. The three channels share that geometry and differ only in surface colour:
 
 | Channel | Surface | Ring / core |
