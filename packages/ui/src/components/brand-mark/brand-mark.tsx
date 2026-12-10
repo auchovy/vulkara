@@ -2,7 +2,7 @@ import "./brand-mark.css"
 
 /**
  * The product icon: the solid Vulkara tile with the `VK` letters knocked out in white, drawn on the 64 grid from
- * `assets/brand/vulkara-icon.svg`. The brand colour is fixed rather than a theme token, so the mark reads the same
+ * `packages/ui/src/assets/favicon/favicon-v3.svg`. The brand colour is fixed rather than a theme token, so the mark reads the same
  * in either colour scheme.
  */
 export function BrandMark(props: { class?: string; label?: string }) {

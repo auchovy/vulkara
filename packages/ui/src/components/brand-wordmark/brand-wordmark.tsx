@@ -1,7 +1,7 @@
 import "./brand-wordmark.css"
 
 /**
- * The brand wordmark `Vulkara`, outlined from `assets/brand/vulkara-wordmark.svg`. It is the text replacement on
+ * The brand wordmark `Vulkara`, outlined from the brand wordmark. It is the text replacement on
  * identity surfaces: the loading splash and the navigation header draw the wordmark rather than the product name.
  */
 export function BrandWordmark(props: { class?: string; label?: string }) {
