@@ -43,7 +43,7 @@ export function BetaNotesView(props: { embedded: EmbeddedNotes | undefined; open
                     type="button"
                     variant="ghost-muted"
                     class="whitespace-nowrap"
-                    onClick={() => props.open(betaHistory(embedded()))}
+                    onClick={() => props.open(betaHistory())}
                   >
                     {ctx.t("beta.github")}
                   </Button>

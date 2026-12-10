@@ -131,5 +131,5 @@ test("lists every change the build carries for the What's new page, and links it
   )
   expect(notes.fixed).toHaveLength(10)
   expect([notes.total, notes.more]).toEqual([20, false])
-  expect(betaHistory(value)).toBe(`https://github.com/anomalyco/opencode/commits/${sha(30)}`)
+  expect(betaHistory()).toBe("https://github.com/auchovy/vulkara/commits/master")
 })

@@ -100,8 +100,11 @@ export function allBetaNotes(embedded: EmbeddedNotes): BetaNotes {
   }
 }
 
+/** This fork's own history: the build's commits live here, while the notes' PR links still point at upstream. */
+const HISTORY = "https://github.com/auchovy/vulkara/commits/master"
+
 /** The build's commit history on GitHub. */
-export const betaHistory = (embedded: EmbeddedNotes) => `${REPOSITORY}/commits/${embedded.sha}`
+export const betaHistory = () => HISTORY
 
 /** The beta run number of a version such as `0.0.0-beta-21180`, or the version itself. */
 export function betaBuild(version: string) {
