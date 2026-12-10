@@ -129,6 +129,10 @@ const getBase = (appId: string): Configuration => {
       ...(existsSync(path.join(packageDir, "resources", "builtin"))
         ? [{ from: "resources/builtin", to: "builtin" }]
         : []),
+      // The plugin SDK: unpacked tarballs the sidecar exports as VULKARA_SDK_ROOT for plugin authors.
+      ...(existsSync(path.join(packageDir, "resources", "sdk"))
+        ? [{ from: "resources/sdk", to: "sdk" }]
+        : []),
       // Committed to the repo (script/embedding-assets.ts only regenerates it when the model or
       // llama build changes). Each installer carries the shared model plus only its own target
       // directory, so the other platforms' binaries never ride along; targets outside the runtime

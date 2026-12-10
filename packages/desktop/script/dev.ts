@@ -23,8 +23,17 @@ async function main() {
   process.env.VULKARA_DESKTOP_ISOLATED_SERVER ??= "1"
   await prepareDesktop()
   await prepareServer(options.server)
+  await prepareSdk()
   await prepareEmbedding()
   await startDesktop(options.electron)
+}
+
+// The creator skill resolves the plugin SDK from VULKARA_SDK_ROOT. Rebuilding every workspace package on every
+// development start costs minutes, so the tree built once is reused until it is removed.
+async function prepareSdk() {
+  if (existsSync(join(import.meta.dirname, "../resources/sdk/npm"))) return
+  console.log("Building the plugin SDK for the first development run")
+  await $`bun run script/sdk.ts`
 }
 
 async function prepareDesktop() {
@@ -45,13 +54,17 @@ async function prepareDesktop() {
  */
 export async function prepareEmbedding() {
   const target = embeddingTarget(process.platform, process.arch)
+
   if (target === undefined) return
+
   const source = join(import.meta.dirname, "../resources/embedding")
+
   if (!existsSync(join(source, target)))
     throw new Error(`embedding runtime missing for ${target}; stage it with bun run script/embedding-assets.ts`)
   const version = (await Bun.file(join(source, VERSION_FILE)).text()).trim()
   const dest = join(import.meta.dirname, "../node_modules/.cache/vulkara-embedding", `${target}-${version}`)
   const server = join(dest, serverFileName(process.platform))
+
   if (!existsSync(join(dest, "ready"))) {
     await rm(dest, { recursive: true, force: true })
     await mkdir(dest, { recursive: true })
@@ -64,11 +77,13 @@ export async function prepareEmbedding() {
     const names = [...shared, ...runtime]
     const links = compatLinks(target, names).filter((link) => !names.includes(link.link))
     await Promise.all(links.map((link) => symlink(link.to, join(dest, link.link))))
+
     // Windows checkouts lose the executable bit the sidecar spawn needs on unix; the dev cache is
     // ours to rewrite, unlike the tracked resources directory.
     if (process.platform !== "win32") await Promise.all(names.map((name) => chmod(join(dest, name), 0o755)))
     await Bun.write(join(dest, "ready"), "")
   }
+
   process.env.VULKARA_LLAMA_SERVER = server
   process.env.VULKARA_EMBED_MODEL = join(dest, MODEL_FILE)
   process.env.VULKARA_EMBED_MODEL_FALLBACK = join(dest, FALLBACK_MODEL_FILE)

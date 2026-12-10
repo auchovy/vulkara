@@ -24,6 +24,10 @@ await $`bun ./script/copy-metainfo.ts ${channel}`
 if (channel === "prod") await $`bun ./script/distribution.ts`
 else await rm("resources/distribution", { recursive: true, force: true })
 
+// Every installer carries the plugin SDK: the creator skill resolves `@vulkara/*` from it, and those packages are
+// not published to npm. `bun run sdk` rebuilds it without packaging.
+await $`bun ./script/sdk.ts`
+
 // The memory vector runtime (resources/embedding) is committed to the repo: packaging never
 // downloads it. script/embedding-assets.ts is a maintenance tool for model or llama upgrades.
 

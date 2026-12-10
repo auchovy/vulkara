@@ -26,9 +26,9 @@ describe("SkillPlugin.Plugin", () => {
 
       expect(skills.map((item) => item.id)).toEqual([Skill.ID.make("creator")])
       expect(skills[0]).toMatchObject({
-        name: "插件创造",
+        name: "Plugin Creator",
         path: "skill://creator/SKILL.md",
-        description: expect.stringContaining("当用户要新建、修改或打包一个 Vulkara 插件"),
+        description: expect.stringContaining("Use when the user wants to create, change, or package a Vulkara plugin"),
       })
     }),
   )

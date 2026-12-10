@@ -32,6 +32,9 @@ export const prepareApplicationEnvironment = Effect.gen(function* () {
 export const preferApplicationEnvironment = Effect.gen(function* () {
   const shell = process.platform === "win32" ? null : getUserShell()
   const shellEnv = shell ? yield* loadShellEnv(shell) : null
+  // A packaged app reads beside the bundled CLI; a development run reads the repository's resources directory, so
+  // `bun run dev:desktop` sees whatever `bun run sdk` last built.
+  const resources = app.isPackaged ? process.resourcesPath : (yield* DesktopPaths.resolve).developmentResourcesRoot
   yield* Effect.sync(() => {
     if (!shellEnv?.XDG_STATE_HOME) delete process.env.XDG_STATE_HOME
 
@@ -46,6 +49,12 @@ export const preferApplicationEnvironment = Effect.gen(function* () {
     const builtin = path.join(process.resourcesPath, "builtin")
 
     if (app.isPackaged && existsSync(builtin)) Object.assign(environment, { VULKARA_BUILTIN_ASSETS: builtin })
+
+    // The plugin SDK ships beside the app because `@vulkara/vix` is not on npm. The sidecar inherits this, so a
+    // plugin author's shell finds the tarballs the same way the creator skill describes.
+    const sdk = path.join(resources, "sdk")
+
+    if (existsSync(sdk)) Object.assign(environment, { VULKARA_SDK_ROOT: sdk })
 
     Object.assign(process.env, environment)
   })

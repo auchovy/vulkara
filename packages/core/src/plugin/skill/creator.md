@@ -1,62 +1,152 @@
 ---
-name: 插件创造
+name: Plugin Creator
 category: developer-tools
-description: "当用户要新建、修改或打包一个 Vulkara 插件（.vix）时使用。覆盖工程骨架、METAINF 清单、服务端与界面入口、随包技能、构建与打包脚本，以及按设计规范生成插件图标。"
+description: "Use when the user wants to create, change, or package a Vulkara plugin (.vix) or a skill that ships inside one. Covers finding the bundled SDK, the project skeleton, METAINF, server and GUI entries, builds, packing, and icons."
 icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="7" fill="#6d4fd6"/><rect x="7.8" y="5.8" width="3.6" height="3.4" rx="1.5" fill="#e6dcff" stroke="#3d2790" stroke-width="1.2" stroke-linejoin="round"/><rect x="12.6" y="5.8" width="3.6" height="3.4" rx="1.5" fill="#e6dcff" stroke="#3d2790" stroke-width="1.2" stroke-linejoin="round"/><rect x="5.6" y="9.2" width="12.8" height="9" rx="2.2" fill="#f4efff" stroke="#3d2790" stroke-width="1.3" stroke-linejoin="round"/><path d="M8.2 11.8c1-.6 2.3-.8 3.4-.5" stroke="#c9b8ff" stroke-width="1.1" stroke-linecap="round" fill="none"/></svg>'
 ---
 
 <!--
-  内置技能包。名称、描述与图标都声明在上面的 frontmatter 里，注册时由 SkillPackage 解析；
-  下面的正文成为技能内容。
+  Built-in skill package. The frontmatter above is parsed by SkillPackage; the body below is what the model loads.
+  Written in English on purpose: it is prompt-side material, and the plugin manual it points at is the authority.
 -->
 
-# 创建 Vulkara 插件
+# Build a Vulkara plugin
 
-当用户要求新建一个 Vulkara 插件，或把一组能力打包成可安装的 `.vix` 时使用本技能。你的产出是一个能构建、能打包、能装进客户端的完整工程，而不是几段示例代码。
+A plugin extends Vulkara with tools, skills, commands, hooks, agents, configuration, or a desktop GUI. Deliver a
+project that installs, builds and runs — not a sketch of one.
 
-仓库里的 `docs/vix-dev/index.html` 是 `.vix` 格式（`apiVersion: 1`）的权威手册。本技能覆盖从零到可安装的主路径；遇到本技能没写到的细节，先查那份手册，不要凭猜测补字段。
+The authoritative reference is the online manual: **https://vk.tianhan.cc/vix/**. Read it whenever this skill does
+not cover a field or a behavior, and never invent manifest keys.
 
-## 工作流
+## The SDK
 
-1. 先确认插件的边界：它要提供什么能力、要不要界面、要不要随包技能、要不要 Python 依赖。
-2. 确定身份：插件 `id`（反向域名式，如 `acme.notes`）、显示名、一句话描述、输出目录。
-3. 按「工程骨架」创建文件，写清单与服务端入口。
-4. 按「图标」一节生成 `display.icon`。
-5. 安装依赖并构建：`bun install`，再 `bun run build`。
-6. 打包：`bun run pack`，得到 `~/.distribution/plugins/<id>/<version>/<id>-<version>.vix`。
-7. 交付前跑「自检清单」，逐项确认。
+The app ships the packages a plugin builds against. They are not published to npm, so this tree is the only source:
 
-默认把工程建在用户指定目录；没有指定时，在当前工作区下建一个与插件 id 同名的目录。不要改动仓库里的其它插件。
+```bash
+echo "$VULKARA_SDK_ROOT"
+ls "$VULKARA_SDK_ROOT/npm"
+```
 
-## 工程骨架
+`VULKARA_SDK_ROOT` is set for every process the app starts, including your shell. When it is empty, the same
+directory sits beside the app's own resources — `/Applications/Vulkara.app/Contents/Resources/sdk` on macOS,
+`resources\sdk` inside the install directory on Windows, `resources/sdk` beside the executable on Linux — but the
+variable is the source of truth. If neither exists, this build has no SDK: tell the user and stop. Do not pull
+`@vulkara/*` from the network.
+
+The tree holds tarballs for `@vulkara/vix`, `@vulkara/schema`, `@vulkara/protocol`, `@vulkara/client`,
+`@vulkara/ai` and `@vulkara/util`. `$VULKARA_SDK_ROOT/README.md` lists their exact versions; they match the running
+app, so never substitute a version of your own.
+
+`effect` and `@vulkara/vix` are host modules: the app runs them and the plugin shares those instances. They belong in
+`METAINF.externals` and must never be bundled — a second copy breaks fibers, schemas and layers.
+
+## Quick start
+
+Check `bun --version` first. When Bun is missing, install it with the official installer
+(`curl -fsSL https://bun.sh/install | bash` on macOS and Linux, or the platform command on https://bun.sh), then
+start a new shell so `bun` is on `PATH`.
+
+```bash
+SDK="${VULKARA_SDK_ROOT:?}"
+ls "$SDK/npm"
+
+mkdir -p acme-notes/{server,script}
+cd acme-notes
+```
+
+Write the project from the templates below. `package.json` depends on every workspace tarball through absolute
+`file:` paths, and repeats them under `overrides`: without the overrides, Bun resolves the tarballs' transitive
+`@vulkara/*` requirements from npm and fails, because those versions were never published.
+
+```json
+{
+  "name": "acme.notes",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun run script/build.ts",
+    "pack": "bun run script/pack.ts"
+  },
+  "dependencies": {
+    "@vulkara/vix": "file:<SDK>/npm/vulkara-vix-<version>.tgz",
+    "@vulkara/schema": "file:<SDK>/npm/vulkara-schema-<version>.tgz",
+    "@vulkara/protocol": "file:<SDK>/npm/vulkara-protocol-<version>.tgz",
+    "@vulkara/client": "file:<SDK>/npm/vulkara-client-<version>.tgz",
+    "@vulkara/ai": "file:<SDK>/npm/vulkara-ai-<version>.tgz",
+    "@vulkara/util": "file:<SDK>/npm/vulkara-util-<version>.tgz",
+    "effect": "<effect version>"
+  },
+  "overrides": {
+    "@vulkara/vix": "file:<SDK>/npm/vulkara-vix-<version>.tgz",
+    "@vulkara/schema": "file:<SDK>/npm/vulkara-schema-<version>.tgz",
+    "@vulkara/protocol": "file:<SDK>/npm/vulkara-protocol-<version>.tgz",
+    "@vulkara/client": "file:<SDK>/npm/vulkara-client-<version>.tgz",
+    "@vulkara/ai": "file:<SDK>/npm/vulkara-ai-<version>.tgz",
+    "@vulkara/util": "file:<SDK>/npm/vulkara-util-<version>.tgz"
+  }
+}
+```
+
+Replace `<SDK>` with the absolute path and every `<version>` with the names `ls` printed. On Windows, write those
+`file:` values with forward slashes (`file:C:/…`), or Bun misreads the path. Then:
+
+```bash
+bun install
+bun run build
+bun run pack
+```
+
+`bun install` also fetches third-party packages (`effect`, `@ai-sdk/*`, `gray-matter`, …) from npm; the workspace
+tarballs cover everything else.
+
+## Develop without building
+
+The host loads a directory that carries a `METAINF`, and `.ts` is a valid server entry. Point a config at the project
+and every save reloads the plugin:
+
+```json
+{
+  "plugins": ["./plugins/acme-notes"]
+}
+```
+
+Put that in the workspace `vulkara.json`; the path resolves relative to that file. The host watches the directory
+recursively, so editing `server/main.ts` or adding a skill takes effect without an install. `bun install` must have
+run at least once, because direct `@vulkara/schema/*` imports resolve from the project's `node_modules`.
+
+The same plugin can later be packed and installed as a `.vix`; nothing about the source changes.
+
+## Project layout
 
 ```
 <plugin-dir>/
-├── METAINF                 # 必需：插件清单
-├── README.md               # 必需：插件介绍，探索页详情正文显示它
-├── package.json            # 必需：工程依赖与脚本
-├── tsconfig.json           # 推荐
-├── vite.config.ts          # 仅当有界面
+├── METAINF                 # required: the manifest
+├── README.md               # required: user-facing introduction, shown on the plugin page
+├── package.json            # required: dependencies and scripts
+├── tsconfig.json           # recommended: editor and typechecking
+├── vite.config.ts          # only when there is a GUI
 ├── server/
-│   └── main.ts             # 必需：服务端入口
+│   └── main.ts             # required: server entry
 ├── gui/
-│   └── main.tsx            # 可选：界面入口（构建成 gui/main.cjs）
+│   └── main.tsx            # optional: GUI entry, builds to gui/main.cjs
 ├── skills/
 │   └── <skill-id>/
-│       └── SKILL.md        # 可选：随包技能正文
+│       └── SKILL.md        # optional: bundled skill body
 ├── script/
-│   ├── build.ts            # 必需：构建脚本
-│   └── pack.ts             # 必需：打包脚本
-└── dist/                   # 构建产物，不提交
+│   ├── build.ts            # required: build script
+│   └── pack.ts             # required: pack script
+└── dist/                   # build output, never committed
 ```
 
-入口只有一条规则，以 `METAINF` 的 `entry` 为唯一权威：
+One rule decides every entry, and `METAINF.entry` is its only authority:
 
-- 路径相对插件根目录、不含扩展名、以 `/main` 结尾，例如 `server/main`。
-- 每个部件用自己的目录，目录名 = 入口名：`server/`、`gui/`、`tui/`、`rpc/`。
-- `server` / `rpc` / `tui` 的扩展名按 `.ts → .tsx → .js → .mjs` 查找。
-- `gui` 只接受 CommonJS 产物（`.js` / `.cjs`）；TS 源码与 ESM 都不能作为界面入口。
-- 不要依赖旧路径回退（`server/index`、`src/index`、`index`、`gui/index`、`gui-experimental`）：能加载，但每次都会打 deprecation 警告。
+- The path is relative to the plugin root, has no extension, and ends in `/main`, for example `server/main`.
+- Each part has its own directory, named after the part: `server/`, `gui/`, `tui/`, `rpc/`.
+- `server`, `rpc` and `tui` are found as `.ts → .tsx → .js → .mjs`.
+- `gui` accepts a CommonJS build only (`.js` / `.cjs`); TypeScript sources and ESM cannot be a GUI entry.
+- Do not rely on the legacy fallbacks (`server/index`, `src/index`, `index`, `gui/index`, `gui-experimental`): they
+  load, but log a deprecation warning every time.
 
 ## METAINF
 
@@ -70,10 +160,10 @@ icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="
     "server": "server/main",
     "gui": "gui/main"
   },
-  "externals": ["effect", "@vulkara/vix", "@vulkara/schema", "@vulkara/schema/plugin-manifest"],
+  "externals": ["effect", "@vulkara/vix", "@vulkara/schema"],
   "display": {
     "name": "Acme Notes",
-    "description": "把项目笔记收进一个可搜索的面板。",
+    "description": "Collects project notes into a searchable panel.",
     "category": "productivity",
     "tools": ["acme.notes.*"],
     "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\">…</svg>"
@@ -81,8 +171,8 @@ icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="
   "skills": [
     {
       "id": "acme-notes",
-      "name": "Acme 笔记",
-      "description": "用 acme.notes 工具读写项目笔记。",
+      "name": "Acme Notes",
+      "description": "Read and write project notes with the acme.notes tools.",
       "path": "skills/acme-notes/SKILL.md"
     }
   ],
@@ -90,20 +180,23 @@ icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="
 }
 ```
 
-字段要点：
+Field rules:
 
-- `apiVersion` 当前只接受 `1`。
-- `id` 同时是安装目录名。不能与内置插件 id 相同或前缀交叉。
-- `requires.vulkara` 只做最低版本判断：`^2.2.0` 等价于 `>= 2.2.0`，没有上界。
-- `entry.server` 必需。只有声明了 `entry.gui`，界面才会被加载。
-- `externals` 由宿主提供、不被打进产物；安装时软链到插件的 `node_modules`。服务端入口至少列 `effect`、`@vulkara/vix`、`@vulkara/schema`，用到清单校验再列 `@vulkara/schema/plugin-manifest`。
-- `display.name` 与 `display.description` 必填（安装时会校验）。
-- `display.tools` 是展示用的工具名前缀，如 `acme.notes.*`。
-- `display.icon` 是可选的内联 SVG 字符串，规则见「图标」。
-- `skills[].path` 必须指向包内真实存在的文件；技能不会自动注册，仍要在 `activate` 里调用 `ctx.skill.transform`。
-- `files` 由打包脚本写入 `{ path, sha256 }[]`，不要手写。
+- `apiVersion` accepts `1` only.
+- `id` is also the install directory name. It must not equal a built-in plugin id or prefix-overlap one.
+- `requires.vulkara` is a minimum check only: `^2.2.0` behaves like `>= 2.2.0`, with no upper bound.
+- `entry.server` is required. The GUI loads only when `entry.gui` is declared.
+- `externals` are provided by the host and stay out of the build; the installer links them into the plugin's
+  `node_modules`. A server entry lists at least `effect`, `@vulkara/vix` and `@vulkara/schema`. Each entry must be a
+  package name, never a subpath: the installer links the package root, and a subpath such as
+  `@vulkara/schema/plugin-manifest` fails to link.
+- `display.name` and `display.description` are required and validated on install.
+- `display.tools` is display-only, e.g. `acme.notes.*`.
+- `display.icon` is an optional inline SVG; see "Icons".
+- `skills[].path` must point at a file inside the package, and the skill still has to be registered in `activate`.
+- `files` is written by the pack script; never hand-write it.
 
-Python 运行时用 `runtime` 字段（本技能默认不生成）：
+A Python runtime is declared with `runtime` (the templates here do not generate one):
 
 ```json
 "runtime": { "python": ">=3.10", "dependencies": ["pymysql>=1.0"] }
@@ -111,7 +204,7 @@ Python 运行时用 `runtime` 字段（本技能默认不生成）：
 
 ## server/main.ts
 
-默认导出 `Plugin.define`，`id` 必须与清单一致。`activate` 在每次加载时执行。
+The default export is `Plugin.define`; its `id` must equal the manifest's. `activate` runs on every load.
 
 ```ts
 import { Plugin } from "@vulkara/vix"
@@ -124,15 +217,16 @@ const manifest = PluginManifest.decode(
 
 export default Plugin.define({
   id: manifest.id,
-  // 发现页读 METAINF.display；已安装页读这里的 display。直接复用清单，两处不会漂移。
+  // The Explore card reads METAINF.display; the installed page reads this display. Reusing the manifest keeps the
+  // two from drifting.
   display: manifest.display,
 
   async activate(ctx) {
     await ctx.tool.transform((tools) => {
-      tools.namespace({ name: "acme.notes", description: "项目笔记" })
+      tools.namespace({ name: "acme.notes", description: "Project notes" })
       tools.add({
         name: "search",
-        description: "在项目笔记里搜索。",
+        description: "Search project notes.",
         input: Schema.Struct({ query: Schema.String }),
         output: Schema.Struct({ hits: Schema.Array(Schema.String) }),
         execute: async ({ query }) => ({ output: { hits: [] }, content: query }),
@@ -142,55 +236,57 @@ export default Plugin.define({
 })
 ```
 
-展示数据有两个来源，两处都要有，否则会出现「探索页有图标、安装后没有」：
+Display data has two sources, and both must be present or the icon shows in Explore and disappears after install:
 
-- `METAINF.display` 决定安装前的发现卡片。
-- `Plugin.define` 的 `display` 决定安装后的插件详情。
-- 最简单且不会漂移的做法就是像上面这样直接复用清单里的 `display`。
+- `METAINF.display` drives the pre-install discovery card.
+- `Plugin.define`'s `display` drives the installed plugin page.
+- Reusing the manifest's `display`, as above, is the simplest way to keep them identical.
 
-工具注意：
+Tool notes:
 
-- `input` 用 Effect Schema。模型传入的参数按它校验；字段要可选时用 `Schema.optional`。
-- `execute` 返回 `{ output, content }`；`content` 是时间线里展示的内容。
-- `options.namespace` 决定工具名前缀；`options.permission` 用于权限规则；`options.codemode` 决定是否进入 Code Mode 目录。
+- `input` is an Effect Schema. The model's arguments are validated against it; mark optional fields with
+  `Schema.optional`.
+- `execute` returns `{ output, content }`; `content` is what the timeline renders.
+- `options.namespace` sets the tool-name prefix; `options.permission` feeds permission rules; `options.codemode`
+  decides whether the tool enters the Code Mode catalog.
 
-服务端 `ctx` 的常用域：
+The server `ctx` domains:
 
-| 域 | 用途 |
+| Domain | Purpose |
 | --- | --- |
-| `ctx.tool` | 工具注册、`hook("execute.before" / "execute.after")` |
-| `ctx.skill` | 技能注册 |
-| `ctx.agent` | 增删改 agent |
-| `ctx.command` | 服务端命令 |
-| `ctx.session` | 会话操作与 `prompt` / `context` / `retry` 等 hooks |
-| `ctx.session`（同上） | 用 `session.execution.succeeded` 等事件判断任务结束 |
-| `ctx.event` | 订阅服务端事件，必须用 `types` 过滤 |
-| `ctx.config` | 清单 `configuration` 声明的用户级配置 |
-| `ctx.storage` | 插件自己的 JSON 状态 |
-| `ctx.memory` | 插件自己的长期记忆（按插件隔离） |
-| `ctx.secrets` | 加密保存的凭据 |
-| `ctx.paths` | `data` / `cache` / `log` 三个插件目录 |
-| `ctx.inbox` | 往应用收件箱投递事项 |
-| `ctx.rpc` | 注册或调用跨进程 RPC 契约 |
+| `ctx.tool` | Register tools; `hook("execute.before" / "execute.after")` |
+| `ctx.skill` | Register skills |
+| `ctx.agent` | Add, change or remove agents |
+| `ctx.command` | Server-side commands |
+| `ctx.session` | Session operations plus `prompt` / `context` / `retry` hooks; use events such as `session.execution.succeeded` to detect a finished run |
+| `ctx.event` | Subscribe to server events; always filter with `types` |
+| `ctx.config` | User-level configuration declared by the manifest's `configuration` |
+| `ctx.storage` | The plugin's own JSON state |
+| `ctx.memory` | The plugin's own long-term memory, isolated per plugin |
+| `ctx.secrets` | Encrypted credentials |
+| `ctx.paths` | `data` / `cache` / `log` directories for the plugin |
+| `ctx.inbox` | Deliver items to the app inbox |
+| `ctx.rpc` | Register or call cross-process RPC contracts |
 
-事件订阅只订阅真正要处理的类型；`session.text.delta`、`session.reasoning.delta` 每秒几十条，不要全量订阅。
+Subscribe only to the event types you handle. `session.text.delta` and `session.reasoning.delta` arrive dozens of
+times a second; never subscribe to them wholesale.
 
-## 随包技能
+## Bundled skills
 
-`skills/<skill-id>/SKILL.md` 用 frontmatter 加正文：
+`skills/<skill-id>/SKILL.md` carries frontmatter plus a body:
 
 ```markdown
 ---
-name: Acme 笔记
-description: 用 acme.notes 工具读写项目笔记。
+name: Acme Notes
+description: Read and write project notes with the acme.notes tools.
 ---
 
-# Acme 笔记
+# Acme Notes
 
-当用户要查找或整理项目笔记时，使用 `acme.notes.search`。
+When the user wants to look through or tidy project notes, use `acme.notes.search`.
 ```
 
-在 `activate` 里读取并注册：
+Read and register it in `activate`:
 
 ```ts
 import { AbsolutePath } from "@vulkara/schema/schema"
@@ -203,8 +299,8 @@ await ctx.skill.transform((skills) =>
   skills.add(
     Skill.Info.make({
       id: Skill.ID.make("acme-notes"),
-      name: Skill.Name.make("Acme 笔记"),
-      description: "用 acme.notes 工具读写项目笔记。",
+      name: Skill.Name.make("Acme Notes"),
+      description: "Read and write project notes with the acme.notes tools.",
       path: AbsolutePath.make(file.pathname),
       content,
     }),
@@ -212,9 +308,9 @@ await ctx.skill.transform((skills) =>
 )
 ```
 
-## 界面（可选）
+## GUI (optional)
 
-`gui/main.tsx` 默认导出 GUI 的 `Plugin.define`。`setup` 必须是同步函数。
+`gui/main.tsx` default-exports a GUI `Plugin.define`, and `setup` must be synchronous.
 
 ```tsx
 import { Command, Plugin, Slot } from "@vulkara/vix/gui"
@@ -227,14 +323,14 @@ export default Plugin.define({
     })
     ctx.add(Command, {
       id: "open",
-      title: "Acme: 打开笔记",
+      title: "Acme: open notes",
       run: () => ctx.toast.show({ title: "Acme Notes" }),
     })
   },
 })
 ```
 
-`vite.config.ts`：
+`vite.config.ts` uses the preset:
 
 ```ts
 import { defineConfig } from "vite"
@@ -243,17 +339,27 @@ import { gui } from "@vulkara/vix/gui/vite"
 export default defineConfig({ plugins: [gui()] })
 ```
 
-界面侧约束：
+Install the build toolchain in the project when there is a GUI:
 
-- 构建产物必须是 CommonJS：`dist/gui/main.cjs`，不含 `import` / `export` 语句。
-- 第三方界面只在桌面端加载，Web 端不加载。
-- 界面 bundle 只能引用白名单模块：`effect`、`@vulkara/vix/gui`、`@vulkara/vix/gui/main`、`@vulkara/vix/rpc`、`@vulkara/schema/rpc`、`@vulkara/client`、`@vulkara/client/effect`、`solid-js` 家族、`@vulkara/client/solid`、`@vulkara/vix/gui/{file,review,browser}`。其余会被构建器拒绝。
-- 不能替换内置组件的渲染逻辑；可以新增注册表条目、插槽内容、CSS 与主题。
-- 与内置插件同 id 会被判定冲突，界面不加载。
+```bash
+bun add -d vite vite-plugin-solid solid-js
+```
 
-## 构建
+The preset rejects anything outside its module allowlist, so a GUI bundle may only import `effect`,
+`@vulkara/vix/gui`, `@vulkara/vix/gui/main`, `@vulkara/vix/rpc`, `@vulkara/schema/rpc`, `@vulkara/client`,
+`@vulkara/client/effect`, the `solid-js` family, `@vulkara/client/solid`, and `@vulkara/vix/gui/{file,review,browser}`.
+Everything else fails the build.
 
-`script/build.ts`：
+GUI constraints:
+
+- The build output is `dist/gui/main.cjs` and must be CommonJS, with no `import` / `export` statements.
+- Third-party GUIs load in the desktop app only, never in the web client.
+- Built-in component rendering cannot be replaced. New registry entries, slot content, CSS and themes are allowed.
+- A GUI that reuses a built-in plugin id is rejected as a conflict and never loads.
+
+## Build
+
+`script/build.ts`:
 
 ```ts
 import { cp, mkdir, rm, writeFile } from "node:fs/promises"
@@ -301,11 +407,12 @@ await writeFile(
 console.log(`built ${manifest.id} ${manifest.version} -> ${dist}`)
 ```
 
-有界面时，顺序固定：先 `bun run script/build.ts`，再 `bunx vite build`。反过来会丢掉界面产物。产物里的 `METAINF` 不改写，`entry.server` 始终是 `server/main`。
+With a GUI the order is fixed: `bun run script/build.ts` first, then `bunx vite build`. Reversing it drops the GUI
+output. The build never rewrites `METAINF`; `entry.server` stays `server/main`.
 
-## 打包
+## Pack
 
-`script/pack.ts`：
+`script/pack.ts`:
 
 ```ts
 import { createHash } from "node:crypto"
@@ -342,7 +449,7 @@ for (const p of paths) {
   checks.push({ path: p, sha256: createHash("sha256").update(bytes).digest("hex") })
 }
 
-// README 是插件介绍，从工程根目录取，不经过 dist。
+// README is the plugin introduction, taken from the project root instead of dist.
 const readme = new Uint8Array(await readFile(join(root, "README.md")))
 files["README.md"] = readme
 checks.push({ path: "README.md", sha256: createHash("sha256").update(readme).digest("hex") })
@@ -360,41 +467,35 @@ await Bun.Archive.write(archive, files, { compress: "gzip", level: 9 })
 console.log(`packed ${archive}`)
 ```
 
-`package.json` 的脚本：
+Packing rules:
 
-```json
-"scripts": {
-  "build": "bun run script/build.ts",
-  "pack": "bun run script/pack.ts"
-}
-```
+- A `.vix` is a gzip-compressed tar whose root must contain `METAINF`.
+- The pack script rewrites `files` with the sha256 of every file; `METAINF` lists itself only in the archive.
+- The root must contain `README.md`: it is the plugin introduction, shown on the detail page, so write it for the
+  user and keep build commands and directory trees out of it.
+- One version directory holds exactly one `.vix`.
+- Output: `~/.distribution/plugins/<id>/<version>/<id>-<version>.vix`.
+- The installer verifies sha256 for integrity only; there is no signature and no origin check.
 
-打包规则：
+## Icons
 
-- `.vix` 是 gzip 压缩的 tar 包，根目录必须有 `METAINF`。
-- 清单里的 `files` 由打包脚本重写，包含每个文件的 sha256；`METAINF` 自己不列入。
-- 根目录必须有 `README.md`：它是插件的介绍，探索页详情正文显示的就是它，所以要写给用户看，不要写目录结构、构建命令这类开发者内容。它从工程根目录取，不经过 `dist`。
-- 每个版本目录只留一个 `.vix`。
-- 输出位置：`~/.distribution/plugins/<id>/<version>/<id>-<version>.vix`。
-- 安装器只做 sha256 完整性校验，没有签名与来源验证。
+`display.icon` is the plugin's identity mark on the Explore cards. It is a brand mark exception (colors and
+gradients allowed), unlike the monochrome functional-icon rules.
 
-## 图标
+1. `viewBox="0 0 24 24"`, no fixed `width` / `height`; the container decides the size.
+2. A full-bleed background: `<rect width="24" height="24" rx="7" fill="…"/>`. Do not inset it and do not add padding:
+   `x="3" y="3" width="18" height="18" rx="5"` renders smaller than the baseline and looks like a second spec.
+3. One subject, two or three hues. Never stack unrelated shapes.
+4. Center the subject's bounding box on `(12, 12)` on both axes, strokes included. A rounded background plus one
+   white or light stroke symbol is allowed.
+5. No drop shadows, glows, blur filters, bitmaps, `<image>`, external fonts, `<style>` blocks or scripts.
+6. No text, including initials as the subject, and no emoji.
+7. The mark must read on both light and dark `bg-layer-02`: never pure black or a gray close to the background.
+8. Every `id` (gradients, clips) carries the plugin id as a prefix, e.g. `acme-notes-a`. Multiple plugin icons share
+   one page, so ids must be globally unique.
+9. Write the result as one JSON string on a single line, with quotes escaped.
 
-`display.icon` 是插件的身份 mark，会显示在 Explore 的插件列表卡片上。权威规范见仓库的 `plugins/AGENTS.md`，完整画法见 `skills/icon-design/SKILL.md`；它按「品牌 mark」例外处理：允许彩色与品牌渐变，不受功能图标「单色」的限制。
-
-生成规则：
-
-1. `viewBox="0 0 24 24"`，不要写死 `width` / `height`，由容器决定尺寸。
-2. 底色满铺：`<rect width="24" height="24" rx="7" fill="…"/>`。不要内缩，也不要留内边距；`x="3" y="3" width="18" height="18" rx="5"` 这类写法会让图标比基准小一圈，并排时立刻看出两套规格。
-3. 只画一个主体概念，用两到三个色相。禁止堆叠多个不相关图形。
-4. 主体包围盒中心落在 `(12, 12)`，两轴都要对，描边算进包围盒；允许圆角矩形底 + 一层白色/浅色笔画作为内部符号。
-5. 禁止投影、外发光、模糊滤镜、位图、`<image>`、外部字体、`<style>` 标签与脚本。
-6. 禁止文字（包括缩写字母当主体）；不要用 emoji。
-7. 图标要在浅色与深色两种 `bg-layer-02` 上都可读：主体不要用纯黑或接近背景的灰。
-8. 所有 `id`（渐变、裁剪等）必须带插件 id 前缀，例如 `acme-notes-a`。多个插件图标会同时出现在一个页面里，`id` 全局唯一，重复会让后渲染的图标引用到别人的渐变。
-9. 最终写成一行 JSON 字符串放进 `display.icon`，并保持引号转义正确。
-
-模板：
+Template:
 
 ```svg
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -409,62 +510,71 @@ console.log(`packed ${archive}`)
 </svg>
 ```
 
-图标自检：
+Icon self-check:
 
-- [ ] `viewBox` 是 `0 0 24 24`，没有固定宽高。
-- [ ] 底色是满铺的 `<rect width="24" height="24" rx="7">`，没有内缩。
-- [ ] 主体包围盒中心在 `(12, 12)`。
-- [ ] 所有渐变/裁剪 `id` 带插件 id 前缀。
-- [ ] 没有投影、发光、滤镜、图片、文字、脚本。
-- [ ] 缩到 16px 仍能认出一个主体。
-- [ ] 在浅色与深色背景上都不糊。
-- [ ] 字符串已正确转义并放进 `display.icon`。
+- [ ] `viewBox` is `0 0 24 24` and there is no fixed width or height.
+- [ ] The background is a full-bleed `<rect width="24" height="24" rx="7">`.
+- [ ] The subject's bounding box is centered on `(12, 12)`.
+- [ ] Every gradient and clip id carries the plugin id prefix.
+- [ ] No shadow, glow, filter, image, text or script.
+- [ ] One subject is still recognizable at 16px.
+- [ ] It reads on both light and dark backgrounds.
+- [ ] The string is escaped correctly and placed in `display.icon`.
 
-## 自检清单
+## Self-check before delivering
 
-- [ ] `METAINF` 的 `id` 与 `server/main.ts` 的 `id` 一致。
-- [ ] `entry.server` 是 `server/main`，`entry.gui`（如有）是 `gui/main`。
-- [ ] `externals` 含 `effect`、`@vulkara/vix`、`@vulkara/schema`。
-- [ ] `display.name` 与 `display.description` 非空。
-- [ ] `skills[].path` 指向真实存在的文件，且 `activate` 里注册了对应技能。
-- [ ] `bun install` 成功，`bun run build` 产出 `dist/server/main.js`。
-- [ ] 有界面时，`dist/gui/main.cjs` 是 CommonJS，没有 `import` / `export`。
-- [ ] `bun run pack` 产出 `~/.distribution/plugins/<id>/<version>/<id>-<version>.vix`。
-- [ ] `.vix` 里 `METAINF` 带 `files[].sha256`，每个文件都能对上。
-- [ ] 图标满足「图标自检」。
+- [ ] `METAINF.id` equals the `id` in `server/main.ts`.
+- [ ] `entry.server` is `server/main`; `entry.gui`, if present, is `gui/main`.
+- [ ] `externals` contains `effect`, `@vulkara/vix` and `@vulkara/schema`.
+- [ ] `package.json` points every `@vulkara/*` dependency at `$VULKARA_SDK_ROOT/npm` with absolute `file:` paths,
+      repeats them under `overrides`, and uses the app's `effect` version.
+- [ ] `bun install` succeeds without reaching npm for `@vulkara/*`.
+- [ ] `display.name` and `display.description` are non-empty.
+- [ ] `skills[].path` points at a real file and the skill is registered in `activate`.
+- [ ] `bun run build` produces `dist/server/main.js`.
+- [ ] With a GUI, `dist/gui/main.cjs` is CommonJS and contains no `import` / `export`.
+- [ ] `bun run pack` produces `~/.distribution/plugins/<id>/<version>/<id>-<version>.vix`.
+- [ ] The archive's `METAINF` lists every file under `files`, with matching sha256 values.
+- [ ] The icon passes its self-check.
 
-## 常见错误
+## Common errors
 
-| 报错 | 原因 |
+| Error | Cause |
 | --- | --- |
-| `This is not a plugin bundle: METAINF is missing.` | 压缩包根目录没有 `METAINF` |
-| `This plugin bundle has no <kind> entry. Expected …; tried …` | 该部件的入口文件不在包里，按 `Expected` 补文件 |
-| `This plugin bundle has a display without a name and description.` | `display` 缺 `name` 或 `description` |
-| `This plugin bundle is incomplete: <path> is missing.` | `skills[].path` 指向的文件不在包里 |
-| `This bundle is damaged: <path> does not match its checksum.` | 打包后改过文件，重新打包 |
-| `This bundle is <id>, not <requested id>.` | 清单 `id` 与安装请求不一致 |
-| `This plugin needs Vulkara >= x.y.z; this app is a.b.c.` | `requires.vulkara` 高于当前应用版本 |
-| `A plugin's GUI must have a window setup, a main setup, or both` | 界面定义里 `setup` 与 `main` 都没有 |
-| `<module> is not a module the Vulkara app provides to plugin GUIs` | 界面 bundle 引用了白名单外的模块 |
-| `Plugin activation did not finish within 30s` | `activate` 里有可中断的长时间等待 |
-| `Plugin load timed out after 15s` | 模块加载或解析超过 15 秒 |
+| `This is not a plugin bundle: METAINF is missing.` | The archive root has no `METAINF` |
+| `This plugin bundle has no <kind> entry. Expected …; tried …` | That part's entry file is not in the bundle; add the files listed under `Expected` |
+| `This plugin bundle has a display without a name and description.` | `display` is missing `name` or `description` |
+| `This plugin bundle is incomplete: <path> is missing.` | A `skills[].path` target is not in the bundle |
+| `This bundle is damaged: <path> does not match its checksum.` | Files changed after packing; pack again |
+| `This bundle is <id>, not <requested id>.` | The manifest `id` differs from the install request |
+| `This plugin needs Vulkara >= x.y.z; this app is a.b.c.` | `requires.vulkara` is above the running app version |
+| `A plugin's GUI must have a window setup, a main setup, or both` | The GUI definition has neither `setup` nor `main` |
+| `<module> is not a module the Vulkara app provides to plugin GUIs` | The GUI bundle imports outside the allowlist |
+| `Plugin activation did not finish within 30s` | `activate` awaits something that never settles |
+| `Plugin load timed out after 15s` | Module loading or resolution took longer than 15 seconds |
+| `failed to resolve @vulkara/schema@x.y.z` | `overrides` is missing from `package.json`, so the transitive workspace requirement went to npm |
 
-## 路径速查
+## Paths
 
-| 路径 | 作用 |
+| Path | Purpose |
 | --- | --- |
-| `~/.vulkara/vix/<id>/` | 已安装插件，放入即加载 |
-| `~/.vulkara/plugin-data/<id>/` | `ctx.paths.data`，卸载后保留 |
-| `~/.vulkara/plugin-cache/<id>/` | `ctx.paths.cache`，卸载时删除 |
-| `~/.vulkara/logs/plugin/<id>.log` | `ctx.paths.log`，卸载后保留 |
-| `~/.distribution/plugins/<id>/<version>/` | 本地发现目录，Explore 从这里列出可安装版本 |
+| `$VULKARA_SDK_ROOT` | The plugin SDK; `npm/*.tgz` are the `@vulkara/*` packages |
+| `~/.vulkara/vix/<id>/` | Installed plugins; dropping a directory here loads it |
+| `~/.vulkara/plugin-data/<id>/` | `ctx.paths.data`; kept after uninstall |
+| `~/.vulkara/plugin-cache/<id>/` | `ctx.paths.cache`; removed on uninstall |
+| `~/.vulkara/logs/plugin/<id>.log` | `ctx.paths.log`; kept after uninstall |
+| `~/.distribution/plugins/<id>/<version>/` | Local discovery directory; Explore lists installable versions here |
+| `vulkara.json` → `plugins` | Explicit plugin packages or local directories, including projects under development |
 
-热更新不生效时，确认覆盖的是 `~/.vulkara/vix/<id>/` 而不是工程里的 `dist/`；改完文件后触碰目录触发重载。插件进入加载失败退避后，用 `POST /api/experimental/plugin/reload` 或详情页的「重试」立即恢复。
+When a hot update does not apply, confirm you replaced `~/.vulkara/vix/<id>/` and not the project's `dist/`, then
+touch the directory to trigger a reload. A plugin that entered load-failure backoff can be retried immediately with
+`POST /api/experimental/plugin/reload` or the "Retry" action on its page.
 
-## 能力边界
+## Capability limits
 
-- 公开 API 只提供已有窗口的读取（`ctx.windows`）与页面嵌入（`ctx.embeds`）。创建独立窗口要 `require("electron")`，属于非公开路径，升级不保证兼容。
-- 不能替换内置组件的渲染逻辑，只能新增注册表条目、插槽内容、CSS 与主题。
-- 清单没有权限字段，安装器不做逐项授权提示。
-- `configuration` 不会自动渲染设置页；需要设置页就自己 `ctx.add(SettingsPage)`。
-- 收件箱（`ctx.inbox`）是给用户看的事项列表，不是会话消息队列；用户可随时删除任意一条。
+- Public APIs cover reading existing windows (`ctx.windows`) and page embeds (`ctx.embeds`). Creating a separate
+  window needs `require("electron")`, which is not a public path and may break across upgrades.
+- Built-in component rendering cannot be replaced; only registry entries, slot content, CSS and themes can be added.
+- The manifest has no permission field and the installer shows no per-capability consent.
+- `configuration` does not render a settings page by itself; add one with `ctx.add(SettingsPage)`.
+- `ctx.inbox` is a user-facing list of items, not a session message queue; the user may delete any entry at any time.
