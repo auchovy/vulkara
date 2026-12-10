@@ -17,7 +17,6 @@ import en from "@/runtime/i18n/en"
 import { dict } from "@vulkara/ui/i18n/en"
 import {
   createDesktopNativeBundle,
-  detectDesktopNativeLocale,
   DESKTOP_NATIVE_ENGLISH,
   DESKTOP_NATIVE_LABELS,
   DESKTOP_NATIVE_LOCALES,
@@ -29,12 +28,6 @@ import {
 export type Locale = DesktopNativeLocale
 
 export type Direction = "ltr" | "rtl"
-
-const RTL_LOCALES: ReadonlySet<Locale> = new Set(["ar", "he", "ur", "pa", "fa", "dv"])
-
-function localeDirection(locale: Locale): Direction {
-  return RTL_LOCALES.has(locale) ? "rtl" : "ltr"
-}
 
 type RawDictionary = typeof en & typeof dict
 
@@ -106,67 +99,6 @@ const merge = (app: Promise<Source>, ui: Promise<Source>) =>
 
 const loaders: Record<Exclude<Locale, "en">, () => Promise<Dictionary>> = {
   zh: () => merge(import("@/runtime/i18n/zh"), import("@vulkara/ui/i18n/zh")),
-  zht: () => merge(import("@/runtime/i18n/zht"), import("@vulkara/ui/i18n/zht")),
-  ko: () => merge(import("@/runtime/i18n/ko"), import("@vulkara/ui/i18n/ko")),
-  de: () => merge(import("@/runtime/i18n/de"), import("@vulkara/ui/i18n/de")),
-  es: () => merge(import("@/runtime/i18n/es"), import("@vulkara/ui/i18n/es")),
-  fr: () => merge(import("@/runtime/i18n/fr"), import("@vulkara/ui/i18n/fr")),
-  da: () => merge(import("@/runtime/i18n/da"), import("@vulkara/ui/i18n/da")),
-  ja: () => merge(import("@/runtime/i18n/ja"), import("@vulkara/ui/i18n/ja")),
-  pl: () => merge(import("@/runtime/i18n/pl"), import("@vulkara/ui/i18n/pl")),
-  ru: () => merge(import("@/runtime/i18n/ru"), import("@vulkara/ui/i18n/ru")),
-  uk: () => merge(import("@/runtime/i18n/uk"), import("@vulkara/ui/i18n/uk")),
-  ar: () => merge(import("@/runtime/i18n/ar"), import("@vulkara/ui/i18n/ar")),
-  he: () => merge(import("@/runtime/i18n/he"), import("@vulkara/ui/i18n/he")),
-  no: () => merge(import("@/runtime/i18n/no"), import("@vulkara/ui/i18n/no")),
-  br: () => merge(import("@/runtime/i18n/br"), import("@vulkara/ui/i18n/br")),
-  th: () => merge(import("@/runtime/i18n/th"), import("@vulkara/ui/i18n/th")),
-  bs: () => merge(import("@/runtime/i18n/bs"), import("@vulkara/ui/i18n/bs")),
-  tr: () => merge(import("@/runtime/i18n/tr"), import("@vulkara/ui/i18n/tr")),
-  hi: () => merge(import("@/runtime/i18n/hi"), import("@vulkara/ui/i18n/hi")),
-  nl: () => merge(import("@/runtime/i18n/nl"), import("@vulkara/ui/i18n/nl")),
-  id: () => merge(import("@/runtime/i18n/id"), import("@vulkara/ui/i18n/id")),
-  vi: () => merge(import("@/runtime/i18n/vi"), import("@vulkara/ui/i18n/vi")),
-  it: () => merge(import("@/runtime/i18n/it"), import("@vulkara/ui/i18n/it")),
-  ur: () => merge(import("@/runtime/i18n/ur"), import("@vulkara/ui/i18n/ur")),
-  pa: () => merge(import("@/runtime/i18n/pa"), import("@vulkara/ui/i18n/pa")),
-  az: () => merge(import("@/runtime/i18n/az"), import("@vulkara/ui/i18n/az")),
-  fi: () => merge(import("@/runtime/i18n/fi"), import("@vulkara/ui/i18n/fi")),
-  sv: () => merge(import("@/runtime/i18n/sv"), import("@vulkara/ui/i18n/sv")),
-  am: () => merge(import("@/runtime/i18n/am"), import("@vulkara/ui/i18n/am")),
-  bg: () => merge(import("@/runtime/i18n/bg"), import("@vulkara/ui/i18n/bg")),
-  bn: () => merge(import("@/runtime/i18n/bn"), import("@vulkara/ui/i18n/bn")),
-  ca: () => merge(import("@/runtime/i18n/ca"), import("@vulkara/ui/i18n/ca")),
-  cs: () => merge(import("@/runtime/i18n/cs"), import("@vulkara/ui/i18n/cs")),
-  dv: () => merge(import("@/runtime/i18n/dv"), import("@vulkara/ui/i18n/dv")),
-  dz: () => merge(import("@/runtime/i18n/dz"), import("@vulkara/ui/i18n/dz")),
-  el: () => merge(import("@/runtime/i18n/el"), import("@vulkara/ui/i18n/el")),
-  et: () => merge(import("@/runtime/i18n/et"), import("@vulkara/ui/i18n/et")),
-  fa: () => merge(import("@/runtime/i18n/fa"), import("@vulkara/ui/i18n/fa")),
-  fo: () => merge(import("@/runtime/i18n/fo"), import("@vulkara/ui/i18n/fo")),
-  hr: () => merge(import("@/runtime/i18n/hr"), import("@vulkara/ui/i18n/hr")),
-  hu: () => merge(import("@/runtime/i18n/hu"), import("@vulkara/ui/i18n/hu")),
-  hy: () => merge(import("@/runtime/i18n/hy"), import("@vulkara/ui/i18n/hy")),
-  is: () => merge(import("@/runtime/i18n/is"), import("@vulkara/ui/i18n/is")),
-  ka: () => merge(import("@/runtime/i18n/ka"), import("@vulkara/ui/i18n/ka")),
-  km: () => merge(import("@/runtime/i18n/km"), import("@vulkara/ui/i18n/km")),
-  lo: () => merge(import("@/runtime/i18n/lo"), import("@vulkara/ui/i18n/lo")),
-  lt: () => merge(import("@/runtime/i18n/lt"), import("@vulkara/ui/i18n/lt")),
-  lv: () => merge(import("@/runtime/i18n/lv"), import("@vulkara/ui/i18n/lv")),
-  mk: () => merge(import("@/runtime/i18n/mk"), import("@vulkara/ui/i18n/mk")),
-  mn: () => merge(import("@/runtime/i18n/mn"), import("@vulkara/ui/i18n/mn")),
-  ms: () => merge(import("@/runtime/i18n/ms"), import("@vulkara/ui/i18n/ms")),
-  my: () => merge(import("@/runtime/i18n/my"), import("@vulkara/ui/i18n/my")),
-  ne: () => merge(import("@/runtime/i18n/ne"), import("@vulkara/ui/i18n/ne")),
-  ro: () => merge(import("@/runtime/i18n/ro"), import("@vulkara/ui/i18n/ro")),
-  si: () => merge(import("@/runtime/i18n/si"), import("@vulkara/ui/i18n/si")),
-  sk: () => merge(import("@/runtime/i18n/sk"), import("@vulkara/ui/i18n/sk")),
-  sl: () => merge(import("@/runtime/i18n/sl"), import("@vulkara/ui/i18n/sl")),
-  sq: () => merge(import("@/runtime/i18n/sq"), import("@vulkara/ui/i18n/sq")),
-  sr: () => merge(import("@/runtime/i18n/sr"), import("@vulkara/ui/i18n/sr")),
-  tg: () => merge(import("@/runtime/i18n/tg"), import("@vulkara/ui/i18n/tg")),
-  tk: () => merge(import("@/runtime/i18n/tk"), import("@vulkara/ui/i18n/tk")),
-  uz: () => merge(import("@/runtime/i18n/uz"), import("@vulkara/ui/i18n/uz")),
 }
 
 function loadDict(locale: Locale) {
@@ -190,13 +122,14 @@ export function loadLocaleDict(locale: Locale) {
 
 function detectLocale(): Locale {
   // Chinese is the product's first language: with no stored choice the UI starts in Simplified
-  // Chinese, and only a system that explicitly asks for Traditional Chinese overrides it.
+  // Chinese, and only an English system preference overrides it.
   // oxlint-disable-next-line anti-slop/no-runtime-typeof -- probing for a browser global
   if (typeof navigator !== "object") return "zh"
 
   const languages = navigator.languages?.length ? navigator.languages : [navigator.language]
+  const first = languages[0]?.toLowerCase() ?? ""
 
-  return detectDesktopNativeLocale(languages) === "zht" ? "zht" : "zh"
+  return first === "en" || first.startsWith("en-") ? "en" : "zh"
 }
 
 export function normalizeLocale(value: string): Locale {
@@ -250,14 +183,9 @@ export const { use: useLanguage, provider: LanguageProvider } = createSimpleCont
     const intl = createMemo(() => INTL[locale()])
     // SAFETY: widens the initial `undefined` so a direction can be stored later.
     const [layout, setLayout] = createStore({ direction: undefined as Direction | undefined })
-    const direction = createMemo(() => layout.direction ?? localeDirection(locale()))
+    const direction = createMemo<Direction>(() => layout.direction ?? "ltr")
 
-    const layoutLocale = createMemo(() => {
-      if (!layout.direction) return intl()
-
-      // Kobalte derives menu direction from locale rather than accepting a direction override.
-      return layout.direction === "rtl" ? "ar" : "en"
-    })
+    const layoutLocale = createMemo(() => intl())
 
     const [dictionary] = createResource(locale, loadDict, {
       initialValue: dicts.get(initial) ?? base,
@@ -370,7 +298,7 @@ export const { use: useLanguage, provider: LanguageProvider } = createSimpleCont
         setStore("locale", normalizeLocale(next))
       },
       setDirection(next: Direction) {
-        setLayout("direction", next === localeDirection(locale()) ? undefined : next)
+        setLayout("direction", next === "ltr" ? undefined : next)
       },
     }
   },

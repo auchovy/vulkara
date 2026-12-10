@@ -7,13 +7,9 @@ export default defineConfig({
   plugins: [
     solidPlugin(),
     providerIconsPlugin(),
+    // File icons load their SVGs on demand through `import.meta.glob`; the spritesheet this
+    // plugin used to build is no longer read, so only the provider spritesheet is generated.
     iconsSpritesheet([
-      {
-        withTypes: true,
-        inputDir: "src/assets/icons/file-types",
-        outputDir: "src/components/file-icons",
-        formatter: "prettier",
-      },
       {
         withTypes: true,
         inputDir: "src/assets/icons/provider",

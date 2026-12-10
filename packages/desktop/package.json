@@ -27,7 +27,7 @@
     "electron-log": "^5",
     "electron-updater": "6.8.9",
     "exceljs": "4.4.0",
-    "lighthouse": "13.4.1",
+
     "mammoth": "1.13.0",
     "turndown": "7.2.5"
   },

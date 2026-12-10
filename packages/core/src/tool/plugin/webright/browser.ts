@@ -123,8 +123,12 @@ async function start(state: State) {
   }
 }
 
-/** Ports a browser that a user started by hand most often publishes for CDP. */
-const KNOWN_CDP_PORTS = [9222, 9223, 9224, 9333]
+/**
+ * Candidate ports only: a debugging port can be any number, so the range is wide (9000-12000, covering the
+ * conventional 9222/9225/9333) and the protocol probe, not the port number, decides whether it is a browser.
+ * A closed local port rejects at once, so the width costs little.
+ */
+const CDP_PORT_CANDIDATES = Array.from({ length: 3_001 }, (_, index) => 9_000 + index)
 
 const PROBE_TIMEOUT_MS = 800
 
@@ -134,9 +138,8 @@ const PROBE_TIMEOUT_MS = 800
  */
 async function connectExisting(state: State, chromium: Playwright["chromium"]) {
   const own = readDevToolsPort(join(state.profile, "DevToolsActivePort"))
-  const ports = [...new Set([...KNOWN_CDP_PORTS, ...(own === undefined ? [] : [own])])]
-  for (const port of ports) {
-    if (!(await probe(port))) continue
+  const ports = [...new Set([...CDP_PORT_CANDIDATES, ...(own === undefined ? [] : [own])])]
+  for (const port of await probeAll(ports)) {
     const browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`).catch(() => undefined)
     if (!browser) continue
     // A browser with no window has no context to drive; leave it alone instead of failing the whole call.
@@ -157,11 +160,31 @@ async function probe(port: number) {
   const body: unknown = await response.json().catch(() => undefined)
   if (typeof body !== "object" || body === null) return false
   const fields = body as Record<string, unknown>
-  if (fields.webSocketDebuggerUrl === undefined) return false
-  // The desktop client is Electron too and publishes CDP on 9222 in development. Driving the app itself is never a
-  // web browser, so its endpoint is rejected even though it answers the same protocol and even reports a Chrome
-  // version; only its User-Agent names Electron.
-  return !String(fields["User-Agent"]).includes("Electron/")
+  // A browser's CDP endpoint answers /json/version with this shape; an unrelated service on the same port does not.
+  // The desktop client is Electron and publishes CDP too, so its User-Agent keeps it out even though it answers the
+  // same protocol and reports a Chrome version.
+  return (
+    typeof fields.webSocketDebuggerUrl === "string" &&
+    fields.webSocketDebuggerUrl.startsWith("ws://") &&
+    String(fields["Protocol-Version"] ?? "").length > 0 &&
+    !String(fields["User-Agent"]).includes("Electron/")
+  )
+}
+
+/**
+ * Probe candidates in bounded chunks. A range this wide would otherwise open thousands of sockets at once, and a
+ * browser started anywhere inside it is reused instead of being reported as not listening on a debugging port.
+ */
+const PROBE_CONCURRENCY = 256
+async function probeAll(ports: number[]) {
+  const reachable: number[] = []
+  for (let start = 0; start < ports.length; start += PROBE_CONCURRENCY) {
+    const results = await Promise.all(
+      ports.slice(start, start + PROBE_CONCURRENCY).map(async (port) => ((await probe(port)) ? port : undefined)),
+    )
+    reachable.push(...results.filter((port): port is number => port !== undefined))
+  }
+  return reachable
 }
 
 /** Process names of the browsers we look for before deciding that no browser is running at all. */
@@ -697,11 +720,25 @@ export function canvasTextRecorder() {
       } catch {}
     }
 
+    // attach() runs this recorder again on a page that is already loaded. Those canvases took their contexts
+    // before the getContext hook existed, so the contexts were never wrapped and every later fillText is lost.
+    // getContext returns the context a canvas already owns, so wrapping it here catches the live ones; a canvas
+    // that already initialized WebGL returns null for "2d" and is left alone.
+    const adopt = () => {
+      for (const canvas of Array.from(document.querySelectorAll("canvas"))) {
+        try {
+          const context = canvas.getContext("2d")
+          if (context) hookContext(canvas, context)
+        } catch {}
+      }
+    }
+
     // Re-scan on each injection: a terminal created before this run is found now, one created later by a timer.
     const attempt = () => {
       try {
         hookTerminal()
         scan()
+        adopt()
       } catch {}
     }
     attempt()
