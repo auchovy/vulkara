@@ -103,7 +103,10 @@ const pluginRuntimeModulesSource = [
 const pluginRuntimePlugin: BunPlugin = {
   name: "vulkara-plugin-runtime",
   setup(build) {
-    build.onLoad({ filter: /plugin[/\\]src[/\\]runtime-modules\.ts$/ }, () => ({
+    // `@vulkara/vix` exports its sources, so the file below is the one the bundle actually reads. Renaming the
+    // package without updating this filter left the compiled CLI resolving `effect/package.json` from the working
+    // directory at startup, which fails wherever no node_modules sits beside the launched app.
+    build.onLoad({ filter: /vix[/\\]src[/\\]runtime-modules\.ts$/ }, () => ({
       contents: pluginRuntimeModulesSource,
       loader: "ts",
     }))
