@@ -226,11 +226,20 @@ export function Spotlight() {
 
     if (!target) return Promise.resolve([])
 
+    const words = text.toLocaleLowerCase().split(/\s+/)
+
     return target.ctx.sdk.api.file
-      .find({ location: { directory: target.directory }, query: text, type: "file", limit: FILE_LIMIT }, { signal })
+      // Extra rows are asked for because fff matches a query's letters in order, so a page can be mostly paths that
+      // merely spell it out; the filter below keeps only the paths that actually contain every word.
+      .find(
+        { location: { directory: target.directory }, query: text, type: "file", limit: FILE_LIMIT * 4 },
+        { signal },
+      )
       .then((result) =>
-        result.data.map(
-          (entry): SpotlightItem => ({
+        result.data
+          .filter((entry) => words.every((word) => entry.path.toLocaleLowerCase().includes(word)))
+          .map(
+            (entry): SpotlightItem => ({
             id: `file:${target.key}:${entry.path}`,
             type: "file",
             category: language.t("spotlight.group.files"),
@@ -401,18 +410,18 @@ export function Spotlight() {
       })
       .slice(0, SESSION_LIMIT)
 
-    // Titles answer first, then the knowledge bases and files that hold the answer; content matches trail them, so a
-    // query keeps pointing at where something lives before it quotes what it says.
+    // Session titles answer first, then what the conversations said, then the knowledge bases, passages and files that
+    // hold the answer, then the rest of the destinations.
     return [
       ...sessionItems,
+      ...messages.flatMap(latest).slice(0, MESSAGE_LIMIT),
       ...libraryItems(),
+      ...knowledge.flatMap(latest).slice(0, KNOWLEDGE_LIMIT),
       ...fileItems().slice(0, FILE_LIMIT),
       ...inboxItems(),
       ...scheduleItems(),
       ...projectItems(),
       ...latest(pluginSearch),
-      ...messages.flatMap(latest).slice(0, MESSAGE_LIMIT),
-      ...knowledge.flatMap(latest).slice(0, KNOWLEDGE_LIMIT),
     ]
   })
 

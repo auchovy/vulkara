@@ -68,6 +68,11 @@
     }
   }
 
+  /* The trailing control is a label, not an icon button, so it keeps the leading icon's 12px inset on its own side. */
+  [data-slot="text-input-v2-trailing"] {
+    margin-inline-end: 0;
+  }
+
   [data-slot="text-input-v2-input"] {
     font-size: 16px;
     font-weight: 400;

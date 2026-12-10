@@ -202,7 +202,7 @@ export const dict = {
   "spotlight.group.projects": "项目",
   "spotlight.archived": "已归档",
   "spotlight.empty": "没有与「{{query}}」匹配的结果",
-  "spotlight.content.toggle": "显示匹配内容",
+  "spotlight.content.toggle": "匹配内容",
   "spotlight.hint": "↑↓ 选择 · Enter 打开 · Esc 关闭",
 
   "dialog.provider.title": "集成",
