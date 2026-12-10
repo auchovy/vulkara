@@ -1441,8 +1441,21 @@ console.log(`built ${manifest.id} ${manifest.version} -&gt; ${dist}`)</code></pr
         没有旧扩展名回退，旧包需要重新打包。
       </p>
 
+      <p>
+        根目录还必须有 <code>README.md</code>。它是插件的介绍，是给人看的：探索页打开一个插件时，标题下面那句
+        话来自 <code>METAINF.display.description</code>，正文就是这份 README。所以 README 里不要写目录结构、
+        构建命令、内部模块这类只有开发者关心的事，写清楚这插件能干什么、怎么开始用、有什么前提和边界就够了。
+      </p>
+
+      <p>
+        打包时把工程根目录的 <code>README.md</code> 放进包根目录，并和其它文件一样写进
+        <code>files[].sha256</code>；不要靠构建脚本把它 <code>cp</code> 进 <code>dist</code>，否则包里会出现
+        两个同路径条目。
+      </p>
+
       <pre>vulkara.echo-0.1.0.vix  (gzip tar)
 ├── METAINF     &lt;- 带 files[].sha256
+├── README.md   &lt;- 插件介绍，探索页详情正文显示它
 ├── package.json
 ├── server/main.js
 ├── gui/main.cjs
@@ -1483,6 +1496,11 @@ for (const path of paths) {
   files[path] = bytes
   checks.push({ path, sha256: createHash("sha256").update(bytes).digest("hex") })
 }
+
+// README 是插件介绍，从工程根目录取，不经过 dist。
+const readme = new Uint8Array(await readFile(join(root, "README.md")))
+files["README.md"] = readme
+checks.push({ path: "README.md", sha256: createHash("sha256").update(readme).digest("hex") })
 
 files["METAINF"] = new TextEncoder().encode(
   JSON.stringify({ ...manifest, files: checks }, null, 2) + "\n",

@@ -33,6 +33,7 @@ icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="
 ```
 <plugin-dir>/
 ├── METAINF                 # 必需：插件清单
+├── README.md               # 必需：插件介绍，探索页详情正文显示它
 ├── package.json            # 必需：工程依赖与脚本
 ├── tsconfig.json           # 推荐
 ├── vite.config.ts          # 仅当有界面
@@ -341,6 +342,11 @@ for (const p of paths) {
   checks.push({ path: p, sha256: createHash("sha256").update(bytes).digest("hex") })
 }
 
+// README 是插件介绍，从工程根目录取，不经过 dist。
+const readme = new Uint8Array(await readFile(join(root, "README.md")))
+files["README.md"] = readme
+checks.push({ path: "README.md", sha256: createHash("sha256").update(readme).digest("hex") })
+
 files["METAINF"] = new TextEncoder().encode(
   JSON.stringify({ ...manifest, files: checks }, null, 2) + "\n",
 )
@@ -367,6 +373,7 @@ console.log(`packed ${archive}`)
 
 - `.vix` 是 gzip 压缩的 tar 包，根目录必须有 `METAINF`。
 - 清单里的 `files` 由打包脚本重写，包含每个文件的 sha256；`METAINF` 自己不列入。
+- 根目录必须有 `README.md`：它是插件的介绍，探索页详情正文显示的就是它，所以要写给用户看，不要写目录结构、构建命令这类开发者内容。它从工程根目录取，不经过 `dist`。
 - 每个版本目录只留一个 `.vix`。
 - 输出位置：`~/.distribution/plugins/<id>/<version>/<id>-<version>.vix`。
 - 安装器只做 sha256 完整性校验，没有签名与来源验证。
