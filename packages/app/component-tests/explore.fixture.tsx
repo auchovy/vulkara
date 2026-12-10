@@ -1,4 +1,5 @@
 import type { PluginInfo } from "@vulkara/client"
+import { DialogProvider } from "@vulkara/ui/context/dialog"
 import { createSignal, Show } from "solid-js"
 import { render } from "solid-js/web"
 import type { CatalogPlugin } from "../src/explore/catalog"
@@ -110,7 +111,10 @@ export function mountExplorePlugins(input?: {
 
   const host = document.createElement("div")
   host.dataset.testid = "explore-plugins-fixture"
-  host.style.cssText = "position:fixed;inset:24px;display:flex;flex-direction:column;min-height:0;overflow:hidden"
+  // The page pads its content, and a row's hover pill bleeds 10px past the column into that padding. Without the
+  // same padding here the fixture reports that deliberate bleed as a horizontal overflow the product never shows.
+  host.style.cssText =
+    "position:fixed;inset:24px;display:flex;flex-direction:column;min-height:0;overflow:hidden;padding:0 24px"
   document.body.appendChild(host)
 
   const entries = (): MarketEntry[] => [
@@ -167,8 +171,6 @@ export function mountExplorePlugins(input?: {
       refreshLabel="Refresh"
       refreshing={false}
       onRefresh={() => undefined}
-      addLabel="Add"
-      onAdd={() => undefined}
       loading={false}
       groups={groups()}
       emptyTitle="No matching plugins"
@@ -194,9 +196,12 @@ export function mountExplorePlugins(input?: {
     () => (
       <LanguageProvider locale="en">
         <PlatformProvider value={webPlatform}>
-          <Show when={open()} fallback={list()}>
-            {(key) => page(key())}
-          </Show>
+          {/* A plugin's README renders through the shared markdown view, which opens an image preview dialog. */}
+          <DialogProvider>
+            <Show when={open()} fallback={list()}>
+              {(key) => page(key())}
+            </Show>
+          </DialogProvider>
         </PlatformProvider>
       </LanguageProvider>
     ),

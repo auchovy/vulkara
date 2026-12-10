@@ -6,7 +6,9 @@ import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitleGroup } from
 import { Progress } from "@vulkara/ui/progress"
 import { useDialog } from "@vulkara/ui/context/dialog"
 import { Icon } from "@vulkara/ui/icon"
-import { For, Show } from "solid-js"
+import { MarkdownProvider } from "@vulkara/session-ui/context/markdown"
+import { Markdown } from "@vulkara/session-ui/markdown"
+import { createEffect, createSignal, For, Show } from "solid-js"
 import { createStore } from "solid-js/store"
 import { pluginLabel } from "@/providers/catalog/plugin"
 import { useServerSDK } from "@/runtime/server/client"
@@ -56,6 +58,17 @@ const sourceDetail = (plugin: PluginInfo) => {
   if (plugin.source.type === "local") return plugin.source.path
 
   return undefined
+}
+
+/** A plugin package's README: the document its own page reads under the header's one-line description. */
+function PluginReadme(props: { id: string; text: string }) {
+  return (
+    <div class="explore-catalog-readme">
+      <MarkdownProvider>
+        <Markdown text={props.text} cacheKey={props.id} />
+      </MarkdownProvider>
+    </div>
+  )
 }
 
 /** The installed plugin's own page: its state, what it contributes, and the actions on it. */
@@ -133,8 +146,8 @@ export function InstalledPluginDetail(props: {
         </Show>
       </dl>
 
-      <Show when={props.plugin.display?.description}>
-        {(description) => <p class="explore-catalog-about">{description()}</p>}
+      <Show when={props.plugin.details}>
+        {(details) => <PluginReadme id={props.plugin.id ?? pluginLabel(props.plugin)} text={details()} />}
       </Show>
 
       <Show when={contributedSkills().length}>
@@ -223,76 +236,85 @@ export function InstalledPluginDetail(props: {
   )
 }
 
-/** A published plugin's own page: what it is and the install action. */
-export function CatalogPluginDetail(props: { entry: CatalogPlugin; onInstall?: () => void }) {
+/** A published plugin's own page: what it is, before the header's install action. */
+export function CatalogPluginDetail(props: { entry: CatalogPlugin }) {
   const language = useLanguage()
+  const server = useServerSDK()
+  const [published, setPublished] = createSignal<{ id: string; details: string }>()
+
+  // A local bundle arrives with its README already read. A published one is fetched when its page opens, so the list
+  // never carries every plugin's introduction.
+  createEffect(() => {
+    const entry = props.entry
+
+    if (entry.details !== undefined || entry.versions?.[0]?.url === undefined) return
+    void server.api.experimental.plugin.readme({ id: entry.id }).then(
+      (result) => setPublished({ id: entry.id, details: result.data.details }),
+      () => undefined,
+    )
+  })
+
+  // The id is part of the answer: a late reply for the previous entry must not render under this one.
+  const details = () => props.entry.details ?? (published()?.id === props.entry.id ? published()?.details : undefined)
 
   return (
     <div class="explore-detail">
-      <p class="explore-catalog-about">{props.entry.details ?? props.entry.description}</p>
-
-      <dl class="explore-catalog-facts">
-        <Show when={props.entry.versions?.length ? props.entry.versions : undefined}>
-          {(versions) => (
+      {/* A bundle's only fact is its version, so the panel goes away when the server lists none. */}
+      <Show when={!props.entry.bundle || !!props.entry.versions?.length}>
+        <dl class="explore-catalog-facts">
+          <Show when={props.entry.versions?.length ? props.entry.versions : undefined}>
+            {(versions) => (
+              <div>
+                <dt>{language.t("explore.plugins.facts.version")}</dt>
+                <dd>
+                  <span dir="ltr">v{versions()[0]!.version}</span>
+                  <Show when={versions().length > 1}>
+                    <span class="explore-catalog-version-count">
+                      {" · "}
+                      {language.t("explore.plugins.discover.version.count", { count: versions().length })}
+                    </span>
+                  </Show>
+                </dd>
+              </div>
+            )}
+          </Show>
+          <Show when={props.entry.author}>
             <div>
-              <dt>{language.t("explore.plugins.facts.version")}</dt>
+              <dt>{language.t("explore.plugins.facts.author")}</dt>
+              <dd>{props.entry.author}</dd>
+            </div>
+          </Show>
+          {/* A local bundle has no package to name, and its folder under the discover root is not the user's business. */}
+          <Show when={!props.entry.bundle}>
+            <div>
+              <dt>
+                {language.t(
+                  props.entry.integrated
+                    ? "explore.plugins.discover.integration"
+                    : "explore.plugins.discover.package",
+                )}
+              </dt>
               <dd>
-                <span dir="ltr">v{versions()[0]!.version}</span>
-                <Show when={versions().length > 1}>
-                  <span class="explore-catalog-version-count">
-                    {" · "}
-                    {language.t("explore.plugins.discover.version.count", { count: versions().length })}
-                  </span>
-                </Show>
+                {props.entry.integrated ? (
+                  language.t("explore.plugins.install.integrated")
+                ) : (
+                  <code dir="ltr">{props.entry.package}</code>
+                )}
               </dd>
             </div>
-          )}
-        </Show>
-        <div>
-          <dt>
-            {language.t(
-              props.entry.integrated
-                ? "explore.plugins.discover.integration"
-                : props.entry.bundle
-                  ? "explore.plugins.discover.local"
-                  : "explore.plugins.discover.package",
-            )}
-          </dt>
-          <dd>
-            {props.entry.integrated ? (
-              language.t("explore.plugins.install.integrated")
-            ) : (
-              <code dir="ltr">
-                {props.entry.bundle ? `~/.distribution/plugins/${props.entry.id}` : props.entry.package}
-              </code>
-            )}
-          </dd>
-        </div>
-        <Show when={props.entry.repository}>
-          <div>
-            <dt>{language.t("explore.plugins.discover.repository")}</dt>
-            <dd>
-              <ExternalLink href={props.entry.repository}>{props.entry.repository}</ExternalLink>
-            </dd>
-          </div>
-        </Show>
-      </dl>
+          </Show>
+          <Show when={props.entry.repository}>
+            <div>
+              <dt>{language.t("explore.plugins.discover.repository")}</dt>
+              <dd>
+                <ExternalLink href={props.entry.repository}>{props.entry.repository}</ExternalLink>
+              </dd>
+            </div>
+          </Show>
+        </dl>
+      </Show>
 
-      <p class="explore-note">
-        {language.t(
-          props.entry.integrated
-            ? "explore.plugins.install.integrated.note"
-            : props.entry.bundle
-              ? "explore.plugins.install.bundle.note"
-              : "explore.plugins.install.manual",
-        )}
-      </p>
-
-      <div class="module-card-foot">
-        <Button variant="contrast" size="small" icon="plus" onClick={() => props.onInstall?.()}>
-          {language.t("explore.plugins.install")}
-        </Button>
-      </div>
+      <Show when={details()}>{(text) => <PluginReadme id={props.entry.id} text={text()} />}</Show>
     </div>
   )
 }

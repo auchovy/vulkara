@@ -1,14 +1,21 @@
 /**
  * The Explore catalog: the plugins and skills people publish for Vulkara, as the sidebar's "Discover" lists.
  *
- * Plugins and skills come from the local discover root (`~/.distribution/`), which stands in for a registry until one
- * exists: the server reads it and returns each plugin id with its available versions, and every skill directory with a
- * `SKILL.md`. `loadLocalCatalog` is the one seam that changes when a real registry lands.
+ * The server answers one merged list: the bundles this machine already has in `~/.distribution/` and the ones the
+ * configured registry publishes. A version the registry serves carries a download URL and its checksum; a version
+ * that exists only here carries neither, so the card can say what it can install and what it cannot.
  */
 import type { PluginLocalEntry } from "@vulkara/client/promise"
 import { Catalog } from "@vulkara/schema/catalog"
 
-export type CatalogVersion = { version: string; file: string }
+/** One installable version: where it is, and — when a registry serves it — where to download it from and what it must hash to. */
+export type CatalogVersion = {
+  version: string
+  file: string
+  url?: string
+  sha256?: string
+  size?: number
+}
 
 export type CatalogPlugin = {
   id: string
@@ -21,7 +28,7 @@ export type CatalogPlugin = {
   description: string
   /** The plugin's own inline SVG mark, when its manifest declares `display.icon`. */
   icon?: string
-  /** The longer introduction on the detail page; the list's description stands in when absent. */
+  /** The plugin's README, the longer introduction its own page shows; the list's description stands in when absent. */
   details?: string
   /** The npm package a config entry loads the plugin from. */
   package: string
@@ -110,13 +117,13 @@ export function loadCatalog(server: CatalogServer): Promise<CatalogSource> {
 }
 
 /**
- * Maps one local bundle id onto a catalog card. Display data comes from the id's newest manifest, so the card reads
- * the same before and after installing; the versions list is newest first, as the server returns it.
+ * Maps one catalog entry onto a card. The server merges the local bundles with the registry's published ones, so an
+ * entry reads the same before and after installing; its versions are newest first, as the server returns them.
  */
-export function loadLocalCatalog(server: {
-  api: { experimental: { plugin: { local: () => Promise<{ data: PluginLocalEntry[] }> } } }
+export function loadPluginCatalog(server: {
+  api: { experimental: { plugin: { catalog: () => Promise<{ data: PluginLocalEntry[] }> } } }
 }): Promise<CatalogSource> {
-  return server.api.experimental.plugin.local().then((result) => ({
+  return server.api.experimental.plugin.catalog().then((result) => ({
     plugins: result.data.map((entry) => {
       const newest = entry.versions[0]
       const display = entry.display
@@ -125,15 +132,17 @@ export function loadLocalCatalog(server: {
         id: entry.id,
         name: display?.name ?? entry.id,
         category: categoryOf(display?.category),
-        author: "",
+        author: display?.author ?? "",
         description: display?.description ?? "",
         package: entry.id,
-        repository: "",
+        repository: display?.repository ?? "",
         bundle: { file: newest?.file ?? `${entry.id}.vix`, format: "vix" },
         versions: entry.versions,
       }
 
       if (display?.icon) plugin.icon = display.icon
+
+      if (entry.details) plugin.details = entry.details
 
       if (newest) plugin.version = newest.version
 

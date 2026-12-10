@@ -17,7 +17,7 @@ import { ServerProvider, useData } from "@/runtime/server/current"
 import { useServers } from "@/runtime/server/registry"
 import { showToast } from "@/shell/notifications/toast"
 import { ModuleHeader, ModulePage } from "@/shell/module-page"
-import { loadCatalog, loadLocalCatalog, type CatalogPlugin, type CatalogSkill } from "./catalog"
+import { loadCatalog, loadPluginCatalog, type CatalogPlugin, type CatalogSkill } from "./catalog"
 import { ExploreMarket, type MarketEntry, type MarketGroup, type MarketSection, type MarketSource } from "./market"
 import { PluginInstallDialog } from "./plugin-install-dialog"
 import { CatalogPluginDetail, categoryLabels, InstalledPluginDetail, UninstallPluginDialog } from "./plugins"
@@ -154,7 +154,7 @@ function ExplorePage() {
   const [syncing, setSyncing] = createSignal(true)
   const [syncError, setSyncError] = createSignal("")
 
-  const [pluginCatalog, { refetch: refetchCatalog }] = createResource(() => loadLocalCatalog(server))
+  const [pluginCatalog, { refetch: refetchCatalog }] = createResource(() => loadPluginCatalog(server))
   const [skillCatalog] = createResource(() => loadCatalog(server))
 
   const pluginCatalogEntries = () =>
@@ -321,9 +321,6 @@ function ExplorePage() {
     void installed.refetchPlugins()
     void syncSkills(installed.directory())
   }
-
-  const installPlugin = () =>
-    void dialog.show(() => <PluginInstallDialog onInstalled={() => void installed.refetchPlugins()} />)
 
   const installCatalogSkill = (entry: CatalogSkill) =>
     void dialog.show(() => (
@@ -571,8 +568,17 @@ function ExplorePage() {
       case "catalog-plugin":
         return (
           <ModulePage label={item.entry.name}>
-            <ModuleHeader title={item.entry.name} description={item.entry.description} back={sectionBack()} />
-            <CatalogPluginDetail entry={item.entry} onInstall={() => installCatalogPlugin(item.entry)} />
+            <ModuleHeader
+              title={item.entry.name}
+              description={item.entry.description}
+              actions={
+                <Button variant="contrast" size="small" icon="plus" onClick={() => installCatalogPlugin(item.entry)}>
+                  {language.t("explore.plugins.install")}
+                </Button>
+              }
+              back={sectionBack()}
+            />
+            <CatalogPluginDetail entry={item.entry} />
           </ModulePage>
         )
       case "skill":
@@ -616,8 +622,6 @@ function ExplorePage() {
         refreshLabel={language.t("explore.plugins.refresh")}
         refreshing={syncing()}
         onRefresh={refresh}
-        addLabel={language.t("explore.plugins.add")}
-        onAdd={section() === "plugins" ? installPlugin : undefined}
         loading={loading()}
         groups={groups()}
         emptyTitle={language.t(section() === "plugins" ? "explore.market.empty.plugins" : "explore.market.empty.skills")}

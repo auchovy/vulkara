@@ -1,6 +1,6 @@
 import { Button } from "@vulkara/ui/button"
 import { PluginGlyph } from "@/runtime/plugin/plugin-icon"
-import type { CatalogPlugin } from "@/explore/catalog"
+import type { CatalogPlugin, CatalogVersion } from "@/explore/catalog"
 import { useDialog } from "@vulkara/ui/context/dialog"
 import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitleGroup } from "@vulkara/ui/dialog"
 import { Progress } from "@vulkara/ui/progress"
@@ -28,8 +28,8 @@ export function PluginInstallDialog(props: {
   id?: string
   /** The catalog entry a bundle install renders. */
   entry?: CatalogPlugin
-  /** Every version the local discover directory has for this entry, newest first. */
-  versions?: readonly { version: string; file: string }[]
+  /** Every version this entry has, newest first. */
+  versions?: readonly CatalogVersion[]
   onInstalled?: () => void
 }) {
   const language = useLanguage()
@@ -142,7 +142,7 @@ export function PluginInstallDialog(props: {
 /** One button: the server finds the bundle, verifies it and unpacks it. Nothing for the user to configure. */
 function BundleInstallDialog(props: {
   entry: CatalogPlugin
-  versions?: readonly { version: string; file: string }[]
+  versions?: readonly CatalogVersion[]
   onInstalled?: () => void
 }) {
   const language = useLanguage()
@@ -160,7 +160,12 @@ function BundleInstallDialog(props: {
     setState({ busy: true, error: "" })
 
     try {
-      await server.api.experimental.plugin.bundle({ id: props.entry.id, version: state.version || undefined })
+      const chosen = props.versions?.find((version) => version.version === state.version) ?? props.versions?.[0]
+      await server.api.experimental.plugin.bundle({
+        id: props.entry.id,
+        version: state.version || undefined,
+        ...download(chosen),
+      })
       dialog.close()
       props.onInstalled?.()
       showToast({
@@ -281,4 +286,14 @@ function BundleInstallDialog(props: {
 /** A server built before this feature answers 404 for the route, which the user fixes by updating it. */
 function unsupported(message: string) {
   return /\b404\b|not found/i.test(message)
+}
+
+/**
+ * The published file behind the chosen version, when a registry serves one. A version that exists only on this
+ * machine has no download, and the server installs the local bundle as before.
+ */
+function download(version: CatalogVersion | undefined) {
+  if (version?.url === undefined) return {}
+
+  return { bundle: { url: version.url, sha256: version.sha256, size: version.size } }
 }

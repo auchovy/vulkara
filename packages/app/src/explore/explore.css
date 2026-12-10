@@ -179,6 +179,13 @@
   color: var(--v2-text-text-base);
 }
 
+/* A plugin's README: the introduction its own page reads after the header's one-line description. It stays in the
+   page's own flow so the page keeps a single scrollport. */
+.explore-catalog-readme {
+  min-width: 0;
+  color: var(--v2-text-text-base);
+}
+
 .explore-catalog-section {
   margin-top: 36px;
 }
@@ -908,37 +915,6 @@
 .explore-market-icon:focus-visible {
   outline: 2px solid var(--v2-border-border-focus);
   outline-offset: 1px;
-}
-
-/* The one high-contrast control on the page, matching the reference's white pill. */
-.explore-market-add {
-  display: inline-flex;
-  height: 32px;
-  margin-left: 4px;
-  padding: 0 12px;
-  align-items: center;
-  gap: 4px;
-  border: 0;
-  border-radius: var(--radius-lg);
-  background: var(--v2-text-text-base);
-  color: var(--v2-background-bg-base);
-  font: inherit;
-  font-size: 13px;
-  font-weight: var(--font-weight-medium);
-  line-height: var(--line-height-compact);
-  cursor: default;
-  transition: opacity 120ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-@media (hover: hover) {
-  .explore-market-add:hover {
-    opacity: 0.86;
-  }
-}
-
-.explore-market-add:focus-visible {
-  outline: 2px solid var(--v2-border-border-focus);
-  outline-offset: 2px;
 }
 
 .explore-market-section + .explore-market-section {

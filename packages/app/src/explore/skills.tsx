@@ -262,10 +262,6 @@ export function InstalledSkillDetail(props: { skill: SkillInfo }) {
 
   return (
     <div class="explore-detail">
-      <Show when={props.skill.description}>
-        {(description) => <p class="explore-catalog-about">{description()}</p>}
-      </Show>
-
       <div class="explore-catalog-toggle">
         <div class="explore-catalog-toggle-copy">
           <span class="explore-catalog-toggle-title">{language.t("settings.skills.autoinvoke.title")}</span>
@@ -354,8 +350,6 @@ export function CatalogSkillDetail(props: { entry: CatalogSkill }) {
 
   return (
     <div class="explore-detail">
-      <p class="explore-catalog-about">{props.entry.description}</p>
-
       <SkillDocument text={props.entry.instructions} cacheKey={props.entry.id} />
 
       <div class="module-card-foot">
