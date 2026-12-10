@@ -27,7 +27,21 @@ export type Character = typeof Character.Type
 
 /** 失败的原因分类，页面按它取文案；`detail` 是原文，不翻译。 */
 export const Failure = Schema.Struct({
-  kind: Schema.Literals(["empty", "duplicate", "full", "model", "timeout", "format", "syntax", "runtime", "structure", "unknown"]),
+  kind: Schema.Literals([
+    "empty",
+    "duplicate",
+    "full",
+    /** 模型不在可用列表里。 */
+    "model",
+    /** 调用失败：提供商报错、额度、鉴权。`detail` 是原文。 */
+    "provider",
+    "timeout",
+    "format",
+    "syntax",
+    "runtime",
+    "structure",
+    "unknown",
+  ]),
   detail: optional(Schema.String),
 })
 export type Failure = typeof Failure.Type

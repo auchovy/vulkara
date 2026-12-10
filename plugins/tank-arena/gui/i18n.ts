@@ -3,7 +3,7 @@ import type { Catalog } from "@vulkara/vix/gui"
 /** 页面文案。英文是源语言，也是缺键时的兜底；中文必须齐全。 */
 export const catalog: Catalog = {
   en: {
-    "arena.title": "Tank Arena",
+    "arena.title": "TankArena",
     "arena.roster.count": "{{count}} / {{max}} characters",
     "arena.roster.empty": "No characters yet. Pick a model and let it write the first one.",
     "arena.create": "New character",
@@ -39,7 +39,8 @@ export const catalog: Catalog = {
     "arena.failure.empty": "The model returned nothing.",
     "arena.failure.duplicate": "\"{{name}}\" is already on the roster.",
     "arena.failure.full": "All {{max}} slots are taken.",
-    "arena.failure.model": "That model is not available right now.",
+    "arena.failure.model": "That model is no longer in the model list.",
+    "arena.failure.provider": "The model call failed: {{detail}}",
     "arena.failure.timeout": "The model took too long, or the script never returned: {{detail}}",
     "arena.failure.format": "The reply was not a usable script: {{detail}}",
     "arena.failure.syntax": "The script does not compile: {{detail}}",
@@ -48,7 +49,7 @@ export const catalog: Catalog = {
     "arena.failure.unknown": "The script could not be checked: {{detail}}",
   },
   zh: {
-    "arena.title": "坦克竞技场",
+    "arena.title": "TankArena",
     "arena.roster.count": "{{count}} / {{max}} 个角色",
     "arena.roster.empty": "还没有角色。挑一个模型，让它写第一个。",
     "arena.create": "创建角色",
@@ -83,7 +84,8 @@ export const catalog: Catalog = {
     "arena.failure.empty": "模型没有返回内容。",
     "arena.failure.duplicate": "「{{name}}」已经在名单里了。",
     "arena.failure.full": "{{max}} 个名额已经满了。",
-    "arena.failure.model": "这个模型现在不可用。",
+    "arena.failure.model": "这个模型已经不在可用列表里了。",
+    "arena.failure.provider": "模型调用失败：{{detail}}",
     "arena.failure.timeout": "模型超时，或者脚本一直没有返回：{{detail}}",
     "arena.failure.format": "返回的内容不是可用的脚本：{{detail}}",
     "arena.failure.syntax": "脚本编译失败：{{detail}}",

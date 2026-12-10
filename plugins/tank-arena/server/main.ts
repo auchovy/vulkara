@@ -195,7 +195,8 @@ export default Plugin.define({
       } catch (cause) {
         if (entry.controller.signal.aborted) return
         const name = cause instanceof Error ? cause.name : ""
-        update(entry, "failed", failure(name === "TimeoutError" || name === "AbortError" ? "timeout" : "model", describe(cause)))
+        // 调用失败不是「模型不在列表里」：提供商报错、额度、鉴权都要把原文带回去，否则用户只看到一句不可用。
+        update(entry, "failed", failure(name === "TimeoutError" || name === "AbortError" ? "timeout" : "provider", describe(cause)))
       }
     }
 
