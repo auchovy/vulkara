@@ -1,7 +1,7 @@
 {
   "name": "@vulkara/desktop",
   "private": true,
-  "version": "2.2.5",
+  "version": "3.6.0",
   "type": "module",
   "license": "MIT",
   "homepage": "https://github.com/vergeal/vulkara",

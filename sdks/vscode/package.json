@@ -2,7 +2,7 @@
   "name": "opencode",
   "displayName": "opencode",
   "description": "vulkara for VS Code",
-  "version": "2.2.5",
+  "version": "3.6.0",
   "publisher": "sst-dev",
   "repository": {
     "type": "git",

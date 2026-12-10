@@ -1,6 +1,6 @@
 {
   "name": "@vulkara/app",
-  "version": "2.2.5",
+  "version": "3.6.0",
   "description": "",
   "type": "module",
   "exports": {

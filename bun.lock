@@ -30,7 +30,7 @@
     },
     "packages/ai": {
       "name": "@vulkara/ai",
-      "version": "2.2.5",
+      "version": "3.6.0",
       "dependencies": {
         "@aws-sdk/credential-providers": "3.1057.0",
         "@smithy/eventstream-codec": "4.2.14",
@@ -52,7 +52,7 @@
     },
     "packages/app": {
       "name": "@vulkara/app",
-      "version": "2.2.5",
+      "version": "3.6.0",
       "dependencies": {
         "@corvu/drawer": "catalog:",
         "@dnd-kit/abstract": "0.5.0",
@@ -106,7 +106,7 @@
     },
     "packages/bge": {
       "name": "@vulkara/bge",
-      "version": "2.2.5",
+      "version": "3.6.0",
       "devDependencies": {
         "@tsconfig/bun": "catalog:",
         "@types/bun": "catalog:",
@@ -116,7 +116,7 @@
     },
     "packages/cli": {
       "name": "@vulkara/cli",
-      "version": "2.2.5",
+      "version": "3.6.0",
       "bin": {
         "vulkara": "./bin/vulkara.cjs",
         "vulkara2": "./bin/vulkara2.cjs",
@@ -180,7 +180,7 @@
     },
     "packages/client": {
       "name": "@vulkara/client",
-      "version": "2.2.5",
+      "version": "3.6.0",
       "dependencies": {
         "@vulkara/protocol": "workspace:*",
         "@vulkara/schema": "workspace:*",
@@ -206,7 +206,7 @@
     },
     "packages/codemode": {
       "name": "@vulkara/codemode",
-      "version": "2.2.5",
+      "version": "3.6.0",
       "dependencies": {
         "acorn": "8.15.0",
         "effect": "catalog:",
@@ -219,7 +219,7 @@
     },
     "packages/context": {
       "name": "@vulkara/context",
-      "version": "2.2.5",
+      "version": "3.6.0",
       "dependencies": {
         "effect": "catalog:",
       },
@@ -232,7 +232,7 @@
     },
     "packages/core": {
       "name": "@vulkara/core",
-      "version": "2.2.5",
+      "version": "3.6.0",
       "dependencies": {
         "@ai-sdk/provider": "3.0.19",
         "@ai-sdk/provider-utils": "4.0.62",
@@ -306,7 +306,7 @@
     },
     "packages/desktop": {
       "name": "@vulkara/desktop",
-      "version": "2.2.5",
+      "version": "3.6.0",
       "dependencies": {
         "@zip.js/zip.js": "2.7.62",
         "electron-context-menu": "5.0.0",
@@ -357,7 +357,7 @@
     },
     "packages/gui-plugins": {
       "name": "@vulkara/gui-plugins",
-      "version": "2.2.5",
+      "version": "3.6.0",
       "dependencies": {
         "@betteroffice/docx": "0.4.3",
         "@betteroffice/fonts": "0.4.0",
@@ -402,7 +402,7 @@
     },
     "packages/http-recorder": {
       "name": "@vulkara/http-recorder",
-      "version": "2.2.5",
+      "version": "3.6.0",
       "dependencies": {
         "@effect/platform-node-shared": "catalog:",
       },
@@ -421,7 +421,7 @@
     },
     "packages/httpapi-codegen": {
       "name": "@vulkara/httpapi-codegen",
-      "version": "2.2.5",
+      "version": "3.6.0",
       "dependencies": {
         "effect": "catalog:",
         "prettier": "3.6.2",
@@ -434,7 +434,7 @@
     },
     "packages/latex": {
       "name": "@vulkara/latex",
-      "version": "2.2.5",
+      "version": "3.6.0",
       "dependencies": {
         "@opentui/core": "catalog:",
         "@vulkara/vix": "workspace:*",
@@ -448,7 +448,7 @@
     },
     "packages/memory": {
       "name": "@vulkara/memory",
-      "version": "2.2.5",
+      "version": "3.6.0",
       "devDependencies": {
         "@tsconfig/bun": "catalog:",
         "@types/bun": "catalog:",
@@ -458,7 +458,7 @@
     },
     "packages/merman": {
       "name": "@vulkara/merman",
-      "version": "2.2.5",
+      "version": "3.6.0",
       "dependencies": {
         "@opentui/core": "catalog:",
         "@vulkara/vix": "workspace:*",
@@ -473,7 +473,7 @@
     },
     "packages/patchmark": {
       "name": "@vulkara/patchmark",
-      "version": "2.2.5",
+      "version": "3.6.0",
       "devDependencies": {
         "@tsconfig/bun": "catalog:",
         "@types/bun": "catalog:",
@@ -486,7 +486,7 @@
     },
     "packages/plugin-browser": {
       "name": "@vulkara/plugin-browser",
-      "version": "2.2.5",
+      "version": "3.6.0",
       "dependencies": {
         "@vulkara/schema": "workspace:*",
         "@vulkara/vix": "workspace:*",
@@ -501,7 +501,7 @@
     },
     "packages/protocol": {
       "name": "@vulkara/protocol",
-      "version": "2.2.5",
+      "version": "3.6.0",
       "dependencies": {
         "@vulkara/schema": "workspace:*",
         "effect": "catalog:",
@@ -516,7 +516,7 @@
     },
     "packages/schema": {
       "name": "@vulkara/schema",
-      "version": "2.2.5",
+      "version": "3.6.0",
       "dependencies": {
         "@standard-schema/spec": "catalog:",
         "effect": "catalog:",
@@ -540,7 +540,7 @@
     },
     "packages/sdk": {
       "name": "@vulkara/sdk",
-      "version": "2.2.5",
+      "version": "3.6.0",
       "dependencies": {
         "@vulkara/client": "workspace:*",
         "@vulkara/core": "workspace:*",
@@ -561,7 +561,7 @@
     },
     "packages/server": {
       "name": "@vulkara/server",
-      "version": "2.2.5",
+      "version": "3.6.0",
       "dependencies": {
         "@effect/platform-node": "catalog:",
         "@effect/platform-node-shared": "catalog:",
@@ -584,7 +584,7 @@
     },
     "packages/session-ui": {
       "name": "@vulkara/session-ui",
-      "version": "2.2.5",
+      "version": "3.6.0",
       "dependencies": {
         "@kitlangton/solid-motion": "0.2.2",
         "@kobalte/core": "catalog:",
@@ -616,7 +616,7 @@
     },
     "packages/simulation": {
       "name": "@vulkara/simulation",
-      "version": "2.2.5",
+      "version": "3.6.0",
       "dependencies": {
         "@opentui/core": "catalog:",
         "@vulkara/ai": "workspace:*",
@@ -654,7 +654,7 @@
     },
     "packages/theme": {
       "name": "@vulkara/theme",
-      "version": "2.2.5",
+      "version": "3.6.0",
       "dependencies": {
         "@opentui/core": "catalog:",
         "effect": "catalog:",
@@ -668,7 +668,7 @@
     },
     "packages/tui": {
       "name": "@vulkara/tui",
-      "version": "2.2.5",
+      "version": "3.6.0",
       "dependencies": {
         "@opentui/core": "catalog:",
         "@opentui/keymap": "catalog:",
@@ -700,7 +700,7 @@
     },
     "packages/ui": {
       "name": "@vulkara/ui",
-      "version": "2.2.5",
+      "version": "3.6.0",
       "dependencies": {
         "@kitlangton/solid-motion": "0.2.2",
         "@kobalte/core": "catalog:",
@@ -735,7 +735,7 @@
     },
     "packages/util": {
       "name": "@vulkara/util",
-      "version": "2.2.5",
+      "version": "3.6.0",
       "dependencies": {
         "@effect/opentelemetry": "catalog:",
         "@effect/platform-node": "catalog:",
@@ -774,7 +774,7 @@
     },
     "packages/vix": {
       "name": "@vulkara/vix",
-      "version": "2.2.5",
+      "version": "3.6.0",
       "dependencies": {
         "@ai-sdk/provider": "3.0.8",
         "@vulkara/ai": "workspace:*",
@@ -820,12 +820,13 @@
     },
     "packages/web": {
       "name": "@vulkara/web",
-      "version": "2.2.5",
+      "version": "3.6.0",
       "dependencies": {
         "@astrojs/cloudflare": "14.1.4",
         "@astrojs/markdown-remark": "7.3.2",
         "@astrojs/solid-js": "7.1.0",
         "@astrojs/starlight": "catalog:",
+        "@fontsource/ibm-plex-mono": "5.2.5",
         "@solid-primitives/resize-observer": "catalog:",
         "@types/luxon": "catalog:",
         "astro": "catalog:",
@@ -849,7 +850,7 @@
     },
     "plugins/dbro": {
       "name": "@vulkara/plugin-dbro",
-      "version": "0.1.3",
+      "version": "0.3.0",
       "dependencies": {
         "@vulkara/schema": "workspace:*",
         "@vulkara/vix": "workspace:*",
@@ -950,7 +951,7 @@
     },
     "services/update": {
       "name": "@vulkara/update",
-      "version": "2.2.5",
+      "version": "3.6.0",
       "dependencies": {
         "jose": "6.0.11",
         "semver": "catalog:",
@@ -968,15 +969,11 @@
     "services/www": {
       "name": "@vulkara/www",
       "dependencies": {
-        "@astrojs/mdx": "7.0.5",
         "astro": "catalog:",
       },
       "devDependencies": {
         "@astrojs/check": "0.9.6",
-        "@astrojs/cloudflare": "14.1.4",
-        "@astrojs/markdown-remark": "7.3.2",
         "@types/bun": "catalog:",
-        "pagefind": "1.5.2",
         "typescript": "catalog:",
         "wrangler": "4.110.0",
       },
@@ -1650,6 +1647,8 @@
     "@floating-ui/dom": ["@floating-ui/dom@1.8.0", "https://registry.npmmirror.com/@floating-ui/dom/-/dom-1.8.0.tgz", { "dependencies": { "@floating-ui/core": "^1.8.0", "@floating-ui/utils": "^0.2.12" } }, "sha512-yXSrzeHZBTZadLOlfyhCkJHNeLJnHRnRInwdZ40L7ZiaAtrBwoYlsDrX3v5zB1Utk7CLfzcOVnVVWoXEky7Ceg=="],
 
     "@floating-ui/utils": ["@floating-ui/utils@0.2.12", "https://registry.npmmirror.com/@floating-ui/utils/-/utils-0.2.12.tgz", {}, "sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww=="],
+
+    "@fontsource/ibm-plex-mono": ["@fontsource/ibm-plex-mono@5.2.5", "", {}, "sha512-G09N3GfuT9qj3Ax2FDZvKqZttzM3v+cco2l8uXamhKyXLdmlaUDH5o88/C3vtTHj2oT7yRKsvxz9F+BXbWKMYA=="],
 
     "@formatjs/ecma402-abstract": ["@formatjs/ecma402-abstract@2.3.6", "https://registry.npmmirror.com/@formatjs/ecma402-abstract/-/ecma402-abstract-2.3.6.tgz", { "dependencies": { "@formatjs/fast-memoize": "2.2.7", "@formatjs/intl-localematcher": "0.6.2", "decimal.js": "^10.4.3", "tslib": "^2.8.0" } }, "sha512-HJnTFeRM2kVFVr5gr5kH1XP6K0JcJtE7Lzvtr3FS/so5f1kpsqqqxy5JF+FRaO6H2qmcMfAUIox7AJteieRtVw=="],
 
