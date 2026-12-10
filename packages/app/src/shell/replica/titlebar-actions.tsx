@@ -1,5 +1,6 @@
 import { createMemo, Show } from "solid-js"
 
+import { contextUsage } from "@vulkara/client/solid"
 import { createCNY, flashCostBreakdown } from "@vulkara/gui-plugins/context/cost"
 import { Icon } from "@vulkara/ui/icon"
 import { ProgressCircle } from "@vulkara/ui/progress-circle"
@@ -109,7 +110,8 @@ export function ReplicaTitlebarActions(props: { placement: "workspace" | "panel"
 
   const cny = createMemo(() => createCNY(language.locale()))
 
-  // Same accounting as the context panel: the recorded prompt size of the last usage, spend across the session family.
+  // Same step and the same window as the context panel: the latest measured step, against the model that measured
+  // it. Spend still comes from the recorded Session tokens across the family.
   const usage = () => {
     const route = layout.route()
 
@@ -118,24 +120,14 @@ export function ReplicaTitlebarActions(props: { placement: "workspace" | "panel"
     const session = ctx?.data.session.get(route.sessionId)
 
     if (!ctx || !session) return
-    const stats = session.stats
 
-    if (!stats || stats.contextTokens === 0) return
+    const context = contextUsage(
+      ctx.data.session.message.list(session.id),
+      ctx.data.location.model.list(session.location),
+      session.revert?.messageID,
+    )
 
-    const directory = session.location.directory
-
-    const model = session.model
-      ? ctx.data.location.model
-          .list(directory ? { directory } : undefined)
-          ?.findLast(
-            (item) =>
-              item.providerID === session.model!.providerID && item.id === session.model!.id && item.status !== "deprecated",
-          )
-      : undefined
-
-    // Context occupancy is the prompt side only: output and reasoning are already spent, not resident in the next
-    // request. This is what the context panel and its progress ring measure.
-    const tokens = stats.contextTokens
+    if (!context) return
 
     const family = ctx.data.session.family(session.id)
 
@@ -146,9 +138,9 @@ export function ReplicaTitlebarActions(props: { placement: "workspace" | "panel"
     )
 
     return {
-      tokens,
+      tokens: context.used,
       cost: spend.total,
-      usage: model?.limit.context ? Math.round((tokens / model.limit.context) * 100) : 0,
+      usage: context.percent,
     }
   }
 

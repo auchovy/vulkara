@@ -10,7 +10,7 @@ import { showToast } from "@vulkara/ui/toast"
 import { useI18n } from "@vulkara/ui/context/i18n"
 import { Markdown } from "@vulkara/session-ui/markdown"
 import type { SessionMessageAssistant, SessionMessageInfo } from "@vulkara/client/promise"
-import { lastAssistantWithUsage } from "@vulkara/client/solid"
+import { contextUsage } from "@vulkara/client/solid"
 import { createKeyed, usePlugin, type MountedSession } from "@vulkara/vix/gui"
 import { catalogModel, syncCatalog } from "./catalog"
 import { createCNY, createCostAmount, createUSD, flashCostBreakdown, flashCostCNY, flashPrice } from "./cost"
@@ -321,6 +321,7 @@ export default function SessionContextTab(props: { session: MountedSession }) {
     () => props.session.id,
     async (id) => {
       if (!id) return undefined
+
       return await props.session.server.client.experimental.session.contextWindow({ sessionID: id })
     },
   )
@@ -334,12 +335,14 @@ export default function SessionContextTab(props: { session: MountedSession }) {
     () => props.session.id,
     async (id) => {
       if (!id) return undefined
+
       const response = await props.session.server.client.message.list({
         sessionID: id,
         type: "system",
         limit: 200,
         order: "asc",
       })
+
       return response.data.findLast((message) => message.type === "system")?.text
     },
   )
@@ -453,37 +456,22 @@ export default function SessionContextTab(props: { session: MountedSession }) {
   const callCost = (call: Step) =>
     callAmount()(call.message.cost ? call.message.cost : flashCostCNY([call.tokens]))
 
-  // Same step as the TUI and the header ring: after the last completed compaction and before an undo boundary.
-  // Context occupancy is the prompt side only — output and reasoning are already spent, not resident.
+  // The same step and window every other surface draws: the latest measured step, against the model that measured
+  // it, after the last completed compaction and before an undo boundary. The shared helper keeps the ring, the
+  // composer card and this panel on one number and one reply reserve.
   const context = createMemo(() => {
-    const message = lastAssistantWithUsage(messages(), info()?.revert?.messageID)
+    const session = info()
 
-    if (!message) return
-    const entry = catalogModel(props.session, message.model)
-    const used = message.tokens.input + message.tokens.cache.read + message.tokens.cache.write
-    const limit = entry?.model?.limit.context
-    // The reply room the next request keeps, as the runner fits it: the model's output allowance, capped
-    // by what the prompt leaves. Mirrors `SessionModelRequest.outputLimit`, which a GUI plugin cannot
-    // import; both sides must agree or the bar shows room the request will not actually get.
-    const outputLimit = (() => {
-      if (!entry?.model || !limit || limit <= 0) return entry?.model?.limit.output ?? 0
-      const requested = Math.min(entry.model.limit.output > 0 ? entry.model.limit.output : 32_000, 256_000)
-      const room = Math.floor(limit * (1 - 0.01)) - used
-      return Math.min(requested, Math.max(1_024, room))
-    })()
+    if (!session) return
+    const usage = contextUsage(messages(), data().location.model.list(session.location), session.revert?.messageID)
+
+    if (!usage) return
+    const entry = catalogModel(props.session, usage.message.model)
 
     return {
-      message,
-      tokens: message.tokens,
-      used,
-      input: message.tokens.input,
-      cache: message.tokens.cache.read,
-      cacheWrite: message.tokens.cache.write,
-      limit,
-      outputLimit,
-      pct: limit ? Math.round((used / limit) * 100) : null,
-      providerLabel: entry?.provider.name ?? message.model.providerID,
-      modelLabel: entry?.model?.name ?? message.model.id,
+      ...usage,
+      providerLabel: entry?.provider.name ?? usage.message.model.providerID,
+      modelLabel: entry?.model?.name ?? usage.message.model.id,
     }
   })
 
@@ -492,8 +480,9 @@ export default function SessionContextTab(props: { session: MountedSession }) {
   // only reports the total, so the split is an estimate derived from that total.
   const composition = createMemo(() => {
     const list = messages()
-    const last = lastAssistantWithUsage(list, info()?.revert?.messageID)
-    const used = context()?.used
+    const current = context()
+    const last = current?.message
+    const used = current?.used
 
     if (!last || !used) return
 
@@ -742,19 +731,12 @@ export default function SessionContextTab(props: { session: MountedSession }) {
   }
 
   // The window as the budget the composer card draws: the prompt takes what it takes (split by the same character
-  // weights), the reply keeps the model's output limit, and everything left is the buffer requests stay under.
+  // weights), the reply keeps the room the shared helper fitted, and everything left is the buffer requests stay under.
   const barSegments = createMemo(() => {
     const current = context()
 
-    if (!current?.limit) return
+    if (!current) return
 
-    const prompt = Math.min(current.used, current.limit)
-    // The reply's reservation, not the output already spent: the same formula the runner fits the
-    // request to (`SessionModelRequest.outputLimit`), so the bar shows the room the next reply keeps.
-    const reserve = Math.min(
-      Math.min(current.outputLimit, current.limit),
-      Math.max(current.limit - prompt, 0),
-    )
     const weights = composition()
 
     const part = (key: "System" | "History" | "Tools") =>
@@ -764,9 +746,9 @@ export default function SessionContextTab(props: { session: MountedSession }) {
       system: (part("System") / current.limit) * 100,
       history: (part("History") / current.limit) * 100,
       toolResults: (part("Tools") / current.limit) * 100,
-      output: (reserve / current.limit) * 100,
-      safety: ((current.limit - prompt - reserve) / current.limit) * 100,
-      level: current.pct !== null && current.pct >= 90 ? "danger" : current.pct !== null && current.pct >= 70 ? "warn" : "normal",
+      output: (current.output / current.limit) * 100,
+      safety: (current.safety / current.limit) * 100,
+      level: current.percent >= 90 ? "danger" : current.percent >= 70 ? "warn" : "normal",
     }
   })
 
@@ -897,7 +879,7 @@ export default function SessionContextTab(props: { session: MountedSession }) {
                 color: levelPaint().tone,
               }}
             >
-              {formatter().percent(context()?.pct)}
+              {formatter().percent(context()?.percent)}
             </div>
           </div>
 

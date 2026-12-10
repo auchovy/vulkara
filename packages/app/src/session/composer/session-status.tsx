@@ -1,6 +1,6 @@
 import { Option, Schema } from "effect"
-import { lastAssistantWithUsage } from "@vulkara/client/solid"
-import type { SessionMessageInfo } from "@vulkara/client/promise"
+import { contextUsage } from "@vulkara/client/solid"
+import type { SessionMessageAssistant, SessionMessageInfo } from "@vulkara/client/promise"
 import { TokenUsage } from "@vulkara/schema/token-usage"
 import { Icon } from "@vulkara/ui/icon"
 import { Popover } from "@vulkara/ui/popover"
@@ -83,28 +83,16 @@ export function SessionComposerStatus(props: { session: SessionModel }) {
 
   const context = createMemo(() => {
     const info = props.session.data.info()
-    const stats = info?.stats
 
-    if (!info || !stats || stats.contextTokens === 0) return
+    if (!info) return
 
-    const model = info.model
-      ? data.location.model
-          .list(info.location)
-          ?.findLast(
-            (item) =>
-              item.providerID === info.model!.providerID && item.id === info.model!.id && item.status !== "deprecated",
-          )
-      : undefined
-
-    const limit = model?.limit.context
-
-    if (!limit) return
-    // The window is a budget, not just the used share: the prompt takes what it takes, the reply keeps room for
-    // the model's output, and everything left is the buffer the request stays under.
-    const prompt = Math.min(stats.contextTokens, limit)
-    const output = Math.min(model?.limit.output ?? 0, limit - prompt)
-
-    return { limit, percent: Math.round((stats.contextTokens / limit) * 100), prompt, output, safety: limit - prompt - output }
+    // The same computation the context panel and the titlebar ring use: the latest measured step, against the
+    // model that measured it, with the reply reserve fitted the way the runner fits it.
+    return contextUsage(
+      props.session.history.messages(),
+      data.location.model.list(info.location),
+      info.revert?.messageID,
+    )
   })
 
   const formatDuration = (milliseconds: number) => {
@@ -227,7 +215,14 @@ export function SessionComposerStatus(props: { session: SessionModel }) {
             label={`${value().percent}%`}
           >
             {/* The card body mounts only while the popover is open, so the character split stays off the rendered line. */}
-            <ContextBreakdown limit={value().limit} prompt={value().prompt} output={value().output} safety={value().safety} messages={messages} />
+            <ContextBreakdown
+              limit={value().limit}
+              prompt={value().used}
+              output={value().output}
+              safety={value().safety}
+              message={value().message}
+              messages={messages}
+            />
           </StatusButton>
         )}
       </Show>
@@ -241,6 +236,7 @@ function ContextBreakdown(props: {
   prompt: number
   output: number
   safety: number
+  message: SessionMessageAssistant
   messages: () => SessionMessageInfo[]
 }) {
   const language = useLanguage()
@@ -254,16 +250,13 @@ function ContextBreakdown(props: {
 
   const parts = createMemo(() => {
     const list = props.messages()
-    const last = lastAssistantWithUsage(list)
     const weight: Split = { system: 0, history: 0, toolResults: 0 }
 
-    if (last) {
-      const split = splitPrompt(list, last)
-      const tokens = composition(split, props.prompt)
-      weight.system = tokens.system
-      weight.history = tokens.history
-      weight.toolResults = tokens.toolResults
-    }
+    const split = splitPrompt(list, props.message)
+    const tokens = composition(split, props.prompt)
+    weight.system = tokens.system
+    weight.history = tokens.history
+    weight.toolResults = tokens.toolResults
 
     const entries = [
       { key: "system" as const, tokens: weight.system },

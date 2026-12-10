@@ -4,9 +4,9 @@ import { Button } from "@vulkara/ui/button"
 import { Menu } from "@vulkara/ui/menu"
 import { Tooltip } from "@vulkara/ui/tooltip"
 import { useI18n } from "@vulkara/ui/context/i18n"
-import { lastAssistantWithUsage } from "@vulkara/client/solid"
+import { contextUsage } from "@vulkara/client/solid"
 import { usePlugin, type MountedSession } from "@vulkara/vix/gui"
-import { catalogModel, syncCatalog } from "./catalog"
+import { syncCatalog } from "./catalog"
 import { createCNY, flashCostBreakdown } from "./cost"
 
 export function SessionContextUsage(props: {
@@ -38,22 +38,22 @@ export function SessionContextUsage(props: {
     props.session.id ? props.session.server.data.session.get(props.session.id) : undefined,
   )
 
-  // Same step as the TUI: after the last completed compaction and before an undo boundary.
+  // The same step and window the context panel and the app's ring draw: the latest measured step, against the
+  // model that measured it, after the last completed compaction and before an undo boundary.
   const context = createMemo(() => {
-    const message = lastAssistantWithUsage(messages(), info()?.revert?.messageID)
+    const session = info()
 
-    if (!message) return
+    if (!session) return
 
-    const model = catalogModel(props.session, message.model)?.model
+    const usage = contextUsage(
+      messages(),
+      props.session.server.data.location.model.list(session.location),
+      session.revert?.messageID,
+    )
 
-    // Context occupancy is the prompt side only, as the panel's window bar shows it: output and reasoning are
-    // already spent, not resident in the next request.
-    const total = message.tokens.input + message.tokens.cache.read + message.tokens.cache.write
+    if (!usage) return
 
-    return {
-      total,
-      usage: model?.limit.context ? Math.round((total / model.limit.context) * 100) : null,
-    }
+    return { total: usage.used, usage: usage.percent }
   })
 
   const tokens = createMemo(() =>
