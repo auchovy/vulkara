@@ -2,7 +2,6 @@ import { Schema } from "effect"
 import { Rpc, RpcGroup } from "effect/rpc"
 
 const DesktopMenuAction = Schema.Literals([
-  "app.installCli",
   "app.relaunch",
   "edit.undo",
   "edit.redo",

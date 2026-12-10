@@ -21,6 +21,7 @@ export function detectDesktopNativeLocale(languages: readonly string[]): Desktop
     if (!source) continue
 
     if (source.language === "zh") return "zh"
+
     if (source.language === "en") return "en"
   }
 
@@ -54,7 +55,6 @@ export const DESKTOP_NATIVE_ENGLISH = {
   "desktop.menu.go": "Go",
   "desktop.menu.window": "Window",
   "desktop.menu.help": "Help",
-  "desktop.menu.installCli": "Install CLI…",
   "desktop.menu.settings": "Settings",
   "desktop.menu.reloadWebview": "Reload Webview",
   "desktop.menu.restart": "Restart",
@@ -93,11 +93,6 @@ export const DESKTOP_NATIVE_ENGLISH = {
   "desktop.menu.shareFeedback": "Share Feedback",
   "desktop.menu.reportBug": "Report a Bug",
   "desktop.menu.ariaLabel": "Vulkara menu",
-
-  "desktop.cli.installed.title": "CLI Installed",
-  "desktop.cli.installed.message": "CLI installed to {{path}}\n\nRestart your terminal to use the 'vulkara' command.",
-  "desktop.cli.failed.title": "Installation Failed",
-  "desktop.cli.failed.message": "Failed to install CLI: {{error}}",
 
   "desktop.recovery.action.relaunch": "Relaunch",
   "desktop.recovery.action.exportLogs": "Export Logs",

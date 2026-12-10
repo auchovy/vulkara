@@ -3,7 +3,6 @@ import { desktopZoomLevelFactor, nextDesktopZoomLevel, type DesktopMenuAction } 
 import { setZoomLevel } from "../windows"
 
 export type DesktopMenuActionHandlers = Partial<{
-  installCli: () => void
   createWindow: () => void
   relaunch: () => void
 }>
@@ -14,10 +13,6 @@ export function runDesktopMenuAction(
   handlers: DesktopMenuActionHandlers = {},
 ) {
   switch (action) {
-    case "app.installCli":
-      handlers.installCli?.()
-
-      return
     case "app.relaunch":
       handlers.relaunch?.()
 
@@ -50,6 +45,7 @@ export function runDesktopMenuAction(
       return
     case "view.toggleDevTools":
       if (!win) return
+
       // Windows paints its window controls over the whole window, so a docked DevTools loses the buttons
       // in its top-right corner underneath them. Open it in its own window there instead.
       if (win.webContents.isDevToolsOpened()) return win.webContents.closeDevTools()
