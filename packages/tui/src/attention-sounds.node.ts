@@ -9,8 +9,8 @@ const resolve = (name: string) => {
     : require.resolve(key)
 }
 
-export const defaultSoundPath = resolve("bip-bop-01.mp3")
-export const questionSoundPath = resolve("bip-bop-03.mp3")
-export const permissionSoundPath = resolve("staplebops-06.mp3")
-export const errorSoundPath = resolve("nope-03.mp3")
-export const subagentDoneSoundPath = resolve("yup-01.mp3")
+export const defaultSoundPath = resolve("bip-bop-01.aac")
+export const questionSoundPath = resolve("bip-bop-03.aac")
+export const permissionSoundPath = resolve("staplebops-06.aac")
+export const errorSoundPath = resolve("nope-03.aac")
+export const subagentDoneSoundPath = resolve("yup-01.aac")
