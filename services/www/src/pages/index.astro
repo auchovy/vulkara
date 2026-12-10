@@ -291,6 +291,12 @@ const github = "https://github.com/auchovy/vulkara"
         color: var(--ink-soft);
       }
 
+      /* 和手册入口同一个链接样式：加粗、链接色，带一个指向符号。 */
+      .foot .manual {
+        margin-top: 0;
+        color: var(--link);
+      }
+
       .foot {
         display: flex;
         justify-content: space-between;
@@ -419,7 +425,7 @@ $ bun install && bun run dev:desktop`}</code></pre>
 
       <div class="foot">
         <a href="https://github.com/auchovy">Luo TianSheng</a>
-        <a href={storeUrl}>分发服务</a>
+        <a class="manual" href={storeUrl}>分发服务 →</a>
       </div>
     </div>
     <script is:inline>
