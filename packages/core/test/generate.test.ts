@@ -284,7 +284,7 @@ describe("image and decision generation", () => {
       package: "@vulkara/ai/providers/openai/images",
     }),
     Info.make({
-      ...Info.default(Provider.ID.vulkara, ID.make("gpt-image-2.5-sunburst")),
+      ...Info.default(Provider.ID.opencode, ID.make("gpt-image-2.5-sunburst")),
       type: "image",
       package: "@vulkara/ai/providers/openai/images",
     }),

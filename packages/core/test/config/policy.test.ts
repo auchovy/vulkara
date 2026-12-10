@@ -211,7 +211,7 @@ describe("ConfigPolicyPlugin.Plugin", () => {
       yield* catalog.transform((catalog) => {
         catalog.update(Provider.ID.openai, () => {})
         catalog.update(Provider.ID.anthropic, () => {})
-        catalog.update(Provider.ID.vulkara, () => {})
+        catalog.update(Provider.ID.opencode, () => {})
       })
       yield* addPlugin([
         organizationPolicy([provider("deny", "*"), provider("allow", "opencode")]),
@@ -220,7 +220,7 @@ describe("ConfigPolicyPlugin.Plugin", () => {
 
       expect(yield* catalog.get(Provider.ID.anthropic)).toBeUndefined()
       expect(yield* catalog.get(Provider.ID.openai)).toBeUndefined()
-      expect(yield* catalog.get(Provider.ID.vulkara)).toBeDefined()
+      expect(yield* catalog.get(Provider.ID.opencode)).toBeDefined()
     }),
   )
 
@@ -286,7 +286,7 @@ describe("integration policy", () => {
       })
       yield* catalog.transform((catalog) => {
         // The signed-out free tier enables Vulkara without any connection.
-        catalog.update(Provider.ID.vulkara, (provider) => {
+        catalog.update(Provider.ID.opencode, (provider) => {
           provider.activation = "enabled"
         })
         // An env API key: Anthropic's integration with no account.
@@ -345,7 +345,7 @@ describe("integration policy", () => {
         value: consoleCredential("org_other"),
       })
       yield* catalog.transform((catalog) => {
-        catalog.update(Provider.ID.vulkara, () => {})
+        catalog.update(Provider.ID.opencode, () => {})
         catalog.update(Provider.ID.anthropic, () => {})
       })
       yield* addPlugin([
@@ -357,7 +357,7 @@ describe("integration policy", () => {
       ])
       expect(yield* catalog.get(Provider.ID.anthropic)).toBeDefined()
       // `opencode` names only account-less use; a connected account needs `vulkara#*` or its own ID.
-      expect(yield* catalog.get(Provider.ID.vulkara)).toBeUndefined()
+      expect(yield* catalog.get(Provider.ID.opencode)).toBeUndefined()
     }),
   )
 

@@ -22,7 +22,7 @@ const keys: Record<string, string> = {
   stored: "sk-stored",
   XAI_API_KEY: "xai-env-key",
   GEMINI_API_KEY: "gemini-env-key",
-  OPENCODE_API_KEY: "vulkara-env-key",
+  OPENCODE_API_KEY: "opencode-env-key",
 }
 
 // A ChatGPT sign-in can't start voice sessions, so resolving one fails the test; an OpenCode Console sign-in can.
@@ -157,24 +157,24 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const requests: HttpClientRequest.HttpClientRequest[] = []
-      const vulkara = { vulkara: [credential("console", "oauth")] }
+      const opencode = { opencode: [credential("console", "oauth")] }
 
-      yield* start("gpt-live-1", { openai: [credential("chatgpt", "oauth")], ...vulkara }, requests)
-      yield* start("gpt-live-1", { vulkara: [{ type: "env", name: "OPENCODE_API_KEY" }] }, requests)
-      yield* start("gpt-live-1", { openai: [credential("active", "key")], ...vulkara }, requests)
+      yield* start("gpt-live-1", { openai: [credential("chatgpt", "oauth")], ...opencode }, requests)
+      yield* start("gpt-live-1", { opencode: [{ type: "env", name: "OPENCODE_API_KEY" }] }, requests)
+      yield* start("gpt-live-1", { openai: [credential("active", "key")], ...opencode }, requests)
       expect(
         requests.map((req): (string | undefined)[] => [
           req.url,
           req.headers.authorization,
-          req.headers["x-vulkara-org-id"],
+          req.headers["x-opencode-org-id"],
         ]),
       ).toEqual([
-        ["https://vk.tianhan.cc/inference/openai/v1/live/sessions", "Bearer console-access", "wrk_console"],
-        ["https://vk.tianhan.cc/inference/openai/v1/live/sessions", "Bearer vulkara-env-key", undefined],
+        ["https://opencode.ai/inference/openai/v1/live/sessions", "Bearer console-access", "wrk_console"],
+        ["https://opencode.ai/inference/openai/v1/live/sessions", "Bearer opencode-env-key", undefined],
         ["https://api.openai.com/v1/live/sessions", "Bearer sk-active", undefined],
       ])
 
-      const realtime = yield* start("gpt-realtime-2.1", vulkara, requests).pipe(Effect.flip)
+      const realtime = yield* start("gpt-realtime-2.1", opencode, requests).pipe(Effect.flip)
       expect(realtime).toMatchObject({ _tag: "Voice.UnavailableError", service: "openai" })
       expect(requests).toHaveLength(3)
     }),
@@ -213,10 +213,10 @@ it.effect("lists voice models with availability and default without resolving cr
     })
 
     expect(
-      yield* list({ openai: [credential("chatgpt", "oauth")], vulkara: [credential("console", "oauth")] }),
+      yield* list({ openai: [credential("chatgpt", "oauth")], opencode: [credential("console", "oauth")] }),
     ).toEqual({
       models: [
-        { model: "gpt-live-1", provider: "vulkara", transports: ["webrtc"], available: true },
+        { model: "gpt-live-1", provider: "opencode", transports: ["webrtc"], available: true },
         { model: "gpt-realtime-2.1", provider: "openai", transports: ["webrtc", "websocket"], available: false },
         { model: "grok-voice-3.0", provider: "xai", transports: ["websocket"], available: false },
         { model: "gemini-3.8-live", provider: "google", transports: ["websocket"], available: false },

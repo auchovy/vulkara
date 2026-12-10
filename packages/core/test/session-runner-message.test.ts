@@ -901,14 +901,14 @@ Earlier work
   })
 
   test("replays interrupted hosted-model reasoning as annotated text without provider state", () => {
-    const vulkara = Model.Ref.make({ id: Model.ID.make("claude-fable-5"), providerID: Provider.ID.vulkara })
+    const opencode = Model.Ref.make({ id: Model.ID.make("claude-fable-5"), providerID: Provider.ID.opencode })
     const messages = toLLMMessages(
       [
         SessionMessage.Assistant.make({
-          id: id("assistant-vulkara-reasoning"),
+          id: id("assistant-opencode-reasoning"),
           type: "assistant",
           agent: build,
-          model: vulkara,
+          model: opencode,
           content: [
             SessionMessage.AssistantReasoning.make({
               type: "reasoning",
@@ -921,7 +921,7 @@ Earlier work
           time: { created, completed: created },
         }),
       ],
-      vulkara,
+      opencode,
       "anthropic",
     )
 
