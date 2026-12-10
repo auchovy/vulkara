@@ -23,5 +23,7 @@ store:
   data-dir: ${STORE_DATA_DIR:./data}
   # An empty token disables the admin API instead of leaving it open.
   admin-token: ${STORE_ADMIN_TOKEN:}
+  # Taking a bundle file needs this token; it is never the admin token. Empty refuses every download.
+  download-token: ${STORE_DOWNLOAD_TOKEN:}
   # Absolute base used in catalog download URLs. Empty emits paths relative to the request.
   public-url: ${STORE_PUBLIC_URL:}

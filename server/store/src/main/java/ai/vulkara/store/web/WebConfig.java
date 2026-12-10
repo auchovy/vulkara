@@ -11,6 +11,8 @@ public class WebConfig implements WebMvcConfigurer {
 
   @Override
   public void addViewControllers(ViewControllerRegistry registry) {
+    // 分发页就是管理页本身：一个页面既看目录又管制品，不再另写一份展示页。
+    registry.addViewController("/").setViewName("forward:/admin/index.html");
     registry.addViewController("/admin").setViewName("forward:/admin/index.html");
     registry.addViewController("/admin/").setViewName("forward:/admin/index.html");
   }
