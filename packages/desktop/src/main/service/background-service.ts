@@ -60,6 +60,13 @@ const ensure = Effect.fn("BackgroundService.ensure")(function* (mode: Background
   const desktopCli = yield* DesktopCli.Service
   const setup = yield* prepare(mode)
 
+  // The file the client will read is the first half of discovery; a start that times out can be told apart from a
+  // registration that was never written by this line alone.
+  yield* Effect.logInfo("v2 CLI service registration", {
+    file: setup.file,
+    xdgStateHome: process.env["XDG_STATE_HOME"],
+  })
+
   const start = (cli: DesktopCli.Resolved, version = setup.version) =>
     setup.client.Service.ensure({
       file: setup.file,
@@ -81,21 +88,25 @@ const ensure = Effect.fn("BackgroundService.ensure")(function* (mode: Background
   // The staged CLI is a cache the app owns, so a start failure gets one repair before the user sees it:
   // rewrite the copy from the bundle and try again. A failure that outlives that repair is not a cache
   // problem, so it reports instead of looping.
-  const service = yield* Effect.tryPromise(() =>
-    start(setup.cli).catch(async (error) => {
-      if (!app.isPackaged && !setup.isolated) throw error
+  const service = yield* Effect.tryPromise({
+    try: () =>
+      start(setup.cli).catch(async (error) => {
+        if (!app.isPackaged && !setup.isolated) throw error
 
-      const message = error instanceof Error ? error.message : String(error)
+        const message = error instanceof Error ? error.message : String(error)
 
-      const cli = await Effect.runPromise(desktopCli.reinstall).catch((failure) => {
-        runFork(Effect.logError("failed to replace the staged v2 CLI", { failure }))
+        const cli = await Effect.runPromise(desktopCli.reinstall).catch((failure) => {
+          runFork(Effect.logError("failed to replace the staged v2 CLI", { failure }))
 
-        return setup.cli
-      })
+          return setup.cli
+        })
 
-      return start(cli, shouldRetryEnsure(setup.version, message) ? setup.cli.version : setup.version)
-    }),
-  )
+        return start(cli, shouldRetryEnsure(setup.version, message) ? setup.cli.version : setup.version)
+      }),
+    // Without this, a rejection becomes Effect's "An error occurred in Effect.tryPromise", and the reason the
+    // service failed — a crashed process, a locked binary, its stderr — never reaches the user's error page.
+    catch: (error) => (error instanceof Error ? error : new Error(String(error))),
+  })
 
   const ready = yield* adopt(setup, service, false)
 
@@ -114,7 +125,6 @@ const ensure = Effect.fn("BackgroundService.ensure")(function* (mode: Background
 
 const prepare = Effect.fn("BackgroundService.prepare")(function* (mode: BackgroundServiceMachine.ConnectMode) {
   yield* Effect.logInfo("starting v2 background service")
-  const path = yield* Path.Path
   const desktopCli = yield* DesktopCli.Service
   const isolated = !app.isPackaged && process.env.VULKARA_DESKTOP_ISOLATED_SERVER === "1"
   const cli = yield* desktopCli.resolve
@@ -123,14 +133,11 @@ const prepare = Effect.fn("BackgroundService.prepare")(function* (mode: Backgrou
   if (isolated) process.env.XDG_STATE_HOME = app.getPath("userData")
   const client = yield* Effect.promise(() => import("@vulkara/client/service"))
 
-  const file =
-    process.env.VULKARA_DESKTOP_SERVER_CHANNEL === "local"
-      ? path.join(
-          process.env.XDG_STATE_HOME ?? path.join(app.getPath("home"), ".local", "state"),
-          "vulkara",
-          "service-local.json",
-        )
-      : undefined
+  // The service registers under its channel's file name, so a client that reads the default one only finds a
+  // release-channel service. A source build of the CLI runs the `local` channel while this app reports `dev`, and
+  // only that unstaged pair should ever ask for the local file: a packaged app always bundles its own channel.
+  const channel = !app.isPackaged && process.env.VULKARA_DESKTOP_SERVER_CHANNEL === "local" ? "local" : CHANNEL
+  const file = client.fallback(channel)
 
   return { cli, client, file, isolated, version }
 })
