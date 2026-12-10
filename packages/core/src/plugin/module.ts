@@ -305,6 +305,7 @@ const load = Effect.fn("PluginModule.load")(function* (
     source: source(operation.target, prepared.installed?.version),
     effect: (host) => plugin.effect({ ...host, options: operation.options }),
     ...(manifest?.configuration === undefined ? {} : { configuration: manifest.configuration }),
+    ...(manifest?.details === undefined ? {} : { details: manifest.details }),
     ...(manifest?.runtime === undefined ? {} : { runtime: manifest.runtime }),
     ...(plugin.onInstall === undefined
       ? {}
@@ -384,7 +385,16 @@ function readManifest(directory: string) {
     configuration: PluginConfiguration.isConfiguration(parsed.configuration) ? parsed.configuration : undefined,
     runtime: Option.getOrUndefined(Schema.decodeUnknownOption(PluginManifest.Runtime)(parsed.runtime)),
     display: PluginLocal.displayOf(parsed),
+    details: readReadme(directory),
   }
+}
+
+/** The package's README, which the plugin's own page shows as its introduction. Unpacked bundles keep one beside `METAINF`. */
+function readReadme(directory: string) {
+  const file = path.join(directory, "README.md")
+  if (!existsSync(file)) return undefined
+  const text = readFileSync(file, "utf8").trim()
+  return text === "" ? undefined : text
 }
 
 /** The plugin browser card: what the module declares wins, and the manifest fills the fields the export omits. */

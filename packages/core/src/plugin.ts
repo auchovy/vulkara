@@ -510,6 +510,8 @@ function slotInfo(slot: Slot, runtime?: Plugin.Runtime): Plugin.Info {
     features: slot.plugin.features ?? { server: true },
     // Only a plugin that declares display metadata appears in the app's plugin browser.
     ...(slot.plugin.display === undefined ? {} : { display: slot.plugin.display }),
+    // The README is what makes a browser entry's own page read like a document, not just a card.
+    ...(slot.plugin.details === undefined ? {} : { details: slot.plugin.details }),
     // Only a plugin whose manifest declares `runtime` has an environment, so the field stays absent for the rest.
     ...(runtime === undefined ? {} : { runtime }),
   }

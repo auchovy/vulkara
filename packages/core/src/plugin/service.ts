@@ -41,6 +41,8 @@ export type Generation = PluginDefinition & {
   readonly gui?: { readonly file: string; readonly revision: string; readonly options: Plugin.GuiBundle["options"] }
   /** The flat configuration the plugin's manifest declares; absent for built-ins and plugins without one. */
   readonly configuration?: Configuration
+  /** The package's README, the longer introduction its own page shows; absent for built-ins and packages without one. */
+  readonly details?: string
   /**
    * The manifest's interpreter requirement. When present, the host prepares an isolated environment for the plugin
    * and reports its state in `Plugin.Info.runtime`.
