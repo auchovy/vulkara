@@ -295,7 +295,25 @@ Only when the canvas content is purely graphical (chart shapes, a map, a whitebo
 you must verify visual layout. **Whenever text can be read, read text first**: a character stream is faster, grep-able
 and independent of model vision.
 
-### Coordinate interaction
+### WebSocket traffic: read the protocol, not the pixels
+
+Some pages paint a protocol's payload into a canvas — terminals, remote desktops, collaborative editors. The
+characters never reach `fillText`, so `canvas_text` reports `none`, but the original bytes still cross a WebSocket.
+Webright records raw frames before the page opens its sockets, without parsing anything:
+
+```js
+const frames = await tools.webright.evaluate({
+  tabID,
+  script: `JSON.stringify(window.__webright.sockets.map((s) => ({ url: s.url, id: s.id, frames: s.frames.slice(-20) })))`,
+})
+```
+
+`window.__webright.sockets` is `[{ id, url, frames: [{ dir, t, data }] }]`; `dir` is `"in"` for received and
+`"out"` for sent frames, and a binary frame is described as `[ArrayBuffer N]` / `[Blob N]`. Decode the protocol
+yourself: webright knows nothing about any site's format and must not grow site-specific handling. Only sockets
+opened after the recorder attached are captured, so reload the tab when the connection predates it.
+
+## Coordinate interaction
 
 Non-text interaction inside a canvas (clicking a button, dragging, zooming) still goes through coordinates:
 

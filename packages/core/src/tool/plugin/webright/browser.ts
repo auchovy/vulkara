@@ -344,8 +344,10 @@ function attach(state: State, page: Page) {
   // fact only sees later frames.
   void page.addInitScript(surfaceRecorder).catch(() => {})
   void page.addInitScript(canvasTextRecorder).catch(() => {})
+  void page.addInitScript(socketRecorder).catch(() => {})
   void page.evaluate(surfaceRecorder).catch(() => {})
   void page.evaluate(canvasTextRecorder).catch(() => {})
+  void page.evaluate(socketRecorder).catch(() => {})
   const logs: Log[] = []
   state.logs.set(page, logs)
   page.on("console", (message) => {
@@ -746,6 +748,65 @@ export function canvasTextRecorder() {
       setTimeout(() => {
         attempt()
       }, delay)
+  } catch {
+    // The recorder must never break page load.
+  }
+}
+
+/**
+ * Records raw WebSocket frames before the page opens its sockets. A page that paints a protocol's payload into a
+ * canvas — a terminal, a remote desktop, a collaborative editor — keeps the original bytes in this traffic, so the
+ * model can read them with `evaluate` instead of OCR-ing pixels. It deliberately parses nothing: which frames carry
+ * text and how to decode them stays with the caller, which keeps this tool free of site-specific handling.
+ */
+function socketRecorder() {
+  try {
+    const w = window as any
+    const store = (w.__webright ??= {})
+    if (store.socketInstalled) return
+    const Native = w.WebSocket
+    if (typeof Native !== "function") return
+    store.socketInstalled = true
+    const sockets: any[] = (store.sockets ??= [])
+    const MAX_FRAMES = 4_000
+    const MAX_TEXT = 8_000
+    const MAX_SOCKETS = 20
+    let seq: number = (store.socketSeq ??= 0)
+    const describe = (data: unknown) => {
+      if (typeof data === "string") return data.length > MAX_TEXT ? data.slice(0, MAX_TEXT) : data
+      if (data instanceof ArrayBuffer) return `[ArrayBuffer ${data.byteLength}]`
+      if (ArrayBuffer.isView(data)) return `[${data.constructor.name} ${data.byteLength}]`
+      if (typeof Blob !== "undefined" && data instanceof Blob) return `[Blob ${data.size}]`
+      return `[${typeof data}]`
+    }
+    const push = (entry: any, dir: "in" | "out", data: unknown) => {
+      entry.frames.push({ dir, t: Date.now(), data: describe(data) })
+      if (entry.frames.length > MAX_FRAMES) entry.frames.splice(0, entry.frames.length - MAX_FRAMES)
+    }
+    const Wrapped = new Proxy(Native, {
+      construct(target, args) {
+        const socket = Reflect.construct(target, args) as any
+        const entry = { id: (seq += 1), url: String(args[0] ?? ""), frames: [] as any[] }
+        sockets.push(entry)
+        if (sockets.length > MAX_SOCKETS) sockets.shift()
+        store.socketSeq = seq
+        try {
+          socket.addEventListener("message", (event: any) => push(entry, "in", event.data))
+        } catch {}
+        try {
+          const send = socket.send
+          socket.send = function (this: any, data: unknown) {
+            try {
+              push(entry, "out", data)
+            } catch {}
+            return send.call(this, data)
+          }
+        } catch {}
+        return socket
+      },
+    })
+    Object.defineProperty(Wrapped, "__webrightWrapped", { value: true })
+    w.WebSocket = Wrapped
   } catch {
     // The recorder must never break page load.
   }
