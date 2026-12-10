@@ -336,6 +336,29 @@ describe("background service driver", () => {
     expect(result).toEqual({ first: "Failure", second: A, attempts: ["initial", "initial"] })
   })
 
+  // Dying on a failed connect failed every other request on the same IPC port, so the renderer lost the whole
+  // channel when the local server merely failed to start.
+  test("a connect that fails rejects its caller with that error instead of a defect", async () => {
+    const error = new Error("Timed out waiting for the background service to start")
+
+    const rejected = await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const machine = yield* BackgroundServiceMachine.make({
+            probe: Effect.succeed(undefined),
+            ensure: () => Effect.fail(error),
+            publish: () => undefined,
+          })
+
+          // A defect would die through `flip` and reject `runPromise`, which is the regression this pins.
+          return yield* Effect.flip(machine.connection)
+        }),
+      ),
+    )
+
+    expect(rejected).toBe(error)
+  })
+
   test("concurrent reconnects run one ensure and publish each new service once", async () => {
     const result = await Effect.runPromise(
       Effect.scoped(

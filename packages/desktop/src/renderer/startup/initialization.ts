@@ -2,9 +2,14 @@ import type { ElectronAPI } from "../api-types"
 
 type SidecarData = Awaited<ReturnType<ElectronAPI["awaitInitialization"]>>
 
+/** The IPC carries a startup failure as its message, so both entry points rebuild the error here. */
+function asError(cause: unknown) {
+  return cause instanceof Error ? cause : new Error(String(cause))
+}
+
 /** Marks a startup failure so the error page describes it as the local server failing to start. */
 export function localServerStartupError(cause: unknown) {
-  const failure = cause instanceof Error ? cause : new Error(String(cause))
+  const failure = asError(cause)
   Object.defineProperty(failure, "localServerStartup", { value: true })
 
   return failure
@@ -23,8 +28,11 @@ export function createSidecarResolver(input: {
 }) {
   return async (signal: AbortSignal) => {
     if (signal.aborted) throw signal.reason
+
     // Aborting interrupts this window's wait in main; the reconnect keeps running for other windows.
-    const next = await input.api.reconnectService(signal)
+    const next = await input.api.reconnectService(signal).catch((cause) => {
+      throw asError(cause)
+    })
 
     if (signal.aborted) throw signal.reason
 

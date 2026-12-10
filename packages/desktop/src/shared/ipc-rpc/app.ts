@@ -5,9 +5,17 @@ const ServerReadyData = Schema.Struct({
   url: Schema.String,
 })
 
-export const AppAwaitInitialization = Rpc.make("AppAwaitInitialization", { success: ServerReadyData })
+// A service that cannot be reached fails these two only: the renderer turns the message into the startup
+// error it shows, so the failure has to survive the wire instead of becoming a defect.
+export const AppAwaitInitialization = Rpc.make("AppAwaitInitialization", {
+  success: ServerReadyData,
+  error: Schema.String,
+})
 
-export const AppReconnectService = Rpc.make("AppReconnectService", { success: ServerReadyData })
+export const AppReconnectService = Rpc.make("AppReconnectService", {
+  success: ServerReadyData,
+  error: Schema.String,
+})
 
 // The renderer listens for DeepLinksOpened before it reports ready, and acknowledges each delivery once handled.
 export const AppReadyDeepLinks = Rpc.make("AppReadyDeepLinks")

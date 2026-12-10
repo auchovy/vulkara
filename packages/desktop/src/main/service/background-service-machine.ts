@@ -329,10 +329,13 @@ export const make = Effect.fn("BackgroundServiceMachine.make")(function* (input:
   }
 
   const request = (type: "connection.requested" | "reconnect.requested") =>
-    Effect.callback<Data>((resume) => {
+    Effect.callback<Data, Error>((resume) => {
       const reply: Reply = {
         resolve: (data) => resume(Effect.succeed(data)),
-        reject: (error) => resume(Effect.die(error)),
+        // A service that cannot be reached is an answer the caller has to handle, not a defect: dying here
+        // failed every other request on the same IPC port and turned a recoverable startup problem into a
+        // renderer crash.
+        reject: (error) => resume(Effect.fail(error)),
       }
 
       dispatch({ type, reply })
