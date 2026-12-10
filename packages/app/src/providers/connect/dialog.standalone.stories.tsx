@@ -59,7 +59,7 @@ export const Picker = {
 }
 
 export const ChooseMethod = {
-  render: renderConnection("vulkara"),
+  render: renderConnection("opencode"),
 }
 
 export const ApiKey = {

@@ -113,7 +113,7 @@ export const STORY_PROJECTS = [
 
 const defaultProviders = [
   { id: "opencode-go", name: "OpenCode Go", package: "opencode-go", activation: "enabled" },
-  { id: "vulkara", name: "OpenCode Zen", package: "opencode", activation: "enabled" },
+  { id: "opencode", name: "OpenCode Zen", package: "opencode", activation: "enabled" },
   { id: "anthropic", name: "Anthropic", package: "anthropic", activation: "enabled" },
 ]
 
@@ -218,7 +218,7 @@ const integrations = [
     ],
   },
   {
-    id: "vulkara",
+    id: "opencode",
     name: "OpenCode Console",
     methods: [
       { type: "oauth", id: "console", label: "OpenCode Console account" },

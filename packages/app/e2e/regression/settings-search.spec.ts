@@ -319,7 +319,7 @@ for (const count of [0, 7, 8]) {
 
     await view.settings.getByRole("tab", { name: "Projects", exact: true }).click()
     const search = view.settings.getByRole("searchbox", { name: "Search projects", exact: true })
-    const projects = view.settings.getByRole("button", { name: /^Vulkara / })
+    const projects = view.settings.getByRole("button", { name: /^OpenCode / })
 
     if (count === 0) {
       await expect(view.settings.getByText("No projects yet", { exact: true })).toBeVisible()

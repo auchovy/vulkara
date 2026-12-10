@@ -661,7 +661,7 @@ test("Extensions lists open config files and skills in a side tab and start setu
     mcp: [{ name: "atlas-search", status: { status: "connected" } }],
     plugins: [],
     skills: [
-      { id: "vulkara", name: "Vulkara", path: "skill://vulkara/SKILL.md", content: "# Built-in Vulkara guide" },
+      { id: "opencode", name: "Vulkara", path: "skill://vulkara/SKILL.md", content: "# Built-in Vulkara guide" },
       { id: "release-notes", name: "release-notes", path: skill, content: "Release notes" },
     ],
     configEntries: [

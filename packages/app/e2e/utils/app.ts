@@ -1,3 +1,4 @@
+/* oxlint-disable anti-slop/no-conditional-empty-object-spread, anti-slop/no-known-value-widening, anti-slop/no-runtime-typeof, anti-slop/no-unsafe-dictionary-type, anti-slop/require-safety-comment-for-type-assertion -- e2e fixtures build untyped mock payloads */
 import { expect, type Page, type Request } from "@playwright/test"
 import type { SessionMessageInfo } from "@vulkara/client/promise"
 import { base64Encode, checksum } from "@vulkara/util/encode"
@@ -95,6 +96,7 @@ function storageEntries(input: SeedInput): [string, string, boolean][] {
   // instead of relying on which keys a locale happens to leave untranslated. Real-server runs keep
   // the app's own default; a spec that wants another language passes `locale`.
   const locale = input.locale ?? (process.env.VULKARA_E2E_REAL_SERVER === "1" ? undefined : "en")
+
   const server = {
     ...(input.usedProjects ? { usedProjectIDs: input.usedProjects } : {}),
     ...(input.legacyProjects ? { projects: input.legacyProjects } : {}),
@@ -178,13 +180,13 @@ export function provider(...models: ModelSeed[]) {
   return {
     all: [
       {
-        id: "vulkara",
+        id: "opencode",
         name: "Vulkara",
         models: Object.fromEntries(all.map((model) => [model.id, { limit: { context: 200_000 }, ...model }])),
       },
     ],
     connected: ["opencode"],
-    default: { providerID: "vulkara", modelID: all[0]!.id },
+    default: { providerID: "opencode", modelID: all[0]!.id },
   }
 }
 

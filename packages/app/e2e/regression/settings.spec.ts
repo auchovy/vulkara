@@ -1089,7 +1089,7 @@ for (const row of [
       provider: {
         all: [
           {
-            id: "vulkara",
+            id: "opencode",
             name: "OpenCode Zen",
             models: {
               "claude-sonnet-4-6": {
@@ -1105,7 +1105,7 @@ for (const row of [
       },
       integrations: [
         {
-          id: "vulkara",
+          id: "opencode",
           name: "OpenCode Console",
           methods: [
             { id: "device", type: "oauth", label: "OpenCode Console account" },
@@ -1133,7 +1133,7 @@ for (const row of [
 
 const consoleIntegrations = [
   {
-    id: "vulkara",
+    id: "opencode",
     name: "OpenCode Console",
     methods: [
       { id: "device", type: "oauth", label: "OpenCode Console account" },
@@ -1540,7 +1540,7 @@ test("providers: switching to a Zen API key does not wait for a Console workspac
       state.active === "cred_console"
         ? {
             all: [
-              { id: "vulkara", integrationID: "opencode", name: "Anomaly / Vulkara", models: {} },
+              { id: "opencode", integrationID: "opencode", name: "Anomaly / OpenCode", models: {} },
               { id: "console-google", integrationID: "opencode", name: "Anomaly / Google", models: {} },
             ],
             connected: ["opencode", "console-google"],
@@ -1549,7 +1549,7 @@ test("providers: switching to a Zen API key does not wait for a Console workspac
         : {
             all: [
               {
-                id: "vulkara",
+                id: "opencode",
                 name: "OpenCode Zen",
                 models: { paid: { id: "paid", name: "Paid", cost: { input: 3 } } },
               },
@@ -1559,7 +1559,7 @@ test("providers: switching to a Zen API key does not wait for a Console workspac
           },
     integrations: () => [
       {
-        id: "vulkara",
+        id: "opencode",
         name: "OpenCode Console",
         methods: [{ id: "device", type: "oauth", label: "OpenCode Console account" }],
         connections: accounts.toSorted((a, b) => Number(b.id === state.active) - Number(a.id === state.active)),
@@ -1595,7 +1595,7 @@ test("providers: adding a Console account keeps the Console row in place", async
 
   const workspace = {
     all: [
-      { id: "vulkara", integrationID: "opencode", name: "Anomaly / Vulkara", models: {} },
+      { id: "opencode", integrationID: "opencode", name: "Anomaly / OpenCode", models: {} },
       { id: "console-google", integrationID: "opencode", name: "Anomaly / Google", models: {} },
     ],
     connected: ["opencode", "console-google"],
@@ -1606,7 +1606,7 @@ test("providers: adding a Console account keeps the Console row in place", async
     if (state.pendingReads > 0) {
       state.pendingReads--
 
-      return { all: [{ id: "vulkara", name: "Vulkara", models: {} }], connected: ["opencode"], default: {} }
+      return { all: [{ id: "opencode", name: "Vulkara", models: {} }], connected: ["opencode"], default: {} }
     }
 
     return workspace
@@ -1616,7 +1616,7 @@ test("providers: adding a Console account keeps the Console row in place", async
     provider: catalog,
     integrations: () => [
       {
-        id: "vulkara",
+        id: "opencode",
         name: "OpenCode Console",
         methods: [{ id: "device", type: "oauth", label: "OpenCode Console account" }],
         connections: [
@@ -1673,7 +1673,7 @@ test("providers: switching Console accounts keeps the list until the new workspa
       state.pendingReads--
 
       return {
-        all: [{ id: "vulkara", name: "Vulkara", models: { free: { id: "free", name: "Free", cost: { input: 0 } } } }],
+        all: [{ id: "opencode", name: "Vulkara", models: { free: { id: "free", name: "Free", cost: { input: 0 } } } }],
         connected: ["opencode"],
         default: {},
       }
@@ -1681,7 +1681,7 @@ test("providers: switching Console accounts keeps the list until the new workspa
 
     return {
       all: [
-        { id: "vulkara", integrationID: "opencode", name: `${workspace()} / Vulkara`, models: {} },
+        { id: "opencode", integrationID: "opencode", name: `${workspace()} / OpenCode`, models: {} },
         { id: "console-google", integrationID: "opencode", name: `${workspace()} / Google`, models: {} },
       ],
       connected: ["opencode", "console-google"],
@@ -1693,7 +1693,7 @@ test("providers: switching Console accounts keeps the list until the new workspa
     provider: catalog,
     integrations: () => [
       {
-        id: "vulkara",
+        id: "opencode",
         name: "OpenCode Console",
         methods: [{ id: "device", type: "oauth", label: "OpenCode Console account" }],
         connections: accounts.toSorted((a, b) => Number(b.id === state.active) - Number(a.id === state.active)),

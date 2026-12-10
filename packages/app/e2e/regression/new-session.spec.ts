@@ -1016,7 +1016,7 @@ test("the location card separates added projects from server projects and tags t
   })
   const local = entry("proj_vulkara", "C:/work/vulkara", 2)
   await openDraft(page, {
-    name: "vulkara",
+    name: "opencode",
     hostname: "hailmary",
     directory: local.worktree,
     project: { time: local.time },
@@ -1199,7 +1199,7 @@ for (const row of [
         {
           id: "ses_workspace_accent",
           title: "Workspace accent",
-          model: { id: "accent-model", providerID: "vulkara" },
+          model: { id: "accent-model", providerID: "opencode" },
         },
       ],
       pageMessages: () => ({

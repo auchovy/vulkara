@@ -35,7 +35,7 @@ export function ProviderModelIcon(props: { provider: ModelProvider; class?: stri
 
   return (
     <Switch>
-      <Match when={props.provider.id === "vulkara"}>
+      <Match when={props.provider.id === "opencode"}>
         <VulkaraLogo class={`size-4 ${props.class ?? ""}`} />
       </Match>
       <Match when={icon()} keyed>
@@ -92,8 +92,8 @@ export function ProviderModelSections<T extends ModelItem>(props: {
 
   // Only the keyless catalog is free; a Zen key or Console account keeps the provider's own name.
   const name = (group: ModelGroup<T>) =>
-    group.category === "vulkara" && group.items.every((item) => !item.cost?.input)
-      ? language.t("provider.connect.vulkara.freeName")
+    group.category === "opencode" && group.items.every((item) => !item.cost?.input)
+      ? language.t("provider.connect.opencode.freeName")
       : group.items[0].provider.name
 
   function Header(input: {
@@ -174,8 +174,8 @@ export function ProviderModelSections<T extends ModelItem>(props: {
               <Header
                 id={CONSOLE_GROUP_KEY}
                 icon={<VulkaraLogo class="size-4 shrink-0" />}
-                title={language.t("provider.connect.vulkara.name")}
-                titleText={language.t("provider.connect.vulkara.name")}
+                title={language.t("provider.connect.opencode.name")}
+                titleText={language.t("provider.connect.opencode.name")}
                 badge={managed().group.workspace}
                 count={managed().providers.reduce((total, group) => total + group.items.length, 0)}
               />

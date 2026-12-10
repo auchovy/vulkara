@@ -54,7 +54,7 @@ type PendingRemoval = {
 }
 
 const PROVIDER_NOTES = [
-  { match: (id: string) => id === "vulkara", key: "dialog.provider.vulkara.note" },
+  { match: (id: string) => id === "opencode", key: "dialog.provider.opencode.note" },
   { match: (id: string) => id === "opencode-go", key: "dialog.provider.opencodeGo.tagline" },
   { match: (id: string) => id === "anthropic", key: "dialog.provider.anthropic.note" },
   { match: (id: string) => id === "claude-agent", key: "dialog.provider.claudeAgent.note" },
@@ -263,7 +263,7 @@ export const SettingsProviders: Component<{
     return connected
       .filter(
         (provider) =>
-          provider.id !== "vulkara" ||
+          provider.id !== "opencode" ||
           managedConsole !== undefined ||
           consoleConnected ||
           Object.values(provider.models).some((model) => model.cost.input > 0),
@@ -626,7 +626,7 @@ export const SettingsProviders: Component<{
                 <div class="settings-provider-console-summary">
                   <div class="settings-provider-main">
                     <span class="settings-provider-name truncate">
-                      {language.t("provider.connect.vulkara.name")}
+                      {language.t("provider.connect.opencode.name")}
                     </span>
                     <Badge>{group().workspace}</Badge>
                   </div>
@@ -666,14 +666,14 @@ export const SettingsProviders: Component<{
                         size="normal"
                         variant="ghost-muted"
                         onClick={() =>
-                          requestDisconnect(row.item, language.t("provider.connect.vulkara.name"))
+                          requestDisconnect(row.item, language.t("provider.connect.opencode.name"))
                         }
                       >
                         {language.t("common.disconnect")}
                       </Button>
                     }
                   >
-                    <RowMenu item={row.item} name={language.t("provider.connect.vulkara.name")} />
+                    <RowMenu item={row.item} name={language.t("provider.connect.opencode.name")} />
                   </Show>
                 }
               >
@@ -881,7 +881,7 @@ export const SettingsProviders: Component<{
                     <div class="settings-provider-copy">
                       <div class="settings-provider-main">
                         <span class="settings-provider-name">{item.name}</span>
-                        <Show when={item.id === "vulkara" || item.id === "opencode-go"}>
+                        <Show when={item.id === "opencode" || item.id === "opencode-go"}>
                           <Badge variant="accent">{language.t("dialog.provider.tag.recommended")}</Badge>
                         </Show>
                       </div>

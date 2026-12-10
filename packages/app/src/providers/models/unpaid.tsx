@@ -20,7 +20,7 @@ type ModelState = ModelSelection
  * The picker for a workspace that has no model yet, so its only job is the next step: connect an account.
  *
  * Two claims the previous layout made are false for this client, and both are gone. It headed a block "free models
- * provided by Vulkara" over a list that can never fill it: a free model here requires `provider.id === "vulkara"`
+ * provided by Vulkara" over a list that can never fill it: a free model here requires `provider.id === "opencode"`
  * with a zero input cost (`models.tsx` `isFreeModel`), and this build ships no such tier, so the section was its own
  * heading above nothing. It then listed providers from a grid hardcoded beside it — `opencode`, `opencode-go`,
  * Anthropic, Google, Copilot, but not DeepSeek — under a line promising "70+ more providers".

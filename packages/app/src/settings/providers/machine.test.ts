@@ -11,7 +11,7 @@ import {
 
 const openai = { id: "openai" }
 
-const vulkara = { id: "vulkara" }
+const vulkara = { id: "opencode" }
 
 const consoleGoogle = { id: "console-google" }
 
@@ -24,7 +24,7 @@ const disconnectOpenAI: ProviderDisconnectEvent = {
 
 const disconnectConsole: ProviderDisconnectEvent = {
   type: "disconnect.requested",
-  providerIDs: ["vulkara", "console-google"],
+  providerIDs: ["opencode", "console-google"],
   integrationID: "opencode",
   providerName: "Vulkara",
 }
@@ -118,7 +118,7 @@ test("reconnecting the Console clears its providers only", () => {
     disconnectConsole,
     { type: "disconnect.succeeded", attempt: 1 },
     disconnectOpenAI,
-    { type: "provider.reconnected", providerID: "vulkara" },
+    { type: "provider.reconnected", providerID: "opencode" },
   ])
 
   expect(connectedProviders(result.state, [vulkara, consoleGoogle, openai])).toEqual([vulkara, consoleGoogle])

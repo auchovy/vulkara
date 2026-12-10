@@ -23,27 +23,27 @@ function label(labels: ReturnType<typeof composerModelLabels>, providerID: strin
   return labels.get(composerModelLabelKey(providerID, modelID))
 }
 
-const root = provider("vulkara", "Anomaly / Vulkara", { integrationID: "opencode", models: [] })
+const root = provider("opencode", "Anomaly / OpenCode", { integrationID: "opencode", models: [] })
 
 const managed = provider("console-openai", "Anomaly / OpenAI", { integrationID: "opencode", canonical: "openai" })
 
 test.each([
-  provider("vulkara", "Anomaly / Vulkara", { integrationID: "opencode" }),
-  provider("vulkara", "Vulkara"),
+  provider("opencode", "Anomaly / OpenCode", { integrationID: "opencode" }),
+  provider("opencode", "Vulkara"),
 ])("omits native provider $name", (native) => {
   const all = catalog(native)
 
-  expect(composerProviderName("vulkara", all)).toBeUndefined()
-  expect(label(composerModelLabels(all), "vulkara", "m")).toEqual({ provider: undefined, model: "Model" })
+  expect(composerProviderName("opencode", all)).toBeUndefined()
+  expect(label(composerModelLabels(all), "opencode", "m")).toEqual({ provider: undefined, model: "Model" })
 })
 
 test.each([
   { direct: provider("openai", "Renamed", { models: [] }), connected: [], expected: "OpenAI" },
-  { direct: provider("openai", "Renamed", { models: [] }), connected: ["openai"], expected: "Vulkara / OpenAI" },
+  { direct: provider("openai", "Renamed", { models: [] }), connected: ["openai"], expected: "OpenCode / OpenAI" },
   {
     direct: provider("account", "Owls", { integrationID: "openai", models: [] }),
     connected: ["account"],
-    expected: "Vulkara / OpenAI",
+    expected: "OpenCode / OpenAI",
   },
   {
     direct: provider("proxy", "OpenAI", { canonical: "openai", models: [] }),

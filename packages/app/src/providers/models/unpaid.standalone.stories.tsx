@@ -20,7 +20,7 @@ function SelectModelWithoutProviders(props) {
   const models = names.map((name, index) => ({
     id: name.toLowerCase().replaceAll(" ", "-"),
     name,
-    provider: { id: "vulkara", name: "Vulkara" },
+    provider: { id: "opencode", name: "Vulkara" },
     cost: { input: 0, output: 0 },
     limit: { context: 128_000 },
     capabilities: {

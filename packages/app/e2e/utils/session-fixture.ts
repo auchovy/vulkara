@@ -1,3 +1,4 @@
+/* oxlint-disable anti-slop/no-conditional-empty-object-spread, anti-slop/no-known-value-widening, anti-slop/no-runtime-typeof, anti-slop/no-unsafe-dictionary-type, anti-slop/require-safety-comment-for-type-assertion, anti-slop-effect/prefer-effect-match -- e2e fixtures build untyped mock payloads */
 import type { Page } from "@playwright/test"
 import type { JsonValue, SessionMessageAssistant, SessionMessageInfo } from "@vulkara/client/promise"
 import { base64Encode } from "@vulkara/util/encode"
@@ -40,7 +41,7 @@ const directory = "C:/Vulkara/SmokeProject"
 
 const projectID = "proj_smoke_timeline"
 
-const model = { providerID: "vulkara", modelID: "claude-opus-4-6", variant: "max" }
+const model = { providerID: "opencode", modelID: "claude-opus-4-6", variant: "max" }
 
 type MessagePart =
   | { id: string; type: "text"; text: string }
@@ -347,13 +348,13 @@ export const fixture = {
   provider: {
     all: [
       {
-        id: "vulkara",
+        id: "opencode",
         name: "Vulkara",
         models: { "claude-opus-4-6": { id: "claude-opus-4-6", name: "Claude Opus 4.6", limit: { context: 200_000 } } },
       },
     ],
     connected: ["opencode"],
-    default: { providerID: "vulkara", modelID: "claude-opus-4-6" },
+    default: { providerID: "opencode", modelID: "claude-opus-4-6" },
   },
   sessions: [
     {

@@ -25,7 +25,7 @@ test("creates a session in a new project and selects its model", async ({ page }
     provider: () => ({
       all: [
         {
-          id: "vulkara",
+          id: "opencode",
           name: "Vulkara",
           models: {
             "free-model": {
@@ -50,7 +50,7 @@ test("creates a session in a new project and selects its model", async ({ page }
         },
       ],
       connected: ["opencode", "opencode-go"],
-      default: { providerID: "vulkara", modelID: "free-model" },
+      default: { providerID: "opencode", modelID: "free-model" },
     }),
     sessions: [],
     pageMessages: () => ({ items: [] }),
@@ -62,7 +62,7 @@ test("creates a session in a new project and selects its model", async ({ page }
       "vulkara.global.dat:model",
       JSON.stringify({
         user: [
-          { providerID: "vulkara", modelID: "free-model", visibility: "show" },
+          { providerID: "opencode", modelID: "free-model", visibility: "show" },
           { providerID: "opencode-go", modelID: "go-model-1", visibility: "show" },
         ],
         recent: [{ providerID: "opencode-go", modelID: "go-model-1" }],
@@ -123,7 +123,7 @@ test("restores each existing session's model and variant when switching tabs", a
   const sessions = ["A", "B"].map((name) => ({
     id: `ses_model_${name}`,
     title: `Model ${name}`,
-    model: { id: `model-${name}`, providerID: "vulkara", variant: "balanced" },
+    model: { id: `model-${name}`, providerID: "opencode", variant: "balanced" },
   }))
 
   await openSession(page, {
@@ -165,24 +165,24 @@ test("restores each existing session's model and variant when switching tabs", a
     await page.keyboard.press("Escape")
   }
 
-  await expect(modelControl).toHaveText("Vulkara / Model A")
+  await expect(modelControl).toHaveText("OpenCode / Model A")
   await expectVariant("balanced")
   await chooseVariant("high")
 
   await page.locator(`[data-titlebar-tab-link][href="${hrefB}"]`).click()
   await expect(page).toHaveURL(hrefB)
-  await expect(modelControl).toHaveText("Vulkara / Model B")
+  await expect(modelControl).toHaveText("OpenCode / Model B")
   await expectVariant("balanced")
   await chooseVariant("high")
 
   // A new draft starts from the current session's non-default model and chosen variant.
   await page.getByRole("button", { name: "New session", exact: true }).click()
   await expect(page).toHaveURL(/\/new-session\?draftId=/)
-  await expect(modelControl).toHaveText("Vulkara / Model B")
+  await expect(modelControl).toHaveText("OpenCode / Model B")
   await expectVariant("high")
 
   await page.locator(`[data-titlebar-tab-link][href="${hrefA}"]`).click()
   await expect(page).toHaveURL(hrefA)
-  await expect(modelControl).toHaveText("Vulkara / Model A")
+  await expect(modelControl).toHaveText("OpenCode / Model A")
   await expectVariant("high")
 })

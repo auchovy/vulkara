@@ -43,7 +43,7 @@ export function composerProviderName(
       (item.integrationID ?? item.id) === provider.canonical,
   )
 
-  return direct ? `Vulkara / ${name}` : name
+  return direct ? `OpenCode / ${name}` : name
 }
 
 export function composerModelLabels(
@@ -101,5 +101,5 @@ function sharedPrefix(ids: string[]) {
 }
 
 function native(provider: Provider) {
-  return provider.id === "vulkara" && (!provider.integrationID || provider.integrationID === "opencode")
+  return provider.id === "opencode" && (!provider.integrationID || provider.integrationID === "opencode")
 }

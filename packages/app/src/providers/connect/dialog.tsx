@@ -716,7 +716,7 @@ function ProviderConnection(props: {
     if (method.type === "key") return active()
 
     const loaded = () =>
-      managedProviders() !== undefined || connectionProviders().some((provider) => provider.id !== "vulkara")
+      managedProviders() !== undefined || connectionProviders().some((provider) => provider.id !== "opencode")
 
     const deadline = Date.now() + 10_000
 
@@ -798,7 +798,7 @@ function ProviderConnection(props: {
     if (showAccounts() && !claudeAgentSetup()) return props.onTitle(provider().name)
 
     if (isConsole && view().status === "failed")
-      return props.onTitle(language.t("provider.connect.vulkara.errorTitle"))
+      return props.onTitle(language.t("provider.connect.opencode.errorTitle"))
 
     if (consoleSignIn())
       return props.onTitle(
@@ -812,7 +812,7 @@ function ProviderConnection(props: {
 
     props.onTitle(
       language.t("provider.connect.title", {
-        provider: props.provider === "vulkara" ? language.t("provider.connect.vulkara.name") : provider().name,
+        provider: props.provider === "opencode" ? language.t("provider.connect.opencode.name") : provider().name,
       }),
     )
   })

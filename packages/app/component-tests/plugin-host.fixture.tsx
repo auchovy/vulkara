@@ -102,7 +102,7 @@ const layout: BuiltinLayout = {
   command() {},
 }
 
-const about: App = { name: "vulkara", version: "", channel: "dev", platform: "desktop", packaged: false }
+const about: App = { name: "opencode", version: "", channel: "dev", platform: "desktop", packaged: false }
 
 const locale: BuiltinLocale = { locale: () => "en", direction: () => "ltr", setDirection() {} }
 

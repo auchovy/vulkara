@@ -29,7 +29,7 @@ describe("provider order", () => {
   })
 
   test("hides the OpenCode Console provider while keeping OpenCode Go", () => {
-    expect(isPopularProvider("vulkara")).toBe(false)
+    expect(isPopularProvider("opencode")).toBe(false)
     expect(isPopularProvider("opencode-go")).toBe(true)
   })
 
