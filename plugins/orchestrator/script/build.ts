@@ -63,7 +63,7 @@ if (!gui.success) {
 }
 
 // `skill.ts` reads SKILL.md at activation, so the text travels with the bundle instead of being inlined.
-for (const item of ["skills", "METAINF", "README.md"]) {
+for (const item of ["skills", "METAINF"]) {
   await cp(join(root, item), join(dist, item), { recursive: true }).catch(() => undefined)
 }
 

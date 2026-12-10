@@ -70,7 +70,7 @@ if (!gui.success) {
 
 // `config.ts` reads the shipped templates and profiles from `dist/config`, and `skill.ts` reads SKILL.md at
 // activation, so both travel with the bundle instead of being inlined.
-for (const item of ["config", "skills", "METAINF", "README.md"]) {
+for (const item of ["config", "skills", "METAINF"]) {
   await cp(join(root, item), join(dist, item), { recursive: true }).catch(() => undefined)
 }
 

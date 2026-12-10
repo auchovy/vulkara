@@ -24,7 +24,7 @@ if (!build.success) {
   process.exit(1)
 }
 
-for (const item of ["skills", "METAINF", "README.md"]) {
+for (const item of ["skills", "METAINF"]) {
   await cp(join(root, item), join(dist, item), { recursive: true }).catch(() => undefined)
 }
 

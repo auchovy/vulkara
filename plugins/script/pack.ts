@@ -7,12 +7,21 @@ import { join, posix, resolve } from "node:path"
 // `.vix` is a gzipped tar with sorted paths and a zero mtime, so the same build produces the same file and
 // sha256. Bun.Archive stamps entry mtimes from the moment it writes, which breaks that guarantee on the write path;
 // it stays the read path for the installer.
-const root = join(import.meta.dir, "..")
+//
+// Every plugin shares this one packer, run from the plugin's own directory (`bun run pack`). The README is added here,
+// from the plugin root, rather than by each build script: it is the introduction Explore shows for the plugin, and a
+// build that forgot to copy it shipped a plugin with no introduction at all.
+const root = process.cwd()
 const dist = join(root, "dist")
 const manifest = await Bun.file(join(root, "METAINF")).json()
+const readme = join(root, "README.md")
+
+if (!(await Bun.file(readme).exists())) {
+  throw new Error(`${manifest.id} has no README.md: it is the introduction its page shows, so every plugin ships one.`)
+}
+
 // Packs land in the local discover directory, under the plugin id and version, one single-file bundle per version.
-// The manifest travels inside the archive, so listing a version opens it; `VIX_OUT` keeps release builds
-// elsewhere.
+// The manifest travels inside the archive, so listing a version opens it; `VIX_OUT` keeps release builds elsewhere.
 const out = process.env.VIX_OUT
   ? resolve(process.env.VIX_OUT)
   : join(homedir(), ".distribution", "plugins", manifest.id, manifest.version)
@@ -21,8 +30,17 @@ await mkdir(out, { recursive: true })
 
 // `dist/METAINF` is rewritten below with the checksum list, so the pristine copy must not be declared or packed.
 const paths = (await walk(dist)).filter((path) => path !== "METAINF").sort(compare)
+
+// A build that still copies the README into `dist` would put two entries with one path in the archive.
+if (paths.includes("README.md")) {
+  throw new Error(`${manifest.id} copies README.md into dist; the packer adds it from the plugin root.`)
+}
+
 const files = await Promise.all(
-  paths.map(async (path) => ({ path, bytes: new Uint8Array(await readFile(join(dist, path))) })),
+  [...paths, "README.md"].map(async (path) => ({
+    path,
+    bytes: new Uint8Array(await readFile(path === "README.md" ? readme : join(dist, path))),
+  })),
 )
 const declared = {
   ...manifest,

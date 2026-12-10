@@ -15,7 +15,9 @@
   ],
   "display": {
     "name": "DBRO",
-    "description": "Read-only queries over 达梦 8, MySQL, PostgreSQL, Oracle, Redis, Elasticsearch, RabbitMQ and ActiveMQ.",
+    "description": "只读查询达梦 8、MySQL、PostgreSQL、Oracle、Redis、Elasticsearch、RabbitMQ 和 ActiveMQ：用一条工具问，写操作在发出去之前就被拦掉。",
+    "author": "Luo TianSheng",
+    "repository": "https://github.com/auchovy/vulkara",
     "category": "data",
     "tools": [
       "dbro.*"
@@ -25,7 +27,7 @@
       {
         "id": "dbro",
         "name": "DBRO",
-        "description": "Read-only queries over 达梦 8, MySQL, PostgreSQL, Oracle, Redis, Elasticsearch, RabbitMQ and ActiveMQ through `dbro.query`. Load this skill before the first query."
+        "description": "通过 `dbro.query` 只读查询达梦 8、MySQL、PostgreSQL、Oracle、Redis、Elasticsearch、RabbitMQ 和 ActiveMQ。第一次查询前先加载本技能。"
       }
     ]
   },
@@ -33,7 +35,7 @@
     {
       "id": "dbro",
       "name": "DBRO",
-      "description": "Read-only queries over 达梦 8, MySQL, PostgreSQL, Oracle, Redis, Elasticsearch, RabbitMQ and ActiveMQ through `dbro.query`. Load this skill before the first query.",
+      "description": "通过 `dbro.query` 只读查询达梦 8、MySQL、PostgreSQL、Oracle、Redis、Elasticsearch、RabbitMQ 和 ActiveMQ。第一次查询前先加载本技能。",
       "path": "skills/dbro/SKILL.md"
     }
   ],

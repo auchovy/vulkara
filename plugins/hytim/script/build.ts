@@ -82,7 +82,6 @@ if (!gui.success) {
 for (const item of [
   "skills",
   "METAINF",
-  "README.md",
   "src/knowledge/README.md",
   "src/style/README.md",
   "src/profile/README.md",

@@ -25,52 +25,51 @@ export interface Runtime {
 
 const statement = Schema.String.check(Schema.isMaxLength(100_000)).annotate({
   description:
-    'One read-only statement in the engine\'s own language: SQL for dm / mysql / pg / oracle, a command such as "HGETALL orders:42" for redis, or an HTTP request line such as "GET /orders/_search" for elasticsearch / rabbitmq / activemq.',
+    '一条只读语句，用引擎自己的语言写：达梦 / MySQL / PostgreSQL / Oracle 用 SQL，Redis 用命令（如 "HGETALL orders:42"），Elasticsearch / RabbitMQ / ActiveMQ 用 HTTP 请求行（如 "GET /orders/_search"）。',
 })
 
 const connection = {
   dialect: optional(Schema.Literals(VALUES)).annotate({
-    description: "Engine kind. Omit it when source is given; passing both with different values is an error.",
+    description: "引擎类型。给了 source 就省略它；两个都传且不一致会报错。",
   }),
   source: optional(Schema.String.check(Schema.isMaxLength(64))).annotate({
-    description: "A data source name configured in the plugin settings. Defaults to defaultSource when omitted.",
+    description: "插件设置里配置过的数据源名字。省略时用 defaultSource。",
   }),
   database: optional(Schema.String.check(Schema.isMaxLength(128))).annotate({
     description:
-      "Meaning differs by engine: the schema on 达梦, the database on MySQL (required) and PostgreSQL (postgres when omitted), the service name on Oracle (required), and the logical database number on Redis (0 when omitted). The HTTP engines do not use it.",
+      "含义随引擎变化：达梦是 schema，MySQL 是库名（必填），PostgreSQL 是连接库（省略时 postgres），Oracle 是服务名（必填），Redis 是逻辑库编号（省略时 0）。三个 HTTP 引擎不用这一栏。",
   }),
   host: optional(Schema.String.check(Schema.isMaxLength(255))).annotate({
-    description: "Override the host from the data source or the environment.",
+    description: "覆盖数据源或环境里的主机。",
   }),
   port: optional(
     Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)).check(Schema.isLessThanOrEqualTo(65_535)),
   ).annotate({
     description:
-      "Override the port. Defaults: 达梦 5236, MySQL 3306, PostgreSQL 5432, Oracle 1521, Redis 6379, Elasticsearch 9200, RabbitMQ 15672, ActiveMQ 8161.",
+      "覆盖端口。默认值：达梦 5236，MySQL 3306，PostgreSQL 5432，Oracle 1521，Redis 6379，Elasticsearch 9200，RabbitMQ 15672，ActiveMQ 8161。",
   }),
   user: optional(Schema.String.check(Schema.isMaxLength(128))).annotate({
     description:
-      "Override the user name. The HTTP engines send it as HTTP basic auth; RabbitMQ (guest), ActiveMQ (admin) and 达梦 (SYSDBA) have engine defaults.",
+      "覆盖用户名。三个 HTTP 引擎用它做 HTTP Basic 认证；RabbitMQ（guest）、ActiveMQ（admin）、达梦（SYSDBA）有引擎默认值。",
   }),
   secure: optional(Schema.Boolean).annotate({
-    description: "Use TLS: HTTPS for elasticsearch / rabbitmq / activemq, rediss for redis. Ignored by the SQL engines.",
+    description: "走 TLS：elasticsearch / rabbitmq / activemq 用 HTTPS，redis 用 rediss。SQL 引擎忽略这一项。",
   }),
   timeout: optional(
     Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)).check(Schema.isLessThanOrEqualTo(120)),
   ).annotate({
-    description: "Connection and statement timeout in seconds, 1–120. Defaults to the plugin setting.",
+    description: "连接与语句超时，单位秒，1–120。默认取插件设置。",
   }),
   maxRows: optional(
     Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)).check(Schema.isLessThanOrEqualTo(10_000)),
   ).annotate({
-    description:
-      "Row limit for a SQL result, defaults to the plugin setting. Redis and the HTTP engines are capped by output size instead.",
+    description: "SQL 结果的行数上限，默认取插件设置。Redis 和 HTTP 引擎改按输出大小限制。",
   }),
 }
 
 const body = optional(Schema.String.check(Schema.isMaxLength(1_000_000))).annotate({
   description:
-    'JSON body for an HTTP read that takes one, such as an Elasticsearch "_search" document. It requires statement to be a POST; the other engines ignore it.',
+    'HTTP 读需要正文时传的 JSON，比如 Elasticsearch 的 "_search" 文档。要求 statement 是 POST；其他引擎忽略它。',
 })
 
 const QueryInput = Schema.Struct({ statement, body, ...connection })
@@ -134,13 +133,13 @@ export function register(editor: ToolEditor, ctx: Runtime) {
   editor.namespace({
     name: "dbro",
     description:
-      "Read-only queries over 达梦 8, MySQL, PostgreSQL, Oracle, Redis, Elasticsearch, RabbitMQ and ActiveMQ. One statement per call, written in the engine's own language; anything that could write is rejected before it is sent.",
+      "对达梦 8、MySQL、PostgreSQL、Oracle、Redis、Elasticsearch、RabbitMQ、ActiveMQ 执行只读查询。一次调用只跑一条语句，用引擎自己的语言写；可能产生写入的语句在发出去之前就被拒掉。",
   })
 
   editor.add({
     name: "query",
     description:
-      "Run one read-only statement against any configured backend: SQL, a Redis command, or an HTTP request. The statement is validated for that engine before anything is sent.",
+      "对一个已配置的后端执行一条只读语句：SQL、Redis 命令或 HTTP 请求。语句先按引擎校验，通过之后才发出去。",
     input: QueryInput,
     output: Result,
     options: { namespace: "dbro", permission: "dbro", codemode: true },
@@ -166,7 +165,7 @@ export function register(editor: ToolEditor, ctx: Runtime) {
   editor.add({
     name: "sources",
     description:
-      "List the configured data sources: engine, address, database, default mark and where the password comes from. Plaintext passwords are never returned.",
+      "列出已配置的数据源：引擎、地址、库、是否默认，以及口令从哪里来。不会返回口令原文。",
     input: SourcesInput,
     output: SourcesResult,
     options: { namespace: "dbro", permission: "dbro", codemode: true },
@@ -193,7 +192,7 @@ export function register(editor: ToolEditor, ctx: Runtime) {
   editor.add({
     name: "doctor",
     description:
-      "Open one cheap read per configured data source and report the ones that cannot be reached. Run it before reporting a connection failure.",
+      "对每个已配置的数据源各做一次轻量读取，报出连不上的那些。报告连接失败之前先跑它。",
     input: DoctorInput,
     output: DoctorResult,
     options: { namespace: "dbro", permission: "dbro", codemode: true },
@@ -218,15 +217,15 @@ export function register(editor: ToolEditor, ctx: Runtime) {
           }
         }),
       )
-      const runtime = `Bun ${Bun.version} with mysql2 / pg / dmdb / oracledb, ioredis, and fetch for the HTTP engines`
+      const runtime = `Bun ${Bun.version}，SQL 用 mysql2 / pg / dmdb / oracledb，Redis 用 ioredis，HTTP 引擎用 fetch`
       const content = [
-        `Runtime: ${runtime}`,
+        `运行环境：${runtime}`,
         ...(checks.length === 0
-          ? ["(no data sources configured; pass dialect directly to query an engine)"]
+          ? ["(没有配置数据源；可以直接传 dialect 查询某个引擎)"]
           : checks.map((check) =>
               check.ok
-                ? `- ${check.name} (${LABEL[check.dialect as Dialect] ?? check.dialect}): reachable`
-                : `- ${check.name} (${LABEL[check.dialect as Dialect] ?? check.dialect}): failed: ${check.detail}`,
+                ? `- ${check.name} (${LABEL[check.dialect as Dialect] ?? check.dialect})：可连接`
+                : `- ${check.name} (${LABEL[check.dialect as Dialect] ?? check.dialect})：连接失败：${check.detail}`,
             )),
       ].join("\n")
       return { output: { runtime, checks }, content }
@@ -258,25 +257,25 @@ async function resolve(
   const name = input.source ?? (input.dialect ? undefined : config.defaultSource)
   const source = name ? find(config, name) : undefined
   if (name && !source) {
-    const known = config.sources.map((entry) => entry.name).join(", ") || "(none)"
-    throw new Tool.Error({ message: `No data source named "${name}". Configured: ${known}.` })
+    const known = config.sources.map((entry) => entry.name).join(", ") || "(无)"
+    throw new Tool.Error({ message: `没有名为 "${name}" 的数据源。已配置：${known}。` })
   }
   if (!source && !input.dialect)
     throw new Tool.Error({
-      message: `Missing dialect. Configure sources and defaultSource in the plugin settings, or pass dialect (${VALUES.join(" / ")}) directly.`,
+      message: `缺少 dialect。在插件设置里配置 sources 和 defaultSource，或者直接传 dialect（${VALUES.join(" / ")}）。`,
     })
 
   const dialect = source?.dialect ?? input.dialect!
   if (source && input.dialect && input.dialect !== source.dialect)
     throw new Tool.Error({
-      message: `Data source "${source.name}" is ${source.dialect}, which conflicts with dialect=${input.dialect}.`,
+      message: `数据源 "${source.name}" 是 ${source.dialect}，与 dialect=${input.dialect} 冲突。`,
     })
 
   const credential = await passwordFor(ctx, source, dialect)
   const database = input.database ?? source?.database ?? (dialect === "pg" ? "postgres" : undefined)
   if (!database && (dialect === "mysql" || dialect === "oracle"))
     throw new Tool.Error({
-      message: `${LABEL[dialect]} needs ${dialect === "oracle" ? "a service name" : "a database"}: set database on the data source, or pass it with the call.`,
+      message: `${LABEL[dialect]} 需要${dialect === "oracle" ? "服务名" : "库名"}：在数据源上设置 database，或者调用时传它。`,
     })
 
   return {
@@ -297,21 +296,21 @@ async function resolve(
 async function passwordFor(ctx: Runtime, source: Source | undefined, dialect: Dialect) {
   if (source) {
     const secret = await readSecret(ctx, `source.${source.name}.password`)
-    if (secret !== undefined) return { password: secret, from: "plugin encrypted secret" }
+    if (secret !== undefined) return { password: secret, from: "插件加密凭据" }
     if (source.password !== undefined)
-      return { password: source.password, from: "plaintext password in the plugin configuration" }
+      return { password: source.password, from: "插件配置里的明文口令" }
     const env = passwordEnv(source)
     const value = process.env[env]
-    if (value !== undefined) return { password: value, from: `environment variable ${env}` }
+    if (value !== undefined) return { password: value, from: `环境变量 ${env}` }
   }
   const env = PASSWORD_ENV[dialect]
   const value = process.env[env]
-  if (value !== undefined) return { password: value, from: `environment variable ${env}` }
+  if (value !== undefined) return { password: value, from: `环境变量 ${env}` }
   const fallback = DEFAULT_PASSWORD[dialect]
   return {
     password: undefined,
     from:
-      fallback === undefined ? "not set; the driver default applies" : `not set; the engine default (${fallback}) applies`,
+      fallback === undefined ? "未设置，使用驱动默认值" : `未设置，使用引擎默认值（${fallback}）`,
   }
 }
 
@@ -336,13 +335,13 @@ async function run(
     return await driver.run(requestFor(target, statement, body, signal))
   } catch (error) {
     if (error instanceof Rejected)
-      throw new Tool.Error({ message: `The read-only gate rejected this statement: ${error.message}` })
+      throw new Tool.Error({ message: `只读门禁拒绝了这条语句：${error.message}` })
     if (error instanceof Timeout)
       throw new Tool.Error({
-        message: `The statement was stopped after ${target.timeout}s. Narrow the result, add filters, or raise timeout (max 120).`,
+        message: `语句在 ${target.timeout}s 后被中止。收窄结果、加过滤条件，或者调大 timeout（最大 120）。`,
       })
-    if (error instanceof Cancelled) throw new Tool.Error({ message: "The statement was cancelled." })
-    throw new Tool.Error({ message: `The statement failed: ${error instanceof Error ? error.message : String(error)}` })
+    if (error instanceof Cancelled) throw new Tool.Error({ message: "语句已取消。" })
+    throw new Tool.Error({ message: `语句执行失败：${error instanceof Error ? error.message : String(error)}` })
   }
 }
 
@@ -385,7 +384,7 @@ function render(result: { text: string; truncated: boolean; note?: string }) {
     result.text,
     result.note ? `--- note ---\n${result.note}` : "",
     result.truncated
-      ? `--- output truncated (limit ${MAX_OUTPUT} characters); narrow the query or aggregate before retrying ---`
+      ? `--- 输出已截断（上限 ${MAX_OUTPUT} 字符）；收窄查询或先聚合再重试 ---`
       : "",
   ]
     .filter(Boolean)
@@ -409,12 +408,12 @@ function describeSources(output: {
 }) {
   const lines = output.sources.map(
     (source) =>
-      `- ${source.default ? "* " : "  "}${source.name} (${LABEL[source.dialect as Dialect] ?? source.dialect}) ${source.secure ? "tls:" : ""}${source.host}:${source.port}/${source.database ?? "(default)"} user ${source.user || "(none)"} | password: ${source.passwordFrom}`,
+      `- ${source.default ? "* " : "  "}${source.name} (${LABEL[source.dialect as Dialect] ?? source.dialect}) ${source.secure ? "tls:" : ""}${source.host}:${source.port}/${source.database ?? "(默认)"} 用户 ${source.user || "(无)"} | 口令：${source.passwordFrom}`,
   )
   if (lines.length === 0)
     lines.push(
-      "(no data sources configured. Add them under the plugin's options in vulkara.json or in the plugin settings.)",
+      "(没有配置数据源。在 vulkara.json 的插件 options 里，或者插件设置里添加。)",
     )
-  if (output.errors.length > 0) lines.push("", "Configuration errors:", ...output.errors.map((error) => `- ${error}`))
+  if (output.errors.length > 0) lines.push("", "配置错误：", ...output.errors.map((error) => `- ${error}`))
   return lines.join("\n")
 }

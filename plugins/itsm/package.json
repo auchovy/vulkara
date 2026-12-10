@@ -15,7 +15,7 @@
   "scripts": {
     "run": "bun src/cli.ts",
     "build": "bun run script/build.ts",
-    "pack": "bun run script/pack.ts",
+    "pack": "bun run ../script/pack.ts",
     "typecheck": "bun check --no-script -p tsconfig.test.json",
     "typecheck:gui": "bun check --no-script -p tsconfig.gui.json",
     "typecheck:tsc": "tsc --noEmit -p tsconfig.test.json"

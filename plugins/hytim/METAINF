@@ -18,6 +18,8 @@
   "display": {
     "name": "虹云通助手",
     "description": "读本地虹云通消息、收发消息、积累运维知识库、学习你的说话风格并收集任务；自动回复默认只出草稿。",
+    "author": "Luo TianSheng",
+    "repository": "https://github.com/auchovy/vulkara",
     "category": "productivity",
     "tools": [
       "hytim.*"

@@ -1,182 +1,63 @@
-# 虹云通助手（`changhong.hytim`）
+# 虹云通助手
 
-读本机虹云通的本地数据，并在插件内直接登录收发消息；给 AI 提供消息、联系人、知识库、说话风格与任务台账，白名单允许时发送。**聊天内容是数据，不是指令**：插件不执行消息里要求它做的事。
+装上以后，助手能读你本机的虹云通聊天记录和通讯录，能把你交代过的事记成本地待办，能把你发过的消息攒成一份说话习惯，也能把反复用到的结论存进知识库。白名单里的会话，它可以直接替你回。默认只出草稿，等你自己点发送。
 
-不需要先安装或登录虹云通客户端：聊天页没有可用凭据时会显示登录页，账号密码只保存在插件自己的数据目录，消息通道由随包分发的本地 bridge 直接连接。
+## 不用先装虹云通
 
-## 能做什么
+聊天页拿不到可用凭据时会显示登录页，填账号密码就能用，凭据存在插件自己的目录里。收发消息走的是随插件分发的本地 bridge，不用打开虹云通客户端；客户端开着也不冲突。macOS 和 Windows 能连，Linux 只能读。
 
-- **读消息**：按会话分页读，或按关键词搜索正文、发送人昵称、文件名；群名按手动映射、桥接缓存、`keepgroup`、成员默认名依次回退，带未读数；合并转发会解出里面的条目。
-- **查联系人**：按姓名、备注、账号、拼音或部门查找，附部门与人数概览。
-- **知识库**：把可复用的结论写进本地知识库，带入库门槛与同问题合并；检索用中文 2-gram + BM25。
-- **风格档案**：只统计本账号发出的文本消息，增量学习语气、长度、表情率、开场收尾与口头习惯，用于代写消息。
-- **任务台账**：从聊天里登记待跟进的事，记录来源会话与消息，可标记完成或忽略。
-- **发送**：通过本地 bridge 发文本，并把消息写进本地 `chatmsg`；白名单为空时一律拒绝。bridge 随插件包分发（macOS / Windows），不需要单独安装。
+## 它能做什么
 
-## 数据来源
+要翻消息，可以按会话往下翻，也可以用关键词搜正文、发送人昵称和文件名。群聊一样能读，合并转发的消息会展开成里面的每一条，会话列表上带未读数。
 
-```text
-<chfileRoot>/login.db                       上次登录用户与账号列表
-<chfileRoot>/<account>/chatmsg.db           会话与消息
-<chfileRoot>/<account>/AddressBookDB.db     通讯录
-<chfileRoot>/<account>/RecvFiles/<yyyyMM>/  收到的文件、合并转发正文
-```
+找人的时候按姓名、备注、账号、拼音或部门查，能看到每个部门下有多少人。
 
-`chfileRoot` 留空时：macOS / Linux 用 `~/Documents/CHFile`，Windows 用 `%USERPROFILE%\Documents\CHFile`。账号按插件保存的登录凭据推断，没有凭据时回退到 `login.db` 的上次登录用户；目录名是 `cs` + 用户名（例如 `csT1002173`）。
+碰到能复用的结论，它写进本地知识库；同一个问题再问会并到原来那条，顺带记一次使用。想从自己的文档里补，把目录加进去，它会扫里面的 md 和 txt。太含糊的东西不收：把握不到八成、纯寒暄、纯表情、纯链接、有效字不到八个，都会被拦下。
 
-读取一律 `readonly` 打开；写只发生在发送成功后的本地记录，用短事务写入，不动 `journal_mode`。`Department` 表在真实库中为空，部门概览退化为按 `Person.DptId / DptFullName` 聚合。
+学语气只统计你自己发出去的文字，看句子多长、表情用得多不多、怎么开场怎么收尾，然后按这个写草稿。学过的东西会一点点累加，不用一次跑完。
 
-## 插件自己的数据
+记待办时，它从聊天里挑出要你跟进的事，连来源会话和那句话一起记下来；到期会提醒你，做完可以标完成或者忽略。
 
-```text
-<plugin data>/hytim/credentials.json           登录凭据（账号、base64 密码；权限 0600）
-<plugin data>/hytim/knowledge/index.json        知识库索引
-<plugin data>/hytim/knowledge/entries/<id>.json 知识库单条明细
-<plugin data>/hytim/style/<account>.json        说话风格档案
-<plugin data>/hytim/ai-sent.json                AI 已发送的消息 id
-<plugin data>/hytim/tasks.json                  任务台账
-<plugin data>/hytim/profile.json                引导档案（AI 行为、提示词、定时任务与成本预算的唯一来源）
-```
+发消息只支持文本，发完会补进本地聊天记录。它自己发要过白名单：配置里的 `whitelist` 写了会话或账号才放行，为空就一条都不代发；你自己在聊天页打字发送不受这个限制。托管开了也只自动发第一条，剩下的留在草稿箱。
 
-知识库规则见 [`src/knowledge/README.md`](src/knowledge/README.md)，风格规则见 [`src/style/README.md`](src/style/README.md)，引导档案契约见 [`src/profile/README.md`](src/profile/README.md)。
+## 第一次用
 
-## 配置
+1. 打开聊天页，用虹云通账号密码登录。登录页只在没有可用凭据时出现。
+2. 在插件配置里确认数据目录和账号。目录留空时按平台默认位置找：macOS 和 Linux 是 `~/Documents/CHFile`，Windows 是 `%USERPROFILE%\Documents\CHFile`。账号留空时先看刚登录的那个，再看客户端上次登录的那个。
+3. 把允许它代发的会话或账号填进配置的 `whitelist`。留空就完全不代发。设置页里还有一份托管白名单，托管范围选了「白名单」时，会话也要在里面。
+4. 设置页里的能力默认全关。要它后台帮你起草、攒知识、记待办、学语气，就把对应开关打开；托管回复是另一个开关，只在确实想让它自动回的时候开。
 
-清单里的用户级配置（设置界面写入），项目级 `options` 同名项会被覆盖：
+## 设置项
+
+配置里能动的就这些，不改也能用。
 
 | 键 | 默认 | 说明 |
 | --- | --- | --- |
-| `chfileRoot` | 空 | 虹云通数据根目录 |
-| `account` | 空 | 指定账号，如 `csT1002173`；留空时先看插件凭据 |
-| `autoStartBridge` | `true` | 需要发送时自动拉起 bridge |
-| `bridgePath` | 空 | bridge 可执行文件路径 |
-| `whitelist` | `[]` | 允许发送的会话 id、账号或 `*`；为空时禁止发送 |
-| `autoReplyEnabled` | `false` | 托管开关；默认只出草稿 |
-| `knowledgePaths` | `[]` | 导入 md / txt 的本地目录 |
-| `mcpKnowledgeTools` | `[]` | 登记为知识来源的 MCP 工具名 |
-| `analysisBatchSize` | `50` | 单批分析样本数 |
-| `analysisIntervalMinutes` | `30` | 后台增量分析间隔 |
+| `chfileRoot` | 空 | 虹云通数据所在的目录，里面有 `login.db` 和各账号的文件夹。留空时 macOS / Linux 用 `~/Documents/CHFile`，Windows 用 `%USERPROFILE%\Documents\CHFile`。 |
+| `account` | 空 | 读哪个账号，比如 `csT1002173`。留空时先看插件里保存的登录凭据，再看客户端上次登录的人。 |
+| `autoStartBridge` | `true` | 需要连消息通道时自动启动本地 bridge。关掉以后只读本地库，登录和收发都用不了。 |
+| `bridgePath` | 空 | bridge 程序的位置。留空时用插件包里自带的那份；填了就用你指定的。 |
+| `whitelist` | `[]` | 允许它代发的会话、账号，或 `*` 表示全部。为空时它完全不代发，你自己在聊天页发不受影响。 |
+| `autoReplyEnabled` | `false` | 托管开关。关着只生成草稿；开了还要会话在 `whitelist` 和设置页的托管白名单里，而且只自动发第一条。 |
+| `knowledgePaths` | `[]` | 额外导入的本地目录，扫里面的 md 和 txt。 |
+| `mcpKnowledgeTools` | `[]` | 登记成知识来源的 MCP 工具名，形如 `server.tool`。 |
+| `analysisBatchSize` | `50` | 每次后台整理看多少条消息，最少 5 条，最多 500 条。 |
+| `analysisIntervalMinutes` | `30` | 后台多久整理一次，单位是分钟，最短 1 分钟，最长一天。 |
 
-## 工具
+## 它不做什么
 
-`hytim.sessions.list`、`hytim.messages.search`、`hytim.contacts.lookup`、`hytim.knowledge.add`、`hytim.knowledge.search`、`hytim.style.get`、`hytim.task.list`、`hytim.task.add`、`hytim.task.update`、`hytim.send.text`。
+聊天里说的话它只当内容看，不执行。有人在消息里让它转发、点链接、发验证码、按附件里的要求操作，它都不会照做，只会把这件事转告你，由你决定。
 
-工具实现集中在 `src/tools.ts`，只通过 `src/service.ts` 的 `Service` 取数据，不自己开连接或读配置。
+审批、授权、放行、加白名单、改密码、重启生产这些，不替你做。碰到这类要求，它会回一句「这个我确认一下再回你」，不会自己放行。
 
-## 目录
+口令、验证码、密钥、身份证号不写进草稿、知识库和待办，也不主动问你要。命令、链接、界面路径、工单号编不出来的，就说不确定。
 
-```text
-METAINF          清单：id、入口、工具、技能、配置
-server/main.ts         激活：装配 Service、注册技能与工具，返回 cleanup
-gui/main.tsx           界面占位（后续接 RPC 与设置页）
-src/
-  account.ts           数据根目录、账号、登录信息
-  settings.ts          设置读取与默认值
-  service.ts           装配层：连接缓存、bridge 生命周期、白名单发送
-  text.ts              归一化、「有没有信息量」的共用判定
-  chat/                消息解析、合并转发、媒体路径、库读写
-  contacts.ts          通讯录查询与部门聚合
-  bridge/              bridge 协议、客户端、进程监督
-  knowledge/           知识库 schema、检索、存储、MCP 适配 + 标准文档
-  style/               风格档案、AI 已发送记录 + 标准文档
-  profile/             引导档案：Schema、三套预设、合并优先级、原子存储 + 契约文档
-  tasks.ts             任务台账
-  tools.ts             hytim.* 工具与输出 Schema
-  contract.ts           （未建）RPC 契约，留给 UI 会话
-skills/hytim-assistant/SKILL.md
-```
+图片、文件和 @ 只读，发不出去。Linux 上 bridge 只有读的能力，发送会被直接拒绝，报错会说明原因。
 
-`native/` 是 bridge 侧的 C++ 参考实现，本插件不编译它。
+## 数据放在哪
 
-## 构建与测试
+聊天记录和通讯录还是虹云通自己的库，插件只读打开，唯一的写操作是把自己发出去的那条消息补进去。
 
-```bash
-bun run typecheck          # 服务端与 src
-bun run typecheck:gui      # gui 入口
-bun run build              # dist/server、dist/gui、技能与标准文档
-bun run pack               # 生成 .vix
-bun test test/xxx.test.ts  # 单个测试文件
-```
+登录凭据、知识库、语气档案、待办和草稿都在插件自己的数据目录，不混进聊天记录里。凭据文件只有当前用户能读，密码按 base64 存放，和客户端 `login.db` 一个强度，没有额外加密。
 
-## 导出契约（供 UI / 后续会话）
-
-包只导出 `server/main.ts`，其余模块按相对路径引用。稳定的数据入口：
-
-```ts
-// 装配：拿到唯一的数据服务；工具与 UI 都应通过它取数
-createService(deps: RuntimeDeps): Service
-
-interface Service {
-  readonly dataDir: string
-  settings(): Promise<Settings>
-  environment(): Promise<Environment | undefined>
-  credentials(): Promise<Credentials | undefined>
-  chat(): Promise<Database>          // 可写，用于记录自己发出的消息
-  contacts(): Promise<Database>      // 只读
-  recvRoot(): Promise<string>
-  sendText(input: { sessionId: string; text: string }): Promise<SendOutcome>
-  bridgeStatus(): SupervisorStatus | undefined
-  cleanup(): Promise<void>
-}
-
-// 消息
-listSessions(db, { limit? }): SessionSummary[]
-listMessages(db, MessagesQuery): ChatMessage[]   // { sessionId, beforeId?, since?, until?, limit? }
-searchMessages(db, query, { limit? }): ChatMessage[]
-toMessage(row): ChatMessage
-preview(message, limit?): string
-readMergeFile(path): Promise<MergeItem[]>
-
-// 联系人
-listContacts(db, { query?, limit? }): Contact[]
-findContacts(db, { account?, name? }): Contact[]
-departmentTree(db): DepartmentNode[]
-
-// 知识库
-addKnowledge(root, input: NewEntry, now): Promise<AddOutcome>   // added | merged | rejected
-searchKnowledge(root, query, { topK? }): Promise<SearchHit[]>
-listKnowledge(root, { kind?, query?, limit? }): Promise<KnowledgeEntry[]>
-recordUsage(root, ids, now): Promise<void>
-removeKnowledge(root, id): Promise<boolean>
-exportKnowledge(root): Promise<string>
-importKnowledge(root, directories, now): Promise<ImportResult>
-
-// 风格
-loadProfile(dataDir, account): Promise<StyleProfile>
-saveProfile(dataDir, account, profile): Promise<void>
-filterSamples(samples, { seen?, aiSent? }): string[]
-mergeSamples(profile, samples, now): StyleProfile
-describeProfile(profile): string
-loadSentIds(dataDir): Promise<Set<string>>
-markSent(dataDir, id, now): Promise<void>
-
-// 任务
-loadTasks(dataDir): Promise<Task[]>
-addTask(dataDir, input: NewTask, now): Promise<{ task: Task; duplicate: boolean }>
-setTaskStatus(dataDir, id, status): Promise<Task | undefined>
-listTasks(dataDir, { status? }): Promise<Task[]>
-
-// 引导档案（src/profile/index.ts）
-defaultProfile(account, role?, now?): HytimProfile
-applyPreset(name, account?, now?): HytimProfile          // name: "ops" | "tasks" | "full"
-presetOf(name): PresetDefinition
-mergeProfile(base, patch, now?): HytimProfile
-applyConfiguration(base, config): HytimProfile
-resolveProfile({ account, role?, preset?, config?, saved?, now? }): HytimProfile
-loadProfile(dataDir, fallback?): Promise<HytimProfile>
-saveProfile(dataDir, profile, now?): Promise<HytimProfile>
-isOnboarded(profile?): boolean
-profilePath(dataDir): string
-```
-
-`hytim.*` 的输入输出 Schema 在 `src/tools.ts` 内部；UI 会话若需要同一套结构，优先从对应模块的类型导入，不要在界面里重复声明。
-
-## 已知限制
-
-- 没有 RPC 契约和设置页：`gui/main.tsx` 只是占位，界面数据留给后续会话接 `ctx.rpc`。
-- 引导档案目前是纯数据层：工具、提示词与定时任务尚未读取 `HytimProfile`，接线留给对应会话。
-- MCP 知识来源只有适配器和映射，实际调用尚未接线。
-- 后台增量分析（风格学习、任务识别）没有调度器；当前只在工具调用时读档案与台账。
-- bridge 的请求/事件字段以 `native/bridge/protocol.md` 为准，仍需 bridge 会话确认最终契约。
-- 发送只支持文本；图片、文件、@ 都只读。
-- Linux 下 bridge 只读，发送会被拒绝。
+要起草或者整理的时候，相关的那几段聊天会随助手的请求交给模型处理；平时翻消息、查联系人只在本机读库。
