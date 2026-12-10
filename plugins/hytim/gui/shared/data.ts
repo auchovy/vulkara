@@ -17,7 +17,7 @@ import type { StyleProfile } from "../../src/style/profile.js"
  * 只读客户端库、读写档案、风格与知识库都在这一层，窗口侧完全不碰文件系统。
  */
 
-const PLUGIN_ID = "changhong.vulkara.hytim"
+const PLUGIN_ID = "changhong.hytim"
 
 /**
  * 数据目录。宿主目前没有把 plugin data 路径交给 GUI 主进程，所以默认按服务端的规则推导：

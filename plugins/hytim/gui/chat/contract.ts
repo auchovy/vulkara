@@ -341,7 +341,7 @@ export const ChatState = Schema.Struct({
 
 /** 聊天主界面的 Ipc。state 是每个窗口一份的快照，方法改完就推新的。 */
 export const ChatIpc = Ipc.define({
-  id: "changhong.vulkara.hytim.chat",
+  id: "changhong.hytim.chat",
   state: ChatState,
   methods: {
     /** 重新读库：会话列表、当前会话最新一页、未读、草稿。窗口每 4 秒调用一次。 */

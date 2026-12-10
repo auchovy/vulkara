@@ -142,7 +142,7 @@ export function provideChatIpc(ctx: MainContext): IpcProvider<typeof ChatIpc.spe
     return next
   }
   // 插件自带的桥接安装在 exc 下；打包布局与版本无关，路径固定。
-  const pluginRoot = join(homedir(), ".vulkara", "vix", "changhong.vulkara.hytim")
+  const pluginRoot = join(homedir(), ".vulkara", "vix", "changhong.hytim")
 
   let current = emptyState("loading")
   let selected = ""
