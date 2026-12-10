@@ -74,6 +74,15 @@ export function reachable(info: Info): Info {
   return { ...info, url: url.origin }
 }
 
+/** The timeout a client reports when no attempt registered, carrying whatever the attempts said on stderr. */
+export function timeoutError(stderr: string) {
+  return new Error(
+    stderr
+      ? `Timed out waiting for the background service to start\n${stderr}`
+      : "Timed out waiting for the background service to start",
+  )
+}
+
 /** Ask a registered owner for its health and classify the answer. */
 export async function probeResult(info: Info, timeout = defaultEnsureTiming.requestTimeout) {
   const local = reachable(info)

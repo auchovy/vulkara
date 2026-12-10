@@ -4,7 +4,7 @@ import { contenderPool, spawnServiceContender } from "../service-contender.js"
 import { defaultEnsureTiming, ensureTiming, type EnsureTiming } from "../service-timing.js"
 import { matchesVersion } from "../service-version.js"
 import { PtyHandoff } from "../pty-handoff.js"
-import { channelFilename, decide, fallback, headers, probeResult, reachable, same } from "../service-probe.js"
+import { channelFilename, decide, fallback, headers, probeResult, reachable, same, timeoutError } from "../service-probe.js"
 
 export * from "../service.js"
 export { channelFilename, headers }
@@ -122,7 +122,7 @@ export const ensure = Effect.fn("service.ensure")(function* (options: EnsureOpti
     Effect.ensuring(Effect.sync(() => pool.releaseAll())),
   )
   if (Option.isNone(found))
-    return yield* Effect.fail(pool.failure() ?? new Error("Timed out waiting for the background service to start"))
+    return yield* Effect.fail(pool.failure() ?? timeoutError(pool.stderr()))
   return found.value.endpoint
 })
 

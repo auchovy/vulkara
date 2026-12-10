@@ -61,11 +61,21 @@ export function spawnServiceContender(
 export function contenderPool(timing: EnsureTiming) {
   const contenders = new Set<ServiceContender>()
   let failure: Error | undefined
+  let cleanStderr = ""
   let spawnDelay = timing.spawnDelay
   let lastSpawn = 0
   return {
     /** The first startup failure seen since the last eviction. */
     failure: () => failure,
+    /**
+     * Why recent attempts ended. A service-mode loser exits cleanly, so its stderr is the only trace it leaves, and
+     * without it a timeout reports nothing at all.
+     */
+    stderr() {
+      const live = [...contenders].map((item) => item.stderr()).filter(Boolean)
+
+      return [...live, cleanStderr].filter(Boolean).join("\n")
+    },
     /** A registered service answered, so the next attempt waits the base delay again. */
     serviceAnswered() {
       spawnDelay = timing.spawnDelay
@@ -92,6 +102,8 @@ export function contenderPool(timing: EnsureTiming) {
     reap() {
       const finished = [...contenders].filter(contenderFinished)
       failure ??= finished.map(contenderFailure).find((error) => error !== undefined)
+      const reported = finished.map((item) => item.stderr()).filter(Boolean).pop()
+      if (reported !== undefined) cleanStderr = reported
       if (finished.some((item) => item.child.exitCode === 0))
         spawnDelay = Math.min(spawnDelay * 2, timing.maxSpawnDelay)
       finished.forEach((item) => contenders.delete(item))

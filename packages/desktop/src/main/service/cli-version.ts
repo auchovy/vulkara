@@ -21,12 +21,13 @@ export function serviceVersion(input: {
 }
 
 // Retrying on timeout can also replace a server stuck in a migration longer than 120 s, which is accepted.
+// A timeout that carries the attempts' stderr is still a timeout, so it is matched by its prefix.
 export function shouldRetryEnsure(version: string | undefined, message: string) {
   if (version !== undefined) return false
 
   return (
     message === "Background service failed to start" ||
-    message === "Timed out waiting for the background service to start"
+    message.startsWith("Timed out waiting for the background service to start")
   )
 }
 

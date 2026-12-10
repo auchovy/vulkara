@@ -32,6 +32,16 @@ test("remembers the first startup failure and reports it once no attempt is left
   expect(pool.reap()?.message).toContain("first failure")
 })
 
+test("a contender that exits cleanly still leaves its stderr for a timeout", async () => {
+  const pool = contenderPool({ ...defaultEnsureTiming, spawnDelay: 0 })
+  const loser = spawn(`console.error("A server already holds this environment"); process.exit(0)`)
+  pool.add(loser)
+  await finished(loser)
+
+  expect(pool.reap()).toBeUndefined()
+  expect(pool.stderr()).toContain("A server already holds this environment")
+})
+
 test("evicting a replaced owner forgets its failure and restarts the spawn clock", async () => {
   const pool = contenderPool({ ...defaultEnsureTiming, spawnDelay: 60_000 })
   const owner = running()

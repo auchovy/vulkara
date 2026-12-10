@@ -33,6 +33,12 @@ describe("cli-version", () => {
     { version: undefined, message: "Timed out waiting for the background service to start", expected: true },
     {
       version: undefined,
+      message:
+        "Timed out waiting for the background service to start\nA server already holds this environment; another process is serving C:\\data\\vulkara-local.db.",
+      expected: true,
+    },
+    {
+      version: undefined,
       message: "Background service uses an incompatible health protocol. Update this client or explicitly restart the service.",
       expected: false,
     },

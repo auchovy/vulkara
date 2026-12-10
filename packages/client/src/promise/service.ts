@@ -4,7 +4,7 @@ import { contenderPool, spawnServiceContender } from "../service-contender.js"
 import { defaultEnsureTiming, ensureTiming, type EnsureTiming } from "../service-timing.js"
 import { matchesVersion } from "../service-version.js"
 import { PtyHandoff } from "../pty-handoff.js"
-import { channelFilename, decide, fallback, headers, probeResult, reachable, same } from "../service-probe.js"
+import { channelFilename, decide, fallback, headers, probeResult, reachable, same, timeoutError } from "../service-probe.js"
 
 export * from "../service.js"
 export { channelFilename, fallback, headers }
@@ -49,8 +49,7 @@ export async function ensure(options: EnsureOptions = {}): Promise<Endpoint> {
 
   try {
     while (true) {
-      if (Date.now() >= deadline)
-        throw pool.failure() ?? new Error("Timed out waiting for the background service to start")
+      if (Date.now() >= deadline) throw pool.failure() ?? timeoutError(pool.stderr())
       const registration = await registered(options.file, timing.requestTimeout)
       if (registration.timedOut && registration.info !== undefined) {
         timeouts = {
