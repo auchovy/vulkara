@@ -84,8 +84,8 @@ test.each(channels)("channel identity for $channel", ({ channel, appId, feed }) 
 
 test("legacy Linux launcher stays hidden", async () => {
   const desktop = await Bun.file(path.join(import.meta.dirname, "resources/linux/vulkara-desktop.desktop")).text()
-  expect(desktop).toContain("Exec=/opt/Vulkara/ai.vulkara %U")
-  expect(desktop).toContain("Icon=ai.vulkara")
+  expect(desktop).toContain("Exec=/opt/Vulkara/changhong.vulkara %U")
+  expect(desktop).toContain("Icon=changhong.vulkara")
   expect(desktop).toContain("StartupWMClass=changhong.vulkara.desktop")
   expect(desktop).toContain("NoDisplay=true")
 })
@@ -139,6 +139,7 @@ test("shared packaging defaults", async () => {
   expect(config.extraResources).toEqual([
     { from: "resources/", to: "", filter: ["vulkara-cli", "vulkara-cli.exe", "vulkara-cli.version"] },
     ...optional("distribution"),
+    ...optional("builtin"),
     // Each installer carries the shared model plus only its own embedding target directory.
     ...(embedding && existsSync(path.join(import.meta.dirname, "resources", "embedding"))
       ? [{ from: "resources/embedding", to: "embedding", filter: [...rootFileNames(), `${embedding}/**/*`] }]

@@ -44,14 +44,22 @@ async function fetchProviderIcons() {
   const url = process.env.VULKARA_MODELS_URL || "https://vk.tianhan.cc/models"
 
   const providers = await fetch(`${url}/api.json`)
-    .then((res) => res.json())
-    .then((json) => Object.keys(json))
+    .then((res) => (res.ok ? res.json() : undefined))
+    .then((json) => (json ? Object.keys(json) : undefined))
+    .catch(() => undefined)
+
+  // A missing catalog is not a build failure: the icons are decorative and the
+  // committed set already covers the providers this build ships with.
+  if (!providers) return
 
   await Promise.all(
     providers.map((provider) =>
       fetch(`${url}/logos/${provider}.svg`)
-        .then((res) => res.text())
-        .then((svg) => fs.writeFileSync(`./src/assets/icons/provider/${provider}.svg`, svg)),
+        .then((res) => (res.ok ? res.text() : undefined))
+        .then((svg) => {
+          if (svg) fs.writeFileSync(`./src/assets/icons/provider/${provider}.svg`, svg)
+        })
+        .catch(() => undefined),
     ),
   )
 }

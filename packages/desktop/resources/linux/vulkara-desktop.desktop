@@ -1,6 +1,6 @@
 [Desktop Entry]
 Name=Vulkara
-Exec=/opt/vulkara/changhong.vulkara %U
+Exec=/opt/Vulkara/changhong.vulkara %U
 Terminal=false
 Type=Application
 Icon=changhong.vulkara

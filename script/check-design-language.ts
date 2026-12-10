@@ -202,7 +202,6 @@ async function changedFiles() {
 function isClientSource(file: string) {
   if (!/\.(css|tsx)$/.test(file)) return false
   if (file.endsWith(".stories.tsx")) return false
-  if (file.startsWith("packages/web/")) return false
   return ["packages/ui/", "packages/app/", "packages/session-ui/", "packages/gui-plugins/", "packages/desktop/"].some(
     (prefix) => file.startsWith(prefix),
   )
