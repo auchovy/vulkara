@@ -21,7 +21,9 @@ afterEach(() => {
   process.off("unhandledRejection", recordUnhandled)
 })
 
-function setup(options: { readClipboardImage?: () => Promise<File | null> } = {}) {
+function setup(
+  options: { readClipboardImage?: () => Promise<File | null>; local?: boolean; path?: string } = {},
+) {
   const [store, setStore] = createStore<{ prompt: ComposerPrompt; cursor: number }>({
     prompt: [{ type: "text", content: "", start: 0, end: 0 }],
     cursor: 0,
@@ -45,7 +47,7 @@ function setup(options: { readClipboardImage?: () => Promise<File | null> } = {}
       directory: () => "/repo",
       destination: () => ({
         input: { image: true, pdf: true },
-        local: false,
+        local: options.local ?? false,
         upload: () => Promise.reject(new Error("inline images must not upload")),
       }),
       isDialogActive: () => false,
@@ -54,6 +56,7 @@ function setup(options: { readClipboardImage?: () => Promise<File | null> } = {}
       onUploadError: (error) => errors.push(error),
       store: () => Promise.reject(failure),
       readClipboardImage: options.readClipboardImage,
+      getPathForFile: () => options.path ?? "",
     })
 
     return null
@@ -135,6 +138,31 @@ describe("Composer attachment persistence failures", () => {
     expect(added).toBe(false)
     expect(errors).toEqual([failure])
     expect(unhandled).toEqual([])
+    dispose()
+  })
+})
+
+describe("Composer attachments whose bytes the renderer cannot read", () => {
+  test("a folder dropped from the file manager attaches by path", async () => {
+    const notFound = new DOMException(
+      "A requested file or directory could not be found at the time an operation was processed.",
+      "NotFoundError",
+    )
+
+    const folder = new File([], "Screenshots")
+    // Chromium refuses to read the bytes of a folder dropped from the file manager.
+    Object.defineProperty(folder, "slice", { value: () => ({ arrayBuffer: () => Promise.reject(notFound) }) })
+    const { attachments, errors, store, dispose } = setup({ local: true, path: "/repo/Screenshots" })
+
+    expect(await attachments.addAttachments([folder])).toBe(true)
+
+    expect(errors).toEqual([])
+    expect(unhandled).toEqual([])
+    expect(store.prompt.find((part) => part.type === "path")).toMatchObject({
+      type: "path",
+      mime: "application/x-directory",
+      path: "/repo/Screenshots",
+    })
     dispose()
   })
 })
