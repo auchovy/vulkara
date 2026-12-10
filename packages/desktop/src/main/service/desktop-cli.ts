@@ -8,7 +8,7 @@ import { Context, Effect, FileSystem, Layer, Option, Path, Schema } from "effect
 import { DesktopPaths } from "../paths"
 import { BUNDLED_CLI_VERSION_KEY } from "../storage/keys"
 import { getStore } from "../storage/store"
-import { parseCliVersion, stageName } from "./cli-version"
+import { parseCliVersion, stageMatches, stageName } from "./cli-version"
 import { DesktopCliState } from "./desktop-cli-state"
 
 const execFileAsync = promisify(execFile)
@@ -20,10 +20,17 @@ export interface Resolved {
   readonly version: string
   readonly command: readonly string[]
   readonly binary?: string
+  /** The bundled executable the staged copy came from, absent when the CLI runs from the source tree. */
+  readonly source?: string
 }
 
 export interface Interface {
   readonly resolve: Effect.Effect<Resolved>
+  /**
+   * Rewrites the staged copy from the bundled executable when a start failed. Runs at most once per launch:
+   * a second failure is not a bad copy, so repeating the work would only delay the error the user needs.
+   */
+  readonly reinstall: Effect.Effect<Resolved>
 }
 
 export class Service extends Context.Service<Service, Interface>()("vulkara/desktop/DesktopCli") {}
@@ -31,12 +38,15 @@ export class Service extends Context.Service<Service, Interface>()("vulkara/desk
 export const layer = Layer.effect(
   Service,
   Effect.gen(function* () {
+    const context = yield* Effect.context<FileSystem.FileSystem | Path.Path>()
     // A failed lookup (for example a stage copy that antivirus held open) runs again on the next use.
-    const resolve = yield* DesktopCliState.make(
-      make().pipe(Effect.provide(yield* Effect.context<FileSystem.FileSystem | Path.Path>()), Effect.orDie),
+    const resolve = yield* DesktopCliState.make(make().pipe(Effect.provide(context), Effect.orDie))
+
+    const reinstall = yield* Effect.cached(
+      resolve.pipe(Effect.flatMap(reinstallCli), Effect.provide(context), Effect.orDie),
     )
 
-    return Service.of({ resolve })
+    return Service.of({ resolve, reinstall })
   }),
 )
 
@@ -75,9 +85,19 @@ const resolveBundledCli = Effect.fn("DesktopCli.resolveBundled")(function* (isol
 
   yield* Effect.logInfo("v2 CLI executable resolved", { bundled, packaged: app.isPackaged })
   const version = yield* bundledVersion(bundled)
-  const binary = app.isPackaged || isolated ? yield* installCli(bundled, version) : bundled
+  const identity = yield* bundleIdentity(bundled)
+  const binary = app.isPackaged || isolated ? yield* installCli(bundled, version, identity) : bundled
 
-  return { version, binary, command: [binary] }
+  return { version, binary, command: [binary], source: bundled }
+})
+
+// Identifies the bundled executable by size and mtime: cheap enough to run before the first window, and a
+// rebuilt CLI always differs in at least one of them.
+const bundleIdentity = Effect.fn("DesktopCli.bundleIdentity")(function* (bundled: string) {
+  const fs = yield* FileSystem.FileSystem
+  const stat = yield* fs.stat(bundled).pipe(Effect.orElseSucceed(() => undefined))
+
+  return stat ? `${stat.size}:${Option.getOrUndefined(stat.mtime)?.getTime() ?? ""}` : ""
 })
 
 // Spawning the bundled executable for `--version` costs ~400 ms of startup on a 200 MB binary (and
@@ -85,7 +105,6 @@ const resolveBundledCli = Effect.fn("DesktopCli.resolveBundled")(function* (isol
 // writes the version next to the executable, so a packaged app never spawns; the per-identity cache
 // covers executables that arrived without that file.
 const bundledVersion = Effect.fn("DesktopCli.bundledVersion")(function* (bundled: string) {
-  const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
 
   // Synchronous on purpose: this sits on the path to the first window's IPC port, and a queued
@@ -104,8 +123,7 @@ const bundledVersion = Effect.fn("DesktopCli.bundledVersion")(function* (bundled
     return shipped
   }
 
-  const stat = yield* fs.stat(bundled).pipe(Effect.orElseSucceed(() => undefined))
-  const identity = stat ? `${stat.size}:${Option.getOrUndefined(stat.mtime)?.getTime() ?? ""}` : undefined
+  const identity = yield* bundleIdentity(bundled)
   const store = getStore()
   const cached = Option.getOrUndefined(Schema.decodeUnknownOption(VersionCache)(store.get(BUNDLED_CLI_VERSION_KEY)))
 
@@ -127,15 +145,21 @@ const VersionCache = Schema.Struct({ path: Schema.String, identity: Schema.Strin
 
 const ExecFailure = Schema.Struct({ stdout: Schema.optional(Schema.String), stderr: Schema.optional(Schema.String) })
 
-const installCli = Effect.fn("DesktopCli.install")(function* (source: string, version: string) {
+const installCli = Effect.fn("DesktopCli.install")(function* (
+  source: string,
+  version: string,
+  identity: string,
+  force = false,
+) {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   // x64 and ARM64 installers share userData on Windows ARM64, so a same-version switch must not reuse the other copy.
   const stage = stageName(version)
   const directory = path.join(app.getPath("userData"), "cli", stage)
   const destination = path.join(directory, executableName())
+  const marker = path.join(directory, "identity")
 
-  if (existsSync(destination)) {
+  if (!force && existsSync(destination) && stageMatches(stagedIdentity(marker), identity)) {
     yield* Effect.logInfo("v2 CLI staged executable reused", { path: destination, version })
 
     return destination
@@ -149,10 +173,33 @@ const installCli = Effect.fn("DesktopCli.install")(function* (source: string, ve
   yield* fs
     .rename(temp, destination)
     .pipe(Effect.catch((error) => fs.remove(temp, { force: true }).pipe(Effect.andThen(Effect.fail(error)))))
+  yield* fs.writeFileString(marker, identity)
   yield* Effect.logInfo("v2 CLI executable staged", { source, path: destination, version })
 
   return destination
 })
+
+// The staged copy is the only cache this app owns, and it can be unusable while its version and identity
+// marker both still match: a copy interrupted by a shutdown, or a build whose bundled runtime never
+// shipped. Rewriting it from the bundle is the one repair that does not depend on knowing what broke.
+const reinstallCli = Effect.fn("DesktopCli.reinstall")(function* (current: Resolved) {
+  if (!current.source || !current.binary) return current
+
+  const identity = yield* bundleIdentity(current.source)
+  const binary = yield* installCli(current.source, current.version, identity, true)
+  yield* Effect.logInfo("v2 CLI staged executable replaced", { source: current.source, path: binary })
+
+  return { ...current, binary, command: [binary] } satisfies Resolved
+})
+
+// Synchronous for the same reason as the version file above: it sits on the path to the first window.
+const stagedIdentity = (marker: string) => {
+  try {
+    return readFileSync(marker, "utf8").trim()
+  } catch {
+    return ""
+  }
+}
 
 const run = Effect.fn("DesktopCli.run")(function* (binary: string, args: string[]) {
   yield* Effect.logInfo("v2 CLI command started", { binary, args })

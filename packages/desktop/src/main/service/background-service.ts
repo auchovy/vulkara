@@ -18,8 +18,8 @@ export * as BackgroundService from "./background-service"
 const RegisteredService = Schema.Struct({ version: Schema.optional(Schema.String) })
 
 export interface Interface {
-  readonly connection: Effect.Effect<SidecarCredentials.Data>
-  readonly reconnect: Effect.Effect<SidecarCredentials.Data>
+  readonly connection: Effect.Effect<SidecarCredentials.Data, Error>
+  readonly reconnect: Effect.Effect<SidecarCredentials.Data, Error>
 }
 
 export class Service extends Context.Service<Service, Interface>()("vulkara/desktop/BackgroundService") {}
@@ -57,16 +57,17 @@ const probe = Effect.fn("BackgroundService.probe")(function* () {
 
 const ensure = Effect.fn("BackgroundService.ensure")(function* (mode: BackgroundServiceMachine.ConnectMode) {
   const runFork = Effect.runForkWith(yield* Effect.context<FileSystem.FileSystem | Path.Path>())
+  const desktopCli = yield* DesktopCli.Service
   const setup = yield* prepare(mode)
 
-  const run = (version = setup.version) =>
+  const start = (cli: DesktopCli.Resolved, version = setup.version) =>
     setup.client.Service.ensure({
       file: setup.file,
       version,
       // A fixed port makes a second contender fail to bind and back off; port 0 never collides, so two
       // services could boot against the same database.
       command: [
-        ...setup.cli.command,
+        ...cli.command,
         "serve",
         "--service",
         ...(setup.isolated
@@ -77,11 +78,22 @@ const ensure = Effect.fn("BackgroundService.ensure")(function* (mode: Background
         runFork(Effect.logInfo("v2 CLI background service starting", { reason, previousVersion })),
     })
 
+  // The staged CLI is a cache the app owns, so a start failure gets one repair before the user sees it:
+  // rewrite the copy from the bundle and try again. A failure that outlives that repair is not a cache
+  // problem, so it reports instead of looping.
   const service = yield* Effect.tryPromise(() =>
-    run().catch((error) => {
-      if (!shouldRetryEnsure(setup.version, error instanceof Error ? error.message : String(error))) throw error
+    start(setup.cli).catch(async (error) => {
+      if (!app.isPackaged && !setup.isolated) throw error
 
-      return run(setup.cli.version)
+      const message = error instanceof Error ? error.message : String(error)
+
+      const cli = await Effect.runPromise(desktopCli.reinstall).catch((failure) => {
+        runFork(Effect.logError("failed to replace the staged v2 CLI", { failure }))
+
+        return setup.cli
+      })
+
+      return start(cli, shouldRetryEnsure(setup.version, message) ? setup.cli.version : setup.version)
     }),
   )
 
@@ -157,13 +169,17 @@ const adopt = Effect.fn("BackgroundService.adopt")(function* (
     Effect.gen(function* () {
       const embeddingUrl = resolveServerUrl()
       const deadline = Date.now() + 30_000
+
       while (Date.now() < deadline) {
         if (yield* Effect.promise(() => probeServer(embeddingUrl, 2_000))) {
           yield* Effect.logInfo("embedding server ready", { url: embeddingUrl })
+
           return
         }
+
         yield* Effect.sleep("1 second")
       }
+
       yield* Effect.logError(
         "embedding server never became reachable; memory and knowledge stay on the lexical channel",
         { url: embeddingUrl },

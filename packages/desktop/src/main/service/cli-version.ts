@@ -34,6 +34,12 @@ export function stageName(version: string, arch = process.arch) {
   return `${version}-${arch}`.replace(/[^a-zA-Z0-9._-]/g, "-")
 }
 
+// The version alone cannot decide whether a staged CLI is current: rebuilding the same version replaces the
+// bundled binary while the stage name stays the same, so the previous build's copy would be reused forever.
+export function stageMatches(staged: string, identity: string) {
+  return identity !== "" && staged === identity
+}
+
 export function keptStages(bundledVersion: string, runningVersion?: string, arch = process.arch) {
   const stages = [stageName(bundledVersion, arch)]
 

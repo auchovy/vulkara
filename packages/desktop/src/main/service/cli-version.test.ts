@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { keptStages, serviceVersion, shouldRetryEnsure } from "./cli-version"
+import { keptStages, serviceVersion, stageMatches, shouldRetryEnsure } from "./cli-version"
 
 describe("cli-version", () => {
   test.each([
@@ -16,6 +16,16 @@ describe("cli-version", () => {
     { bundled: "2.0.32", running: undefined, expected: ["2.0.32-arm64"] },
   ])("keptStages($bundled, $running)", (input) => {
     expect(keptStages(input.bundled, input.running, "arm64")).toEqual(input.expected)
+  })
+
+  test.each([
+    { staged: "242630608:1765000000000", identity: "242630608:1765000000000", expected: true },
+    // A rebuild of the same version leaves the stage name identical, so the identity has to reject the old copy.
+    { staged: "242630608:1765000000000", identity: "232631040:1765000100000", expected: false },
+    { staged: "", identity: "232631040:1765000100000", expected: false },
+    { staged: "", identity: "", expected: false },
+  ])("stageMatches($staged, $identity) -> $expected", (input) => {
+    expect(stageMatches(input.staged, input.identity)).toBe(input.expected)
   })
 
   test.each([
