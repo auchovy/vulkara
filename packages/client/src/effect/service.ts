@@ -4,7 +4,7 @@ import { contenderPool, spawnServiceContender } from "../service-contender.js"
 import { defaultEnsureTiming, ensureTiming, type EnsureTiming } from "../service-timing.js"
 import { matchesVersion } from "../service-version.js"
 import { PtyHandoff } from "../pty-handoff.js"
-import { channelFilename, decide, fallback, headers, probeResult, same } from "../service-probe.js"
+import { channelFilename, decide, fallback, headers, probeResult, reachable, same } from "../service-probe.js"
 
 export * from "../service.js"
 export { channelFilename, headers }
@@ -154,7 +154,9 @@ const read = Effect.fnUntraced(function* (file?: string) {
   const fs = yield* FileSystem.FileSystem
   const text = yield* fs.readFileString(file ?? fallback()).pipe(Effect.option)
   if (Option.isNone(text)) return undefined
-  return yield* decode(text.value).pipe(Effect.option, Effect.map(Option.getOrUndefined))
+  const info = yield* decode(text.value).pipe(Effect.option, Effect.map(Option.getOrUndefined))
+
+  return info === undefined ? undefined : reachable(info)
 })
 
 const registered = Effect.fnUntraced(function* (file?: string, timeout?: number) {

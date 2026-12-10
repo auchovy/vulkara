@@ -15,6 +15,21 @@ import { accelerate } from "./fixture/service-timing"
 const ensure = accelerate(Service.ensure)
 const stop = accelerate(Service.stop)
 
+test("a registration that advertises a wildcard bind is discovered over loopback", async () => {
+  await using fixture = await serviceFixture()
+  fixture.spawn("graceful")
+  await fixture.waitForFile()
+
+  const original = (await Bun.file(fixture.registration).json()) as { url: string }
+  const port = new URL(original.url).port
+  await Bun.write(fixture.registration, JSON.stringify({ ...original, url: `http://0.0.0.0:${port}` }))
+
+  // A client on Windows cannot connect to 0.0.0.0, so discovery has to hand back the loopback address.
+  expect(await run(Service.discover({ file: fixture.registration, version: "test" }))).toMatchObject({
+    url: `http://127.0.0.1:${port}`,
+  })
+})
+
 test("a concurrent same-version start cannot invalidate a resolved endpoint", async () => {
   await using fixture = await serviceFixture()
   const registration = fixture.registration

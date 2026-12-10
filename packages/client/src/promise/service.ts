@@ -4,7 +4,7 @@ import { contenderPool, spawnServiceContender } from "../service-contender.js"
 import { defaultEnsureTiming, ensureTiming, type EnsureTiming } from "../service-timing.js"
 import { matchesVersion } from "../service-version.js"
 import { PtyHandoff } from "../pty-handoff.js"
-import { channelFilename, decide, fallback, headers, probeResult, same } from "../service-probe.js"
+import { channelFilename, decide, fallback, headers, probeResult, reachable, same } from "../service-probe.js"
 
 export * from "../service.js"
 export { channelFilename, fallback, headers }
@@ -115,7 +115,7 @@ async function read(file?: string) {
   const text = await readFile(file ?? fallback(), "utf8").catch(() => undefined)
   if (text === undefined) return undefined
   try {
-    return JSON.parse(text) as Info
+    return reachable(JSON.parse(text) as Info)
   } catch {
     return undefined
   }

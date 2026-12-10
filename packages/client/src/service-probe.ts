@@ -60,14 +60,29 @@ export function same(left: Info, right: Info) {
   return left.id === right.id && left.version === right.version && left.url === right.url && left.pid === right.pid
 }
 
+/**
+ * A service that binds the wildcard address registers `0.0.0.0`, which no client can connect to on Windows. The
+ * service is local either way, so every client works with the address it can actually reach.
+ */
+export function reachable(info: Info): Info {
+  if (!URL.canParse(info.url)) return info
+  const url = new URL(info.url)
+
+  if (url.hostname !== "0.0.0.0" && url.hostname !== "[::]") return info
+  url.hostname = "127.0.0.1"
+
+  return { ...info, url: url.origin }
+}
+
 /** Ask a registered owner for its health and classify the answer. */
 export async function probeResult(info: Info, timeout = defaultEnsureTiming.requestTimeout) {
+  const local = reachable(info)
   const endpoint = {
-    url: info.url,
-    auth: info.password === undefined ? undefined : { type: "basic", username: "vulkara", password: info.password },
+    url: local.url,
+    auth: local.password === undefined ? undefined : { type: "basic", username: "vulkara", password: local.password },
   } satisfies Endpoint
   const signal = AbortSignal.timeout(timeout)
-  const result = await fetch(new URL("/api/info", info.url), { headers: headers(endpoint), signal })
+  const result = await fetch(new URL("/api/info", local.url), { headers: headers(endpoint), signal })
     .then(async (response) => ({
       response,
       body: response.status === 404 ? undefined : ((await response.json()) as unknown),
@@ -80,9 +95,9 @@ export async function probeResult(info: Info, timeout = defaultEnsureTiming.requ
   if (response.status === 404)
     return {
       service: {
-        info,
+        info: local,
         endpoint,
-        version: info.version,
+        version: local.version,
         state: "ready",
         compatible: false,
       } satisfies LocalService,
@@ -90,11 +105,12 @@ export async function probeResult(info: Info, timeout = defaultEnsureTiming.requ
     }
   const serverInfo = decodeInfo(result.body)
   if (serverInfo === undefined) return { service: undefined, timedOut: false }
-  if (serverInfo.pid !== info.pid) return { service: undefined, timedOut: false }
-  if (info.version !== undefined && serverInfo.version !== info.version) return { service: undefined, timedOut: false }
+  if (serverInfo.pid !== local.pid) return { service: undefined, timedOut: false }
+  if (local.version !== undefined && serverInfo.version !== local.version)
+    return { service: undefined, timedOut: false }
   return {
     service: {
-      info,
+      info: local,
       endpoint,
       version: serverInfo.version,
       state: response.ok ? "ready" : response.status === 500 ? "failed" : "waiting",
