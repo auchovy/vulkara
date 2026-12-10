@@ -1,7 +1,15 @@
 import pkg from "../../../package.json"
 
+/**
+ * The About line wears the channel as a suffix: `-local` for a dev run, `-beta` for a beta build,
+ * and nothing for production. A dev run pins a synthetic `VULKARA_VERSION` for the CLI service, so
+ * local builds report the package version rather than that pin.
+ */
 export function desktopVersion() {
-  return import.meta.env.VULKARA_VERSION ?? pkg.version
+  const channel = import.meta.env.VITE_VULKARA_CHANNEL
+  if (channel === "local") return `${pkg.version}-local`
+  const version = import.meta.env.VULKARA_VERSION ?? pkg.version
+  return channel === "beta" ? `${version}-beta` : version
 }
 
 export async function initializeSentry(version: string) {
