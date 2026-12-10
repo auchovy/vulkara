@@ -295,7 +295,14 @@ async function download(bundle: { url: string; sha256?: string; size?: number })
 
   if (limit > MAX_BUNDLE_BYTES) throw new Error(`This bundle claims to be larger than ${MAX_BUNDLE_BYTES} bytes.`)
 
-  const response = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(120_000) })
+  // A store that requires a token for file downloads keeps the catalog itself open; the token travels here, not in
+  // the catalog URL, so it never ends up in the page a user is looking at.
+  const token = process.env.VULKARA_REGISTRY_TOKEN?.trim() ?? ""
+  const response = await fetch(url, {
+    redirect: "error",
+    signal: AbortSignal.timeout(120_000),
+    ...(token === "" ? {} : { headers: { authorization: `Bearer ${token}` } }),
+  })
 
   if (!response.ok || !response.body)
     throw new Error(`Could not download the bundle: ${response.status} ${response.statusText} (${url}).`)
