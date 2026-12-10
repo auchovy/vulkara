@@ -1,0 +1,66 @@
+---
+title: "架构与运行方式"
+description: "包的分层、一次会话的流程，以及插件如何进入运行时。"
+---
+
+Vulkara 是一个 Electron 桌面客户端加一个本地服务进程。理解三件事就够了：包怎么分层、一次会话怎么走、插件怎么进来。
+
+## 包的分层
+
+运行时依赖是单向的：`schema` 在最底层，`core` 与 `protocol` 依赖它，`server` 再依赖 `core` 和 `protocol`。
+
+| 包 | 职责 |
+| --- | --- |
+| `packages/schema` | 共享的数据模型与编解码。 |
+| `packages/protocol` | HTTP API 的合约。 |
+| `packages/core` | 会话、工具、权限、插件运行时。 |
+| `packages/server` | HTTP 服务与执行入口。 |
+| `packages/client` | 客户端 SDK；只依赖 `schema` 与 `protocol`。 |
+| `packages/sdk` | 组合 client、core 与 server。 |
+| `packages/app`、`ui`、`session-ui` | 桌面端的渲染层界面。 |
+| `packages/desktop` | Electron 主进程、窗口、打包。 |
+| `packages/vix` | `.vix` 插件格式与宿主侧实现。 |
+
+客户端运行时代码不能依赖 `core` 或 `server`。这条边界决定了插件界面只能通过公开的上下文与 RPC 和会话交互，不能直接摸服务端内部。
+
+## 一次会话
+
+会话的持久化事实只记录不可再推导的变化；可见消息、未读状态之类由投影折叠出来。
+
+1. `Session.prompt(...)` 发布 `session.inbox.enqueued`，投影写入一条 `session_inbox` 记录。
+2. 调度器 `SessionExecution.wake(sessionID)` 开始或合并一次执行。
+3. 投递时发布 `session.inbox.delivered`，投影消费 inbox 记录并在同一事务里插入用户消息。
+4. 每一步是一次显式的 `llm.stream` 调用，从重新加载的历史继续，没有内存里的工具循环。
+5. 工具调用走 Location 作用域的工具注册表与权限检查。
+
+`SessionExecution` 是进程级、按会话 ID 调度的。本地执行用写前声明（claim）标记忙碌期，进程重启后据此恢复；它只是恢复标记，不是集群所有权。
+
+## 插件如何进入运行时
+
+一个 `.vix` 是单文件包，安装时解包成普通目录：
+
+```text
+~/.vulkara/vix/<id>/
+```
+
+宿主扫描并监听这个目录，放入即加载。包内可以有三类入口：
+
+| 入口 | 运行位置 | 能做什么 |
+| --- | --- | --- |
+| `server/main` | Vulkara 服务进程 | 注册工具、技能、hooks，读写配置与凭据。 |
+| `gui/main` | 桌面窗口 | 注册命令、设置页、面板、导航页等界面。 |
+| GUI 的 `main` 字段 | Electron 主进程 | 操作窗口、菜单与系统能力。 |
+
+服务端入口与界面入口通过客户端上下文和 RPC 通信。界面入口必须是 CommonJS 产物，由宿主在窗口里执行；这也是它不能直接引用服务端模块的原因。
+
+<Callout type="note">
+
+入口文件名、`METAINF` 的形状和扩展名解析顺序，以[插件手册第 2 章](/plugins/project/)为准。这里只描述整体位置。
+
+</Callout>
+
+## 桌面端
+
+`packages/desktop` 是 Electron 主进程：窗口生命周期、插件分发、IPC 与打包。渲染层在 `packages/app`，界面组件在 `packages/ui` 与 `packages/session-ui`，用 SolidJS 的细粒度更新渲染。
+
+主进程与渲染层之间走受控的 IPC 桥；插件主进程代码拿到的也是这层能力，而不是任意 Node 权限。跨进程的窗口读取、页面嵌入与事件订阅见[插件手册 4.8 与 4.17](/plugins/api/#s4-8)。

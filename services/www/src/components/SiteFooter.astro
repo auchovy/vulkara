@@ -1,0 +1,17 @@
+---
+import { docsHref } from "../docs/lib/navigation"
+
+const base = import.meta.env.BASE_URL
+---
+
+<footer class="site-footer">
+  <div class="site-footer__inner">
+    <p>Vulkara 文档。内容以仓库中的源码与说明为准。</p>
+    <nav class="site-footer__meta" aria-label="页脚">
+      <a href={docsHref("index")}>文档</a>
+      <a href={docsHref("plugins/intro")}>插件开发</a>
+      <a href={`${base}llms.txt`}>llms.txt</a>
+      <a href={`${base}sitemap.xml`}>站点地图</a>
+    </nav>
+  </div>
+</footer>

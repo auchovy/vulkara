@@ -1,0 +1,43 @@
+---
+import { docsHref } from "../docs/lib/navigation"
+
+interface Props {
+  section?: "docs" | "plugins"
+}
+
+const base = import.meta.env.BASE_URL
+---
+
+<header class="site-header">
+  <div class="site-header__inner">
+    <a class="site-brand" href={base} aria-label="Vulkara 首页">
+      <img src={`${base}assets/logo-dark.svg`} alt="Vulkara" width="133" height="24" />
+    </a>
+    <nav class="site-nav" aria-label="主导航">
+      <a href={docsHref("index")} aria-current={Astro.props.section === "docs" ? "page" : undefined}>文档</a>
+      <a href={docsHref("plugins/intro")} aria-current={Astro.props.section === "plugins" ? "page" : undefined}>
+        插件开发
+      </a>
+    </nav>
+    <div class="site-header__spacer"></div>
+    <div class="site-actions">
+      <button class="search-trigger" type="button" data-search-open aria-label="搜索文档">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-3.5-3.5" />
+        </svg>
+        <span>搜索</span>
+        <kbd>⌘K</kbd>
+      </button>
+      <button class="icon-button" type="button" data-theme-toggle aria-label="切换深浅色">
+        <svg class="theme-icon-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+        </svg>
+        <svg class="theme-icon-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z" />
+        </svg>
+      </button>
+    </div>
+  </div>
+</header>

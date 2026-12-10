@@ -16,9 +16,11 @@ export function renderLlmsTxt(site: URL) {
   ])
 
   return [
-    "# Vulkara V2 Documentation",
+    "# Vulkara 文档",
     "",
-    "> Official documentation for using, configuring, and building with Vulkara V2.",
+    "> Vulkara 是开源的 AI agent 客户端。这里是使用文档与 .vix 插件开发手册。",
+    "",
+    `- [文档首页](${new URL("docs/", base)})`,
     "",
     ...sections,
   ].join("\n")

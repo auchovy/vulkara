@@ -5,10 +5,11 @@ interface Props {
 }
 
 const type = Astro.props.type ?? "note"
-const title = Astro.props.title ?? (type === "tip" ? "Tip" : type === "warning" ? "Warning" : "Note")
+const tone = type === "warning" ? "warning" : "neutral"
+const title = Astro.props.title ?? (type === "tip" ? "提示" : type === "warning" ? "注意" : "说明")
 ---
 
-<aside class={`callout callout-${type}`} aria-label={title}>
-  <strong>{title}</strong>
-  <div><slot /></div>
+<aside class="callout" data-tone={tone} aria-label={title}>
+  <strong class="callout__title">{title}</strong>
+  <div class="callout__body"><slot /></div>
 </aside>

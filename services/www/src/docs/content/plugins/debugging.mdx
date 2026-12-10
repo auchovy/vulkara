@@ -1,0 +1,43 @@
+---
+title: "5. 调试"
+description: "确认插件、界面与工具分别被加载和执行，以及热更新不生效时该查什么。"
+---
+
+<a id="s5" />
+
+### 5.1 确认插件被加载
+
+在 `activate` 开头写一行日志：
+
+```ts title="server/main.ts"
+export default Plugin.define({
+  id: "vulkara.echo",
+  async activate(ctx) {
+    console.log("[echo] loaded")
+    ...
+  },
+})
+```
+
+覆盖安装目录后看服务端日志。没有这一行说明插件没有被发现或加载失败。
+
+### 5.2 确认界面被加载
+
+1. 插件处于启用状态。
+2. `METAINF` 的 `entry.gui` 是 `gui/main`，产物是 `gui/main.cjs` 或 `gui/main.js`。
+3. bundle 是 CommonJS，不含 `import`/`export` 语句。
+4. 在桌面端运行；Web 端不加载第三方界面。
+
+### 5.3 确认工具被调用
+
+1. 让模型「列出可用工具」，看工具名是否出现。
+2. 直接要求调用，观察时间线里的参数与结果。
+3. 输入 Schema 不匹配时，模型会收到校验错误并可能自行重试。
+
+### 5.4 热更新不生效
+
+1. 确认覆盖的是 `~/.vulkara/vix/<id>/`，不是项目里的 `dist/`。
+2. 确认构建产物时间戳已更新。
+3. 手动触碰目录：`touch ~/.vulkara/vix/<id>`。
+
+如果插件已经进入加载失败后的退避窗口，改文件不会立刻重试：见         [3.4「加载超时、退避与显式重试」](/plugins/packaging/#s3-4-retry)，用重试端点或插件详情页的「重试」按钮立即恢复。         若原因是 `activate` 超时（`reason.kind === "activation-timeout"`），它本来就不进退避，         改文件或点「重试」都会重新激活，见 [3.4 的 activate 超时保护](/plugins/packaging/#s3-4-activation)。

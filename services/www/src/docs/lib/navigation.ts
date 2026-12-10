@@ -1,6 +1,7 @@
 export interface DocsNavItem {
   title: string
   slug: string
+  description: string
 }
 
 export interface DocsNavGroup {
@@ -9,7 +10,7 @@ export interface DocsNavGroup {
 }
 
 export interface DocsSection {
-  key: "docs" | "cli" | "build" | "api" | "console"
+  key: "docs" | "plugins"
   title: string
   landingSlug: string
   groups: DocsNavGroup[]
@@ -18,170 +19,92 @@ export interface DocsSection {
 export const docsSections: DocsSection[] = [
   {
     key: "docs",
-    title: "Docs",
+    title: "使用 Vulkara",
     landingSlug: "index",
     groups: [
       {
+        title: "开始使用",
         items: [
-          { title: "Intro", slug: "index" },
-          { title: "Config", slug: "config" },
-          { title: "Migrate from V1", slug: "migrate-v1" },
-          { title: "Troubleshooting", slug: "troubleshooting" },
+          {
+            title: "安装与首次启动",
+            slug: "getting-started/install",
+            description: "准备 Bun、从仓库启动桌面客户端，并完成第一次会话。",
+          },
+          {
+            title: "桌面端导览",
+            slug: "getting-started/desktop",
+            description: "首页、会话、探索与设置分别在做什么。",
+          },
         ],
       },
       {
-        title: "Configure",
+        title: "原理",
         items: [
-          { title: "Agents", slug: "agents" },
-          { title: "Models", slug: "models" },
-          { title: "Skills", slug: "skills" },
-          { title: "Themes", slug: "themes" },
-          { title: "Commands", slug: "commands" },
-          { title: "Plugins", slug: "plugins" },
-          { title: "Providers", slug: "providers" },
-          { title: "Web search", slug: "websearch" },
-          { title: "Network", slug: "network" },
-          { title: "Snapshots", slug: "snapshots" },
-          { title: "Compaction", slug: "compaction" },
-          { title: "Formatters", slug: "formatters" },
-          { title: "References", slug: "references" },
-          { title: "Attachments", slug: "attachments" },
-          { title: "Tools", slug: "tools" },
-          { title: "MCP servers", slug: "mcp-servers" },
-          { title: "Permissions", slug: "permissions" },
-          { title: "Policies", slug: "policies" },
-          { title: "Instructions", slug: "instructions" },
-          { title: "Warming", slug: "warming" },
+          {
+            title: "架构与运行方式",
+            slug: "architecture",
+            description: "包的分层、一次会话的流程，以及插件如何进入运行时。",
+          },
         ],
       },
     ],
   },
   {
-    key: "cli",
-    title: "CLI",
-    landingSlug: "cli",
+    key: "plugins",
+    title: "插件开发",
+    landingSlug: "plugins/intro",
     groups: [
       {
+        title: ".vix 插件开发手册",
         items: [
-          { title: "Intro", slug: "cli" },
-          { title: "TUI", slug: "cli/tui" },
-          { title: "Settings", slug: "cli/config" },
-          { title: "Web", slug: "cli/web" },
-          { title: "Providers", slug: "cli/providers" },
-          { title: "Commands", slug: "cli/commands" },
-          { title: "ACP", slug: "cli/acp" },
-          { title: "Theme", slug: "cli/theme" },
-          { title: "Plugins", slug: "cli/plugins" },
-          { title: "Keybinds", slug: "cli/keybinds" },
-        ],
-      },
-    ],
-  },
-  {
-    key: "build",
-    title: "Build",
-    landingSlug: "build",
-    groups: [
-      {
-        items: [{ title: "Intro", slug: "build" }],
-      },
-      {
-        title: "Plugins",
-        items: [
-          { title: "Overview", slug: "build/plugins" },
-          { title: "Server", slug: "build/plugins/server" },
-          { title: "TUI", slug: "build/plugins/cli" },
-          { title: "GUI", slug: "build/plugins/gui" },
-          { title: "RPC", slug: "build/plugins/rpc" },
-          { title: "Migrate from V1", slug: "build/plugins/migrate-v1" },
-        ],
-      },
-      {
-        title: "Client",
-        items: [{ title: "JavaScript", slug: "build/client" }],
-      },
-      {
-        title: "SDK",
-        items: [
-          { title: "Overview", slug: "build/sdk" },
-          { title: "Cloudflare", slug: "build/sdk/cloudflare" },
-        ],
-      },
-      {
-        title: "Effect",
-        items: [
-          { title: "Plugins", slug: "build/plugins/effect" },
-          { title: "RPC", slug: "build/plugins/effect/rpc" },
-          { title: "Client", slug: "build/client/effect" },
-          { title: "SDK", slug: "build/sdk/effect" },
-        ],
-      },
-    ],
-  },
-  {
-    key: "api",
-    title: "API",
-    landingSlug: "api",
-    groups: [
-      {
-        title: "API",
-        items: [{ title: "Overview", slug: "api" }],
-      },
-    ],
-  },
-  {
-    key: "console",
-    title: "Console",
-    landingSlug: "console",
-    groups: [
-      {
-        items: [
-          { title: "Intro", slug: "console" },
-          { title: "Models", slug: "console/models" },
-          { title: "Providers", slug: "console/providers" },
-          { title: "Web search", slug: "console/websearch" },
-          { title: "Go", slug: "console/go" },
-        ],
-      },
-      {
-        title: "Workspace",
-        items: [
-          { title: "Basics", slug: "console/workspaces" },
-          { title: "Members", slug: "console/members" },
-          { title: "SSO", slug: "console/sso" },
-          { title: "SCIM", slug: "console/scim" },
-          { title: "Budgets", slug: "console/budgets" },
-          { title: "Billing", slug: "console/billing" },
-        ],
-      },
-      {
-        title: "API",
-        items: [
-          { title: "Overview", slug: "console/api" },
-          { title: "Inference", slug: "console/api/inference" },
-          { title: "Providers", slug: "console/api/providers" },
-        ],
-      },
-      {
-        title: "Harnesses",
-        items: [
-          { title: "Overview", slug: "console/harnesses" },
-          { title: "Claude Code", slug: "console/harnesses/claude-code" },
-          { title: "Codex", slug: "console/harnesses/codex" },
-          { title: "Hermes", slug: "console/harnesses/hermes" },
-          { title: "Pi", slug: "console/harnesses/pi" },
-          { title: "Raycast", slug: "console/harnesses/raycast" },
+          {
+            title: "1. 简介与名词",
+            slug: "plugins/intro",
+            description: "什么是 .vix、它包含哪些部件，以及宿主如何发现并加载它。",
+          },
+          {
+            title: "2. 工程目录",
+            slug: "plugins/project",
+            description: "入口标准、METAINF、服务端与界面入口、构建脚本和完整目录树。",
+          },
+          {
+            title: "3. 打包与分发",
+            slug: "plugins/packaging",
+            description: "生成单文件 .vix，理解安装校验、自动加载、版本升级与分发方式。",
+          },
+          {
+            title: "4. API 参考",
+            slug: "plugins/api",
+            description: "服务端上下文、工具、技能、hooks、GUI 注册表、RPC、窗口桥与收件箱。",
+          },
+          {
+            title: "5. 调试",
+            slug: "plugins/debugging",
+            description: "确认插件、界面和工具分别被加载，以及热更新不生效时查什么。",
+          },
+          {
+            title: "6. 错误信息对照",
+            slug: "plugins/errors",
+            description: "宿主与打包器常见错误的原文、成因和处理方式。",
+          },
+          {
+            title: "7. 路径速查",
+            slug: "plugins/paths",
+            description: "安装目录、发现目录、日志与宿主模块位置。",
+          },
+          {
+            title: "8. 能力边界与常见问题",
+            slug: "plugins/limits",
+            description: "插件能做什么、不能做什么，以及最常见的问题。",
+          },
         ],
       },
     ],
   },
 ]
 
-// Prerendered pages are served as static assets, which redirect the trailing-slash form.
-const assetSlugs = new Set(["api"])
-
 export function docsHref(slug: string, anchor?: string) {
-  const path = slug === "index" ? "" : `${slug.replace(/\/index$/, "")}${assetSlugs.has(slug) ? "" : "/"}`
+  const path = slug === "index" ? "" : `${slug.replace(/\/index$/, "")}/`
   return `${import.meta.env.BASE_URL}docs/${path}${anchor ? `#${anchor}` : ""}`
 }
 
@@ -190,4 +113,15 @@ export function getDocsSection(slug: string) {
     docsSections.find((section) => section.groups.some((group) => group.items.some((item) => item.slug === slug))) ??
     docsSections[0]
   )
+}
+
+export function docsItem(slug: string) {
+  return docsSections.flatMap((section) => section.groups.flatMap((group) => group.items)).find((item) => item.slug === slug)
+}
+
+export function docsPager(slug: string): { previous?: DocsNavItem; next?: DocsNavItem } {
+  const items = getDocsSection(slug).groups.flatMap((group) => group.items)
+  const index = items.findIndex((item) => item.slug === slug)
+  if (index === -1) return {}
+  return { previous: items[index - 1], next: items[index + 1] }
 }

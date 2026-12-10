@@ -1,0 +1,28 @@
+---
+title: "6. 错误信息对照"
+description: "宿主与打包器常见错误的原文、成因和处理方式。"
+---
+
+<a id="s6" />
+
+| 错误 | 原因与处理 |
+| --- | --- |
+| This bundle needs a newer Vulkara (format N) | `apiVersion` 高于宿主支持。升级应用或改回 1。 |
+| This plugin needs Vulkara &gt;= x.y.z; this app is a.b.c. | 清单 `requires.vulkara` 高于当前应用版本。升级应用，或改低要求。 |
+| This plugin bundle has a display without a name and description. | `display` 缺 `name` 或 `description`。 |
+| This plugin bundle is incomplete: &lt;path&gt; is missing. | `skills[].path` 指向的文件不在包里。 |
+| This plugin bundle has an invalid configuration: ... | `configuration` 用了不支持的类型（嵌套对象、非 string 数组等）。 |
+| This is not a plugin bundle: METAINF is missing. | 压缩包根目录没有清单。 |
+| This plugin bundle has no *kind* entry. Expected *kind*/main (...); tried ... | 该部件的入口文件不在包里。例子：`no server entry. Expected server/main (.ts, .tsx, .js, .mjs); tried server/main.ts, server/main.tsx, server/main.js, server/main.mjs, server/index.ts, ...`。             `Expected` 后的括号是该部件接受的扩展名（gui 只列 `.js`、`.cjs`），             `tried` 后是按顺序实际尝试过的候选文件。按 [2.0](/plugins/project/#s2-0) 补文件即可。 |
+| Plugin activation did not finish within 30s | `activate` 超过 30 秒被中断（仅对可中断挂起有效），插件标记为 `failed` 且不进退避，见 [3.4](/plugins/packaging/#s3-4-activation)。 |
+| Plugin load timed out after 15s | 模块加载或解析超过 15 秒。属于普通加载失败，会进入退避，见 [3.4](/plugins/packaging/#s3-4-retry)。 |
+| This bundle is damaged: &lt;path&gt; does not match its checksum. | 打包后文件被改动，或校验和生成有误。重新打包。 |
+| This bundle is &lt;id&gt;, not &lt;requested id&gt;. | 清单 id 与安装请求不一致。 |
+| This bundle is version X, not Y. | 清单版本与请求版本不一致。 |
+| No &lt;id&gt; bundle was found in ... | 没有放到 `~/.distribution/plugins/<id>/<version>/`，或那里的文件不是 `.vix`。 |
+| This plugin bundle has an invalid runtime: python must be a version constraint and dependencies a list of package specs. | `runtime` 结构不对：`python` 必须是版本约束字符串，`dependencies` 必须是字符串数组。见 [2.1](/plugins/project/#s2-1)。 |
+| Plugin entrypoint not found: &lt;target&gt; | 解包目录缺少可用入口。先看 `METAINF` 的 `entry`，再确认对应文件按 [2.0](/plugins/project/#s2-0) 的扩展名顺序确实存在。 |
+| A plugin's ./gui-experimental bundle must default-export a Plugin.define | 界面入口没有默认导出 `Plugin.define`。 |
+| A plugin's GUI must have a window setup, a main setup, or both | 界面定义里 `setup` 与 `main` 都没有。 |
+| &lt;module&gt; is not a module the Vulkara app provides to plugin GUIs | 界面 bundle 引用了白名单外的模块。 |
+| 404 `PluginNotFoundError` | 端点里的插件 id 不在当前 location 的清单里：id 拼错、插件已删，或 `location` query 指向了没有该插件的目录。`plugin.runtimeRetry` 还会在插件**没有声明 `runtime`** 时返回 404（见 [2.1](/plugins/project/#s2-1)）；重载端点见 [3.4](/plugins/packaging/#s3-4-retry)。 |

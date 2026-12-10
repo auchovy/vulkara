@@ -1,0 +1,28 @@
+---
+import { docsHref, docsSections } from "../lib/navigation"
+---
+
+<div class="docs-index">
+  {
+    docsSections.map((section) => (
+      <section>
+        <h2>{section.title}</h2>
+        <ul>
+          {section.groups.flatMap((group) =>
+            group.items.map((item) => (
+              <li>
+                <a href={docsHref(item.slug)}>
+                  <span>
+                    <span class="docs-index__title">{item.title}</span>
+                    <span class="docs-index__desc">{item.description}</span>
+                  </span>
+                  <span class="docs-index__path">/{item.slug}/</span>
+                </a>
+              </li>
+            )),
+          )}
+        </ul>
+      </section>
+    ))
+  }
+</div>

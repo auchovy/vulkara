@@ -1,5 +1,75 @@
 ---
-export const prerender = false
+export const prerender = true
 
-return Astro.redirect(`${import.meta.env.BASE_URL}docs/`, 301)
+import BaseLayout from "../layouts/BaseLayout.astro"
+import { docsHref, docsSections } from "../docs/lib/navigation"
+
+const base = import.meta.env.BASE_URL
+
+const useDocs = docsSections.find((section) => section.key === "docs")!.groups.flatMap((group) => group.items)
+const pluginDocs = docsSections.find((section) => section.key === "plugins")!.groups.flatMap((group) => group.items)
 ---
+
+<BaseLayout
+  title="Vulkara"
+  description="Vulkara 是开源的 AI agent 桌面客户端：模型、工具和项目在同一个桌面工作区，插件以单文件 .vix 分发。"
+>
+  <main id="main" class="home-main">
+    <section class="hero">
+      <img class="hero__logo" src={`${base}assets/logo-dark.svg`} alt="Vulkara" width="380" height="85" />
+      <h1 class="hero__statement">开源的 AI agent 桌面客户端</h1>
+      <p class="hero__sub">
+        会话在你的项目目录里运行；模型、工具、技能和插件都在同一个窗口里。插件以单文件 <code>.vix</code> 分发，装进目录即被加载。
+      </p>
+      <p class="hero__actions">
+        <a class="action-primary" href={docsHref("getting-started/install")}>安装并开始使用</a>
+        <a class="action-secondary" href={docsHref("plugins/intro")}>插件开发手册</a>
+      </p>
+    </section>
+
+    <hr class="rule" />
+
+    <section class="home-section">
+      <h2 class="section-title">第一次启动</h2>
+      <ol class="start-steps">
+        <li>安装 Bun 1.4.4 或更新版本。</li>
+        <li>在仓库根目录安装依赖。</li>
+        <li>启动桌面客户端。</li>
+      </ol>
+      <pre class="start-pre"><code>{`bun install
+bun run dev:desktop`}</code></pre>
+    </section>
+
+    <hr class="rule" />
+
+    <section class="tracks">
+      <div class="track">
+        <h2 class="section-title">使用 Vulkara</h2>
+        <ul class="track-list">
+          {
+            useDocs.map((item) => (
+              <li>
+                <a href={docsHref(item.slug)}>{item.title}</a>
+                <span class="track-list__desc">{item.description}</span>
+              </li>
+            ))
+          }
+        </ul>
+      </div>
+
+      <div class="track">
+        <h2 class="section-title">编写插件</h2>
+        <p class="track-intro">从工程目录到打包分发，再到 API、调试与能力边界。</p>
+        <ul class="track-list track-list--compact">
+          {
+            pluginDocs.map((item) => (
+              <li>
+                <a href={docsHref(item.slug)}>{item.title}</a>
+              </li>
+            ))
+          }
+        </ul>
+      </div>
+    </section>
+  </main>
+</BaseLayout>

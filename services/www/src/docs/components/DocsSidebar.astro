@@ -1,15 +1,15 @@
 ---
-import { docsHref, type DocsNavGroup } from "../lib/navigation"
+import { docsHref, type DocsSection } from "../lib/navigation"
 
 interface Props {
-  groups: DocsNavGroup[]
+  section: DocsSection
   currentSlug: string
 }
 ---
 
-<nav class="docs-sidebar" aria-label="Documentation">
+<nav class="docs-sidebar" aria-label="文档目录">
   {
-    Astro.props.groups.map((group) => (
+    Astro.props.section.groups.map((group) => (
       <section>
         {group.title && <h2>{group.title}</h2>}
         <ul>

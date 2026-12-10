@@ -10,12 +10,14 @@ const headings = Astro.props.headings.filter((heading) => heading.depth === 2 ||
 
 {
   headings.length > 0 && (
-    <nav class="docs-toc" aria-label="On this page">
-      <h2>On this page</h2>
+    <nav class="docs-toc" aria-label="本页目录">
+      <h2>本页目录</h2>
       <ul>
         {headings.map((heading) => (
-          <li class={heading.depth === 3 ? "nested" : undefined}>
-            <a href={`#${heading.slug}`}>{heading.text}</a>
+          <li>
+            <a class={heading.depth === 3 ? "docs-toc__nested" : undefined} href={`#${heading.slug}`}>
+              {heading.text}
+            </a>
           </li>
         ))}
       </ul>

@@ -1,0 +1,210 @@
+---
+title: "3. 打包与分发"
+description: "把工程打成单文件 .vix，理解安装、校验、自动加载与版本升级的规则。"
+---
+
+<a id="s3" />
+
+<a id="s3-1" />
+
+### 3.1 包格式
+
+`.vix` 是 gzip 压缩的 tar 包。根目录必须有 `METAINF`，且清单里带         `files` 校验和。宿主**只认 `.vix`**：发现目录与安装查找都按这个扩展名，         没有旧扩展名回退，旧包需要重新打包。
+
+```text
+vulkara.echo-0.1.0.vix  (gzip tar)
+├── METAINF     <- 带 files[].sha256
+├── package.json
+├── server/main.js
+├── gui/main.cjs
+└── skills/echo/SKILL.md
+```
+
+<a id="s3-2" />
+
+### 3.2 script/pack.ts
+
+```ts title="echo-plugin/script/pack.ts"
+import { createHash } from "node:crypto"
+import { mkdir, readdir, readFile } from "node:fs/promises"
+import { homedir } from "node:os"
+import { join, relative, sep } from "node:path"
+
+const root = join(import.meta.dir, "..")
+const dist = join(root, "dist")
+const manifest = await Bun.file(join(root, "METAINF")).json()
+
+async function walk(directory: string): Promise<string[]> {
+  const entries = await readdir(directory, { withFileTypes: true })
+  const nested = await Promise.all(
+    entries.map((entry) => {
+      const full = join(directory, entry.name)
+      return entry.isDirectory() ? walk(full) : [full]
+    }),
+  )
+  return nested.flat()
+}
+
+const paths = (await walk(dist))
+  .map((file) => relative(dist, file).split(sep).join("/"))
+  .filter((path) => path !== "METAINF")
+  .sort()
+
+const files: Record<string, Uint8Array> = {}
+const checks: { path: string; sha256: string }[] = []
+
+for (const path of paths) {
+  const bytes = new Uint8Array(await readFile(join(dist, ...path.split("/"))))
+  files[path] = bytes
+  checks.push({ path, sha256: createHash("sha256").update(bytes).digest("hex") })
+}
+
+files["METAINF"] = new TextEncoder().encode(
+  JSON.stringify({ ...manifest, files: checks }, null, 2) + "\n",
+)
+
+const out = join(homedir(), ".distribution", "plugins", manifest.id, manifest.version)
+await mkdir(out, { recursive: true })
+
+const archive = join(out, `${manifest.id}-${manifest.version}.vix`)
+await Bun.Archive.write(archive, files, { compress: "gzip", level: 9 })
+
+console.log(`packed ${archive}`)
+```
+
+执行：
+
+```bash title="终端"
+bun run script/pack.ts
+```
+
+<a id="s3-3" />
+
+### 3.3 打包规则
+
+| 规则 | 说明 |
+| --- | --- |
+| 文件清单 | `dist/` 下所有普通文件，路径用 `/` 分隔。 |
+| 清单重写 | 包根 `METAINF` 由打包脚本重写，包含 `files[].sha256`。 |
+| 自引用 | `METAINF` 不列入 `files`，避免循环。 |
+| 输出位置 | `~/.distribution/plugins/<id>/<version>/<id>-<version>.vix`。 |
+| 单文件 | 每个版本目录只留一个 `.vix`，清单随包内的 `METAINF` 分发，不另写侧车文件。 |
+| 列举代价 | 探索页列出某个版本就要打开包读 `METAINF`，没有侧车可跳过解压。             大包（带 Python 执行器或浏览器驱动这类第三方资产）首次列举会稍慢，这是为保持目录干净接受的代价。 |
+| 压缩 | gzip，压缩级别 9。 |
+| 确定性 | `Bun.Archive` 写入当前时间戳，两次打包 sha256 不同。需要可复现构建请手写 tar 头（见 3.6）。 |
+
+<a id="s3-4" />
+
+### 3.4 安装与自动加载
+
+1. **放入待安装目录**
+
+   把 `.vix` 放到 `~/.distribution/plugins/<id>/<version>/`。
+2. **在应用中安装**
+
+   打开 Explore 页的插件列表，找到该条目，点安装。
+3. **安装器校验**
+
+   安装器逐条检查：
+
+   - `apiVersion === 1`
+   - 清单 id 与请求 id 一致
+   - 版本一致（若指定）
+   - 每个 `files[].sha256` 匹配
+4. **解包**
+
+   解包到 `~/.vulkara/vix/<id>/`，并按 `externals` 把宿主模块软链进插件的 `node_modules`。
+5. **自动加载**
+
+   安装根目录被监听，文件变化触发重新加载：服务端重新执行 `activate`，广播 `plugin.updated`，桌面主进程把界面推给窗口。全程不需要重启应用。
+
+<a id="s3-4-retry" />
+
+#### 加载超时、退避与显式重试
+
+加载不再无限等待，失败后也不会被反复重试打死：
+
+- 服务端单次加载超时 **15 秒**，超时按普通加载失败处理并进入退避。计时只覆盖 npm 安装/解析与模块导入， 读配置和 GUI bundle 不在其内。桌面端加载插件主代码同样是 **15 秒**，超时后不保留半启动的实例。
+- 连续失败按 `min(2^count × 1000ms, 60s)` 递推退避；退避窗口内同一目标不再被解析或导入， 直接沿用上一次的失败结果。加载成功、配置项变化、显式重试都会把计数清零。退避只在进程内，重启应用后重新尝试。
+- 带 `install` 的包安装不再阻塞激活：本地插件先服务，安装在后台完成后才并入注册表。
+
+插件连续失败进入退避窗口后，修好代码（或重新安装）不必等窗口过期，调下面这个端点即可立即重试：
+
+| 方法 / 路径 | 请求 | 响应 |
+| --- | --- | --- |
+| `POST /api/experimental/plugin/reload` | query `LocationQuery`；body `{ "id": "<plugin id>" }` | 200 `{ location, data: { id } }`；<br />             404 `PluginNotFoundError`（id 不在当前 location 的插件清单里） |
+
+```http title="HTTP"
+POST /api/experimental/plugin/reload
+Content-Type: application/json
+
+{ "id": "vulkara.echo" }
+```
+
+语义是「清掉该目标的加载退避，再通过 supervisor 既有的触发队列请求一次重新激活」，不会另起一条激活链。         **返回 200 只表示已排入重试，不表示插件已经加载成功**：要看插件状态，读         `GET /api/plugin` 里的 `state.status`。
+
+客户端对应 `client.experimental.plugin.reload({ id })`。桌面端的插件详情页在         `state.status === "failed"` 且来源不是 `builtin` 时显示「重试」按钮，         请求期间按钮禁用并显示「正在重试…」，失败信息显示在按钮下方。
+
+<Callout type="note">
+
+这是实验性端点，可能在没有兼容保证的情况下变化。同类实验性路由（`install`、`uninstall`、         `check`）在 OpenAPI 的 `plugin` 分组下。
+
+</Callout>
+
+<a id="s3-4-activation" />
+
+#### activate 的超时保护（30 秒）
+
+服务端执行 `activate` 时挂一个 **30 秒**的**可中断挂起的超时保护**。         它不是「修复插件挂死」的通用药：只对能被中断的等待有效，越界的情形要提前知道。
+
+| activate 里的写法 | 30 秒后 |
+| --- | --- |
+| `Effect.never`、`Effect.sleep` 等可中断挂起 | 被中断，插件标记为失败。 |
+| `Effect.promise(() => new Promise(() => {}))` 这类不可中断的 promise | **不会被中断**，超时对它不起作用。 |
+| 同步死循环 | **不会被中断**：它阻塞事件循环，任何 timeout 都无法触发。             这类代码要放到 worker 或独立进程里，**该隔离尚未实现**。 |
+
+超时后插件进入 `failed`，带         `reason: { kind: "activation-timeout", seconds: 30 }` 与         `ref: err_xxxxxxxx`。它**不进入 supervisor 的退避队列**——退避是挡「反复失败」的，         而超时的插件本身没坏，只是慢。要再次激活，得改它的 revision（重新安装、改配置或显式重载）。         激活是顺序进行的，语义不变：一个插件超时，后面的插件照常激活。
+
+<Callout type="note">
+
+**为什么是 30 秒、且没有配置项：**在 `activate` 里探测端口、拉远端配置的插件，         合法地超过 10 秒很常见。10 秒一刀切会把「慢」误判成「坏」，停掉一个其实正常的插件。         30 秒是硬编码的折中；一旦开放配置，每个插件都会把它调大，保护也就失去意义。
+
+</Callout>
+
+<a id="s3-4-reason" />
+
+#### 失败状态的结构（state.failed）
+
+`failed` 由三段组成：`error`（服务端原始详情，英文堆栈）、可选的         `ref`（`err_xxxxxxxx`，对应日志）、可选的 `reason`（结构化原因）。         面向用户的部分读 `reason`：界面按它做本地化，原始 `error` 只出现在折叠详情里。
+
+| `Plugin.Reason` | 含义 |
+| --- | --- |
+| `{ kind: "transform-failed", state }` | 某个状态域（如 `server`）在重建时抛错，该组注册被回滚，插件被停用。 |
+| `{ kind: "activation-timeout", seconds }` | `activate` 超过 30 秒，见上一小节。 |
+| `{ kind: "load-timeout", seconds }` | 模块加载与解析超过 15 秒，见上文。 |
+| `{ kind: "load-failed" }` | 其余加载失败。 |
+
+界面文案键在 `packages/app/src/runtime/i18n/{en,zh,zht}.ts`：         `explore.plugins.error.reason.transformFailed`（`{{state}}`）、         `explore.plugins.error.reason.activationTimeout`（`{{seconds}}`）、         `explore.plugins.error.reason.loadTimeout`（`{{seconds}}`）、         `explore.plugins.error.reason.loadFailed`。         旧的 `.reason.transform` / `.timeout` / `.load` 已改名删除。
+
+<a id="s3-5" />
+
+### 3.5 版本与升级
+
+安装新版本时，安装器删除同 id 的旧目录再解包。Windows 上已被加载的文件可能无法删除，此时会明确报错而不是假装成功。         版本号必须递增，否则安装器认为已安装并直接返回。
+
+<a id="s3-6" />
+
+### 3.6 分发方式
+
+| 方式 | 做法 | 适用 |
+| --- | --- | --- |
+| 单文件 | 把 `.vix` 发给对方，放进 `~/.distribution/plugins/<id>/<version>/` 后安装。 | 手动试用、离线环境 |
+| 目录 | 直接把 `dist/` 拷到 `~/.vulkara/vix/<id>/`，无需打包。 | 本地开发 |
+| 可复现构建 | 手写 tar 头，路径排序、mtime 归零，参考 `plugins/dbro/script/pack.ts`。 | 发布、校验 |
+| npm / Git 包 | 不打包，配置 `plugins` 指向包名或本地目录。 | 团队内部、持续更新 |
+
+<Callout type="warning">
+
+**安全提示：**安装器只做 sha256 完整性校验，没有签名与来源验证。不要把来源不明的         `.vix` 放进安装目录——它会在服务进程和桌面窗口里执行任意代码。
+
+</Callout>

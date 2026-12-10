@@ -10,6 +10,7 @@ const base = "/v2/"
 export default defineConfig({
   site: process.env.CLOUDFLARE_ENV === "production" ? "https://opencode.ai" : "https://dev.opencode.ai",
   base,
+  trailingSlash: "always",
   output: "server",
   adapter: cloudflare({ imageService: "passthrough" }),
   integrations: [mdx()],

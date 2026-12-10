@@ -2,9 +2,13 @@ import { docsHref, docsSections } from "./navigation"
 
 export function renderSitemap(site: URL) {
   const urls = new Set(
-    docsSections.flatMap((section) =>
-      section.groups.flatMap((group) => group.items.map((item) => new URL(docsHref(item.slug), site).href)),
-    ),
+    [
+      new URL(import.meta.env.BASE_URL, site).href,
+      new URL(docsHref("index"), site).href,
+      ...docsSections.flatMap((section) =>
+        section.groups.flatMap((group) => group.items.map((item) => new URL(docsHref(item.slug), site).href)),
+      ),
+    ],
   )
 
   return [
