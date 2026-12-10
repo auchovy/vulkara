@@ -2,35 +2,9 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "vulkara-www",
   "compatibility_date": "2026-07-25",
-  "workers_dev": false,
-  "preview_urls": false,
-  "cache": {
-    "enabled": true,
-  },
   "assets": {
-    "binding": "ASSETS",
-    "directory": "./dist/client",
+    "directory": "./dist",
     "html_handling": "force-trailing-slash",
-    "not_found_handling": "404-page",
-  },
-  "env": {
-    "dev": {
-      "name": "vulkara-www-dev",
-      "routes": [
-        {
-          "pattern": "dev.opencode.ai/v2*",
-          "zone_name": "opencode.ai",
-        },
-      ],
-    },
-    "production": {
-      "name": "vulkara-www-production",
-      "routes": [
-        {
-          "pattern": "opencode.ai/v2*",
-          "zone_name": "opencode.ai",
-        },
-      ],
-    },
-  },
+    "not_found_handling": "404-page"
+  }
 }

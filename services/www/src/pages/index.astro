@@ -1,75 +1,397 @@
 ---
-export const prerender = true
-
-import BaseLayout from "../layouts/BaseLayout.astro"
-import { docsHref, docsSections } from "../docs/lib/navigation"
+import desktop from "../../../../packages/desktop/package.json"
 
 const base = import.meta.env.BASE_URL
 
-const useDocs = docsSections.find((section) => section.key === "docs")!.groups.flatMap((group) => group.items)
-const pluginDocs = docsSections.find((section) => section.key === "plugins")!.groups.flatMap((group) => group.items)
+// Fill in a url when the release artifacts are published; an empty url renders
+// the platform column as unavailable instead of shipping a dead download link.
+const downloads = [
+  { platform: "Windows", arch: "x64", url: "" },
+  { platform: "macOS", arch: "Apple 芯片", url: "" },
+  { platform: "macOS", arch: "Intel 芯片", url: "" },
+]
+
+const chapters = [
+  { n: "1", title: "简介与名词", anchor: "s1" },
+  { n: "2", title: "工程目录", anchor: "s2" },
+  { n: "3", title: "打包与分发", anchor: "s3" },
+  { n: "4", title: "API 参考", anchor: "s4" },
+  { n: "5", title: "调试", anchor: "s5" },
+  { n: "6", title: "错误信息对照", anchor: "s6" },
+  { n: "7", title: "路径速查", anchor: "s7" },
+  { n: "8", title: "能力边界与常见问题", anchor: "s8" },
+]
+
+// The desktop package is the thing being downloaded, so its version is the one
+// shown here. Imported rather than copied so a bump cannot leave the page stale.
+const version = desktop.version
+const github = "https://github.com/auchovy/vulkara"
 ---
 
-<BaseLayout
-  title="Vulkara"
-  description="Vulkara 是开源的 AI agent 桌面客户端：模型、工具和项目在同一个桌面工作区，插件以单文件 .vix 分发。"
->
-  <main id="main" class="home-main">
-    <section class="hero">
-      <img class="hero__logo" src={`${base}assets/logo-dark.svg`} alt="Vulkara" width="380" height="85" />
-      <h1 class="hero__statement">开源的 AI agent 桌面客户端</h1>
-      <p class="hero__sub">
-        会话在你的项目目录里运行；模型、工具、技能和插件都在同一个窗口里。插件以单文件 <code>.vix</code> 分发，装进目录即被加载。
-      </p>
-      <p class="hero__actions">
-        <a class="action-primary" href={docsHref("getting-started/install")}>安装并开始使用</a>
-        <a class="action-secondary" href={docsHref("plugins/intro")}>插件开发手册</a>
-      </p>
-    </section>
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Vulkara 桌面客户端下载。" />
+    <link rel="icon" type="image/svg+xml" href={`${base}favicon.svg`} />
+    <title>下载 Vulkara</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
 
-    <hr class="rule" />
+      html {
+        background: #ffffff;
+      }
 
-    <section class="home-section">
-      <h2 class="section-title">第一次启动</h2>
-      <ol class="start-steps">
-        <li>安装 Bun 1.4.4 或更新版本。</li>
-        <li>在仓库根目录安装依赖。</li>
-        <li>启动桌面客户端。</li>
-      </ol>
-      <pre class="start-pre"><code>{`bun install
-bun run dev:desktop`}</code></pre>
-    </section>
+      body {
+        margin: 0;
+        background: #ffffff;
+        color: #000000;
+        font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "PingFang SC", "Microsoft YaHei", monospace;
+        font-size: 14px;
+        line-height: 1.7;
+        -webkit-font-smoothing: antialiased;
+      }
 
-    <hr class="rule" />
+      ::selection {
+        background: #000000;
+        color: #ffffff;
+      }
 
-    <section class="tracks">
-      <div class="track">
-        <h2 class="section-title">使用 Vulkara</h2>
-        <ul class="track-list">
-          {
-            useDocs.map((item) => (
-              <li>
-                <a href={docsHref(item.slug)}>{item.title}</a>
-                <span class="track-list__desc">{item.description}</span>
-              </li>
-            ))
-          }
-        </ul>
+      a {
+        color: #0033aa;
+        text-decoration: none;
+      }
+
+      a:hover {
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+
+      .frame {
+        width: 100%;
+        max-width: 1400px;
+        margin: 0 auto;
+        padding: 28px 32px 40px;
+      }
+
+      .manhead {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 16px;
+        border-top: 2px solid #000000;
+        border-bottom: 2px solid #000000;
+        padding: 4px 0;
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+      }
+
+      .manhead a {
+        color: #000000;
+      }
+
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .brand img {
+        display: block;
+        width: auto;
+        height: 14px;
+      }
+
+      .manhead .ver {
+        color: #888888;
+        font-weight: 400;
+      }
+
+      h1 {
+        margin: 56px 0 0;
+        font-size: 44px;
+        line-height: 1.1;
+        font-weight: 800;
+        letter-spacing: -0.03em;
+      }
+
+      h1::after {
+        content: "|";
+        margin-left: 8px;
+        color: #0033aa;
+        animation: blink 1.2s step-end infinite;
+      }
+
+      @keyframes blink {
+        50% {
+          opacity: 0;
+        }
+      }
+
+      .platforms {
+        display: grid;
+        margin: 28px 0 0;
+        padding: 0;
+        list-style: none;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        border-top: 2px solid #000000;
+        border-bottom: 2px solid #000000;
+      }
+
+      .platforms li {
+        display: flex;
+        padding: 18px 24px 20px;
+        flex-direction: column;
+        border-left: 1px dashed #bbbbbb;
+      }
+
+      .platforms li:first-child {
+        padding-left: 0;
+        border-left: 0;
+      }
+
+      .platform {
+        font-size: 16px;
+        font-weight: 800;
+        letter-spacing: 0.06em;
+      }
+
+      .arch {
+        margin-top: 2px;
+        font-size: 12.5px;
+        color: #555555;
+      }
+
+      .status {
+        margin: auto 0 0;
+        padding-top: 24px;
+        font-size: 13px;
+        color: #888888;
+      }
+
+      .status::before {
+        content: "[";
+      }
+
+      .status::after {
+        content: "]";
+      }
+
+      .lower {
+        display: grid;
+        margin-top: 56px;
+        gap: 64px;
+        grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+        align-items: start;
+      }
+
+      .section {
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+        padding-bottom: 6px;
+        border-bottom: 2px solid #000000;
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+      }
+
+      .section::before {
+        content: "//";
+        color: #888888;
+        font-weight: 400;
+      }
+
+      pre {
+        margin: 16px 0 0;
+        padding: 14px 16px;
+        overflow-x: auto;
+        border: 1px solid #000000;
+        background: #f5f5f5;
+        font-size: 13px;
+        line-height: 1.8;
+      }
+
+      .note {
+        margin: 16px 0 0;
+        max-width: 34em;
+        color: #333333;
+      }
+
+      .manual {
+        display: inline-block;
+        margin-top: 12px;
+        font-weight: 700;
+      }
+
+      .block {
+        margin-top: 40px;
+      }
+
+      .chapters {
+        display: grid;
+        margin: 16px 0 0;
+        padding: 0;
+        list-style: none;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 6px 32px;
+      }
+
+      .chapters a {
+        display: flex;
+        gap: 10px;
+        color: #000000;
+      }
+
+      .chapters a:hover {
+        color: #0033aa;
+      }
+
+      .chapters b {
+        color: #888888;
+        font-weight: 400;
+      }
+
+      .foot a {
+        color: #333333;
+      }
+
+      .foot {
+        display: flex;
+        justify-content: space-between;
+        gap: 16px;
+        margin-top: 56px;
+        border-top: 1px dashed #bbbbbb;
+        padding-top: 6px;
+        font-size: 12.5px;
+        color: #555555;
+      }
+
+      @media (max-width: 860px) {
+        .frame {
+          padding: 20px 20px 20px;
+        }
+
+        .manhead {
+          font-size: 12px;
+        }
+
+        .manhead a {
+          white-space: nowrap;
+        }
+
+        h1 {
+          margin-top: 36px;
+          font-size: 30px;
+        }
+
+        .platforms {
+          grid-template-columns: minmax(0, 1fr);
+        }
+
+        .platforms li {
+          padding-inline: 0;
+          border-left: 0;
+          border-top: 1px dashed #bbbbbb;
+        }
+
+        .platforms li:first-child {
+          border-top: 0;
+        }
+
+        .status {
+          padding-top: 12px;
+        }
+
+        pre {
+          font-size: 12px;
+        }
+
+        .lower {
+          margin-top: 40px;
+          gap: 40px;
+          grid-template-columns: minmax(0, 1fr);
+        }
+
+        .chapters {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 4px 16px;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        h1::after {
+          animation: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="frame">
+      <div class="manhead">
+        <span class="brand">
+          <img src={`${base}wordmark.svg`} alt="Vulkara" width="62" height="14" />
+          <span class="ver">v{version}</span>
+        </span>
+        <a href={github}>github.com/auchovy/vulkara ↗</a>
       </div>
 
-      <div class="track">
-        <h2 class="section-title">编写插件</h2>
-        <p class="track-intro">从工程目录到打包分发，再到 API、调试与能力边界。</p>
-        <ul class="track-list track-list--compact">
-          {
-            pluginDocs.map((item) => (
-              <li>
-                <a href={docsHref(item.slug)}>{item.title}</a>
-              </li>
-            ))
-          }
-        </ul>
+      <h1>下载 Vulkara</h1>
+
+      <ul class="platforms">
+        {
+          downloads.map((item) => (
+            <li>
+              <div class="platform">{item.platform}</div>
+              <div class="arch">{item.arch}</div>
+              <p class="status">
+                {item.url ? <a href={item.url}>下载</a> : "待发布"}
+              </p>
+            </li>
+          ))
+        }
+      </ul>
+
+      <div class="lower">
+        <section>
+          <div class="section">从源码构建</div>
+          <pre><code>{`$ git clone https://github.com/auchovy/vulkara.git
+$ cd vulkara
+$ bun install && bun run dev:desktop`}</code></pre>
+        </section>
+
+        <section>
+          <div class="section">插件开发</div>
+          <p class="note">
+            <code>.vix</code> 单文件插件：服务端工具、界面和技能打在一个包里，放进插件目录即被加载。
+          </p>
+          <a class="manual" href={`${base}vix/`}>插件开发手册 →</a>
+        </section>
       </div>
-    </section>
-  </main>
-</BaseLayout>
+
+      <div class="section block">手册目录</div>
+
+      <ul class="chapters">
+        {
+          chapters.map((item) => (
+            <li>
+              <a href={`${base}vix/#${item.anchor}`}>
+                <b>{item.n}</b>
+                {item.title}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+
+      <div class="foot">
+        <a href="https://github.com/auchovy">Luo TianSheng</a>
+        <span>MIT</span>
+      </div>
+    </div>
+  </body>
+</html>
