@@ -516,9 +516,65 @@ input::placeholder {
     margin-top: 36px;
   }
 
-  .table th:nth-child(4),
-  .table td:nth-child(4) {
+  /* 窄屏先去掉最不重要的两列；按列名裁，两张表列数不同也各自正确。 */
+  .table [data-col="size"],
+  .table [data-col="time"] {
     display: none;
+  }
+}
+
+/* 手机：只留能认出这一行的那几列。列宽固定下来，表格才不会把状态挤出屏幕。 */
+@media (max-width: 640px) {
+  .table {
+    table-layout: fixed;
+  }
+
+  .table th,
+  .table td {
+    padding: 8px 8px 8px 0;
+    font-size: 12.5px;
+  }
+
+  /* 列宽定死时，内容超出就省略，别把相邻列挤出去。 */
+  .table td {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .table .name {
+    max-width: none;
+  }
+
+  .table [data-col="id"],
+  .table [data-col="channel"],
+  .table[data-kind="app"] [data-col="version"] {
+    display: none;
+  }
+
+  .table [data-col="version"],
+  .table [data-col="platform"] {
+    width: 70px;
+  }
+
+  .table [data-col="status"] {
+    width: 84px;
+  }
+
+  .table [data-col="actions"] {
+    width: 76px;
+  }
+
+  .table .row-actions {
+    gap: 8px;
+  }
+
+  .manhead {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+
+  .manhead .auth {
+    width: 100%;
   }
 }
 

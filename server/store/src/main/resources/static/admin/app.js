@@ -87,7 +87,10 @@ function textInput(name, placeholder) {
 
 function selectInput(name, values) {
   const select = el("select", { name });
-  for (const value of values) select.append(el("option", { value }, value));
+  for (const value of values) {
+    const [option, label] = Array.isArray(value) ? value : [value, value];
+    select.append(el("option", { value: option }, label));
+  }
   return select;
 }
 
@@ -116,7 +119,18 @@ function renderUpload() {
   } else {
     hint.textContent = "每个文件单独一条记录。更新 feed 读取同 channel 下最新上传的同名文件。";
     form.append(field("通道", selectInput("channel", ["latest", "beta", "dev"])));
-    form.append(field("平台（可选）", textInput("platform", "例如 darwin-arm64")));
+    // 平台是服务端校验过的固定枚举，这里只能选，不能自由输入。
+    form.append(
+      field(
+        "平台",
+        selectInput("platform", [
+          ["", "不指定（yml / blockmap）"],
+          ["win-x64", "Windows x64"],
+          ["darwin-arm64", "macOS Apple 芯片"],
+          ["darwin-x64", "macOS Intel"],
+        ]),
+      ),
+    );
     form.append(field("版本（可选）", textInput("version", "例如 2.2.5")));
     form.append(field("构建文件", fileInput("file", "", true)));
     form.append(submitButton("上传文件"));
@@ -196,15 +210,37 @@ function renderList() {
     return;
   }
 
+  // 每一列有个名字，窄屏按名字裁，而不是按第几列——两张表的列数不一样。
   const columns =
     state.kind === "app"
-      ? ["文件", "通道", "平台", "版本", "大小", "时间", "状态", ""]
-      : ["名称", "id", "版本", "大小", "时间", "状态", ""];
+      ? [
+          ["file", "文件"],
+          ["channel", "通道"],
+          ["platform", "平台"],
+          ["version", "版本"],
+          ["size", "大小"],
+          ["time", "时间"],
+          ["status", "状态"],
+          ["actions", ""],
+        ]
+      : [
+          ["name", "名称"],
+          ["id", "id"],
+          ["version", "版本"],
+          ["size", "大小"],
+          ["time", "时间"],
+          ["status", "状态"],
+          ["actions", ""],
+        ];
 
   const table = el(
     "table",
-    { class: "table" },
-    el("thead", {}, el("tr", {}, ...columns.map((column) => el("th", { text: column })))),
+    { class: "table", "data-kind": state.kind },
+    el(
+      "thead",
+      {},
+      el("tr", {}, ...columns.map(([column, label]) => el("th", { text: label, "data-col": column }))),
+    ),
     el("tbody", {}, ...state.items.map((item) => row(item))),
   );
 
@@ -215,22 +251,22 @@ function row(item) {
   const cells = [];
 
   if (state.kind === "app") {
-    cells.push(cell(item.fileName, "mono name"));
-    cells.push(cell(item.channel));
-    cells.push(cell(item.platform || "—"));
-    cells.push(cell(item.version || "—"));
+    cells.push(cell(item.fileName, "mono name", "file"));
+    cells.push(cell(item.channel, undefined, "channel"));
+    cells.push(cell(item.platform || "—", undefined, "platform"));
+    cells.push(cell(item.version || "—", undefined, "version"));
   } else {
-    cells.push(cell(item.name, "name"));
-    cells.push(cell(item.artifactId, "mono"));
-    cells.push(cell(item.version));
+    cells.push(cell(item.name, "name", "name"));
+    cells.push(cell(item.artifactId, "mono", "id"));
+    cells.push(cell(item.version, undefined, "version"));
   }
 
-  cells.push(cell(formatSize(item.size)));
-  cells.push(cell(formatDate(item.createdAt)));
+  cells.push(cell(formatSize(item.size), undefined, "size"));
+  cells.push(cell(formatDate(item.createdAt), undefined, "time"));
   cells.push(
     el(
       "td",
-      {},
+      { "data-col": "status" },
       el(
         "span",
         { class: "pill", "data-state": item.published ? "published" : "draft" },
@@ -246,7 +282,7 @@ function row(item) {
   cells.push(
     el(
       "td",
-      {},
+      { "data-col": "actions" },
       el(
         "div",
         { class: "row-actions" },
@@ -267,8 +303,11 @@ function row(item) {
   return el("tr", {}, ...cells);
 }
 
-function cell(value, className) {
-  const node = el("td", { text: value === undefined || value === null ? "" : String(value) });
+function cell(value, className, column) {
+  const node = el("td", {
+    text: value === undefined || value === null ? "" : String(value),
+    ...(column === undefined ? {} : { "data-col": column }),
+  });
   if (className) node.className = className;
   return node;
 }
