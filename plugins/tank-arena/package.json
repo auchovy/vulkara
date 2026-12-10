@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json.schemastore.org/package.json",
+  "name": "@vulkara/plugin-tank-arena",
+  "version": "0.1.0",
+  "description": "坦克竞技场：每个角色挑一个模型，让它写一套坦克决策树脚本，然后开打。",
+  "type": "module",
+  "license": "MIT",
+  "private": true,
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": "./server/main.ts"
+  },
+  "scripts": {
+    "build": "bun run script/build.ts",
+    "pack": "bun run ../script/pack.ts",
+    "typecheck": "bun check --no-script -p tsconfig.json",
+    "typecheck:gui": "bun check --no-script -p tsconfig.gui.json",
+    "typecheck:tsc": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@vulkara/vix": "workspace:*",
+    "@vulkara/schema": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@babel/core": "7.29.7",
+    "@babel/preset-typescript": "7.27.1",
+    "@tsconfig/bun": "catalog:",
+    "@types/bun": "catalog:",
+    "@typescript/native": "catalog:",
+    "babel-preset-solid": "1.9.16",
+    "solid-js": "catalog:",
+    "typescript": "catalog:"
+  }
+}

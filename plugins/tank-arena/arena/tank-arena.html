@@ -1,0 +1,3601 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>坦克竞技场 · Tank Arena</title>
+<link rel="icon" href="data:,">
+<style>
+  /* 转播看板：米白纸面 + 墨线 + 等宽字。所有尺寸用固定 px，和世界坐标无关。 */
+  :root {
+    --paper: #f7f5ee;
+    --paper-2: #fbfaf4;
+    --ink: #1e1d19;
+    --ink-2: #4a4842;
+    --muted: #8b887e;
+    --dim: #b6b2a6;
+    --danger: #a63a2c;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, "PingFang SC", "Hiragino Sans GB", monospace;
+    color-scheme: light;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    background: var(--paper);
+  }
+
+  body {
+    color: var(--ink);
+    font-family: var(--mono);
+    font-size: 12px;
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+  }
+
+  /* ── 版面：顶栏 / 场地 + 右栏 / 底部记分板 ── */
+  .tv {
+    height: 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 196px;
+    grid-template-rows: 36px minmax(0, 1fr) auto;
+    grid-template-areas:
+      "top   top"
+      "field rail"
+      "board rail";
+    column-gap: 14px;
+    padding: 0 12px;
+  }
+
+  .top {
+    grid-area: top;
+    display: flex;
+    align-items: center;
+    gap: 22px;
+    min-width: 0;
+  }
+
+  .brand {
+    flex: none;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: .17em;
+    white-space: nowrap;
+  }
+
+  .meta {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 10px;
+    letter-spacing: .06em;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .meta b {
+    font-weight: 600;
+    letter-spacing: .1em;
+    color: var(--ink);
+  }
+  .meta span { flex: none; }
+
+  .grow { flex: 1; }
+
+  .ctrls {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 15px;
+  }
+
+  .ctrl {
+    appearance: none;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink-2);
+    font: 600 10px/1 var(--mono);
+    letter-spacing: .12em;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .ctrl:hover {
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .ctrl[hidden] { display: none; }
+
+  .paused {
+    padding: 2px 6px;
+    background: var(--ink);
+    color: var(--paper);
+    font-size: 9px;
+    letter-spacing: .12em;
+  }
+  .paused[hidden] { display: none; }
+
+  .clock {
+    flex: none;
+    min-width: 58px;
+    text-align: right;
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: .01em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ── 场地：画布自己画墨边框，容器只负责居中和定尺寸 ── */
+  .field {
+    grid-area: field;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .frame {
+    position: relative;
+    overflow: hidden;
+  }
+
+  canvas#arena {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* ── 右栏 ── */
+  .rail {
+    grid-area: rail;
+    align-self: start;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    gap: 8px;
+  }
+
+  .panel {
+    flex: none;
+    border: 1px solid var(--ink);
+    background: var(--paper-2);
+  }
+
+  .ph {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 5px 8px 4px;
+  }
+  .ph b {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .14em;
+  }
+  .ph span {
+    min-width: 0;
+    overflow: hidden;
+    font-size: 8px;
+    letter-spacing: .02em;
+    color: var(--muted);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tanks { display: flex; flex-direction: column; }
+
+  .trow {
+    display: grid;
+    grid-template-columns: 14px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 7px;
+    height: 25px;
+    padding: 0 8px;
+    border-top: 1px solid rgba(30, 29, 25, .14);
+    color: var(--ink);
+    font-size: 10.5px;
+  }
+  .trow:first-child { border-top: 0; }
+
+  .trow .nm {
+    min-width: 0;
+    overflow: hidden;
+    font-weight: 600;
+    letter-spacing: .01em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .trow .st {
+    font-size: 8.5px;
+    letter-spacing: .1em;
+    color: var(--muted);
+  }
+
+  .trow[data-state="out"] { color: var(--dim); }
+  .trow[data-state="out"] .st { color: var(--dim); }
+  .trow[data-state="out"] .glyph { opacity: .35; }
+  .trow[data-state="error"] .st { color: var(--danger); }
+  .trow[data-state="ready"] .st { color: var(--muted); }
+
+  .glyph {
+    display: block;
+    width: 14px;
+    height: 14px;
+    color: var(--c, var(--ink));
+  }
+
+  .time {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: 6px 8px 7px;
+    font-size: 9px;
+    letter-spacing: .12em;
+  }
+  .time b {
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: .01em;
+    font-variant-numeric: tabular-nums;
+  }
+  .time b.low { color: var(--danger); }
+
+  .sched { display: flex; flex-direction: column; }
+
+  .srow {
+    display: grid;
+    grid-template-columns: 14px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px;
+    height: 21px;
+    padding: 0 8px;
+    border-top: 1px solid rgba(30, 29, 25, .14);
+    font-size: 10px;
+  }
+  .srow:first-child { border-top: 0; }
+
+  .srow .idx { font-size: 9px; color: var(--muted); }
+  .srow .lab {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .srow .cut {
+    font-size: 9.5px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .srow[data-state="done"] { color: var(--muted); }
+  .srow[data-state="done"] .cut { color: var(--dim); }
+
+  .srow[data-state="now"] {
+    background: var(--ink);
+    color: var(--paper);
+  }
+  .srow[data-state="now"] .idx,
+  .srow[data-state="now"] .cut {
+    color: var(--paper);
+    opacity: .68;
+  }
+
+  /* ── 底部记分板 ── */
+  .board {
+    grid-area: board;
+    justify-self: center;
+    display: flex;
+    align-items: flex-end;
+    width: var(--field-w, 100%);
+    min-width: 0;
+    padding: 10px 0 8px;
+  }
+
+  .wing {
+    flex: none;
+    width: 118px;
+    white-space: nowrap;
+    padding: 0 10px 1px 2px;
+    font-size: 8.5px;
+    line-height: 1.75;
+    letter-spacing: .1em;
+    color: var(--muted);
+  }
+  .wing span,
+  .wing b {
+    display: block;
+    font-weight: 600;
+    color: var(--ink-2);
+  }
+
+  .cols {
+    flex: 1;
+    display: flex;
+    min-width: 0;
+  }
+
+  .col {
+    flex: 1 1 0;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: 18px auto;
+    align-items: center;
+    column-gap: 9px;
+    row-gap: 3px;
+  }
+
+  .col .glyph { width: 18px; height: 18px; }
+
+  .col .num {
+    font-size: 30px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -.02em;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+
+  .col .nm {
+    grid-column: 1 / -1;
+    overflow: hidden;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--c);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* ── 规则面板 ── */
+  .sheet {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: rgba(30, 29, 25, .34);
+  }
+  .sheet[hidden] { display: none; }
+
+  .sheet-card {
+    width: min(640px, 100%);
+    max-height: 100%;
+    overflow: auto;
+    padding: 18px 24px 22px;
+    background: var(--paper-2);
+    border: 2px solid var(--ink);
+  }
+  .sheet-card header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+  .sheet-card h2 {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .18em;
+  }
+  .sheet-card h3 {
+    margin: 16px 0 6px;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: .16em;
+    color: var(--muted);
+  }
+  .sheet-card ul {
+    margin: 0;
+    padding-left: 14px;
+  }
+  .sheet-card li {
+    margin-bottom: 5px;
+    font-size: 11.5px;
+    line-height: 1.75;
+    color: var(--ink-2);
+  }
+  .sheet-card li b {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .sheet-card code {
+    padding: 0 4px;
+    border: 1px solid rgba(30, 29, 25, .18);
+    font: 10.5px/1.6 var(--mono);
+    color: var(--ink);
+  }
+
+  @media (max-width: 899px) {
+    .tv {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas:
+        "top"
+        "field"
+        "board";
+    }
+    .rail { display: none; }
+    .wing { display: none; }
+    .meta span:not(#metaGame) { display: none; }
+  }
+</style>
+</head>
+<body>
+  <div class="tv" id="tv">
+    <header class="top">
+      <div class="brand">TANK ARENA</div>
+      <div class="meta">
+        <b id="metaStage">预选</b>
+        <span id="metaFormat">免费混战 · 8 人取 4</span>
+        <span id="metaGame">game 1/4</span>
+        <span id="bulletCount">BULLETS 0</span>
+      </div>
+      <div class="grow"></div>
+      <div class="ctrls">
+        <span class="paused" id="pausedTag" hidden>已暂停</span>
+        <button class="ctrl" id="startBtn" hidden>开始对战</button>
+        <button class="ctrl" id="rulesBtn">规则</button>
+        <button class="ctrl" id="pauseBtn">暂停</button>
+        <button class="ctrl" id="resetBtn">重开</button>
+      </div>
+      <div class="clock" id="clock">0:00.0</div>
+    </header>
+
+    <main class="field" id="field">
+      <div class="frame" id="frame"><canvas id="arena"></canvas></div>
+    </main>
+
+    <footer class="board">
+      <div class="wing">
+        <b>KNOCKOUT</b>
+        <span>累计命中</span>
+        <span id="gamesLabel">GAMES 1–4</span>
+      </div>
+      <div class="cols" id="scoreLine"></div>
+    </footer>
+
+
+    <aside class="rail">
+      <section class="panel">
+        <div class="ph"><b>TANKS</b><span>win = last tank standing</span></div>
+        <div class="tanks" id="tankList"></div>
+      </section>
+
+      <section class="panel time">
+        <span>TIME LEFT</span>
+        <b id="timeLeft">--:--.-</b>
+      </section>
+
+      <section class="panel">
+        <div class="ph"><b>SCHEDULE</b><span id="stageNow">1 / 4</span></div>
+        <div class="sched" id="stageList"></div>
+      </section>
+    </aside>
+
+  </div>
+
+
+  <div class="sheet" id="rules" hidden>
+    <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="rulesTitle">
+      <header>
+        <h2 id="rulesTitle">规则</h2>
+        <button class="btn ghost" id="rulesClose">关闭</button>
+      </header>
+
+      <h3>赛制</h3>
+      <ul>
+        <li><b>8 名选手同场混战，一共只打 4 场</b>：预选 8 取 4 → 四强 4 淘汰 1 → 三强 3 淘汰 1 → 决赛 1v1。</li>
+        <li><b>一发命中就淘汰</b>：被任何子弹碰到即出局，自己的跳弹也算。两辆车车身相撞，<b>双方同时淘汰</b>。</li>
+        <li>场上活人掉到「晋级名额」本场立即结束；时间到按「先存活、再积分」取前 N 名晋级。</li>
+        <li>出生点都落在外环格心，两两 180° 对称：8 人用全部 8 个点，人少时按对角 → 四角 → 上下边中点 → 两侧的顺序取。</li>
+        <li>每场固定随机种子：同一份脚本重开同一场，结果完全复原，方便对比。</li>
+      </ul>
+
+      <h3>回合与场地</h3>
+      <ul>
+        <li>场地是一张 <b>9 × 5 格的线条迷宫</b>：墙全部压在格线上，只有自由端，外圈留一条环道。没有封闭房间，也没有大块掩体可以蹲守。</li>
+        <li>地图永远铺满场地：窗口变化会按新尺寸重铺迷宫，比分与时间不变。脚本读 <code>view.width</code> / <code>view.height</code>，不要写死尺寸。</li>
+        <li>预选 <b>45 秒</b>、四强 <b>40 秒</b>、三强 <b>40 秒</b>、决赛 <b>50 秒</b>；分别从第 12 / 9 / 9 / 10 秒开始缩圈。</li>
+        <li>安全区外每秒 <b>−2 分</b>，连续 <b>5 秒</b>在圈外直接淘汰。压圈是逼出交战、收掉躲弹空间的主要手段。</li>
+      </ul>
+
+      <h3>积分</h3>
+      <ul>
+        <li>积分从 <b>0 开始</b>，只决定名次，不是生命：击中对手 <b>+1</b>，被击中 <b>−1</b>。</li>
+        <li>被自己发射、经过反弹的子弹命中 <b>−5</b>（同时淘汰）。</li>
+        <li>圈外每秒 <b>−2</b>；圈外计时到 5 秒直接淘汰。</li>
+        <li>弹匣 <b>5 发</b>，每 <b>2 秒</b>补 1 发；子弹速度 <b>210</b>，最多反弹 <b>5 次</b>，存活 <b>2.5 秒</b>。</li>
+      </ul>
+
+      <h3>脚本沙箱</h3>
+      <ul>
+        <li>每次决策耗时预算 <b>2.5ms</b>（90 次取中位数，避开 GC 抖动）。连续 3 个窗口超预算、或抛出异常，判定脚本不可用并停用，积分榜名字后标 <b>×</b>。</li>
+        <li><code>view.random()</code> 是本场固定种子的随机源。用它才能复现；用 <code>Math.random()</code> 会破坏可比性。</li>
+      </ul>
+
+      <h3>脚本接口</h3>
+      <ul>
+        <li>脚本是<b>函数体</b>，每 1/30 秒被调用一次，能用 <code>view</code>、<code>api</code>、<code>memory</code> 三个参数。</li>
+        <li><code>api.sense()</code> 一次看全局：<code>me</code> <code>best</code> <code>targets</code> <code>threat</code> <code>zone</code> <code>fire</code> <code>cover</code> <code>walls</code> <code>tanks</code> <code>bullets</code> <code>width</code> <code>height</code>。</li>
+        <li><code>api.decide([{ when, do }])</code> 是决策树：从上往下，第一条 <code>when</code> 成立就执行它的 <code>do</code>，本帧到此为止。</li>
+        <li>决策顺序固定四层：① 躲弹 / 出圈活命 ② 有把握就开火 ③ 选好站位点再让寻路过去 ④ 兜底游走。</li>
+        <li>移动：<code>api.moveTo(x, y, { stop })</code> <code>api.approach(target, { dist })</code> <code>api.seekZone(margin)</code> <code>api.strafe(target, { dist, side })</code> <code>api.retreat(from, dist)</code> <code>api.dodge(threat, { side })</code> <code>api.wander(memory)</code>。绕墙、跟路点全由引擎处理，脚本只说去哪。</li>
+        <li>寻路查询：<code>api.path(x, y)</code> 返回路点，<code>api.canReach(x, y)</code> 判断目标是否可达。</li>
+        <li>瞄准开火：<code>api.aimTarget(target)</code> <code>api.shoot(target, { tolerance, requireLos })</code> <code>api.aim(rad)</code> <code>api.aimAt(x, y)</code> <code>api.fire()</code> <code>api.stop()</code> <code>api.trace(x, y, angle, bounces)</code></li>
+        <li>角色名单由插件页面提供；顶部「开始对战」开赛，空格暂停。</li>
+      </ul>
+    </div>
+  </div>
+
+<script>
+/*
+ * Tank Arena — 给 AI 脚本玩的坦克对战沙盒。
+ *
+ * 世界尺寸 = 场地容器的 CSS 尺寸，铺满整块画面；脚本应读取
+ * TankArena.width / height / getWalls() / getZone()，不要写死尺寸。
+ *
+ * 赛制：4 场淘汰
+ *   预选 8 人混战取 4 → 四强 4 人淘汰 1 → 三强 3 人淘汰 1 → 决赛 1v1。
+ *   一发命中即淘汰；两车车身相撞双方同时淘汰；圈外连续 5 秒淘汰。
+ *   活人掉到晋级名额本场立即结束；时间到按「存活 → 积分 → 命中」取前 N。
+ *   出生点同组等价（8 等距点 / 四角 / 对角 / 三强两点对称 + 对边中点）。
+ *   每场固定种子：同一份脚本重开同一场结果完全复原。
+ *
+ * 单场规则
+ *   积分只用于排名，从 0 开始：击中对手 +1，被击中 -1，被自己的跳弹命中 -5，
+ *   圈外每秒 -2。
+ *   场地：预选 45 秒 / 四强 40 / 三强 40 / 决赛 50，各自按时缩圈。
+ *   子弹：弹匣 5 发，每 2 秒补 1 发；弹速 210，最多反弹 5 次。
+ *
+ * 全局接口：
+ *   TankArena.getTanks()                    场上坦克 [{id, name, x, y, vx, vy, aim, score, ammo, alive}]
+ *   TankArena.getWalls()                    全部障碍物 [{x, y, w, h}]
+ *   TankArena.getBullets()                  全部子弹 [{id, owner, x, y, vx, vy, bounces, life}]
+ *   TankArena.getZone()                     安全区 {x, y, r, dps, shrinkAt}
+ *   TankArena.getStandings()                名次与全场统计 [{id, place, matches, hits, taken, self, bumps, zone, shots, errors}]
+ *   TankArena.getBracket()                  四场结果 [{stage, label, field, out, survivors, reason, seconds}]
+ *   TankArena.getMatch()                    当前场次 {index, total, stage, label, field, cut, phase, done, seed}
+ *   TankArena.getState()                    完整快照（含以上全部内容）
+ *   TankArena.drive(id, x, y)               移动方向向量，长度 0..1
+ *   TankArena.aim(id, radians)              设置炮管角度
+ *   TankArena.aimAt(id, x, y)               瞄准世界坐标
+ *   TankArena.setName(id, name)             改显示名
+ *   TankArena.fire(id)                      发射，返回 true/false
+ *   TankArena.stop(id)                      停止移动
+ *   TankArena.predictShot(x, y, angle, n)   预测弹道（含反弹），返回 {points, hitTank, bounces, length}
+ *   TankArena.registerBot(slot, fn, opts)   注册脚本 fn(view, api, memory)，opts.name 可选
+ *   TankArena.applyRoster(list)             装入外部角色 [{name, color, source}] 并回到待开始
+ *   TankArena.startTournament()             开始淘汰赛
+ *   TankArena.setPaused(bool) / restart() / restartStage() / setFast(bool) / setSeed(n)
+ *
+ * 脚本每帧拿到的 api（决策树）：sense() 一次看全局，decide(rules) 按顺序命中第一条
+ *   sense() → { me, foe, best, targets, threat, zone, fire, cover, walls,
+ *               width, height, tanks, bullets, time, step }
+ *   decide([{ when, do }, …])   从上往下，when 成立就执行 do，本帧结束
+ *   path / canReach              寻路查询
+ *   moveTo / approach / retreat / seekZone / strafe / dodge / wander   移动，绕墙由引擎处理
+ *   aimTarget / shoot / aim / aimAt / fire / stop / trace
+ */
+(function () {
+  'use strict'
+
+  // ───────────────────────────── 常量 ─────────────────────────────
+
+  const TAU = Math.PI * 2
+  let W = 1000                  // 世界尺寸 = 场地容器的 CSS 尺寸，铺满整块画面
+  let H = 720
+  const STEP = 1 / 120
+  const BOT_HZ = 30
+  const BOT_BUDGET_MS = 2.5     // 单次决策的平均预算
+  const BOT_WINDOW = 90         // 每 90 次决策评一次中位数
+  const BOT_STRIKES = 3         // 连续几个窗口超预算判定脚本不可用
+  const FAST_STEPS = 120        // 快进时每帧推进的物理步数
+  const DEFAULT_SEED = 20261210
+
+  // 引擎按下标索引坦克，所以 8 个槽位永远存在；真正上场的是前 rosterSize 个。
+  // 没有外部角色时这 8 个槽位由示范脚本占着，单文件仍能独立跑。
+  const DEFAULT_ROSTER = [
+    { name: 'Doubao', color: '#b5342c' },
+    { name: 'DeepSeek', color: '#2f4e9b' },
+    { name: 'Claude', color: '#bf6a1e' },
+    { name: 'Gemini', color: '#3f7a3a' },
+    { name: 'ChatGPT', color: '#64459a' },
+    { name: 'Qwen', color: '#a83c6e' },
+    { name: 'Kimi', color: '#1f7378' },
+    { name: 'GLM', color: '#6b5a2a' },
+  ]
+  const ROSTER = DEFAULT_ROSTER.map((r) => ({ name: r.name, color: r.color, source: null }))
+  let rosterSize = ROSTER.length
+  const MIN_FIELD = 2
+
+  const CONFIG = Object.freeze({
+    tankRadius: 12,
+    tankSpeed: 112,
+    bodyTurn: 9,
+    selfHitPenalty: 5,
+    zoneKill: 5,          // 连续在圈外这么多秒直接淘汰
+    zoneFinal: 0.2,       // 最小半径 = 场地短边 * zoneFinal
+    zoneDps: 2,           // 圈外每秒扣分
+    resultPause: 3.5,     // 一场结束后停留几秒再开下一场
+    magazine: 5,
+    reloadTime: 2,
+    fireCooldown: 0.16,
+    bulletSpeed: 210,
+    bulletRadius: 3,
+    bulletBounces: 5,
+    bulletLife: 2.5,
+  })
+
+  // 淘汰赛：8 人时是预选 8 取 4 → 四强淘汰 1 → 三强淘汰 1 → 决赛；
+  // 人数不足时每场先砍半（7→4→2→1、6→3→2→1…），最少两人一场定胜负。
+  // 时长按实测节奏定：满编混战 20-45 秒，四人 15-25 秒，决赛 20-45 秒。
+  const STAGES = []
+
+  function setStagePlan(count) {
+    const sizes = []
+    let n = Math.max(MIN_FIELD, Math.min(8, count))
+    const full = n === 8
+    // 满编保留 8→4→3→2→1 的四场格式；人数不足时每场砍半，场次跟着缩短。
+    while (n > 1) {
+      const to = full && n <= 4 ? n - 1 : Math.ceil(n / 2)
+      sizes.push({ from: n, to })
+      n = to
+    }
+    STAGES.length = 0
+    for (let i = 0; i < sizes.length; i++) {
+      const { from, to } = sizes[i]
+      const pace = from >= 8
+        ? { roundTime: 45, zoneStart: 12, zoneEnd: 32 }
+        : from === 4 || from === 3
+          ? { roundTime: 40, zoneStart: 9, zoneEnd: 28 }
+          : from === 2
+            ? { roundTime: 50, zoneStart: 10, zoneEnd: 36 }
+            : { roundTime: 42, zoneStart: 10, zoneEnd: 30 }
+      STAGES.push({
+        key: 's' + i,
+        label: to === 1 ? '决赛' : i === 0 ? '预选' : from + ' 强',
+        from,
+        to,
+        ...pace,
+      })
+    }
+  }
+
+  // ───────────────────────────── 工具 ─────────────────────────────
+
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v)
+
+  // 固定种子随机源：同一串种子跑出的比赛完全一致，脚本成绩才可比较
+  function mulberry32(seed) {
+    let a = seed >>> 0
+    return function random() {
+      a = (a + 0x6d2b79f5) >>> 0
+      let t = a
+      t = Math.imul(t ^ (t >>> 15), t | 1)
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+    }
+  }
+
+  function angleDiff(from, to) {
+    let d = (to - from) % TAU
+    if (d > Math.PI) d -= TAU
+    if (d < -Math.PI) d += TAU
+    return d
+  }
+
+  function roundRect(c, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2)
+    c.beginPath()
+    c.moveTo(x + r, y)
+    c.arcTo(x + w, y, x + w, y + h, r)
+    c.arcTo(x + w, y + h, x, y + h, r)
+    c.arcTo(x, y + h, x, y, r)
+    c.arcTo(x, y, x + w, y, r)
+    c.closePath()
+  }
+
+  // 圆与矩形的接触：返回法线与已推出圆心；不接触返回 null
+  function circleRectContact(px, py, radius, rect) {
+    const qx = clamp(px, rect.x, rect.x + rect.w)
+    const qy = clamp(py, rect.y, rect.y + rect.h)
+    const dx = px - qx
+    const dy = py - qy
+    const d2 = dx * dx + dy * dy
+    if (d2 > radius * radius) return null
+
+    if (d2 > 1e-8) {
+      const d = Math.sqrt(d2)
+      return { nx: dx / d, ny: dy / d, x: qx + (dx / d) * radius, y: qy + (dy / d) * radius }
+    }
+
+    // 圆心落在矩形内部：沿最小穿透轴推出
+    const left = px - rect.x
+    const right = rect.x + rect.w - px
+    const top = py - rect.y
+    const bottom = rect.y + rect.h - py
+    const m = Math.min(left, right, top, bottom)
+    if (m === left) return { nx: -1, ny: 0, x: rect.x - radius, y: py }
+    if (m === right) return { nx: 1, ny: 0, x: rect.x + rect.w + radius, y: py }
+    if (m === top) return { nx: 0, ny: -1, x: px, y: rect.y - radius }
+    return { nx: 0, ny: 1, x: px, y: rect.y + rect.h + radius }
+  }
+
+  function hitsWallAt(x, y, radius) {
+    for (let i = 0; i < walls.length; i++) {
+      if (circleRectContact(x, y, radius, walls[i])) return true
+    }
+    return false
+  }
+
+  // 距 (x, y) 最近的一面墙的向外法向；超过 reach 或圆心已经压进墙里时返回 null
+  function nearestWall(x, y, reach) {
+    let best = null
+    let bestD = reach
+    for (let i = 0; i < walls.length; i++) {
+      const w = walls[i]
+      const dx = x - clamp(x, w.x, w.x + w.w)
+      const dy = y - clamp(y, w.y, w.y + w.h)
+      const d = Math.hypot(dx, dy)
+      if (d > 0.5 && d < bestD) {
+        bestD = d
+        best = { nx: dx / d, ny: dy / d, d }
+      }
+    }
+    return best
+  }
+
+  // 线段（起点 + 方向向量，参数 t ∈ [0,1]）是否穿过带 pad 的矩形
+  function segmentHitsRect(x1, y1, dx, dy, rect) {
+    const pad = CONFIG.bulletRadius
+    const minX = rect.x - pad
+    const maxX = rect.x + rect.w + pad
+    const minY = rect.y - pad
+    const maxY = rect.y + rect.h + pad
+    let t0 = 0
+    let t1 = 1
+
+    if (Math.abs(dx) < 1e-9) {
+      if (x1 < minX || x1 > maxX) return false
+    } else {
+      let a = (minX - x1) / dx
+      let b = (maxX - x1) / dx
+      if (a > b) { const s = a; a = b; b = s }
+      if (a > t0) t0 = a
+      if (b < t1) t1 = b
+      if (t0 > t1) return false
+    }
+
+    if (Math.abs(dy) < 1e-9) {
+      if (y1 < minY || y1 > maxY) return false
+    } else {
+      let a = (minY - y1) / dy
+      let b = (maxY - y1) / dy
+      if (a > b) { const s = a; a = b; b = s }
+      if (a > t0) t0 = a
+      if (b < t1) t1 = b
+      if (t0 > t1) return false
+    }
+
+    return true
+  }
+
+  function lineOfSight(x1, y1, x2, y2) {
+    const dx = x2 - x1
+    const dy = y2 - y1
+    for (let i = 0; i < walls.length; i++) {
+      if (segmentHitsRect(x1, y1, dx, dy, walls[i])) return false
+    }
+    return true
+  }
+
+  // ───────────────────────────── 世界 ─────────────────────────────
+
+  let viewScale = 1              // 世界 → CSS 像素
+  let walls = []
+  let BORDER_WALLS = 0
+
+  const world = {
+    time: 0,
+    phase: 'idle',         // 'idle' | 'fight' | 'over'
+    started: false,        // 外部角色就位后由宿主开始
+    overTimer: 0,
+    reason: null,          // 'elim' | 'time'
+    zoneR: 0,
+    tanks: [],
+    stage: STAGES[0],      // 当前场次的规则
+    field: [],             // 本场参赛 id
+    entry: [],             // 本场入场名单（重开本场用）
+    survivors: [],         // 上一场晋级名单
+    bullets: [],
+    particles: [],
+    floats: [],
+    nextBulletId: 1,
+    paused: false,
+    shake: 0,
+    botClock: 0,
+    bots: [],
+    botMem: [],
+    botErr: [],            // 脚本异常/超时说明，null 表示健康
+    botStrikes: [],        // 连续超预算的窗口数
+    botCost: [],           // 当前窗口内每次决策的耗时（ms）
+    nav: [],               // 跟路状态：每个 id 一条路径 + 当前路点
+    steer: [],             // 决策树 API 的方向平滑状态，下标即 id
+    seedBase: DEFAULT_SEED,
+    seed: DEFAULT_SEED,
+    botRng: [],
+    table: [],             // 名次与统计，下标即 id
+    tourney: {
+      index: 0,
+      results: [],
+      done: false,
+    },
+    fast: false,
+  }
+
+  // ───────────────────────────── 地图 ─────────────────────────────
+
+  // 线条迷宫：和转播原图同一张图 —— 9 x 5 格，墙压在格线上，只有自由端，没有封闭房间。
+  // 网格直接铺满整幅画面：格线就是画布边线，线宽固定，和原图的粗细比例一致。
+  const GRID_W = 9
+  const GRID_H = 5
+  const EDGE = 6                // 外框碰撞带：只挡出界，墨线画在画布边缘
+  const WALL = 12               // 内部墙的碰撞厚度
+  const WALL_LINE = 5           // 墨线宽度
+
+  // o: 'h' 压在行线 r 上、横跨列区间 [a, b)；'v' 压在列线 c 上、纵跨行区间 [a, b)
+  const SEGMENTS = [
+    { o: 'h', r: 1, a: 2, b: 4 },
+    { o: 'h', r: 1, a: 6, b: 7 },
+    { o: 'h', r: 2, a: 0, b: 1 },
+    { o: 'h', r: 2, a: 3, b: 4 },
+    { o: 'h', r: 2, a: 5, b: 6 },
+    { o: 'h', r: 2, a: 7, b: 8 },
+    { o: 'h', r: 3, a: 0, b: 1 },
+    { o: 'h', r: 3, a: 2, b: 3 },
+    { o: 'h', r: 3, a: 5, b: 6 },
+    { o: 'h', r: 4, a: 1, b: 7 },
+    { o: 'v', c: 2, a: 2, b: 4 },
+    { o: 'v', c: 3, a: 1, b: 2 },
+    { o: 'v', c: 4, a: 2, b: 3 },
+    { o: 'v', c: 5, a: 2, b: 3 },
+    { o: 'v', c: 6, a: 0, b: 2 },
+    { o: 'v', c: 7, a: 2, b: 4 },
+    { o: 'v', c: 8, a: 3, b: 4 },
+  ]
+
+  function cellSize() {
+    return { cw: W / GRID_W, ch: H / GRID_H }
+  }
+
+  function buildMap() {
+    const { cw, ch } = cellSize()
+    const border = [
+      { x: 0, y: 0, w: W, h: EDGE },
+      { x: 0, y: H - EDGE, w: W, h: EDGE },
+      { x: 0, y: 0, w: EDGE, h: H },
+      { x: W - EDGE, y: 0, w: EDGE, h: H },
+    ]
+    const lines = SEGMENTS.map((seg) => seg.o === 'h'
+      ? { x: seg.a * cw, y: seg.r * ch - WALL / 2, w: (seg.b - seg.a) * cw, h: WALL }
+      : { x: seg.c * cw - WALL / 2, y: seg.a * ch, w: WALL, h: (seg.b - seg.a) * ch })
+
+    walls = border.concat(lines)
+    BORDER_WALLS = border.length
+    buildNav()
+  }
+
+  // ── 寻路 ──
+  // 脚本要的不是"朝那个方向开"，而是"绕过这堵墙怎么走"。这里把墙按坦克半径
+  // 膨胀后铺一张细网格，A* 找路，再把能直走的路点合并掉。
+  const NAV = 16
+  const NAV_MAX_STEPS = 12000
+  let navW = 0
+  let navH = 0
+  let navWall = new Uint8Array(0)
+
+  function buildNav() {
+    navW = Math.ceil(W / NAV)
+    navH = Math.ceil(H / NAV)
+    navWall = new Uint8Array(navW * navH)
+    const pad = CONFIG.tankRadius + 1
+    for (let gy = 0; gy < navH; gy++) {
+      for (let gx = 0; gx < navW; gx++) {
+        const x = (gx + 0.5) * NAV
+        const y = (gy + 0.5) * NAV
+        for (let i = 0; i < walls.length; i++) {
+          if (circleRectContact(x, y, pad, walls[i])) {
+            navWall[gy * navW + gx] = 1
+            break
+          }
+        }
+      }
+    }
+  }
+
+  function navAt(gx, gy) {
+    return gx >= 0 && gy >= 0 && gx < navW && gy < navH && navWall[gy * navW + gx] === 0
+  }
+
+  // 目标压在墙上时向外找最近的空格：脚本常把对手或掩体当目标
+  function navSnap(gx, gy) {
+    if (navAt(gx, gy)) return gy * navW + gx
+    for (let r = 1; r <= 8; r++) {
+      for (let dy = -r; dy <= r; dy++) {
+        for (let dx = -r; dx <= r; dx++) {
+          if (Math.abs(dx) !== r && Math.abs(dy) !== r) continue
+          if (navAt(gx + dx, gy + dy)) return (gy + dy) * navW + gx + dx
+        }
+      }
+    }
+    return -1
+  }
+
+  // 两点之间能不能直着开过去（车身宽度算进去）
+  function clearLine(x0, y0, x1, y1) {
+    const dx = x1 - x0
+    const dy = y1 - y0
+    const steps = Math.ceil(Math.hypot(dx, dy) / 6)
+    const r = CONFIG.tankRadius - 2
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps
+      if (hitsWallAt(x0 + dx * t, y0 + dy * t, r)) return false
+    }
+    return true
+  }
+
+  function findPath(x0, y0, x1, y1) {
+    if (!navW || !navH) return []
+    const start = navSnap(clamp(Math.floor(x0 / NAV), 0, navW - 1), clamp(Math.floor(y0 / NAV), 0, navH - 1))
+    const goal = navSnap(clamp(Math.floor(x1 / NAV), 0, navW - 1), clamp(Math.floor(y1 / NAV), 0, navH - 1))
+    if (start < 0 || goal < 0) return []
+
+    const gx0 = start % navW
+    const gy0 = Math.floor(start / navW)
+    const gx1 = goal % navW
+    const gy1 = Math.floor(goal / navW)
+    // 终点落在墙里就走到格子中心，别把车往墙上顶
+    const end = hitsWallAt(x1, y1, CONFIG.tankRadius - 1)
+      ? { x: (gx1 + 0.5) * NAV, y: (gy1 + 0.5) * NAV }
+      : { x: x1, y: y1 }
+    if (start === goal) return clearLine(x0, y0, end.x, end.y) ? [end] : []
+
+    const size = navW * navH
+    const g = new Float32Array(size).fill(Infinity)
+    const from = new Int32Array(size).fill(-1)
+    const closed = new Uint8Array(size)
+    const heapI = []
+    const heapF = []
+    const push = (i, f) => {
+      let k = heapI.length
+      heapI.push(i)
+      heapF.push(f)
+      while (k > 0) {
+        const p = (k - 1) >> 1
+        if (heapF[p] <= heapF[k]) break
+        const ti = heapI[p]; heapI[p] = heapI[k]; heapI[k] = ti
+        const tf = heapF[p]; heapF[p] = heapF[k]; heapF[k] = tf
+        k = p
+      }
+    }
+    const pop = () => {
+      const top = heapI[0]
+      const lastI = heapI.pop()
+      const lastF = heapF.pop()
+      if (heapI.length) {
+        heapI[0] = lastI
+        heapF[0] = lastF
+        let k = 0
+        for (;;) {
+          const l = k * 2 + 1
+          const r = l + 1
+          let m = k
+          if (l < heapI.length && heapF[l] < heapF[m]) m = l
+          if (r < heapI.length && heapF[r] < heapF[m]) m = r
+          if (m === k) break
+          const ti = heapI[m]; heapI[m] = heapI[k]; heapI[k] = ti
+          const tf = heapF[m]; heapF[m] = heapF[k]; heapF[k] = tf
+          k = m
+        }
+      }
+      return top
+    }
+    const heuristic = (i) => {
+      const dx = Math.abs((i % navW) - gx1)
+      const dy = Math.abs(Math.floor(i / navW) - gy1)
+      return (dx + dy) + (Math.SQRT2 - 2) * Math.min(dx, dy)
+    }
+
+    g[start] = 0
+    push(start, heuristic(start))
+    let steps = 0
+    let found = false
+    while (heapI.length && steps < NAV_MAX_STEPS) {
+      const cur = pop()
+      if (closed[cur]) continue
+      closed[cur] = 1
+      steps += 1
+      if (cur === goal) { found = true; break }
+      const cx = cur % navW
+      const cy = Math.floor(cur / navW)
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          if (!dx && !dy) continue
+          const nx = cx + dx
+          const ny = cy + dy
+          if (!navAt(nx, ny)) continue
+          // 斜走不许切墙角
+          if (dx && dy && (!navAt(cx + dx, cy) || !navAt(cx, cy + dy))) continue
+          const next = ny * navW + nx
+          if (closed[next]) continue
+          const cost = g[cur] + (dx && dy ? Math.SQRT2 : 1)
+          if (cost >= g[next]) continue
+          g[next] = cost
+          from[next] = cur
+          push(next, cost + heuristic(next))
+        }
+      }
+    }
+    if (!found) return []
+
+    const cells = []
+    for (let i = goal; i !== -1; i = from[i]) cells.push(i)
+    cells.reverse()
+    const points = cells.map((i) => ({
+      x: (i % navW + 0.5) * NAV,
+      y: (Math.floor(i / navW) + 0.5) * NAV,
+    }))
+    if (!hitsWallAt(x0, y0, CONFIG.tankRadius - 1)) points[0] = { x: x0, y: y0 }
+    points[points.length - 1] = end
+
+    // 合并：从当前点尽量往后跳，只留必须拐的角
+    const out = []
+    let px = x0
+    let py = y0
+    let i = 0
+    while (i < points.length - 1) {
+      let k = points.length - 1
+      while (k > i + 1 && !clearLine(px, py, points[k].x, points[k].y)) k -= 1
+      out.push(points[k])
+      px = points[k].x
+      py = points[k].y
+      i = k
+    }
+    return out
+  }
+
+  // 8 个出生点落在外环 8 个格子的中心：两两 180° 对称，不会被墙顶着。
+  // 人数不足时按这个顺序取：先对角、再四角、再上下边中点、最后两侧。
+  const SPAWN_CELLS = [
+    [1, 0], [7, 4], [7, 0], [1, 4], [4, 0], [4, 4], [0, 2], [8, 2],
+  ]
+
+  function spawnSet(count) {
+    const { cw, ch } = cellSize()
+    const n = Math.max(1, Math.min(8, count))
+    const order = n === 3 ? [0, 1, 4] : Array.from({ length: n }, (_, i) => i)
+    return order.map((k) => {
+      const [c, r] = SPAWN_CELLS[k]
+      const x = (c + 0.5) * cw
+      const y = (r + 0.5) * ch
+      return { x, y, aim: Math.atan2(H / 2 - y, W / 2 - x) }
+    })
+  }
+
+  // ───────────────────────────── 实体 ─────────────────────────────
+
+  function makeTank(id, name, color, spawn) {
+    return {
+      id,
+      name,
+      color,
+      active: false,       // 是否在打当前这一场
+      spawnX: spawn.x,
+      spawnY: spawn.y,
+      spawnAim: spawn.aim,
+      x: spawn.x,
+      y: spawn.y,
+      vx: 0,
+      vy: 0,
+      body: spawn.aim,
+      aim: spawn.aim,
+      driveX: 0,
+      driveY: 0,
+      score: 0,
+      ammo: CONFIG.magazine,
+      reload: 0,
+      cooldown: 0,
+      recoil: 0,
+      zoneAcc: 0,
+      zoneTime: 0,
+      alive: true,
+      elimAt: 0,
+      stat: emptyStat(),
+    }
+  }
+
+  function createTanks() {
+    const spawns = spawnSet(ROSTER.length)
+    world.tanks = ROSTER.map((r, i) => makeTank(i, r.name, r.color, spawns[i]))
+  }
+
+  // 布局在渲染一节（缩放要用到画布容器），物理不碰几何。
+
+  // ───────────────────────────── 物理 ─────────────────────────────
+
+  function resolveTankWalls(t) {
+    const r = CONFIG.tankRadius
+    for (let iter = 0; iter < 3; iter++) {
+      let touched = false
+      for (let i = 0; i < walls.length; i++) {
+        const c = circleRectContact(t.x, t.y, r, walls[i])
+        if (!c) continue
+        t.x = c.x
+        t.y = c.y
+        touched = true
+      }
+      if (!touched) break
+    }
+  }
+
+  function resolveTankCollisions() {
+    const r = CONFIG.tankRadius
+    const tanks = world.tanks
+    for (let i = 0; i < tanks.length; i++) {
+      const a = tanks[i]
+      if (!a.alive) continue
+      for (let j = i + 1; j < tanks.length; j++) {
+        const b = tanks[j]
+        if (!b.alive) continue
+        const dx = b.x - a.x
+        const dy = b.y - a.y
+        const rr = r * 2
+        // 车身碰到一起就同归于尽：没有擦碰容错，也没有扣分缓冲
+        if (dx * dx + dy * dy >= rr * rr) continue
+        a.stat.bumps += 1
+        b.stat.bumps += 1
+        addFloat((a.x + b.x) / 2, (a.y + b.y) / 2, '撞', '#8b887e')
+        spawnBurst((a.x + b.x) / 2, (a.y + b.y) / 2, '#ffb257', 18, 180, 0.5)
+        eliminate(a)
+        eliminate(b)
+        break
+      }
+    }
+  }
+
+  function stepTank(t, dt) {
+    if (!t.alive) return
+
+    if (t.cooldown > 0) t.cooldown -= dt
+    if (t.recoil > 0) t.recoil = Math.max(0, t.recoil - dt * 7)
+
+    if (t.ammo < CONFIG.magazine) {
+      t.reload += dt
+      if (t.reload >= CONFIG.reloadTime) {
+        t.reload -= CONFIG.reloadTime
+        t.ammo = Math.min(CONFIG.magazine, t.ammo + 1)
+        if (t.ammo >= CONFIG.magazine) t.reload = 0
+      }
+    } else {
+      t.reload = 0
+    }
+
+    const len = Math.hypot(t.driveX, t.driveY)
+    const speed = Math.min(1, len) * CONFIG.tankSpeed
+    const nx = len > 1e-6 ? t.driveX / len : 0
+    const ny = len > 1e-6 ? t.driveY / len : 0
+
+    // 速度带惯性：30Hz 的指令在 120Hz 物理里平滑过渡，避免路径变成折线
+    const k = 1 - Math.exp(-dt * 14)
+    t.vx += (nx * speed - t.vx) * k
+    t.vy += (ny * speed - t.vy) * k
+    t.x += t.vx * dt
+    t.y += t.vy * dt
+    resolveTankWalls(t)
+
+    if (Math.hypot(t.vx, t.vy) > 4) {
+      const target = Math.atan2(t.vy, t.vx)
+      const step = CONFIG.bodyTurn * dt
+      t.body += clamp(angleDiff(t.body, target), -step, step)
+    }
+
+    // 圈外持续掉分，连续待满 zoneKill 秒直接淘汰
+    if (Math.hypot(t.x - W / 2, t.y - H / 2) <= world.zoneR) {
+      t.zoneAcc = 0
+      t.zoneTime = 0
+    } else {
+      t.zoneTime += dt
+      t.zoneAcc += CONFIG.zoneDps * dt
+      if (t.zoneAcc >= 1) {
+        const dmg = Math.floor(t.zoneAcc)
+        t.zoneAcc -= dmg
+        t.score -= dmg
+        t.stat.zone += dmg
+        addFloat(t.x, t.y - 24, '-' + dmg, '#a63a2c')
+      }
+      if (t.zoneTime >= CONFIG.zoneKill) eliminate(t)
+    }
+  }
+
+  function stepBullet(b, dt) {
+    b.age += dt
+    b.life -= dt
+    if (b.life <= 0) { b.dead = true; return }
+
+    const travel = Math.hypot(b.vx, b.vy) * dt
+    const steps = Math.max(1, Math.ceil(travel / 6))
+    const sub = dt / steps
+
+    for (let s = 0; s < steps; s++) {
+      b.x += b.vx * sub
+      b.y += b.vy * sub
+
+      let bounced = false
+      for (let i = 0; i < walls.length; i++) {
+        const c = circleRectContact(b.x, b.y, CONFIG.bulletRadius, walls[i])
+        if (!c) continue
+
+        spawnBurst(b.x, b.y, '#ffd9a0', 4, 90, 0.28)
+
+        if (b.bounces >= CONFIG.bulletBounces) {
+          b.dead = true
+          return
+        }
+
+        b.bounces += 1
+
+        const dot = b.vx * c.nx + b.vy * c.ny
+        b.vx -= 2 * dot * c.nx
+        b.vy -= 2 * dot * c.ny
+        b.x = c.x + c.nx * 0.75
+        b.y = c.y + c.ny * 0.75
+        bounced = true
+        break
+      }
+      if (bounced) continue
+
+      for (let i = 0; i < world.tanks.length; i++) {
+        const t = world.tanks[i]
+        if (!t.alive) continue
+        if (t.id === b.owner && b.age < 0.05) continue
+        const dx = t.x - b.x
+        const dy = t.y - b.y
+        const rr = CONFIG.tankRadius + CONFIG.bulletRadius
+        if (dx * dx + dy * dy <= rr * rr) {
+          damageTank(t, b)
+          return
+        }
+      }
+    }
+  }
+
+  function damageTank(victim, bullet) {
+    bullet.dead = true
+    if (!victim.alive) return
+
+    // 自己的跳弹打中自己：重罚，且不给任何人加分
+    const self = bullet.owner === victim.id
+    const attacker = world.tanks[bullet.owner]
+    const credited = !self && attacker && attacker.alive
+
+    victim.score -= self ? CONFIG.selfHitPenalty : 1
+    if (credited) attacker.score += 1
+    if (self) {
+      victim.stat.self += 1
+    } else {
+      victim.stat.taken += 1
+      if (credited) attacker.stat.hits += 1
+    }
+
+    addFloat(victim.x, victim.y - 26, self ? '自伤' : '命中', self ? '#a63a2c' : '#3f7a3a')
+    if (credited) addFloat(attacker.x, attacker.y - 26, '+1', '#3f7a3a')
+
+    spawnBurst(victim.x, victim.y, self ? '#ff4d5e' : victim.color, self ? 20 : 12, 170, 0.5)
+    world.shake = Math.min(16, world.shake + (self ? 9 : 5))
+
+    // 一发即死：没有血量，也没有第二次机会
+    eliminate(victim)
+  }
+
+  function eliminate(t) {
+    t.alive = false
+    t.elimAt = world.time
+    t.vx = 0
+    t.vy = 0
+    t.driveX = 0
+    t.driveY = 0
+    spawnBurst(t.x, t.y, t.color, 54, 330, 1)
+    addFloat(t.x, t.y - 34, 'OUT', t.color)
+    world.shake = 20
+
+    let alive = 0
+    for (const id of world.field) if (world.tanks[id].alive) alive += 1
+    if (alive > world.stage.to) return
+    finishMatch('elim')
+  }
+
+  // 一场结束：按分数取前 N 名晋级，其余当场定名次
+  function finishMatch(reason) {
+    if (world.phase === 'over') return
+    const stage = world.stage
+    world.phase = 'over'
+    world.reason = reason
+    world.overTimer = CONFIG.resultPause
+
+    // rankTanks 已经把活人排在前面；同归于尽时按死亡顺序补足名额，赛程不会断掉
+    const ranked = rankTanks(world.field.map((id) => world.tanks[id]))
+    const survivors = ranked.slice(0, stage.to)
+    const kept = new Set(survivors.map((t) => t.id))
+    const out = ranked.filter((t) => !kept.has(t.id))
+
+    const last = world.tourney.index + 1 >= STAGES.length
+    const places = {}
+    out.forEach((t, i) => { places[t.id] = stage.to + 1 + i })
+    if (last && survivors[0]) places[survivors[0].id] = 1
+
+    world.tourney.results.push({
+      stage: stage.key,
+      label: stage.label,
+      seed: world.seed,
+      reason,
+      seconds: Math.round(world.time * 10) / 10,
+      field: ranked.map((t) => t.id),
+      out: out.map((t) => t.id),
+      survivors: survivors.map((t) => t.id),
+      places,
+      stats: ranked.map((t) => ({
+        id: t.id,
+        hits: t.stat.hits,
+        taken: t.stat.taken,
+        self: t.stat.self,
+        bumps: t.stat.bumps,
+        zone: t.stat.zone,
+        shots: t.stat.shots,
+        errors: t.stat.errors,
+        seconds: Math.round(world.time),
+      })),
+    })
+
+    world.survivors = survivors.map((t) => t.id)
+    world.table = computeTable()
+    if (last) {
+      world.tourney.done = true
+      world.fast = false
+    }
+    buildBoard()
+
+    postToHost('stage', {
+      stage: stage.key,
+      label: stage.label,
+      seconds: Math.round(world.time * 10) / 10,
+      reason,
+      survivors: survivors.map((t) => ({ id: t.id, name: t.name })),
+      out: out.map((t) => ({ id: t.id, name: t.name })),
+      done: last,
+      champion: last && survivors[0] ? { id: survivors[0].id, name: survivors[0].name } : null,
+    })
+  }
+
+  // 本场名次：活着的人在前；死者按出局时间倒序（越晚死越靠前），再看积分与命中
+  function rankTanks(list) {
+    return list.slice().sort((p, q) => {
+      if (p.alive !== q.alive) return p.alive ? -1 : 1
+      if (!p.alive && p.elimAt !== q.elimAt) return q.elimAt - p.elimAt
+      return q.score - p.score
+        || q.stat.hits - p.stat.hits
+        || p.stat.self - q.stat.self
+        || p.id - q.id
+    })
+  }
+
+  // ───────────────────────────── 赛制 ─────────────────────────────
+
+  function emptyRecord(id) {
+    return {
+      id,
+      place: 0,      // 0 = 还没出局，名次未定
+      matches: 0,
+      hits: 0,
+      taken: 0,
+      self: 0,
+      bumps: 0,
+      zone: 0,
+      shots: 0,
+      errors: 0,     // 脚本崩溃/超时的场次数
+      seconds: 0,
+    }
+  }
+
+  function emptyStat() {
+    return { shots: 0, hits: 0, taken: 0, self: 0, bumps: 0, zone: 0, errors: 0 }
+  }
+
+  // 名次和统计全部由赛果折出来：重开某一场只要丢掉那之后的记录再折一次
+  function computeTable() {
+    const table = world.tanks.map((_, i) => emptyRecord(i))
+    for (const result of world.tourney.results) {
+      for (const s of result.stats) {
+        const rec = table[s.id]
+        rec.matches += 1
+        rec.hits += s.hits
+        rec.taken += s.taken
+        rec.self += s.self
+        rec.bumps += s.bumps
+        rec.zone += s.zone
+        rec.shots += s.shots
+        rec.errors += s.errors
+        rec.seconds += s.seconds
+      }
+      for (const id in result.places) table[id].place = result.places[id]
+    }
+    return table
+  }
+
+  function standings() {
+    return world.table
+      .slice(0, rosterSize)
+      .map((rec) => {
+        const t = world.tanks[rec.id]
+        return { ...rec, name: t.name, color: t.color }
+      })
+      .sort((p, q) =>
+        (p.place || 99) - (q.place || 99)
+        || q.hits - p.hits
+        || p.id - q.id)
+  }
+
+  function fieldIDs() {
+    const ids = []
+    for (let i = 0; i < rosterSize; i++) ids.push(i)
+    return ids
+  }
+
+  function startStage(entry) {
+    const tourney = world.tourney
+    const stage = STAGES[tourney.index]
+    const field = entry
+      ? entry.slice()
+      : tourney.index === 0
+        ? fieldIDs()
+        : world.survivors.slice()
+    const spots = spawnSet(field.length)
+
+    world.stage = stage
+    world.field = field
+    world.entry = field.slice()
+    world.seed = (world.seedBase + tourney.index * 7919) >>> 0
+    world.botRng = world.tanks.map((_, i) => mulberry32((world.seed ^ ((i + 1) * 2654435761)) >>> 0))
+    world.time = 0
+    world.phase = 'fight'
+    world.reason = null
+    world.overTimer = 0
+    world.bullets = []
+    world.particles = []
+    world.floats = []
+    world.shake = 0
+    world.botClock = 0
+    world.botMem = world.tanks.map(() => ({}))
+    world.botErr = world.tanks.map(() => null)
+    world.botStrikes = world.tanks.map(() => 0)
+    world.botCost = world.tanks.map(() => [])
+    world.steer = []
+    world.nav = []
+
+    const byID = []
+    for (let i = 0; i < field.length; i++) byID[field[i]] = spots[i]
+
+    for (let i = 0; i < world.tanks.length; i++) {
+      const t = world.tanks[i]
+      const spawn = byID[i]
+      t.active = !!spawn
+      t.alive = !!spawn
+      t.x = spawn ? spawn.x : 0
+      t.y = spawn ? spawn.y : 0
+      t.spawnX = t.x
+      t.spawnY = t.y
+      t.vx = 0
+      t.vy = 0
+      t.body = spawn ? spawn.aim : 0
+      t.aim = t.body
+      t.spawnAim = t.body
+      t.driveX = 0
+      t.driveY = 0
+      t.score = 0
+      t.ammo = CONFIG.magazine
+      t.reload = 0
+      t.cooldown = 0
+      t.recoil = 0
+      t.zoneAcc = 0
+      t.zoneTime = 0
+      t.elimAt = 0
+      t.stat = emptyStat()
+      if (spawn) resolveTankWalls(t)
+    }
+
+    world.zoneR = zoneRadius()
+    buildBoard()
+  }
+
+  function advanceStage() {
+    const tourney = world.tourney
+    if (tourney.done) return
+    if (tourney.index + 1 >= STAGES.length) return
+    tourney.index += 1
+    startStage()
+  }
+
+  // 重开本场：丢掉本场及之后的赛果，用入场名单重打
+  function restartStage() {
+    const tourney = world.tourney
+    const key = STAGES[tourney.index].key
+    tourney.results = tourney.results.filter((r) => r.stage !== key)
+    tourney.done = false
+    world.fast = false
+    world.table = computeTable()
+    startStage(world.entry)
+  }
+
+  function restartTournament() {
+    const tourney = world.tourney
+    tourney.index = 0
+    tourney.results = []
+    tourney.done = false
+    world.fast = false
+    world.table = world.tanks.map((_, i) => emptyRecord(i))
+    if (!world.started) {
+      placeIdle()
+      return
+    }
+    startStage()
+  }
+
+  // 未开赛：所有人摆回出生点，画面保持静止，等宿主按开始
+  function placeIdle() {
+    const spots = spawnSet(Math.max(MIN_FIELD, rosterSize))
+    const byID = []
+    for (let i = 0; i < Math.max(MIN_FIELD, rosterSize); i++) byID[i] = spots[i]
+    world.phase = 'idle'
+    world.time = 0
+    world.field = fieldIDs()
+    world.entry = world.field.slice()
+    world.stage = STAGES[0]
+    world.survivors = []
+    world.bullets = []
+    world.particles = []
+    world.floats = []
+    world.reason = null
+    world.overTimer = 0
+    world.zoneR = zoneRadius()
+    world.steer = []
+    world.nav = []
+    for (let i = 0; i < world.tanks.length; i++) {
+      const t = world.tanks[i]
+      const spawn = i < rosterSize ? byID[i] : null
+      t.active = !!spawn
+      t.alive = !!spawn
+      t.x = spawn ? spawn.x : 0
+      t.y = spawn ? spawn.y : 0
+      t.spawnX = t.x
+      t.spawnY = t.y
+      t.vx = 0
+      t.vy = 0
+      t.body = spawn ? spawn.aim : 0
+      t.aim = t.body
+      t.spawnAim = t.body
+      t.driveX = 0
+      t.driveY = 0
+      t.score = 0
+      t.ammo = CONFIG.magazine
+      t.reload = 0
+      t.cooldown = 0
+      t.recoil = 0
+      t.zoneAcc = 0
+      t.zoneTime = 0
+      t.elimAt = 0
+      t.stat = emptyStat()
+    }
+    buildBoard()
+  }
+
+  function startTournament() {
+    if (rosterSize < MIN_FIELD) return false
+    world.started = true
+    world.paused = false
+    restartTournament()
+    postToHost('started', { size: rosterSize })
+    return true
+  }
+
+  function setFast(value) {
+    world.fast = !!value && !world.tourney.done
+  }
+
+  function spawnBurst(x, y, color, count, speed, life) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * TAU
+      const v = speed * (0.35 + Math.random() * 0.65)
+      const l = life * (0.6 + Math.random() * 0.4)
+      world.particles.push({
+        x,
+        y,
+        vx: Math.cos(a) * v,
+        vy: Math.sin(a) * v,
+        life: l,
+        maxLife: l,
+        size: 1.5 + Math.random() * 2.2,
+        color,
+      })
+    }
+  }
+
+  function addFloat(x, y, text, color) {
+    world.floats.push({ x, y, text, color, life: 0.9, maxLife: 0.9 })
+  }
+
+  function stepParticles(dt) {
+    for (let i = 0; i < world.particles.length; i++) {
+      const p = world.particles[i]
+      p.life -= dt
+      p.x += p.vx * dt
+      p.y += p.vy * dt
+      p.vx *= 1 - 3.2 * dt
+      p.vy *= 1 - 3.2 * dt
+    }
+    world.particles = world.particles.filter((p) => p.life > 0)
+    if (world.particles.length > 520) {
+      world.particles.splice(0, world.particles.length - 520)
+    }
+
+    for (let i = 0; i < world.floats.length; i++) {
+      const f = world.floats[i]
+      f.life -= dt
+      f.y -= 34 * dt
+    }
+    world.floats = world.floats.filter((f) => f.life > 0)
+  }
+
+  // 安全区半径：前 zoneStart 秒覆盖全场，之后线性收缩到中心一小块
+  function zoneRadius() {
+    const stage = world.stage
+    const full = Math.hypot(W, H) * 0.5 + 40
+    const final = Math.min(W, H) * CONFIG.zoneFinal
+    if (world.time <= stage.zoneStart) return full
+    const k = Math.min(1, (world.time - stage.zoneStart) / (stage.zoneEnd - stage.zoneStart))
+    return full + (final - full) * k
+  }
+
+  function simulate(dt) {
+    if (world.phase !== 'fight') return
+    world.time += dt
+    if (world.time >= world.stage.roundTime) {
+      finishMatch('time')
+      return
+    }
+    world.zoneR = zoneRadius()
+
+    if (world.shake > 0) world.shake = Math.max(0, world.shake - dt * 58)
+
+    for (let i = 0; i < world.tanks.length; i++) {
+      const t = world.tanks[i]
+      if (t.active) stepTank(t, dt)
+    }
+    resolveTankCollisions()
+
+    for (let i = world.bullets.length - 1; i >= 0; i--) {
+      const b = world.bullets[i]
+      stepBullet(b, dt)
+      if (b.dead) world.bullets.splice(i, 1)
+    }
+
+    stepParticles(dt)
+
+    world.botClock += dt
+    if (world.botClock >= 1 / BOT_HZ) {
+      world.botClock -= 1 / BOT_HZ
+      runBots(1 / BOT_HZ)
+    }
+  }
+
+  // ───────────────────────────── 操作 API ─────────────────────────────
+
+  function drive(id, x, y) {
+    const t = world.tanks[id]
+    if (!t) return false
+    const len = Math.hypot(x, y)
+    if (!Number.isFinite(len) || len < 1e-6) {
+      t.driveX = 0
+      t.driveY = 0
+      return true
+    }
+    const k = Math.min(1, len) / len
+    t.driveX = x * k
+    t.driveY = y * k
+    return true
+  }
+
+  function stop(id) {
+    const t = world.tanks[id]
+    if (!t) return false
+    t.driveX = 0
+    t.driveY = 0
+    return true
+  }
+
+  function aim(id, radians) {
+    const t = world.tanks[id]
+    if (!t || !Number.isFinite(radians)) return false
+    t.aim = radians
+    return true
+  }
+
+  function aimAt(id, x, y) {
+    const t = world.tanks[id]
+    if (!t || !Number.isFinite(x) || !Number.isFinite(y)) return false
+    t.aim = Math.atan2(y - t.y, x - t.x)
+    return true
+  }
+
+  function setName(id, name) {
+    const t = world.tanks[id]
+    if (!t || typeof name !== 'string') return false
+    const trimmed = name.trim().slice(0, 32)
+    if (!trimmed) return false
+    t.name = trimmed
+    return true
+  }
+
+  function fire(id) {
+    const t = world.tanks[id]
+    if (!t || !t.active || !t.alive || world.paused || world.phase !== 'fight') return false
+    if (t.ammo <= 0 || t.cooldown > 0) return false
+
+    t.ammo -= 1
+    t.stat.shots += 1
+    t.cooldown = CONFIG.fireCooldown
+    t.recoil = 1
+
+    const muzzle = CONFIG.tankRadius + 9
+    let bx = t.x + Math.cos(t.aim) * muzzle
+    let by = t.y + Math.sin(t.aim) * muzzle
+    if (hitsWallAt(bx, by, CONFIG.bulletRadius + 1)) {
+      bx = t.x
+      by = t.y
+    }
+
+    world.bullets.push({
+      id: world.nextBulletId++,
+      owner: t.id,
+      x: bx,
+      y: by,
+      vx: Math.cos(t.aim) * CONFIG.bulletSpeed,
+      vy: Math.sin(t.aim) * CONFIG.bulletSpeed,
+      bounces: 0,
+      life: CONFIG.bulletLife,
+      age: 0,
+      dead: false,
+    })
+
+    spawnBurst(bx, by, t.color, 5, 80, 0.22)
+    return true
+  }
+
+  function snapshotTank(t) {
+    return {
+      id: t.id,
+      name: t.name,
+      x: t.x,
+      y: t.y,
+      vx: t.vx,
+      vy: t.vy,
+      aim: t.aim,
+      body: t.body,
+      score: t.score,
+      ammo: t.ammo,
+      reload: t.reload,
+      alive: t.alive,
+    }
+  }
+
+  function snapshotBullet(b) {
+    return {
+      id: b.id,
+      owner: b.owner,
+      x: b.x,
+      y: b.y,
+      vx: b.vx,
+      vy: b.vy,
+      bounces: b.bounces,
+      life: b.life,
+    }
+  }
+
+  function getBullets() {
+    return world.bullets.map(snapshotBullet)
+  }
+
+  function getWalls() {
+    return walls.map((w) => ({ x: w.x, y: w.y, w: w.w, h: w.h }))
+  }
+
+  function getZone() {
+    return {
+      x: W / 2,
+      y: H / 2,
+      r: world.zoneR,
+      dps: CONFIG.zoneDps,
+      shrinkAt: world.stage.zoneStart,
+    }
+  }
+
+  // 预测弹道：沿 angle 推进，最多反弹 maxBounces 次
+  function traceShot(sx, sy, angle, maxBounces, ignoreId) {
+    const step = 7
+    const R = CONFIG.tankRadius + CONFIG.bulletRadius
+    let x = sx
+    let y = sy
+    let dx = Math.cos(angle)
+    let dy = Math.sin(angle)
+    let bounces = 0
+    let length = 0
+    const points = [{ x, y }]
+
+    for (let i = 0; i < 500; i++) {
+      x += dx * step
+      y += dy * step
+      length += step
+
+      if (x < -80 || x > W + 80 || y < -80 || y > H + 80) break
+
+      let hit = null
+      for (let k = 0; k < walls.length; k++) {
+        const c = circleRectContact(x, y, CONFIG.bulletRadius, walls[k])
+        if (c) { hit = c; break }
+      }
+
+      if (hit) {
+        points.push({ x: hit.x, y: hit.y })
+        if (bounces >= maxBounces) {
+          return { points, hitTank: null, bounces, length }
+        }
+        bounces += 1
+        const dot = dx * hit.nx + dy * hit.ny
+        dx -= 2 * dot * hit.nx
+        dy -= 2 * dot * hit.ny
+        x = hit.x + hit.nx * 0.8
+        y = hit.y + hit.ny * 0.8
+        continue
+      }
+
+      for (let k = 0; k < world.tanks.length; k++) {
+        const t = world.tanks[k]
+        if (!t.alive || t.id === ignoreId) continue
+        const ddx = t.x - x
+        const ddy = t.y - y
+        if (ddx * ddx + ddy * ddy <= R * R) {
+          points.push({ x, y })
+          return { points, hitTank: t.id, bounces, length }
+        }
+      }
+    }
+
+    points.push({ x, y })
+    return { points, hitTank: null, bounces, length }
+  }
+
+  function predictShot(x, y, angle, bounces) {
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(angle)) return null
+    const limit = Number.isFinite(bounces) ? clamp(bounces, 0, 8) : CONFIG.bulletBounces
+    return traceShot(x, y, angle, limit, null)
+  }
+
+  // 本场信息：场次、阶段、晋级名额、种子。getState / getMatch 共用同一份。
+  function matchInfo() {
+    return {
+      index: world.tourney.index,
+      total: STAGES.length,
+      stage: world.stage.key,
+      label: world.stage.label,
+      field: world.field.slice(),
+      cut: world.stage.to,
+      phase: world.phase,
+      done: world.tourney.done,
+      seed: world.seed,
+      seconds: Math.round(world.time * 10) / 10,
+    }
+  }
+
+  function getState() {
+    return {
+      time: world.time,
+      roundTime: world.stage.roundTime,
+      width: W,
+      height: H,
+      phase: world.phase,
+      paused: world.paused,
+      reason: world.reason,
+      seed: world.seed,
+      zone: getZone(),
+      walls: getWalls(),
+      tanks: world.tanks.filter((t) => t.active).map(snapshotTank),
+      bullets: getBullets(),
+      config: CONFIG,
+      match: matchInfo(),
+      bracket: world.tourney.results,
+      standings: standings(),
+    }
+  }
+
+  // ───────────────────────────── 示范 Bot ─────────────────────────────
+
+  function planShot(me, foe, random) {
+    const dist = Math.hypot(foe.x - me.x, foe.y - me.y)
+    const lead = dist / CONFIG.bulletSpeed
+    const tx = foe.x + foe.vx * lead
+    const ty = foe.y + foe.vy * lead
+
+    if (lineOfSight(me.x, me.y, tx, ty)) {
+      const angle = Math.atan2(ty - me.y, tx - me.x)
+      return { angle: angle + (random() - 0.5) * 0.025, kind: 'direct' }
+    }
+
+    // 直线被挡住：扫描能打中对手的反弹角度
+    let best = null
+    const N = 20
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * TAU
+      const trace = traceShot(me.x, me.y, a, 3, me.id)
+      if (trace.hitTank !== foe.id) continue
+      if (ricochetsHome(trace.points, me.x, me.y)) continue
+      const cost = trace.bounces * 1500 + trace.length
+      if (!best || cost < best.cost) best = { angle: a, cost }
+    }
+    if (best) return { angle: best.angle + (random() - 0.5) * 0.012, kind: 'bounce' }
+    return null
+  }
+
+  // 弹道会不会绕回来打到射手自己。点距采样会漏掉擦身而过的弹道，
+  // 所以按折线逐段算最近距离（近墙乱开火是自杀：自伤一次 −5）。
+  // pad 是留给"开火之后车还会移动"的余量：默认只算擦身，开火判定会放大它。
+  function ricochetsHome(points, mx, my, pad) {
+    const R = CONFIG.tankRadius + CONFIG.bulletRadius + (pad === undefined ? 4 : pad)
+    for (let i = 1; i < points.length - 1; i++) {
+      const a = points[i]
+      const b = points[i + 1]
+      const dx = b.x - a.x
+      const dy = b.y - a.y
+      const len2 = dx * dx + dy * dy
+      const t = len2 < 1e-6 ? 0 : clamp(((mx - a.x) * dx + (my - a.y) * dy) / len2, 0, 1)
+      const px = a.x + dx * t - mx
+      const py = a.y + dy * t - my
+      if (px * px + py * py <= R * R) return true
+    }
+    return false
+  }
+
+  function demoBot(view, api, memory) {
+    const me = view.me
+    const nearest = view.foe
+    const random = view.random
+
+    if (memory.strafe === undefined) {
+      memory.strafe = random() < 0.5 ? -1 : 1
+      memory.flipAt = 0
+      memory.planAt = 0
+      memory.plan = null
+      memory.fireAt = 0
+      memory.wallSide = 0
+      memory.avoidUntil = 0
+    }
+
+    if (!me.alive || !nearest) {
+      api.stop()
+      return
+    }
+
+    const now = view.time
+    const dt = view.step
+
+    // 目标保持：最近敌人只在明显更近时才换，避免两个目标之间来回横跳
+    let foe = nearest
+    if (memory.foeID !== undefined && memory.foeID !== nearest.id) {
+      for (let i = 0; i < view.tanks.length; i++) {
+        const t = view.tanks[i]
+        if (t.id !== memory.foeID || !t.alive) continue
+        const keepD = Math.hypot(t.x - me.x, t.y - me.y)
+        const nearD = Math.hypot(nearest.x - me.x, nearest.y - me.y)
+        if (keepD <= nearD * 1.35 + 40) foe = t
+      }
+    }
+    memory.foeID = foe.id
+
+    // 1. 威胁：只认真会打中的子弹（按弹道垂距判断），取最紧迫的一颗。
+    //    自己打出去的子弹也要算：出膛那一瞬它总是朝远离自己的方向飞（along < 0，
+    //    会被下面的过滤掉），但一旦反弹折回来，它就是最致命的那颗——自伤 −5。
+    let threat = null
+    let threatW = 0
+    for (let i = 0; i < view.bullets.length; i++) {
+      const b = view.bullets[i]
+      const dx = me.x - b.x
+      const dy = me.y - b.y
+      const sp = Math.hypot(b.vx, b.vy) || 1
+      const along = (b.vx * dx + b.vy * dy) / sp
+      // 只看 0.7 秒内会到的那一段：更远的子弹等它近了再算，免得过早横移
+      const horizon = sp * 0.7
+      if (along <= 0 || along > horizon) continue
+      const miss = (b.vx * dy - b.vy * dx) / sp
+      if (Math.abs(miss) > 30) continue
+      const w = (1 - along / horizon) * (1 - Math.abs(miss) / 30)
+      if (w > threatW) {
+        threat = { b, miss }
+        threatW = w
+      }
+    }
+
+    // 2. 走位基准：保持 240 左右交战距离，同时侧向绕圈。
+    //    贴到 80px 以内就别绕了——车是圆的、通道只有两格宽，"绕圈"在近身时
+    //    实际就是互相顶牛，每 0.3 秒判定一次撞车，双方各扣 2 分。
+    const dxf = foe.x - me.x
+    const dyf = foe.y - me.y
+    const dist = Math.hypot(dxf, dyf) || 1
+    const radial = clamp((dist - 240) / 160, -1, 1) * 0.6
+    const circle = clamp((dist - 80) / 120, 0, 1) * memory.strafe
+    const baseX = (dxf / dist) * radial - (dyf / dist) * circle
+    const baseY = (dyf / dist) * radial + (dxf / dist) * circle
+
+    // 3. 方向只在决策点变更：躲弹与贴墙可以插队，其余按 0.3s 节拍重规划。
+    //    逐帧重算期望方向就是抽搐的根源——30Hz 的输入会被放大成来回摆动。
+    if (memory.moveAngle === undefined) {
+      memory.moveAngle = Math.atan2(baseY, baseX)
+      memory.moveAt = 0
+      memory.dodgeAt = 0
+    }
+
+    const wall = nearestWall(me.x, me.y, CONFIG.tankRadius + 26)
+    const pressing = wall
+      && -(Math.cos(memory.moveAngle) * wall.nx + Math.sin(memory.moveAngle) * wall.ny) > 0.45
+
+    if (threat && now >= memory.dodgeAt) {
+      // 侧移躲弹：在基准方向上加一个固定侧偏，最多 40°，而不是整台车打横 90°
+      const side = Math.abs(threat.miss) > 10 ? Math.sign(threat.miss) : memory.strafe
+      memory.moveAngle = Math.atan2(baseY, baseX) + side * 0.7
+      memory.moveAt = now + 0.3
+      memory.dodgeAt = now + 0.5
+    } else if (now >= memory.moveAt || pressing) {
+      let px = baseX
+      let py = baseY
+
+      // 安全区收拢时往圆心收，别留在圈外掉分
+      const zone = view.zone
+      if (zone) {
+        const zdx = me.x - zone.x
+        const zdy = me.y - zone.y
+        const zd = Math.hypot(zdx, zdy) || 1
+        const edge = zone.r - 90
+        if (zd > edge) {
+          const k = clamp((zd - edge) / 90, 0, 1)
+          px = px * (1 - k) - (zdx / zd) * k * 1.4
+          py = py * (1 - k) - (zdy / zd) * k * 1.4
+        }
+      }
+
+      // 贴着墙就抵消朝墙的分量沿墙滑，正对墙才沿记忆的侧向拐
+      if (wall) {
+        const into = -(px * wall.nx + py * wall.ny)
+        if (into > 0) {
+          px += wall.nx * into
+          py += wall.ny * into
+        }
+      }
+      // 让车：贴得太近就往外推。窄车道里两车对头顶牛会各扣 2 分，而系统只会把
+      // 接触撑开、不会替你选路；正对时这个分量直接变成倒车，从卡口退出来。
+      let awayX = 0
+      let awayY = 0
+      for (let i = 0; i < view.tanks.length; i++) {
+        const o = view.tanks[i]
+        if (o.id === me.id || !o.alive) continue
+        const ox = me.x - o.x
+        const oy = me.y - o.y
+        const od = Math.hypot(ox, oy)
+        if (od > 82 || od < 1e-4) continue
+        const k = (82 - od) / 82
+        awayX += (ox / od) * k
+        awayY += (oy / od) * k
+      }
+      if (awayX || awayY) {
+        px += awayX * 0.9
+        py += awayY * 0.9
+      }
+
+      if (Math.hypot(px, py) < 0.2) {
+        // 贴墙才有"沿墙侧向"可言；远离墙面时这个分支不该出现，退回基准方向
+        if (wall) {
+          const side = memory.wallSide || memory.strafe
+          px = -wall.ny * side
+          py = wall.nx * side
+        } else {
+          px = baseX
+          py = baseY
+        }
+      }
+
+      if (Math.hypot(px, py) > 1e-4) memory.moveAngle = Math.atan2(py, px)
+      memory.moveAt = now + 0.3 + random() * 0.25
+    }
+
+    // 躲弹期间不要翻转绕行方向，否则方向目标会跟着掉头
+    if (!threat && now > memory.flipAt) {
+      memory.strafe *= -1
+      memory.flipAt = now + 4 + random() * 3
+    }
+
+    // 6. 转向有惯性：提交的方向按固定角速度收敛，避免逐帧抽搐
+    if (now < (memory.holdUntil || 0) && !threat) {
+      api.stop()
+    } else {
+      const want = memory.moveAngle
+      if (memory.heading === undefined) memory.heading = want
+      memory.heading += clamp(angleDiff(memory.heading, want), -5.5 * dt, 5.5 * dt)
+      api.drive(Math.cos(memory.heading), Math.sin(memory.heading))
+    }
+
+    // 7. 瞄准（每 0.55s 重新规划一次）
+    if (now >= memory.planAt) {
+      memory.planAt = now + 0.5 + random() * 0.25
+      memory.plan = planShot(me, foe, random)
+    }
+
+    const target = memory.plan ? memory.plan.angle : Math.atan2(foe.y - me.y, foe.x - me.x)
+    const diff = angleDiff(me.aim, target)
+    const aimNow = me.aim + clamp(diff, -7.5 * dt, 7.5 * dt)
+    api.aim(aimNow)
+
+    // 8. 对准了才开火；只在有直线视野时开火，并先确认这一发不会弹回来打自己。
+    //    朝墙的乱射是自伤主因：预判只保证"此刻安全"，车随后开进自己弹道的事
+    //    在这张小图上根本躲不干净（自伤一次 −5，比打中对手值钱 5 倍）。
+    if (Math.abs(diff) < 0.08 && now >= memory.fireAt && me.ammo > 0
+      && lineOfSight(me.x, me.y, foe.x, foe.y)) {
+      const muzzle = CONFIG.tankRadius + 10
+      const mx = me.x + Math.cos(aimNow) * muzzle
+      const my = me.y + Math.sin(aimNow) * muzzle
+      // 枪口顶在墙上时别开火：子弹会在墙里出生，弹一下就原路回来
+      const blocked = hitsWallAt(mx, my, CONFIG.bulletRadius + 2)
+      const unsafe = blocked || ricochetsHome(traceShot(mx, my, aimNow, CONFIG.bulletBounces, null).points, me.x, me.y, 44)
+
+      if (unsafe) memory.fireAt = now + 0.3
+      else if (api.fire()) {
+        memory.fireAt = now + 0.38
+        // 预判只保证"开火那一刻"安全。开火后继续沿车道走，正好把自己送进
+        // 跳弹的回归路径——窄车道里这是自伤的头号来源。原地等子弹离开这段通道。
+        memory.holdUntil = now + 0.2
+      }
+    }
+  }
+
+  // ───────────────────────── 决策树 API ─────────────────────────
+  //
+  // 脚本每 1/30 秒被调用一次。api.moveTo/aim/fire 都落到车上，跨距离移动一律走寻路；
+  // 决策树把"这一帧怎么看局势"折成一次 sense()，再按固定顺序回答四个问题：
+  //   1 我会不会被打中   2 有没有把握打中谁   3 该往哪走   4 兜底
+  // api.decide() 就是这棵树：规则从上往下，命中即执行并停止。
+
+  const PLAN_TTL = 0.5
+  const planCache = []          // 每个槽位的反弹瞄准缓存 {at, foe, plan}
+
+  function enemiesOf(id) {
+    const me = world.tanks[id]
+    const list = []
+    for (let i = 0; i < world.tanks.length; i++) {
+      const t = world.tanks[i]
+      if (!t.active || !t.alive || t.id === id) continue
+      list.push(t)
+    }
+    return list
+  }
+
+  // 一键判断：这一帧的局势。所有字段都只读，脚本不需要自己再算。
+  function sense(id) {
+    const me = world.tanks[id]
+    const cfg = CONFIG
+    const zone = {
+      x: W / 2,
+      y: H / 2,
+      r: world.zoneR,
+      dps: cfg.zoneDps,
+      dist: 0,
+      margin: 0,
+      outside: false,
+      deathIn: cfg.zoneKill,
+      toward: { x: 0, y: 0 },
+    }
+    const zdx = me.x - zone.x
+    const zdy = me.y - zone.y
+    const zd = Math.hypot(zdx, zdy) || 1
+    zone.dist = zd
+    zone.margin = zone.r - zd
+    zone.outside = zd > zone.r
+    zone.deathIn = zone.outside ? Math.max(0, cfg.zoneKill - me.zoneTime) : cfg.zoneKill
+    zone.toward = { x: -zdx / zd, y: -zdy / zd }
+
+    // 1. 威胁：只算 0.7 秒内会到、且垂距在车宽以内的子弹。自己打出去的跳弹也算。
+    let nearest = null
+    let level = 0
+    let count = 0
+    for (let i = 0; i < world.bullets.length; i++) {
+      const b = world.bullets[i]
+      const dx = me.x - b.x
+      const dy = me.y - b.y
+      const sp = Math.hypot(b.vx, b.vy) || 1
+      const along = (b.vx * dx + b.vy * dy) / sp
+      const horizon = sp * 0.7
+      if (along <= 0 || along > horizon) continue
+      const miss = (b.vx * dy - b.vy * dx) / sp
+      if (Math.abs(miss) > 30) continue
+      count += 1
+      const w = (1 - along / horizon) * (1 - Math.abs(miss) / 30)
+      if (w > level) level = w
+      const tti = along / sp
+      if (!nearest || tti < nearest.tti) {
+        const side = miss >= 0 ? 1 : -1
+        nearest = {
+          id: b.id,
+          owner: b.owner,
+          self: b.owner === id,
+          x: b.x,
+          y: b.y,
+          vx: b.vx,
+          vy: b.vy,
+          tti,
+          miss,
+          speed: sp,
+          dodge: { x: (-b.vy / sp) * side, y: (b.vx / sp) * side },
+        }
+      }
+    }
+
+    // 2. 目标：先按距离排，能直射的排前面；直线被挡时用 0.5 秒一档的反弹解。
+    const targets = []
+    for (const foe of enemiesOf(id)) {
+      const dist = Math.hypot(foe.x - me.x, foe.y - me.y) || 1
+      const lead = dist / cfg.bulletSpeed
+      const tx = foe.x + foe.vx * lead
+      const ty = foe.y + foe.vy * lead
+      const los = lineOfSight(me.x, me.y, tx, ty)
+      const entry = {
+        id: foe.id,
+        name: foe.name,
+        x: foe.x,
+        y: foe.y,
+        vx: foe.vx,
+        vy: foe.vy,
+        dist,
+        score: foe.score,
+        los,
+        lead: { x: tx, y: ty },
+        angle: Math.atan2(ty - me.y, tx - me.x),
+        kind: los ? 'direct' : 'blocked',
+        bounces: 0,
+        hit: los ? 0.8 : 0.1,
+      }
+      targets.push(entry)
+    }
+    targets.sort((p, q) => q.hit - p.hit || p.dist - q.dist)
+    const best = targets[0] || null
+
+    // 直射都被挡住时，给最近的那个对手算一次反弹解（缓存 0.5 秒，别每帧扫角度）
+    if (best && !best.los) {
+      const foe = world.tanks[best.id]
+      const cache = planCache[id] || (planCache[id] = { at: -1, foe: -1, plan: null })
+      if (cache.foe !== best.id || world.time - cache.at > PLAN_TTL) {
+        cache.at = world.time
+        cache.foe = best.id
+        cache.plan = planShot(me, foe, () => 0.5)
+      }
+      if (cache.plan) {
+        best.angle = cache.plan.angle
+        best.kind = cache.plan.kind
+        best.bounces = cache.plan.kind === 'bounce' ? 1 : 0
+        best.hit = cache.plan.kind === 'direct' ? 0.8 : 0.55
+        targets.sort((p, q) => q.hit - p.hit || p.dist - q.dist)
+      }
+    }
+
+    // 3. 开火条件：枪口朝向此刻打出去安不安全（贴墙、跳弹回身都算不安全）
+    const muzzle = cfg.tankRadius + 9
+    const mx = me.x + Math.cos(me.aim) * muzzle
+    const my = me.y + Math.sin(me.aim) * muzzle
+    const wallRisk = hitsWallAt(mx, my, cfg.bulletRadius + 2)
+    const homeRisk = wallRisk
+      || ricochetsHome(traceShot(mx, my, me.aim, cfg.bulletBounces, null).points, me.x, me.y, 44)
+    const fire = {
+      ready: me.ammo > 0 && me.cooldown <= 0,
+      ammo: me.ammo,
+      reload: me.reload,
+      cooldown: me.cooldown,
+      charging: me.ammo < cfg.magazine,
+      wallRisk,
+      homeRisk,
+    }
+
+    // 4. 离墙多远、沿墙该往哪滑
+    const wall = nearestWall(me.x, me.y, cfg.tankRadius + 26)
+    const cover = wall
+      ? {
+          nx: wall.nx,
+          ny: wall.ny,
+          slide: { x: -wall.ny, y: wall.nx },
+          dist: wall.d,
+        }
+      : null
+
+    return {
+      time: world.time,
+      step: 1 / BOT_HZ,
+      me: snapshotTank(me),
+      foe: best,
+      targets,
+      best,
+      threat: { level, count, nearest },
+      zone,
+      fire,
+      cover,
+      walls: getWalls(),
+      width: W,
+      height: H,
+      tanks: world.tanks.filter((t) => t.active).map(snapshotTank),
+      bullets: getBullets(),
+    }
+  }
+
+  // 决策树执行器：规则表从上往下，第一条成立的就执行，之后不再看。
+  function decide(rules) {
+    if (!Array.isArray(rules)) return null
+    for (let i = 0; i < rules.length; i++) {
+      const rule = rules[i]
+      if (!rule) continue
+      const ok = typeof rule.when === 'function' ? rule.when() : rule.when
+      if (!ok) continue
+      if (typeof rule.do === 'function') rule.do()
+      return rule.id === undefined ? i : rule.id
+    }
+    return null
+  }
+
+  // 方向平滑：脚本可以每帧给新方向，这条通道把车头收敛到 5.5 rad/s，
+  // 不会像直接 drive() 那样在一帧里掉头抽搐。
+  function steer(id, x, y) {
+    const len = Math.hypot(x, y)
+    if (!Number.isFinite(len) || len < 1e-6) return stop(id)
+    const want = Math.atan2(y, x)
+    const st = world.steer[id] || (world.steer[id] = { heading: want })
+    st.heading += clamp(angleDiff(st.heading, want), -5.5 / BOT_HZ, 5.5 / BOT_HZ)
+    return drive(id, Math.cos(st.heading), Math.sin(st.heading))
+  }
+
+  function scale(vx, vy, k) {
+    return { x: vx * k, y: vy * k }
+  }
+
+  // ── 移动 ──
+  // 脚本只说“去哪”，绕墙、跟路点、处理拐角都由引擎负责。
+  // 目标移动超过 NAV_GOAL_SLACK、路被撞断、或者超过 NAV_REPLAN 没重算，就地重规划；
+  // 其余帧只沿当前路点前进，所以每帧调用也只有一次 A*。
+  const NAV_GOAL_SLACK = 26     // 目标挪动超过这个距离才立刻重算
+  const NAV_REPLAN = 0.45       // 秒；定期重算，纠正被顶开、被弹开的偏差
+  const NAV_ARRIVE = 32         // 走到路点这个距离内就换下一个
+  const NAV_STOP = 18           // 物理到达半径：目标点本身没有面积，再近就只能绕圈
+
+  function moveTo(id, x, y, options) {
+    const opts = options || {}
+    const me = world.tanks[id]
+    if (!me || !me.active || !me.alive) return false
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return false
+    const keep = Number.isFinite(opts.stop) ? Math.max(0, opts.stop) : 0
+    const dx = x - me.x
+    const dy = y - me.y
+    // 到达半径至少是车体半径：0 或很小的 stop 也必须有物理停止点，否则会在目标上绕圈
+    if (Math.hypot(dx, dy) <= Math.max(keep, NAV_STOP)) {
+      stop(id)
+      return true
+    }
+
+    const nav = world.nav[id] || (world.nav[id] = { gx: NaN, gy: NaN, path: [], i: 0, at: -1 })
+    const wp = nav.path[nav.i]
+    const replan = world.time - nav.at > NAV_REPLAN
+      || Math.hypot(nav.gx - x, nav.gy - y) > NAV_GOAL_SLACK
+      || (wp !== undefined && !clearLine(me.x, me.y, wp.x, wp.y))
+    if (replan) {
+      nav.gx = x
+      nav.gy = y
+      nav.at = world.time
+      nav.path = findPath(me.x, me.y, x, y)
+      nav.i = 0
+    }
+
+    while (nav.i < nav.path.length
+      && Math.hypot(nav.path[nav.i].x - me.x, nav.path[nav.i].y - me.y) < NAV_ARRIVE) {
+      nav.i += 1
+    }
+    const next = nav.path[nav.i]
+    // 路点是同一格或绕不过去时直着开，撞墙由碰撞解算沿墙滑，别把车定在原地
+    if (!next) {
+      steer(id, dx, dy)
+      return false
+    }
+    steer(id, next.x - me.x, next.y - me.y)
+    return false
+  }
+
+  // 局部动作（侧移、绕圈、后撤、游走）不寻路，但也不该顶着墙开：
+  // 去掉朝墙的分量，沿墙滑；实在没方向了才取切向。
+  function slide(id, vx, vy) {
+    if (Math.hypot(vx, vy) < 1e-6) return false
+    const me = world.tanks[id]
+    const wall = nearestWall(me.x, me.y, CONFIG.tankRadius + 24)
+    if (wall) {
+      const into = -(vx * wall.nx + vy * wall.ny)
+      if (into > 0) {
+        vx += wall.nx * into
+        vy += wall.ny * into
+      }
+      if (Math.hypot(vx, vy) < 1e-6) {
+        const side = Math.sign(vx * -wall.ny + vy * wall.nx) || 1
+        vx = -wall.ny * side
+        vy = wall.nx * side
+      }
+    }
+    return steer(id, vx, vy)
+  }
+
+  // 侧移躲弹：沿弹道垂线走，强一点就整段横穿
+  function dodge(id, threat, options) {
+    const opts = options || {}
+    const near = threat && threat.nearest ? threat.nearest : (threat ? threat : null)
+    if (!near || !near.dodge) return false
+    let flip = opts.side === -1 ? -1 : 1
+    const back = opts.back === undefined ? 0.15 : opts.back
+    const me = world.tanks[id]
+    const dx = me.x - near.x
+    const dy = me.y - near.y
+    const d = Math.hypot(dx, dy) || 1
+    const side = () => ({
+      x: near.dodge.x * flip + (dx / d) * back,
+      y: near.dodge.y * flip + (dy / d) * back,
+    })
+    let v = side()
+    // 首选那一侧是墙时换另一侧，别再往墙上撞
+    if (hitsWallAt(me.x + v.x * 30, me.y + v.y * 30, CONFIG.tankRadius + 2)) {
+      flip = -flip
+      v = side()
+    }
+    return slide(id, v.x, v.y)
+  }
+
+  // 保持交战距离 + 侧向绕圈。近身（<80px）不再绕：那是互相顶牛。
+  function strafe(id, target, options) {
+    const opts = options || {}
+    if (!target) return false
+    const me = world.tanks[id]
+    const keep = opts.dist === undefined ? 240 : opts.dist
+    const side = opts.side === -1 ? -1 : 1
+    const dx = target.x - me.x
+    const dy = target.y - me.y
+    const d = Math.hypot(dx, dy) || 1
+    const radial = clamp((d - keep) / 160, -1, 1) * 0.6
+    const circle = clamp((d - 80) / 120, 0, 1) * side
+    let vx = (dx / d) * radial - (dy / d) * circle
+    let vy = (dy / d) * radial + (dx / d) * circle
+    if (Math.hypot(vx, vy) < 0.2) {
+      vx = -dy / d
+      vy = dx / d
+    }
+    return slide(id, vx, vy)
+  }
+
+  // 靠近到目标距离：隔着墙也会绕过去
+  function approach(id, target, options) {
+    const opts = options || {}
+    if (!target) return false
+    return moveTo(id, target.x, target.y, { stop: opts.dist === undefined ? 0 : opts.dist })
+  }
+
+  function retreat(id, from, dist) {
+    if (!from) return false
+    const me = world.tanks[id]
+    const dx = me.x - from.x
+    const dy = me.y - from.y
+    const d = Math.hypot(dx, dy) || 1
+    if (dist !== undefined && d >= dist) return false
+    return slide(id, dx / d, dy / d)
+  }
+
+  function seekZone(id, margin) {
+    const me = world.tanks[id]
+    const zdx = me.x - W / 2
+    const zdy = me.y - H / 2
+    const zd = Math.hypot(zdx, zdy) || 1
+    const edge = world.zoneR - (margin === undefined ? 90 : margin)
+    if (zd <= edge) return false
+    return moveTo(id, W / 2, H / 2, { stop: 0 })
+  }
+
+  // 没有目标时的兜底：沿当前朝向慢走 + 定时换向，至少不会站着挨打
+  function wander(id, memory) {
+    const me = world.tanks[id]
+    const m = memory || {}
+    const now = world.time
+    if (m.wanderAngle === undefined || now > (m.wanderAt || 0)) {
+      m.wanderAngle = Math.atan2(H / 2 - me.y, W / 2 - me.x) + (Math.random() - 0.5) * 1.6
+      m.wanderAt = now + 0.6 + Math.random() * 0.8
+    }
+    return slide(id, Math.cos(m.wanderAngle), Math.sin(m.wanderAngle))
+  }
+
+  // 转向目标，最多 7.5 rad/s
+  function aimTarget(id, target) {
+    if (!target || !Number.isFinite(target.angle)) return 0
+    const me = world.tanks[id]
+    const diff = angleDiff(me.aim, target.angle)
+    const next = me.aim + clamp(diff, -7.5 / BOT_HZ, 7.5 / BOT_HZ)
+    aim(id, next)
+    return angleDiff(next, target.angle)
+  }
+
+  // 瞄准 + 开火：对准、有视野、这一发不会弹回自己，三个条件同时成立才发射
+  function shoot(id, target, options) {
+    const opts = options || {}
+    if (!target) return false
+    const me = world.tanks[id]
+    const diff = aimTarget(id, target)
+    if (Math.abs(diff) > (opts.tolerance === undefined ? 0.09 : opts.tolerance)) return false
+    if (opts.requireLos && !target.los) return false
+    const cfg = CONFIG
+    const mx = me.x + Math.cos(target.angle) * (cfg.tankRadius + 9)
+    const my = me.y + Math.sin(target.angle) * (cfg.tankRadius + 9)
+    if (hitsWallAt(mx, my, cfg.bulletRadius + 2)) return false
+    if (ricochetsHome(traceShot(mx, my, target.angle, cfg.bulletBounces, null).points, me.x, me.y, 44)) {
+      return false
+    }
+    return fire(id)
+  }
+
+  // 脚本传参容错：坐标既可以是 (x, y)，也可以是 { x, y } 或 targets 里的目标对象。
+  // 传错东西只会让这一帧什么都不做，绝不抛异常把整个脚本打成错误。
+  function asPoint(a, b) {
+    if (a && typeof a === 'object') {
+      if (Number.isFinite(a.x) && Number.isFinite(a.y)) return a
+      return null
+    }
+    if (Number.isFinite(a) && Number.isFinite(b)) return { x: a, y: b }
+    return null
+  }
+
+  function asTarget(id, target) {
+    if (!target || typeof target !== 'object') return null
+    if (Number.isFinite(target.angle) && Number.isFinite(target.x) && Number.isFinite(target.y)) return target
+    const p = asPoint(target)
+    if (!p) return null
+    const me = world.tanks[id]
+    const dx = p.x - me.x
+    const dy = p.y - me.y
+    return {
+      x: p.x,
+      y: p.y,
+      dist: Math.hypot(dx, dy),
+      angle: Math.atan2(dy, dx),
+      los: lineOfSight(me.x, me.y, p.x, p.y),
+      hit: 0.8,
+    }
+  }
+
+  function bindTankAPI(id) {
+    return {
+      sense: () => sense(id),
+      decide: (rules) => decide(rules),
+
+      // 寻路查询：只看不改，真正移动还是用 moveTo
+      path: (a, b) => {
+        const p = asPoint(a, b)
+        if (!p) return []
+        const me = world.tanks[id]
+        return findPath(me.x, me.y, p.x, p.y).map((q) => ({ x: q.x, y: q.y }))
+      },
+      canReach: (a, b) => {
+        const p = asPoint(a, b)
+        if (!p) return false
+        const me = world.tanks[id]
+        const route = findPath(me.x, me.y, p.x, p.y)
+        const last = route[route.length - 1]
+        return !!last && Math.hypot(last.x - p.x, last.y - p.y) <= NAV_ARRIVE
+      },
+
+      // 移动：只说要去的点，绕墙、跟路点由引擎处理
+      moveTo: (a, b, options) => {
+        const p = asPoint(a, b)
+        return p ? moveTo(id, p.x, p.y, options) : false
+      },
+      approach: (target, options) => {
+        const t = asTarget(id, target)
+        return t ? approach(id, t, options) : false
+      },
+      retreat: (from, dist) => {
+        const p = asPoint(from)
+        return p ? retreat(id, p, Number.isFinite(dist) ? dist : undefined) : false
+      },
+      seekZone: (margin) => seekZone(id, Number.isFinite(margin) ? margin : undefined),
+      strafe: (target, options) => {
+        const t = asTarget(id, target)
+        return t ? strafe(id, t, options) : false
+      },
+      dodge: (threat, options) => dodge(id, threat, options),
+      wander: (memory) => wander(id, memory),
+
+      // 瞄准与开火
+      aimTarget: (target) => {
+        const t = asTarget(id, target)
+        return t ? aimTarget(id, t) : 0
+      },
+      shoot: (target, options) => {
+        const t = asTarget(id, target)
+        return t ? shoot(id, t, options) : false
+      },
+      aim: (radians) => aim(id, radians),
+      aimAt: (a, b) => {
+        const p = asPoint(a, b)
+        return p ? aimAt(id, p.x, p.y) : false
+      },
+      fire: () => fire(id),
+      stop: () => stop(id),
+      trace: (a, b, angle, bounces) => {
+        const p = asPoint(a, b)
+        if (!p) return { points: [], hitTank: null, bounces: 0, length: 0 }
+        const shot = traceShot(p.x, p.y, angle, Number.isFinite(bounces) ? bounces : CONFIG.bulletBounces, id)
+        return { points: shot.points, hitTank: shot.hitTank, bounces: shot.bounces, length: shot.length }
+      },
+    }
+  }
+
+  const BOT_APIS = ROSTER.map((_, i) => bindTankAPI(i))
+  // 内置演示脚本还要用底层的方向通道；外部脚本只拿到意图级动作，避免把坐标当方向。
+  const DEMO_APIS = ROSTER.map((_, i) => Object.assign({}, BOT_APIS[i], {
+    drive: (x, y) => drive(i, x, y),
+    steer: (x, y) => steer(i, x, y),
+  }))
+
+  function buildView(id, step) {
+    const me = world.tanks[id]
+    let foe = null
+    let bestD = Infinity
+    for (let i = 0; i < world.tanks.length; i++) {
+      const t = world.tanks[i]
+      if (!t.active || !t.alive || t.id === id) continue
+      const d = (t.x - me.x) * (t.x - me.x) + (t.y - me.y) * (t.y - me.y)
+      if (d < bestD) { bestD = d; foe = t }
+    }
+    return {
+      time: world.time,
+      step,
+      width: W,
+      height: H,
+      walls,
+      config: CONFIG,
+      zone: { x: W / 2, y: H / 2, r: world.zoneR },
+      seed: world.seed,
+      random: world.botRng[id],
+      me: snapshotTank(me),
+      foe: foe ? snapshotTank(foe) : null,
+      tanks: world.tanks.filter((t) => t.active).map(snapshotTank),
+      bullets: getBullets(),
+    }
+  }
+
+  function runBots(step) {
+    for (let i = 0; i < world.tanks.length; i++) {
+      const tank = world.tanks[i]
+      if (!tank.active || !tank.alive) continue
+      const fn = world.bots[i]
+      if (!fn || world.botErr[i]) continue
+      const view = buildView(i, step)
+      const started = performance.now()
+      try {
+        fn(view, world.bots[i] === demoBot ? DEMO_APIS[i] : BOT_APIS[i], world.botMem[i])
+      } catch (err) {
+        console.error('[TankArena] bot ' + i + ' crashed:', err)
+        world.botErr[i] = '异常：' + (err && err.message ? err.message : String(err))
+        tank.stat.errors += 1
+        continue
+      }
+      // 一个脚本慢下来会拖垮整场。单次耗时会被 GC 噪声污染，取窗口内中位数：
+      // 90 次决策一评，连续 3 个窗口超预算就停用，和逻辑错误的代价一致。
+      const costs = world.botCost[i]
+      costs.push(performance.now() - started)
+      if (costs.length < BOT_WINDOW) continue
+      const sorted = costs.slice().sort((p, q) => p - q)
+      const median = sorted[sorted.length >> 1]
+      world.botCost[i] = []
+      if (median <= BOT_BUDGET_MS) {
+        world.botStrikes[i] = 0
+        continue
+      }
+      world.botStrikes[i] += 1
+      if (world.botStrikes[i] >= BOT_STRIKES) {
+        world.botErr[i] = '超时：决策耗时中位数 ' + median.toFixed(1) + 'ms'
+        tank.stat.errors += 1
+      }
+    }
+  }
+
+  function registerBot(slot, fn, options) {
+    if (!Number.isInteger(slot) || slot < 0 || slot >= ROSTER.length) return false
+    if (fn !== null && typeof fn !== 'function') return false
+    world.bots[slot] = fn
+    world.botMem[slot] = {}
+    world.botErr[slot] = null
+    world.botStrikes[slot] = 0
+    world.botCost[slot] = []
+    if (options && typeof options.name === 'string') setName(slot, options.name)
+    return true
+  }
+
+  // ───────────────────────────── 角色与宿主桥 ─────────────────────────────
+
+  // 脚本是函数体：直接 new Function('view', 'api', 'memory', 源文本)
+  function compileBot(source) {
+    if (typeof source !== 'string' || !source.trim()) throw new Error('脚本为空')
+    return new Function('view', 'api', 'memory', '"use strict";\n' + source)
+  }
+
+  function postToHost(type, data) {
+    if (window.parent === window) return
+    try {
+      window.parent.postMessage({ source: 'tank-arena', type, data: data || null }, '*')
+    } catch (err) {
+      // 宿主不在时静默：单文件仍要能跑
+    }
+  }
+
+  function applyRoster(list) {
+    const chars = Array.isArray(list) ? list.slice(0, 8) : []
+    for (let i = 0; i < ROSTER.length; i++) {
+      const c = chars[i]
+      const fallback = DEFAULT_ROSTER[i]
+      const name = c && typeof c.name === 'string' && c.name.trim()
+        ? c.name.trim().slice(0, 32)
+        : fallback.name
+      const color = c && typeof c.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(c.color)
+        ? c.color
+        : fallback.color
+      ROSTER[i].name = name
+      ROSTER[i].color = color
+      ROSTER[i].source = c && typeof c.source === 'string' ? c.source : null
+      world.tanks[i].name = name
+      world.tanks[i].color = color
+    }
+
+    rosterSize = chars.length
+    world.started = false
+    world.paused = false
+    world.fast = false
+    planCache.length = 0
+    setStagePlan(Math.max(MIN_FIELD, rosterSize))
+
+    const tourney = world.tourney
+    tourney.index = 0
+    tourney.results = []
+    tourney.done = false
+    world.table = world.tanks.map((_, i) => emptyRecord(i))
+
+    const problems = []
+    for (let i = 0; i < world.tanks.length; i++) {
+      if (i >= rosterSize) {
+        registerBot(i, null)
+        continue
+      }
+      try {
+        registerBot(i, compileBot(ROSTER[i].source))
+      } catch (err) {
+        registerBot(i, null)
+        const message = err && err.message ? err.message : String(err)
+        world.botErr[i] = '脚本无效：' + message
+        problems.push({ id: i, name: ROSTER[i].name, error: message })
+      }
+    }
+
+    buildStageList()
+    placeIdle()
+    postToHost('roster', { size: rosterSize, problems, ready: rosterSize >= MIN_FIELD })
+    return { size: rosterSize, problems }
+  }
+
+  // 在隔离的 Worker 里试跑 30 帧：语法错误、运行时异常、死循环都在创建时暴露出来
+  function checkSource(sourceText) {
+    return new Promise((resolve) => {
+      let view
+      let sensed
+      try {
+        compileBot(sourceText)
+        view = JSON.parse(JSON.stringify(buildView(0, 1 / BOT_HZ)))
+        sensed = JSON.parse(JSON.stringify(sense(0)))
+      } catch (err) {
+        resolve({ ok: false, error: '语法错误：' + (err && err.message ? err.message : String(err)) })
+        return
+      }
+
+      const workerSource = `
+        self.onmessage = function (event) {
+          var data = event.data
+          var view = data.view
+          var sensed = data.sensed
+          function noop() { return false }
+          var api = {
+            sense: function () { return sensed },
+            decide: function (rules) {
+              for (var i = 0; i < (rules || []).length; i++) {
+                var rule = rules[i]
+                if (!rule) continue
+                var ok = typeof rule.when === 'function' ? rule.when() : rule.when
+                if (!ok) continue
+                if (typeof rule.do === 'function') rule.do()
+                return rule.id === undefined ? i : rule.id
+              }
+              return null
+            },
+            aim: noop, aimAt: noop, fire: noop, stop: noop,
+            dodge: noop, strafe: noop, approach: noop, retreat: noop, seekZone: noop,
+            wander: noop, aimTarget: function () { return 0 }, shoot: noop,
+            moveTo: noop,
+            path: function () { return [] },
+            canReach: function () { return true },
+            trace: function () { return { points: [], hitTank: null, bounces: 0, length: 0 } }
+          }
+          var fn
+          try {
+            fn = new Function('view', 'api', 'memory', '"use strict";' + String.fromCharCode(10) + data.src)
+          } catch (err) {
+            self.postMessage({ ok: false, error: '语法错误：' + (err && err.message ? err.message : String(err)) })
+            return
+          }
+          var memory = {}
+          var started = performance.now()
+          try {
+            for (var i = 0; i < 30; i++) fn(view, api, memory)
+          } catch (err) {
+            self.postMessage({ ok: false, error: '运行错误：' + (err && err.message ? err.message : String(err)) })
+            return
+          }
+          self.postMessage({ ok: true, ms: (performance.now() - started) / 30 })
+        }
+      `
+
+      let worker
+      let url
+      let timer
+      const finish = (result) => {
+        if (timer !== undefined) clearTimeout(timer)
+        try { worker.terminate() } catch (err) { /* already gone */ }
+        try { URL.revokeObjectURL(url) } catch (err) { /* ignore */ }
+        resolve(result)
+      }
+      try {
+        url = URL.createObjectURL(new Blob([workerSource], { type: 'text/javascript' }))
+        worker = new Worker(url)
+      } catch (err) {
+        resolve({ ok: false, error: '无法启动校验线程：' + (err && err.message ? err.message : String(err)) })
+        return
+      }
+      worker.onmessage = (event) => finish(event.data)
+      worker.onerror = (event) => finish({ ok: false, error: '校验线程出错：' + (event.message || 'unknown') })
+      timer = setTimeout(() => finish({ ok: false, error: '脚本卡死：30 次决策超过 2 秒' }), 2000)
+      worker.postMessage({ src: sourceText, view, sensed })
+    })
+  }
+
+  window.addEventListener('message', (event) => {
+    const message = event.data
+    if (!message || message.source !== 'tank-arena-host') return
+    if (message.type === 'roster') {
+      applyRoster(message.characters)
+      return
+    }
+    if (message.type === 'start') {
+      startTournament()
+      return
+    }
+    if (message.type === 'restart') {
+      restartTournament()
+      return
+    }
+    if (message.type === 'pause') {
+      setPaused(!!message.value)
+      return
+    }
+    // 调试用：宿主不暴露快进，测试脚本可以加速整场比赛
+    if (message.type === 'fast') {
+      setFast(!!message.value)
+      return
+    }
+    if (message.type === 'check') {
+      checkSource(message.source).then((result) => {
+        postToHost('checked', { request: message.request, ...result })
+      })
+    }
+  })
+
+  // ───────────────────────────── 渲染 ─────────────────────────────
+
+  const canvas = document.getElementById('arena')
+  const ctx = canvas.getContext('2d')
+  const fieldEl = document.getElementById('field')
+  const frameEl = document.getElementById('frame')
+
+  const INK = '#1e1d19'
+  const PAPER = '#f7f5ee'
+  const MONO = 'ui-monospace, "SF Mono", Menlo, Consolas, "PingFang SC", monospace'
+
+  // 世界就是场地的 CSS 尺寸：画布铺满容器，不留等比空白。
+  // 尺寸只在还没开赛时跟着窗口走；比赛中窗口变了就缩放着看，免得中途改几何。
+  function layout() {
+    const box = fieldEl.getBoundingClientRect()
+    if (!box.width || !box.height) return
+    const w = Math.max(320, Math.round(box.width))
+    const h = Math.max(240, Math.round(box.height))
+    if (w !== W || h !== H) {
+      W = w
+      H = h
+      buildMap()
+      if (!world.started) {
+        placeIdle()
+      } else {
+        // 比赛中窗口变了：地图跟着变，车和子弹就地收进新边界，比分和时间不动
+        for (let i = 0; i < world.tanks.length; i++) {
+          const t = world.tanks[i]
+          if (t.active) resolveTankWalls(t)
+        }
+        world.bullets = world.bullets.filter((b) => b.x > 0 && b.y > 0 && b.x < W && b.y < H)
+      }
+    }
+    viewScale = Math.min(box.width / W, box.height / H)
+    const cssW = Math.round(W * viewScale)
+    const cssH = Math.round(H * viewScale)
+    frameEl.style.width = cssW + 'px'
+    frameEl.style.height = cssH + 'px'
+    // 记分板按场地的实际宽度铺开，左右边线和墨框对齐
+    document.getElementById('tv').style.setProperty('--field-w', cssW + 'px')
+  }
+
+  new ResizeObserver(layout).observe(fieldEl)
+
+  function render(now) {
+    const dpr = Math.min(2, window.devicePixelRatio || 1)
+    const cssW = canvas.clientWidth
+    const cssH = canvas.clientHeight
+    if (!cssW || !cssH) return
+    const bw = Math.round(cssW * dpr)
+    const bh = Math.round(cssH * dpr)
+    if (canvas.width !== bw) canvas.width = bw
+    if (canvas.height !== bh) canvas.height = bh
+
+    const s = viewScale * dpr
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
+    ctx.fillStyle = PAPER
+    ctx.fillRect(0, 0, bw, bh)
+    ctx.setTransform(s, 0, 0, s, 0, 0)
+
+    // 墙体：一条墨线，不填色。外框走墙的内沿，内部墙走碰撞盒中线。
+    ctx.strokeStyle = INK
+    ctx.lineWidth = WALL_LINE
+    ctx.lineCap = 'butt'
+    ctx.beginPath()
+    for (let i = BORDER_WALLS; i < walls.length; i++) {
+      const w = walls[i]
+      if (w.w >= w.h) {
+        ctx.moveTo(w.x, w.y + w.h / 2)
+        ctx.lineTo(w.x + w.w, w.y + w.h / 2)
+      } else {
+        ctx.moveTo(w.x + w.w / 2, w.y)
+        ctx.lineTo(w.x + w.w / 2, w.y + w.h)
+      }
+    }
+    ctx.stroke()
+    ctx.strokeRect(WALL_LINE / 2, WALL_LINE / 2, W - WALL_LINE, H - WALL_LINE)
+
+    // 缩圈：圈外铺纸压淡，虚线标边界
+    if (world.zoneR < Math.hypot(W, H) * 0.5) {
+      ctx.beginPath()
+      ctx.rect(0, 0, W, H)
+      ctx.arc(W / 2, H / 2, world.zoneR, 0, TAU)
+      ctx.fillStyle = 'rgba(247,245,238,0.72)'
+      ctx.fill('evenodd')
+
+      ctx.beginPath()
+      ctx.arc(W / 2, H / 2, world.zoneR, 0, TAU)
+      ctx.strokeStyle = INK
+      ctx.lineWidth = 1.5
+      ctx.setLineDash([8, 7])
+      ctx.stroke()
+      ctx.setLineDash([])
+    }
+
+    // 实体（受震屏影响）
+    ctx.save()
+    if (world.shake > 0.3 && !world.paused) {
+      ctx.translate((Math.random() - 0.5) * world.shake, (Math.random() - 0.5) * world.shake)
+    }
+
+    for (let i = 0; i < world.tanks.length; i++) {
+      if (world.tanks[i].active) drawTank(world.tanks[i])
+    }
+    for (let i = 0; i < world.bullets.length; i++) drawBullet(world.bullets[i])
+    drawParticles()
+    drawFloats()
+
+    ctx.restore()
+
+    drawOverlay(now)
+  }
+
+  function drawTank(t) {
+    if (!t.alive || !t.active) return
+
+    const R = CONFIG.tankRadius
+    ctx.save()
+    ctx.translate(t.x, t.y)
+
+    // 名字固定在车体上方，不随车体旋转
+    ctx.font = '700 10px ' + MONO
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.lineJoin = 'round'
+    const nameW = ctx.measureText(t.name).width
+    const labelX = clamp(t.x, nameW / 2 + 8, W - nameW / 2 - 8) - t.x
+    // 贴到上边界时名字往下收，别被画布裁掉
+    const labelY = Math.max(-R - 17, 9 - t.y)
+    ctx.lineWidth = 3.5
+    ctx.strokeStyle = PAPER
+    ctx.strokeText(t.name, labelX, labelY)
+    ctx.fillStyle = INK
+    ctx.fillText(t.name, labelX, labelY)
+
+    // 车体
+    ctx.save()
+    ctx.rotate(t.body)
+
+    // 两侧履带：深墨色窄条，浅色齿纹
+    const trackW = 4
+    const trackH = R * 2 + 2
+    ctx.fillStyle = 'rgba(30,29,25,0.86)'
+    roundRect(ctx, -R - 1, -trackH / 2, trackW, trackH, 1.5)
+    ctx.fill()
+    roundRect(ctx, R - trackW + 1, -trackH / 2, trackW, trackH, 1.5)
+    ctx.fill()
+    ctx.fillStyle = PAPER
+    for (let k = -2; k <= 2; k++) {
+      const y = k * (trackH / 5.2)
+      ctx.fillRect(-R - 1, y - 0.55, trackW, 1.1)
+      ctx.fillRect(R - trackW + 1, y - 0.55, trackW, 1.1)
+    }
+
+    // 车体装甲
+    ctx.fillStyle = t.color
+    ctx.strokeStyle = INK
+    ctx.lineWidth = 1.5
+    roundRect(ctx, -R + trackW - 1, -R + 2.5, (R - trackW + 1) * 2, R * 2 - 5, 2)
+    ctx.fill()
+    ctx.stroke()
+    // 前甲板的一道折线，让车体有方向感
+    ctx.beginPath()
+    ctx.moveTo(-R + trackW + 1, -R + 7.5)
+    ctx.lineTo(R - trackW - 1, -R + 7.5)
+    ctx.strokeStyle = 'rgba(30,29,25,0.32)'
+    ctx.lineWidth = 1
+    ctx.stroke()
+    ctx.restore()
+
+    // 炮塔与炮管：方形炮塔比圆环更像装甲，炮管细一档并带个枪口
+    ctx.save()
+    ctx.rotate(t.aim)
+    const kick = t.recoil * 3
+    ctx.fillStyle = t.color
+    ctx.strokeStyle = INK
+    ctx.lineWidth = 1.4
+    roundRect(ctx, 1.5 - kick, -1.8, R + 9, 3.6, 1)
+    ctx.fill()
+    ctx.stroke()
+    ctx.fillStyle = INK
+    ctx.fillRect(R + 8.6 - kick, -2.6, 2.2, 5.2)
+    roundRect(ctx, -R * 0.42, -R * 0.36, R * 0.84, R * 0.72, 1.8)
+    ctx.fillStyle = t.color
+    ctx.fill()
+    ctx.stroke()
+    // 舱盖：一道短横线，给炮塔一点细节，又不至于看成一扇窗
+    ctx.beginPath()
+    ctx.moveTo(-R * 0.16, -R * 0.1)
+    ctx.lineTo(R * 0.16, -R * 0.1)
+    ctx.strokeStyle = 'rgba(30,29,25,0.42)'
+    ctx.lineWidth = 1
+    ctx.stroke()
+    ctx.restore()
+
+    // 弹匣点
+    const dotY = R + 11
+    const gap = 6
+    const startX = -((CONFIG.magazine - 1) * gap) / 2
+    for (let i = 0; i < CONFIG.magazine; i++) {
+      const live = i < t.ammo
+      ctx.beginPath()
+      ctx.arc(startX + i * gap, dotY, 1.8, 0, TAU)
+      ctx.fillStyle = live ? t.color : PAPER
+      ctx.fill()
+      ctx.strokeStyle = live ? INK : 'rgba(30,29,25,0.35)'
+      ctx.lineWidth = 1
+      ctx.stroke()
+    }
+
+    // 换弹进度
+    if (t.ammo < CONFIG.magazine) {
+      const p = t.reload / CONFIG.reloadTime
+      ctx.fillStyle = 'rgba(30,29,25,0.16)'
+      ctx.fillRect(-10, dotY + 6, 20, 1.2)
+      ctx.fillStyle = INK
+      ctx.fillRect(-10, dotY + 6, 20 * p, 1.2)
+    }
+
+    ctx.restore()
+  }
+
+  function drawBullet(b) {
+    const sp = Math.hypot(b.vx, b.vy) || 1
+    const nx = b.vx / sp
+    const ny = b.vy / sp
+
+    ctx.save()
+    ctx.lineCap = 'round'
+    ctx.strokeStyle = 'rgba(30,29,25,0.22)'
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.moveTo(b.x - nx * 16, b.y - ny * 16)
+    ctx.lineTo(b.x - nx * 3, b.y - ny * 3)
+    ctx.stroke()
+
+    ctx.fillStyle = INK
+    ctx.beginPath()
+    ctx.arc(b.x, b.y, 3, 0, TAU)
+    ctx.fill()
+    ctx.restore()
+  }
+
+  function drawParticles() {
+    for (let i = 0; i < world.particles.length; i++) {
+      const p = world.particles[i]
+      const a = clamp(p.life / p.maxLife, 0, 1)
+      ctx.globalAlpha = a
+      ctx.fillStyle = p.color
+      ctx.beginPath()
+      ctx.arc(p.x, p.y, p.size * a + 0.4, 0, TAU)
+      ctx.fill()
+    }
+    ctx.globalAlpha = 1
+  }
+
+  function drawFloats() {
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.font = '700 12px ' + MONO
+    ctx.lineJoin = 'round'
+    for (let i = 0; i < world.floats.length; i++) {
+      const f = world.floats[i]
+      const a = clamp(f.life / f.maxLife, 0, 1)
+      ctx.globalAlpha = a
+      ctx.lineWidth = 3.5
+      ctx.strokeStyle = PAPER
+      ctx.strokeText(f.text, f.x, f.y)
+      ctx.fillStyle = f.color
+      ctx.fillText(f.text, f.x, f.y)
+    }
+    ctx.globalAlpha = 1
+  }
+
+  function drawOverlay(now) {
+    if (world.phase === 'idle') {
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillStyle = INK
+      ctx.font = '700 16px ' + MONO
+      ctx.fillText(
+        rosterSize >= MIN_FIELD
+          ? rosterSize + ' 位角色已就位 · 等待开赛'
+          : '至少 ' + MIN_FIELD + ' 个角色才能开赛',
+        W / 2,
+        H / 2,
+      )
+      return
+    }
+    if (world.phase === 'over') {
+      ctx.fillStyle = 'rgba(247,245,238,0.72)'
+      ctx.fillRect(0, 0, W, H)
+
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+
+      const result = world.tourney.results[world.tourney.results.length - 1]
+      const names = (ids) => ids.map((id) => world.tanks[id].name).join(' · ')
+      const champion = world.tourney.done ? world.tanks[world.survivors[0]] : null
+
+      ctx.fillStyle = champion ? champion.color : INK
+      ctx.font = '700 30px ' + MONO
+      ctx.fillText(
+        champion
+          ? champion.name + ' 夺冠'
+          : world.stage.label + ' · ' + world.stage.to + ' 人晋级',
+        W / 2,
+        H / 2 - 38,
+      )
+
+      ctx.fillStyle = 'rgba(30,29,25,0.72)'
+      ctx.font = '12px ' + MONO
+      if (result) {
+        ctx.fillText(
+          champion ? '其余 ' + (world.field.length - 1) + ' 人止步于此' : '晋级 ' + names(result.survivors),
+          W / 2,
+          H / 2 + 4,
+        )
+      }
+
+      ctx.fillStyle = 'rgba(30,29,25,0.5)'
+      ctx.font = '10px ' + MONO
+      ctx.fillText(
+        '第 ' + (world.tourney.index + 1) + '/' + STAGES.length + ' 场 · '
+          + (result ? result.seconds.toFixed(1) : '0.0') + ' 秒 · '
+          + (result && result.reason === 'time' ? '时间到按分数取前 ' + world.stage.to : '打光分数')
+          + (world.tourney.done
+            ? ' · 点「重开」再跑一届'
+            : world.fast ? ' · 快进中' : ' · ' + Math.max(0, Math.ceil(world.overTimer)) + ' 秒后继续'),
+        W / 2,
+        H / 2 + 36,
+      )
+      return
+    }
+  }
+
+  // ───────────────────────────── HUD ─────────────────────────────
+
+  const el = {
+    metaStage: document.getElementById('metaStage'),
+    metaFormat: document.getElementById('metaFormat'),
+    metaGame: document.getElementById('metaGame'),
+    bulletCount: document.getElementById('bulletCount'),
+    clock: document.getElementById('clock'),
+    timeLeft: document.getElementById('timeLeft'),
+    pausedTag: document.getElementById('pausedTag'),
+    tankList: document.getElementById('tankList'),
+    stageList: document.getElementById('stageList'),
+    stageNow: document.getElementById('stageNow'),
+    scoreLine: document.getElementById('scoreLine'),
+    gamesLabel: document.getElementById('gamesLabel'),
+    startBtn: document.getElementById('startBtn'),
+    pauseBtn: document.getElementById('pauseBtn'),
+    resetBtn: document.getElementById('resetBtn'),
+    rulesBtn: document.getElementById('rulesBtn'),
+    rulesClose: document.getElementById('rulesClose'),
+    rules: document.getElementById('rules'),
+  }
+
+  let lastHud = 0
+
+  const escapeHtml = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+
+  // 一辆侧视坦克，颜色跟着角色走；和画布里的车体同一套轮廓
+  const GLYPH = '<svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(-38 12 12)">'
+    + '<rect x="4.4" y="8" width="13.2" height="9.6" rx="2.2" fill="currentColor" stroke="var(--ink)" stroke-width="1.5"/>'
+    + '<rect x="6.3" y="9.9" width="2.4" height="5.8" fill="rgba(30,29,25,.22)"/>'
+    + '<rect x="15.3" y="9.9" width="2.4" height="5.8" fill="rgba(30,29,25,.22)"/>'
+    + '<rect x="16.6" y="11" width="6.6" height="3" rx="1" fill="currentColor" stroke="var(--ink)" stroke-width="1.4"/>'
+    + '<circle cx="11" cy="12.6" r="2.7" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.4"/>'
+    + '</g></svg>'
+
+  const STATE_TEXT = { ready: 'READY', alive: 'ALIVE', out: 'OUT', error: 'ERROR' }
+
+  function buildStageList() {
+    el.stageList.textContent = ''
+    for (let i = 0; i < STAGES.length; i++) {
+      const stage = STAGES[i]
+      const row = document.createElement('div')
+      row.className = 'srow'
+      row.innerHTML = '<span class="idx">' + String(i + 1).padStart(2, '0') + '</span>'
+        + '<span class="lab">' + escapeHtml(stage.label) + '</span>'
+        + '<span class="cut">' + stage.from + '→' + stage.to + '</span>'
+      el.stageList.appendChild(row)
+    }
+    el.gamesLabel.textContent = 'GAMES 1–' + STAGES.length
+  }
+
+  // 场上名单：右栏的 TANKS 行 + 底部的记分列，都在换场时重建一次
+  const tankRows = []
+  const scoreCols = []
+
+  function buildBoard() {
+    const stage = world.stage
+    el.metaStage.textContent = stage.label
+    el.metaFormat.textContent = '免费混战 · ' + stage.from + ' 人取 ' + stage.to
+    el.metaGame.textContent = 'game ' + (world.tourney.index + 1) + '/' + STAGES.length
+    el.stageNow.textContent = (world.tourney.index + 1) + ' / ' + STAGES.length
+
+    for (let i = 0; i < STAGES.length; i++) {
+      const row = el.stageList.children[i]
+      if (row) {
+        row.dataset.state = i < world.tourney.index ? 'done' : i === world.tourney.index ? 'now' : 'next'
+      }
+    }
+
+    el.tankList.textContent = ''
+    tankRows.length = 0
+    for (let i = 0; i < world.field.length; i++) {
+      const id = world.field[i]
+      const t = world.tanks[id]
+      const row = document.createElement('div')
+      row.className = 'trow'
+      row.style.setProperty('--c', t.color)
+      row.innerHTML = GLYPH
+        + '<span class="nm">' + escapeHtml(t.name) + '</span>'
+        + '<span class="st"></span>'
+      el.tankList.appendChild(row)
+      tankRows[id] = { root: row, state: row.querySelector('.st') }
+    }
+
+    el.scoreLine.textContent = ''
+    scoreCols.length = 0
+    for (const rec of standings()) {
+      const col = document.createElement('div')
+      col.className = 'col'
+      col.style.setProperty('--c', rec.color)
+      col.title = rec.name
+      col.innerHTML = GLYPH
+        + '<span class="num">0</span>'
+        + '<span class="nm">' + escapeHtml(rec.name) + '</span>'
+      el.scoreLine.appendChild(col)
+      scoreCols[rec.id] = { root: col, num: col.querySelector('.num') }
+    }
+
+    updateBoard()
+  }
+
+  // 只写会变的那几个格子：状态、累计命中
+  function updateBoard() {
+    const idle = !world.started || world.phase === 'idle'
+
+    for (let id = 0; id < tankRows.length; id++) {
+      const row = tankRows[id]
+      if (!row) continue
+      const t = world.tanks[id]
+      const state = idle ? 'ready' : world.botErr[id] ? 'error' : t.alive ? 'alive' : 'out'
+      if (row.root.dataset.state !== state) row.root.dataset.state = state
+      const text = STATE_TEXT[state]
+      if (row.state.textContent !== text) row.state.textContent = text
+    }
+
+    for (let id = 0; id < scoreCols.length; id++) {
+      const col = scoreCols[id]
+      if (!col) continue
+      const rec = world.table[id]
+      const text = String(rec ? rec.hits : 0)
+      if (col.num.textContent !== text) col.num.textContent = text
+    }
+  }
+
+  function clockTenths(seconds) {
+    const v = Math.max(0, seconds)
+    const m = Math.floor(v / 60)
+    const s = v - m * 60
+    return m + ':' + (s < 10 ? '0' : '') + s.toFixed(1)
+  }
+
+  function updateHud(now) {
+    if (now - lastHud < 100) return
+    lastHud = now
+
+    updateBoard()
+
+    const fighting = world.phase === 'fight'
+    const left = fighting ? world.stage.roundTime - world.time : 0
+
+    el.clock.textContent = clockTenths(fighting ? world.time : 0)
+    el.timeLeft.textContent = world.phase === 'idle' ? '--:--.-' : clockTenths(left)
+    el.timeLeft.classList.toggle('low', fighting && left <= 20)
+    el.bulletCount.textContent = 'BULLETS ' + world.bullets.length
+    el.pausedTag.hidden = !world.paused
+    el.pauseBtn.textContent = world.paused ? '继续' : '暂停'
+  }
+
+  // ───────────────────────────── 输入 ─────────────────────────────
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') e.preventDefault()
+    if (e.repeat) return
+    if (e.code === 'Space' || e.code === 'KeyP') setPaused(!world.paused)
+    if (e.code === 'KeyR') restartStage()
+    if (e.code === 'Escape') setRules(false)
+  })
+
+  function setPaused(value) {
+    world.paused = !!value
+  }
+
+  el.startBtn.addEventListener('click', (e) => {
+    e.currentTarget.blur()
+    startTournament()
+  })
+  el.pauseBtn.addEventListener('click', (e) => {
+    e.currentTarget.blur()
+    setPaused(!world.paused)
+  })
+  el.resetBtn.addEventListener('click', (e) => {
+    e.currentTarget.blur()
+    if (world.tourney.done) restartTournament()
+    else restartStage()
+  })
+  el.rulesBtn.addEventListener('click', (e) => { e.currentTarget.blur(); setRules(true) })
+  el.rulesClose.addEventListener('click', (e) => { e.currentTarget.blur(); setRules(false) })
+  el.rules.addEventListener('click', (e) => {
+    if (e.target === el.rules) setRules(false)
+  })
+
+  function setRules(open) {
+    el.rules.hidden = !open
+  }
+
+  // ───────────────────────────── 主循环 ─────────────────────────────
+
+  let accumulator = 0
+  let lastFrame = performance.now()
+
+  function loop(now) {
+    const dt = Math.min(0.1, Math.max(0, (now - lastFrame) / 1000))
+    lastFrame = now
+
+    if (world.fast && !world.paused) {
+      // 快进：跳过渲染节拍，一帧里推进若干秒物理；决策仍按 30Hz 真实触发
+      let budget = FAST_STEPS
+      while (budget > 0 && world.phase === 'fight') {
+        simulate(STEP)
+        budget -= 1
+      }
+      if (world.phase === 'over' && !world.tourney.done) {
+        world.overTimer = 0
+        advanceStage()
+      }
+    } else if (world.phase === 'over') {
+      stepParticles(dt)
+      if (!world.tourney.done) {
+        world.overTimer -= dt
+        if (world.overTimer <= 0) advanceStage()
+      }
+    } else if (!world.paused) {
+      accumulator += dt
+      let guard = 0
+      while (accumulator >= STEP && guard < 16) {
+        simulate(STEP)
+        accumulator -= STEP
+        guard += 1
+      }
+      if (guard >= 16) accumulator = 0
+    }
+
+    render(now)
+    updateHud(now)
+    requestAnimationFrame(loop)
+  }
+
+  // ───────────────────────────── 启动 ─────────────────────────────
+
+  buildMap()
+  createTanks()
+  setStagePlan(rosterSize)
+
+  world.table = world.tanks.map((_, i) => emptyRecord(i))
+  buildStageList()
+
+  for (let i = 0; i < ROSTER.length; i++) registerBot(i, demoBot)
+  // 先摆位把记分板撑起来，场地尺寸才稳定；layout 再按真实尺寸重建地图。
+  placeIdle()
+  layout()
+
+  // 单文件打开时自己开打；被插件页面嵌进 iframe 时，名单与开赛都由宿主决定
+  const standalone = window.parent === window
+  if (standalone) {
+    el.startBtn.hidden = false
+    startTournament()
+  }
+  postToHost('ready', { version: '0.8.0' })
+
+  window.addEventListener('resize', layout)
+
+  window.TankArena = {
+    version: '0.8.0',
+    config: CONFIG,
+    stages: STAGES,
+    roster: ROSTER,
+    applyRoster,
+    startTournament,
+    checkSource,
+    getRoster: () => ROSTER.slice(0, rosterSize).map((r, i) => ({
+      id: i,
+      name: r.name,
+      color: r.color,
+      error: world.botErr[i] || null,
+    })),
+    get started() { return world.started },
+    get size() { return rosterSize },
+    get width() { return W },
+    get height() { return H },
+    get walls() { return walls },
+    getState,
+    getTanks: () => world.tanks.filter((t) => t.active).map(snapshotTank),
+    path: (x0, y0, x1, y1) => findPath(x0, y0, x1, y1),
+    getWalls,
+    getBullets,
+    getZone,
+    getStandings: standings,
+    getMatch: matchInfo,
+    getBracket: () => world.tourney.results,
+    drive,
+    stop,
+    aim,
+    aimAt,
+    setName,
+    fire,
+    predictShot,
+    registerBot,
+    setPaused,
+    isPaused: () => world.paused,
+    setFast,
+    restartStage,
+    restart: restartTournament,
+    reset: restartTournament,
+    setSeed: (seed) => {
+      world.seedBase = Number(seed) >>> 0
+      restartTournament()
+    },
+    help: () => {
+      console.log(
+        '%cTank Arena API',
+        'font-weight:bold',
+        '\n' + [
+          'TankArena.getTanks()                  // 场上坦克 [{id,name,x,y,vx,vy,aim,score,ammo,alive}]',
+          'TankArena.getWalls()                  // 全部障碍物 [{x,y,w,h}]',
+          'TankArena.path(x0,y0,x1,y1)            // 寻路调试：返回路点',
+          'api.path(x,y) / api.canReach(x,y)     // 脚本内寻路查询（只读）',
+          'TankArena.getBullets()                // 全部子弹 [{id,owner,x,y,vx,vy,bounces,life}]',
+          'TankArena.getZone()                   // 安全区 {x,y,r,dps,shrinkAt}',
+          'TankArena.getStandings()              // 总名次与累计统计',
+          'TankArena.getMatch()                  // 本场 {index,total,stage,label,field,cut,phase,seed}',
+          'TankArena.getBracket()                // 已打完的 4 场结果',
+          'TankArena.getState()                  // 完整快照',
+          'TankArena.drive(id, x, y)             // 移动方向向量 0..1',
+          'TankArena.aim(id, rad) / aimAt(id, x, y)',
+          'TankArena.fire(id)                    // 返回 true/false',
+          'TankArena.predictShot(x, y, a, n)     // 预测弹道',
+          "TankArena.registerBot(slot, fn, { name: 'Claude' })",
+          'TankArena.applyRoster([{ name, color, source }])  // 装入外部角色并回到待开始',
+          'TankArena.startTournament()           // 开始淘汰赛',
+          'TankArena.checkSource(src)            // 隔离线程试跑，返回 Promise<{ok,error,ms}>',
+          'TankArena.setSeed(n) / restart() / restartStage() / setFast(bool)',
+        ].join('\n'),
+      )
+    },
+    get time() { return world.time },
+  }
+
+  requestAnimationFrame(loop)
+})()
+</script>
+</body>
+</html>
