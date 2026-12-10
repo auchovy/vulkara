@@ -804,6 +804,12 @@ html [data-settings] > [data-slot="replica-titlebar"] > [data-slot="replica-titl
   text-decoration: underline;
 }
 
+/* The report entry sits at the very bottom, apart from the licences above it: it is an action, not a footnote. */
+.settings-about-feedback {
+  display: flex;
+  margin-top: 16px;
+}
+
 .settings-about-link {
   min-height: 24px;
   padding: 2px 0;

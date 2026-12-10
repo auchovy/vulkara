@@ -1244,6 +1244,7 @@ export const dict = {
   "settings.about.intro": "连接你的模型、工具与项目，在一个桌面工作区里与 AI Agent 协作。",
   "settings.about.features": "支持多服务端、项目工作区、会话管理与插件扩展，并可接入你自己的模型服务。",
   "settings.about.author": "作者：{{link}}",
+  "settings.about.feedback": "问题反馈",
   "settings.about.notices.title": "第三方声明",
   "settings.about.notices.description": "Vulkara 包含以下开源软件。",
   "settings.about.notices.license": "许可证正文",

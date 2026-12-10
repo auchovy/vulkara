@@ -3,6 +3,7 @@ import { createStore } from "solid-js/store"
 import { useDialog } from "@vulkara/ui/context/dialog"
 import { Tooltip } from "@vulkara/ui/tooltip"
 import { Icon } from "@vulkara/ui/icon"
+import { Button } from "@vulkara/ui/button"
 import { BrandWordmark } from "@vulkara/ui/brand-wordmark"
 import { useLanguage } from "@/runtime/i18n/language"
 import { usePlatform } from "@/runtime/platform/platform"
@@ -13,6 +14,8 @@ import legal from "./legal.svg"
 const upstream = "https://github.com/auchovy/vulkara"
 
 const author = "https://github.com/auchovy"
+
+const issues = "https://store.tianhan.cc/issues"
 
 export function SettingsAbout() {
   const language = useLanguage()
@@ -139,6 +142,12 @@ export function SettingsAbout() {
       <img class="settings-about-legal" src={legal} alt="" />
       <div class="settings-about-copyright">
         <p>{language.t("settings.about.copyright")}</p>
+      </div>
+
+      <div class="settings-about-feedback">
+        <Button variant="outline" size="small" onClick={() => platform.openExternal(issues)}>
+          {language.t("settings.about.feedback")}
+        </Button>
       </div>
     </div>
   )

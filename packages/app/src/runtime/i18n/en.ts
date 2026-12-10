@@ -982,6 +982,7 @@ export const dict = {
   "settings.about.features":
     "Multiple servers, project workspaces, session management, and plugin extensions, with your own model providers.",
   "settings.about.author": "Made by {{link}}",
+  "settings.about.feedback": "Report a problem",
   "settings.about.notices.title": "Third-party notices",
   "settings.about.notices.description": "Vulkara includes the following open source software.",
   "settings.about.notices.license": "License text",
