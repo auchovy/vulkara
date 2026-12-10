@@ -1,6 +1,6 @@
 export * as Gate from "./gate.js"
 
-import type { SqlDialect } from "./dialects.js"
+import type { Sql } from "./dialect.js"
 
 /**
  * The read-only gate: the first of three defences, together with the read-only transaction in `executor.ts` and the
@@ -15,7 +15,7 @@ import type { SqlDialect } from "./dialects.js"
  * The first keyword each engine admits. `explain` is left out for 达梦 and Oracle: their EXPLAIN statements can write to
  * a plan table, which would make a "read-only" call mutate the database.
  */
-const ALLOWED_FIRST: Record<SqlDialect, ReadonlySet<string>> = {
+const ALLOWED_FIRST: Record<Sql, ReadonlySet<string>> = {
   dm: new Set(["select", "show", "desc", "describe"]),
   mysql: new Set(["select", "show", "desc", "describe", "explain"]),
   pg: new Set(["select", "show", "desc", "describe", "explain"]),
@@ -36,7 +36,7 @@ interface Statement {
 }
 
 /** Validates the statement and returns the text to execute. */
-export function check(sql: string, dialect: SqlDialect) {
+export function check(sql: string, dialect: Sql) {
   const statements = split(sql, dialect)
   if (statements.length === 0) throw new Rejected("There is no SQL to run.")
   if (statements.length > 1) throw new Rejected(`Exactly one statement is allowed; found ${statements.length}.`)
@@ -55,7 +55,7 @@ export function check(sql: string, dialect: SqlDialect) {
   return statement.raw.trim()
 }
 
-function split(sql: string, dialect: SqlDialect) {
+function split(sql: string, dialect: Sql) {
   const statements: Statement[] = []
   let raw = ""
   let code = ""
@@ -90,6 +90,14 @@ function split(sql: string, dialect: SqlDialect) {
         if (parts.length > 1) throw new Rejected("An executable comment contains a statement separator.")
         if (parts[0]) code += ` ${parts[0].code}`
       }
+      index = stop
+      continue
+    }
+
+    if (startsAlternativeQuote(sql, index, dialect)) {
+      const stop = alternativeQuoteEnd(sql, index)
+      raw += sql.slice(index, stop)
+      code += " "
       index = stop
       continue
     }
@@ -129,8 +137,30 @@ function split(sql: string, dialect: SqlDialect) {
   return statements
 }
 
+/**
+ * Oracle and 达梦 accept `q'[...]'` alternative quoting, where the delimiter decides the end and inner quotes are
+ * literal. Without this the scanner would close the string at the first inner quote and read the rest as code — the
+ * direction that turns a string into something that looks executable.
+ */
+function startsAlternativeQuote(sql: string, index: number, dialect: Sql) {
+  if (dialect !== "oracle" && dialect !== "dm") return false
+  const char = sql[index]
+  if (char !== "q" && char !== "Q") return false
+  if (sql[index + 1] !== "'") return false
+  if (/[A-Za-z0-9_$#]/.test(sql[index - 1] ?? " ")) return false
+  const open = sql[index + 2]
+  return open !== undefined && !/['\s]/.test(open)
+}
+
+function alternativeQuoteEnd(sql: string, start: number) {
+  const open = sql[start + 2]!
+  const close = open === "[" ? "]" : open === "{" ? "}" : open === "(" ? ")" : open === "<" ? ">" : open
+  const end = sql.indexOf(`${close}'`, start + 3)
+  return end < 0 ? sql.length : end + 2
+}
+
 /** Returns the index just past the closing quote, honouring both doubled quotes and backslash escapes. */
-function skipQuoted(sql: string, start: number, quote: string, dialect: SqlDialect) {
+function skipQuoted(sql: string, start: number, quote: string, dialect: Sql) {
   // MySQL strings and PostgreSQL E'' strings treat a backslash as an escape; standard PostgreSQL strings do not.
   const backslash =
     dialect === "mysql" || (quote === "'" && /[Ee]$/.test(sql.slice(0, start)) && !/[A-Za-z0-9_$]/.test(sql[start - 2] ?? ""))

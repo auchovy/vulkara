@@ -1,7 +1,7 @@
 {
   "apiVersion": 1,
-  "id": "changhong.vulkara.dbro",
-  "version": "0.1.3",
+  "id": "vulkara.dbro",
+  "version": "0.3.0",
   "requires": {
     "opencode": "^2.2.5"
   },
@@ -15,7 +15,7 @@
   ],
   "display": {
     "name": "DBRO",
-    "description": "只读查询达梦 8、MySQL、PostgreSQL、Oracle、Redis、Elasticsearch、RabbitMQ 和 ActiveMQ：统一入口，没有写开关，读写请求一律拦截。",
+    "description": "Read-only queries over 达梦 8, MySQL, PostgreSQL, Oracle, Redis, Elasticsearch, RabbitMQ and ActiveMQ.",
     "category": "data",
     "tools": [
       "dbro.*"
@@ -25,7 +25,7 @@
       {
         "id": "dbro",
         "name": "DBRO",
-        "description": "用 `dbro.*` 工具只读查询达梦 8、MySQL、PostgreSQL、Oracle、Redis、Elasticsearch、RabbitMQ 和 ActiveMQ。第一次查询前先加载本技能。"
+        "description": "Read-only queries over 达梦 8, MySQL, PostgreSQL, Oracle, Redis, Elasticsearch, RabbitMQ and ActiveMQ through `dbro.query`. Load this skill before the first query."
       }
     ]
   },
@@ -33,7 +33,7 @@
     {
       "id": "dbro",
       "name": "DBRO",
-      "description": "用 `dbro.*` 工具只读查询达梦 8、MySQL、PostgreSQL、Oracle、Redis、Elasticsearch、RabbitMQ 和 ActiveMQ。第一次查询前先加载本技能。",
+      "description": "Read-only queries over 达梦 8, MySQL, PostgreSQL, Oracle, Redis, Elasticsearch, RabbitMQ and ActiveMQ through `dbro.query`. Load this skill before the first query.",
       "path": "skills/dbro/SKILL.md"
     }
   ],

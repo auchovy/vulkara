@@ -1,34 +1,43 @@
 import { describe, expect, test } from "bun:test"
-import * as RedisClient from "../src/redis.js"
+import { Rejected } from "../src/driver.js"
+import { check, tokenize } from "../src/drivers/redis.js"
+
+describe("redis statement", () => {
+  test("splits a command line, honouring quotes and escapes", () => {
+    expect(tokenize("HGETALL orders:42")).toEqual(["HGETALL", "orders:42"])
+    expect(tokenize('FT.SEARCH idx "@title:hello world"')).toEqual(["FT.SEARCH", "idx", "@title:hello world"])
+    expect(tokenize("GET 'a b'")).toEqual(["GET", "a b"])
+    expect(tokenize('SET k "a\\"b"')).toEqual(["SET", "k", 'a"b'])
+    expect(tokenize("  PING  ")).toEqual(["PING"])
+    expect(tokenize("")).toEqual([])
+  })
+})
 
 describe("redis read-only gate", () => {
   test("admits the read commands the skill recommends", () => {
-    for (const [command, args] of [
-      ["GET", ["orders:42"]],
-      ["hgetall", ["orders:42"]],
-      ["LRANGE", ["queue", "0", "-1"]],
-      ["ZRANGE", ["rank", "0", "-1", "WITHSCORES"]],
-      ["SMEMBERS", ["tags"]],
-      ["XRANGE", ["stream", "-", "+"]],
-      ["FT.SEARCH", ["idx", "@title:hello"]],
-      ["SCAN", ["0", "MATCH", "orders:*"]],
-      ["INFO", []],
-      ["PING", []],
+    for (const [statement, command] of [
+      ["GET orders:42", "get"],
+      ["hgetall orders:42", "hgetall"],
+      ["LRANGE queue 0 -1", "lrange"],
+      ["ZRANGE rank 0 -1 WITHSCORES", "zrange"],
+      ["SMEMBERS tags", "smembers"],
+      ["XRANGE stream - +", "xrange"],
+      ['FT.SEARCH idx "@title:hello"', "ft.search"],
+      ["SCAN 0 MATCH orders:*", "scan"],
+      ["INFO", "info"],
+      ["PING", "ping"],
     ] as const)
-      expect(RedisClient.check(command, args)).toBe(command.toLowerCase())
+      expect(check(statement).command).toBe(command)
   })
 
   test("admits only the read subcommands", () => {
-    expect(RedisClient.check("object", ["encoding", "k"])).toBe("object")
-    expect(RedisClient.check("memory", ["usage", "k"])).toBe("memory")
-    expect(RedisClient.check("xinfo", ["groups", "s"])).toBe("xinfo")
-    expect(RedisClient.check("json", ["get", "k", "$"])).toBe("json")
+    expect(check("OBJECT ENCODING k").command).toBe("object")
+    expect(check("MEMORY USAGE k").command).toBe("memory")
+    expect(check("XINFO GROUPS s").command).toBe("xinfo")
+    expect(check("JSON.GET k $").command).toBe("json.get")
 
-    expect(() => RedisClient.check("object", ["help"])).toThrow(RedisClient.Rejected)
-    expect(() => RedisClient.check("memory", ["purge"])).toThrow(RedisClient.Rejected)
-    expect(() => RedisClient.check("xinfo", ["help"])).toThrow(RedisClient.Rejected)
-    expect(() => RedisClient.check("json", ["set", "k", "$", "{}"])).toThrow(RedisClient.Rejected)
-    expect(() => RedisClient.check("json", ["del", "k"])).toThrow(RedisClient.Rejected)
+    for (const statement of ["OBJECT HELP", "MEMORY PURGE", "XINFO HELP", "JSON.SET k $ {}", "JSON.DEL k"])
+      expect(() => check(statement)).toThrow(Rejected)
   })
 
   test("rejects writes, scripting and server internals", () => {
@@ -78,10 +87,10 @@ describe("redis read-only gate", () => {
       "xdel",
       "subscribe",
     ])
-      expect(() => RedisClient.check(command, [])).toThrow(RedisClient.Rejected)
+      expect(() => check(`${command} key`)).toThrow(Rejected)
   })
 
-  test("rejects an empty command", () => {
-    expect(() => RedisClient.check("  ", [])).toThrow(RedisClient.Rejected)
+  test("rejects an empty statement", () => {
+    expect(() => check("   ")).toThrow(Rejected)
   })
 })

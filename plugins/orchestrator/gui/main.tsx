@@ -11,7 +11,7 @@ import { Ledger } from "../src/ledger.js"
 import { Board } from "./ipc.js"
 
 /** The server's ledger (`ctx.paths.data`), read here because the board is a window over the same file. */
-const LedgerPath = join(homedir(), ".vulkara", "plugin-data", "changhong.vulkara.orchestrator", "ledger.json")
+const LedgerPath = join(homedir(), ".vulkara", "plugin-data", "vulkara.orchestrator", "ledger.json")
 
 /** What a missing or unreadable ledger reads as. Nothing is written back, so the file stays the server's. */
 const Empty: Ledger.File = { version: 1, plans: {}, tasks: {}, anomalies: [] }

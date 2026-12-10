@@ -1,8 +1,8 @@
 {
   "$schema": "https://json.schemastore.org/package.json",
   "name": "@vulkara/plugin-dbro",
-  "version": "0.1.3",
-  "description": "Read-only queries over 达梦 8, MySQL, PostgreSQL, Oracle, Redis, Elasticsearch, RabbitMQ and ActiveMQ through one tool namespace",
+  "version": "0.3.0",
+  "description": "Read-only queries over 达梦 8, MySQL, PostgreSQL, Oracle, Redis, Elasticsearch, RabbitMQ and ActiveMQ through one tool",
   "type": "module",
   "license": "MIT",
   "private": true,

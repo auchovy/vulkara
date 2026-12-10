@@ -1,84 +1,120 @@
-import { describe, expect, test } from "bun:test"
-import * as HttpClient from "../src/http.js"
+import { afterAll, describe, expect, test } from "bun:test"
+import { Rejected, type Request } from "../src/driver.js"
+import { activemq } from "../src/drivers/activemq.js"
+import { elasticsearch } from "../src/drivers/elasticsearch.js"
+import { Status, parse } from "../src/drivers/http.js"
+import { rabbitmq } from "../src/drivers/rabbitmq.js"
 
-describe("http read-only gate", () => {
-  test("admits GET and HEAD on any path", () => {
-    expect(HttpClient.check("elasticsearch", "GET", "/_search")).toBe("/_search")
-    expect(HttpClient.check("elasticsearch", "GET", "/orders/_search?q=*")).toBe("/orders/_search?q=*")
-    expect(HttpClient.check("elasticsearch", "HEAD", "/orders")).toBe("/orders")
-    expect(HttpClient.check("elasticsearch", "head", "/_cat/indices?format=json")).toBe("/_cat/indices?format=json")
+/** Everything the gate lets through lands here, so a rejected statement can be proven never to leave the process. */
+const seen: Array<{ method: string; path: string }> = []
+
+const server = Bun.serve({
+  port: 0,
+  async fetch(request) {
+    const url = new URL(request.url)
+    seen.push({ method: request.method, path: url.pathname + url.search })
+    if (url.pathname === "/missing") return new Response("nope", { status: 404 })
+    if (url.pathname === "/moved") return new Response(null, { status: 302, headers: { location: "/final" } })
+    return Response.json({ method: request.method, path: url.pathname, body: await request.text() })
+  },
+})
+
+afterAll(() => server.stop(true))
+
+function query(statement: string, body?: string): Request {
+  return {
+    connection: { host: "127.0.0.1", port: server.port!, user: "", timeout: 5 },
+    statement,
+    body,
+    maxRows: 10,
+  }
+}
+
+describe("http statement", () => {
+  test("reads a bare path as GET", () => {
+    expect(parse("/_search")).toEqual({ method: "GET", path: "/_search" })
   })
 
-  test("admits POST only on Elasticsearch's read endpoints", () => {
-    for (const path of [
-      "/_search",
-      "/orders/_search",
-      "/orders/_count",
-      "/_msearch",
-      "/_field_caps",
-      "/_analyze",
-      "/orders/_explain/1",
-      "/_sql",
+  test("takes the body as a separate argument", () => {
+    expect(parse("POST /orders/_search", '{"size": 1}')).toEqual({
+      method: "POST",
+      path: "/orders/_search",
+      body: '{"size": 1}',
+    })
+  })
+
+  test("refuses a body inside the statement line", () => {
+    expect(() => parse('POST /orders/_search\n{"size": 1}')).toThrow(Rejected)
+  })
+
+  test("refuses a body on a read", () => {
+    expect(() => parse("GET /_search", '{"query": {}}')).toThrow(Rejected)
+  })
+
+  test("refuses verbs that are not reads", () => {
+    for (const verb of ["PUT", "DELETE", "PATCH", "TRACE"])
+      expect(() => parse(`${verb} /orders`)).toThrow(Rejected)
+  })
+})
+
+describe("elasticsearch", () => {
+  test("sends a POST search and returns the body", async () => {
+    const result = await elasticsearch.run(query("POST /orders/_search", '{"size": 1}'))
+    expect(result.statement).toBe("POST /orders/_search")
+    expect(JSON.parse(result.text)).toEqual({ method: "POST", path: "/orders/_search", body: '{"size": 1}' })
+  })
+
+  test("refuses a write before anything is sent", async () => {
+    seen.length = 0
+    for (const statement of ["POST /_bulk", "PUT /orders/_doc/1", "DELETE /orders", "POST /orders/_update_by_query"])
+      await expect(elasticsearch.run(query(statement))).rejects.toThrow(Rejected)
+    expect(seen).toEqual([])
+  })
+
+  test("refuses a path that would leave the configured host", async () => {
+    seen.length = 0
+    for (const statement of [
+      String.raw`GET /\evil.example/x`,
+      "GET //evil.example/x",
+      "GET http://evil.example/x",
+      "GET https:/evil.example/x",
     ])
-      expect(HttpClient.check("elasticsearch", "POST", path, "{}")).toBe(path)
+      await expect(elasticsearch.run(query(statement))).rejects.toThrow(Rejected)
+    expect(seen).toEqual([])
+  })
 
-    for (const path of [
-      "/_bulk",
-      "/_refresh",
-      "/orders/_update/1",
-      "/orders/_update_by_query",
-      "/orders/_delete_by_query",
-      "/_reindex",
-      "/orders/_doc/1",
-      "/_scripts/my_script/_execute",
-      "/",
+  test("does not follow a redirect", async () => {
+    await expect(elasticsearch.run(query("GET /moved"))).rejects.toMatchObject({ status: 302 })
+  })
+
+  test("surfaces a non-2xx response with its status", async () => {
+    await expect(elasticsearch.run(query("GET /missing"))).rejects.toMatchObject({ status: 404 })
+    await expect(elasticsearch.run(query("GET /missing"))).rejects.toBeInstanceOf(Status)
+  })
+})
+
+describe("rabbitmq", () => {
+  test("mounts a path under /api", async () => {
+    await rabbitmq.run(query("GET /queues?page=2"))
+    expect(seen.at(-1)).toEqual({ method: "GET", path: "/api/queues?page=2" })
+  })
+
+  test("refuses anything but GET", async () => {
+    await expect(rabbitmq.run(query("POST /api/queues"))).rejects.toThrow(Rejected)
+  })
+})
+
+describe("activemq", () => {
+  test("reads a Jolokia MBean", async () => {
+    await activemq.run(query("GET /api/jolokia/read/org.apache.activemq:type=Broker,brokerName=localhost"))
+    expect(seen.at(-1)?.path).toBe("/api/jolokia/read/org.apache.activemq:type=Broker,brokerName=localhost")
+  })
+
+  test("refuses exec and the message REST API", async () => {
+    for (const statement of [
+      "GET /api/jolokia/exec/org.apache.activemq:type=Broker,brokerName=localhost/removeQueue",
+      "GET /api/message/queue/orders?type=queue",
     ])
-      expect(() => HttpClient.check("elasticsearch", "POST", path, "{}")).toThrow(HttpClient.Rejected)
-  })
-
-  test("rejects write methods and bodies on reads", () => {
-    expect(() => HttpClient.check("elasticsearch", "PUT", "/orders/_doc/1")).toThrow(HttpClient.Rejected)
-    expect(() => HttpClient.check("elasticsearch", "DELETE", "/orders")).toThrow(HttpClient.Rejected)
-    expect(() => HttpClient.check("elasticsearch", "GET", "/_search", "{}")).toThrow(HttpClient.Rejected)
-    expect(() => HttpClient.check("rabbitmq", "POST", "/api/queues", "{}")).toThrow(HttpClient.Rejected)
-    expect(() => HttpClient.check("activemq", "POST", "/api/jolokia/read/a:b")).toThrow(HttpClient.Rejected)
-  })
-
-  test("refuses a path that would retarget the request", () => {
-    expect(() => HttpClient.check("elasticsearch", "GET", "//evil.example/_search")).toThrow(HttpClient.Rejected)
-    expect(() => HttpClient.check("elasticsearch", "GET", "http://evil.example/_search")).toThrow(HttpClient.Rejected)
-    expect(() => HttpClient.check("elasticsearch", "GET", "")).toThrow(HttpClient.Rejected)
-  })
-
-  test("mounts RabbitMQ paths under /api", () => {
-    expect(HttpClient.check("rabbitmq", "GET", "/queues")).toBe("/api/queues")
-    expect(HttpClient.check("rabbitmq", "GET", "/api/queues")).toBe("/api/queues")
-    expect(HttpClient.check("rabbitmq", "GET", "/api/queues?page=2&page_size=10")).toBe("/api/queues?page=2&page_size=10")
-    expect(HttpClient.check("rabbitmq", "GET", "/")).toBe("/api")
-    expect(HttpClient.check("rabbitmq", "GET", "/api")).toBe("/api")
-  })
-
-  test("allows only Jolokia read operations on ActiveMQ", () => {
-    for (const path of [
-      "/api/jolokia/version",
-      "/api/jolokia/read/org.apache.activemq:type=Broker,brokerName=localhost/QueueSize",
-      "/api/jolokia/search/org.apache.activemq:*",
-      "/api/jolokia/list/org.apache.activemq",
-      "/console/jolokia/read/org.apache.activemq:type=Broker,brokerName=localhost",
-      "/api/jolokia",
-    ])
-      expect(HttpClient.check("activemq", "GET", path)).toBe(path)
-
-    for (const path of [
-      "/api/jolokia/exec/org.apache.activemq:type=Broker,brokerName=localhost/removeQueue",
-      "/api/jolokia/write/org.apache.activemq:type=Broker,brokerName=localhost/foo",
-      "/api/message/queue/orders?type=queue",
-      "/api/jolokia/exec",
-    ])
-      expect(() => HttpClient.check("activemq", "GET", path)).toThrow(HttpClient.Rejected)
-  })
-
-  test("rejects an unknown method instead of guessing", () => {
-    expect(() => HttpClient.check("rabbitmq", "TRACE", "/api/queues")).toThrow(HttpClient.Rejected)
+      await expect(activemq.run(query(statement))).rejects.toThrow(Rejected)
   })
 })

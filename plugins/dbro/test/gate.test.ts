@@ -56,4 +56,14 @@ describe("read-only gate", () => {
   test("does not let a MySQL executable comment smuggle a second statement", () => {
     expect(() => Gate.check("select 1 /*!50000 ; delete from t */", "mysql")).toThrow(Gate.Rejected)
   })
+
+  test("handles Oracle and 达梦 alternative quoting", () => {
+    expect(Gate.check("select q'[it's]' from dual", "oracle")).toBe("select q'[it's]' from dual")
+    expect(Gate.check("select q'{a;b}' from dual", "oracle")).toBe("select q'{a;b}' from dual")
+    expect(Gate.check("select q'!a;b!' from dual", "dm")).toBe("select q'!a;b!' from dual")
+    // The forbidden word is inside the literal, so it must not count.
+    expect(Gate.check("select q'[into]' from dual", "oracle")).toBe("select q'[into]' from dual")
+    // And a separator after the literal must still be seen as a separator.
+    expect(() => Gate.check("select q'[it's]' from dual; delete from t", "oracle")).toThrow(Gate.Rejected)
+  })
 })
