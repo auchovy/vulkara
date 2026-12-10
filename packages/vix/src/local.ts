@@ -4,7 +4,7 @@ import type { Plugin } from "@vulkara/schema/plugin"
 import { Catalog } from "@vulkara/schema/catalog"
 import { PluginManifest } from "@vulkara/schema/plugin-manifest"
 import { Option, Schema } from "effect"
-import { readdir, readFile } from "node:fs/promises"
+import { readdir, readFile, stat } from "node:fs/promises"
 import path from "node:path"
 
 /**
@@ -34,14 +34,53 @@ type Manifest = {
 
 type Found = { version: string; file: string; manifest?: Manifest; details?: string }
 
+/**
+ * Reading a bundle means opening the archive for its manifest and its README, which costs more the larger the plugin
+ * is. The answer only changes when a bundle appears, disappears or is rewritten, so it is kept until the directory
+ * says otherwise: a snapshot of every `.vix` file's path, mtime and size is cheap to take and exact enough.
+ */
+const listings = new Map<string, { snapshot: string; entries: Plugin.LocalEntry[] }>()
+
 /** Every id with at least one bundle, newest version first, keyed by id. */
 export async function list(input: { home: string }): Promise<Plugin.LocalEntry[]> {
   const directory = root(input.home)
   const ids = await readdir(directory, { withFileTypes: true }).catch(() => [])
-  const entries = await Promise.all(
-    ids.filter((entry) => entry.isDirectory()).map((entry) => read(directory, entry.name)),
+  const folders = ids.filter((entry) => entry.isDirectory())
+  const snapshot = await fingerprint(directory, folders)
+  const cached = listings.get(directory)
+
+  if (cached?.snapshot === snapshot) return cached.entries
+
+  const entries = await Promise.all(folders.map((entry) => read(directory, entry.name)))
+  const listing = entries
+    .filter((entry): entry is Plugin.LocalEntry => entry !== undefined)
+    .sort((a, b) => compare(a.id, b.id))
+
+  listings.set(directory, { snapshot, entries: listing })
+  return listing
+}
+
+/** What the listing was built from, so a changed, added or removed bundle invalidates exactly that listing. */
+async function fingerprint(directory: string, folders: readonly { name: string }[]) {
+  const ids = await Promise.all(
+    folders.map(async (folder) => {
+      const versions = await readdir(path.join(directory, folder.name), { withFileTypes: true }).catch(() => [])
+      const stamps = await Promise.all(
+        versions
+          .filter((version) => version.isDirectory())
+          .map(async (version) => {
+            const names = await readdir(path.join(directory, folder.name, version.name)).catch(() => [])
+            const bundle = names.find((name) => name.endsWith(".vix"))
+            if (bundle === undefined) return `${version.name}:none`
+            const info = await stat(path.join(directory, folder.name, version.name, bundle)).catch(() => undefined)
+            return `${version.name}/${bundle}:${info?.mtimeMs ?? 0}:${info?.size ?? 0}`
+          }),
+      )
+      return `${folder.name}[${stamps.sort().join(",")}]`
+    }),
   )
-  return entries.filter((entry): entry is Plugin.LocalEntry => entry !== undefined).sort((a, b) => compare(a.id, b.id))
+
+  return ids.sort().join("|")
 }
 
 export function compare(a: string, b: string) {

@@ -26,6 +26,7 @@ public record Catalog(List<PluginEntry> plugins, List<SkillEntry> skills) {
    * and blockmaps the updater also uploads are not builds and never appear here.
    */
   public record AppEntry(
+      String channel,
       String platform,
       String version,
       String file,

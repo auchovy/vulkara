@@ -113,6 +113,7 @@ public class CatalogService {
 
   private Catalog.AppEntry app(Artifact artifact) {
     return new Catalog.AppEntry(
+        artifact.channel(),
         artifact.platform(),
         artifact.version(),
         artifact.fileName(),

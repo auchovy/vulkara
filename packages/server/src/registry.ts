@@ -76,17 +76,40 @@ function settings() {
   return { url: process.env.VULKARA_REGISTRY_URL?.trim() ?? "", ca: process.env.VULKARA_REGISTRY_CA?.trim() ?? "" }
 }
 
+/**
+ * A published catalog changes far less often than a page is opened, so one answer is reused for a minute. After that
+ * the registry is asked again with the ETag it gave: a 304 costs a round trip but no body, and keeps the answer for
+ * another minute.
+ */
+const CATALOG_FRESH_MS = 60_000
+
+let cached: { url: string; at: number; etag?: string; entries: Plugin.LocalEntry[] } | undefined
+
 /** The registry's published catalog, or nothing when this deployment configures no registry. */
 export async function catalog(): Promise<Plugin.LocalEntry[]> {
   const { url } = settings()
 
   if (url === "") return []
 
-  const response = await request(new URL("/api/v1/catalog", url))
+  const now = Date.now()
+  const hit = cached?.url === url ? cached : undefined
+
+  if (hit !== undefined && now - hit.at < CATALOG_FRESH_MS) return hit.entries
+
+  const response = await request(new URL("/api/v1/catalog", url), hit?.etag)
+
+  if (response.status === 304 && hit !== undefined) {
+    cached = { ...hit, at: now }
+    return hit.entries
+  }
 
   if (!response.ok) throw new Error(`The registry answered ${response.status} for its catalog.`)
 
-  return fromRegistry(Schema.decodeUnknownSync(Catalog)(await response.json()).plugins)
+  const entries = fromRegistry(Schema.decodeUnknownSync(Catalog)(await response.json()).plugins)
+  const etag = response.headers.get("etag")
+  cached = { url, at: now, ...(etag === null ? {} : { etag }), entries }
+
+  return entries
 }
 
 /** One plugin's README as the registry publishes it, checked against this plugin id. */
@@ -109,11 +132,15 @@ export async function readme(id: string, version?: string): Promise<string> {
  * A registry certificate that is not in the system store is trusted through `VULKARA_REGISTRY_CA` (a PEM path) rather
  * than by turning verification off: the deployment adds one anchor, nothing else changes.
  */
-async function request(target: URL) {
+async function request(target: URL, etag?: string) {
   const { ca } = settings()
 
   return fetch(target, {
-    headers: { accept: "application/json", "accept-encoding": "identity" },
+    headers: {
+      accept: "application/json",
+      "accept-encoding": "identity",
+      ...(etag === undefined ? {} : { "if-none-match": etag }),
+    },
     signal: AbortSignal.timeout(15_000),
     ...(ca === "" ? {} : { tls: { ca: await readFile(path.resolve(ca), "utf8") } }),
   })
