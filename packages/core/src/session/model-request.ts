@@ -552,7 +552,7 @@ export const layer = Layer.effect(
           "User-Agent": App.useragent(app),
           "x-vulkara-project": session.projectID,
           "x-vulkara-session": affinity,
-          "x-opencode-client": app.name,
+          "x-vulkara-client": app.name,
         },
         // TODO: Persist cache lineage so nested forks reuse the root session's cache key.
         promptCacheKey: /^ses_[0-9a-f]{64}$/.test(affinity) ? affinity.slice(4) : affinity,

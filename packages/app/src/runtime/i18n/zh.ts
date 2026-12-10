@@ -96,7 +96,7 @@ export const dict = {
   "command.project.open": "打开项目",
 
   "command.provider.connect": "连接提供商",
-  "command.provider.connect.description": "登录 OpenCode Go、Vulkara Console 或其他模型提供商",
+  "command.provider.connect.description": "登录 Vulkara Go、Vulkara Console 或其他模型提供商",
 
   "command.config.reload": "重新加载配置",
   "command.config.reload.description": "从配置重新加载智能体、命令、技能、MCP 服务器和插件",
@@ -159,7 +159,7 @@ export const dict = {
   "command.model.variant.cycle.description": "切换到下一个强度等级",
 
   "command.usage.view": "查看用量",
-  "command.usage.view.description": "查看 OpenCode Go 额度与 Console 预算",
+  "command.usage.view.description": "查看 Vulkara Go 额度与 Console 预算",
 
   "command.prompt.mode.shell": "Shell",
   "command.prompt.mode.normal": "Prompt",
@@ -1420,6 +1420,9 @@ export const dict = {
   "settings.search.clear": "清除搜索",
 
   "knowledge.title": "知识库",
+  "replica.update.download": "下载更新 {{version}}",
+  "replica.update.open": "打开安装包",
+  "replica.update.retry": "重新下载",
   "replica.workspace.name": "工作区",
   "replica.workspace.pinned": "置顶",
   "replica.workspace.search": "搜索会话",
@@ -1998,7 +2001,7 @@ export const dict = {
   "provider.connect.vulkara.freeName": "Vulkara Free",
   "provider.connect.vulkara.errorTitle": "连接 Vulkara",
   "provider.connect.console.title": "正在连接 Vulkara Console",
-  "provider.connect.console.titleGo": "正在连接 OpenCode Go",
+  "provider.connect.console.titleGo": "正在连接 Vulkara Go",
   "provider.connect.console.retry": "重试",
   "provider.connect.console.serviceKeyDescription": "使用来自 Vulkara Console 的服务账号 API key 进行连接。",
   "provider.connect.console.instructions": "请在浏览器中继续。确认那里显示的代码与下方一致。",
@@ -2253,7 +2256,7 @@ export const dict = {
   "lab.noControls": "此 story 没有控件",
   "lab.grid": "网格",
   "usage.title": "用量",
-  "usage.section.go": "OpenCode Go",
+  "usage.section.go": "Vulkara Go",
   "usage.section.console": "Vulkara Console",
   "usage.workspace.fallback": "你的工作区",
   "usage.time": "{{date}} {{time}}（{{zone}}）",

@@ -12,7 +12,7 @@ describe("getProjectAvatarSource", () => {
   })
 
   test("recognizes the Vulkara repository by its remote-derived project ID", () => {
-    const id = createHash("sha1").update("git-remote:github.com/anomalyco/opencode").digest("hex")
+    const id = createHash("sha1").update("git-remote:github.com/auchovy/vulkara").digest("hex")
 
     expect(getProjectAvatarSource(id)).toBe("/favicon.svg")
     expect(getProjectAvatarSource(id, { override: "data:custom" })).toBe("data:custom")

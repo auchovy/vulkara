@@ -50,7 +50,7 @@ export const webrightCatalog: CatalogPlugin[] = [
     author: "Changhong",
     description: "让 AI 直接操作浏览器：打开网页、点击、填表、抓取内容。",
     package: "changhong.vulkara.webright",
-    repository: "https://github.com/anomalyco/opencode/tree/dev/plugins/webright",
+    repository: "https://github.com/auchovy/vulkara/tree/dev/plugins/webright",
     bundle: { file: "changhong.vulkara.webright-2.3.1.vix", format: "vix" },
     skills: [{ name: "Webright", description: "用 webright.* 工具操作专用浏览器。" }],
   },

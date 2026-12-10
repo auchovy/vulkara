@@ -1637,7 +1637,7 @@ story(
             windowEntry: async () => ({
               default: (ctx: Context) =>
                 void ctx.add(Theme, {
-                  $schema: "https://opencode.ai/desktop-theme.json",
+                  $schema: "https://vk.tianhan.cc/desktop-theme.json",
                   name: "Midnight",
                   id: "midnight",
                   light: variant,

@@ -88,12 +88,10 @@ function snapshots(data: readonly ModelsDev.Snapshot[]) {
   if (cached) return cached
   const result = data
     .filter(
-      // These deprecated aliases are replaced by the canonical Azure and Google Vertex providers. Vulkara Console
-      // (`opencode`) is not this product, so its provider and integration never enter the catalog; OpenCode Go stays.
+      // These deprecated aliases are replaced by the canonical Azure and Google Vertex providers.
       (provider) =>
         provider.info.id !== "azure-cognitive-services" &&
-        provider.info.id !== "google-vertex-anthropic" &&
-        provider.info.id !== "opencode",
+        provider.info.id !== "google-vertex-anthropic",
     )
     .map((provider) => ({
       ...provider,

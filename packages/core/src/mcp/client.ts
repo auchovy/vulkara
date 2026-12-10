@@ -254,11 +254,11 @@ export const connect = Effect.fnUntraced(function* (options: ConnectOptions) {
     const context = yield* Effect.context()
     const runFork = Effect.runForkWith(context)
     const runPromise = Effect.runPromiseWith(context)
-    const client = new Client(options.clientInfo ?? { name: "opencode", version: "unknown" }, {
+    const client = new Client(options.clientInfo ?? { name: "vulkara", version: "unknown" }, {
       capabilities: {
         ...(elicitation ? { elicitation: { form: {}, url: {} } } : {}),
         // Legacy era only: roots are deprecated as of 2026-07-28 and modern servers cannot request them.
-        // Some legacy servers refuse to run without one (https://github.com/anomalyco/opencode/issues/2308).
+        // Some legacy servers refuse to run without one (https://github.com/auchovy/vulkara/issues/2308).
         ...(options.roots === false ? {} : { roots: {} }),
       },
       versionNegotiation: negotiation(protocol),
@@ -332,7 +332,7 @@ export const connect = Effect.fnUntraced(function* (options: ConnectOptions) {
         args,
         cwd: McpStdio.resolveCwd(options.directory, config.cwd),
         environment: {
-          ...(command === "opencode" ? { BUN_BE_BUN: "1" } : {}),
+          ...(command === "vulkara" ? { BUN_BE_BUN: "1" } : {}),
           ...config.environment,
         },
       })

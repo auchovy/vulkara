@@ -134,7 +134,7 @@ export const node = makeLocationNode({
 })
 
 /** Vulkara hosts GPT-Live on its OpenAI account, billed to the workspace whose credential starts a session. */
-const vulkaraLive = { provider: "opencode", baseURL: "https://opencode.ai/inference/openai/v1" } as const
+const vulkaraLive = { provider: "vulkara", baseURL: "https://vk.tianhan.cc/inference/openai/v1" } as const
 
 /**
  * What a credential starts a session with: a provider's API key on its own API, or an Vulkara Console API key or

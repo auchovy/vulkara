@@ -2,7 +2,6 @@
 
 本文件是客户端样式的唯一规范。`packages/app`、`packages/ui`、`packages/session-ui`、`packages/gui-plugins` 的任何视觉改动都必须符合这里的规定；与本文件冲突的旧注释、旧 token 名，一律以本文件为准并顺手修正。
 
-`packages/web` 是不加载本套 token 的独立分享站点，不受本文件约束。
 
 ## 1. 总原则
 

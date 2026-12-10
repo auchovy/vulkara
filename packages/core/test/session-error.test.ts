@@ -81,7 +81,7 @@ describe("toSessionError", () => {
       type: "error",
       error: { type: "FreeUsageLimitError", message: "Rate limit exceeded. Please try again later." },
     }
-    const free = fail("https://opencode.ai/inference/openai/v1/chat/completions", freeBody, { "retry-after": "3600" })
+    const free = fail("https://vk.tianhan.cc/inference/openai/v1/chat/completions", freeBody, { "retry-after": "3600" })
     expect(SessionRunnerRetry.isRetryable(free)).toBe(false)
     expect(toSessionError(free)).toEqual({
       type: "provider.free-limit",
@@ -92,7 +92,7 @@ describe("toSessionError", () => {
     })
 
     const paid = fail(
-      "https://opencode.ai/inference/openai/v1/chat/completions",
+      "https://vk.tianhan.cc/inference/openai/v1/chat/completions",
       { error: { type: "server_error", message: "Upstream request failed: Rate limit exceeded." } },
       { "retry-after": "45" },
     )
@@ -104,7 +104,7 @@ describe("toSessionError", () => {
       error: { type: "GoUsageLimitError", message: "Go usage limit exceeded" },
       metadata: { workspace: "wrk_go_limit", limitName: "5 hour" },
     }
-    const go = fail("https://opencode.ai/inference/go/openai/v1/chat/completions", goBody, { "retry-after": "120" })
+    const go = fail("https://vk.tianhan.cc/inference/go/openai/v1/chat/completions", goBody, { "retry-after": "120" })
     expect(SessionRunnerRetry.isRetryable(go)).toBe(false)
     expect(toSessionError(go)).toEqual({
       type: "provider.go-limit",
@@ -117,7 +117,7 @@ describe("toSessionError", () => {
 
     const credit = RequestExecutor.httpFailure({
       message: "Credit limit exceeded.",
-      url: "https://opencode.ai/inference/openai/v1/chat/completions",
+      url: "https://vk.tianhan.cc/inference/openai/v1/chat/completions",
       status: 402,
       responseBody: JSON.stringify({
         type: "error",
@@ -139,7 +139,7 @@ describe("toSessionError", () => {
     const refuse = (body: unknown) =>
       RequestExecutor.httpFailure({
         message: "A budget policy for this model has been reached.",
-        url: "https://opencode.ai/inference/openai/v1/chat/completions",
+        url: "https://vk.tianhan.cc/inference/openai/v1/chat/completions",
         status: 429,
         responseBody: JSON.stringify(body),
       })
@@ -167,7 +167,7 @@ describe("toSessionError", () => {
           {
             "@type": "type.googleapis.com/google.rpc.ErrorInfo",
             reason: "BudgetLimitError",
-            domain: "opencode.ai",
+            domain: "vk.tianhan.cc",
             metadata: { coverage: "all", resetsAt: "2026-11-01T00:00:00.000Z" },
           },
         ],

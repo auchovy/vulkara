@@ -46,7 +46,7 @@ const PermissionParams = {
   ),
 }
 
-const Root = Spec.make(typeof VULKARA_CLI_NAME === "string" ? VULKARA_CLI_NAME : "opencode", {
+const Root = Spec.make(typeof VULKARA_CLI_NAME === "string" ? VULKARA_CLI_NAME : "vulkara", {
   description: "Vulkara command line interface",
   params: {
     ...ServerParams,

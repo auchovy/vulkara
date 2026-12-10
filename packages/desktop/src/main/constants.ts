@@ -8,19 +8,31 @@ export const CHANNEL: Channel = raw === "local" || raw === "dev" || raw === "bet
 
 export const VERSION = app.isPackaged ? app.getVersion() : (process.env.VULKARA_VERSION ?? app.getVersion())
 
-const appNames: Record<string, string> = {
+const appNames = {
+  local: "Vulkara Dev",
   dev: "Vulkara Dev",
   beta: "Vulkara Beta",
   prod: "Vulkara",
-}
+} as const satisfies Record<Channel, string>
 
-const appIDs: Record<string, string> = {
+const appIDs = {
+  local: "changhong.vulkara.desktop.dev",
   dev: "changhong.vulkara.desktop.dev",
   beta: "changhong.vulkara.desktop.beta",
   prod: "changhong.vulkara.desktop",
-}
+} as const satisfies Record<Channel, string>
 
 // Local renderer/server mode keeps the dev application identity.
 export const APP_NAME = app.isPackaged ? appNames[CHANNEL] : "Vulkara Dev"
 
 export const APP_ID = app.isPackaged ? appIDs[CHANNEL] : "changhong.vulkara.desktop.dev"
+
+/**
+ * The distribution service this build reads its plugin catalog from. It ships in the binary because a packaged app
+ * launched from Finder inherits no environment of its own; `VULKARA_REGISTRY_URL` and `VULKARA_REGISTRY_TOKEN`
+ * override both values, so a developer can point at a local store without rebuilding.
+ */
+export const REGISTRY_URL = "https://store.tianhan.cc"
+
+export const REGISTRY_TOKEN = "c4e17b33"
+

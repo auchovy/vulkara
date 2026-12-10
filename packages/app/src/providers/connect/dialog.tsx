@@ -716,7 +716,7 @@ function ProviderConnection(props: {
     if (method.type === "key") return active()
 
     const loaded = () =>
-      managedProviders() !== undefined || connectionProviders().some((provider) => provider.id !== "opencode")
+      managedProviders() !== undefined || connectionProviders().some((provider) => provider.id !== "vulkara")
 
     const deadline = Date.now() + 10_000
 
@@ -803,7 +803,7 @@ function ProviderConnection(props: {
     if (consoleSignIn())
       return props.onTitle(
         language.t(
-          props.provider === "opencode-go" ? "provider.connect.console.titleGo" : "provider.connect.console.title",
+          props.provider === "vulkara-go" ? "provider.connect.console.titleGo" : "provider.connect.console.title",
         ),
       )
 
@@ -812,7 +812,7 @@ function ProviderConnection(props: {
 
     props.onTitle(
       language.t("provider.connect.title", {
-        provider: props.provider === "opencode" ? language.t("provider.connect.vulkara.name") : provider().name,
+        provider: props.provider === "vulkara" ? language.t("provider.connect.vulkara.name") : provider().name,
       }),
     )
   })
@@ -1579,7 +1579,7 @@ function ProviderConnection(props: {
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <Show when={!state.catalogPending}>
-            <Button onClick={() => platform.openExternal("https://opencode.ai/console")}>
+            <Button onClick={() => platform.openExternal("https://vk.tianhan.cc/console")}>
               {language.t("provider.connect.console.openAgain")}
             </Button>
           </Show>

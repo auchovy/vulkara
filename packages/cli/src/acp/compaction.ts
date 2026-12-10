@@ -3,7 +3,7 @@ import type { VulkaraEvent } from "@vulkara/client/effect"
 import type { SessionError } from "@vulkara/schema/session-error"
 import { SessionMessage } from "@vulkara/schema/session-message"
 
-const MarkerMeta = "opencode/compaction"
+const MarkerMeta = "vulkara/compaction"
 
 type Started = { readonly status: "started"; readonly messageId: string; readonly reason: "auto" | "manual" }
 

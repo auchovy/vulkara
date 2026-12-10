@@ -28,8 +28,6 @@ export function packageName(value: string): string
 export function packageName(value: undefined): undefined
 export function packageName(value: string | undefined): string | undefined
 export function packageName(value: string | undefined) {
-  // Native provider entrypoints can persist in user configuration across the npm scope migration.
-  if (value?.startsWith("@opencode-ai/ai/")) return value.replace("@opencode-ai/", "@vulkara/")
   if (value === undefined || !isAISDK(value)) return value
   return value.slice(AISDK_PREFIX.length)
 }
@@ -142,7 +140,6 @@ const builtins = new Map<string, () => Promise<unknown>>([
     "@vulkara/ai/providers/openai-compatible-responses",
     () => import("@vulkara/ai/providers/openai-compatible-responses"),
   ],
-  ["@vulkara/ai/providers/vulkara/decisions", () => import("@vulkara/ai/providers/vulkara/decisions")],
   ["@vulkara/ai/providers/openrouter", () => import("@vulkara/ai/providers/openrouter")],
   ["@vulkara/ai/providers/openrouter/decisions", () => import("@vulkara/ai/providers/openrouter/decisions")],
   ["@vulkara/ai/providers/openrouter/images", () => import("@vulkara/ai/providers/openrouter/images")],

@@ -346,7 +346,7 @@ describe("Claude tool steps", () => {
     Effect.gen(function* () {
       const turn = FakeClaude.expectTurn()
       const init = turn.replies.find((message) => message.type === "system" && message.subtype === "init")
-      init.mcp_servers = [{ name: "opencode", status: "failed" }]
+      init.mcp_servers = [{ name: "vulkara", status: "failed" }]
       const claude = FakeClaude.make([
         FakeClaude.expectStartup(),
         turn,

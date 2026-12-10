@@ -105,7 +105,7 @@ test.each([
   ["file", false],
   ["file.extra", false],
   ["tools", false],
-  ["opencode", false],
+  ["vulkara", false],
   ["vulkara.acme", false],
   ["vulkara-acme", true],
 ])("a plugin GUI may take the id %s: %s", (id, available) => {

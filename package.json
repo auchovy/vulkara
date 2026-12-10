@@ -139,7 +139,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/anomalyco/opencode"
+    "url": "https://github.com/auchovy/vulkara"
   },
   "license": "MIT",
   "prettier": {

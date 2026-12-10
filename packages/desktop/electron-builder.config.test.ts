@@ -55,13 +55,13 @@ test.each(channels)("channel identity for $channel", ({ channel, appId, feed }) 
   // Every published channel updates from its own feed on the update service.
   expect(config.publish).toEqual({
     provider: "generic",
-    url: `https://opencode.ai/update/api/${feed}/desktop/vulkara/`,
+    url: `https://vk.tianhan.cc/update/api/${feed}/desktop/vulkara/`,
     channel: "latest",
   })
   expect(config.extraMetadata?.desktopName).toBe(`${appId}.desktop`)
   // The executable must never end in `.desktop`: libappimage resolves the
   // AppImage's desktop entry by globbing `*.desktop`, and an ELF matching
-  // that glob breaks integration (anomalyco/opencode#51867).
+  // that glob breaks integration (auchovy/vulkara#51867).
   expect(config.linux?.executableName).toBe(appId.replace(/\.desktop$/, ""))
   expect(config.linux?.executableName).not.toMatch(/\.desktop$/)
   // The installed `.desktop` filename still derives from `desktopName` so
@@ -126,7 +126,7 @@ test("shared packaging defaults", async () => {
   const include = path.join(import.meta.dirname, "resources/windows/installer.nsh")
   expect(config.nsis?.include).toBe(include)
   expect(await Bun.file(include).exists()).toBe(true)
-  expect(config.files).toContain("!resources/opencode-cli*")
+  expect(config.files).toContain("!resources/vulkara-cli*")
   expect(config.files).toContain("!resources/embedding{,/**/*}")
   // Staging directories are optional at config time (channel and platform gate them), so the
   // expected table mirrors the conditions in the config itself.
@@ -137,7 +137,7 @@ test("shared packaging defaults", async () => {
   const embedding = embeddingTarget(getCurrentCli().os, getCurrentCli().cpu)
 
   expect(config.extraResources).toEqual([
-    { from: "resources/", to: "", filter: ["opencode-cli", "opencode-cli.exe", "opencode-cli.version"] },
+    { from: "resources/", to: "", filter: ["vulkara-cli", "vulkara-cli.exe", "vulkara-cli.version"] },
     ...optional("distribution"),
     // Each installer carries the shared model plus only its own embedding target directory.
     ...(embedding && existsSync(path.join(import.meta.dirname, "resources", "embedding"))

@@ -30,7 +30,7 @@ export const assistantID = "msg_1001_timeline_assistant"
 
 export const title = "Timeline visual stability"
 
-export const model = { providerID: "opencode", modelID: "claude-opus-4-6", variant: "max" }
+export const model = { providerID: "vulkara", modelID: "claude-opus-4-6", variant: "max" }
 
 const tokens = { input: 100, output: 200, reasoning: 0, cache: { read: 0, write: 0 } }
 
@@ -1094,7 +1094,7 @@ function provider() {
   return {
     all: [
       {
-        id: "opencode",
+        id: "vulkara",
         name: "Vulkara",
         models: { "claude-opus-4-6": { id: "claude-opus-4-6", name: "Claude Opus 4.6", limit: { context: 200_000 } } },
       },
@@ -1118,6 +1118,6 @@ function provider() {
       },
     ],
     connected: ["opencode", "company-gateway"],
-    default: { providerID: "opencode", modelID: "claude-opus-4-6" },
+    default: { providerID: "vulkara", modelID: "claude-opus-4-6" },
   }
 }

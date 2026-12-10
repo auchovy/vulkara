@@ -1,9 +1,8 @@
 ---
 description: "在 GitHub 上查找 issue"
-model: opencode/claude-haiku-4-5
 ---
 
-Search through existing issues in anomalyco/opencode using the gh cli to find issues matching this query:
+Search through existing issues in auchovy/vulkara using the gh cli to find issues matching this query:
 
 $ARGUMENTS
 

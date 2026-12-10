@@ -136,11 +136,29 @@ export type MainDiagnosticsSnapshot = {
   clock: { wall: number; uptime: number; capturedAt: string }
 }
 
+/** What the desktop build can move to. The web build has no installer of its own, so it never reports one. */
+export type UpdateInfo = {
+  status: "idle" | "available" | "downloading" | "ready" | "error"
+  version?: string
+  /** Whole percent while downloading; absent when the transfer reported no length. */
+  percent?: number
+  error?: string
+}
+
 type PlatformBase = {
   requestMicrophone?(): Promise<boolean>
   setVoiceCallActive?(active: boolean): Promise<void>
   /** App version */
   version?: string
+
+  /** Re-reads the store for a newer release (desktop only) */
+  updateCheck?(): Promise<UpdateInfo>
+
+  /** Downloads the offered installer, reporting progress through the same state (desktop only) */
+  updateDownload?(): Promise<UpdateInfo>
+
+  /** Hands a finished download to the system installer (desktop only) */
+  updateOpen?(): Promise<boolean>
 
   /** Names of the fonts installed on this system; the web build leaves this undefined (desktop only) */
   listSystemFonts?(): Promise<readonly string[]>

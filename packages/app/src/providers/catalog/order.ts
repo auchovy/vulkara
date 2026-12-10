@@ -4,7 +4,7 @@
  * already has or a custom provider their configuration declares, so offering another one means adding it here.
  */
 export const popularProviders = [
-  "opencode-go",
+  "vulkara-go",
   "anthropic",
   "openai",
   "google",

@@ -25,7 +25,7 @@ test("creates a session in a new project and selects its model", async ({ page }
     provider: () => ({
       all: [
         {
-          id: "opencode",
+          id: "vulkara",
           name: "Vulkara",
           models: {
             "free-model": {
@@ -37,7 +37,7 @@ test("creates a session in a new project and selects its model", async ({ page }
           },
         },
         {
-          id: "opencode-go",
+          id: "vulkara-go",
           name: "Vulkara Go",
           models: {
             "go-model-1": {
@@ -49,8 +49,8 @@ test("creates a session in a new project and selects its model", async ({ page }
           },
         },
       ],
-      connected: ["opencode", "opencode-go"],
-      default: { providerID: "opencode", modelID: "free-model" },
+      connected: ["opencode", "vulkara-go"],
+      default: { providerID: "vulkara", modelID: "free-model" },
     }),
     sessions: [],
     pageMessages: () => ({ items: [] }),
@@ -62,10 +62,10 @@ test("creates a session in a new project and selects its model", async ({ page }
       "vulkara.global.dat:model",
       JSON.stringify({
         user: [
-          { providerID: "opencode", modelID: "free-model", visibility: "show" },
-          { providerID: "opencode-go", modelID: "go-model-1", visibility: "show" },
+          { providerID: "vulkara", modelID: "free-model", visibility: "show" },
+          { providerID: "vulkara-go", modelID: "go-model-1", visibility: "show" },
         ],
-        recent: [{ providerID: "opencode-go", modelID: "go-model-1" }],
+        recent: [{ providerID: "vulkara-go", modelID: "go-model-1" }],
         variant: {},
       }),
     )
@@ -123,7 +123,7 @@ test("restores each existing session's model and variant when switching tabs", a
   const sessions = ["A", "B"].map((name) => ({
     id: `ses_model_${name}`,
     title: `Model ${name}`,
-    model: { id: `model-${name}`, providerID: "opencode", variant: "balanced" },
+    model: { id: `model-${name}`, providerID: "vulkara", variant: "balanced" },
   }))
 
   await openSession(page, {

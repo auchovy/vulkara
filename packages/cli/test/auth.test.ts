@@ -4,7 +4,7 @@ import { VULKARA_VERSION } from "../src/version"
 import type { FormFields } from "@vulkara/client"
 
 const consoleForm = [
-  { type: "string", key: "server", hidden: true, format: "uri", default: "https://opencode.ai/console" },
+  { type: "string", key: "server", hidden: true, format: "uri", default: "https://vk.tianhan.cc/console" },
 ] satisfies FormFields
 
 describe("auth command", () => {
@@ -81,9 +81,9 @@ describe("auth command", () => {
         return Response.json(
           located(
             [
-              { id: "opencode", name: "Vulkara Zen" },
+              { id: "vulkara", name: "Vulkara Zen" },
               { id: "anthropic", name: "Anthropic" },
-              { id: "opencode-go", name: "Vulkara Go" },
+              { id: "vulkara-go", name: "Vulkara Go" },
             ].map((integration) => ({
               ...integration,
               methods: [],
@@ -144,14 +144,14 @@ describe("auth command", () => {
   test.each([
     { id: "openai", method: "browser", form: undefined, args: [], answer: undefined },
     {
-      id: "opencode",
+      id: "vulkara",
       method: "device",
       form: consoleForm,
       args: [],
-      answer: { server: "https://opencode.ai/console" },
+      answer: { server: "https://vk.tianhan.cc/console" },
     },
     {
-      id: "opencode",
+      id: "vulkara",
       method: "device",
       form: consoleForm,
       args: ["--answer", "server=https://staging.example.com/console"],

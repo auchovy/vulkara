@@ -825,7 +825,7 @@ test.describe("pages open before slow data", () => {
     await expect(settings.getByText("© Luo TianSheng", { exact: true })).toBeVisible()
     await expect(settings.getByRole("link", { name: "OpenCode", exact: true })).toHaveAttribute(
       "href",
-      "https://github.com/anomalyco/opencode",
+      "https://github.com/auchovy/vulkara",
     )
     await expect(settings.getByRole("button", { name: "Back to app" })).toBeVisible()
   })
@@ -1089,7 +1089,7 @@ for (const row of [
       provider: {
         all: [
           {
-            id: "opencode",
+            id: "vulkara",
             name: "Vulkara Zen",
             models: {
               "claude-sonnet-4-6": {
@@ -1105,7 +1105,7 @@ for (const row of [
       },
       integrations: [
         {
-          id: "opencode",
+          id: "vulkara",
           name: "Vulkara Console",
           methods: [
             { id: "device", type: "oauth", label: "Vulkara Console account" },
@@ -1113,7 +1113,7 @@ for (const row of [
           ],
           connections: row.connections,
         },
-        { id: "opencode-go", name: "Vulkara Go", methods: [{ type: "key" }], connections: [] },
+        { id: "vulkara-go", name: "Vulkara Go", methods: [{ type: "key" }], connections: [] },
         { id: "anthropic", name: "Anthropic", methods: [{ type: "key" }], connections: [] },
       ],
     })
@@ -1133,7 +1133,7 @@ for (const row of [
 
 const consoleIntegrations = [
   {
-    id: "opencode",
+    id: "vulkara",
     name: "Vulkara Console",
     methods: [
       { id: "device", type: "oauth", label: "Vulkara Console account" },
@@ -1141,7 +1141,7 @@ const consoleIntegrations = [
     ],
     connections: [],
   },
-  { id: "opencode-go", name: "Vulkara Go", methods: [{ type: "key" }], connections: [] },
+  { id: "vulkara-go", name: "Vulkara Go", methods: [{ type: "key" }], connections: [] },
 ]
 
 test("providers: Vulkara Console signs in from its method list", async ({ page, context }) => {
@@ -1403,9 +1403,9 @@ test("providers: adding an account starts a lone method once", async ({ page, co
 
   const { settings } = await open(page, {
     integrations: [
-      ...consoleIntegrations.filter((integration) => integration.id !== "opencode-go"),
+      ...consoleIntegrations.filter((integration) => integration.id !== "vulkara-go"),
       {
-        id: "opencode-go",
+        id: "vulkara-go",
         name: "Vulkara Go",
         methods: [{ type: "key" }],
         connections: [{ type: "credential", id: "cred_go", label: "Go key", method: "key" }],
@@ -1427,7 +1427,7 @@ test("providers: adding an account starts a lone method once", async ({ page, co
   await settings.getByRole("tab", { name: "Providers", exact: true }).click()
   await settings.getByRole("button", { name: "Show more providers", exact: true }).click()
   const dialog = page.getByRole("dialog")
-  await dialog.locator('[data-provider-id="opencode-go"]').click()
+  await dialog.locator('[data-provider-id="vulkara-go"]').click()
   await dialog.getByRole("button", { name: "Add account", exact: true }).click()
   await expect(dialog.getByPlaceholder("API key")).toBeVisible()
   expect(attempts).toEqual([])
@@ -1540,7 +1540,7 @@ test("providers: switching to a Zen API key does not wait for a Console workspac
       state.active === "cred_console"
         ? {
             all: [
-              { id: "opencode", integrationID: "opencode", name: "Anomaly / Vulkara", models: {} },
+              { id: "vulkara", integrationID: "opencode", name: "Anomaly / Vulkara", models: {} },
               { id: "console-google", integrationID: "opencode", name: "Anomaly / Google", models: {} },
             ],
             connected: ["opencode", "console-google"],
@@ -1549,7 +1549,7 @@ test("providers: switching to a Zen API key does not wait for a Console workspac
         : {
             all: [
               {
-                id: "opencode",
+                id: "vulkara",
                 name: "Vulkara Zen",
                 models: { paid: { id: "paid", name: "Paid", cost: { input: 3 } } },
               },
@@ -1559,7 +1559,7 @@ test("providers: switching to a Zen API key does not wait for a Console workspac
           },
     integrations: () => [
       {
-        id: "opencode",
+        id: "vulkara",
         name: "Vulkara Console",
         methods: [{ id: "device", type: "oauth", label: "Vulkara Console account" }],
         connections: accounts.toSorted((a, b) => Number(b.id === state.active) - Number(a.id === state.active)),
@@ -1595,7 +1595,7 @@ test("providers: adding a Console account keeps the Console row in place", async
 
   const workspace = {
     all: [
-      { id: "opencode", integrationID: "opencode", name: "Anomaly / Vulkara", models: {} },
+      { id: "vulkara", integrationID: "opencode", name: "Anomaly / Vulkara", models: {} },
       { id: "console-google", integrationID: "opencode", name: "Anomaly / Google", models: {} },
     ],
     connected: ["opencode", "console-google"],
@@ -1606,7 +1606,7 @@ test("providers: adding a Console account keeps the Console row in place", async
     if (state.pendingReads > 0) {
       state.pendingReads--
 
-      return { all: [{ id: "opencode", name: "Vulkara", models: {} }], connected: ["opencode"], default: {} }
+      return { all: [{ id: "vulkara", name: "Vulkara", models: {} }], connected: ["opencode"], default: {} }
     }
 
     return workspace
@@ -1616,7 +1616,7 @@ test("providers: adding a Console account keeps the Console row in place", async
     provider: catalog,
     integrations: () => [
       {
-        id: "opencode",
+        id: "vulkara",
         name: "Vulkara Console",
         methods: [{ id: "device", type: "oauth", label: "Vulkara Console account" }],
         connections: [
@@ -1624,7 +1624,7 @@ test("providers: adding a Console account keeps the Console row in place", async
           ...(state.authorized ? [{ type: "credential", id: "cred_clara", label: "Clara", method: "oauth" }] : []),
         ],
       },
-      { id: "opencode-go", name: "Vulkara Go", methods: [{ type: "key" }], connections: [] },
+      { id: "vulkara-go", name: "Vulkara Go", methods: [{ type: "key" }], connections: [] },
     ],
     onIntegrationOAuth: () => ({ url: "https://auth.example.test/device?user_code=GOGO-1234" }),
     onIntegrationOAuthStatus: () => {
@@ -1673,7 +1673,7 @@ test("providers: switching Console accounts keeps the list until the new workspa
       state.pendingReads--
 
       return {
-        all: [{ id: "opencode", name: "Vulkara", models: { free: { id: "free", name: "Free", cost: { input: 0 } } } }],
+        all: [{ id: "vulkara", name: "Vulkara", models: { free: { id: "free", name: "Free", cost: { input: 0 } } } }],
         connected: ["opencode"],
         default: {},
       }
@@ -1681,7 +1681,7 @@ test("providers: switching Console accounts keeps the list until the new workspa
 
     return {
       all: [
-        { id: "opencode", integrationID: "opencode", name: `${workspace()} / Vulkara`, models: {} },
+        { id: "vulkara", integrationID: "opencode", name: `${workspace()} / Vulkara`, models: {} },
         { id: "console-google", integrationID: "opencode", name: `${workspace()} / Google`, models: {} },
       ],
       connected: ["opencode", "console-google"],
@@ -1693,7 +1693,7 @@ test("providers: switching Console accounts keeps the list until the new workspa
     provider: catalog,
     integrations: () => [
       {
-        id: "opencode",
+        id: "vulkara",
         name: "Vulkara Console",
         methods: [{ id: "device", type: "oauth", label: "Vulkara Console account" }],
         connections: accounts.toSorted((a, b) => Number(b.id === state.active) - Number(a.id === state.active)),

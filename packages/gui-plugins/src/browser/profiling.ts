@@ -167,7 +167,7 @@ export function createProfiling(
                 gzipSync(
                   JSON.stringify({
                     traceEvents,
-                    metadata: { source: "opencode", scope: "renderer-process", processId: owner.pid },
+                    metadata: { source: "vulkara", scope: "renderer-process", processId: owner.pid },
                   }),
                 ),
                 [...traceResources],

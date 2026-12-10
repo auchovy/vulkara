@@ -2,6 +2,7 @@ import { createEffect, For, on, onCleanup, onMount, Show } from "solid-js"
 import { useNavigate } from "@solidjs/router"
 import { Icon } from "@vulkara/ui/icon"
 import { BrandMark } from "@vulkara/ui/brand-mark"
+import { ReplicaUpdateButton } from "./update-button"
 import type { IconName } from "@vulkara/ui/icons/catalog"
 import { MainSurface } from "@vulkara/vix/gui"
 import { ServerConnection, useServers } from "@/runtime/server/registry"
@@ -197,7 +198,8 @@ export function ReplicaPrimaryFooter() {
   }
 
   return (
-    <div data-slot="replica-primary-footer" class="flex shrink-0 items-center px-2 pb-2">
+    <div data-slot="replica-primary-footer" class="flex shrink-0 items-center gap-1 px-2 pb-2">
+      <ReplicaUpdateButton />
       <button
         type="button"
         data-replica-control

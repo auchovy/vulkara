@@ -225,9 +225,9 @@ const layer = Layer.effect(
             ]
           }),
         )
-        // This build offers no free tier: OpenCode Go keeps only the models it charges for, so no picker, default or
+        // This build offers no free tier: Vulkara Go keeps only the models it charges for, so no picker, default or
         // resolver can reach a zero-cost model.
-        byProvider.get(Provider.ID.make("opencode-go"))?.forEach((model, id, models) => {
+        byProvider.get(Provider.ID.make("vulkara-go"))?.forEach((model, id, models) => {
           if (!model.cost.some((cost) => cost.input > 0)) models.delete(id)
         })
         // Non-chat models (image, decision…) only show up when listed by type, so nothing that

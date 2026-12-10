@@ -20,7 +20,7 @@ import { credentialConnections } from "./dialog-integration"
 import { DialogModel } from "./dialog-model"
 import "./go-upsell-art"
 
-export const GO_URL = "https://opencode.ai/go"
+export const GO_URL = "https://vk.tianhan.cc/go"
 const ACTIONS = ["don't show again", "dismiss", "subscribe"] as const
 type Action = (typeof ACTIONS)[number]
 type IntegrationAttempt = IntegrationOauthConnectOutput["data"]
@@ -219,7 +219,7 @@ function DialogGoUpsellConnect(props: { canContinue?: () => boolean; onSubscribe
   const newDesigns = useNewDesigns()
   const theme = useTheme().surface("dialog")
   const [attempt, setAttempt] = createSignal<IntegrationAttempt>()
-  const integration = createMemo(() => data.location.integration.list(location)?.find((item) => item.id === "opencode"))
+  const integration = createMemo(() => data.location.integration.list(location)?.find((item) => item.id === "vulkara"))
   const method = createMemo(() =>
     integration()?.methods.find((item): item is IntegrationOAuthMethod => item.type === "oauth" && item.id === "device"),
   )
@@ -231,7 +231,7 @@ function DialogGoUpsellConnect(props: { canContinue?: () => boolean; onSubscribe
   let pendingAttemptID: string | undefined
 
   const valid = () => {
-    const current = data.location.integration.list(location)?.find((item) => item.id === "opencode")
+    const current = data.location.integration.list(location)?.find((item) => item.id === "vulkara")
     const active = current ? credentialConnections(current)[0] : undefined
     return Boolean(active && !active.status)
   }
@@ -242,7 +242,7 @@ function DialogGoUpsellConnect(props: { canContinue?: () => boolean; onSubscribe
       return
     }
     const goModel = (data.location.model.list(location) ?? []).find(
-      (item) => item.providerID === "opencode-go" && item.status !== "deprecated",
+      (item) => item.providerID === "vulkara-go" && item.status !== "deprecated",
     )
     if (goModel) {
       local.model.set({ providerID: goModel.providerID, modelID: goModel.id }, { recent: true })

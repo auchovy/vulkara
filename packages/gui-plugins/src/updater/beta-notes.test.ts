@@ -59,7 +59,7 @@ test("lists the notes after the previous commit, features first, humanized, with
         type: "fix",
         summary: "Disable animated wheel scrolling on linux",
         description: "Wheel scrolling on Linux no longer glides.",
-        pr: { number: 57120, url: "https://github.com/anomalyco/opencode/pull/57120" },
+        pr: { number: 57120, url: "https://github.com/auchovy/vulkara/pull/57120" },
         author: { name: "Ada Lovelace", avatar: "https://avatars.githubusercontent.com/u/1?s=48" },
       },
       { sha: short(28), type: "perf", summary: "Cache the model list" },

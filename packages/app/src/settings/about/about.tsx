@@ -10,7 +10,7 @@ import { ExternalLink } from "@/runtime/platform/external-link"
 import { showToast } from "@/shell/notifications/toast"
 import legal from "./legal.svg"
 
-const upstream = "https://github.com/anomalyco/opencode"
+const upstream = "https://github.com/auchovy/vulkara"
 
 const author = "https://github.com/auchovy"
 

@@ -113,7 +113,7 @@ export function make(input: {
       }
       if (params.clientCapabilities?._meta?.["terminal-auth"] === true) {
         authMethod._meta = {
-          "terminal-auth": { command: "opencode", args: ["auth", "login"], label: "Vulkara Login" },
+          "terminal-auth": { command: "vulkara", args: ["auth", "login"], label: "Vulkara Login" },
         }
       }
       return {

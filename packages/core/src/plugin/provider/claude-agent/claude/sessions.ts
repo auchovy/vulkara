@@ -236,7 +236,7 @@ export function registry() {
       const emit = (message: SDKMessage) => {
         if (message.type === "system" && message.subtype === "init" && request.tools.length > 0) {
           const connected = message.mcp_servers.some(
-            (server) => server.name === "opencode" && server.status === "connected",
+            (server) => server.name === "vulkara" && server.status === "connected",
           )
           if (!connected) throw new Error("The Vulkara tool server did not connect to Claude Code")
         }

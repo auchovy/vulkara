@@ -4,6 +4,7 @@ import http from "node:http"
 import { getCACertificates, setDefaultCACertificates } from "node:tls"
 import { app } from "electron"
 import { Effect, Path } from "effect"
+import { REGISTRY_TOKEN, REGISTRY_URL } from "../constants"
 import { DesktopPaths } from "../paths"
 import { bundledEmbeddingEnv, embeddingTarget, FALLBACK_MODEL_FILE, MODEL_FILE, serverFileName } from "../service/embedding"
 import { getUserShell, loadShellEnv } from "../service/shell-env"
@@ -33,16 +34,27 @@ export const preferApplicationEnvironment = Effect.gen(function* () {
   const shellEnv = shell ? yield* loadShellEnv(shell) : null
   yield* Effect.sync(() => {
     if (!shellEnv?.XDG_STATE_HOME) delete process.env.XDG_STATE_HOME
-    Object.assign(process.env, {
+
+    const environment = {
       ...shellEnv,
       VULKARA_EXPERIMENTAL_ICON_DISCOVERY: "true",
       VULKARA_EXPERIMENTAL_FILEWATCHER: "true",
       VULKARA_CLIENT: "desktop",
-      // Built-in plugins live in the binary; their file assets (skills, Python scripts) ship beside it.
-      ...(app.isPackaged && existsSync(path.join(process.resourcesPath, "builtin"))
-        ? { VULKARA_BUILTIN_ASSETS: path.join(process.resourcesPath, "builtin") }
-        : {}),
-    })
+    }
+
+    // Built-in plugins live in the binary; their file assets (skills, Python scripts) ship beside it.
+    const builtin = path.join(process.resourcesPath, "builtin")
+
+    if (app.isPackaged && existsSync(builtin)) Object.assign(environment, { VULKARA_BUILTIN_ASSETS: builtin })
+
+    Object.assign(process.env, environment)
+  })
+
+  // The store ships with the app. Assigned after the shell merge so a value from the user's shell still wins, and
+  // before any sidecar spawn so the server inherits it.
+  yield* Effect.sync(() => {
+    process.env.VULKARA_REGISTRY_URL ??= REGISTRY_URL
+    process.env.VULKARA_REGISTRY_TOKEN ??= REGISTRY_TOKEN
   })
 
   // After the shell env merge, so a user's own pairing survives; before any sidecar spawn, so the
@@ -55,15 +67,18 @@ export const preferApplicationEnvironment = Effect.gen(function* () {
     exists: existsSync,
     env: process.env,
   })
+
   yield* Effect.sync(() => Object.assign(process.env, embedding))
 
   // A packaged installer that should carry the runtime but has neither a bundle nor an override is a
   // packaging fault. Leaving it silent is how an app runs with no vector channel and nobody notices.
   const target = embeddingTarget(process.platform, process.arch)
+
   const overridden =
     process.env.VULKARA_LLAMA_SERVER !== undefined ||
     process.env.VULKARA_EMBED_MODEL !== undefined ||
     process.env.VULKARA_EMBEDDING_URL !== undefined
+
   if (app.isPackaged && target !== undefined && !overridden && Object.keys(embedding).length === 0)
     yield* Effect.logError("embedding runtime is missing from the installer; the vector channel stays disabled", {
       target,

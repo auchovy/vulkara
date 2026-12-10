@@ -20,7 +20,7 @@ type Handoff = {
   readonly onDisconnect: (listener: (clientId: number) => void) => () => void
 }
 
-export class IpcPortHandoff extends Context.Service<IpcPortHandoff, Handoff>()("opencode/desktop/IpcPortHandoff") {}
+export class IpcPortHandoff extends Context.Service<IpcPortHandoff, Handoff>()("vulkara/desktop/IpcPortHandoff") {}
 
 // Messages cross the port by structured clone, like Effect's worker protocol: no serialization
 // layer, so binary payloads stay binary and nothing is packed into a shared buffer. Electron's

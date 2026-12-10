@@ -216,7 +216,7 @@ test.describe("static projection", () => {
       toolPart("prt_skill_second", "skill", "completed", { id: "effect" }),
       toolPart("prt_skill_third", "skill", "completed", { id: "ui-pr-screenshots" }),
       toolPart("prt_skill_break", "read", "completed", { path: "src/a.ts" }),
-      toolPart("prt_skill_last", "skill", "completed", { id: "opencode" }),
+      toolPart("prt_skill_last", "skill", "completed", { id: "vulkara" }),
     ]
 
     await setupTimeline(page, {

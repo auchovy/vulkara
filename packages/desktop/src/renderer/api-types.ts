@@ -1,5 +1,6 @@
 import type { DesktopMenuAction, DesktopMenuToggle, DesktopZoomLevel } from "@vulkara/app/desktop-menu"
 import type { DesktopNativeBundle } from "@vulkara/app/i18n/desktop-native"
+import type { UpdateState } from "../shared/ipc-rpc/update"
 import type { WindowBootstrap } from "../shared/window-bootstrap"
 import type { DiagnosticsMainSnapshot } from "../shared/diagnostics"
 import type {
@@ -112,6 +113,9 @@ export type KnowledgeImportProgress = {
 
 export type ElectronAPI = {
   awaitInitialization(): Promise<ServerReadyData>
+  updateCheck(): Promise<UpdateState>
+  updateDownload(): Promise<UpdateState>
+  updateOpen(): Promise<boolean>
   reconnectService(signal?: AbortSignal): Promise<ServerReadyData>
   onSidecarChanged(cb: (data: ServerReadyData) => void): () => void
   readyDeepLinks(): void

@@ -243,10 +243,10 @@
       }
     }
   },
-  "opencode-go": {
-    "id": "opencode-go",
+  "vulkara-go": {
+    "id": "vulkara-go",
     "name": "Vulkara Go",
-    "env": ["OPENCODE_API_KEY"],
+    "env": ["VULKARA_API_KEY"],
     "models": {
       "minimax-m3": {
         "id": "minimax-m3",

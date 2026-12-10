@@ -237,7 +237,7 @@ export default { path: file, version: ${JSON.stringify(vulkaraPty.version)}, sha
         name: `@vulkara/${name}`,
         version: Script.version,
         license: "MIT",
-        repository: { type: "git", url: "git+https://github.com/anomalyco/opencode.git" },
+        repository: { type: "git", url: "git+https://github.com/auchovy/vulkara.git" },
         os: [item.os],
         cpu: [item.arch],
       },

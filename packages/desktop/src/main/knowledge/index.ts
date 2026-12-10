@@ -44,7 +44,7 @@ export type ImportRequest = {
 
 export type Interface = ReturnType<typeof make>
 
-export class Service extends Context.Service<Service, Interface>()("opencode/desktop/DesktopKnowledge") {}
+export class Service extends Context.Service<Service, Interface>()("vulkara/desktop/DesktopKnowledge") {}
 
 export const layer = Layer.effect(
   Service,

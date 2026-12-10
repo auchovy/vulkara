@@ -23,6 +23,9 @@ const seeded = window.electron.storageSnapshot.then((snapshot) => new Map(Object
 
 export const api: ElectronAPI = {
   awaitInitialization: () => invoke("AppAwaitInitialization"),
+  updateCheck: () => invoke("UpdateCheck"),
+  updateDownload: () => invoke("UpdateDownload"),
+  updateOpen: () => invoke("UpdateOpen"),
   reconnectService: (signal) => cancellable("AppReconnectService", undefined, signal),
   onSidecarChanged: (cb) => listen("SidecarChanged", (event) => cb({ url: event.url })),
   readyDeepLinks: () => send("AppReadyDeepLinks"),

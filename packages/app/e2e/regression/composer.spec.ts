@@ -166,7 +166,7 @@ test("the free usage limit opens the Go dialog once, leaves a readable notice, a
   await page.clock.setFixedTime(T0)
   await context.route("https://**", (route) => route.fulfill({ body: "Sign in" }))
   const sessionID = "ses_free_limit"
-  const model = { id: "big-pickle", providerID: "opencode" }
+  const model = { id: "big-pickle", providerID: "vulkara" }
   const state = { authorized: false }
 
   const view = await openSession(page, {
@@ -176,7 +176,7 @@ test("the free usage limit opens the Go dialog once, leaves a readable notice, a
     provider: () => ({
       all: [
         {
-          id: "opencode",
+          id: "vulkara",
           name: "Vulkara",
           models: {
             "big-pickle": {
@@ -190,8 +190,8 @@ test("the free usage limit opens the Go dialog once, leaves a readable notice, a
         ...(state.authorized
           ? [
               {
-                id: "opencode-go",
-                integrationID: "opencode-go",
+                id: "vulkara-go",
+                integrationID: "vulkara-go",
                 name: "Vulkara Go",
                 models: {
                   "glm-5-go": {
@@ -205,12 +205,12 @@ test("the free usage limit opens the Go dialog once, leaves a readable notice, a
             ]
           : []),
       ],
-      connected: state.authorized ? ["opencode", "opencode-go"] : ["opencode"],
+      connected: state.authorized ? ["opencode", "vulkara-go"] : ["opencode"],
       default: { build: "opencode/big-pickle" },
     }),
     integrations: () => [
       {
-        id: "opencode",
+        id: "vulkara",
         name: "Vulkara Console",
         methods: [{ id: "device", type: "oauth", label: "Vulkara Console account" }],
         connections: state.authorized
@@ -218,14 +218,14 @@ test("the free usage limit opens the Go dialog once, leaves a readable notice, a
           : [],
       },
       {
-        id: "opencode-go",
+        id: "vulkara-go",
         name: "Vulkara Go",
         methods: [{ type: "key" }],
         connections: state.authorized ? [{ type: "credential", id: "cred_go", label: "Go key", method: "key" }] : [],
       },
     ],
     onConnectKey: (input) => {
-      if (input.integrationID === "opencode-go") state.authorized = true
+      if (input.integrationID === "vulkara-go") state.authorized = true
     },
     pageMessages: () => ({
       items: [
@@ -348,7 +348,7 @@ test("the free usage limit opens the Go dialog once, leaves a readable notice, a
 test("the Go usage limit restores the prompt when switching models through the picker", async ({ page }) => {
   await page.clock.setFixedTime(T0)
   const sessionID = "ses_go_limit"
-  const model = { id: "glm-5-go", providerID: "opencode-go" }
+  const model = { id: "glm-5-go", providerID: "vulkara-go" }
 
   const view = await openSession(page, {
     name: "GoLimit",
@@ -357,7 +357,7 @@ test("the Go usage limit restores the prompt when switching models through the p
     provider: () => ({
       all: [
         {
-          id: "opencode",
+          id: "vulkara",
           name: "Vulkara",
           models: {
             "big-pickle": {
@@ -369,7 +369,7 @@ test("the Go usage limit restores the prompt when switching models through the p
           },
         },
         {
-          id: "opencode-go",
+          id: "vulkara-go",
           name: "Vulkara Go",
           models: {
             "glm-5-go": {
@@ -381,8 +381,8 @@ test("the Go usage limit restores the prompt when switching models through the p
           },
         },
       ],
-      connected: ["opencode", "opencode-go"],
-      default: { build: "opencode-go/glm-5-go" },
+      connected: ["opencode", "vulkara-go"],
+      default: { build: "vulkara-go/glm-5-go" },
     }),
     pageMessages: () => ({
       items: [
@@ -499,10 +499,10 @@ test("a catalog refresh cannot replace an existing session's model", async ({ pa
 
   const view = await openSession(page, {
     name: "CatalogSelection",
-    sessions: [{ id: sessionID, agent: "build", model: { id: "alpha", providerID: "opencode", variant: "high" } }],
+    sessions: [{ id: sessionID, agent: "build", model: { id: "alpha", providerID: "vulkara", variant: "high" } }],
     provider: () => catalog.current,
     onPrompt: (input) => void prompts.push(input.body),
-    seed: { storage: { "vulkara.global.dat:model": { recent: [{ providerID: "opencode", modelID: "beta" }] } } },
+    seed: { storage: { "vulkara.global.dat:model": { recent: [{ providerID: "vulkara", modelID: "beta" }] } } },
   })
 
   const control = page.locator('[data-action="composer-model"]')
@@ -562,16 +562,16 @@ test("a catalog refresh cannot replace an existing session's model", async ({ pa
   await view.editor.fill("Use the replacement I chose")
   await view.editor.press("Enter")
   await expect.poll(() => prompts.length).toBe(2)
-  expect(switches).toEqual([{ model: { id: "beta", providerID: "opencode" } }])
+  expect(switches).toEqual([{ model: { id: "beta", providerID: "vulkara" } }])
 })
 
 test("an existing session's model never shows a fallback while its agent loads", async ({ page }) => {
   const sessionID = "ses_agent_pending"
   await mockWorkspace(page, {
     name: "AgentPending",
-    sessions: [{ id: sessionID, agent: "build", model: { id: "alpha", providerID: "opencode" } }],
+    sessions: [{ id: sessionID, agent: "build", model: { id: "alpha", providerID: "vulkara" } }],
     provider: provider({ id: "alpha", name: "Alpha" }, { id: "beta", name: "Beta" }),
-    seed: { storage: { "vulkara.global.dat:model": { recent: [{ providerID: "opencode", modelID: "beta" }] } } },
+    seed: { storage: { "vulkara.global.dat:model": { recent: [{ providerID: "vulkara", modelID: "beta" }] } } },
   })
   const agents = Promise.withResolvers<void>()
   await page.route(/\/api\/agent(\?|$)/, async (route) => {
@@ -621,7 +621,7 @@ test("a send pressed while the Location's plugins activate waits, Esc cancels it
   const prompts: Parameters<NonNullable<MockServerConfig["onPrompt"]>>[0]["body"][] = []
   await mockWorkspace(page, {
     name: "PluginsBooting",
-    sessions: [{ id: sessionID, agent: "build", model: { id: "alpha", providerID: "opencode" } }],
+    sessions: [{ id: sessionID, agent: "build", model: { id: "alpha", providerID: "vulkara" } }],
     provider: provider({ id: "alpha", name: "Alpha" }),
     onPrompt: (input) => void prompts.push(input.body),
   })
@@ -666,14 +666,14 @@ test("an opened session in another Location names its model from a loaded catalo
   await mockWorkspace(page, {
     name: "WarmOpen",
     sessions: [
-      { id: "ses_warm_here", title: "Here", agent: "build", model: { id: "alpha", providerID: "opencode" } },
+      { id: "ses_warm_here", title: "Here", agent: "build", model: { id: "alpha", providerID: "vulkara" } },
       {
         id: "ses_warm_there",
         title: "There",
         directory: other,
         location: { directory: other },
         agent: "build",
-        model: { id: "beta", providerID: "opencode", variant: "high" },
+        model: { id: "beta", providerID: "vulkara", variant: "high" },
       },
     ],
     provider: provider({ id: "alpha", name: "Alpha" }, { id: "beta", name: "Beta (latest)", variants: { high: {} } }),
@@ -741,7 +741,7 @@ test("a managed composer label follows direct connections, not picker filtering 
     provider: () => ({
       all: [
         {
-          id: "opencode",
+          id: "vulkara",
           integrationID: "opencode",
           name: "Anomaly / Vulkara",
           models: {},
@@ -1472,7 +1472,7 @@ test("marks a Console provider with its workspace only when it is also connected
         { id: "google", canonical: "google", name: "Google", models: model("direct-gemini", "Direct Gemini") },
       ],
       connected: ["opencode", "console-google", "console-openai", "google"],
-      default: { providerID: "opencode", modelID: "console-model" },
+      default: { providerID: "vulkara", modelID: "console-model" },
     },
     seed: {
       storage: {

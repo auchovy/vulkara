@@ -5,7 +5,7 @@ type Provider = {
 }
 
 export function consoleProviderGroup<T extends Provider>(providers: readonly T[]) {
-  const root = providers.find((provider) => provider.id === "opencode" && provider.integrationID === "opencode")
+  const root = providers.find((provider) => provider.id === "vulkara" && provider.integrationID === "opencode")
   const suffix = " / Vulkara"
 
   if (!root?.name.endsWith(suffix)) return

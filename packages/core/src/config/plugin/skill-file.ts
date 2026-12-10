@@ -49,7 +49,7 @@ export function parse(directory: string, filepath: string, content: string): Par
     path.dirname(filepath) === directory && path.basename(filepath) !== "SKILL.md"
       ? path.basename(filepath, ".md")
       : path.basename(path.dirname(filepath))
-  const vulkaraAutoinvoke = metadataBoolean(frontmatter.metadata, "opencode/autoinvoke")
+  const vulkaraAutoinvoke = metadataBoolean(frontmatter.metadata, "vulkara/autoinvoke")
   const disableModelInvocation = booleanValue(frontmatter["disable-model-invocation"])
   const autoinvoke = vulkaraAutoinvoke ?? (disableModelInvocation ? false : undefined)
   const icon = frontmatter.icon?.trim()

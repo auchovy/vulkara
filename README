@@ -30,7 +30,7 @@ Documentation
 -------------
 
 * Plugin development manual: services/www/public/vix/index.html
-* Plugins: packages/web/src/content/docs/zh-cn/plugins.mdx
+* Plugins: plugins/*/METAINF
 * Contributing: CONTRIBUTING.md
 
 License

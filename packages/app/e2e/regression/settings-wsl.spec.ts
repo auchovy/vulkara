@@ -201,7 +201,7 @@ test("an open session moves to the controller a new SSH sign-in creates", async 
     id: "ses_ssh",
     directory,
     title: "SSH session",
-    model: { id: model.id, providerID: "opencode" },
+    model: { id: model.id, providerID: "vulkara" },
   })
 
   const remote = { password: "ssh-1" }

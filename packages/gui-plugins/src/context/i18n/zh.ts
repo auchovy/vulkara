@@ -191,5 +191,5 @@ export default {
   "assembly.tool.steer": "纠偏",
   "assembly.tool.create": "建会话",
   "assembly.tool.codegraph_codegraph_explore": "查代码图谱",
-  "assembly.tool.opencode_knowledge_search": "查知识库",
+  "assembly.tool.vulkara_knowledge_search": "查知识库",
 }

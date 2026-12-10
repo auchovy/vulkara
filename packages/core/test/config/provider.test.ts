@@ -682,7 +682,7 @@ describe("ConfigProviderPlugin.Plugin", () => {
         npm: "@vulkara/ai/providers/google-vertex",
         options: { project: "my-project", location: "europe-west4" },
         models: {
-          chat: { provider: { npm: "@opencode-ai/ai/providers/google-vertex/mistral" } },
+          chat: { provider: { npm: "@vulkara/ai/providers/google-vertex/mistral" } },
         },
       },
       native: {

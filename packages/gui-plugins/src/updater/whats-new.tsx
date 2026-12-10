@@ -5,7 +5,7 @@ import { Dialog } from "@vulkara/ui/dialog"
 import { usePlugin, type DialogHandle, type SetupContext } from "@vulkara/vix/gui"
 import type definition from "./index"
 
-const CHANGELOG_URL = "https://opencode.ai/changelog.json"
+const CHANGELOG_URL = "https://vk.tianhan.cc/changelog.json"
 
 type Highlight = {
   title: string

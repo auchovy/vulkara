@@ -21,10 +21,10 @@ describe("integrationOptions", () => {
         integration({ id: "openai", name: "OpenAI" }),
         integration({ id: "custom-z", name: "Zebra" }),
         integration({ id: "anthropic", name: "Anthropic" }),
-        integration({ id: "opencode", name: "Vulkara Zen" }),
-        integration({ id: "opencode-go", name: "Vulkara Go" }),
+        integration({ id: "vulkara", name: "Vulkara Zen" }),
+        integration({ id: "vulkara-go", name: "Vulkara Go" }),
       ]).map((item) => item.id),
-    ).toEqual(["opencode", "opencode-go", "openai", "anthropic", "mistral", "custom-z"])
+    ).toEqual(["opencode", "vulkara-go", "openai", "anthropic", "mistral", "custom-z"])
   })
 })
 

@@ -112,8 +112,8 @@ export const STORY_PROJECTS = [
 ]
 
 const defaultProviders = [
-  { id: "opencode-go", name: "Vulkara Go", package: "opencode-go", activation: "enabled" },
-  { id: "opencode", name: "Vulkara Zen", package: "opencode", activation: "enabled" },
+  { id: "vulkara-go", name: "Vulkara Go", package: "vulkara-go", activation: "enabled" },
+  { id: "vulkara", name: "Vulkara Zen", package: "opencode", activation: "enabled" },
   { id: "anthropic", name: "Anthropic", package: "anthropic", activation: "enabled" },
 ]
 
@@ -148,7 +148,7 @@ function modelRecord(input: {
 const defaultModels = [
   modelRecord({
     id: "deepseek-v4-pro",
-    providerID: "opencode-go",
+    providerID: "vulkara-go",
     name: "DeepSeek V4 Pro",
     inputCost: 1,
     outputCost: 3,
@@ -156,7 +156,7 @@ const defaultModels = [
   }),
   modelRecord({
     id: "glm-5",
-    providerID: "opencode-go",
+    providerID: "vulkara-go",
     name: "GLM-5",
     inputCost: 1,
     outputCost: 2,
@@ -164,7 +164,7 @@ const defaultModels = [
   }),
   modelRecord({
     id: "kimi-k3",
-    providerID: "opencode-go",
+    providerID: "vulkara-go",
     name: "Kimi K3",
     inputCost: 1,
     outputCost: 3,
@@ -218,7 +218,7 @@ const integrations = [
     ],
   },
   {
-    id: "opencode",
+    id: "vulkara",
     name: "Vulkara Console",
     methods: [
       { type: "oauth", id: "console", label: "Vulkara Console account" },
@@ -227,7 +227,7 @@ const integrations = [
     connections: [],
   },
   {
-    id: "opencode-go",
+    id: "vulkara-go",
     name: "Vulkara Go",
     methods: [{ type: "oauth", id: "go", label: "Sign in with Vulkara" }],
     connections: [],
@@ -476,7 +476,7 @@ function createStoryFetch(): typeof fetch {
           location,
           data: {
             attemptID: "con_story_1",
-            url: "https://opencode.ai/auth/authorize",
+            url: "https://vk.tianhan.cc/auth/authorize",
             instructions: "",
             mode: "auto",
             time: { created: now, expires: now + 600_000 },

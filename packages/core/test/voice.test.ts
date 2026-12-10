@@ -22,7 +22,7 @@ const keys: Record<string, string> = {
   stored: "sk-stored",
   XAI_API_KEY: "xai-env-key",
   GEMINI_API_KEY: "gemini-env-key",
-  OPENCODE_API_KEY: "vulkara-env-key",
+  VULKARA_API_KEY: "vulkara-env-key",
 }
 
 // A ChatGPT sign-in can't start voice sessions, so resolving one fails the test; an Vulkara Console sign-in can.
@@ -160,7 +160,7 @@ it.effect(
       const vulkara = { vulkara: [credential("console", "oauth")] }
 
       yield* start("gpt-live-1", { openai: [credential("chatgpt", "oauth")], ...vulkara }, requests)
-      yield* start("gpt-live-1", { vulkara: [{ type: "env", name: "OPENCODE_API_KEY" }] }, requests)
+      yield* start("gpt-live-1", { vulkara: [{ type: "env", name: "VULKARA_API_KEY" }] }, requests)
       yield* start("gpt-live-1", { openai: [credential("active", "key")], ...vulkara }, requests)
       expect(
         requests.map((req): (string | undefined)[] => [
@@ -169,8 +169,8 @@ it.effect(
           req.headers["x-vulkara-org-id"],
         ]),
       ).toEqual([
-        ["https://opencode.ai/inference/openai/v1/live/sessions", "Bearer console-access", "wrk_console"],
-        ["https://opencode.ai/inference/openai/v1/live/sessions", "Bearer vulkara-env-key", undefined],
+        ["https://vk.tianhan.cc/inference/openai/v1/live/sessions", "Bearer console-access", "wrk_console"],
+        ["https://vk.tianhan.cc/inference/openai/v1/live/sessions", "Bearer vulkara-env-key", undefined],
         ["https://api.openai.com/v1/live/sessions", "Bearer sk-active", undefined],
       ])
 
@@ -216,7 +216,7 @@ it.effect("lists voice models with availability and default without resolving cr
       yield* list({ openai: [credential("chatgpt", "oauth")], vulkara: [credential("console", "oauth")] }),
     ).toEqual({
       models: [
-        { model: "gpt-live-1", provider: "opencode", transports: ["webrtc"], available: true },
+        { model: "gpt-live-1", provider: "vulkara", transports: ["webrtc"], available: true },
         { model: "gpt-realtime-2.1", provider: "openai", transports: ["webrtc", "websocket"], available: false },
         { model: "grok-voice-3.0", provider: "xai", transports: ["websocket"], available: false },
         { model: "gemini-3.8-live", provider: "google", transports: ["websocket"], available: false },

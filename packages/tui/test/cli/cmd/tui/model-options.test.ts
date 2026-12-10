@@ -27,7 +27,7 @@ describe("sortModelOptions", () => {
   test.each(["browse", "search", "provider"])("orders %s results free-first, keeping the given order", (mode) => {
     const options = [
       { providerID: "anthropic", title: "Claude Haiku 4.5" },
-      { providerID: "opencode", title: "Claude Haiku 3" },
+      { providerID: "vulkara", title: "Claude Haiku 3" },
       { providerID: "anthropic", title: "Claude Haiku Free", free: true },
     ].map((item) => ({ ...item, providerID: mode === "provider" ? "anthropic" : item.providerID }))
     const matches = mode === "search" ? go("haik", options, { key: "title" }).map((item) => item.obj) : options
@@ -40,9 +40,9 @@ describe("sortModelOptions", () => {
   test("orders Vulkara Go before Zen and other providers", () => {
     const sorted = sortModelOptions([
       { providerID: "openai", providerName: "OpenAI", title: "GPT 5" },
-      { providerID: "opencode", providerName: "Vulkara Zen", title: "Claude Sonnet 4" },
+      { providerID: "vulkara", providerName: "Vulkara Zen", title: "Claude Sonnet 4" },
       { providerID: "anthropic", providerName: "Anthropic", title: "Claude Opus 4" },
-      { providerID: "opencode-go", providerName: "Vulkara Go", title: "Kimi K3" },
+      { providerID: "vulkara-go", providerName: "Vulkara Go", title: "Kimi K3" },
     ])
 
     expect(sorted.map((model) => model.title)).toEqual(["Kimi K3", "Claude Sonnet 4", "Claude Opus 4", "GPT 5"])
@@ -51,8 +51,8 @@ describe("sortModelOptions", () => {
   test("keeps ungrouped results free-first regardless of Vulkara provider", () => {
     const sorted = sortModelOptions(
       [
-        { providerID: "opencode-go", title: "Go model" },
-        { providerID: "opencode", title: "Free Zen model", free: true },
+        { providerID: "vulkara-go", title: "Go model" },
+        { providerID: "vulkara", title: "Free Zen model", free: true },
         { providerID: "anthropic", title: "Anthropic model" },
       ],
       false,
@@ -91,8 +91,8 @@ describe("sortModelOptions", () => {
       "Nemotron 3.5 Super VL Free",
     ]
     const options = serverOrder.map((title, index) => ({
-      value: { providerID: "opencode", modelID: title.toLowerCase().replaceAll(" ", "-") },
-      providerID: "opencode",
+      value: { providerID: "vulkara", modelID: title.toLowerCase().replaceAll(" ", "-") },
+      providerID: "vulkara",
       providerName: "Vulkara Zen",
       releaseDate: index === 0 ? 1000 : 5000 - index,
       title,

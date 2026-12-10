@@ -233,7 +233,7 @@ it.effect("generates a title from the sole user message and renames the session"
       "User-Agent": App.useragent(App.make()),
       "x-vulkara-project": Project.ID.global,
       "x-vulkara-session": sessionID,
-      "x-opencode-client": "opencode",
+      "x-vulkara-client": "opencode",
     })
     expect(requests[0]?.promptCacheKey).toBe(sessionID)
     expect(requests[0]?.tools).toEqual([])

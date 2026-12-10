@@ -39,7 +39,7 @@ describe("getProjectAvatarGenerated", () => {
     expect(getProjectAvatarGenerated({ id: "abc", icon: { override: "data:custom" } })).toBeUndefined()
     expect(getProjectAvatarGenerated({ id: "abc", icon: { url: "data:auto" } })).toBeUndefined()
     expect(getProjectAvatarGenerated({ id: "abc", icon: { color: "blue" } })).toBeUndefined()
-    const vulkara = createHash("sha1").update("git-remote:github.com/anomalyco/opencode").digest("hex")
+    const vulkara = createHash("sha1").update("git-remote:github.com/auchovy/vulkara").digest("hex")
     expect(getProjectAvatarGenerated({ id: vulkara, worktree: "/repo" })).toBeUndefined()
   })
 

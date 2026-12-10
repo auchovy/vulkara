@@ -42,7 +42,7 @@ const document = {
           time: { created: STORY_TIME + 100, ran: STORY_TIME + 150, completed: STORY_TIME + 300 },
         },
       ],
-      error: { type: "ProviderError", message: "getaddrinfo ENOTFOUND opencode.ai" },
+      error: { type: "ProviderError", message: "getaddrinfo ENOTFOUND vk.tianhan.cc" },
       time: { created: STORY_TIME + 50, completed: STORY_TIME + 400 },
     },
     {

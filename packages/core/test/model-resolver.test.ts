@@ -1246,7 +1246,7 @@ describe("ModelResolver", () => {
       model(Provider.aisdk("@openrouter/ai-sdk-provider"), {
         settings: {
           appName: "Vulkara",
-          appUrl: "https://opencode.ai",
+          appUrl: "https://vk.tianhan.cc",
           extraBody: { transforms: ["middle-out"], provider: { sort: "price" } },
         },
         headers: { "X-OpenRouter-Title": "Custom" },
@@ -1258,7 +1258,7 @@ describe("ModelResolver", () => {
           Effect.succeed({
             model: (modelID, settings) => {
               expect(settings.headers).toEqual({
-                "HTTP-Referer": "https://opencode.ai",
+                "HTTP-Referer": "https://vk.tianhan.cc",
                 "X-OpenRouter-Title": "Custom",
               })
               expect(settings.body).toEqual({

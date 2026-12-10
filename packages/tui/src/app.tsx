@@ -1159,7 +1159,7 @@ function App() {
         name: "docs.open",
         title: "Open docs",
         run: () => {
-          openUrl("https://opencode.ai/v2/docs").catch(() => {})
+          openUrl("https://vk.tianhan.cc/v2/docs").catch(() => {})
           dialog.clear()
         },
         category: "System",

@@ -5522,7 +5522,7 @@ describe("SessionRunnerLLM", () => {
       "User-Agent": App.useragent(App.make()),
       "x-vulkara-project": Project.ID.global,
       "x-vulkara-session": sessionID,
-      "x-opencode-client": "opencode",
+      "x-vulkara-client": "opencode",
     })
   })
 
@@ -6989,7 +6989,7 @@ describe("SessionRunnerLLM", () => {
     })
     const failure = RequestExecutor.httpFailure({
       message: "Go usage limit exceeded",
-      url: "https://opencode.ai/inference/go/openai/v1/chat/completions",
+      url: "https://vk.tianhan.cc/inference/go/openai/v1/chat/completions",
       status: 429,
       responseHeaders: { "retry-after": "3600" },
       responseBody: body,

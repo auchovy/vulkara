@@ -11,18 +11,18 @@ import {
 
 const saved: ProjectDraft = { name: "", prompt: "", startup: "bun dev", path: "/work/opencode", autoApprove: undefined }
 
-const initial: ProjectSaveState = { type: "editing", draft: { ...saved, name: "opencode" }, saved, attempt: 0 }
+const initial: ProjectSaveState = { type: "editing", draft: { ...saved, name: "vulkara" }, saved, attempt: 0 }
 
 function replay(state: ProjectSaveState, events: ProjectSaveEvent[]) {
   return events.reduce<ProjectSaveState>((current, event) => projectSaveTransition(current, event).state, state)
 }
 
 test("a save starts one write and leaves editing", () => {
-  const next = projectSaveTransition(initial, { type: "save", patch: { name: "opencode" } })
+  const next = projectSaveTransition(initial, { type: "save", patch: { name: "vulkara" } })
 
   expect(next.state.type).toBe("saving")
   expect(next.effects).toEqual([
-    { type: "persist", attempt: 1, draft: initial.draft, patch: { name: "opencode" } },
+    { type: "persist", attempt: 1, draft: initial.draft, patch: { name: "vulkara" } },
   ])
   expect(projectSaveBusy(next.state)).toBe(true)
 })
@@ -35,7 +35,7 @@ test("an empty patch never starts a write", () => {
 })
 
 test("a second save while saving is ignored", () => {
-  const saving = projectSaveTransition(initial, { type: "save", patch: { name: "opencode" } }).state
+  const saving = projectSaveTransition(initial, { type: "save", patch: { name: "vulkara" } }).state
   const next = projectSaveTransition(saving, { type: "save", patch: { name: "other" } })
 
   expect(next.state).toBe(saving)
@@ -43,25 +43,25 @@ test("a second save while saving is ignored", () => {
 })
 
 test("editing and discarding wait for the write in flight", () => {
-  const saving = projectSaveTransition(initial, { type: "save", patch: { name: "opencode" } }).state
+  const saving = projectSaveTransition(initial, { type: "save", patch: { name: "vulkara" } }).state
 
   expect(projectSaveTransition(saving, { type: "draft", field: "name", value: "x" }).state).toBe(saving)
   expect(projectSaveTransition(saving, { type: "discard" }).state).toBe(saving)
 })
 
 test("a successful write keeps the draft and marks it saved", () => {
-  const saving = projectSaveTransition(initial, { type: "save", patch: { name: "opencode" } }).state
+  const saving = projectSaveTransition(initial, { type: "save", patch: { name: "vulkara" } }).state
 
   const next = projectSaveTransition(saving, {
     type: "saved",
     attempt: 1,
-    saved: { ...saved, name: "opencode" },
+    saved: { ...saved, name: "vulkara" },
   })
 
   expect(next.state).toMatchObject({
     type: "editing",
     draft: initial.draft,
-    saved: { ...saved, name: "opencode" },
+    saved: { ...saved, name: "vulkara" },
     attempt: 1,
     notice: "saved",
   })
@@ -83,7 +83,7 @@ test("a settled write may adopt the values the server returned", () => {
 })
 
 test("an answer from an older write is ignored", () => {
-  const saving = projectSaveTransition(initial, { type: "save", patch: { name: "opencode" } }).state
+  const saving = projectSaveTransition(initial, { type: "save", patch: { name: "vulkara" } }).state
 
   expect(projectSaveTransition(saving, { type: "saved", attempt: 0, saved }).state).toBe(saving)
   expect(projectSaveTransition(saving, { type: "failed", attempt: 0, message: "no" }).state).toBe(saving)
@@ -94,7 +94,7 @@ test("a failed write keeps the draft for a retry", () => {
   const saving = projectSaveTransition(editing, { type: "save", patch: { prompt: "be nice" } }).state
   const failed = projectSaveTransition(saving, { type: "failed", attempt: 1, message: "offline" }).state
 
-  expect(failed).toMatchObject({ type: "failed", draft: { ...saved, name: "opencode", prompt: "be nice" }, message: "offline" })
+  expect(failed).toMatchObject({ type: "failed", draft: { ...saved, name: "vulkara", prompt: "be nice" }, message: "offline" })
   expect(projectSaveStatus(failed)).toBe("failed")
   expect(projectSaveMessage(failed)).toBe("offline")
 })

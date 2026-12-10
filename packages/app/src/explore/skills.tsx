@@ -28,7 +28,7 @@ function withAutoinvoke(text: string, enabled: boolean) {
   const value = String(enabled)
   const match = /^(---[ \t]*\r?\n)([\s\S]*?)(\r?\n---[ \t]*(?:\r?\n|$))/.exec(text)
 
-  if (!match) return `---${eol}metadata:${eol}  opencode/autoinvoke: ${value}${eol}---${eol}${text}`
+  if (!match) return `---${eol}metadata:${eol}  vulkara/autoinvoke: ${value}${eol}---${eol}${text}`
 
   const [, open, frontmatter, close] = match
   const lines = frontmatter.split(/\r?\n/)
@@ -37,7 +37,7 @@ function withAutoinvoke(text: string, enabled: boolean) {
   if (metadata === -1) {
     if (lines.some((line) => /^metadata[ \t]*:/.test(line))) throw new Error("unsupported frontmatter")
 
-    lines.push("metadata:", `  opencode/autoinvoke: ${value}`)
+    lines.push("metadata:", `  vulkara/autoinvoke: ${value}`)
   } else {
     const end = lines.findIndex((line, index) => index > metadata && line.trim() !== "" && !/^[ \t]/.test(line))
     const stop = end === -1 ? lines.length : end
@@ -49,12 +49,12 @@ function withAutoinvoke(text: string, enabled: boolean) {
     if (existing !== -1) {
       const indent = /^[ \t]+/.exec(lines[existing])![0]
 
-      lines[existing] = `${indent}opencode/autoinvoke: ${value}`
+      lines[existing] = `${indent}vulkara/autoinvoke: ${value}`
     } else {
       const child = lines.slice(metadata + 1, stop).find((line) => line.trim() !== "")
       const indent = child ? (/^[ \t]+/.exec(child)?.[0] ?? "  ") : "  "
 
-      lines.splice(metadata + 1, 0, `${indent}opencode/autoinvoke: ${value}`)
+      lines.splice(metadata + 1, 0, `${indent}vulkara/autoinvoke: ${value}`)
     }
   }
 

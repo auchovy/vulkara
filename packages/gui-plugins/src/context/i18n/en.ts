@@ -196,5 +196,5 @@ export default {
   "assembly.tool.steer": "redirect",
   "assembly.tool.create": "open a session",
   "assembly.tool.codegraph_codegraph_explore": "query the code graph",
-  "assembly.tool.opencode_knowledge_search": "query knowledge",
+  "assembly.tool.vulkara_knowledge_search": "query knowledge",
 }

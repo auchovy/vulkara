@@ -1,28 +1,21 @@
 # Vulkara website
 
-The standard Astro website for Vulkara. The only deployment-specific path is the `base` setting in `astro.config.ts`; application code uses `import.meta.env.BASE_URL`.
+The Astro site served at the root of `vk.tianhan.cc`. `base` in `astro.config.ts` is `/`; application code uses `import.meta.env.BASE_URL`.
 
 - `src/pages/` owns website routes.
-- `src/docs/` is the self-contained documentation feature rendered under `/docs`.
-- `/install` proxies the current installer.
+- `public/vix/index.html` is the hand-written plugin manual.
 - `/openapi.json` serves `packages/protocol/openapi.json`, copied into `public/` by `bun run generate` before `dev` and `build`.
 
-The deployment currently sets `base: "/v2"`. The `v2.opencode.ai` alias is handled by a Cloudflare Redirect Rule outside this project.
-
 ## Development
-
-From this directory, run:
 
 ```bash
 bun dev
 ```
 
-The local URL includes the base configured in `astro.config.ts`.
-
-## Verification
+## Build
 
 ```bash
-bun typecheck
-bun run check:generated
 bun run build
 ```
+
+The output in `dist/` is served as static files by nginx. There is no CI deployment.

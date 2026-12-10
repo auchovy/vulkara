@@ -39,7 +39,7 @@ export interface Interface {
   readonly restoreWindows: () => BrowserWindow[]
 }
 
-export class Service extends Context.Service<Service, Interface>()("opencode/desktop/ApplicationLifecycle") {}
+export class Service extends Context.Service<Service, Interface>()("vulkara/desktop/ApplicationLifecycle") {}
 
 const runtime = Layer.effect(
   Service,

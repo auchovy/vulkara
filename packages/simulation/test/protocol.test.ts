@@ -255,7 +255,7 @@ const params: Handshake.Params = {
 
 const ui: Handshake.DispatchAction = {
   role: "ui",
-  server: { name: "opencode", version: "test" },
+  server: { name: "vulkara", version: "test" },
   capabilities: Frontend.Capabilities,
 }
 
@@ -305,7 +305,7 @@ describe("simulation.handshake", () => {
     await expect(Effect.runPromise(Handshake.dispatch(ui, params))).resolves.toEqual({
       protocolVersion: 1,
       role: "ui",
-      server: { name: "opencode", version: "test" },
+      server: { name: "vulkara", version: "test" },
       capabilities: [...Frontend.Capabilities],
     })
   })

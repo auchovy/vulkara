@@ -1838,7 +1838,7 @@ describe("current session timeline rows", () => {
       id: "msg_assistant",
       type: "assistant",
       agent: "build",
-      model: { id: "big-pickle", providerID: "opencode" },
+      model: { id: "big-pickle", providerID: "vulkara" },
       content: [],
       finish: "error",
       error,
@@ -1916,7 +1916,7 @@ describe("current session timeline rows", () => {
             id: "msg_assistant",
             type: "assistant",
             agent: "build",
-            model: { id: "claude-opus-5", providerID: "opencode" },
+            model: { id: "claude-opus-5", providerID: "vulkara" },
             content: [],
             finish: "error",
             error: body ? { ...error, response: { body } } : error,
@@ -1945,7 +1945,7 @@ describe("current session timeline rows", () => {
     expect(
       refused(
         "provider.budget-limit",
-        '{"error":{"code":429,"status":"RESOURCE_EXHAUSTED","message":"Budget reached.","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"BudgetLimitError","domain":"opencode.ai","metadata":{"coverage":"all","resetsAt":"2026-11-01T00:00:00.000Z"}}]}}',
+        '{"error":{"code":429,"status":"RESOURCE_EXHAUSTED","message":"Budget reached.","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"BudgetLimitError","domain":"vk.tianhan.cc","metadata":{"coverage":"all","resetsAt":"2026-11-01T00:00:00.000Z"}}]}}',
       ),
     ).toMatchObject({ kind: "budget-limit", resetAt: Date.UTC(2026, 10, 1) })
     expect(refused("provider.budget-limit")).toEqual(

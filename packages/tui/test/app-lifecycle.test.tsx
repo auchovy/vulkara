@@ -1719,10 +1719,10 @@ test("free usage limit offers Vulkara Go once per 24h, transitions Subscribe to 
     tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
     time: { created: 1, updated: 1 },
   }
-  const model = { id: "big-pickle", providerID: "opencode" }
+  const model = { id: "big-pickle", providerID: "vulkara" }
   const freeModel = {
     id: "big-pickle",
-    providerID: "opencode",
+    providerID: "vulkara",
     name: "Big Pickle",
     status: "active",
     cost: [{ input: 0, output: 0, cache: { read: 0, write: 0 } }],
@@ -1733,7 +1733,7 @@ test("free usage limit offers Vulkara Go once per 24h, transitions Subscribe to 
   }
   const goModel = {
     id: "glm-5-go",
-    providerID: "opencode-go",
+    providerID: "vulkara-go",
     name: "GLM-5 Go",
     status: "active",
     cost: [{ input: 1, output: 2, cache: { read: 0, write: 0 } }],
@@ -1772,8 +1772,8 @@ test("free usage limit offers Vulkara Go once per 24h, transitions Subscribe to 
         return json({
           location,
           data: [
-            { id: "opencode", name: "Vulkara Zen" },
-            ...(authorized ? [{ id: "opencode-go", integrationID: "opencode", name: "Vulkara Go" }] : []),
+            { id: "vulkara", name: "Vulkara Zen" },
+            ...(authorized ? [{ id: "vulkara-go", integrationID: "opencode", name: "Vulkara Go" }] : []),
           ],
         })
       if (url.pathname === "/api/model")
@@ -1786,7 +1786,7 @@ test("free usage limit offers Vulkara Go once per 24h, transitions Subscribe to 
           location,
           data: [
             {
-              id: "opencode",
+              id: "vulkara",
               name: "Vulkara Console",
               methods: [
                 {
@@ -1799,7 +1799,7 @@ test("free usage limit offers Vulkara Go once per 24h, transitions Subscribe to 
                       type: "string",
                       format: "uri",
                       hidden: true,
-                      default: "https://opencode.ai/console",
+                      default: "https://vk.tianhan.cc/console",
                     },
                   ],
                 },
@@ -1810,7 +1810,7 @@ test("free usage limit offers Vulkara Go once per 24h, transitions Subscribe to 
                 : [],
             },
             {
-              id: "opencode-go",
+              id: "vulkara-go",
               name: "Vulkara Go",
               methods: [{ type: "key", label: "Enter Go API key" }],
               connections: [],
@@ -1824,7 +1824,7 @@ test("free usage limit offers Vulkara Go once per 24h, transitions Subscribe to 
           data: {
             attemptID: "attempt_go",
             mode: "auto",
-            url: "https://opencode.ai/console/device?user_code=GOGO-1234",
+            url: "https://vk.tianhan.cc/console/device?user_code=GOGO-1234",
             instructions: "Enter code: GOGO-1234",
           },
         })
@@ -1897,7 +1897,7 @@ test("free usage limit offers Vulkara Go once per 24h, transitions Subscribe to 
   const upsell = setup.captureCharFrame()
   expect(upsell).toContain("Vulkara Go gives you reliable access")
   expect(upsell).toContain("▀▀▀▀ ▀▀▀▀")
-  expect(upsell).toContain("opencode.ai/go")
+  expect(upsell).toContain("vk.tianhan.cc/go")
   expect(upsell).toContain("don't show again")
   expect(upsell).toContain("dismiss")
   expect(upsell).toContain("subscribe")
@@ -1985,9 +1985,9 @@ test("free usage limit offers Vulkara Go once per 24h, transitions Subscribe to 
   await setup.waitForFrame((frame) => frame.includes("Free limit reached"))
   setup.mockInput.pressEnter()
   await setup.waitForFrame((frame) => frame.includes("GOGO-1234"))
-  expect(openSpy).toHaveBeenCalledWith("https://opencode.ai/go")
+  expect(openSpy).toHaveBeenCalledWith("https://vk.tianhan.cc/go")
   expect(oauthRequests).toEqual([
-    { methodID: "device", answer: { server: "https://opencode.ai/console" } },
+    { methodID: "device", answer: { server: "https://vk.tianhan.cc/console" } },
   ])
   const connectFrame = setup.captureCharFrame()
   expect(connectFrame).toContain("Vulkara Console account")
@@ -1996,7 +1996,7 @@ test("free usage limit offers Vulkara Go once per 24h, transitions Subscribe to 
   releaseOAuth()
   await promptResent.promise
   await setup.waitForFrame((frame) => !frame.includes("GOGO-1234") && frame.includes("GLM-5 Go"))
-  expect(switchedModels).toEqual([{ model: { providerID: "opencode-go", id: "glm-5-go" } }])
+  expect(switchedModels).toEqual([{ model: { providerID: "vulkara-go", id: "glm-5-go" } }])
   expect(resentPrompts).toHaveLength(1)
   expect(resentPrompts[0]).toMatchObject({
     text: "Queued follow-up",
@@ -2019,10 +2019,10 @@ test("free usage limit Subscribe handles mid-auth/mid-sync Escape, sync failure,
     tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
     time: { created: 1, updated: 1 },
   }
-  const model = { id: "big-pickle", providerID: "opencode" }
+  const model = { id: "big-pickle", providerID: "vulkara" }
   const freeModel = {
     id: "big-pickle",
-    providerID: "opencode",
+    providerID: "vulkara",
     name: "Big Pickle",
     status: "active",
     cost: [{ input: 0, output: 0, cache: { read: 0, write: 0 } }],
@@ -2033,7 +2033,7 @@ test("free usage limit Subscribe handles mid-auth/mid-sync Escape, sync failure,
   }
   const goModel = {
     id: "glm-5-go",
-    providerID: "opencode-go",
+    providerID: "vulkara-go",
     name: "GLM-5 Go",
     status: "active",
     cost: [{ input: 1, output: 2, cache: { read: 0, write: 0 } }],
@@ -2078,8 +2078,8 @@ test("free usage limit Subscribe handles mid-auth/mid-sync Escape, sync failure,
         return json({
           location,
           data: [
-            { id: "opencode", name: "Vulkara Zen" },
-            ...(goEntitled ? [{ id: "opencode-go", integrationID: "opencode", name: "Vulkara Go" }] : []),
+            { id: "vulkara", name: "Vulkara Zen" },
+            ...(goEntitled ? [{ id: "vulkara-go", integrationID: "opencode", name: "Vulkara Go" }] : []),
           ],
         })
       if (url.pathname === "/api/model") {
@@ -2094,7 +2094,7 @@ test("free usage limit Subscribe handles mid-auth/mid-sync Escape, sync failure,
           location,
           data: [
             {
-              id: "opencode",
+              id: "vulkara",
               name: "Vulkara Console",
               methods: [
                 { id: "device", type: "oauth", label: "Vulkara Console account" },
@@ -2123,7 +2123,7 @@ test("free usage limit Subscribe handles mid-auth/mid-sync Escape, sync failure,
           data: {
             attemptID: "attempt_no_go",
             mode: "auto",
-            url: "https://opencode.ai/console/device?user_code=NOGO-5678",
+            url: "https://vk.tianhan.cc/console/device?user_code=NOGO-5678",
             instructions: "Enter code: NOGO-5678",
           },
         })
@@ -2181,7 +2181,7 @@ test("free usage limit Subscribe handles mid-auth/mid-sync Escape, sync failure,
   })
   await setup.waitForFrame((frame) => frame.includes("Free limit reached"))
   setup.mockInput.pressEnter()
-  expect(openSpy).toHaveBeenCalledWith("https://opencode.ai/go")
+  expect(openSpy).toHaveBeenCalledWith("https://vk.tianhan.cc/go")
   await setup.waitForFrame((frame) => frame.includes("Connect an integration"))
   releaseCatalog()
   await setup.waitForFrame((frame) => frame.includes("Waiting for authorization…"))
@@ -2353,7 +2353,7 @@ test("free usage limit Subscribe handles mid-auth/mid-sync Escape, sync failure,
   await promptResent.promise
   await setup.waitForFrame((frame) => !frame.includes("Free limit reached") && frame.includes("GLM-5 Go"))
   expect(oauthConnectCalls).toBe(oauthCallsBeforeAlreadyConnected)
-  expect(switchedModels).toEqual([{ model: { providerID: "opencode-go", id: "glm-5-go" } }])
+  expect(switchedModels).toEqual([{ model: { providerID: "vulkara-go", id: "glm-5-go" } }])
   expect(resentPrompts).toHaveLength(1)
   expect(resentPrompts[0]).toMatchObject({ text: "Refactor the parser" })
 
@@ -2392,7 +2392,7 @@ test("free usage limit Subscribe handles mid-auth/mid-sync Escape, sync failure,
       if (url.pathname === "/api/integration")
         return json({
           location: { directory, project: { id: "proj_test", directory, canonical: directory } },
-          data: [{ id: "opencode-go", name: "Vulkara Go", methods: [{ type: "key" }], connections: [] }],
+          data: [{ id: "vulkara-go", name: "Vulkara Go", methods: [{ type: "key" }], connections: [] }],
         })
       if (url.pathname === `/api/session/${session.id}/message`)
         return json({
@@ -2440,7 +2440,7 @@ test("free usage limit claims suppression atomically across two TUI instances an
     tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
     time: { created: 1, updated: 1 },
   }
-  const model = { id: "big-pickle", providerID: "opencode" }
+  const model = { id: "big-pickle", providerID: "vulkara" }
   const error = {
     type: "provider.free-limit",
     message: "Free usage limit reached.",
@@ -2455,7 +2455,7 @@ test("free usage limit claims suppression atomically across two TUI instances an
         location: { directory, project: { id: "proj_test", directory, canonical: directory } },
         data: [
           {
-            id: "opencode-go",
+            id: "vulkara-go",
             name: "Vulkara Go",
             methods: [{ id: "device", type: "oauth", label: "Sign in with your Vulkara account" }, { type: "key" }],
             connections: [],
@@ -2587,7 +2587,7 @@ test("Go usage limit restores the prompt and explains the limit with its reset t
               id: "msg_go_assistant",
               type: "assistant",
               agent: "build",
-              model: { id: "glm-5-go", providerID: "opencode-go" },
+              model: { id: "glm-5-go", providerID: "vulkara-go" },
               content: [],
               time: { created: 2 },
             },
@@ -2617,7 +2617,7 @@ test("Go usage limit restores the prompt and explains the limit with its reset t
   )
   const frame = setup.captureCharFrame()
   expect(frame).toContain("Switch to a free model with")
-  expect(frame).toContain("https://opencode.ai/console/wrk_go_limit/go")
+  expect(frame).toContain("https://vk.tianhan.cc/console/wrk_go_limit/go")
   expect(frame).not.toContain("Error:")
   expect(frame).not.toContain("Free limit reached")
 })
@@ -2632,7 +2632,7 @@ test("free usage limit modal manages live animation FPS and adapts to 44x24 and 
     tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
     time: { created: 1, updated: 1 },
   }
-  const model = { id: "big-pickle", providerID: "opencode" }
+  const model = { id: "big-pickle", providerID: "vulkara" }
   const error = {
     type: "provider.free-limit",
     message: "Free usage limit reached.",

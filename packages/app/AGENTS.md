@@ -11,7 +11,7 @@
 ## Local Dev
 
 - The primary development target is the Electron client: `bun run dev:desktop` at the repository root. Accept UI and interaction changes there; do not deliver after confirming only in the TUI or the plain Web build.
-- `vulkara dev web` proxies `https://app.opencode.ai`, so local UI/CSS changes will not show there.
+- `vulkara dev web` proxies `https://vk.tianhan.cc`, so local UI/CSS changes will not show there.
 - Start the split Web services only when debugging a Web-only problem (LAN, browser compatibility, non-secure context): the backend with `bun dev serve --port 4096` at the repository root, the app with `bun dev -- --port 4444` in `packages/app`, then open `http://localhost:4444`.
 
 ## Insecure Origins (HTTP LAN)

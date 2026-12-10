@@ -80,7 +80,7 @@ export const createAskpass = Effect.fn("Ssh.askpass")(function* (input: {
     env: {
       SSH_ASKPASS: input.binary,
       SSH_ASKPASS_REQUIRE: "force",
-      DISPLAY: process.env.DISPLAY || "opencode",
+      DISPLAY: process.env.DISPLAY || "vulkara",
       VULKARA_SSH_ASKPASS_PORT: String(server.address.port),
       VULKARA_SSH_ASKPASS_TOKEN: token,
     },

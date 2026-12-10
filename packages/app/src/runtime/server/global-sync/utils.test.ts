@@ -101,14 +101,14 @@ describe("normalizeProviderList", () => {
     ["disabled-only none variant", [{ id: "none" }], undefined, false],
   ] as const)("derives reasoning capability from %s", (_, variants, compatibility, expected) => {
     const providers: ProviderListOutput["data"] = [
-      { id: "opencode", name: "Vulkara", activation: "auto", package: "@vulkara/ai/providers/openai-compatible" },
+      { id: "vulkara", name: "Vulkara", activation: "auto", package: "@vulkara/ai/providers/openai-compatible" },
     ]
 
     const models: ModelListOutput["data"] = [
       {
         id: "model",
         modelID: "model",
-        providerID: "opencode",
+        providerID: "vulkara",
         name: "Model",
         compatibility,
         capabilities: { tools: true, input: ["text"], output: ["text"] },
@@ -123,7 +123,7 @@ describe("normalizeProviderList", () => {
 
     const result = normalizeProviderList(providers, models)
 
-    expect(result.all.get("opencode")?.models.model?.capabilities.reasoning).toBe(expected)
+    expect(result.all.get("vulkara")?.models.model?.capabilities.reasoning).toBe(expected)
   })
 })
 

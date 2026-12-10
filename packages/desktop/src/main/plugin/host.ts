@@ -329,7 +329,7 @@ export function createHost(input: {
   }
 
   const about = {
-    name: "opencode",
+    name: "vulkara",
     version: VERSION,
     channel: CHANNEL,
     platform: "desktop",

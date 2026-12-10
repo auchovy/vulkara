@@ -50,7 +50,7 @@ duplicate the notification.
 | Background marker    | completed, unacknowledged | absent                      |
 
 The dynamic hold tool avoids the static adapter loading issue in
-[vulkara-drive#116](https://github.com/anomalyco/opencode-drive/issues/116).
+[vulkara-drive#116](https://github.com/auchovy/vulkara-drive/issues/116).
 
 ## History
 

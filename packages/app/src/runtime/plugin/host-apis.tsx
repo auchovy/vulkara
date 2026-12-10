@@ -311,7 +311,7 @@ export function createHostApis() {
           }
         : undefined,
     app: () => ({
-      name: "opencode",
+      name: "vulkara",
       version: platform.version ?? "",
       // SAFETY: the build sets VITE_VULKARA_CHANNEL to one of the release channels, or leaves it unset locally.
       channel: (import.meta.env.VITE_VULKARA_CHANNEL ?? "local") as App["channel"],

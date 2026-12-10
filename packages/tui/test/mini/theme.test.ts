@@ -310,7 +310,7 @@ test.each(["light", "dark"] as const)("handles unavailable palettes in %s mode",
     expect(fallback).toBe(mode === "light" ? RUN_THEME_FALLBACK_LIGHT : RUN_THEME_FALLBACK)
     expectFooter(fallback, expected)
   }
-  const theme = await resolveRunTheme(renderer({ fail: true }), { name: "opencode", mode })
+  const theme = await resolveRunTheme(renderer({ fail: true }), { name: "vulkara", mode })
   try {
     expectFooter(theme, expected)
   } finally {

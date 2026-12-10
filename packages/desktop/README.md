@@ -38,8 +38,8 @@ default. `bun dev --download-server <version>` instead downloads that CLI versio
 ## Beta channel
 
 Every push to the `beta` branch publishes Vulkara Beta (`ai.vulkara.desktop.beta`) as version `0.0.0-beta-<run>` to
-the `beta` update channel. Beta publishes only the desktop app and `beta.opencode.ai`; the CLI and SDK packages ship
-from `dev`. Install it from `https://opencode.ai/download/beta/<platform>`, for example `darwin-aarch64-dmg` or
+the `beta` update channel. Beta publishes only the desktop app and `beta.vk.tianhan.cc`; the CLI and SDK packages ship
+from `dev`. Install it from `https://vk.tianhan.cc/download/beta/<platform>`, for example `darwin-aarch64-dmg` or
 `windows-x64-nsis`. Installed builds update in place on every platform.
 
 Each beta build compiles in its commit and the `feat`, `fix` and `perf` commits among its newest 200

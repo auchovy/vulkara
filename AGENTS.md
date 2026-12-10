@@ -4,10 +4,9 @@
 
 ## Project Shape
 
-- This is a secondary-development fork of OpenCode (`anomalyco/opencode`), released under the Vulkara brand. OpenCode's original authors remain the authors of the upstream work. The product is the **Electron desktop client** (`packages/desktop` + `packages/app`), not the TUI.
-- Start the client by default: `bun run dev:desktop` at the repository root. When changing only the client, leave the TUI, the CLI interaction, and the upstream release flow alone.
-- Upstream `dev` is only a sync source; the local `dev` is behind, so do not treat it as a baseline. The development baseline is `origin/master`, and client feature branches come off the latest `master` (current mainline branch `timeline-scroll`).
-- Do not open PRs upstream; work lands on the fork. Measure diffs and rebases against `origin/master`, never `origin/dev`.
+- This is the Vulkara desktop client. The product is the **Electron desktop client** (`packages/desktop` + `packages/app`), not the TUI.
+- Start the client by default: `bun run dev:desktop` at the repository root. When changing only the client, leave the TUI and the CLI interaction alone.
+- Work lands on the fork. Measure diffs and rebases against `origin/master`.
 
 ## Live Desktop Diagnostics
 
@@ -39,7 +38,7 @@ Valid types are `feat`, `fix`, `docs`, `chore`, `refactor`, and `test`. Scopes a
 
 Examples: `fix(app): land a reopened timeline at the end it left`, `docs: update contributing guide`, `chore(sdk): regenerate types`.
 
-Do not add upstream release-note SVGs, `.changeset` files, or beta "What's new" entries; this fork does not publish to the upstream beta.
+Do not add release-note SVGs, `.changeset` files, or beta "What's new" entries; this fork does not publish to a beta.
 
 ## Style Guide
 

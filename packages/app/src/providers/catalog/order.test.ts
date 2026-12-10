@@ -4,7 +4,7 @@ import { isPopularProvider, popularProviders, providerRank } from "./order"
 describe("provider order", () => {
   test("pins the providers the client recommends", () => {
     expect([...popularProviders]).toEqual([
-      "opencode-go",
+      "vulkara-go",
       "anthropic",
       "openai",
       "google",
@@ -28,9 +28,9 @@ describe("provider order", () => {
     expect(isPopularProvider("zhipuai")).toBe(true)
   })
 
-  test("hides the Vulkara Console provider while keeping OpenCode Go", () => {
-    expect(isPopularProvider("opencode")).toBe(false)
-    expect(isPopularProvider("opencode-go")).toBe(true)
+  test("hides the Vulkara Console provider while keeping Vulkara Go", () => {
+    expect(isPopularProvider("vulkara")).toBe(false)
+    expect(isPopularProvider("vulkara-go")).toBe(true)
   })
 
   test("ranks a provider outside the pinned set last", () => {

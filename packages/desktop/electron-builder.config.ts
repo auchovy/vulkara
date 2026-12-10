@@ -55,7 +55,7 @@ const APP_IDS = {
 // ELF binary matches the glob and is parsed as a desktop entry, so
 // integration fails with `Malformed desktop entry: Unexpected char '\x7f' at 0`
 // (0x7F is the first byte of the ELF magic).
-// https://github.com/anomalyco/opencode/issues/51867
+// https://github.com/auchovy/vulkara/issues/51867
 // Strip a trailing `.desktop` so the executable can never collide with the
 // desktop-entry glob. Beta/dev appIds end in `.beta`/`.dev` and are unaffected.
 function linuxExecutableName(appId: string): string {
@@ -86,7 +86,7 @@ const getBase = (appId: string): Configuration => {
       "out/**/*",
       "resources/**/*",
       "!resources/distribution{,/**/*}",
-      "!resources/opencode-cli*",
+      "!resources/vulkara-cli*",
       // The embedding runtime is ~70 MB of native binaries and model data; like the CLI it stays
       // out of the asar and rides extraResources as plain files.
       "!resources/embedding{,/**/*}",
@@ -118,7 +118,7 @@ const getBase = (appId: string): Configuration => {
       {
         from: "resources/",
         to: "",
-        filter: ["opencode-cli", "opencode-cli.exe", "opencode-cli.version"],
+        filter: ["vulkara-cli", "vulkara-cli.exe", "vulkara-cli.version"],
       },
       // Copied into the user's ~/.distribution on launch; kept out of app.asar so the copy starts
       // without parsing the whole archive header. Only the prod channel prepares this directory.
@@ -147,13 +147,13 @@ const getBase = (appId: string): Configuration => {
 
       if (arch !== target.cpu) throw new Error(`Packaging ${arch} Electron with the ${target.target} CLI`)
       const resources = context.packager.getResourcesDir(context.appOutDir)
-      const cli = path.join(resources, context.electronPlatformName === "win32" ? "opencode-cli.exe" : "opencode-cli")
+      const cli = path.join(resources, context.electronPlatformName === "win32" ? "vulkara-cli.exe" : "vulkara-cli")
 
       const file = await stat(cli)
 
       if (!file.isFile() || file.size === 0) throw new Error(`Bundled CLI must be a non-empty file: ${cli}`)
       await NativeArch.verify(cli, arch)
-      const version = path.join(path.dirname(cli), "opencode-cli.version")
+      const version = path.join(path.dirname(cli), "vulkara-cli.version")
 
       if ((await stat(version)).size === 0) throw new Error(`Bundled CLI version must be a non-empty file: ${version}`)
 
@@ -306,7 +306,7 @@ export function getConfig() {
         productName: "Vulkara Dev",
         publish: {
           provider: "generic",
-          url: "https://opencode.ai/update/api/dev/desktop/vulkara/",
+          url: "https://vk.tianhan.cc/update/api/dev/desktop/vulkara/",
           channel: "latest",
         },
         deb: { fpm: [...previewCompressionFpm("deb"), metainfoFpm(appId)] },
@@ -325,7 +325,7 @@ export function getConfig() {
         protocols: { name: "Vulkara Beta", schemes: ["vulkara"] },
         publish: {
           provider: "generic",
-          url: "https://opencode.ai/update/api/beta/desktop/vulkara/",
+          url: "https://vk.tianhan.cc/update/api/beta/desktop/vulkara/",
           channel: "latest",
         },
         deb: { fpm: [...previewCompressionFpm("deb"), metainfoFpm(appId)] },
@@ -349,11 +349,11 @@ export function getConfig() {
         dmg: { icon: "resources/icons/icon.icns" },
         publish: {
           provider: "generic",
-          url: "https://opencode.ai/update/api/latest/desktop/vulkara/",
+          url: "https://vk.tianhan.cc/update/api/latest/desktop/vulkara/",
           channel: "latest",
         },
         deb: { fpm: [metainfoFpm(appId), legacyDesktopEntryFpm] },
-        rpm: { packageName: "opencode", fpm: [rpmNoBuildIdLinksFpm, metainfoFpm(appId), legacyDesktopEntryFpm] },
+        rpm: { packageName: "vulkara", fpm: [rpmNoBuildIdLinksFpm, metainfoFpm(appId), legacyDesktopEntryFpm] },
       }
     }
   }

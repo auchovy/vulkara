@@ -196,7 +196,7 @@ function serve() {
       open(socket) {
         const transport = socketTransport(socket)
         transports.set(socket.data.id, transport)
-        const client = new Client({ name: "opencode", version: "1.0.0" })
+        const client = new Client({ name: "vulkara", version: "1.0.0" })
         const closed = new Promise<void>((resolve) => {
           client.onclose = resolve
         })

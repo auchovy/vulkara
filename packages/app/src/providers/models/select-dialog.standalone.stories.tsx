@@ -61,7 +61,7 @@ const models: StoryModel[] = [
   makeModel({
     id: "kimi-k3",
     name: "Kimi K3",
-    providerID: "opencode-go",
+    providerID: "vulkara-go",
     providerName: "Vulkara Go",
     family: "kimi",
     inputCost: 1,
@@ -71,7 +71,7 @@ const models: StoryModel[] = [
   makeModel({
     id: "big-pickle",
     name: "Big Pickle",
-    providerID: "opencode",
+    providerID: "vulkara",
     providerName: "Vulkara Zen",
     family: "pickle",
     inputCost: 0,
@@ -80,7 +80,7 @@ const models: StoryModel[] = [
   makeModel({
     id: "claude-opus-5-5",
     name: "Claude Opus 5.5",
-    providerID: "opencode",
+    providerID: "vulkara",
     providerName: "Vulkara Zen",
     family: "claude-opus",
     inputCost: 5,

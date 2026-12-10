@@ -3,7 +3,7 @@
 ## Structure
 
 - This is a standard Astro website with a fully owned frontend.
-- Only `base` in `astro.config.ts` should know the deployment subpath. Use `import.meta.env.BASE_URL` everywhere else.
+- The site is served from the host root; keep `base` at `/`. Use `import.meta.env.BASE_URL` everywhere else.
 - The documentation feature is self-contained under `src/docs/` and renders through the thin route in `src/pages/docs/`.
 - Do not add a documentation frontend framework; this package owns the UI directly.
 - Keep the installer route dynamic. The API reference imports `packages/protocol/openapi.json` directly, and `bun run generate` copies it to the gitignored `public/openapi.json`.

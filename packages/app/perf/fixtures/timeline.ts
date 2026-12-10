@@ -440,7 +440,7 @@ function provider() {
   return {
     all: [
       {
-        id: "opencode",
+        id: "vulkara",
         name: "Vulkara",
         models: { "claude-opus-4-6": { id: "claude-opus-4-6", name: "Claude Opus 4.6", limit: { context: 200_000 } } },
       },

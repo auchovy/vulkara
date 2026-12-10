@@ -1,6 +1,6 @@
 import { Plugin } from "@vulkara/vix/tui"
 
-// A slot that returns bare text next to a well-formed one (anomalyco/opencode#58112).
+// A slot that returns bare text next to a well-formed one (auchovy/vulkara#58112).
 export default Plugin.define({
   id: "fixture.slot-string",
   setup(context) {

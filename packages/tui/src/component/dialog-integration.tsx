@@ -48,7 +48,7 @@ import {
 
 const INTEGRATION_PRIORITY: Record<string, number> = {
   vulkara: 0,
-  "opencode-go": 1,
+  "vulkara-go": 1,
   openai: 2,
   "github-copilot": 3,
   anthropic: 4,

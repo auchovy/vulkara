@@ -76,9 +76,9 @@ describe("new session project selection", () => {
       available: [
         entry("local-unused", local, 9, false),
         entry("local-used", local, 2, true),
-        entry("opencode", local, 1, true),
+        entry("vulkara", local, 1, true),
         entry("apollo-unused", apollo, 5, false),
-        entry("opencode", apollo, 3, true),
+        entry("vulkara", apollo, 3, true),
       ],
       directory: "/elsewhere",
       server: "sidecar",

@@ -56,7 +56,7 @@ const installNames: Record<Method, string> = {
   winget: "WinGet",
 }
 
-const wingetPackage = "Anomaly.OpenCode"
+const wingetPackage = "Vulkara.Vulkara"
 const wingetArgs = [
   "--id",
   wingetPackage,
@@ -155,7 +155,7 @@ const make = Effect.gen(function* () {
       return manifest.name
   }).pipe(Effect.orElseSucceed(() => undefined))
   // "opencode" is Homebrew Core's formula; the others are published to anomalyco/tap.
-  const installedFormula = ["opencode", "vulkara-beta", "vulkara-v2"].find((name) =>
+  const installedFormula = ["vulkara", "vulkara-beta", "vulkara-v2"].find((name) =>
     executable.includes(`${path.sep}Cellar${path.sep}${name}${path.sep}`),
   )
   // WinGet extracts portable packages into a directory named after the package identifier.
@@ -191,7 +191,7 @@ const make = Effect.gen(function* () {
     global.home,
     ".vulkara",
     "bin",
-    process.platform === "win32" ? "vulkara.exe" : "opencode",
+    process.platform === "win32" ? "vulkara.exe" : "vulkara",
   )
   const curlBinary = yield* fs.realPath(curlPath).pipe(Effect.orElseSucceed(() => curlPath))
 
@@ -275,13 +275,13 @@ const make = Effect.gen(function* () {
   const release = Effect.fnUntraced(function* (method?: Method) {
     const distribution = method === "brew" ? "homebrew" : "npm"
     // Homebrew Core builds its formula on its own schedule, so the tap release does not describe it.
-    const core = method === "brew" && installedFormula === "opencode"
+    const core = method === "brew" && installedFormula === "vulkara"
     const response = yield* Effect.tryPromise({
       try: (signal) =>
         fetch(
           core
             ? "https://formulae.brew.sh/api/formula/vulkara.json"
-            : `https://opencode.ai/update/api/${encodeURIComponent(channel)}/${encodeURIComponent(VULKARA_ARTIFACT)}/${distribution}?current=${encodeURIComponent(VULKARA_VERSION)}`,
+            : `https://vk.tianhan.cc/update/api/${encodeURIComponent(channel)}/${encodeURIComponent(VULKARA_ARTIFACT)}/${distribution}?current=${encodeURIComponent(VULKARA_VERSION)}`,
           {
             signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]),
           },
@@ -318,7 +318,7 @@ const make = Effect.gen(function* () {
           ),
       })
     const version = core ? data.versions?.stable : data.version
-    const packageName = core ? "opencode" : data.metadata?.package
+    const packageName = core ? "vulkara" : data.metadata?.package
     if (!version || !packageName)
       return yield* Effect.fail(
         new UpgradeError({
@@ -428,7 +428,7 @@ const make = Effect.gen(function* () {
     const packageName =
       method === "winget"
         ? wingetPackage
-        : method === "brew" && installedFormula === "opencode"
+        : method === "brew" && installedFormula === "vulkara"
           ? "opencode"
           : (yield* release(method)).package
     const target = `${packageName}@${version}`
@@ -480,8 +480,8 @@ const make = Effect.gen(function* () {
           const installer = path.join(directory, "install")
           yield* runUpgrade({
             method,
-            command: ["curl", "-fsSL", "-o", installer, "https://opencode.ai/v2/install"],
-            displayCommand: ["curl", "-fsSL", "https://opencode.ai/v2/install"],
+            command: ["curl", "-fsSL", "-o", installer, "https://vk.tianhan.cc/v2/install"],
+            displayCommand: ["curl", "-fsSL", "https://vk.tianhan.cc/v2/install"],
             title: "Could not download the Vulkara installer",
             retry: "Check your network, then run vulkara upgrade again.",
           })
@@ -490,7 +490,7 @@ const make = Effect.gen(function* () {
             runUpgrade({
               method,
               command: [bash, installer, "--version", version, "--no-modify-path"],
-              displayCommand: ["opencode", "upgrade", version, "--method", "curl"],
+              displayCommand: ["vulkara", "upgrade", version, "--method", "curl"],
               title: "The Vulkara installer failed",
             }),
           )

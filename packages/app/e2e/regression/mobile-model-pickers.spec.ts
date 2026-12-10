@@ -322,12 +322,12 @@ async function openPickerSession(page: Page, direction: "ltr" | "rtl", paid: boo
     ...fixture,
     sessions: fixture.sessions.map((session) => ({
       ...session,
-      model: { id: "mobile-a", providerID: "opencode", variant: "balanced" },
+      model: { id: "mobile-a", providerID: "vulkara", variant: "balanced" },
     })),
     provider: {
       all: [
         {
-          id: "opencode",
+          id: "vulkara",
           name: "Vulkara",
           models: Object.fromEntries(
             ["a", "b", "c"].map((id) => [
@@ -349,7 +349,7 @@ async function openPickerSession(page: Page, direction: "ltr" | "rtl", paid: boo
         },
       ],
       connected: ["opencode"],
-      default: { providerID: "opencode", modelID: "mobile-a" },
+      default: { providerID: "vulkara", modelID: "mobile-a" },
     },
     pageMessages: () => ({ items: [] }),
   })
@@ -359,7 +359,7 @@ async function openPickerSession(page: Page, direction: "ltr" | "rtl", paid: boo
     localStorage.setItem(
       "vulkara.global.dat:model",
       JSON.stringify({
-        user: ["a", "b", "c"].map((id) => ({ providerID: "opencode", modelID: `mobile-${id}`, visibility: "show" })),
+        user: ["a", "b", "c"].map((id) => ({ providerID: "vulkara", modelID: `mobile-${id}`, visibility: "show" })),
         recent: [],
         variant: {},
       }),

@@ -1168,7 +1168,7 @@ describe("ShellTool", () => {
           layer: Layer.effect(
             PluginSupervisor.Service,
             registerToolPlugin(ShellTool.Plugin, {
-              app: { name: "opencode", version: "test", channel },
+              app: { name: "vulkara", version: "test", channel },
             }).pipe(Effect.as(PluginSupervisor.Service.of({ retry: () => Effect.void }))),
           ),
           deps: [

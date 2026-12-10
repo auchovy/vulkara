@@ -1,6 +1,7 @@
 import type { Platform } from "@vulkara/app/desktop"
 import type { ElectronAPI } from "../api-types"
 import type { DiagnosticsMainSnapshot } from "../../shared/diagnostics"
+import type { UpdateState } from "../../shared/ipc-rpc/update"
 import { setPinchZoomEnabled, setZoomLevel, webviewZoom, zoomLevel } from "../window/zoom"
 import { windowFullscreen } from "../window/fullscreen"
 import { DragCancelEvent } from "../../shared/ipc-transport"
@@ -22,6 +23,9 @@ export type DesktopWindowState = {
  */
 export type DesktopPlatform = Platform & {
   readDiagnosticsMain(): Promise<DiagnosticsMainSnapshot>
+  updateCheck(): Promise<UpdateState>
+  updateDownload(): Promise<UpdateState>
+  updateOpen(): Promise<boolean>
 }
 
 export function createDesktopPlatform(api: ElectronAPI, windowState: DesktopWindowState): DesktopPlatform {
@@ -38,6 +42,9 @@ export function createDesktopPlatform(api: ElectronAPI, windowState: DesktopWind
     exportDebugLogs: () => api.exportDebugLogs(),
     writeDiagnostics: (input) => api.writeDiagnostics(input),
     readDiagnosticsMain: () => api.readDiagnosticsMain(),
+    updateCheck: () => api.updateCheck(),
+    updateDownload: () => api.updateDownload(),
+    updateOpen: () => api.updateOpen(),
     setForceFocus: (enabled) => api.setForceFocus(enabled),
     recordFatalRendererError: (error) => api.recordFatalRendererError(error),
     restart: async () => api.relaunch(),
