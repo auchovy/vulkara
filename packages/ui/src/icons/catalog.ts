@@ -596,7 +596,7 @@ const icons = {
   },
   notifications: {
     viewBox: "0 0 16 16",
-    body: `<g ${outline16}><path d="M1.5 5C1.5 3.62 2.62 2.5 4 2.5H7.5C8.6 2.5 9.5 3.4 9.5 4.5V8.5C9.5 9.6 8.6 10.5 7.5 10.5H5.9L4 12C3.7 12.25 3.2 12.05 3.2 11.65V10.3C2.2 10.1 1.5 9.2 1.5 8.2V5Z"/></g><circle cx="12.6" cy="3.4" r="1.9" fill="currentColor"/>`,
+    body: `<g ${outline16}><path d="M4.9 7.6V5.5a3.1 3.1 0 0 1 6.2 0v2.1l1.5 2.5H3.4l1.5-2.5Z"/></g><circle cx="8" cy="12.6" r="1.1" fill="currentColor"/>`,
   },
   // One mark per built-in tool, keyed `tool-<name>`; a tool declares its mark on `Tool.Info.icon`.
   ...toolIcons,
