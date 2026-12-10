@@ -1,6 +1,7 @@
 import { NodeFileSystem } from "@effect/platform-node"
 import { validateRoutes } from "@opentunnel/client/effect"
 import { Service, type Info } from "@vulkara/client/effect/service"
+import { fallback } from "@vulkara/client/service"
 import { Global } from "@vulkara/util/global"
 import { VULKARA_VERSION } from "../src/version"
 import { expect, test } from "bun:test"
@@ -19,6 +20,22 @@ import { isolatedEnv, transpilerCache } from "./fixture/environment"
 import { testEffect } from "../../core/test/lib/effect"
 
 const it = testEffect(NodeFileSystem.layer)
+
+test("every channel registers in the file its clients discover", () => {
+  const cases = [
+    ["latest", "service.json"],
+    ["dev", "service.json"],
+    ["beta", "service.json"],
+    ["prod", "service.json"],
+    ["local", "service-local.json"],
+    ["preview-a", "service-preview-a.json"],
+  ] as const
+
+  for (const [channel, name] of cases) {
+    expect(ServiceConfig.filename(channel)).toBe(name)
+    expect(path.basename(fallback(channel))).toBe(name)
+  }
+})
 
 test("managed service ports are stable per installation channel", () => {
   expect(ServiceConfig.defaultPort("latest", "linux")).toBe(0xc0de)

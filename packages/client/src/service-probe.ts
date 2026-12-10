@@ -35,9 +35,24 @@ function fail(message: string) {
   return { _tag: "fail" as const, error: new Error(message) }
 }
 
-/** The default registration file. */
-export function fallback() {
-  return join(process.env["XDG_STATE_HOME"] ?? join(homedir(), ".local", "state"), "vulkara", "service.json")
+/**
+ * The registration file name of a channel. The release channels share `service.json`; a preview channel gets its own
+ * file and port so two of them can run side by side. The service writes its registration under this name, so a client
+ * that guesses another one never finds it.
+ */
+export function channelFilename(channel: string) {
+  if (channel === "latest" || channel === "dev" || channel === "beta" || channel === "next" || channel === "prod")
+    return "service.json"
+  return `service-${channel.replace(/[^a-zA-Z0-9._-]/g, "-")}.json`
+}
+
+/** The default registration file of a channel. */
+export function fallback(channel = "dev") {
+  return join(
+    process.env["XDG_STATE_HOME"] ?? join(homedir(), ".local", "state"),
+    "vulkara",
+    channelFilename(channel),
+  )
 }
 
 /** Whether two registrations describe the same service instance. */

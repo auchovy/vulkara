@@ -1,7 +1,7 @@
 import { Global } from "@vulkara/util/global"
 import { VULKARA_CHANNEL, VULKARA_VERSION } from "../version"
 import { Hash } from "@vulkara/util/hash"
-import { Service } from "@vulkara/client/effect/service"
+import { channelFilename, Service } from "@vulkara/client/effect/service"
 import { Effect, FileSystem, Option, Schedule, Schema } from "effect"
 import { randomBytes } from "crypto"
 import path from "path"
@@ -38,9 +38,9 @@ const decodeLegacy = Schema.decodeUnknownOption(
 )
 const decodeRegistration = Schema.decodeUnknownEffect(Schema.fromJsonString(Service.Info))
 
+// The registration name belongs to the client discovery contract, so both sides ask the same function.
 export function filename(channel = VULKARA_CHANNEL) {
-  if (channel === "latest" || channel === "dev" || channel === "beta" || channel === "next") return "service.json"
-  return `service-${channel.replace(/[^a-zA-Z0-9._-]/g, "-")}.json`
+  return channelFilename(channel)
 }
 
 export function defaultPort(channel = VULKARA_CHANNEL, platform = process.platform) {
