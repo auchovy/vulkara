@@ -9,6 +9,8 @@ export interface Source {
   readonly port: number
   readonly user: string
   readonly database?: string
+  /** TLS: HTTPS for the HTTP engines, rediss for Redis. The SQL drivers stay on plain connections. */
+  readonly secure?: boolean
   readonly passwordEnv?: string
   /** Only set when a user accepted putting a plaintext password in vulkara.json. */
   readonly password?: string
@@ -17,10 +19,8 @@ export interface Source {
 export interface Settings {
   readonly sources: readonly Source[]
   readonly defaultSource?: string
-  readonly python: string
   readonly timeout: number
   readonly maxRows: number
-  readonly toolDirectory?: string
   /** Entries the user wrote that could not be parsed; they are reported instead of silently dropped. */
   readonly errors: readonly string[]
 }
@@ -29,14 +29,10 @@ export interface Settings {
  * Source entries come from two places: `vulkara.json` options (static, committed with the project) and the plugin's
  * user-level `configuration` (runtime, string[] only). Later entries win by name, so the runtime config can correct a
  * project default without duplicating it.
- *
- * `runtimePython` is the interpreter the host prepared from the manifest's `runtime`. It wins over both configurations
- * because the drivers the host installed live in that environment, not in the interpreter the user names.
  */
 export function settings(
   options: Readonly<Record<string, unknown>>,
   config: Readonly<Record<string, unknown>>,
-  runtimePython?: string,
 ): Settings {
   const parsed = [parseEntries(options.sources), parseEntries(config.sources)]
   const sources = parsed.flatMap((entry) => entry.sources)
@@ -46,10 +42,8 @@ export function settings(
   return {
     sources: merged,
     defaultSource: text(config.defaultSource) ?? text(options.defaultSource),
-    python: runtimePython ?? text(config.python) ?? text(options.python) ?? "python3",
     timeout: number(config.timeout) ?? number(options.timeout) ?? 30,
     maxRows: integer(config.maxRows) ?? integer(options.maxRows) ?? 200,
-    toolDirectory: text(config.toolDirectory) ?? text(options.toolDirectory),
     errors,
   }
 }
@@ -99,6 +93,7 @@ function parseEntry(entry: unknown): Source | string {
     port: integer(record.port) ?? Dialects.DEFAULT_PORT[dialect],
     user: text(record.user) ?? Dialects.DEFAULT_USER[dialect],
     database: text(record.database),
+    secure: record.secure === true,
     passwordEnv: text(record.passwordEnv),
     password: text(record.password),
   }
@@ -107,6 +102,9 @@ function parseEntry(entry: unknown): Source | string {
 /**
  * `name=dm://user@host:5236/schema` or the same URL without a name, in which case the name is derived from it. Passwords
  * never belong in this string: use `passwordEnv` or the encrypted plugin secret `source.<name>.password`.
+ *
+ * `rediss://` and a `?secure=true` query both select TLS. The SQL drivers ignore the flag, so the shorthand cannot
+ * promise TLS they do not implement.
  */
 function parseString(entry: string): Source | string {
   const trimmed = entry.trim()
@@ -122,14 +120,16 @@ function parseString(entry: string): Source | string {
     return `Cannot parse data source: ${trimmed}. Expected name=dm://user@host:5236/database.`
   }
 
-  const dialect = url.protocol.replace(/:$/, "")
-  if (!Dialects.is(dialect)) return `The protocol of ${trimmed} must be dm / mysql / pg.`
+  const scheme = url.protocol.replace(/:$/, "")
+  const dialect = Dialects.parse(scheme)
+  if (!dialect) return `The protocol of ${trimmed} must be one of ${Dialects.VALUES.join(" / ")}.`
 
   const port = url.port ? Number(url.port) : Dialects.DEFAULT_PORT[dialect]
   if (!Number.isInteger(port) || port < 1 || port > 65535) return `Invalid port in data source ${trimmed}.`
 
   const database = decodeURIComponent(url.pathname.replace(/^\//, "")) || undefined
   const user = decodeURIComponent(url.username) || Dialects.DEFAULT_USER[dialect]
+  const secure = scheme === "rediss" || url.searchParams.get("secure") === "true"
 
   return {
     name: name || `${dialect}:${url.hostname}${database ? `/${database}` : ""}`,
@@ -138,6 +138,7 @@ function parseString(entry: string): Source | string {
     port,
     user,
     database,
+    ...(secure ? { secure } : {}),
   }
 }
 

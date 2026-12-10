@@ -42,9 +42,48 @@ describe("sources", () => {
   })
 
   test("reports bad entries instead of dropping them silently", () => {
-    const settings = Sources.settings({ sources: ["oracle://host/db", "name=broken"] }, {})
+    const settings = Sources.settings({ sources: ["mssql://host/db", "name=broken"] }, {})
     expect(settings.sources).toEqual([])
     expect(settings.errors).toHaveLength(2)
+  })
+
+  test("parses every engine with its own defaults", () => {
+    const settings = Sources.settings(
+      {
+        sources: [
+          "fin=ora://scott@10.0.0.8/ORCLPDB1",
+          "cache=redis://10.0.0.9/2",
+          "logs=es://10.0.0.10",
+          "mq=rabbitmq://monitor@10.0.0.11",
+          "amq=activemq://10.0.0.12",
+        ],
+      },
+      {},
+    )
+    expect(settings.errors).toEqual([])
+    expect(settings.sources.map((source) => [source.name, source.dialect, source.port, source.user, source.database])).toEqual([
+      ["fin", "oracle", 1521, "scott", "ORCLPDB1"],
+      ["cache", "redis", 6379, "", "2"],
+      ["logs", "elasticsearch", 9200, "", undefined],
+      ["mq", "rabbitmq", 15672, "monitor", undefined],
+      ["amq", "activemq", 8161, "admin", undefined],
+    ])
+  })
+
+  test("reads TLS from the scheme or the secure flag", () => {
+    const settings = Sources.settings(
+      {
+        sources: [
+          "cache=rediss://cache.example:6380/0",
+          "logs=es://10.0.0.10:9243?secure=true",
+          { name: "mq", dialect: "rabbitmq", host: "10.0.0.11", secure: true },
+          "plain=es://10.0.0.12:9200",
+        ],
+      },
+      {},
+    )
+    expect(settings.errors).toEqual([])
+    expect(settings.sources.map((source) => source.secure)).toEqual([true, true, true, undefined])
   })
 
   test("names the password environment variable", () => {
@@ -67,5 +106,8 @@ describe("dialect SQL", () => {
     expect(Dialects.columns("dm", "orders", "BIZ")).toContain("all_tab_columns")
     expect(Dialects.columns("mysql", "orders")).toContain("information_schema.columns")
     expect(Dialects.columns("pg", "orders")).toContain("current_schema()")
+    expect(Dialects.tables("oracle", "REPORT")).toContain("upper('REPORT')")
+    expect(Dialects.tables("oracle")).toContain("user_tables")
+    expect(Dialects.columns("oracle", "orders")).toContain("user_tab_columns")
   })
 })

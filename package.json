@@ -59,6 +59,7 @@
       "@corvu/drawer": "0.2.4",
       "@types/luxon": "3.7.1",
       "@types/node": "24.12.2",
+      "@types/pg": "8.23.1",
       "@types/semver": "7.7.1",
       "@tsconfig/node22": "22.0.2",
       "@tsconfig/bun": "1.0.9",
@@ -73,6 +74,7 @@
       "@solid-primitives/storage": "4.4.0",
       "@tailwindcss/vite": "4.1.11",
       "diff": "8.0.4",
+      "dmdb": "1.0.52452",
       "dompurify": "3.4.17",
       "drizzle-kit": "1.0.0-rc.5-ab785fc",
       "drizzle-orm": "1.0.0-rc.5-169397b",
@@ -85,6 +87,8 @@
       "luxon": "3.6.1",
       "marked": "18.0.11",
       "marked-shiki": "1.2.1",
+      "mysql2": "3.26.1",
+      "pg": "8.23.1",
       "@playwright/test": "1.60.0",
       "semver": "7.7.4",
       "typescript": "npm:@typescript/typescript6@6.0.2",
@@ -104,7 +108,10 @@
       "solid-js": "1.9.17",
       "solid-sonner": "0.3.1",
       "vite-plugin-solid": "2.11.10",
-      "@lydell/node-pty": "1.2.0-beta.12"
+      "@lydell/node-pty": "1.2.0-beta.12",
+      "ioredis": "6.1.1",
+      "oracledb": "26.1.0",
+      "@types/oracledb": "26.0.1"
     }
   },
   "devDependencies": {

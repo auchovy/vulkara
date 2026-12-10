@@ -4,7 +4,10 @@ Each directory is an Vulkara plugin. Plugins can be installed from Git URLs, not
 
 Most of these packages are not loaded automatically from a checkout. Do not add them to Core's dependencies, its built-in plugin registry, or the repository's `.vulkara/plugins/` directory.
 
-**DBRO is built in.** Its server entry is registered in `packages/core/src/plugin/internal.ts`, so it loads with the app instead of being installed. Its identity, display, interpreter requirement and configuration live in code (`server/main.ts`), not in `METAINF`; `METAINF` and the pack scripts remain build metadata for the bundle form. Only its file assets ship as files: `packages/desktop/script/distribution.ts` copies `assets/dbro` (Python executors) into `resources/builtin`, the sidecar reads them through `VULKARA_BUILTIN_ASSETS`, and a worktree run reads them relative to the module.
+**DBRO ships as a `.vix`.** Its server entry (`server/main.ts`) declares identity, display and configuration in code;
+`METAINF` carries the same metadata for the bundle form, and `distribution.ts` builds and packs it like every other
+plugin. The database drivers are bundled into `server/main.js`, so it ships no file assets and needs no interpreter on
+the machine.
 
 **Webright is not a plugin.** It is a Core tool at `packages/core/src/tool/plugin/webright.ts`, registered in the `pre` group of `packages/core/src/plugin/internal.ts`. Its skill body compiles into the sidecar; `distribution.ts` ships only Playwright's driver under `resources/builtin/webright/playwright-core`.
 
@@ -12,5 +15,5 @@ Every other package here is built into an `.vix`: `packages/desktop/script/distr
 
 | Plugin                       | Directory                 | Form         |
 | ---------------------------- | ------------------------- | ------------ |
-| [DBRO](dbro/README.md)       | `plugins/dbro`   | built-in |
+| [DBRO](dbro/README.md)       | `plugins/dbro`   | `.vix` |
 | [Orchestrator](orchestrator/README.md) | `plugins/orchestrator` | `.vix` |
