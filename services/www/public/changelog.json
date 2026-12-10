@@ -1,0 +1,22 @@
+{
+  "releases": [
+    {
+      "tag": "v3.6.0",
+      "highlights": [
+        {
+          "source": "Desktop",
+          "items": [
+            {
+              "title": "打包版启动修复",
+              "description": "正式通道的客户端现在能找到自己启动的后台服务，不再卡在加载页两分钟。"
+            },
+            {
+              "title": "插件开发套件",
+              "description": "插件 SDK 随客户端发布，创建者技能重写：本地就能打出一个能运行的 .vix。"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

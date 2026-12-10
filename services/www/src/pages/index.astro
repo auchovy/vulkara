@@ -5,6 +5,9 @@ const base = import.meta.env.BASE_URL
 
 // The store publishes one row per platform. A platform it does not serve yet keeps the pending state,
 // so the page never shows a download link that has nothing behind it.
+// 分发服务自己的子域；页面下方的内联脚本也用这个地址取安装包列表。
+const storeUrl = "https://store.tianhan.cc"
+
 const platforms = [
   { id: "win-x64", platform: "Windows", arch: "x64" },
   { id: "darwin-arm64", platform: "macOS", arch: "Apple 芯片" },
@@ -396,6 +399,7 @@ $ bun install && bun run dev:desktop`}</code></pre>
             <code>.vix</code> 单文件插件：服务端工具、界面和技能打在一个包里，放进插件目录即被加载。
           </p>
           <a class="manual" href={`${base}vix/`}>插件开发手册 →</a>
+          <a class="manual" href={storeUrl}>插件分发服务 →</a>
         </section>
       </div>
 
