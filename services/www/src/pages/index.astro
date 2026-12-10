@@ -3,12 +3,12 @@ import desktop from "../../../../packages/desktop/package.json"
 
 const base = import.meta.env.BASE_URL
 
-// Fill in a url when the release artifacts are published; an empty url renders
-// the platform column as unavailable instead of shipping a dead download link.
-const downloads = [
-  { platform: "Windows", arch: "x64", url: "" },
-  { platform: "macOS", arch: "Apple 芯片", url: "" },
-  { platform: "macOS", arch: "Intel 芯片", url: "" },
+// The store publishes one row per platform. A platform it does not serve yet keeps the pending state,
+// so the page never shows a download link that has nothing behind it.
+const platforms = [
+  { id: "win-x64", platform: "Windows", arch: "x64" },
+  { id: "darwin-arm64", platform: "macOS", arch: "Apple 芯片" },
+  { id: "darwin-x64", platform: "macOS", arch: "Intel 芯片" },
 ]
 
 const chapters = [
@@ -37,18 +37,46 @@ const github = "https://github.com/auchovy/vulkara"
     <link rel="icon" type="image/svg+xml" href={`${base}favicon.svg`} />
     <title>下载 Vulkara</title>
     <style>
+/* 浅色是原来的配色；深色跟随系统，只换这一组变量。 */
+:root {
+  color-scheme: light dark;
+  --paper: #ffffff;
+  --ink: #000000;
+  --ink-soft: #333333;
+  --muted: #555555;
+  --faint: #888888;
+  --hairline: #bbbbbb;
+  --edge: #e5e5e5;
+  --shade: #f5f5f5;
+  --link: #0033aa;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #0e0e10;
+    --ink: #e8e8ea;
+    --ink-soft: #cfcfd3;
+    --muted: #a2a2a8;
+    --faint: #7c7c84;
+    --hairline: #3d3d43;
+    --edge: #2a2a30;
+    --shade: #17171a;
+    --link: #8fa9ff;
+  }
+}
+
       * {
         box-sizing: border-box;
       }
 
       html {
-        background: #ffffff;
+        background: var(--paper);
       }
 
       body {
         margin: 0;
-        background: #ffffff;
-        color: #000000;
+        background: var(--paper);
+        color: var(--ink);
         font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "PingFang SC", "Microsoft YaHei", monospace;
         font-size: 14px;
         line-height: 1.7;
@@ -56,12 +84,12 @@ const github = "https://github.com/auchovy/vulkara"
       }
 
       ::selection {
-        background: #000000;
-        color: #ffffff;
+        background: var(--ink);
+        color: var(--paper);
       }
 
       a {
-        color: #0033aa;
+        color: var(--link);
         text-decoration: none;
       }
 
@@ -82,8 +110,8 @@ const github = "https://github.com/auchovy/vulkara"
         justify-content: space-between;
         align-items: center;
         gap: 16px;
-        border-top: 2px solid #000000;
-        border-bottom: 2px solid #000000;
+        border-top: 2px solid var(--ink);
+        border-bottom: 2px solid var(--ink);
         padding: 4px 0;
         font-size: 13px;
         font-weight: 700;
@@ -91,7 +119,7 @@ const github = "https://github.com/auchovy/vulkara"
       }
 
       .manhead a {
-        color: #000000;
+        color: var(--ink);
       }
 
       .brand {
@@ -107,7 +135,7 @@ const github = "https://github.com/auchovy/vulkara"
       }
 
       .manhead .ver {
-        color: #888888;
+        color: var(--faint);
         font-weight: 400;
       }
 
@@ -122,7 +150,7 @@ const github = "https://github.com/auchovy/vulkara"
       h1::after {
         content: "|";
         margin-left: 8px;
-        color: #0033aa;
+        color: var(--link);
         animation: blink 1.2s step-end infinite;
       }
 
@@ -138,15 +166,15 @@ const github = "https://github.com/auchovy/vulkara"
         padding: 0;
         list-style: none;
         grid-template-columns: repeat(3, minmax(0, 1fr));
-        border-top: 2px solid #000000;
-        border-bottom: 2px solid #000000;
+        border-top: 2px solid var(--ink);
+        border-bottom: 2px solid var(--ink);
       }
 
       .platforms li {
         display: flex;
         padding: 18px 24px 20px;
         flex-direction: column;
-        border-left: 1px dashed #bbbbbb;
+        border-left: 1px dashed var(--hairline);
       }
 
       .platforms li:first-child {
@@ -163,14 +191,14 @@ const github = "https://github.com/auchovy/vulkara"
       .arch {
         margin-top: 2px;
         font-size: 12.5px;
-        color: #555555;
+        color: var(--muted);
       }
 
       .status {
         margin: auto 0 0;
         padding-top: 24px;
         font-size: 13px;
-        color: #888888;
+        color: var(--faint);
       }
 
       .status::before {
@@ -194,7 +222,7 @@ const github = "https://github.com/auchovy/vulkara"
         align-items: baseline;
         gap: 10px;
         padding-bottom: 6px;
-        border-bottom: 2px solid #000000;
+        border-bottom: 2px solid var(--ink);
         font-size: 13px;
         font-weight: 700;
         letter-spacing: 0.06em;
@@ -202,7 +230,7 @@ const github = "https://github.com/auchovy/vulkara"
 
       .section::before {
         content: "//";
-        color: #888888;
+        color: var(--faint);
         font-weight: 400;
       }
 
@@ -210,8 +238,8 @@ const github = "https://github.com/auchovy/vulkara"
         margin: 16px 0 0;
         padding: 14px 16px;
         overflow-x: auto;
-        border: 1px solid #000000;
-        background: #f5f5f5;
+        border: 1px solid var(--ink);
+        background: var(--shade);
         font-size: 13px;
         line-height: 1.8;
       }
@@ -219,7 +247,7 @@ const github = "https://github.com/auchovy/vulkara"
       .note {
         margin: 16px 0 0;
         max-width: 34em;
-        color: #333333;
+        color: var(--ink-soft);
       }
 
       .manual {
@@ -244,20 +272,20 @@ const github = "https://github.com/auchovy/vulkara"
       .chapters a {
         display: flex;
         gap: 10px;
-        color: #000000;
+        color: var(--ink);
       }
 
       .chapters a:hover {
-        color: #0033aa;
+        color: var(--link);
       }
 
       .chapters b {
-        color: #888888;
+        color: var(--faint);
         font-weight: 400;
       }
 
       .foot a {
-        color: #333333;
+        color: var(--ink-soft);
       }
 
       .foot {
@@ -265,10 +293,10 @@ const github = "https://github.com/auchovy/vulkara"
         justify-content: space-between;
         gap: 16px;
         margin-top: 56px;
-        border-top: 1px dashed #bbbbbb;
+        border-top: 1px dashed var(--hairline);
         padding-top: 6px;
         font-size: 12.5px;
-        color: #555555;
+        color: var(--muted);
       }
 
       @media (max-width: 860px) {
@@ -296,7 +324,7 @@ const github = "https://github.com/auchovy/vulkara"
         .platforms li {
           padding-inline: 0;
           border-left: 0;
-          border-top: 1px dashed #bbbbbb;
+          border-top: 1px dashed var(--hairline);
         }
 
         .platforms li:first-child {
@@ -344,13 +372,11 @@ const github = "https://github.com/auchovy/vulkara"
 
       <ul class="platforms">
         {
-          downloads.map((item) => (
-            <li>
+          platforms.map((item) => (
+            <li data-platform={item.id}>
               <div class="platform">{item.platform}</div>
               <div class="arch">{item.arch}</div>
-              <p class="status">
-                {item.url ? <a href={item.url}>下载</a> : "待发布"}
-              </p>
+              <p class="status">待发布</p>
             </li>
           ))
         }
@@ -393,5 +419,28 @@ $ bun install && bun run dev:desktop`}</code></pre>
         <span>MIT</span>
       </div>
     </div>
+    <script is:inline>
+      // The build is static, so the release list is read at runtime: a new upload shows up without a rebuild.
+      // Anything missing or unreachable keeps the pending state the markup shipped with.
+      const store = "https://store.tianhan.cc"
+
+      fetch(`${store}/api/v1/apps/latest`, { headers: { accept: "application/json" } })
+        .then((response) => (response.ok ? response.json() : []))
+        .then((apps) => {
+          for (const app of Array.isArray(apps) ? apps : []) {
+            if (typeof app.url !== "string" || typeof app.platform !== "string") continue
+
+            const status = document.querySelector(`[data-platform="${app.platform}"] .status`)
+            if (!status) continue
+
+            const link = document.createElement("a")
+            link.href = app.url
+            link.textContent = "下载"
+            link.rel = "noopener"
+            status.replaceChildren(link)
+          }
+        })
+        .catch(() => undefined)
+    </script>
   </body>
 </html>

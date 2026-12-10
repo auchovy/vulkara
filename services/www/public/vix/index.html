@@ -5,27 +5,61 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Vulkara .vix 插件开发手册</title>
     <style>
+      /* 浅色是原来的配色；深色跟随系统，只换这一组变量。 */
+      :root {
+        color-scheme: light dark;
+        --paper: #ffffff;
+        --ink: #000000;
+        --ink-strong: #111111;
+        --ink-soft: #333333;
+        --muted: #666666;
+        --hairline: #bbbbbb;
+        --shade: #f5f5f5;
+        --shade-strong: #eeeeee;
+        --code-bg: #fafafa;
+        --link: #0033aa;
+        --danger: #990000;
+        --ok: #006600;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --paper: #0e0e10;
+          --ink: #e8e8ea;
+          --ink-strong: #f4f4f6;
+          --ink-soft: #cfcfd3;
+          --muted: #9a9aa0;
+          --hairline: #3d3d43;
+          --shade: #17171a;
+          --shade-strong: #202024;
+          --code-bg: #141418;
+          --link: #8fa9ff;
+          --danger: #ff9b9b;
+          --ok: #84d99a;
+        }
+      }
+
       * {
         box-sizing: border-box;
       }
 
       html {
-        background: #ffffff;
+        background: var(--paper);
         scroll-behavior: smooth;
         scroll-padding-top: 18px;
       }
 
       body {
         margin: 0;
-        background: #ffffff;
-        color: #000000;
+        background: var(--paper);
+        color: var(--ink);
         font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "PingFang SC", "Microsoft YaHei", monospace;
         font-size: 14.5px;
         line-height: 1.75;
       }
 
       a {
-        color: #0033aa;
+        color: var(--link);
         text-decoration: none;
       }
 
@@ -37,14 +71,14 @@
         display: flex;
         justify-content: space-between;
         gap: 16px;
-        border-top: 2px solid #000000;
-        border-bottom: 2px solid #000000;
+        border-top: 2px solid var(--ink);
+        border-bottom: 2px solid var(--ink);
         padding: 4px 0;
         margin: 0 24px;
         font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "PingFang SC", "Microsoft YaHei", monospace;
         font-size: 13.5px;
         font-weight: 600;
-        color: #000000;
+        color: var(--ink);
       }
 
       .manhead .ver {
@@ -66,7 +100,7 @@
         max-height: 100vh;
         overflow-y: auto;
         padding: 18px 16px 40px 24px;
-        border-right: 2px solid #000000;
+        border-right: 2px solid var(--ink);
         font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "PingFang SC", "Microsoft YaHei", monospace;
         font-size: 14.5px;
         line-height: 1.5;
@@ -113,7 +147,7 @@
       }
 
       header.masthead {
-        border-bottom: 3px solid #000000;
+        border-bottom: 3px solid var(--ink);
         padding-bottom: 10px;
         margin-bottom: 24px;
       }
@@ -130,7 +164,7 @@
       .subtitle {
         margin: 0 0 6px;
         font-size: 18px;
-        color: #111111;
+        color: var(--ink-strong);
         font-style: italic;
       }
 
@@ -138,7 +172,7 @@
         margin: 0;
         font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "PingFang SC", "Microsoft YaHei", monospace;
         font-size: 13px;
-        color: #333333;
+        color: var(--ink-soft);
       }
 
       h2 {
@@ -146,7 +180,7 @@
         font-size: 26px;
         margin: 40px 0 12px;
         padding-bottom: 5px;
-        border-bottom: 3px solid #000000;
+        border-bottom: 3px solid var(--ink);
         font-weight: 800;
         letter-spacing: -0.01em;
       }
@@ -182,14 +216,14 @@
       code {
         font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "PingFang SC", "Microsoft YaHei", monospace;
         font-size: 0.86em;
-        background: #eeeeee;
-        border: 1px solid #bbbbbb;
+        background: var(--shade-strong);
+        border: 1px solid var(--hairline);
         padding: 0 3px;
       }
 
       pre {
-        background: #f5f5f5;
-        border: 1px solid #000000;
+        background: var(--shade);
+        border: 1px solid var(--ink);
         padding: 10px 12px;
         margin: 10px 0;
         font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "PingFang SC", "Microsoft YaHei", monospace;
@@ -210,8 +244,8 @@
         display: block;
         margin: -2px 0 8px;
         padding-bottom: 4px;
-        border-bottom: 1px dotted #666666;
-        color: #333333;
+        border-bottom: 1px dotted var(--muted);
+        color: var(--ink-soft);
         font-size: 12.5px;
         font-weight: 600;
       }
@@ -230,15 +264,15 @@
 
       th,
       td {
-        border: 1px solid #000000;
+        border: 1px solid var(--ink);
         padding: 5px 9px;
         text-align: left;
         vertical-align: top;
       }
 
       th {
-        background: #000000;
-        color: #ffffff;
+        background: var(--ink);
+        color: var(--paper);
         font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "PingFang SC", "Microsoft YaHei", monospace;
         font-size: 13.5px;
         font-weight: 700;
@@ -252,19 +286,19 @@
       .warn,
       .ok {
         font-size: 14px;
-        border: 1px solid #000000;
-        border-left: 6px solid #000000;
-        background: #fafafa;
+        border: 1px solid var(--ink);
+        border-left: 6px solid var(--ink);
+        background: var(--code-bg);
         padding: 9px 12px;
         margin: 16px 0;
       }
 
       .warn {
-        border-left-color: #990000;
+        border-left-color: var(--danger);
       }
 
       .ok {
-        border-left-color: #006600;
+        border-left-color: var(--ok);
       }
 
       .steps {
@@ -288,7 +322,7 @@
         font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "PingFang SC", "Microsoft YaHei", monospace;
         font-weight: 800;
         font-size: 20px;
-        color: #000000;
+        color: var(--ink);
       }
 
       .steps > li > h3 {
@@ -296,10 +330,10 @@
       }
 
       details.dir {
-        border: 1px solid #000000;
+        border: 1px solid var(--ink);
         padding: 7px 10px;
         margin: 10px 0;
-        background: #fafafa;
+        background: var(--code-bg);
       }
 
       details.dir summary {
@@ -313,12 +347,12 @@
       }
 
       .footer {
-        border-top: 3px solid #000000;
+        border-top: 3px solid var(--ink);
         margin-top: 32px;
         padding-top: 8px;
         font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "PingFang SC", "Microsoft YaHei", monospace;
         font-size: 12.5px;
-        color: #333333;
+        color: var(--ink-soft);
       }
 
       .two-col {
@@ -340,7 +374,7 @@
           position: static;
           max-height: none;
           border-right: 0;
-          border-bottom: 2px solid #000000;
+          border-bottom: 2px solid var(--ink);
           padding: 16px 14px;
         }
 
