@@ -18,7 +18,12 @@ export const Source = Schema.Union([
     outdated: Schema.Literal(true).pipe(optional),
     updating: Schema.Literal(true).pipe(optional),
   }),
-  Schema.Struct({ type: Schema.Literal("local"), path: Schema.String }),
+  Schema.Struct({
+    type: Schema.Literal("local"),
+    path: Schema.String,
+    /** The version the plugin's own manifest declares, shown on its page; absent when it declares none. */
+    version: Schema.String.pipe(optional),
+  }),
   Schema.Struct({ type: Schema.Literal("sdk") }),
 ]).annotate({ identifier: "Plugin.Source" })
 export type Source = typeof Source.Type

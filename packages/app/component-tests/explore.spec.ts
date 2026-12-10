@@ -97,7 +97,14 @@ story("shows a catalog bundle and hides it once installed", async ({ page }) => 
 
       // The install action lives in the page header, which this fixture does not mount: what the card owns is that
       // an entry opens its own page at all.
-      const detail = { opened: !!host.querySelector(".explore-detail") }
+      const facts = Object.fromEntries(
+        Array.from(host.querySelectorAll<HTMLElement>(".explore-catalog-facts > div")).map((row) => [
+          row.querySelector("dt")?.textContent?.trim() ?? "",
+          row.querySelector("dd")?.textContent?.trim() ?? "",
+        ]),
+      )
+
+      const detail = { opened: !!host.querySelector(".explore-detail"), facts }
 
       mounted.unmount()
 
@@ -116,6 +123,9 @@ story("shows a catalog bundle and hides it once installed", async ({ page }) => 
   // Installing it must take it off the discover list and leave a single card, the installed one.
   expect(result.installed.state).toEqual({ cards: 1, name: "Webright" })
   expect(result.installed.detail.opened).toBe(true)
+  // The installed page keeps the author and version the catalog card showed: the facts come from the server's
+  // plugin list, where a local bundle reports the version its manifest declares.
+  expect(result.installed.detail.facts).toMatchObject({ Version: "v2.3.1", Author: "Changhong" })
 })
 
 story("keeps a failed plugin's error folded, with its reference, inside its card", async ({ page }) => {

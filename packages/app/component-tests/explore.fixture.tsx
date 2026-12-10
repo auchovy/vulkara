@@ -60,12 +60,13 @@ export const webrightCatalog: CatalogPlugin[] = [
 export const webrightInstalled: PluginInfo[] = [
   {
     id: "changhong.vulkara.webright",
-    source: { type: "local", path: "plugins/webright" },
+    source: { type: "local", path: "plugins/webright", version: "2.3.1" },
     features: { server: true },
     state: { status: "active" },
     display: {
       name: "Webright",
       description: "让 AI 直接操作浏览器：打开网页、点击、填表、抓取内容。",
+      author: "Changhong",
       category: "automation",
       skills: [{ id: "webright", name: "Webright", description: "用 webright.* 工具操作专用浏览器。" }],
       tools: ["webright.*"],

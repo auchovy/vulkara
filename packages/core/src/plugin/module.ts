@@ -68,7 +68,7 @@ export const make = Effect.fn("PluginModule.make")(function* (settings?: { reado
 
 // A local plugin's directory (or legacy standalone file), where clients resolve its other parts.
 export function source(target: string, version?: string): Source {
-  if (path.isAbsolute(target)) return { type: "local", path: target }
+  if (path.isAbsolute(target)) return { type: "local", path: target, ...(version ? { version } : {}) }
   return { type: "package", target, ...(version ? { version } : {}) }
 }
 
@@ -302,7 +302,7 @@ const load = Effect.fn("PluginModule.load")(function* (
         }
       : undefined,
     revision,
-    source: source(operation.target, prepared.installed?.version),
+    source: source(operation.target, prepared.installed?.version ?? manifest?.version),
     effect: (host) => plugin.effect({ ...host, options: operation.options }),
     ...(manifest?.configuration === undefined ? {} : { configuration: manifest.configuration }),
     ...(manifest?.details === undefined ? {} : { details: manifest.details }),
@@ -376,12 +376,14 @@ function readManifest(directory: string) {
   const file = path.join(directory, "METAINF")
   if (!existsSync(file)) return undefined
   const parsed = JSON.parse(readFileSync(file, "utf8")) as {
+    version?: unknown
     configuration?: unknown
     runtime?: unknown
     display?: unknown
     skills?: unknown
   }
   return {
+    version: typeof parsed.version === "string" && parsed.version !== "" ? parsed.version : undefined,
     configuration: PluginConfiguration.isConfiguration(parsed.configuration) ? parsed.configuration : undefined,
     runtime: Option.getOrUndefined(Schema.decodeUnknownOption(PluginManifest.Runtime)(parsed.runtime)),
     display: PluginLocal.displayOf(parsed),

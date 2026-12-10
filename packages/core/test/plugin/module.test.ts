@@ -542,7 +542,7 @@ it.live(
       expect((yield* plugins.list()).filter((plugin) => plugin.source.type === "local")).toEqual([
         {
           id: Plugin.ID.make("vulkara-acme-gui"),
-          source: { type: "local", path: gui },
+          source: { type: "local", path: gui, version: "1.0.0" },
           state: { status: "active" },
           features: { gui: true },
         },

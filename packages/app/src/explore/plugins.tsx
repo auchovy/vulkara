@@ -60,6 +60,10 @@ const sourceDetail = (plugin: PluginInfo) => {
   return undefined
 }
 
+/** The version a source reports. A built-in or SDK plugin is part of the app and has none of its own. */
+const sourceVersion = (source: PluginInfo["source"]) =>
+  source.type === "package" || source.type === "local" ? source.version : undefined
+
 /** A plugin package's README: the document its own page reads under the header's one-line description. */
 function PluginReadme(props: { id: string; text: string }) {
   return (
@@ -97,6 +101,24 @@ export function InstalledPluginDetail(props: {
   return (
     <div class="explore-detail">
       <dl class="explore-catalog-facts">
+        <Show when={sourceVersion(props.plugin.source)}>
+          {(version) => (
+            <div>
+              <dt>{language.t("explore.plugins.facts.version")}</dt>
+              <dd>
+                <span dir="ltr">v{version()}</span>
+              </dd>
+            </div>
+          )}
+        </Show>
+        <Show when={props.plugin.display?.author}>
+          {(author) => (
+            <div>
+              <dt>{language.t("explore.plugins.facts.author")}</dt>
+              <dd>{author()}</dd>
+            </div>
+          )}
+        </Show>
         <Show when={props.plugin.id && !props.plugin.display}>
           {(id) => (
             <div>
