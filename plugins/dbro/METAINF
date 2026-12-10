@@ -3,7 +3,7 @@
   "id": "vulkara.dbro",
   "version": "0.3.0",
   "requires": {
-    "opencode": "^2.2.5"
+    "vulkara": "^2.2.5"
   },
   "entry": {
     "server": "server/main"
