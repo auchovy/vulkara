@@ -6,6 +6,8 @@ const state = {
   items: [],
   loading: false,
   error: "",
+  // 没有令牌时这个页面只是分发展示：已发布的内容照样列出来，但没有任何写操作。
+  readonly: true,
 };
 
 const $ = (selector) => document.querySelector(selector);
@@ -236,6 +238,11 @@ function row(item) {
       ),
     ),
   );
+  if (state.readonly) {
+    cells.push(el("td"));
+    return el("tr", {}, ...cells);
+  }
+
   cells.push(
     el(
       "td",
@@ -295,19 +302,15 @@ async function remove(item) {
 async function load() {
   state.loading = true;
   state.error = "";
+  state.readonly = !state.token;
 
-  if (!state.token) {
-    state.items = [];
-    state.loading = false;
-    state.error = "先填入管理令牌";
-    renderList();
-    return;
-  }
+  const upload = $("#upload-section");
+  if (upload) upload.hidden = state.readonly;
 
   renderList();
 
   try {
-    state.items = await api(`/api/admin/artifacts?kind=${state.kind}`);
+    state.items = state.readonly ? await published(state.kind) : await api(`/api/admin/artifacts?kind=${state.kind}`);
   } catch (failure) {
     state.items = [];
     state.error = failure.message;
@@ -315,6 +318,52 @@ async function load() {
     state.loading = false;
     renderList();
   }
+}
+
+/** 匿名可看的公开目录，映射成和后台记录一样的行形状。 */
+async function published(kind) {
+  if (kind === "app") {
+    const apps = await fetch("/api/v1/apps/latest").then((response) => response.json());
+    return apps.map((app) => ({
+      id: `app:${app.file}`,
+      kind: "app",
+      artifactId: "latest",
+      channel: "latest",
+      platform: app.platform,
+      version: app.version,
+      fileName: app.file,
+      size: app.size,
+      published: true,
+      createdAt: app.publishedAt,
+    }));
+  }
+
+  const catalog = await fetch("/api/v1/catalog").then((response) => response.json());
+
+  if (kind === "skill")
+    return (catalog.skills || []).map((skill) => ({
+      id: `skill:${skill.id}@${skill.version}`,
+      kind: "skill",
+      artifactId: skill.id,
+      name: skill.name,
+      version: skill.version,
+      size: 0,
+      published: true,
+      createdAt: skill.updatedAt,
+    }));
+
+  return (catalog.plugins || []).flatMap((plugin) =>
+    plugin.versions.map((version) => ({
+      id: `plugin:${plugin.id}@${version.version}`,
+      kind: "plugin",
+      artifactId: plugin.id,
+      name: plugin.display?.name || plugin.id,
+      version: version.version,
+      size: version.size,
+      published: true,
+      createdAt: "",
+    })),
+  );
 }
 
 function setKind(kind) {
