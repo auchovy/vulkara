@@ -472,7 +472,7 @@ describe("AISDKNative", () => {
     expect(
       map("@openrouter/ai-sdk-provider", {
         appName: "Vulkara",
-        appUrl: "https://vk.tianhan.cc",
+        appUrl: "https://vlk.tianhan.cc",
         headers: { "x-openrouter-title": "Configured", "x-provider-api-keys": "Configured BYOK" },
         api_keys: { anthropic: "provider-key" },
         extraBody: { transforms: ["middle-out"] },
@@ -491,7 +491,7 @@ describe("AISDKNative", () => {
       },
       headers: {
         "x-openrouter-title": "Configured",
-        "HTTP-Referer": "https://vk.tianhan.cc",
+        "HTTP-Referer": "https://vlk.tianhan.cc",
         "x-provider-api-keys": "Configured BYOK",
       },
       body: { transforms: ["middle-out"] },

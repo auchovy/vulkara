@@ -6989,7 +6989,7 @@ describe("SessionRunnerLLM", () => {
     })
     const failure = RequestExecutor.httpFailure({
       message: "Go usage limit exceeded",
-      url: "https://vk.tianhan.cc/inference/go/openai/v1/chat/completions",
+      url: "https://vlk.tianhan.cc/inference/go/openai/v1/chat/completions",
       status: 429,
       responseHeaders: { "retry-after": "3600" },
       responseBody: body,

@@ -35,7 +35,7 @@ describe("NvidiaPlugin", () => {
       yield* addPlugin()
       expect((yield* catalog.get(Provider.ID.make("nvidia")))?.headers).toEqual({
         Existing: "value",
-        "HTTP-Referer": "https://vk.tianhan.cc/",
+        "HTTP-Referer": "https://vlk.tianhan.cc/",
         "X-Title": "vulkara",
         "X-BILLING-INVOKE-ORIGIN": "Vulkara",
       })
@@ -55,7 +55,7 @@ describe("NvidiaPlugin", () => {
       yield* addPlugin()
 
       expect((yield* catalog.get(Provider.ID.make("nvidia")))?.headers).toEqual({
-        "HTTP-Referer": "https://vk.tianhan.cc/",
+        "HTTP-Referer": "https://vlk.tianhan.cc/",
         "X-Title": "vulkara",
         "X-BILLING-INVOKE-ORIGIN": "Vulkara",
       })
@@ -75,7 +75,7 @@ describe("NvidiaPlugin", () => {
       yield* addPlugin()
 
       expect((yield* catalog.get(Provider.ID.make("nvidia")))?.headers).toEqual({
-        "HTTP-Referer": "https://vk.tianhan.cc/",
+        "HTTP-Referer": "https://vlk.tianhan.cc/",
         "X-Title": "vulkara",
         "X-BILLING-INVOKE-ORIGIN": "CustomOrigin",
       })

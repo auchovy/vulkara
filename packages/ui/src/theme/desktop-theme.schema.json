@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://vk.tianhan.cc/desktop-theme.json",
+  "$id": "https://vlk.tianhan.cc/desktop-theme.json",
   "title": "Vulkara Desktop Theme",
   "description": "A theme definition for the Vulkara desktop application",
   "type": "object",

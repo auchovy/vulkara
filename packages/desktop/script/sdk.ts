@@ -101,7 +101,7 @@ at the exact version above for the same reason.
 
 ## Manual
 
-https://vk.tianhan.cc/vix/
+https://vlk.tianhan.cc/vix/
 `,
 )
 

@@ -55,7 +55,7 @@ test.each(channels)("channel identity for $channel", ({ channel, appId, feed }) 
   // Every published channel updates from its own feed on the update service.
   expect(config.publish).toEqual({
     provider: "generic",
-    url: `https://vk.tianhan.cc/update/api/${feed}/desktop/vulkara/`,
+    url: `https://vlk.tianhan.cc/update/api/${feed}/desktop/vulkara/`,
     channel: "latest",
   })
   expect(config.extraMetadata?.desktopName).toBe(`${appId}.desktop`)

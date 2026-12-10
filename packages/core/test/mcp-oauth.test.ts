@@ -650,7 +650,7 @@ describe("MCP OAuth", () => {
       expect(registrations).toHaveLength(1)
       expect(registrations[0]).toMatchObject({
         client_name: "vulkara",
-        client_uri: "https://vk.tianhan.cc",
+        client_uri: "https://vlk.tianhan.cc",
       })
     })
 

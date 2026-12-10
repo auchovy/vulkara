@@ -281,7 +281,7 @@ const make = Effect.gen(function* () {
         fetch(
           core
             ? "https://formulae.brew.sh/api/formula/vulkara.json"
-            : `https://vk.tianhan.cc/update/api/${encodeURIComponent(channel)}/${encodeURIComponent(VULKARA_ARTIFACT)}/${distribution}?current=${encodeURIComponent(VULKARA_VERSION)}`,
+            : `https://vlk.tianhan.cc/update/api/${encodeURIComponent(channel)}/${encodeURIComponent(VULKARA_ARTIFACT)}/${distribution}?current=${encodeURIComponent(VULKARA_VERSION)}`,
           {
             signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]),
           },
@@ -480,8 +480,8 @@ const make = Effect.gen(function* () {
           const installer = path.join(directory, "install")
           yield* runUpgrade({
             method,
-            command: ["curl", "-fsSL", "-o", installer, "https://vk.tianhan.cc/v2/install"],
-            displayCommand: ["curl", "-fsSL", "https://vk.tianhan.cc/v2/install"],
+            command: ["curl", "-fsSL", "-o", installer, "https://vlk.tianhan.cc/v2/install"],
+            displayCommand: ["curl", "-fsSL", "https://vlk.tianhan.cc/v2/install"],
             title: "Could not download the Vulkara installer",
             retry: "Check your network, then run vulkara upgrade again.",
           })

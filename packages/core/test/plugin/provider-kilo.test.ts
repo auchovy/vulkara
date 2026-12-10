@@ -35,7 +35,7 @@ describe("KiloPlugin", () => {
       yield* addPlugin()
       expect((yield* catalog.get(Provider.ID.make("kilo")))?.headers).toEqual({
         Existing: "value",
-        "HTTP-Referer": "https://vk.tianhan.cc/",
+        "HTTP-Referer": "https://vlk.tianhan.cc/",
         "X-Title": "vulkara",
       })
       expect((yield* catalog.get(Provider.ID.openrouter))?.headers).toBeUndefined()
@@ -54,7 +54,7 @@ describe("KiloPlugin", () => {
       yield* addPlugin()
 
       expect((yield* catalog.get(Provider.ID.make("kilo")))?.headers).toEqual({
-        "HTTP-Referer": "https://vk.tianhan.cc/",
+        "HTTP-Referer": "https://vlk.tianhan.cc/",
         "X-Title": "vulkara",
       })
       expect((yield* catalog.get(Provider.ID.make("kilo")))?.headers).not.toHaveProperty("http-referer")
@@ -79,7 +79,7 @@ describe("KiloPlugin", () => {
 
       expect((yield* catalog.get(Provider.ID.make("kilo")))?.headers).toBeUndefined()
       expect((yield* catalog.get(Provider.ID.make("custom-kilo")))?.headers).toEqual({
-        "HTTP-Referer": "https://vk.tianhan.cc/",
+        "HTTP-Referer": "https://vlk.tianhan.cc/",
         "X-Title": "vulkara",
       })
     }),

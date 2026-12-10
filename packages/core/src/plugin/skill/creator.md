@@ -15,7 +15,7 @@ icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="
 A plugin extends Vulkara with tools, skills, commands, hooks, agents, configuration, or a desktop GUI. Deliver a
 project that installs, builds and runs — not a sketch of one.
 
-The authoritative reference is the online manual: **https://vk.tianhan.cc/vix/**. Read it whenever this skill does
+The authoritative reference is the online manual: **https://vlk.tianhan.cc/vix/**. Read it whenever this skill does
 not cover a field or a behavior, and never invent manifest keys.
 
 ## The SDK

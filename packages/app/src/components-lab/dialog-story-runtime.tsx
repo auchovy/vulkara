@@ -476,7 +476,7 @@ function createStoryFetch(): typeof fetch {
           location,
           data: {
             attemptID: "con_story_1",
-            url: "https://vk.tianhan.cc/auth/authorize",
+            url: "https://vlk.tianhan.cc/auth/authorize",
             instructions: "",
             mode: "auto",
             time: { created: now, expires: now + 600_000 },

@@ -27,7 +27,7 @@ import type { Integration } from "../integration.js"
 import { ErrorSummary } from "../util/error-summary.js"
 
 /** Client ID Metadata Document: servers that support CIMD accept this URL as the client_id without registration. */
-export const CLIENT_METADATA_URL = "https://vk.tianhan.cc/oauth/vulkara/client.json"
+export const CLIENT_METADATA_URL = "https://vlk.tianhan.cc/oauth/vulkara/client.json"
 
 // Refresh tokens rotate, so concurrent refreshes of the same token share one request or the second gets invalid_grant.
 const refreshes = new Map<string, ReturnType<FetchLike>>()
@@ -191,7 +191,7 @@ const provider = (options: Options): OAuthClientProvider => {
     clientMetadata: {
       redirect_uris: [redirectUrl],
       client_name: "vulkara",
-      client_uri: "https://vk.tianhan.cc",
+      client_uri: "https://vlk.tianhan.cc",
       grant_types: ["authorization_code", "refresh_token"],
       response_types: ["code"],
       token_endpoint_auth_method: client?.client_secret ? "client_secret_post" : "none",

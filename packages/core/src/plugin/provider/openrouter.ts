@@ -9,7 +9,7 @@ export const OpenRouterPlugin = define({
       for (const item of evt.list()) {
         if (item.provider.package !== "@vulkara/ai/providers/openrouter") continue
         evt.update(item.provider.id, (provider) => {
-          provider.headers = { ...provider.headers, "HTTP-Referer": "https://vk.tianhan.cc/", "X-Title": "vulkara" }
+          provider.headers = { ...provider.headers, "HTTP-Referer": "https://vlk.tianhan.cc/", "X-Title": "vulkara" }
         })
       }
     })

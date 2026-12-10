@@ -14,7 +14,7 @@ const fixtures = [
   Client[Vulkara client]
 
   subgraph CF[Cloudflare]
-    DNS[vk.tianhan.cc]
+    DNS[vlk.tianhan.cc]
     Web[Console frontend Worker]
     Proxy[Console API proxy Worker]
     Infer[inference-next Worker]

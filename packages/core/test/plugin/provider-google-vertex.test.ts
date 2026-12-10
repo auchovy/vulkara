@@ -29,13 +29,13 @@ describe("GoogleVertexPlugin", () => {
       yield* catalog.transform((catalog) =>
         catalog.update(Provider.ID.opencode, (provider) => {
           provider.package = "@vulkara/ai/providers/openai-compatible"
-          provider.settings = { ...provider.settings, baseURL: "https://vk.tianhan.cc/zen/v1" }
+          provider.settings = { ...provider.settings, baseURL: "https://vlk.tianhan.cc/zen/v1" }
         }),
       )
       yield* addPlugin()
 
       const provider = required(yield* catalog.get(Provider.ID.opencode))
-      expect(provider.settings).toEqual({ baseURL: "https://vk.tianhan.cc/zen/v1" })
+      expect(provider.settings).toEqual({ baseURL: "https://vlk.tianhan.cc/zen/v1" })
     }),
   )
 

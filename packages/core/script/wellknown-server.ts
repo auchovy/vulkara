@@ -1,7 +1,7 @@
 const token = "dummy-wellknown-token"
 const port = Number(process.env.PORT ?? 8787)
 const config = {
-  $schema: "https://vk.tianhan.cc/config.json",
+  $schema: "https://vlk.tianhan.cc/config.json",
   share: "manual",
   model: "example-primary/example-chat",
   enabled_providers: ["example-primary", "example-secondary"],

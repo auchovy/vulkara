@@ -36,7 +36,7 @@ describe("OpenRouterPlugin", () => {
 
       expect((yield* catalog.get(Provider.ID.openrouter))?.headers).toEqual({
         Existing: "value",
-        "HTTP-Referer": "https://vk.tianhan.cc/",
+        "HTTP-Referer": "https://vlk.tianhan.cc/",
         "X-Title": "vulkara",
       })
       expect((yield* catalog.get(Provider.ID.make("nvidia")))?.headers).toBeUndefined()

@@ -1799,7 +1799,7 @@ test("free usage limit offers OpenCode Go once per 24h, transitions Subscribe to
                       type: "string",
                       format: "uri",
                       hidden: true,
-                      default: "https://vk.tianhan.cc/console",
+                      default: "https://vlk.tianhan.cc/console",
                     },
                   ],
                 },
@@ -1824,7 +1824,7 @@ test("free usage limit offers OpenCode Go once per 24h, transitions Subscribe to
           data: {
             attemptID: "attempt_go",
             mode: "auto",
-            url: "https://vk.tianhan.cc/console/device?user_code=GOGO-1234",
+            url: "https://vlk.tianhan.cc/console/device?user_code=GOGO-1234",
             instructions: "Enter code: GOGO-1234",
           },
         })
@@ -1897,7 +1897,7 @@ test("free usage limit offers OpenCode Go once per 24h, transitions Subscribe to
   const upsell = setup.captureCharFrame()
   expect(upsell).toContain("OpenCode Go gives you reliable access")
   expect(upsell).toContain("▀▀▀▀ ▀▀▀▀")
-  expect(upsell).toContain("vk.tianhan.cc/go")
+  expect(upsell).toContain("vlk.tianhan.cc/go")
   expect(upsell).toContain("don't show again")
   expect(upsell).toContain("dismiss")
   expect(upsell).toContain("subscribe")
@@ -1985,9 +1985,9 @@ test("free usage limit offers OpenCode Go once per 24h, transitions Subscribe to
   await setup.waitForFrame((frame) => frame.includes("Free limit reached"))
   setup.mockInput.pressEnter()
   await setup.waitForFrame((frame) => frame.includes("GOGO-1234"))
-  expect(openSpy).toHaveBeenCalledWith("https://vk.tianhan.cc/go")
+  expect(openSpy).toHaveBeenCalledWith("https://vlk.tianhan.cc/go")
   expect(oauthRequests).toEqual([
-    { methodID: "device", answer: { server: "https://vk.tianhan.cc/console" } },
+    { methodID: "device", answer: { server: "https://vlk.tianhan.cc/console" } },
   ])
   const connectFrame = setup.captureCharFrame()
   expect(connectFrame).toContain("OpenCode Console account")
@@ -2123,7 +2123,7 @@ test("free usage limit Subscribe handles mid-auth/mid-sync Escape, sync failure,
           data: {
             attemptID: "attempt_no_go",
             mode: "auto",
-            url: "https://vk.tianhan.cc/console/device?user_code=NOGO-5678",
+            url: "https://vlk.tianhan.cc/console/device?user_code=NOGO-5678",
             instructions: "Enter code: NOGO-5678",
           },
         })
@@ -2181,7 +2181,7 @@ test("free usage limit Subscribe handles mid-auth/mid-sync Escape, sync failure,
   })
   await setup.waitForFrame((frame) => frame.includes("Free limit reached"))
   setup.mockInput.pressEnter()
-  expect(openSpy).toHaveBeenCalledWith("https://vk.tianhan.cc/go")
+  expect(openSpy).toHaveBeenCalledWith("https://vlk.tianhan.cc/go")
   await setup.waitForFrame((frame) => frame.includes("Connect an integration"))
   releaseCatalog()
   await setup.waitForFrame((frame) => frame.includes("Waiting for authorization…"))
@@ -2617,7 +2617,7 @@ test("Go usage limit restores the prompt and explains the limit with its reset t
   )
   const frame = setup.captureCharFrame()
   expect(frame).toContain("Switch to a free model with")
-  expect(frame).toContain("https://vk.tianhan.cc/console/wrk_go_limit/go")
+  expect(frame).toContain("https://vlk.tianhan.cc/console/wrk_go_limit/go")
   expect(frame).not.toContain("Error:")
   expect(frame).not.toContain("Free limit reached")
 })

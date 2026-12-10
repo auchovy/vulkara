@@ -11,8 +11,8 @@ test.each([
   ["`<example>`", "<code>&lt;example&gt;</code>"],
   ["\\*literal\\*", "*literal*"],
 ])("renders link label %s with application attributes", async (label, html) => {
-  const markdown = `[${label}](https://vk.tianhan.cc)`
-  const expected = `<p><a href="https://vk.tianhan.cc" class="external-link" target="_blank" rel="noopener noreferrer">${html}</a></p>\n`
+  const markdown = `[${label}](https://vlk.tianhan.cc)`
+  const expected = `<p><a href="https://vlk.tianhan.cc" class="external-link" target="_blank" rel="noopener noreferrer">${html}</a></p>\n`
 
   expect(await parser.parse(markdown)).toBe(expected)
   expect(parseSmallMarkdown(markdown)).toBe(expected)

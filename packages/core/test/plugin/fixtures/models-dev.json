@@ -72,7 +72,7 @@
         },
         "api": {
           "responses": {
-            "base_url": "https://vk.tianhan.cc/inference/openai/v1",
+            "base_url": "https://vlk.tianhan.cc/inference/openai/v1",
             "sdk": {
               "aisdk": "@ai-sdk/openai"
             }

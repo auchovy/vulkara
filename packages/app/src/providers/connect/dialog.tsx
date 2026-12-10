@@ -1579,7 +1579,7 @@ function ProviderConnection(props: {
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <Show when={!state.catalogPending}>
-            <Button onClick={() => platform.openExternal("https://vk.tianhan.cc/console")}>
+            <Button onClick={() => platform.openExternal("https://vlk.tianhan.cc/console")}>
               {language.t("provider.connect.console.openAgain")}
             </Button>
           </Show>

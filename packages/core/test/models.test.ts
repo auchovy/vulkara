@@ -788,7 +788,7 @@ describe("ModelsDev Service", () => {
         Effect.provide(buildLayer(state, cache, { url: "", fetch: true, snapshot: false })),
       )
       expect((yield* Ref.get(state)).calls[0]?.url).toBe(
-        "https://vk.tianhan.cc/models/experimental/v2.0/api.json?type=chat,decision,image",
+        "https://vlk.tianhan.cc/models/experimental/v2.0/api.json?type=chat,decision,image",
       )
     }),
   )
