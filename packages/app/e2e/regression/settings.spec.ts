@@ -820,7 +820,7 @@ test.describe("pages open before slow data", () => {
     await expect(settings.getByRole("img", { name: "Vulkara", exact: true })).toBeVisible()
     await expect(settings.getByRole("link", { name: "Luo TianSheng", exact: true })).toHaveAttribute(
       "href",
-      "https://github.com/islts",
+      "https://github.com/auchovy",
     )
     await expect(settings.getByText("© Luo TianSheng", { exact: true })).toBeVisible()
     await expect(settings.getByRole("link", { name: "OpenCode", exact: true })).toHaveAttribute(

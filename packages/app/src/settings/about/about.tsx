@@ -11,7 +11,8 @@ import { showToast } from "@/shell/notifications/toast"
 import legal from "./legal.svg"
 
 const upstream = "https://github.com/anomalyco/opencode"
-const author = "https://github.com/islts"
+
+const author = "https://github.com/auchovy"
 
 export function SettingsAbout() {
   const language = useLanguage()
