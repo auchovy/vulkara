@@ -154,6 +154,8 @@ public class ArtifactService {
   @Transactional
   public Artifact storeApp(String channel, String platform, String version, MultipartFile upload) {
     var channelValue = segment(requireText(channel, "channel"), "channel");
+    // A platform the download page has no button for would be a row nobody can place; refuse it at the door.
+    var platformValue = platform == null || platform.isBlank() ? "" : AppPlatform.parse(platform).id();
     var fileName = safeFileName(upload.getOriginalFilename());
     var directory = files.resolve("apps").resolve(channelValue);
     var target = directory.resolve(fileName);
@@ -171,13 +173,13 @@ public class ArtifactService {
               channelValue,
               version == null ? "" : version.trim(),
               channelValue,
-              platform == null ? "" : platform.trim(),
+              platformValue,
               fileName,
               fileName,
               target.toString(),
               Digests.sha256(target),
               Files.size(target),
-              appMetadata(platform, version),
+              appMetadata(platformValue, version),
               true,
               Instant.now());
       repository.insert(artifact);

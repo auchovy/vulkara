@@ -1,6 +1,7 @@
 package ai.vulkara.store.web;
 
 import org.springframework.context.annotation.Configuration;
+import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.ViewControllerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
@@ -12,5 +13,20 @@ public class WebConfig implements WebMvcConfigurer {
   public void addViewControllers(ViewControllerRegistry registry) {
     registry.addViewController("/admin").setViewName("forward:/admin/index.html");
     registry.addViewController("/admin/").setViewName("forward:/admin/index.html");
+  }
+
+  /**
+   * The download page and every catalog consumer live on another origin, so the anonymous read surface has to say so.
+   * It stays read-only: only the methods a browser needs to read are allowed, and the admin API is left out so a
+   * cross-site page can never reach it.
+   */
+  @Override
+  public void addCorsMappings(CorsRegistry registry) {
+    registry
+        .addMapping("/api/v1/**")
+        .allowedOriginPatterns("*")
+        .allowedMethods("GET", "HEAD", "OPTIONS")
+        .exposedHeaders("ETag", "Content-Length")
+        .maxAge(3600);
   }
 }

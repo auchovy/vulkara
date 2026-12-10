@@ -42,11 +42,37 @@ SQLite 只保存元数据，文件原样落在磁盘上。删除一条记录会�
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| `GET` | `/api/v1/catalog` | 插件和技能的目录 |
+| `GET` | `/api/v1/catalog` | 插件和技能的目录；带 `ETag`，可 `If-None-Match` 换 304 |
 | `GET` | `/api/v1/plugins/{id}/{version}/bundle` | 下载指定版本的 `.vix` |
 | `GET` | `/api/v1/plugins/{id}/latest/bundle` | 下载最新发布版本 |
+| `GET` | `/api/v1/plugins/{id}/readme?version=` | 该版本里的 `README.md`，`text/markdown`；不带 `version` 取最新发布版本 |
+| `GET` | `/api/v1/apps/{channel}` | 下载页清单：每个平台一条最新发布包 |
 | `GET` | `/api/v1/updates/{channel}/{fileName}` | `electron-updater` 的 generic feed |
 | `GET` | `/api/v1/health` | 存活检查 |
+
+README 不在 `catalog` 里：它在详情页打开时才取，从已发布的 `.vix` 里现读那一个条目，不另存副本。缺 README、版本未发布、版本不存在，一律 404，不用 403 确认存在性。
+
+`/api/v1/apps/{channel}` 返回：
+
+```json
+[
+  {
+    "platform": "win-x64",
+    "version": "3.6.0",
+    "file": "Vulkara-Setup-3.6.0.exe",
+    "url": "https://host/api/v1/updates/latest/Vulkara-Setup-3.6.0.exe",
+    "sha256": "…",
+    "size": 123456789,
+    "publishedAt": "2026-12-10T09:00:00Z"
+  }
+]
+```
+
+- 每个平台只出一条，取 **semver 最大**的版本，不是最后上传的那个；回铸的旧版不会变成 latest。
+- `latest*.yml` 和 `.blockmap` 只是更新的附属文件，不进这个数组；没有版本号或没有平台的行也不进。
+- `platform` 是固定枚举：`win-x64`、`darwin-arm64`、`darwin-x64`。上传时带了别的值直接 400；不带平台的上传（如 `latest.yml`）仍然允许。
+
+匿名读接口对 `GET`/`HEAD`/`OPTIONS` 开了 CORS（`Access-Control-Allow-Origin: *`，暴露 `ETag`、`Content-Length`），管理接口不开。
 
 `catalog` 的字段刻意对齐 Vulkara 的 `Plugin.LocalEntry` 和 `Skill.Info`：
 

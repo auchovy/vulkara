@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 import org.apache.commons.compress.archivers.ArchiveEntry;
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream;
 import org.apache.commons.compress.compressors.gzip.GzipCompressorInputStream;
@@ -21,6 +22,9 @@ public record VixPackage(
     String id, String version, String name, String raw, Map<String, String> checksums) {
 
   private static final ObjectMapper JSON = new ObjectMapper();
+
+  /** A README above this size is treated as absent; it is read into memory to be served as text. */
+  private static final long MAX_ENTRY_BYTES = 1024L * 1024L;
 
   public static VixPackage read(Path file) {
     try (var input = new GzipCompressorInputStream(new BufferedInputStream(Files.newInputStream(file)));
@@ -61,6 +65,30 @@ public record VixPackage(
     } catch (IOException e) {
       throw new PackageException("cannot verify .vix: " + e.getMessage());
     }
+  }
+
+  /** The newest file with this name, read out of the archive itself: no copy is kept on the side. */
+  public static Optional<byte[]> readEntry(Path file, String name) {
+    if (!Files.isReadable(file)) {
+      return Optional.empty();
+    }
+    try (var input = new GzipCompressorInputStream(new BufferedInputStream(Files.newInputStream(file)));
+        var tar = new TarArchiveInputStream(input)) {
+      ArchiveEntry entry;
+      while ((entry = tar.getNextEntry()) != null) {
+        if (entry.isDirectory() || !entry.getName().equals(name)) {
+          continue;
+        }
+        // A README is read into memory to be served; one that is megabytes long is not a README.
+        if (entry.getSize() > MAX_ENTRY_BYTES) {
+          return Optional.empty();
+        }
+        return Optional.of(tar.readAllBytes());
+      }
+    } catch (IOException e) {
+      throw new PackageException("cannot read .vix: " + e.getMessage());
+    }
+    return Optional.empty();
   }
 
   private static VixPackage parse(byte[] bytes) {

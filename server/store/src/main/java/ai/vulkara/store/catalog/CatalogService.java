@@ -87,7 +87,48 @@ public class CatalogService {
   }
 
   private String url(Artifact artifact) {
-    var path = "/api/v1/plugins/" + artifact.artifactId() + "/" + artifact.version() + "/bundle";
+    return absolute("/api/v1/plugins/" + artifact.artifactId() + "/" + artifact.version() + "/bundle");
+  }
+
+  /**
+   * The builds a download page lists: one per platform, newest semver wins, and a build without a version or without
+   * a known platform is left out rather than shown as a dead button.
+   */
+  public List<Catalog.AppEntry> apps(String channel) {
+    return repository.listPublished(Artifact.Kind.app).stream()
+        .filter(artifact -> artifact.channel().equals(channel))
+        .filter(CatalogService::isBuild)
+        .filter(artifact -> !artifact.version().isBlank() && !artifact.platform().isBlank())
+        .collect(
+            Collectors.toMap(
+                Artifact::platform,
+                artifact -> artifact,
+                (left, right) -> SemVer.compare(left.version(), right.version()) >= 0 ? left : right))
+        .values()
+        .stream()
+        .sorted((a, b) -> a.platform().compareTo(b.platform()))
+        .map(this::app)
+        .toList();
+  }
+
+  private Catalog.AppEntry app(Artifact artifact) {
+    return new Catalog.AppEntry(
+        artifact.platform(),
+        artifact.version(),
+        artifact.fileName(),
+        absolute("/api/v1/updates/" + artifact.channel() + "/" + artifact.fileName()),
+        artifact.sha256(),
+        artifact.size(),
+        artifact.createdAt().toString());
+  }
+
+  /** The updater also uploads `latest*.yml` and `.blockmap` files; those describe an install, they are not one. */
+  private static boolean isBuild(Artifact artifact) {
+    var name = artifact.fileName().toLowerCase();
+    return !name.endsWith(".yml") && !name.endsWith(".yaml") && !name.endsWith(".blockmap");
+  }
+
+  private String absolute(String path) {
     var base = properties.publicUrl();
     return base == null || base.isBlank() ? path : base.replaceAll("/+$", "") + path;
   }

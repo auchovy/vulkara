@@ -20,4 +20,17 @@ public record Catalog(List<PluginEntry> plugins, List<SkillEntry> skills) {
       String icon,
       String content,
       String updatedAt) {}
+
+  /**
+   * One downloadable build for a download page: the newest version of a channel on one platform. The manifest files
+   * and blockmaps the updater also uploads are not builds and never appear here.
+   */
+  public record AppEntry(
+      String platform,
+      String version,
+      String file,
+      String url,
+      String sha256,
+      long size,
+      String publishedAt) {}
 }
