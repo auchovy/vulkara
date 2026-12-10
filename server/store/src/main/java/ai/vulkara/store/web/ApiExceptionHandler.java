@@ -8,6 +8,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.TypeMismatchException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
@@ -33,7 +34,11 @@ public class ApiExceptionHandler {
     return ResponseEntity.status(HttpStatus.NOT_FOUND).body(error("not found"));
   }
 
-  @ExceptionHandler({IllegalArgumentException.class, TypeMismatchException.class})
+  @ExceptionHandler({
+    IllegalArgumentException.class,
+    TypeMismatchException.class,
+    HttpMessageNotReadableException.class
+  })
   ResponseEntity<Map<String, String>> badRequest(Exception error) {
     return ResponseEntity.badRequest().body(error(error.getMessage()));
   }

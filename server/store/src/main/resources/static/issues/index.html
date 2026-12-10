@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Vulkara 分发服务的公开问题与讨论。" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Issues · 分发服务</title>
+    <link rel="stylesheet" href="/store.css?v=13" />
+    <link rel="stylesheet" href="/issues/style.css?v=22" />
+  </head>
+  <body>
+    <div class="frame">
+      <div class="manhead">
+        <a class="brand" href="/">
+          <span class="name">VULKARA STORE</span>
+          <span class="ver">Issues</span>
+        </a>
+        <div class="auth">
+          <button type="button" class="button" id="identity-button">署名</button>
+        </div>
+      </div>
+
+      <h1>Issues</h1>
+
+      <main class="page">
+        <section id="list-view">
+          <div class="section">问题</div>
+          <div class="panel-head">
+            <span class="muted" id="list-summary">公开的问题列表。发言请署名工号和姓名。</span>
+            <div class="list-tools">
+              <input
+                type="search"
+                id="issue-search"
+                placeholder="搜索标题或正文"
+                autocomplete="off"
+                aria-label="搜索问题"
+              />
+              <button type="button" class="button primary" id="new-issue">新建 issue</button>
+            </div>
+          </div>
+          <div id="list-panel"></div>
+        </section>
+
+        <section id="composer-view" hidden>
+          <div class="section">新建 issue</div>
+          <form class="issue-form" id="issue-form">
+            <div class="field">
+              <span>类型</span>
+              <div class="type-picker" id="issue-type" role="group" aria-label="问题类型">
+                <button type="button" class="button" data-type="bug" aria-pressed="true">Bug</button>
+                <button type="button" class="button" data-type="suggestion" aria-pressed="false">建议</button>
+                <button type="button" class="button" data-type="other" aria-pressed="false">其他</button>
+              </div>
+            </div>
+            <label class="field">
+              <span>标题</span>
+              <input
+                type="text"
+                name="title"
+                maxlength="120"
+                autocomplete="off"
+                placeholder="一句话说清楚问题"
+                required
+              />
+            </label>
+            <div class="field">
+              <span>描述（Markdown）</span>
+              <div
+                class="md-editor"
+                id="issue-editor"
+                data-placeholder="复现步骤和期望结果。"
+              ></div>
+            </div>
+            <div class="composer-bar">
+              <span class="spacer"></span>
+              <button type="button" class="button" id="cancel-issue">取消</button>
+              <button type="submit" class="button primary">发布</button>
+            </div>
+            <p class="form-error" hidden></p>
+          </form>
+        </section>
+
+        <section id="detail-view" hidden>
+          <button type="button" class="link back" id="back">← 全部问题</button>
+          <article id="detail"></article>
+          <div class="section">讨论</div>
+          <div id="comments"></div>
+          <form class="issue-form comment-form" id="comment-form">
+            <div class="reply-bar" id="reply-bar" hidden>
+              <span id="reply-target"></span>
+              <button type="button" class="link" id="reply-cancel">取消</button>
+            </div>
+            <div class="field">
+              <span>回复（Markdown）</span>
+              <div class="md-editor compact" id="comment-editor" data-placeholder="补充信息。"></div>
+            </div>
+            <div class="composer-bar">
+              <span class="spacer"></span>
+              <button type="submit" class="button primary">回复</button>
+            </div>
+            <p class="form-error" hidden></p>
+          </form>
+        </section>
+      </main>
+
+      <div class="foot">
+        <span>Vulkara Store</span>
+        <span>MIT</span>
+      </div>
+    </div>
+
+    <dialog id="identity-dialog" class="dialog">
+      <form id="identity-form">
+        <div class="section">署名</div>
+        <p class="note">发言需要工号和姓名，只保存在这台浏览器里。</p>
+        <label class="field">
+          <span>工号</span>
+          <input
+            type="text"
+            name="employeeId"
+            maxlength="32"
+            autocomplete="off"
+            spellcheck="false"
+            required
+          />
+        </label>
+        <label class="field">
+          <span>姓名</span>
+          <input type="text" name="name" maxlength="40" autocomplete="off" required />
+        </label>
+        <p class="form-error" hidden></p>
+        <div class="dialog-actions">
+          <button type="button" class="button" id="identity-cancel">取消</button>
+          <button type="submit" class="button primary">保存</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+    <script type="module" src="/issues/app.js?v=20"></script>
+  </body>
+</html>

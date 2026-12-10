@@ -18,6 +18,14 @@ spring:
       # A plugin may ship a browser driver; a desktop build is larger still.
       max-file-size: 512MB
       max-request-size: 512MB
+  web:
+    resources:
+      cache:
+        cachecontrol:
+          # 页面用 ?v= 给每个资源做版本，但前提是 HTML 本身每次都被重新确认。
+          # 只带 Last-Modified 时浏览器会按启发式规则缓存 HTML，改了页面还是跑旧的。
+          # 这里要求每次都回服务端确认，未变更的仍然是 304。
+          no-cache: true
 
 store:
   data-dir: ${STORE_DATA_DIR:./data}

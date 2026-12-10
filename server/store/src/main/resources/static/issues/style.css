@@ -1,0 +1,558 @@
+/* Issues 页只加自己的排版；框架、按钮、表格、分隔线全部来自 /store.css。 */
+
+/* 这是阅读页，整页收窄到适合正文的宽度，
+   标题、表单、正文、讨论共用同一条左右边线，不再各自设上限。 */
+.frame {
+  max-width: 1080px;
+}
+
+.issue-form {
+  display: grid;
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.issue-form .field {
+  gap: 6px;
+}
+
+/* Milkdown 会在容器和 ProseMirror 之间插一层 .milkdown 壳。
+   高度和内边距必须落在 ProseMirror 自己身上：它才是 contenteditable，
+   点击落在它之外（哪怕只是容器内边距）焦点就会掉到 body，光标进不去。
+   也不要指望 flex 撑开——容器只有 min-height 时没有可分配的自由空间。 */
+.md-editor {
+  position: relative;
+  border: 1px solid var(--ink);
+  font-size: 13px;
+  line-height: 1.7;
+  cursor: text;
+}
+
+.md-editor .ProseMirror {
+  min-height: 200px;
+  padding: 10px 12px;
+  outline: none;
+  /* 原生插入符只用来定位：可见的插入符是下面的方块。 */
+  caret-color: transparent;
+  /* ProseMirror 自己的基础样式，缺了它光标定位和空白折叠会出问题。 */
+  white-space: pre-wrap;
+  white-space: break-spaces;
+  word-wrap: break-word;
+  font-variant-ligatures: none;
+}
+
+.md-editor.compact .ProseMirror {
+  min-height: 110px;
+}
+
+/* 终端式方块光标：盖住字符时把那个字符反色，宽度由脚本按字符实际宽度量出来。
+   位置是视口坐标，所以 fixed；difference 混合只在盖住亮色正文时才干净，
+   所以输入框和编辑器聚焦时都让占位提示让位（见下面两条 :focus 规则）。 */
+.block-caret {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 1ch;
+  background: var(--ink);
+  mix-blend-mode: difference;
+  pointer-events: none;
+  animation: block-caret-blink 1.06s step-end infinite;
+}
+
+@keyframes block-caret-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .block-caret {
+    animation: none;
+  }
+}
+
+.md-editor:focus-within {
+  outline: 2px solid var(--link);
+  outline-offset: 1px;
+}
+
+.md-editor .upload-widget {
+  padding: 0 4px;
+  color: var(--faint);
+  border: 1px dashed var(--hairline);
+}
+
+/* 浏览器给 blockquote / pre / 列表的默认外边距各不相同，统一清零后只靠相邻间距分隔。 */
+.md-editor .ProseMirror > * {
+  margin: 0;
+}
+
+.md-editor .ProseMirror > * + * {
+  margin-top: 0.7em;
+}
+
+.md-editor .ProseMirror .is-empty::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--faint);
+  pointer-events: none;
+}
+
+/* 聚焦后方块光标就站在这里，占位提示留着只会被方块盖掉一半。 */
+.md-editor .ProseMirror:focus .is-empty::before {
+  content: none;
+}
+
+/* 单行输入框同理：方块盖住的是占位提示的第一个字。 */
+input:focus::placeholder {
+  color: transparent;
+}
+
+.md-editor h1 {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+/* store.css 给页面大标题挂了一条闪烁的装饰光标（h1::after）。
+   正文里的 # 标题不是页面标题，把它带进编辑区就是一条说不清的第二根光标，
+   带进渲染结果就是每个一级标题后面都在闪。 */
+.md-editor h1::after,
+.markdown h1::after {
+  content: none;
+}
+
+.md-editor h2 {
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.md-editor h3 {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.md-editor h4,
+.md-editor h5,
+.md-editor h6 {
+  font-weight: 600;
+}
+
+.md-editor strong {
+  font-weight: 700;
+}
+
+.md-editor em {
+  font-style: italic;
+}
+
+.md-editor del {
+  color: var(--muted);
+}
+
+.md-editor a {
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.md-editor code {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+
+.md-editor pre {
+  padding: 8px 10px;
+  overflow-x: auto;
+  background: var(--shade);
+}
+
+.md-editor pre code {
+  background: none;
+}
+
+.md-editor blockquote {
+  padding-left: 10px;
+  color: var(--muted);
+  border-left: 2px solid var(--ink);
+}
+
+.md-editor ul,
+.md-editor ol {
+  padding-left: 1.5em;
+}
+
+.md-editor li::marker {
+  color: var(--muted);
+}
+
+.md-editor hr {
+  border: 0;
+  border-top: 1px dashed var(--hairline);
+}
+
+.md-editor img {
+  display: block;
+  max-width: 100%;
+  max-height: 320px;
+  margin: 4px 0;
+  object-fit: contain;
+  border: 1px solid var(--edge);
+}
+
+.md-editor .ProseMirror-selectednode {
+  outline: 2px solid var(--link);
+}
+
+.composer-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.composer-bar .spacer {
+  flex: 1;
+}
+
+.back {
+  margin-bottom: 20px;
+  font-size: 12.5px;
+}
+
+.issue-list .title {
+  width: 100%;
+  max-width: 0;
+}
+
+.issue-list .title a {
+  display: block;
+  overflow: hidden;
+  color: var(--ink);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.issue-list .title a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* 搜索框和「新建 issue」同一组，靠右对齐，窄屏下换成两行。 */
+.list-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.list-tools input {
+  width: 220px;
+}
+
+/* 分页条：问题列表和讨论共用，只有页码和按钮，没有跳页控件。 */
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--edge);
+}
+
+.pager-status {
+  color: var(--muted);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 520px) {
+  .pager-status {
+    order: 3;
+    width: 100%;
+    text-align: center;
+  }
+}
+
+.issue-head {
+  margin-bottom: 24px;
+}
+
+.issue-title {
+  margin: 0;
+  font-size: 26px;
+  line-height: 1.25;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.issue-meta {
+  margin-top: 6px;
+}
+
+/* 类型和状态徽章：类型保持中性，只有状态用颜色区分。 */
+.issue-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.issue-badges .button {
+  height: 24px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+.badge {
+  display: inline-block;
+  padding: 0 8px;
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.badge.status-open {
+  color: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 42%, transparent);
+}
+
+.badge.status-closed {
+  color: var(--bad);
+  border-color: color-mix(in srgb, var(--bad) 42%, transparent);
+}
+
+.type-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.type-picker .button[aria-pressed="true"] {
+  color: var(--paper);
+  background: var(--ink);
+}
+
+.markdown > :first-child {
+  margin-top: 0;
+}
+
+.markdown p {
+  margin: 0.7em 0;
+}
+
+.markdown h1,
+.markdown h2,
+.markdown h3,
+.markdown h4,
+.markdown h5,
+.markdown h6 {
+  margin: 1.5em 0 0.5em;
+  line-height: 1.3;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.markdown h1 {
+  font-size: 24px;
+}
+
+.markdown h2 {
+  font-size: 20px;
+}
+
+.markdown h3 {
+  font-size: 17px;
+}
+
+.markdown h4,
+.markdown h5,
+.markdown h6 {
+  font-size: 14px;
+}
+
+.markdown code {
+  padding: 1px 5px;
+  background: var(--shade);
+  border: 1px solid var(--edge);
+  font-size: 0.92em;
+}
+
+.markdown pre {
+  margin: 0.9em 0;
+  padding: 12px 14px;
+  overflow-x: auto;
+  background: var(--shade);
+  border: 1px solid var(--edge);
+}
+
+.markdown pre code {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 12.5px;
+}
+
+.markdown blockquote {
+  margin: 0.9em 0;
+  padding-left: 14px;
+  color: var(--muted);
+  border-left: 2px solid var(--ink);
+}
+
+.markdown ul,
+.markdown ol {
+  margin: 0.7em 0;
+  padding-left: 1.6em;
+}
+
+.markdown img {
+  display: block;
+  max-width: 100%;
+  margin: 1em 0;
+  border: 1px solid var(--edge);
+}
+
+.markdown hr {
+  margin: 1.6em 0;
+  border: 0;
+  border-top: 1px dashed var(--hairline);
+}
+
+.markdown del {
+  color: var(--muted);
+}
+
+.comment {
+  padding: 16px 0;
+  border-top: 1px solid var(--edge);
+}
+
+/* 楼中楼：每条子楼层缩进一条竖线，深度由嵌套自己累积。 */
+.comment > .thread {
+  margin: 12px 0 0 10px;
+  padding-left: 16px;
+  border-left: 1px solid var(--edge);
+}
+
+.comment > .thread > .comment {
+  padding: 12px 0 0;
+  border-top: 0;
+}
+
+.comment > .thread > .comment + .comment {
+  padding-top: 12px;
+  border-top: 1px solid var(--edge);
+}
+
+/* 刚发出去的评论闪一下：楼中楼常常落在视野外，滚过去还不够，得让人一眼认出来。 */
+.comment[data-fresh] {
+  animation: comment-fresh 2.4s ease-out;
+}
+
+@keyframes comment-fresh {
+  from {
+    background: color-mix(in srgb, var(--link) 22%, transparent);
+  }
+  to {
+    background: transparent;
+  }
+}
+
+/* 关掉 input[type=search] 自带的清除按钮：方框里多一个叉和终端风格不搭，
+   清空用 Esc 或者自己删。 */
+.list-tools input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.comment-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.comment-head .who {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.comment-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.reply-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 10px;
+  color: var(--muted);
+  background: var(--shade);
+  border: 1px solid var(--edge);
+  border-left: 2px solid var(--ink);
+  font-size: 12.5px;
+}
+
+.comment-form {
+  margin-top: 28px;
+}
+
+.dialog {
+  width: min(420px, calc(100vw - 40px));
+  padding: 20px;
+  color: var(--ink);
+  background: var(--paper);
+  border: 2px solid var(--ink);
+}
+
+.dialog::backdrop {
+  background: color-mix(in srgb, var(--paper) 72%, transparent);
+  backdrop-filter: blur(2px);
+}
+
+.dialog .note {
+  margin-top: 14px;
+}
+
+.dialog .field {
+  margin-top: 14px;
+  gap: 6px;
+}
+
+.dialog .form-error {
+  margin-top: 12px;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+@media (max-width: 860px) {
+  .issue-title {
+    font-size: 21px;
+  }
+
+  .issue-list th:nth-child(1),
+  .issue-list td:nth-child(1),
+  .issue-list th:nth-child(4),
+  .issue-list td:nth-child(4),
+  .issue-list th:nth-child(5),
+  .issue-list td:nth-child(5) {
+    display: none;
+  }
+}

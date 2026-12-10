@@ -12,7 +12,7 @@ mvn package
 java -jar target/vulkara-store-0.1.0.jar
 ```
 
-开发时可以直接 `mvn spring-boot:run`。管理页面在 `http://localhost:8080/admin/`。
+开发时可以直接 `mvn spring-boot:run`。管理页面在 `http://localhost:8080/admin/`，公开的问题页在 `http://localhost:8080/issues`。
 
 | 环境变量 | 默认值 | 说明 |
 | --- | --- | --- |
@@ -31,6 +31,7 @@ data/
     skills/<id>/<version>/SKILL.md
     skills/<id>/<version>/icon.svg      可选
     apps/<channel>/<file>               安装包、blockmap、latest*.yml
+    issues/attachments/<id>.<ext>       issue 和讨论里贴的图片
     .tmp/                               上传暂存，和 files 同一个文件系统
 ```
 
@@ -48,6 +49,10 @@ SQLite 只保存元数据，文件原样落在磁盘上。删除一条记录会�
 | `GET` | `/api/v1/plugins/{id}/readme?version=` | 该版本里的 `README.md`，`text/markdown`；不带 `version` 取最新发布版本 |
 | `GET` | `/api/v1/apps/{channel}` | 下载页清单：每个平台一条最新发布包 |
 | `GET` | `/api/v1/updates/{channel}/{fileName}` | `electron-updater` 的 generic feed |
+| `GET` | `/api/v1/issues?q=&page=&size=` | 公开问题列表，含回复数；`q` 搜标题和正文，按时间倒序分页 |
+| `GET` | `/api/v1/issues/{id}` | 单个问题，不含回复 |
+| `GET` | `/api/v1/issues/{id}/comments?page=&size=` | 讨论分页：一页若干顶层回复，连同楼里全部回复 |
+| `GET` | `/api/v1/issues/attachments/{id}` | issue 里的图片，`inline` 返回 |
 | `GET` | `/api/v1/health` | 存活检查 |
 
 README 不在 `catalog` 里：它在详情页打开时才取，从已发布的 `.vix` 里现读那一个条目，不另存副本。缺 README、版本未发布、版本不存在，一律 404，不用 403 确认存在性。
@@ -112,6 +117,26 @@ README 不在 `catalog` 里：它在详情页打开时才取，从已发布的 `
 
 `display` 和 `runtime` 原样来自 `.vix` 的 `METAINF`；技能的 `content` 是 `SKILL.md` 去掉 frontmatter 后的正文。
 
+## Issue 与讨论
+
+`/issues` 是公开的问题页，列表和详情不需要任何 token。发帖和回复只需要署名，不建账号：
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| `POST` | `/api/v1/issues` | `{"title","description","type","authorId","authorName"}`，`type` 是 `bug`／`suggestion`／`other`，省略按 `other` |
+| `POST` | `/api/v1/issues/{id}/comments` | `{"body","parentId","authorId","authorName"}`，`parentId` 为空即顶层 |
+| `POST` | `/api/v1/issues/attachments` | multipart `file`，返回图片 URL |
+
+- `authorId` 是工号，只接受字母、数字、点、下划线、连字符；`authorName` 是姓名。两个字段都必填，页面把它们缓存在浏览器的 `localStorage` 里。
+- 描述和回复按原样存 Markdown，由页面渲染；后端不存 HTML。
+- `type` 是 `bug`、`suggestion` 或 `other`，`status` 是 `open` 或 `closed`，列表和详情都会带上。新建页面按类型铺对应模板（Bug 是复现步骤／预期／实际／环境，建议是背景／建议／预期收益），已经写下的正文不会被模板覆盖。
+- 关闭和重开走 `/api/admin/issues/{id}/status`，用的是和后台一致的 admin token；页面读取 `/admin/` 保存在 `localStorage` 里的同一个 token，有 token 的浏览器才会看到这个按钮。
+- 回复可以指向同一 issue 里的另一条回复（`parentId`），页面按楼中楼缩进渲染；父级不在本 issue 里时返回 400。
+- 列表和讨论都分页，响应形如 `{"items":[…],"page":1,"size":20,"total":42,"pages":3}`，每页默认 20 条（上限 100）。讨论按「楼」切页：一页取若干顶层回复连同楼里全部回复，楼不会被劈到两页；页码越界会夹回有效范围，所以发完新回复直接取最后一页也不会落空。
+- 编辑器是单窗的：`static/issues/editor.js` 用 Milkdown（ProseMirror + remark）在编辑时显示渲染结果，提交时序列化回 Markdown。`**粗体**`、`## `、`- ` 这类写法一闭合就变成对应格式，` ``` ` 回车开代码块、再一行 ` ``` ` 回车收尾。插入符是自绘的终端方块（原生插入符透明），页面上的单行输入框也由 `static/issues/caret.js` 接管成同样的方块；「退格跳出引用、合并段落」这类结构删除由 ProseMirror 官方的 `baseKeymap` 提供。粘贴进来的纯文本按原样插入，不做 Markdown 解析；图片靠粘贴或拖入上传。依赖打包在 `static/issues/vendor/milkdown.js`，重建方法见同目录 README。
+- 图片只接受 PNG、JPEG、GIF、WebP，按文件头判断，单张上限 10 MB。上传时额外要求 `X-Vulkara-Issue: 1`，避免跨站表单直接往接口塞文件。图片一旦写入不可变，可以长期缓存。
+- 图片不绑定到具体 issue：同一张图可以同时出现在正文和回复里。
+
 ## 管理 API
 
 除健康检查和只读目录外，管理接口都需要：
@@ -128,6 +153,7 @@ Authorization: Bearer <STORE_ADMIN_TOKEN>
 | `POST` | `/api/admin/artifacts` | multipart 上传，`kind` 必填 |
 | `PATCH` | `/api/admin/artifacts/{id}` | `{"published": false}` 下架/上架 |
 | `DELETE` | `/api/admin/artifacts/{id}` | 删除记录和文件 |
+| `POST` | `/api/admin/issues/{id}/status` | `{"status":"open"\|"closed"}`，关闭或重开 issue |
 
 上传参数：
 
