@@ -48,6 +48,7 @@ import { FileVisual } from "./label"
 import {
   createLinkExistsState,
   linkExistsAnswer,
+  rememberLinkExists,
   transitionLinkExists,
   type LinkExistsEvent,
   type LinkExistsState,
@@ -121,6 +122,7 @@ const setup: Plugin.Setup<typeof File> = (ctx) => {
   const desktop = ctx.desktop
   const [handoff, setHandoff] = storage.memory<Handoff>("handoff", { initial: { sessions: {} } })
   const preference = desktop ? ctx.stores.app : undefined
+  const linkCache = ctx.stores.linkExists
   const [request, setRequest] = createStore<{ app?: OpenApp }>({})
 
   const [machines, setMachines] = createStore({ linkOpen: createLinkOpenState(), picker: createPickerState() })
@@ -593,13 +595,30 @@ const setup: Plugin.Setup<typeof File> = (ctx) => {
     if (ctx.signal.aborted || !session || !screen || !files || (link.session && link.session.key !== session.key))
       return false
 
+    const root = files.root
+    const cacheKey = JSON.stringify([session.key, root, link.base ?? null, link.href])
+
+    // The same path in the same workspace is the same question for every message, so the answer outlives the screen,
+    // the window and a restart. A message never changes once it settled, so a remembered path is not asked again.
+    const rememberedKey = JSON.stringify([session.server.id, root, link.base ?? null, link.href])
+    const remembered = untrack(() => linkCache.value.entries[rememberedKey])
+
+    if (remembered !== undefined) return remembered
+
     const clients = linkChecks.get(screen) ?? new WeakMap<ServerRef["client"], LinkChecks>()
     linkChecks.set(screen, clients)
     const client = session.server.client
     const checks = clients.get(client) ?? { state: createLinkExistsState(), inFlight: new Map<number, LinkCheck>() }
     clients.set(client, checks)
-    const root = files.root
-    const cacheKey = JSON.stringify([session.key, root, link.base ?? null, link.href])
+
+    const remember = (exists: boolean) => {
+      // A disconnected server answers every search with no matches; that is a failed query, not a frozen answer.
+      if (!exists && !session.server.connected) return
+
+      linkCache.update((draft) => {
+        rememberLinkExists(draft.entries, rememberedKey, exists)
+      })
+    }
 
     const current = () =>
       !ctx.signal.aborted &&
@@ -661,6 +680,7 @@ const setup: Plugin.Setup<typeof File> = (ctx) => {
             // Aborted, failed or no-longer-current checks are retryable, not cached negatives.
             if (!current()) return drop()
 
+            remember(exists)
             checks.inFlight.get(attempt)?.settle(exists)
             dispatch({ type: "check.settled", key: effect.key, attempt, exists, now: Date.now() })
           }, drop)

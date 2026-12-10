@@ -10,6 +10,27 @@ export const LINK_EXISTS_TIMEOUT_MS = 15_000
 /** The most paths one screen and server remember; the least recently checked go first. */
 export const LINK_EXISTS_MAX_ENTRIES = 512
 
+/**
+ * The most paths the durable cache remembers; the least recently added go first. A message never changes once it has
+ * settled, so a remembered path is not checked again, not even in a later window.
+ */
+export const LINK_EXISTS_REMEMBERED_MAX_ENTRIES = 4096
+
+/**
+ * Remembers one settled path in the durable cache, dropping the oldest entries once it is full. Re-setting a
+ * remembered key keeps its place, so the eviction order follows the order paths were first remembered.
+ */
+export function rememberLinkExists(entries: Record<string, boolean>, key: string, exists: boolean) {
+  entries[key] = exists
+  const keys = Object.keys(entries)
+
+  if (keys.length <= LINK_EXISTS_REMEMBERED_MAX_ENTRIES) return
+
+  keys.slice(0, keys.length - LINK_EXISTS_REMEMBERED_MAX_ENTRIES).forEach((old) => {
+    delete entries[old]
+  })
+}
+
 /** What is known about one link's path. */
 export type LinkExistsEntry =
   /** The first check runs; callers wait for it. */

@@ -3,9 +3,11 @@ import {
   LINK_EXISTS_MAX_ENTRIES,
   LINK_EXISTS_NEGATIVE_TTL_MS,
   LINK_EXISTS_POSITIVE_TTL_MS,
+  LINK_EXISTS_REMEMBERED_MAX_ENTRIES,
   LINK_EXISTS_TIMEOUT_MS,
   createLinkExistsState,
   linkExistsAnswer,
+  rememberLinkExists,
   transitionLinkExists,
   type LinkExistsEvent,
   type LinkExistsState,
@@ -160,5 +162,24 @@ describe("transitionLinkExists", () => {
     const found = transitionLinkExists(pending.state, settled("k", 1, true, 0))
 
     expect(transitionLinkExists(found.state, dropped("k", 1))).toEqual({ state: found.state, effects: [] })
+  })
+})
+
+describe("rememberLinkExists", () => {
+  test("keeps both answers and drops the oldest paths once full", () => {
+    const entries: Record<string, boolean> = {}
+
+    rememberLinkExists(entries, "found", true)
+    rememberLinkExists(entries, "missing", false)
+
+    expect(entries).toEqual({ found: true, missing: false })
+
+    for (let index = 0; index < LINK_EXISTS_REMEMBERED_MAX_ENTRIES; index++)
+      rememberLinkExists(entries, `k${index}`, true)
+
+    expect(Object.keys(entries)).toHaveLength(LINK_EXISTS_REMEMBERED_MAX_ENTRIES)
+    expect(entries.found).toBeUndefined()
+    expect(entries.missing).toBeUndefined()
+    expect(entries[`k${LINK_EXISTS_REMEMBERED_MAX_ENTRIES - 1}`]).toBe(true)
   })
 })
