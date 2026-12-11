@@ -76,3 +76,17 @@ create table if not exists fleet_share (
 
 create index if not exists fleet_share_target on fleet_share(target_id, status, created_at);
 create index if not exists fleet_share_source on fleet_share(source_id, created_at);
+
+-- 安装包的外链节点：包本身不再上传到这台机器，只登记名字和地址。
+create table if not exists app_mirror (
+  id text not null primary key,
+  channel text not null,
+  platform text not null,
+  version text not null,
+  name text not null,
+  url text not null,
+  published integer not null default 1,
+  created_at integer not null
+);
+
+create index if not exists app_mirror_slot on app_mirror(channel, platform, version, published);

@@ -1,14 +1,21 @@
 package ai.vulkara.store.catalog;
 
 import ai.vulkara.store.StoreProperties;
+import ai.vulkara.store.artifact.AppMirror;
+import ai.vulkara.store.artifact.AppMirrorRepository;
 import ai.vulkara.store.artifact.Artifact;
 import ai.vulkara.store.artifact.ArtifactRepository;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.stream.Stream;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 
@@ -16,11 +23,17 @@ import org.springframework.stereotype.Service;
 public class CatalogService {
 
   private final ArtifactRepository repository;
+  private final AppMirrorRepository mirrors;
   private final ObjectMapper json;
   private final StoreProperties properties;
 
-  public CatalogService(ArtifactRepository repository, ObjectMapper json, StoreProperties properties) {
+  public CatalogService(
+      ArtifactRepository repository,
+      AppMirrorRepository mirrors,
+      ObjectMapper json,
+      StoreProperties properties) {
     this.repository = repository;
+    this.mirrors = mirrors;
     this.json = json;
     this.properties = properties;
   }
@@ -95,32 +108,69 @@ public class CatalogService {
    * a known platform is left out rather than shown as a dead button.
    */
   public List<Catalog.AppEntry> apps(String channel) {
-    return repository.listPublished(Artifact.Kind.app).stream()
-        .filter(artifact -> artifact.channel().equals(channel))
-        .filter(CatalogService::isBuild)
-        .filter(artifact -> !artifact.version().isBlank() && !artifact.platform().isBlank())
-        .collect(
-            Collectors.toMap(
-                Artifact::platform,
-                artifact -> artifact,
-                (left, right) -> SemVer.compare(left.version(), right.version()) >= 0 ? left : right))
-        .values()
-        .stream()
-        .sorted((a, b) -> a.platform().compareTo(b.platform()))
-        .map(this::app)
+    var local =
+        repository.listPublished(Artifact.Kind.app).stream()
+            .filter(artifact -> artifact.channel().equals(channel))
+            .filter(CatalogService::isBuild)
+            .filter(artifact -> !artifact.version().isBlank() && !artifact.platform().isBlank())
+            .collect(
+                Collectors.toMap(
+                    Artifact::platform,
+                    artifact -> artifact,
+                    (left, right) -> SemVer.compare(left.version(), right.version()) >= 0 ? left : right));
+
+    var byPlatform = mirrors.list(channel).stream().collect(Collectors.groupingBy(AppMirror::platform));
+    var platforms = new TreeSet<String>(local.keySet());
+    platforms.addAll(byPlatform.keySet());
+
+    return platforms.stream()
+        .map(platform -> app(channel, platform, local.get(platform), byPlatform.getOrDefault(platform, List.of())))
         .toList();
   }
 
-  private Catalog.AppEntry app(Artifact artifact) {
+  /**
+   * One platform's newest build and every host that serves it. A build uploaded here keeps its local address as one
+   * of the nodes, so a page can offer "本站" beside the mirrors without a second source of truth.
+   */
+  private Catalog.AppEntry app(
+      String channel, String platform, Artifact local, List<AppMirror> candidates) {
+    var version =
+        Stream.concat(
+                local == null ? Stream.<String>empty() : Stream.of(local.version()),
+                candidates.stream().map(AppMirror::version))
+            .max(SemVer::compare)
+            .orElse("");
+
+    var nodes = new ArrayList<Catalog.AppNode>();
+    for (var mirror : candidates) {
+      if (mirror.version().equals(version)) nodes.add(new Catalog.AppNode(mirror.name(), mirror.url()));
+    }
+
+    var build = local != null && local.version().equals(version) ? local : null;
+    if (build != null) {
+      nodes.add(new Catalog.AppNode("本站", absolute("/api/v1/updates/" + channel + "/" + build.fileName())));
+    }
+
+    var publishedAt =
+        build != null
+            ? build.createdAt().toString()
+            : candidates.stream()
+                .filter(mirror -> mirror.version().equals(version))
+                .map(AppMirror::createdAt)
+                .min(Comparator.naturalOrder())
+                .map(Instant::toString)
+                .orElse("");
+
     return new Catalog.AppEntry(
-        artifact.channel(),
-        artifact.platform(),
-        artifact.version(),
-        artifact.fileName(),
-        absolute("/api/v1/updates/" + artifact.channel() + "/" + artifact.fileName()),
-        artifact.sha256(),
-        artifact.size(),
-        artifact.createdAt().toString());
+        channel,
+        platform,
+        version,
+        build == null ? "" : build.fileName(),
+        nodes.isEmpty() ? "" : nodes.getFirst().url(),
+        build == null ? "" : build.sha256(),
+        build == null ? 0 : build.size(),
+        publishedAt,
+        List.copyOf(nodes));
   }
 
   /** The updater also uploads `latest*.yml` and `.blockmap` files; those describe an install, they are not one. */

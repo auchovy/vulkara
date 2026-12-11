@@ -24,6 +24,9 @@ public record Catalog(List<PluginEntry> plugins, List<SkillEntry> skills) {
   /**
    * One downloadable build for a download page: the newest version of a channel on one platform. The manifest files
    * and blockmaps the updater also uploads are not builds and never appear here.
+   *
+   * <p>{@code url} stays the first node so an older client keeps working; {@code nodes} is what a download page shows
+   * when it offers a choice of hosts.
    */
   public record AppEntry(
       String channel,
@@ -33,5 +36,9 @@ public record Catalog(List<PluginEntry> plugins, List<SkillEntry> skills) {
       String url,
       String sha256,
       long size,
-      String publishedAt) {}
+      String publishedAt,
+      List<AppNode> nodes) {}
+
+  /** One labelled download address for a build. */
+  public record AppNode(String name, String url) {}
 }
