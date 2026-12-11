@@ -38,6 +38,7 @@ const github = "https://github.com/auchovy/vulkara"
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content="Vulkara 桌面客户端下载。" />
     <link rel="icon" type="image/svg+xml" href={`${base}favicon.svg`} />
+    <link rel="stylesheet" href={`${base}frame.css`} />
     <title>下载 Vulkara</title>
     <style>
 /* 浅色是原来的配色；深色跟随系统，只换这一组变量。 */
@@ -287,16 +288,6 @@ const github = "https://github.com/auchovy/vulkara"
         font-weight: 400;
       }
 
-      .foot a {
-        color: var(--ink-soft);
-      }
-
-      /* 和手册入口同一个链接样式：加粗、链接色，带一个指向符号。 */
-      .foot .manual {
-        margin-top: 0;
-        color: var(--link);
-      }
-
       .foot {
         display: flex;
         justify-content: space-between;
@@ -424,8 +415,8 @@ $ bun install && bun run dev:desktop`}</code></pre>
       </ul>
 
       <div class="foot">
-        <a href="https://github.com/auchovy">Luo TianSheng</a>
-        <a class="manual" href={storeUrl}>分发服务 →</a>
+        <a href={storeUrl}>← 分发服务</a>
+        <a href={`${base}`}>下载 Vulkara →</a>
       </div>
     </div>
     <script is:inline>

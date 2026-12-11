@@ -1,0 +1,183 @@
+/* Vulkara 三个页面共用的框架：下载页、分发服务、Issues。配色跟随系统，深浅两套只换变量。 */
+:root {
+  color-scheme: light dark;
+  --paper: #ffffff;
+  --ink: #000000;
+  --ink-soft: #333333;
+  --muted: #555555;
+  --faint: #888888;
+  --hairline: #bbbbbb;
+  --edge: #e5e5e5;
+  --shade: #f5f5f5;
+  --link: #0033aa;
+  --ok: #006600;
+  --bad: #990000;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #0e0e10;
+    --ink: #e8e8ea;
+    --ink-soft: #cfcfd3;
+    --muted: #a2a2a8;
+    --faint: #7c7c84;
+    --hairline: #3d3d43;
+    --edge: #2a2a30;
+    --shade: #17171a;
+    --link: #8fa9ff;
+    --ok: #7fd39b;
+    --bad: #ff8f8f;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+/* 作者样式里的 display 会盖掉 UA 的 [hidden]，面板和表单都靠它切换。 */
+[hidden] {
+  display: none !important;
+}
+
+html {
+  background: var(--paper);
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "PingFang SC", "Microsoft YaHei", monospace;
+  font-size: 14px;
+  line-height: 1.7;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+a {
+  color: var(--link);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.frame {
+  width: 100%;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 28px 32px 40px;
+}
+
+/* 顶栏：左上角是字标，后面跟页面名。 */
+.manhead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  border-top: 2px solid var(--ink);
+  border-bottom: 2px solid var(--ink);
+  padding: 4px 0;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.manhead-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.manhead a {
+  color: var(--ink);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand img {
+  display: block;
+  width: auto;
+  height: 14px;
+}
+
+.brand .ver {
+  color: var(--faint);
+  font-weight: 400;
+}
+
+.nav-link {
+  color: var(--faint);
+  font-weight: 400;
+}
+
+.nav-link:hover {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+/* 页面大标题。 */
+h1 {
+  margin: 48px 0 0;
+  font-size: 44px;
+  line-height: 1.1;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+/* 区块小标题：// 名字，一条下划线。 */
+.section {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding-bottom: 6px;
+  border-bottom: 2px solid var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.section::before {
+  content: "//";
+  color: var(--faint);
+  font-weight: 400;
+}
+
+.manual {
+  display: inline-block;
+  margin-top: 12px;
+  font-weight: 700;
+}
+
+/* 页脚：左回来处，右去下载。两边都是蓝色超链接。 */
+.foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 56px;
+  border-top: 1px dashed var(--hairline);
+  padding-top: 6px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.foot a {
+  color: var(--link);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.foot a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
