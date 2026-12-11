@@ -99,25 +99,6 @@
    Shared chrome
    ========================================================================== */
 
-/* The desk owns the workspace's full height: the window bar's workspace segment steps aside so the page starts at the
-   window's top edge. The bar's navigation segment keeps heading the column exactly as it does on every other route,
-   and it keeps the window draggable. Scoped to the route by the shelf's presence; other destinations are untouched. */
-[data-replica]:has(.kbw) [data-slot="replica-titlebar"] {
-  width: fit-content;
-}
-
-[data-replica]:has(.kbw) [data-slot="replica-titlebar-main"] {
-  display: none;
-}
-
-[data-replica]:has(.kbw) [data-slot="replica-shell"] {
-  margin-block-start: calc(-1 * var(--titlebar-height));
-}
-
-[data-replica]:has(.kbw) [data-slot="replica-sidebar-slot"] {
-  margin-block-start: var(--titlebar-height);
-}
-
 .kbw :is(button, input) {
   font: inherit;
   color: inherit;
@@ -144,18 +125,6 @@
   flex: none;
   padding: 0 40px;
   border-bottom: 1px solid var(--kb-rule-soft);
-  /* The window bar's workspace segment is hidden on this route, so this strip carries the drag region instead. */
-  -webkit-app-region: drag;
-}
-
-.kb-topbar :is(button, a, input, label, [role="button"]) {
-  -webkit-app-region: no-drag;
-}
-
-/* The bar's workspace segment is gone on this route, so on Windows the native caption buttons float over the page's
-   top-right corner; keep the page's own controls clear of them. */
-html[data-os="windows"] .kb-topbar {
-  padding-inline-end: 138px;
 }
 
 .kb-crumb {
@@ -682,9 +651,6 @@ html[data-os="windows"] .kb-topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  /* The shelf's top bar keeps `-webkit-app-region: drag`; on macOS that region swallows mouse downs even when the
-     reader is painted above it, so the bar's own controls must opt out explicitly. */
-  -webkit-app-region: no-drag;
   opacity: 0;
   transition: opacity 0.3s 0.24s ease;
 }
@@ -703,17 +669,6 @@ html[data-os="windows"] .kb-topbar {
   display: flex;
   align-items: center;
   gap: 14px;
-}
-
-.kb-reader :is(button, a, input, label, [role="button"]) {
-  -webkit-app-region: no-drag;
-}
-
-/* While a book is open the shelf's top bar is still in the layout underneath it; its drag region would otherwise
-   sit over the reader's top edge and swallow the first mouse down there. */
-.kbw:has(.kb-reader[data-state="open"]) .kb-topbar,
-.kbw:has(.kb-reader[data-state="closing"]) .kb-topbar {
-  -webkit-app-region: no-drag;
 }
 
 .kb-reader-name {
