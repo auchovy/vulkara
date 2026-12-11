@@ -1,10 +1,9 @@
 /**
- * 脚本验收：模型写出来的东西先在这里过一遍，坏的直接拒掉，不创建角色。
+ * 脚本验收：提交前先在这里过一遍，坏的直接退回给模型。
  *
- * 三道关卡，从便宜到贵：
- * 1. 结构检查：必须有 api.sense( 和 api.decide(。
- * 2. 语法检查：和游戏一样用 new Function 编译函数体。
- * 3. 空跑 30 帧：放进 Worker 里用桩 view / sense 跑一遍，抛错和死循环都算失败。
+ * 两道关卡，从便宜到贵：
+ * 1. 语法检查：和游戏一样用 new Function 编译函数表达式。
+ * 2. 空跑 30 帧：放进 Worker 里用桩 view / sense 跑一遍，抛错和死循环都算失败。
  *
  * 空跑放在 Worker 是因为死循环会卡死主线程：`terminate()` 能把它杀掉（Bun 的 worker_threads 已验证）。
  * 桩数据照着游戏里 buildView / sense 的返回结构抄，少一个字段就可能误伤正常脚本。
@@ -18,19 +17,14 @@ export type Verdict =
 
 const TIMEOUT_MS = 2_000
 const FRAMES = 30
+const MAX_LENGTH = 40_000
 
 export async function check(text: string): Promise<Verdict> {
-  const source = extract(text)
+  const source = unwrap(text)
   if (!source) return { ok: false, kind: "empty", detail: "" }
-  if (source.length > 40_000) return { ok: false, kind: "format", detail: "script is longer than 40000 characters" }
-  if (!/api\s*\.\s*sense\s*\(/.test(source)) {
-    return { ok: false, kind: "structure", detail: "missing api.sense()" }
+  if (source.length > MAX_LENGTH) {
+    return { ok: false, kind: "format", detail: `script is longer than ${MAX_LENGTH} characters` }
   }
-  if (!/api\s*\.\s*decide\s*\(/.test(source)) {
-    return { ok: false, kind: "structure", detail: "missing api.decide()" }
-  }
-  const unknown = findUnknownAPI(source)
-  if (unknown) return { ok: false, kind: "structure", detail: unknown }
   try {
     compile(source)
   } catch (cause) {
@@ -40,8 +34,8 @@ export async function check(text: string): Promise<Verdict> {
   return result.ok ? { ok: true, source } : result
 }
 
-/** 模型经常包一层代码块或 <script>，这里剥掉；剥完是空文本就当作没写。 */
-function extract(text: string): string {
+/** 模型偶尔会把文件内容包进代码块；剥掉再验，提交时写回的也是剥好的正文。 */
+function unwrap(text: string): string {
   let out = text.replace(/^\uFEFF/, "").trim()
   const fenced = out.match(/```[a-zA-Z0-9+#-]*\s*\n?([\s\S]*?)```/)
   if (fenced?.[1]) out = fenced[1].trim()
@@ -50,43 +44,10 @@ function extract(text: string): string {
   return out
 }
 
-/** 脚本能用的全部 api 方法；不在这张表里的调用直接拒绝，给出可执行的修正方向。 */
-const API_METHODS = new Set([
-  "sense",
-  "decide",
-  "path",
-  "canReach",
-  "moveTo",
-  "approach",
-  "retreat",
-  "seekZone",
-  "strafe",
-  "dodge",
-  "wander",
-  "aimTarget",
-  "shoot",
-  "aim",
-  "aimAt",
-  "fire",
-  "stop",
-  "trace",
-])
-
-function findUnknownAPI(source: string): string | undefined {
-  for (const match of source.matchAll(/\bapi\s*\.\s*([A-Za-z_$][\w$]*)/g)) {
-    const name = match[1] ?? ""
-    if (API_METHODS.has(name)) continue
-    if (name === "drive" || name === "steer") {
-      return `api.${name} does not exist. To drive somewhere, call api.moveTo(x, y); the engine paths around walls for you.`
-    }
-    return `api.${name} is not part of the arena API. See the API list in the prompt.`
-  }
-  return undefined
-}
-
-/** 与游戏里的 compileBot 完全一致。 */
+/** 与游戏里的 compileBot 完全一致：文件内容是一个函数表达式。 */
 function compile(source: string) {
-  return new Function("view", "api", "memory", '"use strict";\n' + source)
+  const expression = source.trim().replace(/;+\s*$/, "")
+  return new Function("view", "api", "memory", '"use strict";\nreturn (' + expression + ")(view, api, memory)")
 }
 
 async function run(source: string): Promise<{ ok: true } | { ok: false; kind: Failure["kind"]; detail: string }> {
@@ -135,11 +96,11 @@ const WALLS = [
   { x: 380, y: 200, w: 120, h: 24 },
 ]
 
-const ME = { id: 0, name: "You", x: 440, y: 330, vx: 0, vy: 0, aim: 0, body: 0, score: 10, ammo: 5, reload: 0, alive: true }
-const FOE = { id: 1, name: "Foe", x: 620, y: 300, vx: -40, vy: 0, aim: Math.PI, body: 0, score: 10, ammo: 5, reload: 0, alive: true }
+const ME = { id: 0, name: "You", x: 440, y: 330, vx: 0, vy: 0, aim: 0, body: 0, ammo: 5, reload: 0, alive: true }
+const FOE = { id: 1, name: "Foe", x: 620, y: 300, vx: -40, vy: 0, aim: Math.PI, body: 0, ammo: 5, reload: 0, alive: true }
 
 const TARGET = {
-  id: 1, name: "Foe", x: 620, y: 300, vx: -40, vy: 0, dist: 182, score: 10,
+  id: 1, name: "Foe", x: 620, y: 300, vx: -40, vy: 0, dist: 182,
   los: true, lead: { x: 619, y: 300 }, angle: -0.165, kind: "direct", bounces: 0, hit: 0.8,
 }
 
@@ -158,7 +119,7 @@ const SENSED = {
       tti: 0.4, miss: 1.5, speed: 400, dodge: { x: 0, y: 1 },
     },
   },
-  zone: { x: 440, y: 330, r: 330, dps: 2, dist: 120, margin: 210, outside: false, deathIn: 5, toward: { x: -0.7, y: -0.7 } },
+  zone: { x: 440, y: 330, r: 330, dist: 120, margin: 210, outside: false, deathIn: 5, toward: { x: -0.7, y: -0.7 } },
   fire: { ready: true, ammo: 5, reload: 0, cooldown: 0, charging: false, wallRisk: false, homeRisk: false },
   cover: { nx: 1, ny: 0, slide: { x: 0, y: 1 }, dist: 52 },
   walls: WALLS,
@@ -175,8 +136,8 @@ const VIEW = {
   height: 720,
   walls: WALLS,
   config: {
-    tankRadius: 14, tankSpeed: 112, bodyTurn: 9, selfHitPenalty: 5, zoneKill: 5, zoneFinal: 0.2,
-    zoneDps: 2, resultPause: 3.5, magazine: 5, reloadTime: 2, fireCooldown: 0.16, bulletSpeed: 210,
+    tankRadius: 12, tankCorner: 0.3, tankSpeed: 112, bodyTurn: 9, zoneKill: 5, zoneFinal: 0.2,
+    resultPause: 3.5, magazine: 5, reloadTime: 2, fireCooldown: 0.16, bulletSpeed: 210,
     bulletRadius: 3, bulletBounces: 5, bulletLife: 2.5,
   },
   zone: { x: 440, y: 330, r: 330 },
@@ -228,7 +189,8 @@ const api = {
 parentPort.on("message", function (source) {
   let fn
   try {
-    fn = new Function("view", "api", "memory", '"use strict";\\n' + source)
+    const expression = String(source).trim().replace(/;+\\s*$/, "")
+    fn = new Function("view", "api", "memory", '"use strict";\\nreturn (' + expression + ')(view, api, memory)')
   } catch (err) {
     parentPort.postMessage({ ok: false, error: String(err && err.message ? err.message : err) })
     return

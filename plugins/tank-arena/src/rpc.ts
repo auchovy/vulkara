@@ -1,8 +1,8 @@
 /**
  * 竞技场页面（GUI）与服务端共用的 RPC 契约。
  *
- * 生成脚本必须走服务端：调模型、跑脚本校验都在插件服务端完成，页面只读快照、发起创建。
- * 每条命令都推 `changed`：页面不轮询，进度跟着事件走。
+ * 每个角色由一个真正的 Agent 会话创建：服务端建会话、投提示词，模型把 `script.js` 写进角色目录；
+ * 页面只读快照、发起创建。每条命令都推 `changed`：页面不轮询，进度跟着事件走。
  */
 export * as TankArena from "./rpc.js"
 
@@ -11,7 +11,7 @@ import { Schema } from "effect"
 
 const optional = Schema.optionalKey
 
-/** 一个已经写好的角色。`source` 是脚本函数体，直接交给游戏编译。 */
+/** 一个已经写好的角色。`source` 是 `script.js` 的正文，直接交给游戏编译。 */
 export const Character = Schema.Struct({
   id: Schema.String,
   name: Schema.String,
@@ -20,6 +20,8 @@ export const Character = Schema.Struct({
   modelID: Schema.String,
   /** `提供商/模型`，页面上显示，也用来做默认名字。 */
   modelLabel: Schema.String,
+  /** 创建它的 Agent 会话，页面用它跳到会话里继续看或修改。 */
+  sessionID: Schema.String,
   source: Schema.String,
   createdAt: Schema.Number,
 })
@@ -39,7 +41,6 @@ export const Failure = Schema.Struct({
     "format",
     "syntax",
     "runtime",
-    "structure",
     "unknown",
   ]),
   detail: optional(Schema.String),
@@ -53,7 +54,9 @@ export const Job = Schema.Struct({
   providerID: Schema.String,
   modelID: Schema.String,
   modelLabel: Schema.String,
-  state: Schema.Literals(["writing", "checking", "failed"]),
+  state: Schema.Literals(["running", "failed"]),
+  /** 创建它的 Agent 会话；页面用它打开会话看进度。 */
+  sessionID: Schema.String,
   failure: optional(Failure),
   startedAt: Schema.Number,
 })
@@ -84,6 +87,8 @@ export type CreateInput = typeof CreateInput.Type
 
 export const CreateOutput = Schema.Struct({
   id: optional(Schema.String),
+  /** 新建的角色会话；页面立刻打开它，让用户看着脚本被写出来。 */
+  sessionID: optional(Schema.String),
   failure: optional(Failure),
 })
 export type CreateOutput = typeof CreateOutput.Type

@@ -144,8 +144,23 @@ export function Page(props: PageProps) {
     void api.retry({ id }).catch((cause) => setError(describe(cause)))
   }
 
+  /** 角色会话就在本机服务端上；打开它，用户能自己看模型怎么改脚本。 */
+  function openSession(sessionID: string) {
+    const server = ctx.servers.get("sidecar")
+    if (!server) return
+    ctx.tabs.open({ server: server.id, id: sessionID }, { focus: true })
+  }
+
   function openCreate() {
-    ctx.dialogs.open((dialog) => <CreateDialog ctx={ctx} api={client} max={max()} onDone={() => dialog.close()} />)
+    ctx.dialogs.open((dialog) => (
+      <CreateDialog
+        ctx={ctx}
+        api={client}
+        max={max()}
+        onOpenSession={openSession}
+        onDone={() => dialog.close()}
+      />
+    ))
   }
 
   /**
@@ -200,6 +215,7 @@ export function Page(props: PageProps) {
                     max={max()}
                     onRetry={retry}
                     onRemove={remove}
+                    onOpen={openSession}
                   />
                 }
               >
@@ -208,6 +224,7 @@ export function Page(props: PageProps) {
                     t={t}
                     character={character()}
                     problem={problems()[character().name]}
+                    onOpen={() => openSession(character().sessionID)}
                     onRemove={() => removeCharacter(character().id, character().name)}
                   />
                 )}
@@ -239,6 +256,7 @@ function CharacterCard(props: {
   readonly t: Translate
   readonly character: TankArena.Character
   readonly problem: string | undefined
+  readonly onOpen: () => void
   readonly onRemove: () => void
 }) {
   return (
@@ -252,6 +270,9 @@ function CharacterCard(props: {
           {props.problem ? props.t("arena.game.problem", { detail: props.problem }) : props.character.modelLabel}
         </span>
       </div>
+      <button class="arena-card-x" type="button" aria-label={props.t("arena.openSession")} onClick={props.onOpen}>
+        ↗
+      </button>
       <button class="arena-card-x" type="button" aria-label={props.t("arena.remove")} onClick={props.onRemove}>
         ×
       </button>
@@ -266,12 +287,12 @@ function JobCard(props: {
   readonly max: number
   readonly onRetry: (id: string) => void
   readonly onRemove: (id: string) => void
+  readonly onOpen: (sessionID: string) => void
 }) {
   const failed = () => props.job.state === "failed"
   const status = () => {
     if (failed()) return failureText(props.t, props.job.failure ?? { kind: "unknown" }, props.max)
-    if (props.job.state === "checking") return props.t("arena.job.checking")
-    return props.t("arena.job.writing")
+    return props.t("arena.job.running")
   }
 
   return (
@@ -303,6 +324,14 @@ function JobCard(props: {
       <button
         class="arena-card-x"
         type="button"
+        aria-label={props.t("arena.openSession")}
+        onClick={() => props.onOpen(props.job.sessionID)}
+      >
+        ↗
+      </button>
+      <button
+        class="arena-card-x"
+        type="button"
         aria-label={props.t("arena.remove")}
         onClick={() => props.onRemove(props.job.id)}
       >
@@ -316,6 +345,7 @@ function CreateDialog(props: {
   readonly ctx: Context
   readonly api: () => Api | undefined
   readonly max: number
+  readonly onOpenSession: (sessionID: string) => void
   readonly onDone: () => void
 }) {
   const ctx = props.ctx
@@ -374,6 +404,7 @@ function CreateDialog(props: {
         setSending(false)
         return
       }
+      if (result.sessionID) props.onOpenSession(result.sessionID)
       props.onDone()
     } catch (cause) {
       setFailure({ kind: "unknown", detail: describe(cause) })
