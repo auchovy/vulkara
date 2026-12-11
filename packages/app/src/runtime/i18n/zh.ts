@@ -1103,6 +1103,7 @@ export const dict = {
   "session.share.title": "共享到机器",
   "session.share.loading": "正在查找在线机器…",
   "session.share.empty": "没有其他在线机器",
+  "session.share.drop": "在机器上松手即可发送",
   "session.share.unreachable": "无法连接共享服务",
   "toast.session.share.success.title": "会话已共享",
   "toast.session.share.success.description": "已将会话「{{session}}」发送到 {{machine}}",

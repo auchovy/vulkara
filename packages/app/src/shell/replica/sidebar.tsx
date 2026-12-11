@@ -1,3 +1,4 @@
+import type { FleetMachine } from "@vulkara/client/promise"
 import { createEffect, createMemo, createSignal, on, onCleanup, Show, type Accessor } from "solid-js"
 import { Schema } from "effect"
 import { makeEventListener } from "@solid-primitives/event-listener"
@@ -25,6 +26,7 @@ import { usePlatform } from "@/runtime/platform/platform"
 import { Persistence } from "@/runtime/persistence/schema"
 import { Persist, persisted } from "@/runtime/persistence/storage"
 import { arrayMove } from "@/runtime/array-move"
+import { useSettings } from "@/settings/model"
 import { useSettingsSurface } from "@/settings/surface"
 import { usePinnedSessions } from "@/session/pins"
 import { sessionLabel } from "@/session/title"
@@ -49,6 +51,7 @@ import { deliveryFrom, playDeliveryFlight, playUndoDrop } from "./envelope-fligh
 import { LIST, ROW, SECTION } from "./sidebar-tokens"
 import { ReplicaPrimaryFooter, ReplicaPrimaryNav, useNewSessionDraft } from "./primary-nav"
 import { createdFrom, creatorName, playBranchGrowth } from "./session-branch"
+import { createSessionShare, SessionShareOverlay } from "./session-share"
 import { replicaRow } from "./overlay"
 
 const RECENT_GROUP = "replica-sidebar-recent"
@@ -60,6 +63,9 @@ const PROJECT_GROUP = "replica-sidebar-projects"
 
 /** Sessions whose directory was never added as a project group under this key, one group per server. */
 const UNREGISTERED_GROUP = "unregistered:"
+
+/** How far past the column a carried row must travel before the machine list opens instead of sorting. */
+const SHARE_CLEARANCE = 24
 
 /**
  * One project folder in the workspace tree: the sessions that sit under it, plus the server and directory its
@@ -376,6 +382,7 @@ function SessionRow(props: {
 
     try {
       const created = await createWorktree({ api: entry.ctx.sdk.api, data: entry.ctx.data, directory: root })
+
       const session = entry.ctx.data.session.create({
         location: { directory: created },
         model: entry.session.model,
@@ -470,10 +477,13 @@ function SessionRow(props: {
         const target = event.target
 
         if (!(target instanceof Node)) return
+
         if (label.contains(target)) return
+
         // A pointer that lands before the editor took focus belongs to whatever is still closing, not to
         // an outside click on the editor.
         if (document.activeElement !== label) return
+
         void commit(true)
       },
       { capture: true },
@@ -885,6 +895,8 @@ function ConversationNav() {
   const pins = usePinnedSessions()
   const dialog = useDialog()
   const pickDirectory = useDirectoryPicker()
+  const settings = useSettings()
+  const share = createSessionShare({ enabled: () => settings.experimental.crossDeviceShare() })
 
   // The folder menu runs the same actions the home project list does, so the sidebar asks that module for them once
   // and hands the result to every row rather than rebuilding it per row.
@@ -909,6 +921,29 @@ function ConversationNav() {
       multiple: true,
       onSelect: (result) => void addProjects(ctx, homeProjectDirectories(result)),
     })
+  }
+
+  /** Hands the session to another machine; the store delivers it on that machine's next heartbeat. */
+  const shareTo = async (entry: InboxEntry, machine: FleetMachine) => {
+    try {
+      await entry.ctx.sdk.api.experimental.fleet.share({ sessionID: entry.session.id, target: machine.id })
+      showToast({
+        variant: "success",
+        icon: "circle-check",
+        title: language.t("toast.session.share.success.title"),
+        description: language.t("toast.session.share.success.description", {
+          session: sessionLabel(entry.session),
+          machine: machine.name,
+        }),
+      })
+    } catch (cause) {
+      showToast({
+        variant: "error",
+        title: language.t("toast.session.share.failed.title"),
+        description:
+          cause instanceof Error ? cause.message : language.t("toast.session.share.failed.description"),
+      })
+    }
   }
 
   // A cross-session delivery sends a letter from the sender's row to the recipient's. Only `deliver` stamps the
@@ -950,6 +985,7 @@ function ConversationNav() {
           // The list paints the new row from a later refresh than this event, so it can take seconds to
           // arrive. Poll for it: drawing into a row that does not exist yet paints nothing at all.
           const started = performance.now()
+
           const draw = () => {
             if (replicaRow(server, target)) {
               playBranchGrowth(server, by, target)
@@ -1060,6 +1096,9 @@ function ConversationNav() {
   let carriedKey = ""
   let pointer = { x: 0, y: 0 }
 
+  // The column's box, read when the drag starts: past its right edge the drag offers machines instead of a slot.
+  let dragColumn: DOMRect | undefined
+
   const setCarried = (element: Element | undefined) => {
     carried?.removeAttribute("data-dragging")
     carried = element
@@ -1142,6 +1181,7 @@ function ConversationNav() {
     const list = inbox.entries().filter((entry) => showArchived() || !inboxArchived(entry))
     const byID = new Map(list.map((entry) => [entry.session.id, entry]))
     const ranked = new Set(order.recent)
+
     const fresh = list
       .filter((entry) => !ranked.has(entry.session.id))
       .toSorted(
@@ -1149,8 +1189,10 @@ function ConversationNav() {
           b.session.time.created - a.session.time.created ||
           (a.session.id < b.session.id ? -1 : a.session.id > b.session.id ? 1 : 0),
       )
+
     // Every loaded entry is listed; the sidebar scrolls instead of hiding the tail behind a fixed count.
     const ordered = [...fresh, ...order.recent.flatMap((id) => byID.get(id) ?? [])]
+
     const route = layout.route()
     const currentID = route.type === "session" ? route.sessionId : undefined
 
@@ -1240,6 +1282,7 @@ function ConversationNav() {
 
     const pinned = pinnedIDs()
     const ranked = order.projects
+
     const rank = (key: string) => {
       // Unregistered directories always sit after the registered projects.
       if (key.startsWith(UNREGISTERED_GROUP)) return ranked.length + 1
@@ -1436,6 +1479,7 @@ function ConversationNav() {
           }
 
           const element = event.currentTarget
+
           // Start the next page before the list runs out, so scrolling never stops at an empty edge.
           if (element.scrollHeight - element.scrollTop - element.clientHeight > 320) return
 
@@ -1525,6 +1569,7 @@ function ConversationNav() {
             setCarried(source.element)
             carriedKey = String(source.id)
             dragRows = dropRows()
+            dragColumn = list()?.closest('[data-slot="replica-sidebar"]')?.getBoundingClientRect()
 
             if (source.element) buildGhost(source.element, point)
           }}
@@ -1536,17 +1581,42 @@ function ConversationNav() {
             pointer = event.operation.position.current
             moveGhost(pointer)
             showDropLine()
+
+            // Past the column the row is no longer being sorted: the machine list opens beside the pointer, and
+            // coming back inside hands the drag back to the list.
+            if (dragColumn && pointer.x > dragColumn.right + SHARE_CLEARANCE) {
+              const entry = inbox.byKey().get(carriedKey)
+
+              if (entry) {
+                if (share.panel().type === "off") share.open(entry, pointer)
+                share.hoverAt(pointer)
+              }
+            } else {
+              share.close()
+            }
           }}
           onDragEnd={(event) => {
             const source = event.operation.source
+            const machine = share.target()
 
             setDropLine(undefined)
             setCarried(undefined)
             clearGhost()
             dragRows = []
+            dragColumn = undefined
             carriedKey = ""
+            share.close()
 
             if (event.canceled || !isSortable(source)) return
+
+            // A release over a machine sends the session there instead of reordering the list.
+            if (machine) {
+              const entry = inbox.byKey().get(String(source.id))
+
+              if (entry) void shareTo(entry, machine)
+
+              return
+            }
 
             const sourceGroup = String(source.data?.group ?? "")
             // The list never moves with the pointer, so dnd-kit's own index cannot say where the row lands. The
@@ -1730,6 +1800,7 @@ function ConversationNav() {
           </Show>
         </DragDropProvider>
       </div>
+      <SessionShareOverlay panel={share.panel()} language={language} />
     </>
   )
 }

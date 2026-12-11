@@ -862,6 +862,42 @@ html[data-os="macos"] [data-slot="replica-titlebar-side"][data-collapsed] + [dat
   will-change: transform;
 }
 
+/* The machine list a carried session can be released on. It floats beside the pointer for the length of one drag,
+   in the same glass as every other small overlay; its rows wear the row hover wash, so a machine reads like a row
+   of the list the session came from. */
+[data-slot="replica-session-share"] {
+  position: fixed;
+  z-index: var(--layer-overlay);
+  background: var(--v2-material-surface-strong);
+  backdrop-filter: var(--v2-material-blur-thick);
+  -webkit-backdrop-filter: var(--v2-material-blur-thick);
+  border-radius: var(--radius-popover);
+  box-shadow: var(--v2-elevation-floating);
+  color: var(--v2-text-text-muted);
+  font-size: var(--font-size-x-small);
+  line-height: var(--line-height-compact);
+  user-select: none;
+}
+
+[data-slot="replica-session-share-message"],
+[data-slot="replica-session-share-hint"] {
+  color: var(--v2-text-text-faint);
+}
+
+[data-slot="replica-session-share-target"] {
+  color: var(--v2-text-text-base);
+  cursor: copy;
+}
+
+[data-slot="replica-session-share-target"]:hover,
+[data-slot="replica-session-share-target"][data-targeted="true"] {
+  background: var(--v2-overlay-simple-overlay-hover);
+}
+
+[data-slot="replica-session-share-target"][data-targeted="true"] {
+  box-shadow: inset 0 0 0 1px var(--v2-border-border-focus);
+}
+
 /* The folder of the project that holds the open session turns accent blue, and its name steps up to primary while
    the rest of the tree keeps one quieter step. No fill, no edge bar: the icon alone marks the place. */
 [data-slot="replica-project-row"] .replica-project-icon {

@@ -531,6 +531,7 @@ export const dict = {
   "session.share.title": "Share to machine",
   "session.share.loading": "Looking for online machines…",
   "session.share.empty": "No other machine is online",
+  "session.share.drop": "Release over a machine to send",
   "session.share.unreachable": "Can't reach the sharing service",
   "toast.session.share.success.title": "Session shared",
   "toast.session.share.success.description": "Sent {{session}} to {{machine}}",

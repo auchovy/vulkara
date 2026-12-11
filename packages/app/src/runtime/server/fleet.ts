@@ -17,9 +17,13 @@ export function FleetSettingsBridge() {
     for (const conn of global.servers.list()) {
       const ctx = global.serverCtx(ServerConnection.key(conn))
 
-      if (!ctx) continue
+      // A controller exists before its endpoint and credentials settle. Sending the switch then fails with 401 and
+      // nothing retries it, so wait until the connection is live; a reconnect applies the switch again.
+      if (!ctx || ctx.sdk.connection.status() !== "connected") continue
 
-      void ctx.sdk.api.experimental.fleet.setEnabled({ enabled }).catch(() => undefined)
+      void ctx.sdk.api.experimental.fleet.setEnabled({ enabled }).catch((cause: Error) => {
+        console.warn("[fleet] applying the cross-device switch failed", cause)
+      })
     }
   })
 
