@@ -4,7 +4,9 @@ import { pathToFileURL } from "node:url"
 
 export type RuntimeModuleLoader = () => Record<string, unknown> | Promise<Record<string, unknown>>
 
-const runtimePackages = ["effect", "@vulkara/vix"] as const
+// The packages a plugin imports from the host instead of bundling. Schema is here because every server bundle
+// externalizes it and a compiled host has no package directory an installer could link onto disk.
+const runtimePackages = ["effect", "@vulkara/vix", "@vulkara/schema"] as const
 
 export function resolveHostPackageRoots(from = import.meta.dir, packages: readonly string[] = runtimePackages) {
   return packages.flatMap((pkgName) => {

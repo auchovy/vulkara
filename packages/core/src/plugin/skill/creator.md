@@ -37,8 +37,9 @@ The tree holds tarballs for `@vulkara/vix`, `@vulkara/schema`, `@vulkara/protoco
 `@vulkara/ai` and `@vulkara/util`. `$VULKARA_SDK_ROOT/README.md` lists their exact versions; they match the running
 app, so never substitute a version of your own.
 
-`effect` and `@vulkara/vix` are host modules: the app runs them and the plugin shares those instances. They belong in
-`METAINF.externals` and must never be bundled — a second copy breaks fibers, schemas and layers.
+`effect`, `@vulkara/vix` and `@vulkara/schema` are host modules: the app runs them and the plugin shares those
+instances. They belong in `METAINF.externals` and must never be bundled — a second copy breaks fibers, schemas and
+layers.
 
 ## Quick start
 
@@ -186,10 +187,10 @@ Field rules:
 - `id` is also the install directory name. It must not equal a built-in plugin id or prefix-overlap one.
 - `requires.vulkara` is a minimum check only: `^2.2.0` behaves like `>= 2.2.0`, with no upper bound.
 - `entry.server` is required. The GUI loads only when `entry.gui` is declared.
-- `externals` are provided by the host and stay out of the build; the installer links them into the plugin's
-  `node_modules`. A server entry lists at least `effect`, `@vulkara/vix` and `@vulkara/schema`. Each entry must be a
-  package name, never a subpath: the installer links the package root, and a subpath such as
-  `@vulkara/schema/plugin-manifest` fails to link.
+- `externals` are provided by the host and stay out of the build; the runtime serves them to the plugin, and the
+  installer links an on-disk copy into the plugin's `node_modules` when this install has one. A server entry lists at
+  least `effect`, `@vulkara/vix` and `@vulkara/schema`. Each entry must be a package name, never a subpath: a link
+  names the package root, and a subpath such as `@vulkara/schema/plugin-manifest` has no directory to link.
 - `display.name` and `display.description` are required and validated on install.
 - `display.tools` is display-only, e.g. `acme.notes.*`.
 - `display.icon` is an optional inline SVG; see "Icons".

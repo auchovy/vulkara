@@ -433,6 +433,9 @@ it.live(
       const hostDiscovered = discoverPluginRuntimeSpecifiers()
       expect(hostDiscovered.has("effect/schema/SchemaJITCompiler")).toBe(true)
       expect(hostDiscovered.has("effect/schema/SchemaJITCompiler/enable")).toBe(true)
+      // A server bundle externalizes schema, and a compiled host has no package directory to link: the runtime serves it.
+      expect(hostDiscovered.has("@vulkara/schema")).toBe(true)
+      expect(hostDiscovered.has("@vulkara/schema/tool")).toBe(true)
       expect(pluginRuntimeLoaderCode("effect/Option", hostDiscovered)).toBe('() => require("effect")["Option"]')
       expect(pluginRuntimeLoaderCode("effect/testing", hostDiscovered)).toBe('() => require("effect/testing")')
       expect(hostDiscovered.has("effect/http/MultipartParser/HeadersParser")).toBe(true)

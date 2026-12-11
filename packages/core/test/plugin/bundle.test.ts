@@ -1,4 +1,5 @@
 import { expect, spyOn } from "bun:test"
+import { existsSync } from "node:fs"
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { Effect } from "effect"
@@ -411,6 +412,28 @@ it.effect("links the deprecated @vulkara/plugin external to the renamed package"
       expect(JSON.parse(linked).name).toBe("@vulkara/vix")
       expect(warn).toHaveBeenCalledTimes(1)
       expect(String(warn.mock.calls[0]?.[0])).toContain("@vulkara/plugin")
+    } finally {
+      warn.mockRestore()
+    }
+  }),
+)
+
+it.effect("installs a bundle whose external this install cannot link", () =>
+  Effect.gen(function* () {
+    const warn = spyOn(console, "warn").mockImplementation(() => {})
+    try {
+      const temp = yield* tmpdirScoped()
+      yield* Effect.promise(() =>
+        publish({ home: temp.path, manifest: { ...base, externals: ["@vulkara/not-shipped"] } }),
+      )
+
+      // A compiled host serves its modules without a package directory, so a link it cannot make is not an install
+      // failure; a genuinely missing module still fails when the plugin imports it.
+      const installed = yield* Effect.promise(() => install({ home: temp.path, version: "1.0.0" }))
+
+      expect(installed).toMatchObject({ id: "test.bundle", version: "1.0.0" })
+      expect(existsSync(path.join(installed.path, "node_modules", "@vulkara", "not-shipped"))).toBe(false)
+      expect(String(warn.mock.calls[0]?.[0])).toContain("@vulkara/not-shipped")
     } finally {
       warn.mockRestore()
     }

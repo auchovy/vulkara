@@ -9,6 +9,7 @@ import { Catalog } from "@vulkara/schema/catalog"
 import { PluginManifest } from "@vulkara/schema/plugin-manifest"
 import { Option, Schema } from "effect"
 import { compareVersions, installRoot, root as localRoot, stagingRoot } from "./local.js"
+import { provides } from "./runtime.js"
 import { PluginConfiguration, type Configuration } from "./configuration.js"
 
 export type Result = { readonly id: string; readonly version: string; readonly path: string }
@@ -315,9 +316,11 @@ function requireVersion(input: unknown, vulkaraVersion: string | undefined) {
 }
 
 /**
- * The bundle's entry imports the host's own `effect` and `@vulkara/*` modules, and a plugin directory lives outside
- * any node_modules tree. Link each host module into the plugin so those imports resolve to the same instances the
- * host already loaded.
+ * The bundle's entry imports the host's own `effect`, `@vulkara/*` modules and, for its GUI, the desktop's modules.
+ * A plugin directory lives outside any node_modules tree, so each host module this install actually owns as files is
+ * linked into the plugin. A compiled host bundles its modules instead: `effect`, `@vulkara/vix` and `@vulkara/schema`
+ * are served by the plugin runtime, and GUI-only names such as `electron` come from the app. Those are skipped; the
+ * rest link to the same instances the host already loaded.
  */
 async function linkExternals(directory: string, externals: readonly string[]) {
   if (externals.length === 0) return
@@ -328,10 +331,25 @@ async function linkExternals(directory: string, externals: readonly string[]) {
     const resolved = name === "@vulkara/plugin" ? "@vulkara/vix" : name
     if (resolved !== name)
       console.warn(`[vix] METAINF externals name "${name}" is deprecated; repack the bundle with "@vulkara/vix".`)
-    const manifest = require.resolve(`${resolved}/package.json`)
+    const manifest = resolveManifest(require, resolved)
+    if (!manifest) {
+      // A provided module needs no file copy, and a GUI-only one never resolves here; an install must not fail for
+      // either. A genuinely missing module still fails loudly when the plugin imports it.
+      if (!provides(resolved))
+        console.warn(`[vix] externals "${name}" is not linked: this install has no copy of ${resolved}.`)
+      continue
+    }
     const target = path.join(directory, "node_modules", ...name.split("/"))
     await mkdir(path.dirname(target), { recursive: true })
     await symlink(path.dirname(manifest), target, process.platform === "win32" ? "junction" : "dir")
+  }
+}
+
+function resolveManifest(require: NodeRequire, name: string) {
+  try {
+    return require.resolve(`${name}/package.json`)
+  } catch {
+    return undefined
   }
 }
 
