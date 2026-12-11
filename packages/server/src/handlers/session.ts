@@ -134,9 +134,11 @@ export const SessionHandler = HttpApiBuilder.group(Api, "server.session", (handl
               .import({
                 data: { info: ctx.payload.info, messages: ctx.payload.messages },
                 location: ctx.payload.location ?? { directory: AbsolutePath.make(process.cwd()) },
+                mode: ctx.payload.mode,
               })
               .pipe(
                 Effect.catchTag("Session.NotFoundError", missingSession),
+                Effect.catchTag("Session.BusyError", busySession),
                 Effect.catchTag(
                   "SessionTransfer.ImportConflictError",
                   (error) =>

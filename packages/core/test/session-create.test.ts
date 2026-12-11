@@ -1584,6 +1584,90 @@ describe("SessionTransfer", () => {
     }),
   )
 
+  it.effect("replaces an existing session and keeps its discarded tail as a fork", () =>
+    Effect.gen(function* () {
+      const session = yield* Session.Service
+      const transfer = yield* SessionTransfer.Service
+      const { db } = yield* Database.Service
+      const bus = yield* Bus.Service
+      const template = yield* session.create({ location, title: "B" })
+      const sessionID = Session.ID.create()
+      const sharedID = SessionMessage.ID.create()
+
+      yield* transfer.import({
+        data: {
+          info: { ...template, id: sessionID, title: "B" },
+          messages: [{ id: sharedID, type: "user", text: "Shared", time: { created: DateTime.makeUnsafe(1) } }],
+        },
+        location,
+      })
+      yield* session.prompt({ sessionID, text: "B tail", resume: false })
+      yield* SessionInbox.promote(db, bus, sessionID, "steer")
+
+      const forkID = SessionMessage.ID.create()
+      const replaced = yield* transfer.import({
+        data: {
+          info: { ...template, id: sessionID, title: "A" },
+          messages: [
+            { id: sharedID, type: "user", text: "Shared", time: { created: DateTime.makeUnsafe(1) } },
+            { id: forkID, type: "user", text: "A tail", time: { created: DateTime.makeUnsafe(3) } },
+          ],
+        },
+        location,
+        mode: "replace",
+      })
+
+      expect(replaced.title).toBe("A")
+      expect(yield* session.messages({ sessionID, order: "asc" })).toMatchObject([
+        { id: sharedID, type: "user", text: "Shared" },
+        { id: forkID, type: "user", text: "A tail" },
+      ])
+
+      const children = (yield* session.list()).data.filter((child) => child.fork?.sessionID === sessionID)
+      expect(children.map((child) => child.title)).toEqual(["B (fork #1)"])
+      expect(yield* session.messages({ sessionID: children[0]!.id, order: "asc" })).toMatchObject([
+        { type: "user", text: "Shared" },
+        { type: "user", text: "B tail" },
+      ])
+    }),
+  )
+
+  it.effect("appends the sharer's tail when the destination is a prefix of it", () =>
+    Effect.gen(function* () {
+      const session = yield* Session.Service
+      const transfer = yield* SessionTransfer.Service
+      const template = yield* session.create({ location, title: "B" })
+      const sessionID = Session.ID.create()
+      const sharedID = SessionMessage.ID.create()
+      const tailID = SessionMessage.ID.create()
+
+      yield* transfer.import({
+        data: {
+          info: { ...template, id: sessionID, title: "B" },
+          messages: [{ id: sharedID, type: "user", text: "Shared", time: { created: DateTime.makeUnsafe(1) } }],
+        },
+        location,
+      })
+      yield* transfer.import({
+        data: {
+          info: { ...template, id: sessionID, title: "A" },
+          messages: [
+            { id: sharedID, type: "user", text: "Shared", time: { created: DateTime.makeUnsafe(1) } },
+            { id: tailID, type: "user", text: "A tail", time: { created: DateTime.makeUnsafe(2) } },
+          ],
+        },
+        location,
+        mode: "replace",
+      })
+
+      expect(yield* session.messages({ sessionID, order: "asc" })).toMatchObject([
+        { id: sharedID, type: "user", text: "Shared" },
+        { id: tailID, type: "user", text: "A tail" },
+      ])
+      expect((yield* session.list()).data.filter((child) => child.fork?.sessionID === sessionID)).toEqual([])
+    }),
+  )
+
   it.effect("clamps imported busy and viewed watermarks to their idle transition", () =>
     Effect.gen(function* () {
       const session = yield* Session.Service

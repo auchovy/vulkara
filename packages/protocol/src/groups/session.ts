@@ -293,15 +293,19 @@ export const makeSessionGroup = <I extends HttpApiMiddleware.AnyId, S, FormI ext
           info: PublicSessionTransfer.fields.info,
           messages: ImportedMessages,
           location: Location.PublicRef.pipe(Schema.optional),
+          mode: Schema.Literals(["reject", "replace"]).pipe(Schema.optional).annotate({
+            description:
+              "What to do when the destination already has the session. reject (default) fails; replace overwrites it with the incoming transcript and preserves the discarded tail as a fork.",
+          }),
         }),
         success: Schema.Struct({ data: PublicSessionInfo }),
-        error: [ConflictError, SessionNotFoundError],
+        error: [ConflictError, SessionNotFoundError, SessionBusyError],
       }).annotateMerge(
         OpenApi.annotations({
           identifier: "experimental.session.import",
           summary: "Import session",
           description:
-            "Import a projected session transcript at the requested location. Accepts transcripts exported by earlier releases. If parentID is supplied, the parent session must already exist; import parents before children.",
+            "Import a projected session transcript at the requested location. Accepts transcripts exported by earlier releases. If parentID is supplied, the parent session must already exist; import parents before children. mode=replace updates an existing session instead of failing.",
         }),
       ),
     )
