@@ -280,6 +280,47 @@ export function createHomeSessionsController(home: HomeController) {
     }
   }
 
+  // Sharing is relayed by the destination's own server, so the status comes from the server that owns the
+  // session, the same connection the export uses.
+  const fleetMachines = (server: ServerConnection.Key) => {
+    const conn = home.server.list().find((item) => ServerConnection.key(item) === server)
+    const ctx = conn ? home.server.context(conn) : undefined
+
+    if (!ctx) return Promise.reject(new Error("the server is not connected"))
+
+    return ctx.sdk.api.experimental.fleet.status()
+  }
+
+  const shareSession = async (
+    server: ServerConnection.Key,
+    session: SessionInfo,
+    target: { readonly id: string; readonly name: string },
+  ) => {
+    const conn = home.server.list().find((item) => ServerConnection.key(item) === server)
+    const ctx = conn ? home.server.context(conn) : undefined
+
+    if (!ctx) return
+
+    try {
+      await ctx.sdk.api.experimental.fleet.share({ sessionID: session.id, target: target.id })
+      showToast({
+        variant: "success",
+        icon: "circle-check",
+        title: language.t("toast.session.share.success.title"),
+        description: language.t("toast.session.share.success.description", {
+          session: sessionLabel(session),
+          machine: target.name,
+        }),
+      })
+    } catch (cause) {
+      showToast({
+        variant: "error",
+        title: language.t("toast.session.share.failed.title"),
+        description: errorMessage(cause, language.t("toast.session.share.failed.description")),
+      })
+    }
+  }
+
   const remove = async (server: ServerConnection.Key, session: SessionInfo) => {
     const conn = home.server.list().find((item) => ServerConnection.key(item) === server)
     const ctx = conn ? home.server.context(conn) : undefined
@@ -431,6 +472,7 @@ export function createHomeSessionsController(home: HomeController) {
           )
       },
       export: exportSession,
+      share: { status: fleetMachines, session: shareSession },
       pin: {
         isPinned: (session: SessionInfo) => pins.isPinned(session.id),
         toggle: (session: SessionInfo) => pins.toggle(session.id),

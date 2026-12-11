@@ -16,6 +16,7 @@ import { DesktopCommands } from "@/shell/commands/desktop"
 import { GlobalProvider } from "@/runtime/server/runtime"
 import { LanguageProvider, UiI18nBridge, type Locale } from "@/runtime/i18n/language"
 import { ServerConnection, ServersProvider } from "@/runtime/server/registry"
+import { FleetSettingsBridge } from "@/runtime/server/fleet"
 import { SettingsProvider, useSettings } from "@/settings/model"
 import { TabsProvider } from "@/shell/tabs/tabs"
 import { ErrorPage } from "@/shell/errors/error"
@@ -92,6 +93,7 @@ export function AppInterface(props: {
     return (
       <TabsProvider>
         <GlobalProvider>
+          <FleetSettingsBridge />
           <Font
             ui={settings.appearance.uiFont()}
             code={settings.appearance.font()}

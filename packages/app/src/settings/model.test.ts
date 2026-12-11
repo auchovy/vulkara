@@ -78,6 +78,7 @@ describe("settings schema", () => {
       keybinds: {},
       permissions: { autoApprove: false, autoApproveProjects: {} },
       workspaces: { defaultDestination: "local" },
+      experimental: { crossDeviceShare: false },
       notifications: { agent: false, permissions: true, questions: true, errors: false },
       sounds: {
         agentEnabled: true,

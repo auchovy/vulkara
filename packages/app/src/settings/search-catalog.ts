@@ -75,6 +75,13 @@ export const clientSettings: Entry<SettingsRootTab>[] = [
     keywords: "question answers keyboard dock redesign",
   },
   {
+    tab: "experimental",
+    label: "settings.experimental.row.crossDeviceShare.title",
+    target: "settings-cross-device-share",
+    description: "settings.experimental.row.crossDeviceShare.description",
+    keywords: "share machine device cross-device transfer",
+  },
+  {
     tab: "appearance",
     label: "settings.general.row.colorScheme.title",
     target: "settings-color-scheme",

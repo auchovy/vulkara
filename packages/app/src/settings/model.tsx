@@ -73,6 +73,11 @@ const workspacesSchema = Persistence.struct({
   defaultDestination: Schema.Literals(["local", "new"]),
 })
 
+const experimentalSchema = Persistence.struct({
+  // Cross-device sharing: off until the user turns it on, and never applied by a server on its own.
+  crossDeviceShare: Schema.Boolean,
+})
+
 const notificationsSchema = Persistence.struct({
   agent: Schema.Boolean,
   permissions: Schema.Boolean,
@@ -97,6 +102,7 @@ export const settingsSchema = Persistence.struct({
   keybinds: Persistence.record(Schema.String.pipe(Schema.catchDecoding(() => Effect.succeed(Option.none())))),
   permissions: permissionsSchema,
   workspaces: workspacesSchema,
+  experimental: experimentalSchema,
   notifications: notificationsSchema,
   sounds: soundsSchema,
 })
@@ -151,6 +157,7 @@ export const defaultSettings: Settings = {
   keybinds: {},
   permissions: { autoApprove: false, autoApproveProjects: {} },
   workspaces: { defaultDestination: "local" },
+  experimental: { crossDeviceShare: false },
   notifications: { agent: false, permissions: true, questions: true, errors: false },
   sounds: {
     agentEnabled: true,
@@ -257,6 +264,15 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
         collapseTiming: withFallback(() => store.general?.collapseTiming, defaultSettings.general.collapseTiming),
         setCollapseTiming(value: "completion" | "next-input") {
           setStore("general", "collapseTiming", value)
+        },
+      },
+      experimental: {
+        crossDeviceShare: withFallback(
+          () => store.experimental?.crossDeviceShare,
+          defaultSettings.experimental.crossDeviceShare,
+        ),
+        setCrossDeviceShare(value: boolean) {
+          setStore("experimental", "crossDeviceShare", value)
         },
       },
       visibility: {

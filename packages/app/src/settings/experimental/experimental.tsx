@@ -37,6 +37,20 @@ export const SettingsExperimental: Component = () => {
                 </Switch>
               </div>
             </SettingsRow>
+            <SettingsRow
+              title={language.t("settings.experimental.row.crossDeviceShare.title")}
+              description={language.t("settings.experimental.row.crossDeviceShare.description")}
+            >
+              <div data-action="settings-cross-device-share">
+                <Switch
+                  checked={settings.experimental.crossDeviceShare()}
+                  onChange={(checked) => settings.experimental.setCrossDeviceShare(checked)}
+                  hideLabel
+                >
+                  {language.t("settings.experimental.row.crossDeviceShare.title")}
+                </Switch>
+              </div>
+            </SettingsRow>
           </SettingsList>
         </div>
       </div>
