@@ -16,8 +16,9 @@ spring:
   servlet:
     multipart:
       # A plugin may ship a browser driver; a desktop build is larger still.
-      max-file-size: 512MB
-      max-request-size: 512MB
+      max-file-size: 1024MB
+      # 比 max-file-size 留一点边界开销，multipart 的头部和分隔符也算在里面。
+      max-request-size: 1100MB
   web:
     resources:
       cache:
