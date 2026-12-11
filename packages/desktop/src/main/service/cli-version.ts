@@ -32,21 +32,26 @@ export function shouldRetryEnsure(version: string | undefined, message: string) 
 }
 
 /**
- * The pid a failed start named as holding the managed port, when that process is one of our own CLIs. A service that
- * keeps the port and leaves no registration behind blocks every later start while no window can be using it: a state
- * directory that was wiped, an app that was killed, or a test run with its own XDG root. Only our own binary matches,
- * so a foreign process that happens to hold the port is left alone.
+ * The pid a failed start named as the stray server holding the managed port or the database lease, when the process
+ * is ours. A service that keeps either one and leaves no registration behind blocks every later start while no
+ * window can be using it: a state directory that was wiped, an app that was killed, or a run with its own XDG root.
+ * A foreign process that happens to hold the port is left alone.
  */
 export function heldServicePid(message: string) {
-  const named = /already in use by PID (\d+) \((.+)\)/.exec(message)
+  const port = /already in use by PID (\d+) \((.+)\)/.exec(message)
+  const oneOf = /Another vulkara server is already running for this environment[^\n]*?\bpid (\d+)/.exec(message)
 
-  if (!named) return undefined
+  if (port === null && oneOf === null) return undefined
 
-  const [, pid, command] = named
+  if (port !== null) {
+    const [, pid, command] = port
 
-  if (!/vulkara-cli(\.exe)?\b/.test(command) && !/src[\\/]index\.ts serve/.test(command)) return undefined
+    if (!/vulkara-cli(\.exe)?\b/.test(command) && !/src[\\/]index\.ts serve/.test(command)) return undefined
 
-  return Number(pid)
+    return Number(pid)
+  }
+
+  return Number(oneOf?.[1])
 }
 
 export function stageName(version: string, arch = process.arch) {

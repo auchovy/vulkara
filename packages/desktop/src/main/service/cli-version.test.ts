@@ -61,7 +61,17 @@ describe("cli-version", () => {
       message: "Managed service port 13420 on 127.0.0.1 is already in use by PID 9000 (/usr/bin/python3 serve).",
       expected: undefined,
     },
+    {
+      message:
+        "A server already holds this environment; another process is serving C:\\data\\vulkara-local.db.\nManaged service port 3084 on 0.0.0.0 is already in use by PID 4242 (/opt/vulkara-cli serve --service).",
+      expected: 4242,
+    },
     { message: "Managed service port 13420 on 127.0.0.1 is already in use by another process.", expected: undefined },
+    {
+      message:
+        "A server already holds this environment; another process is serving C:\\data\\vulkara.db.\nAnother vulkara server is already running for this environment (database C:\\data\\vulkara.db, pid 5151, started 2026-12-11T01:00:00.000Z). Only one server may run per environment.",
+      expected: 5151,
+    },
     { message: "Timed out waiting for the background service to start", expected: undefined },
   ])("heldServicePid($message) -> $expected", (input) => {
     expect(heldServicePid(input.message)).toBe(input.expected)
