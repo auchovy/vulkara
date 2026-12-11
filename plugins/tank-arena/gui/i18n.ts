@@ -3,7 +3,7 @@ import type { Catalog } from "@vulkara/vix/gui"
 /** 页面文案。英文是源语言，也是缺键时的兜底；中文必须齐全。 */
 export const catalog: Catalog = {
   en: {
-    "arena.title": "TankArena",
+    "arena.title": "Model Arena",
     "arena.roster.count": "{{count}} / {{max}} characters",
     "arena.roster.empty": "No characters yet. Pick a model to create the first one.",
     "arena.create": "New character",
@@ -48,7 +48,7 @@ export const catalog: Catalog = {
     "arena.failure.unknown": "The script could not be checked: {{detail}}",
   },
   zh: {
-    "arena.title": "TankArena",
+    "arena.title": "模型竞技",
     "arena.roster.count": "{{count}} / {{max}} 个角色",
     "arena.roster.empty": "还没有角色。选一个模型创建第一个。",
     "arena.create": "创建角色",
