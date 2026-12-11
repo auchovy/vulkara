@@ -88,8 +88,18 @@ export async function download(): Promise<UpdateState> {
   running = true
   state = { status: "downloading", version: release.version, percent: 0 }
 
+  let watchdog: ReturnType<typeof setInterval> | undefined
+
   try {
-    const response = await fetch(release.url, { signal: AbortSignal.timeout(10 * 60_000) })
+    // A fixed total timeout cuts a large installer on a slow link; a transfer that stops moving is the real failure.
+    const controller = new AbortController()
+    let lastByteAt = Date.now()
+
+    watchdog = setInterval(() => {
+      if (Date.now() - lastByteAt > 60_000) controller.abort()
+    }, 5_000)
+
+    const response = await fetch(release.url, { signal: controller.signal })
 
     if (!response.ok || !response.body) throw new Error(`the store answered ${response.status}`)
 
@@ -110,6 +120,7 @@ export async function download(): Promise<UpdateState> {
 
         if (done) break
 
+        lastByteAt = Date.now()
         received += value.byteLength
 
         // Without a length there is no honest percentage, so the state keeps the last one it could measure.
@@ -138,6 +149,7 @@ export async function download(): Promise<UpdateState> {
 
     return (state = { status: "error", error: error instanceof Error ? error.message : String(error) })
   } finally {
+    clearInterval(watchdog)
     running = false
   }
 }
