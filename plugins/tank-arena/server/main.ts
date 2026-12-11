@@ -2,7 +2,8 @@
  * 服务端：每个角色是插件数据目录下的一个文件夹，`meta.json` 存身份与状态，`script.js` 由角色的 Agent 会话直接写。
  *
  * 创建角色就是创建一个真正的会话：页面立刻能打开它，看模型写脚本、跑模拟、提交。
- * 会话空闲时自动验收一次，所以即使模型忘了调用 tank-arena_publish，有效脚本也会发布。
+ * 会话成功后空闲时验收一次，所以即使模型忘了调用 tank-arena_publish，有效脚本也会发布。
+ * 会话失败或被中断时 idle 钩子不会跑，所以另外盯着执行终态，免得角色永远停在「正在创建」。
  */
 import { Plugin } from "@vulkara/vix"
 import type { Context } from "@vulkara/vix/promise/plugin"
@@ -47,7 +48,7 @@ export default Plugin.define({
 
     const settle = async (meta: store.Meta, verdict: Verdict) => {
       const next: store.Meta = verdict.ok
-        ? { ...meta, state: "ready" }
+        ? { ...meta, state: "ready", failure: undefined }
         : { ...meta, state: "failed", failure: { kind: verdict.kind, detail: verdict.detail } }
       // 验收会剥掉模型偶尔包上的代码围栏；写回正文，比赛编译的才是同一份东西。
       if (verdict.ok) await store.writeSource(data, meta.id, verdict.source)
@@ -100,6 +101,28 @@ export default Plugin.define({
       return id === undefined ? undefined : store.read(data, id)
     }
 
+    // 一路收尾交给事件，而不是等实验性 idle 钩子：失败、中断都不会触发那个钩子。
+    const stopping = new AbortController()
+    void watch().catch(() => undefined)
+
+    async function watch() {
+      for await (const event of ctx.event.subscribe({
+        types: ["session.execution.failed", "session.execution.interrupted"],
+        signal: stopping.signal,
+      })) {
+        // 关机中断会被下次启动接管，superseded 之类的非用户中断留着让下一个回合收尾。
+        if (event.type === "session.execution.interrupted" && event.data.reason !== "user") continue
+        const meta = await characterOf(String(event.data.sessionID))
+        if (!meta || meta.state !== "running") continue
+        const verdict = await check((await store.readSource(data, meta.id)) ?? "")
+        if (verdict.ok) await settle(meta, verdict)
+        // 脚本跑不起来：页面要看到模型自己的报错，而不是「脚本为空」。
+        else if (event.type === "session.execution.failed")
+          await settle(meta, { ok: false, kind: "provider", detail: event.data.error.message })
+        else await settle(meta, verdict)
+      }
+    }
+
     const tools = await ctx.tool.transform((editor) => register(editor, { data, character: characterOf, settle }))
 
     registration = await ctx.rpc.register(TankArena.Definition, {
@@ -146,7 +169,8 @@ export default Plugin.define({
 
         let sessionID: string
         try {
-          // 会话必须属于一个 Project；插件数据目录不是用户项目，直到这里显式注册。
+          // session 表的 project_id 是外键，会话所在目录必须先有一行 Project；这个 Project 只进数据库，
+          // 首页列表只看客户端自己的 usedProjectIDs，插件不会 touch 它，所以角色目录不会出现在首页。
           await ctx.experimental.project.create({ directory: AbsolutePath.make(directory) })
           const session = await ctx.session.create({
             title: taken,
@@ -215,6 +239,18 @@ export default Plugin.define({
       await settle(meta, verdict)
     })
 
+    // 上一个进程里失败或中断的会话，重启后不会再发终态事件：按落盘的忙碌时间补一次验收。
+    for (const meta of await store.list(data)) {
+      if (meta.state !== "running") continue
+      const session = await ctx.session.get({ sessionID: meta.sessionID }).then(
+        (info) => info,
+        () => undefined,
+      )
+      // 与 Session.sessionStatus 同一条规则：只有比上一次结束更新的 busy 才算在跑。
+      if (!session || (session.time.busy !== undefined && session.time.busy > (session.time.idle ?? 0))) continue
+      await settle(meta, await check((await store.readSource(data, meta.id)) ?? ""))
+    }
+
     async function startCharacter(meta: store.Meta) {
       await ctx.session.prompt({ sessionID: meta.sessionID, text: instructions(meta) })
     }
@@ -247,6 +283,7 @@ export default Plugin.define({
     }
 
     return async () => {
+      stopping.abort()
       await idle.dispose()
       await tools.dispose()
     }
