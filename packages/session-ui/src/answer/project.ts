@@ -1,4 +1,4 @@
-import type { JsonValue, PromptAttachment, SessionMessageInfo } from "@vulkara/client/promise"
+import type { JsonValue, PromptAttachment, SessionMessageInfo, SessionMessageUser } from "@vulkara/client/promise"
 import { Option, Schema } from "effect"
 import { changedFileDiff } from "../components/apply-patch-file"
 import {
@@ -502,6 +502,19 @@ function turnChanges(nodes: readonly TimelineNode[], turn: number): ChangedFile[
   return [...changed.values()]
 }
 
+const decodeDisplayText = Schema.decodeUnknownOption(Schema.Struct({ displayText: Schema.String }))
+
+/**
+ * A cross-session delivery's model-visible text is an envelope shaped for the model, while its `displayText` is the
+ * mail header and body a person reads. Only a stamped delivery gets the header: the transcript shows the prompt as it
+ * was written everywhere else, including how a quoted or reviewed excerpt reached the model.
+ */
+function promptText(message: SessionMessageUser) {
+  if (message.metadata?.delivery === undefined) return message.text
+
+  return Option.getOrUndefined(decodeDisplayText(message.metadata))?.displayText ?? message.text
+}
+
 /**
  * Project the loaded message window into ordered turns: one input, one process run, and the answer
  * per turn. Streaming parts keep their identity, so a delta updates a row instead of replacing it.
@@ -591,7 +604,7 @@ export function projectTimeline(
         current,
         {
           kind: "input",
-          text: message.text,
+          text: promptText(message),
           files: message.files,
           agents: message.agents,
           skills: message.skills,

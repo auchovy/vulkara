@@ -43,6 +43,29 @@ const tool = (id: string, name = "read"): Content => ({
 })
 
 describe("answer projection", () => {
+  test("shows a cross-session delivery as its mail header", () => {
+    const header = [
+      "from: [@Auth · build](@session:ses_from \"@Auth · build\")",
+      "to: [@Worker](@session:ses_to \"@Worker\")",
+      "",
+      "---",
+      "",
+      "check the guard",
+    ].join("\n")
+    const snapshot = projectTimeline([
+      {
+        id: "msg_1",
+        type: "user",
+        text: "⟦cross-session delivery⟧\nfrom: @Auth (ses_from) · build\n⟦message⟧\ncheck the guard",
+        metadata: { delivery: { kind: "session.delivery" }, displayText: header },
+        time: { created: 1 },
+      } satisfies SessionMessageInfo,
+    ])
+
+    const payload = snapshot.nodes.get("input:msg_1")?.payload
+    expect(payload?.kind === "input" ? payload.text : undefined).toBe(header)
+  })
+
   test("folds a settled turn's process between its input and answer", () => {
     const snapshot = projectTimeline([
       user("msg_1", "go", 1),
