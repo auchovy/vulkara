@@ -29,6 +29,15 @@ function driveAvailable() {
 }
 
 /**
+ * The directory that holds every plugin's `data`. A plugin's own files live there, so a Session can run inside it; it
+ * is not a user workspace and callers that enumerate workspaces leave it out.
+ */
+export function root(home: string, platform: NodeJS.Platform = process.platform) {
+  const join = platform === "win32" ? path.win32.join : path.join
+  return join(home, ".vulkara", "plugin-data")
+}
+
+/**
  * Each plugin gets directories named after its id, with Windows placing the rebuildable ones on `D:` when it can.
  * A scoped package id (`@scope/name`) must stay one directory name, so path separators become `+`.
  *
@@ -45,14 +54,14 @@ export function make(input: {
 }): Paths {
   const platform = input.platform ?? process.platform
   const join = platform === "win32" ? path.win32.join : path.join
-  const root = join(input.home, ".vulkara")
-  const buildable = platform === "win32" && (input.drive ?? driveAvailable()) ? "D:\\\\.vulkara" : root
+  const homeRoot = join(input.home, ".vulkara")
+  const buildable = platform === "win32" && (input.drive ?? driveAvailable()) ? "D:\\\\.vulkara" : homeRoot
   const id = input.id.replaceAll(/[\\/]/g, "+")
   return {
-    data: join(root, "plugin-data", id),
+    data: join(root(input.home, platform), id),
     cache: join(buildable, "plugin-cache", id),
     runtime: join(buildable, "plugin-runtime", id),
-    log: join(root, "logs", "plugin", `${id}.log`),
+    log: join(homeRoot, "logs", "plugin", `${id}.log`),
   }
 }
 

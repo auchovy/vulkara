@@ -14,6 +14,8 @@ import { Git } from "./git.js"
 import { AppProcess } from "@vulkara/util/process"
 import { makeGlobalNode } from "@vulkara/util/effect/app-node"
 import { Hash } from "@vulkara/util/hash"
+import { Global } from "@vulkara/util/global"
+import { PluginPaths } from "@vulkara/vix/paths"
 import { ProjectSchema } from "./project/schema.js"
 import { ProjectTable, upsertProject } from "./project/sql.js"
 import { ProjectIcon } from "./project/icon.js"
@@ -152,6 +154,10 @@ const layer = Layer.effect(
     const git = yield* Git.Service
     const proc = yield* AppProcess.Service
     const bus = yield* Bus.Service
+    const global = yield* Global.Service
+    // Plugin data anchors Sessions that run inside a plugin's own directory. It is app state, not a workspace, so
+    // listing workspaces leaves it out; resolving and reading a Project by id still work.
+    const pluginData = PluginPaths.root(global.home)
     const db = (yield* Database.Service).db
     const scope = yield* Scope.Scope
 
@@ -288,7 +294,9 @@ const layer = Layer.effect(
         .orderBy(desc(ProjectTable.time_active), asc(ProjectTable.id))
         .all()
         .pipe(Effect.orDie)
-      return rows.map(fromRow)
+      return rows
+        .filter((row) => !FSUtil.contains(pluginData, row.worktree))
+        .map(fromRow)
     })
 
     const get = Effect.fn("Project.get")(function* (projectID: ID) {
@@ -670,7 +678,7 @@ export function configured(options?: Options) {
   return makeGlobalNode({
     service: Service,
     layer: options?.now ? layer.pipe(Layer.provide(Layer.succeed(Now, options.now))) : layer,
-    deps: [Bus.node, Database.node, FSUtil.node, Git.node, AppProcess.node],
+    deps: [Bus.node, Database.node, FSUtil.node, Git.node, AppProcess.node, Global.node],
   })
 }
 

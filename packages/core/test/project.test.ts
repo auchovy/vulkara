@@ -16,12 +16,14 @@ import { SessionEvent } from "@vulkara/schema/session-event"
 import { Session } from "@vulkara/schema/session"
 import { AbsolutePath } from "@vulkara/core/schema"
 import { Hash } from "@vulkara/util/hash"
+import { Global } from "@vulkara/util/global"
+import { PluginPaths } from "@vulkara/vix/paths"
 import { initGit } from "./fixture/git"
 import { countingSpawner } from "./fixture/spawn"
 import { tmpdirScoped } from "./fixture/tmpdir"
 import { testEffect } from "./lib/effect"
 
-const it = testEffect(AppNodeBuilder.build(LayerNode.group([Project.node, Database.node, Bus.node])))
+const it = testEffect(AppNodeBuilder.build(LayerNode.group([Project.node, Database.node, Bus.node, Global.node])))
 
 describe("Project.list", () => {
   it.effect("returns complete projects ordered by recent activity", () =>
@@ -73,6 +75,31 @@ describe("Project.list", () => {
           sandboxes: [],
         },
       ])
+    }),
+  )
+
+  // A plugin's data directory anchors the Sessions it spawns. It is app state, so no workspace list offers it, but its
+  // Project still resolves by id for those Sessions.
+  it.effect("omits plugin data directories while still reading them by id", () =>
+    Effect.gen(function* () {
+      const db = (yield* Database.Service).db
+      const global = yield* Global.Service
+      const project = yield* Project.Service
+      const worktree = abs(path.join(PluginPaths.root(global.home), "tank-arena", "characters", "one"))
+      yield* db
+        .insert(ProjectTable)
+        .values({
+          id: Project.ID.make("character"),
+          worktree,
+          sandboxes: [],
+          time_created: 1,
+          time_updated: 1,
+          time_active: 1,
+        })
+        .run()
+
+      expect(yield* project.list()).toEqual([])
+      expect((yield* project.get(Project.ID.make("character")))?.canonical).toBe(worktree)
     }),
   )
 })
