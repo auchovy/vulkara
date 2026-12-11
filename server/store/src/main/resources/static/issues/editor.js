@@ -29,7 +29,6 @@ import {
   upload,
   uploadConfig,
 } from "./vendor/milkdown.js?v=12";
-import { createBlockCaret } from "./caret.js?v=1";
 
 const imageTypes = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
 
@@ -114,77 +113,6 @@ const placeholder = (text) =>
   );
 
 /**
- * 终端式方块光标。
- *
- * 浏览器不让我们改插入符的形状，只能改颜色，所以由 caret.js 画一个跟随选区的方块：
- * 盖住哪个字就把哪个字反色，和终端一致。方块挂在 body 上而不是 contenteditable 里
- * ——放进去会被 ProseMirror 当成正文读进来。
- */
-const blockCaret = $prose(
-  () =>
-    new Plugin({
-      view(view) {
-        const caret = createBlockCaret();
-        const fallback = parseFloat(getComputedStyle(view.dom).fontSize) * 0.6;
-
-        /** 光标处一个字符的宽度：量相邻字符的坐标差，量不到（空段落、行首尾）退回半个字宽。 */
-        const cellWidth = (pos) => {
-          const at = view.coordsAtPos(pos);
-          for (const neighbor of [pos + 1, pos - 1]) {
-            if (neighbor < 0 || neighbor > view.state.doc.content.size) continue;
-            const there = view.coordsAtPos(neighbor);
-            if (Math.abs(there.top - at.top) > 1) continue;
-            const advance = Math.abs(there.left - at.left);
-            if (advance > 1) return advance;
-          }
-          return fallback;
-        };
-
-        const sync = () => {
-          const { selection } = view.state;
-          if (!view.hasFocus() || !selection.empty) {
-            caret.place(null);
-            return;
-          }
-          const at = view.coordsAtPos(selection.head);
-          caret.place({
-            left: at.left,
-            top: at.top,
-            width: cellWidth(selection.head),
-            height: at.bottom - at.top,
-          });
-        };
-
-        // 滚动、窗口尺寸、焦点变化都不会走 update，统一合并到下一帧。
-        let frame = 0;
-        const schedule = () => {
-          if (frame) return;
-          frame = requestAnimationFrame(() => {
-            frame = 0;
-            sync();
-          });
-        };
-        window.addEventListener("scroll", schedule, true);
-        window.addEventListener("resize", schedule);
-        view.dom.addEventListener("focus", schedule);
-        view.dom.addEventListener("blur", schedule);
-
-        return {
-          update: schedule,
-          destroy() {
-            caret.destroy();
-            window.removeEventListener("scroll", schedule, true);
-            window.removeEventListener("resize", schedule);
-            view.dom.removeEventListener("focus", schedule);
-            view.dom.removeEventListener("blur", schedule);
-            if (frame) cancelAnimationFrame(frame);
-          },
-        };
-      },
-    }),
-);
-
-/**
  * @param {HTMLElement} container
  * @param {{ upload: (file: File) => Promise<{ url: string, fileName?: string }>, onError: (message: string) => void }} options
  */
@@ -237,7 +165,6 @@ export function createEditor(container, { upload: sendImage, onError }) {
     .use(upload)
     .use(fenceKeys)
     .use(placeholder(container.dataset.placeholder || ""))
-    .use(blockCaret)
     .create()
     .then((created) => {
       editor = created;

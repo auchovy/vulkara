@@ -1,19 +1,3 @@
-/* Issues 页固定深色，不跟随系统：这是整页阅读体验的要求，覆盖 /store.css 的浅色。 */
-:root {
-  color-scheme: dark;
-  --paper: #0e0e10;
-  --ink: #e8e8ea;
-  --ink-soft: #cfcfd3;
-  --muted: #a2a2a8;
-  --faint: #7c7c84;
-  --hairline: #3d3d43;
-  --edge: #2a2a30;
-  --shade: #17171a;
-  --link: #8fa9ff;
-  --ok: #7fd39b;
-  --bad: #ff8f8f;
-}
-
 /* Issues 页只加自己的排版；框架、按钮、表格、分隔线全部来自 /store.css。 */
 
 /* 这是阅读页，整页收窄到适合正文的宽度，
@@ -48,8 +32,6 @@
   min-height: 200px;
   padding: 10px 12px;
   outline: none;
-  /* 原生插入符只用来定位：可见的插入符是下面的方块。 */
-  caret-color: transparent;
   /* ProseMirror 自己的基础样式，缺了它光标定位和空白折叠会出问题。 */
   white-space: pre-wrap;
   white-space: break-spaces;
@@ -59,32 +41,6 @@
 
 .md-editor.compact .ProseMirror {
   min-height: 110px;
-}
-
-/* 终端式方块光标：盖住字符时把那个字符反色，宽度由脚本按字符实际宽度量出来。
-   位置是视口坐标，所以 fixed；difference 混合只在盖住亮色正文时才干净，
-   所以输入框和编辑器聚焦时都让占位提示让位（见下面两条 :focus 规则）。 */
-.block-caret {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 1ch;
-  background: var(--ink);
-  mix-blend-mode: difference;
-  pointer-events: none;
-  animation: block-caret-blink 1.06s step-end infinite;
-}
-
-@keyframes block-caret-blink {
-  50% {
-    opacity: 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .block-caret {
-    animation: none;
-  }
 }
 
 .md-editor:focus-within {
@@ -115,12 +71,10 @@
   pointer-events: none;
 }
 
-/* 聚焦后方块光标就站在这里，占位提示留着只会被方块盖掉一半。 */
 .md-editor .ProseMirror:focus .is-empty::before {
   content: none;
 }
 
-/* 单行输入框同理：方块盖住的是占位提示的第一个字。 */
 input:focus::placeholder {
   color: transparent;
 }

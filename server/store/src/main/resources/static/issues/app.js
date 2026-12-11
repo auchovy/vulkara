@@ -1,5 +1,4 @@
 import { createEditor } from "./editor.js?v=18";
-import { installBlockCarets } from "./caret.js?v=1";
 
 const IDENTITY_KEY = "vulkara.issues.identity";
 
@@ -905,7 +904,6 @@ function formatDate(iso) {
 }
 
 renderIdentity();
-installBlockCarets();
 const issueEditor = createEditor($("#issue-editor"), { upload: uploadImage, onError: toast });
 const commentEditor = createEditor($("#comment-editor"), { upload: uploadImage, onError: toast });
 
