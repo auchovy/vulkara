@@ -47,6 +47,45 @@ async function api(path, options = {}) {
   return body;
 }
 
+/**
+ * Uploads one multipart body and reports how much of it the browser has sent. `fetch` cannot report upload
+ * progress, so this is the one place that speaks XHR; the reply is parsed exactly like `api()` does.
+ */
+function upload(path, body, handlers = {}) {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("POST", path);
+    if (state.token) request.setRequestHeader("Authorization", `Bearer ${state.token}`);
+
+    request.upload.addEventListener("progress", (event) => {
+      if (event.lengthComputable) handlers.onProgress?.(event.loaded / event.total);
+    });
+    // The body is out; the server still writes it to disk, hashes it and unpacks a .vix before it answers.
+    request.upload.addEventListener("load", () => handlers.onSent?.());
+
+    request.addEventListener("load", () => {
+      const response = request.responseText ? safeJson(request.responseText) : null;
+
+      if (request.status >= 200 && request.status < 300) {
+        resolve(response);
+        return;
+      }
+
+      reject(
+        new Error(
+          request.status === 401
+            ? "管理令牌无效或未设置"
+            : (response && response.error) || `请求失败（${request.status}）`,
+        ),
+      );
+    });
+    request.addEventListener("error", () => reject(new Error("网络中断，上传未完成")));
+    request.addEventListener("abort", () => reject(new Error("上传已取消")));
+
+    request.send(body);
+  });
+}
+
 function safeJson(text) {
   try {
     return JSON.parse(text);
@@ -98,6 +137,51 @@ function submitButton(label) {
   return el("div", { class: "actions" }, el("button", { type: "submit", class: "button primary" }, label));
 }
 
+/** One row per upload: the name it is sending, how far the body got, and the phase after it. */
+function progressRow(form) {
+  const name = el("span", { class: "upload-progress-name" });
+  const percent = el("span", { class: "upload-progress-percent" });
+  const fill = el("div", { class: "upload-progress-fill" });
+  const row = el(
+    "div",
+    { class: "upload-progress", "data-state": "uploading" },
+    el("div", { class: "upload-progress-head" }, name, percent),
+    el("div", { class: "upload-progress-track" }, fill),
+  );
+
+  form.append(row);
+
+  return {
+    begin(label, index, total) {
+      row.dataset.state = "uploading";
+      fill.classList.remove("is-indeterminate");
+      name.textContent = total > 1 ? `${index}/${total} ${label}` : label;
+      percent.textContent = "0%";
+      fill.style.width = "0%";
+    },
+    ratio(value) {
+      const at = Math.round(Math.min(1, Math.max(0, value)) * 100);
+      percent.textContent = `${at}%`;
+      fill.style.width = `${at}%`;
+    },
+    /** The body is sent, not the request: hashing and unpacking still run on the server. */
+    processing() {
+      row.dataset.state = "processing";
+      percent.textContent = "处理中…";
+      fill.classList.add("is-indeterminate");
+      fill.style.width = "30%";
+    },
+    failed() {
+      row.dataset.state = "failed";
+      fill.classList.remove("is-indeterminate");
+      percent.textContent = "失败";
+    },
+    remove() {
+      row.remove();
+    },
+  };
+}
+
 function renderUpload() {
   const panel = $("#upload-panel");
   const hint = $("#upload-hint");
@@ -110,11 +194,10 @@ function renderUpload() {
     form.append(field("插件包（.vix）", fileInput("file", ".vix")));
     form.append(submitButton("上传插件"));
   } else if (state.kind === "skill") {
-    hint.textContent = "技能是一个 SKILL.md；icon.svg 可选，会覆盖 frontmatter 里的 icon。";
+    hint.textContent = "技能是一个 SKILL.md；图标写在文件头部的 frontmatter 里（icon 字段）。";
     form.append(field("技能 id", textInput("id", "例如 creator")));
     form.append(field("版本", textInput("version", "例如 1.0.0")));
     form.append(field("SKILL.md", fileInput("file", ".md,text/markdown")));
-    form.append(field("icon.svg（可选）", fileInput("icon", ".svg,image/svg+xml")));
     form.append(submitButton("上传技能"));
   } else {
     hint.textContent = "每个文件单独一条记录。更新 feed 读取同 channel 下最新上传的同名文件。";
@@ -153,18 +236,29 @@ async function submitUpload(form, error) {
   button.disabled = true;
   error.hidden = true;
 
+  const progress = progressRow(form);
+
   try {
     if (state.kind === "app") {
-      await uploadApp(form);
+      await uploadApp(form, progress);
     } else {
       const data = new FormData(form);
       data.append("kind", state.kind);
-      await api("/api/admin/artifacts", { method: "POST", body: data });
+
+      const file = form.querySelector('input[type="file"]').files[0];
+      progress.begin(file ? file.name : "", 1, 1);
+      await upload("/api/admin/artifacts", data, {
+        onProgress: (value) => progress.ratio(value),
+        onSent: () => progress.processing(),
+      });
     }
+
+    progress.remove();
     form.reset();
     toast("已上传");
     await load();
   } catch (failure) {
+    progress.failed();
     error.textContent = failure.message;
     error.hidden = false;
   } finally {
@@ -172,22 +266,28 @@ async function submitUpload(form, error) {
   }
 }
 
-async function uploadApp(form) {
-  const files = form.querySelector('input[type="file"]').files;
+async function uploadApp(form, progress) {
+  const files = Array.from(form.querySelector('input[type="file"]').files);
   if (files.length === 0) throw new Error("请选择构建文件");
 
   const channel = form.querySelector('[name="channel"]').value;
   const platform = form.querySelector('[name="platform"]').value;
   const version = form.querySelector('[name="version"]').value;
 
-  for (const file of files) {
+  for (const [index, file] of files.entries()) {
+    progress.begin(file.name, index + 1, files.length);
+
     const data = new FormData();
     data.append("kind", "app");
     data.append("channel", channel);
     data.append("platform", platform);
     data.append("version", version);
     data.append("file", file);
-    await api("/api/admin/artifacts", { method: "POST", body: data });
+
+    await upload("/api/admin/artifacts", data, {
+      onProgress: (value) => progress.ratio(value),
+      onSent: () => progress.processing(),
+    });
   }
 }
 
