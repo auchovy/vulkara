@@ -20,6 +20,7 @@ import { Api } from "../api"
 import { CorsConfig, isAllowedRequestOrigin } from "../cors"
 import { makeArtifact } from "./artifact"
 import { serverDiagnostics } from "./diagnostics"
+import { makeFleet } from "./fleet"
 import { makeJob } from "./job"
 import { makeMediaGet } from "./media"
 import { type Outbound, runPtySocket } from "./pty-socket"
@@ -32,6 +33,7 @@ export const PersistentPtyHandler = HttpApiBuilder.group(Api, "server.experiment
     const cors = yield* CorsConfig
     const pty = yield* PersistentPty.Service
     const artifact = yield* makeArtifact
+    const fleet = yield* makeFleet
     const job = yield* makeJob
     const mediaGet = yield* makeMediaGet
     const schedule = yield* makeSchedule
@@ -55,6 +57,14 @@ export const PersistentPtyHandler = HttpApiBuilder.group(Api, "server.experiment
       .handle("schedule.resume", (ctx) => schedule.resume(ctx.params.scheduleID))
       .handle("schedule.delete", (ctx) => schedule.remove(ctx.params.scheduleID))
       .handle("search.messages", (ctx) => search.messages(ctx.query.query, ctx.query.limit))
+      .handle("fleet.status", () => fleet.status().pipe(Effect.map((data) => ({ data }))))
+      .handle("fleet.setEnabled", (ctx) => fleet.setEnabled(ctx.payload))
+      .handle(
+        "fleet.share",
+        Effect.fn(function* (ctx) {
+          return { data: yield* fleet.share(ctx.payload) }
+        }),
+      )
       .handle(
         "persistentPty.read",
         Effect.fn(function* (ctx) {

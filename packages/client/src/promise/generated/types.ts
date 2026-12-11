@@ -375,6 +375,15 @@ export type ArtifactID = string
 
 export type ArtifactTime = { created: number; updated: number }
 
+export type FleetMachine = {
+  id: string
+  name: string
+  platform: string
+  version: string
+  lastSeen: string
+  online: boolean
+}
+
 export type JobStatus = "running" | "completed" | "error" | "cancelled"
 
 export type JobTime = { started: number; completed?: number }
@@ -518,6 +527,23 @@ export type PluginDisplay = {
   icon?: string
   skills?: Array<{ id: string; name: string; description: string; icon?: string }>
   tools?: Array<string>
+}
+
+export type FleetIncoming = {
+  id: string
+  source: { id: string; name: string }
+  sessionID: SessionID
+  title: string
+  createdAt: string
+}
+
+export type FleetOutgoing = {
+  id: string
+  target: { id: string; name: string }
+  sessionID: SessionID
+  title: string
+  status: "pending" | "imported" | "failed"
+  error?: string | undefined
 }
 
 export type SessionForkBoundary =
@@ -1290,6 +1316,14 @@ export type PluginLocalEntry = {
   details?: string
   runtime?: PluginManifestRuntime
   versions: Array<{ version: string; file: string; url?: string; sha256?: string; size?: number }>
+}
+
+export type FleetStatus = {
+  machine: { id: string; name: string; platform: string; version: string }
+  reachable: boolean
+  machines: Array<FleetMachine>
+  incoming: Array<FleetIncoming>
+  outgoing: Array<FleetOutgoing>
 }
 
 export type GenerateImageResult = {
@@ -4266,6 +4300,7 @@ export type ExperimentalSessionImportInput = {
   }
   readonly messages: ReadonlyArray<JsonValue>
   readonly location?: { readonly directory: string } | null | undefined
+  readonly mode?: "reject" | "replace" | null | undefined
 }
 
 export type ExperimentalSessionImportOutput = { data: SessionInfo }["data"]
@@ -5159,6 +5194,16 @@ export type ExperimentalArtifactsViewInput = {
 }
 
 export type ExperimentalArtifactsViewOutput = globalThis.Uint8Array
+
+export type ExperimentalFleetStatusOutput = { data: FleetStatus }["data"]
+
+export type ExperimentalFleetSetEnabledInput = { readonly enabled: boolean }
+
+export type ExperimentalFleetSetEnabledOutput = void
+
+export type ExperimentalFleetShareInput = { readonly sessionID: string; readonly target: string }
+
+export type ExperimentalFleetShareOutput = { data: { id: string } }["data"]
 
 export type ExperimentalJobListInput = {
   readonly sessionID?: string | undefined

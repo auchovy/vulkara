@@ -305,6 +305,11 @@ import type {
   ExperimentalArtifactsUpdateOutput,
   ExperimentalArtifactsDeleteInput,
   ExperimentalArtifactsDeleteOutput,
+  ExperimentalFleetStatusOutput,
+  ExperimentalFleetSetEnabledInput,
+  ExperimentalFleetSetEnabledOutput,
+  ExperimentalFleetShareInput,
+  ExperimentalFleetShareOutput,
   ExperimentalJobListInput,
   ExperimentalJobListOutput,
   ExperimentalDiagnosticsServerOutput,
@@ -1003,7 +1008,7 @@ const EndpointExperimentalSessionImport =
   (raw: RawClient["server.session"]) => (input: ExperimentalSessionImportInput) =>
     preserveEffect<ExperimentalSessionImportOutput>()(
       raw["session.import"]({
-        payload: { info: input["info"], messages: input["messages"], location: input["location"] },
+        payload: { info: input["info"], messages: input["messages"], location: input["location"], mode: input["mode"] },
       }).pipe(
         Effect.mapError(mapClientError),
         Effect.map((value) => value.data),
@@ -1968,6 +1973,29 @@ const EndpointExperimentalArtifactsDelete =
       }).pipe(Effect.mapError(mapClientError)),
     )
 
+const EndpointExperimentalFleetStatus = (raw: RawClient["server.experimental"]) => () =>
+  preserveEffect<ExperimentalFleetStatusOutput>()(
+    raw["fleet.status"]({}).pipe(
+      Effect.mapError(mapClientError),
+      Effect.map((value) => value.data),
+    ),
+  )
+
+const EndpointExperimentalFleetSetEnabled =
+  (raw: RawClient["server.experimental"]) => (input: ExperimentalFleetSetEnabledInput) =>
+    preserveEffect<ExperimentalFleetSetEnabledOutput>()(
+      raw["fleet.setEnabled"]({ payload: { enabled: input["enabled"] } }).pipe(Effect.mapError(mapClientError)),
+    )
+
+const EndpointExperimentalFleetShare =
+  (raw: RawClient["server.experimental"]) => (input: ExperimentalFleetShareInput) =>
+    preserveEffect<ExperimentalFleetShareOutput>()(
+      raw["fleet.share"]({ payload: { sessionID: input["sessionID"], target: input["target"] } }).pipe(
+        Effect.mapError(mapClientError),
+        Effect.map((value) => value.data),
+      ),
+    )
+
 const EndpointExperimentalJobList = (raw: RawClient["server.experimental"]) => (input?: ExperimentalJobListInput) =>
   preserveEffect<ExperimentalJobListOutput>()(
     raw["job.list"]({
@@ -2017,6 +2045,11 @@ const adaptGroupExperimental = (raw: RawClient["server.experimental"]) => ({
     get: EndpointExperimentalArtifactsGet(raw),
     update: EndpointExperimentalArtifactsUpdate(raw),
     delete: EndpointExperimentalArtifactsDelete(raw),
+  },
+  fleet: {
+    status: EndpointExperimentalFleetStatus(raw),
+    setEnabled: EndpointExperimentalFleetSetEnabled(raw),
+    share: EndpointExperimentalFleetShare(raw),
   },
   job: { list: EndpointExperimentalJobList(raw) },
   diagnostics: { server: EndpointExperimentalDiagnosticsServer(raw) },

@@ -307,6 +307,11 @@ import type {
   ExperimentalArtifactsDeleteOutput,
   ExperimentalArtifactsViewInput,
   ExperimentalArtifactsViewOutput,
+  ExperimentalFleetStatusOutput,
+  ExperimentalFleetSetEnabledInput,
+  ExperimentalFleetSetEnabledOutput,
+  ExperimentalFleetShareInput,
+  ExperimentalFleetShareOutput,
   ExperimentalJobListInput,
   ExperimentalJobListOutput,
   ExperimentalDiagnosticsServerOutput,
@@ -861,7 +866,12 @@ export function make(options: ClientOptions) {
             {
               method: "POST",
               path: `/api/experimental/session/import`,
-              body: { info: input["info"], messages: input["messages"], location: input["location"] },
+              body: {
+                info: input["info"],
+                messages: input["messages"],
+                location: input["location"],
+                mode: input["mode"],
+              },
               successStatus: 200,
               declaredStatuses: [400, 401, 404, 409],
               empty: false,
@@ -1545,6 +1555,43 @@ export function make(options: ClientOptions) {
             },
             requestOptions,
           ),
+      },
+      fleet: {
+        status: (requestOptions?: RequestOptions) =>
+          request<{ readonly data: ExperimentalFleetStatusOutput }>(
+            {
+              method: "GET",
+              path: `/api/experimental/fleet/status`,
+              successStatus: 200,
+              declaredStatuses: [400, 401],
+              empty: false,
+            },
+            requestOptions,
+          ).then((value) => value.data),
+        setEnabled: (input: ExperimentalFleetSetEnabledInput, requestOptions?: RequestOptions) =>
+          request<ExperimentalFleetSetEnabledOutput>(
+            {
+              method: "POST",
+              path: `/api/experimental/fleet/enabled`,
+              body: { enabled: input["enabled"] },
+              successStatus: 204,
+              declaredStatuses: [400, 401],
+              empty: true,
+            },
+            requestOptions,
+          ),
+        share: (input: ExperimentalFleetShareInput, requestOptions?: RequestOptions) =>
+          request<{ readonly data: ExperimentalFleetShareOutput }>(
+            {
+              method: "POST",
+              path: `/api/experimental/fleet/share`,
+              body: { sessionID: input["sessionID"], target: input["target"] },
+              successStatus: 200,
+              declaredStatuses: [400, 401, 404, 503],
+              empty: false,
+            },
+            requestOptions,
+          ).then((value) => value.data),
       },
       job: {
         list: (input?: ExperimentalJobListInput, requestOptions?: RequestOptions) =>

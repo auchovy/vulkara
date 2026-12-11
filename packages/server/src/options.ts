@@ -17,6 +17,16 @@ export const ServerOptions = Schema.Struct({
   password: Schema.optional(Schema.String),
   cors: Schema.optional(Schema.Array(Schema.String)),
   simulation: Schema.optional(Schema.Boolean),
+  /**
+   * Machine-to-machine session sharing through the distribution service. Off unless a host turns it on: an embedded
+   * or test server must never reach the network on its own. The desktop app enables it at runtime through its
+   * experimental switch.
+   */
+  fleet: Schema.optional(
+    Schema.Struct({
+      enabled: Schema.optional(Schema.Boolean),
+    }),
+  ),
   database: Schema.optional(Database.Options),
   pty: Schema.optional(PersistentPty.Options),
   events: Schema.optional(

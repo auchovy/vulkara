@@ -4,6 +4,7 @@ import { NodeHttpServer } from "@effect/platform-node"
 import { Bus } from "@vulkara/core/bus"
 import { Embedding } from "@vulkara/core/embedding"
 import { SessionRestart } from "@vulkara/core/session/execution/restart"
+import { Fleet } from "./fleet/fleet"
 import { Schedule } from "@vulkara/core/schedule"
 import { InstallationEvent } from "@vulkara/schema/installation-event"
 import { hasPtyConnectTicketURL } from "@vulkara/protocol/groups/pty"
@@ -141,6 +142,9 @@ export const start = Effect.fn("ServerProcess.start")(function* <E, R>(
     }
     // Schedules fire from any server process (`service`, `vulkara serve`, or `--standalone`); the table holds all their state.
     yield* Effect.forkIn(Context.get(context, Schedule.Service).run, applicationScope)
+    // Fleet membership lives with the server process: the import needs the Session database, and the heartbeat must not
+    // stop because a window was minimized.
+    yield* Effect.forkIn(Context.get(context, Fleet.Service).run, applicationScope)
     yield* Ref.set(application, Option.some(Context.get(context, HttpRouter.HttpRouter).asHttpEffect()))
     yield* status.ready
     const bus = Context.get(context, Bus.Service)

@@ -39,6 +39,7 @@ import { WellKnown } from "@vulkara/core/wellknown"
 import { Workspace } from "@vulkara/core/workspace"
 import { Watcher } from "@vulkara/core/filesystem/watcher"
 import { FileWatch } from "@vulkara/core/filesystem/file-watch"
+import { Fleet } from "./fleet/fleet"
 import { HttpRouter } from "effect/http"
 import { HttpApiBuilder } from "effect/http-api"
 import { Context, Effect, Layer, Option } from "effect"
@@ -87,6 +88,7 @@ const applicationServiceNodes = [
   Schedule.node,
   Workspace.node,
   FileWatch.node,
+  Fleet.node,
 ] as const
 const applicationServices = LayerNode.group(applicationServiceNodes)
 
@@ -154,6 +156,7 @@ function makeRoutes<AuthError, AuthServices>(
         },
       }),
     ),
+    Fleet.node.replace(Fleet.configured({ enabled: options.fleet?.enabled ?? false })),
   ]
   const build = (overrides: LayerNode.Replacements) => {
     const replacements: LayerNode.Replacements = [

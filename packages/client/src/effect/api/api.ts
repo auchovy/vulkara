@@ -802,6 +802,7 @@ export type ExperimentalSessionImportInput = {
   readonly info: Session.Info
   readonly messages: ReadonlyArray<SessionMessage.Info>
   readonly location?: Location.PublicRef | undefined
+  readonly mode?: "reject" | "replace" | undefined
 }
 export type ExperimentalSessionImportOutput = Session.Info
 export type ExperimentalSessionImportOperation<E = never> = (
@@ -2925,6 +2926,47 @@ export type ExperimentalArtifactsDeleteOperation<E = never> = (
   input: ExperimentalArtifactsDeleteInput,
 ) => Effect.Effect<ExperimentalArtifactsDeleteOutput, E>
 
+export type ExperimentalFleetStatusOutput = {
+  readonly machine: { readonly id: string; readonly name: string; readonly platform: string; readonly version: string }
+  readonly reachable: boolean
+  readonly machines: ReadonlyArray<{
+    readonly id: string
+    readonly name: string
+    readonly platform: string
+    readonly version: string
+    readonly lastSeen: string
+    readonly online: boolean
+  }>
+  readonly incoming: ReadonlyArray<{
+    readonly id: string
+    readonly source: { readonly id: string; readonly name: string }
+    readonly sessionID: Session.ID
+    readonly title: string
+    readonly createdAt: string
+  }>
+  readonly outgoing: ReadonlyArray<{
+    readonly id: string
+    readonly target: { readonly id: string; readonly name: string }
+    readonly sessionID: Session.ID
+    readonly title: string
+    readonly status: "pending" | "imported" | "failed"
+    readonly error?: string | undefined
+  }>
+}
+export type ExperimentalFleetStatusOperation<E = never> = () => Effect.Effect<ExperimentalFleetStatusOutput, E>
+
+export type ExperimentalFleetSetEnabledInput = { readonly enabled: boolean }
+export type ExperimentalFleetSetEnabledOutput = void
+export type ExperimentalFleetSetEnabledOperation<E = never> = (
+  input: ExperimentalFleetSetEnabledInput,
+) => Effect.Effect<ExperimentalFleetSetEnabledOutput, E>
+
+export type ExperimentalFleetShareInput = { readonly sessionID: Session.ID; readonly target: string }
+export type ExperimentalFleetShareOutput = { readonly id: string }
+export type ExperimentalFleetShareOperation<E = never> = (
+  input: ExperimentalFleetShareInput,
+) => Effect.Effect<ExperimentalFleetShareOutput, E>
+
 export type ExperimentalJobListInput = {
   readonly sessionID?: Session.ID | undefined
   readonly kind?: Job.Kind | undefined
@@ -2997,6 +3039,11 @@ export interface ExperimentalApi<E = never> {
     readonly get: ExperimentalArtifactsGetOperation<E>
     readonly update: ExperimentalArtifactsUpdateOperation<E>
     readonly delete: ExperimentalArtifactsDeleteOperation<E>
+  }
+  readonly fleet: {
+    readonly status: ExperimentalFleetStatusOperation<E>
+    readonly setEnabled: ExperimentalFleetSetEnabledOperation<E>
+    readonly share: ExperimentalFleetShareOperation<E>
   }
   readonly job: { readonly list: ExperimentalJobListOperation<E> }
   readonly diagnostics: { readonly server: ExperimentalDiagnosticsServerOperation<E> }
