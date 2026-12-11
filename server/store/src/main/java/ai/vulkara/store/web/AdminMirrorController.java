@@ -122,6 +122,12 @@ public class AdminMirrorController {
       throw new IllegalArgumentException("url must start with http:// or https://");
     }
 
+    // The address names the installer, and its last segment is the name a client saves the download under.
+    var path = parsed.getPath();
+    if (path == null || path.isEmpty() || path.endsWith("/")) {
+      throw new IllegalArgumentException("url must point at a file, not a directory");
+    }
+
     return text;
   }
 

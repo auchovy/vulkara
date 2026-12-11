@@ -72,6 +72,24 @@ class AppMirrorIntegrationTest {
   }
 
   @Test
+  void namesTheFileAnAddressServesWhenNothingWasUploadedHere() throws Exception {
+    var body =
+        create("镜像", "darwin-x64", "9.0.0", "https://cdn.example.com/builds/vulkara-9.dmg?v=2", 201);
+    var id = com.jayway.jsonpath.JsonPath.read(body, "$.id");
+
+    mvc.perform(get("/api/v1/apps/latest"))
+        .andExpect(
+            jsonPath("$[?(@.platform == 'darwin-x64')].file")
+                .value(org.hamcrest.Matchers.contains("vulkara-9.dmg")))
+        .andExpect(
+            jsonPath("$[?(@.platform == 'darwin-x64')].size")
+                .value(org.hamcrest.Matchers.contains(0)));
+
+    mvc.perform(delete("/api/admin/mirrors/" + id).header(HttpHeaders.AUTHORIZATION, AUTH))
+        .andExpect(status().isNoContent());
+  }
+
+  @Test
   void hidesAnUnpublishedHost() throws Exception {
     var body = create("临时节点", "win-x64", "3.6.0", "https://temp.example.com/setup.exe", 201);
     var id = com.jayway.jsonpath.JsonPath.read(body, "$.id");
@@ -91,6 +109,7 @@ class AppMirrorIntegrationTest {
   @Test
   void refusesAbadAddressAndAnUnknownPlatform() throws Exception {
     create("坏地址", "darwin-arm64", "3.6.0", "file:///etc/passwd", 400);
+    create("目录地址", "darwin-arm64", "3.6.0", "https://x.example.com/builds/", 400);
     create("坏平台", "linux-s390x", "3.6.0", "https://x.example.com/a.dmg", 400);
   }
 

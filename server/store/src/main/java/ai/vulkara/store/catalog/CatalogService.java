@@ -8,6 +8,7 @@ import ai.vulkara.store.artifact.ArtifactRepository;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.net.URI;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -151,6 +152,8 @@ public class CatalogService {
       nodes.add(new Catalog.AppNode("本站", absolute("/api/v1/updates/" + channel + "/" + build.fileName())));
     }
 
+    var head = nodes.isEmpty() ? null : nodes.getFirst();
+
     var publishedAt =
         build != null
             ? build.createdAt().toString()
@@ -165,12 +168,21 @@ public class CatalogService {
         channel,
         platform,
         version,
-        build == null ? "" : build.fileName(),
-        nodes.isEmpty() ? "" : nodes.getFirst().url(),
+        build == null ? (head == null ? "" : servedName(head.url())) : build.fileName(),
+        head == null ? "" : head.url(),
         build == null ? "" : build.sha256(),
         build == null ? 0 : build.size(),
         publishedAt,
         List.copyOf(nodes));
+  }
+
+  /**
+   * A build that only lives on a mirror is known by the name its address serves. The updater saves the download under
+   * {@code file}, so leaving it empty would send that download into the download directory itself.
+   */
+  private static String servedName(String url) {
+    var path = URI.create(url).getPath();
+    return path == null ? "" : path.substring(path.lastIndexOf('/') + 1);
   }
 
   /** The updater also uploads `latest*.yml` and `.blockmap` files; those describe an install, they are not one. */
