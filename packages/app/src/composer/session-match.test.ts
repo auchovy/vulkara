@@ -23,6 +23,11 @@ test.each([
   { title: "ocdev/sample-open-dev", query: "plugin", rank: undefined },
   { title: "fix(auth): refresh tokens", query: "refresh", rank: 2 },
   { title: "my_notes.md", query: "notes", rank: 3 },
+  { title: "后端接口修复", query: "后端", rank: 1 },
+  { title: "修复后端接口", query: "后端", rank: 3 },
+  { title: "修复后端接口", query: "端", rank: 3 },
+  { title: "后端api", query: "api", rank: 3 },
+  { title: "VULKARA CONSOLE", query: "后端", rank: undefined },
 ])("$query against $title: $rank", (row) => {
   expect(rankSessionTitle(row.title, row.query)).toBe(row.rank)
 })
