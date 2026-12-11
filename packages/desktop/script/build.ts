@@ -2,12 +2,12 @@
 import { $ } from "bun"
 import { exists, rm } from "node:fs/promises"
 import path from "node:path"
-import { copyBuiltCliToResources, downloadCliToResources, getCurrentCli, resolveChannel } from "./utils"
+import { buildCli, cliSourcePlan, copyBuiltCliToResources, downloadCliToResources, getCurrentCli, resolveChannel, staleCliSource } from "./utils"
 import { verifyBundles } from "./verify-bundles"
 
 // Prepares resources/ (icons, metainfo, the bundled CLI) for VULKARA_CHANNEL and builds the app into out/.
-// The CLI comes from ../cli/dist when it holds the target; otherwise dev downloads the published dev CLI,
-// beta the beta CLI, and prod fails.
+// The CLI is compiled from this repository whenever ../cli/dist holds nothing for the target or something older than
+// its sources; a dev or beta build with no local artifact downloads the published CLI instead, and prod always builds.
 const dir = path.resolve(import.meta.dir, "..")
 
 const cli = path.resolve(dir, "../cli/dist")
@@ -31,14 +31,28 @@ await $`bun ./script/sdk.ts`
 // The memory vector runtime (resources/embedding) is committed to the repo: packaging never
 // downloads it. script/embedding-assets.ts is a maintenance tool for model or llama upgrades.
 
-const built = await exists(path.join(cli, getCurrentCli().package.replace("@vulkara/", "")))
+// The sidecar is what the app ships as its server, so it must be compiled from this repository as it stands: reuse a
+// current artifact, rebuild a stale one, and only fall back to a published CLI when a non-production build has none.
+const artifact = path.join(cli, getCurrentCli().package.replace("@vulkara/", ""))
 
-if (channel === "prod" && !built)
-  throw new Error(`Production desktop builds bundle the CLI from ${cli}; build it first`)
+const built = await exists(artifact)
 
-if (built) await copyBuiltCliToResources(cli)
+const stale = built ? await staleCliSource(artifact, path.resolve(dir, "../..")) : undefined
 
-if (!built) await downloadCliToResources(channel === "beta" ? "beta" : undefined)
+const plan = cliSourcePlan(built, stale, channel)
+
+if (plan === "download") await downloadCliToResources(channel === "beta" ? "beta" : undefined)
+
+if (plan === "build") {
+  console.log(
+    stale
+      ? `${stale} is newer than the sidecar in ${artifact}; rebuilding the CLI`
+      : `No sidecar for this target in ${artifact}; building the CLI`,
+  )
+  await buildCli(path.dirname(cli))
+}
+
+if (plan !== "download") await copyBuiltCliToResources(cli)
 
 await $`bunx electron-vite build`
 

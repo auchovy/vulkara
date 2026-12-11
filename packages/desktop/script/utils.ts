@@ -1,4 +1,4 @@
-import { chmod, copyFile, mkdtemp, rm } from "node:fs/promises"
+import { chmod, copyFile, mkdtemp, rm, stat } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { Option, Schema } from "effect"
@@ -122,6 +122,101 @@ async function copyCliToResources(pkg: string, dest: string) {
 
 export function versionFile(cli: string) {
   return join(dirname(cli), "vulkara-cli.version")
+}
+
+// What a compiled CLI is built from: every workspace package's sources, the build scripts it compiles through, the
+// manifests that name them, and the lockfile and catalog that pin third-party versions. Deliberately broad — a test
+// or doc file inside `src` costs a needless rebuild, a missed source ships a sidecar missing the fix. Tests and
+// `node_modules` are skipped, and desktop packaging scripts are not an input.
+const cliSources = [
+  "packages/*/src/**/*",
+  "packages/cli/script/**/*",
+  "packages/core/script/**/*",
+  "packages/*/package.json",
+  "package.json",
+  "bun.lock",
+]
+
+/**
+ * The newest source newer than the built artifact, or undefined when the artifact is current.
+ *
+ * The desktop build reuses `packages/cli/dist` as it finds it, so a sidecar compiled before a fix to core, vix or the
+ * app ships that fix missing and nothing shows it until a user hits the bug. Compare the artifact with its sources and
+ * let the caller rebuild the stale one instead.
+ */
+export async function staleCliSource(artifact: string, root: string) {
+  const built = await newestMtime(artifact)
+
+  if (built === undefined) return undefined
+
+  const newer: Array<{ file: string; modified: number }> = []
+
+  for (const pattern of cliSources) {
+    for await (const file of new Bun.Glob(pattern).scan({ cwd: root, onlyFiles: true })) {
+      if (!isCliSource(file)) continue
+
+      const modified = (await stat(join(root, file)).catch(() => undefined))?.mtimeMs
+
+      if (modified !== undefined && modified > built) newer.push({ file, modified })
+    }
+  }
+
+  return newer.toSorted((a, b) => b.modified - a.modified)[0]?.file
+}
+
+/** What a desktop build does for its sidecar: reuse a current artifact, rebuild a stale one, download a missing one. */
+export type CliSourcePlan = "reuse" | "build" | "download"
+
+export function cliSourcePlan(built: boolean, stale: string | undefined, channel: Channel): CliSourcePlan {
+  if (built && stale === undefined) return "reuse"
+
+  // A stale artifact is never what the app should ship, and production has no published CLI to fall back on.
+  if (built || channel === "prod") return "build"
+
+  return "download"
+}
+
+/** Rebuild the CLI the app ships, targeting exactly the artifact `getCurrentCli` names. */
+export async function buildCli(pkgDir: string) {
+  const { $ } = await import("bun")
+
+  // `.env()` replaces the whole environment rather than adding to it, so carry it over: the CLI build reads the
+  // channel, the release notes and the toolchain from it.
+  await $`bun run --cwd ${pkgDir} build`.env({
+    ...process.env,
+    VULKARA_TARGET: getCurrentCli().package.replace("@vulkara/cli-", ""),
+  })
+}
+
+function isCliSource(file: string) {
+  const parts = file.split(/[/\\]/)
+
+  if (parts.includes("node_modules") || parts.includes("test")) return false
+
+  // The Electron app is not an input: the sidecar runs the CLI and serves the web UI, never desktop's main or renderer
+  // code. Without this, every desktop edit would demand a CLI rebuild it does not need.
+  if (parts[0] === "packages" && parts[1] === "desktop") return false
+
+  // Tests sit beside the build scripts they cover; they never reach the binary.
+  return !/\.test\.[cm]?[jt]sx?$/.test(file)
+}
+
+async function newestMtime(target: string) {
+  const info = await stat(target).catch(() => undefined)
+
+  if (info === undefined) return undefined
+
+  if (!info.isDirectory()) return info.mtimeMs
+
+  const modified: number[] = []
+
+  for await (const file of new Bun.Glob("**/*").scan({ cwd: target, onlyFiles: true })) {
+    const mtime = (await stat(join(target, file)).catch(() => undefined))?.mtimeMs
+
+    if (mtime !== undefined) modified.push(mtime)
+  }
+
+  return modified.toSorted((a, b) => b - a)[0]
 }
 
 async function prepareCli(dest: string) {
