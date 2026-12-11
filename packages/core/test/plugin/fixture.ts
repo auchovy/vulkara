@@ -30,6 +30,7 @@ import { Npm } from "@vulkara/util/npm"
 import { Plugin } from "@vulkara/core/plugin"
 import { PluginHooks } from "@vulkara/core/plugin/hooks"
 import { Provider } from "@vulkara/core/provider"
+import { Project } from "@vulkara/core/project"
 import { Session } from "@vulkara/core/session"
 import { SharedCache } from "@vulkara/core/shared-cache"
 import { InstructionEntry } from "@vulkara/core/session/instruction-entry"
@@ -96,6 +97,7 @@ export const makePluginTestLayer = (permission = permissionLayer, generate = gen
       FileSystem.node,
       FSUtil.node,
       Location.node,
+      Project.node,
       Npm.node,
       Credential.node,
       Config.node,

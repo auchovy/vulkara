@@ -231,6 +231,7 @@ export function fromPromise(plugin: Plugin) {
         const McpEndpoints = ClientApi.groups["server.mcp"].endpoints
         const ModelEndpoints = ClientApi.groups["server.model"].endpoints
         const PluginEndpoints = ClientApi.groups["server.plugin"].endpoints
+        const ProjectEndpoints = ClientApi.groups["server.project"].endpoints
         const PermissionEndpoints = ClientApi.groups["server.permission"].endpoints
         const ProviderEndpoints = ClientApi.groups["server.provider"].endpoints
         const ReferenceEndpoints = ClientApi.groups["server.reference"].endpoints
@@ -381,6 +382,9 @@ export function fromPromise(plugin: Plugin) {
                     })
                   }),
                 ),
+            },
+            project: {
+              create: adaptApiMethod(ProjectEndpoints["experimental.project.create"], host.experimental.project.create),
             },
           },
           generate: {

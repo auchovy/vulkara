@@ -1,4 +1,4 @@
-import type { CredentialApi, ExperimentalApi, ExperimentalGenerateApi, PluginApi } from "@vulkara/client/effect/api"
+import type { CredentialApi, ExperimentalApi, ExperimentalGenerateApi, ExperimentalProjectApi, PluginApi } from "@vulkara/client/effect/api"
 import type { Display } from "@vulkara/schema/plugin"
 import type { PluginManifest } from "@vulkara/schema/plugin-manifest"
 import type { Location } from "@vulkara/schema/location"
@@ -43,6 +43,11 @@ export interface Context {
     /** Stateless generation with a model and a prompt: no session, history or tools. */
     readonly generate: ExperimentalGenerateApi<unknown>
     readonly artifact: ExperimentalArtifactDomain
+    /**
+     * Registers a directory as a Project. Every Location, and therefore every Session, belongs to one; a plugin
+     * directory has no Project until this call creates it.
+     */
+    readonly project: Pick<ExperimentalProjectApi<unknown>, "create">
   }
   /** Messages this plugin published into the app's inbox. */
   readonly inbox: InboxDomain

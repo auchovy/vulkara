@@ -43,6 +43,7 @@ import { Worktree } from "../worktree.js"
 import { WorktreeStrategies } from "../worktree/strategies.js"
 import { Generate } from "../generate.js"
 import { Permission } from "../permission.js"
+import { Project } from "../project.js"
 import { PluginHooks } from "./hooks.js"
 import { PluginConfiguration, type Configuration } from "@vulkara/vix/configuration"
 import { PluginInbox } from "./inbox.js"
@@ -99,6 +100,7 @@ export const make = Effect.fn("PluginHost.make")(function* (
   const permission = yield* Permission.Service
   const hooks = yield* PluginHooks.Service
   const sessions = yield* Session.Service
+  const projects = yield* Project.Service
   const instructionEntries = yield* InstructionEntry.Service
   const persistentPty = yield* PersistentPty.Service
   const locations = yield* LocationServiceMap.Service
@@ -365,6 +367,17 @@ export const make = Effect.fn("PluginHost.make")(function* (
               },
             })
           }),
+      },
+      project: {
+        // A plugin directory has no Project until it is registered, and a Session cannot exist without one.
+        create: (input) =>
+          projects.create(AbsolutePath.make(input.directory)).pipe(
+            Effect.flatMap((created) =>
+              projects.get(created.id).pipe(
+                Effect.flatMap((info) => (info ? Effect.succeed(info) : Effect.die("created project missing"))),
+              ),
+            ),
+          ),
       },
     },
     generate: {
@@ -707,6 +720,7 @@ export const requirements = LayerNode.group([
   MemoryService.node,
   Mcp.node,
   Location.node,
+  Project.node,
   Reference.node,
   Rpc.node,
   Skill.node,
