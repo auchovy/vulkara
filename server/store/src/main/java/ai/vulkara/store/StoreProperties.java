@@ -7,4 +7,5 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * store agree on the same root.
  */
 @ConfigurationProperties("store")
-public record StoreProperties(String dataDir, String adminToken, String downloadToken, String publicUrl) {}
+public record StoreProperties(
+    String dataDir, String adminToken, String downloadToken, String fleetToken, String publicUrl) {}

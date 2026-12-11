@@ -52,3 +52,27 @@ create table if not exists issue_attachment (
   size integer not null,
   created_at integer not null
 );
+
+create table if not exists fleet_machine (
+  id text not null primary key,
+  name text not null,
+  version text not null default '',
+  platform text not null default '',
+  last_seen integer not null
+);
+
+-- 会话正文不在这里：只记索引和状态，正文落在 data/files/fleet/shares/<id>.json。
+create table if not exists fleet_share (
+  id text not null primary key,
+  source_id text not null,
+  target_id text not null,
+  session_id text not null,
+  title text not null,
+  status text not null default 'pending',
+  error text,
+  created_at integer not null,
+  updated_at integer not null
+);
+
+create index if not exists fleet_share_target on fleet_share(target_id, status, created_at);
+create index if not exists fleet_share_source on fleet_share(source_id, created_at);

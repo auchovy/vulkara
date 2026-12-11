@@ -34,5 +34,7 @@ store:
   admin-token: ${STORE_ADMIN_TOKEN:}
   # Taking a bundle file needs this token; it is never the admin token. Empty refuses every download.
   download-token: ${STORE_DOWNLOAD_TOKEN:}
+  # 跨机共享只用这一把，和 admin / download 互不通用。
+  fleet-token: ${STORE_FLEET_TOKEN:}
   # Absolute base used in catalog download URLs. Empty emits paths relative to the request.
   public-url: ${STORE_PUBLIC_URL:}
