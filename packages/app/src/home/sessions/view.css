@@ -95,37 +95,3 @@
   }
 }
 
-/* The share target list floats over the session list while a row is dragged; the same glass as every other small
-   overlay, and rows use the shared hover wash so the drop target reads like a menu row. */
-[data-component="home-session-share"] {
-  background: var(--v2-material-surface-strong);
-  backdrop-filter: var(--v2-material-blur-thick);
-  -webkit-backdrop-filter: var(--v2-material-blur-thick);
-  border-radius: var(--radius-popover);
-  box-shadow: var(--v2-elevation-floating);
-  color: var(--v2-text-text-muted);
-  font-size: var(--font-size-x-small);
-  line-height: var(--line-height-compact);
-  user-select: none;
-}
-
-[data-slot="home-session-share-header"] > div > div:first-child {
-  font-weight: 530;
-}
-
-[data-component="home-session-share"] [data-slot="home-session-share-message"] {
-  color: var(--v2-text-text-faint);
-}
-
-[data-component="home-session-share-target"] {
-  color: var(--v2-text-text-base);
-}
-
-[data-component="home-session-share-target"]:hover,
-[data-component="home-session-share-target"][data-targeted="true"] {
-  background: var(--v2-overlay-simple-overlay-hover);
-}
-
-[data-component="home-session-share-target"][data-targeted="true"] {
-  box-shadow: inset 0 0 0 1px var(--v2-border-border-focus);
-}

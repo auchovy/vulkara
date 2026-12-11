@@ -43,8 +43,6 @@ export function HomeSessions(props: {
           onRenameSession={props.sessions.session.rename}
           onSessionSettings={props.sessions.session.settings}
           onExportSession={props.sessions.session.export}
-          onFleetStatus={props.sessions.session.share.status}
-          onShareSession={props.sessions.session.share.session}
           isPinned={props.sessions.session.pin.isPinned}
           onTogglePin={props.sessions.session.pin.toggle}
           onDeleteSession={props.sessions.session.showDelete}

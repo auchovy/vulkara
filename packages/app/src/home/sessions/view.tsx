@@ -18,19 +18,12 @@ import { useLanguage } from "@/runtime/i18n/language"
 import { usePlatform } from "@/runtime/platform/platform"
 import { ServerConnection } from "@/runtime/server/registry"
 import { useSettingsDialog } from "@/settings/command"
-import { useSettings } from "@/settings/model"
 import { useSettingsSurface } from "@/settings/surface"
 import { SessionTabAvatarView } from "@/shell/layout/session-tab-avatar"
 import { ArchivedSessionsDialog } from "@/shell/titlebar/inbox"
 import { sessionLabel } from "@/session/title"
 import { SessionMenuCopyID, useCopySessionID } from "@/session/menu-items"
 import { shouldOpenSessionInBackground } from "./open"
-import {
-  createHomeSessionShare,
-  HomeSessionShareOverlay,
-  type HomeSessionShareActions,
-  type HomeSessionShare,
-} from "./share"
 import type { HomeSessionsState } from "./machine"
 import { createAltHold } from "./alt-hold"
 import "./view.css"
@@ -100,8 +93,6 @@ export type HomeSessionsViewProps = {
   onRenameSession: (server: ServerConnection.Key, session: SessionInfo, title: string) => Promise<boolean>
   onSessionSettings: (server: ServerConnection.Key, session: SessionInfo) => void
   onExportSession: (server: ServerConnection.Key, session: SessionInfo) => Promise<void>
-  onFleetStatus: HomeSessionShareActions["status"]
-  onShareSession: HomeSessionShareActions["share"]
   isPinned: (session: SessionInfo) => boolean
   onTogglePin: (session: SessionInfo) => void
   onDeleteSession: (server: ServerConnection.Key, session: SessionInfo) => void
@@ -139,14 +130,6 @@ export function HomeSessionsView(props: HomeSessionsViewProps) {
   // A list that arrives within the delay paints directly; slower loads show placeholder rows until it does, which stay
   // mounted while the list fades in over them.
   const [placeholder, setPlaceholder] = createSignal(false)
-
-  const settings = useSettings()
-
-  const share = createHomeSessionShare({
-    enabled: () => settings.experimental.crossDeviceShare(),
-    status: props.onFleetStatus,
-    share: props.onShareSession,
-  })
 
   createEffect(() => {
     const timer =
@@ -271,7 +254,6 @@ export function HomeSessionsView(props: HomeSessionsViewProps) {
                           <HomeSessionRow
                             {...props}
                             record={record()}
-                            share={share}
                             rowUI={rowUI}
                             setRowUI={setRowUI}
                             showLocations={showLocations()}
@@ -288,7 +270,6 @@ export function HomeSessionsView(props: HomeSessionsViewProps) {
           </Show>
         </Show>
       </div>
-      <HomeSessionShareOverlay share={share} language={props.language} />
     </section>
   )
 }
@@ -664,7 +645,6 @@ function HomeSessionGroupHeader(props: {
 function HomeSessionRow(
   props: HomeSessionsViewProps & {
     record: HomeSessionRecord
-    share: HomeSessionShare
     rowUI: HomeSessionRowUI
     setRowUI: SetStoreFunction<HomeSessionRowUI>
     showLocations: boolean
@@ -900,7 +880,6 @@ function HomeSessionRow(
           onMouseLeave={() => props.onHoverSession(undefined)}
           onPointerDown={(event) => {
             suppressClick = false
-            props.share.begin(event, props.server, props.record)
 
             if (event.pointerType !== "touch") return
             clearLongPress()
