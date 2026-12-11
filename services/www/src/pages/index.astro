@@ -286,6 +286,68 @@ const github = "https://github.com/auchovy/vulkara"
         color: var(--muted);
       }
 
+      .chooser {
+        width: min(440px, calc(100vw - 48px));
+        padding: 0;
+        border: 2px solid #000000;
+        background: #ffffff;
+        color: #000000;
+        font-family: inherit;
+        font-size: 14px;
+      }
+
+      .chooser::backdrop {
+        background: color-mix(in srgb, #000000 40%, transparent);
+      }
+
+      .chooser-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 6px 12px;
+        border-bottom: 2px solid #000000;
+        font-size: 13px;
+        font-weight: 700;
+      }
+
+      .chooser-close {
+        padding: 0;
+        border: 0;
+        background: none;
+        color: #333333;
+        font: inherit;
+        font-size: 12.5px;
+        font-weight: 400;
+        cursor: pointer;
+      }
+
+      .chooser-close:hover {
+        color: #000000;
+        text-decoration: underline;
+      }
+
+      .chooser-list {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .chooser-list li + li {
+        border-top: 1px solid #bbbbbb;
+      }
+
+      .chooser-list a {
+        display: block;
+        padding: 10px 12px;
+        color: #000000;
+        text-decoration: none;
+      }
+
+      .chooser-list a:hover {
+        background: #f5f5f5;
+      }
+
       @media (max-width: 860px) {
         .frame {
           padding: 20px 20px 20px;
@@ -406,10 +468,44 @@ $ bun install && bun run dev:desktop`}</code></pre>
         <a href={storeUrl}>分发服务 →</a>
       </div>
     </div>
+    <dialog class="chooser" id="chooser" aria-label="选择下载节点">
+      <div class="chooser-head">
+        <span>选择下载节点</span>
+        <button type="button" class="chooser-close" data-close>关闭</button>
+      </div>
+      <ul class="chooser-list" id="chooser-list"></ul>
+    </dialog>
+
     <script is:inline>
       // The build is static, so the release list is read at runtime: a new upload shows up without a rebuild.
       // Anything missing or unreachable keeps the pending state the markup shipped with.
       const store = "https://store.tianhan.cc"
+
+      const chooser = document.getElementById("chooser")
+      const chooserList = document.getElementById("chooser-list")
+
+      chooser.querySelector("[data-close]").addEventListener("click", () => chooser.close())
+      chooser.addEventListener("click", (event) => {
+        // 点遮罩关闭：命中 dialog 本身说明点在边框外的背景上。
+        if (event.target === chooser) chooser.close()
+      })
+
+      function openChooser(nodes) {
+        chooserList.replaceChildren(
+          ...nodes.map((node) => {
+            const item = document.createElement("li")
+            const option = document.createElement("a")
+            option.href = node.url
+            option.rel = "noopener"
+            option.title = node.url
+            option.textContent = node.name || node.url
+            option.addEventListener("click", () => chooser.close())
+            item.append(option)
+            return item
+          }),
+        )
+        chooser.showModal()
+      }
 
       fetch(`${store}/api/v1/apps/latest`, { headers: { accept: "application/json" } })
         .then((response) => (response.ok ? response.json() : []))
@@ -420,10 +516,21 @@ $ bun install && bun run dev:desktop`}</code></pre>
             const status = document.querySelector(`[data-platform="${app.platform}"] .status`)
             if (!status) continue
 
+            // A store without mirrors answers a single `url`; that one download needs no choice.
+            const nodes = Array.isArray(app.nodes) && app.nodes.length > 0 ? app.nodes : [{ name: "", url: app.url }]
+
             const link = document.createElement("a")
-            link.href = app.url
+            link.href = nodes[0].url
             link.textContent = "下载"
             link.rel = "noopener"
+
+            if (nodes.length > 1) {
+              link.addEventListener("click", (event) => {
+                event.preventDefault()
+                openChooser(nodes)
+              })
+            }
+
             status.replaceChildren(link)
           }
         })

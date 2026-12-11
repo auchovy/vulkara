@@ -4,6 +4,9 @@ const state = {
   kind: "plugin",
   token: localStorage.getItem(TOKEN_KEY) || "",
   items: [],
+  mirrors: [],
+  mirrorChannel: "latest",
+  mirrorEditing: null,
   loading: false,
   error: "",
   // 没有令牌时这个页面只是分发展示：已发布的内容照样列出来，但没有任何写操作。
@@ -291,6 +294,233 @@ async function uploadApp(form, progress) {
   }
 }
 
+const MIRROR_CHANNELS = ["latest", "beta", "dev"];
+
+const MIRROR_PLATFORMS = [
+  ["win-x64", "Windows x64"],
+  ["darwin-arm64", "macOS Apple 芯片"],
+  ["darwin-x64", "macOS Intel"],
+];
+
+async function loadMirrors() {
+  const panel = $("#mirror-panel");
+  if (!panel) return;
+
+  try {
+    state.mirrors = await api(`/api/admin/mirrors?channel=${encodeURIComponent(state.mirrorChannel)}`);
+  } catch (failure) {
+    state.mirrors = [];
+    toast(failure.message);
+  }
+
+  renderMirrors();
+}
+
+function renderMirrors() {
+  const panel = $("#mirror-panel");
+  if (!panel) return;
+
+  panel.replaceChildren();
+
+  const table = el(
+    "table",
+    { class: "table", "data-kind": "mirror" },
+    el(
+      "thead",
+      {},
+      el(
+        "tr",
+        {},
+        ...["通道", "平台", "版本", "名称", "地址", "状态", ""].map((label) => el("th", { text: label })),
+      ),
+    ),
+    el(
+      "tbody",
+      {},
+      ...state.mirrors.map((mirror) =>
+        mirrorRow(mirror),
+      ),
+    ),
+  );
+
+  const filter = selectInput("mirror-filter", MIRROR_CHANNELS);
+  filter.value = state.mirrorChannel;
+  filter.addEventListener("change", () => {
+    state.mirrorChannel = filter.value;
+    state.mirrorEditing = null;
+    void loadMirrors();
+  });
+
+  panel.append(
+    el("div", { class: "panel-head" }, el("span", { class: "muted", text: "按通道筛选" }), filter),
+    table,
+    mirrorForm(),
+  );
+}
+
+function mirrorRow(mirror) {
+  return el(
+    "tr",
+    {},
+    cell(mirror.channel, undefined, "channel"),
+    cell(mirror.platform, undefined, "platform"),
+    cell(mirror.version, undefined, "version"),
+    cell(mirror.name),
+    cell(mirror.url, "mono"),
+    el(
+      "td",
+      {},
+      el(
+        "span",
+        { class: "pill", "data-state": mirror.published ? "published" : "draft" },
+        mirror.published ? "已发布" : "已下架",
+      ),
+    ),
+    el(
+      "td",
+      {},
+      el(
+        "div",
+        { class: "row-actions" },
+        el("button", { type: "button", class: "link", onClick: () => editMirror(mirror) }, "编辑"),
+        el(
+          "button",
+          { type: "button", class: "link", onClick: () => void toggleMirror(mirror) },
+          mirror.published ? "下架" : "发布",
+        ),
+        el("button", { type: "button", class: "link danger", onClick: () => void removeMirror(mirror) }, "删除"),
+      ),
+    ),
+  );
+}
+
+function editMirror(mirror) {
+  state.mirrorEditing = mirror;
+  renderMirrors();
+}
+
+function mirrorForm() {
+  const editing = state.mirrorEditing;
+  const form = el("form", { class: "upload-form mirror-form" });
+  form.dataset.mode = editing ? "edit" : "create";
+
+  const channel = selectInput("channel", MIRROR_CHANNELS);
+  channel.value = editing ? editing.channel : state.mirrorChannel;
+
+  const platform = selectInput("platform", MIRROR_PLATFORMS);
+  platform.value = editing ? editing.platform : "darwin-arm64";
+
+  const version = textInput("version", "例如 3.6.0");
+  version.value = editing ? editing.version : "";
+  version.required = true;
+
+  const name = textInput("name", "例如 阿里云");
+  name.value = editing ? editing.name : "";
+  name.required = true;
+  name.maxLength = 60;
+
+  const url = textInput("url", "https://…");
+  url.value = editing ? editing.url : "";
+  url.required = true;
+
+  form.append(
+    field("通道", channel),
+    field("平台", platform),
+    field("版本", version),
+    field("名称", name),
+    field("地址", url),
+  );
+
+  const actions = el(
+    "div",
+    { class: "actions" },
+    el("button", { type: "submit", class: "button primary" }, editing ? "保存修改" : "新增节点"),
+  );
+
+  if (editing) {
+    actions.append(
+      el(
+        "button",
+        {
+          type: "button",
+          class: "button",
+          onClick: () => {
+            state.mirrorEditing = null;
+            renderMirrors();
+          },
+        },
+        "取消",
+      ),
+    );
+  }
+
+  form.append(actions);
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    void saveMirror({ channel, platform, version, name, url, editing });
+  });
+
+  return form;
+}
+
+async function saveMirror(input) {
+  const body = {
+    channel: input.channel.value,
+    platform: input.platform.value,
+    version: input.version.value.trim(),
+    name: input.name.value.trim(),
+    url: input.url.value.trim(),
+  };
+
+  try {
+    if (input.editing) {
+      await api(`/api/admin/mirrors/${encodeURIComponent(input.editing.id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    } else {
+      await api("/api/admin/mirrors", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    }
+
+    state.mirrorEditing = null;
+    toast("已保存");
+    await loadMirrors();
+  } catch (failure) {
+    toast(failure.message);
+  }
+}
+
+async function toggleMirror(mirror) {
+  try {
+    await api(`/api/admin/mirrors/${encodeURIComponent(mirror.id)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ published: !mirror.published }),
+    });
+    await loadMirrors();
+  } catch (failure) {
+    toast(failure.message);
+  }
+}
+
+async function removeMirror(mirror) {
+  if (!confirm(`删除节点 ${mirror.name}（${mirror.url}）？`)) return;
+
+  try {
+    await api(`/api/admin/mirrors/${encodeURIComponent(mirror.id)}`, { method: "DELETE" });
+    toast("已删除");
+    await loadMirrors();
+  } catch (failure) {
+    toast(failure.message);
+  }
+}
+
 function renderList() {
   const panel = $("#list-panel");
   panel.replaceChildren();
@@ -446,6 +676,9 @@ async function load() {
   const upload = $("#upload-section");
   if (upload) upload.hidden = state.readonly;
 
+  const mirrors = $("#mirror-section");
+  if (mirrors) mirrors.hidden = state.readonly || state.kind !== "app";
+
   renderList();
 
   try {
@@ -457,6 +690,8 @@ async function load() {
     state.loading = false;
     renderList();
   }
+
+  if (state.kind === "app" && !state.readonly) await loadMirrors();
 }
 
 /** 匿名可看的公开目录，映射成和后台记录一样的行形状。 */
