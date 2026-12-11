@@ -12,6 +12,7 @@ import { Npm } from "@vulkara/util/npm"
 import { Plugin } from "../plugin.js"
 import { InstancePlugins } from "./instance.js"
 import { installRoot } from "@vulkara/vix/local"
+import { reconcileInstalled } from "@vulkara/vix/bundle"
 import { PluginInternal } from "./internal.js"
 import { PluginModule } from "./module.js"
 import { SdkPlugins } from "./sdk.js"
@@ -220,6 +221,13 @@ export const layer = Layer.effect(
     const bus = yield* Bus.Service
     const updates = yield* PluginUpdate.Service
     const internal = yield* PluginInternal.list()
+    // An install written by an earlier version may have linked host modules into its plugin directory, and an
+    // interrupted install may have left a staging directory behind. The runtime serves those modules now, so the
+    // links only pin the old host or dangle after an upgrade: drop both before the first activation.
+    const global = yield* Global.Service
+    yield* Effect.promise(() => reconcileInstalled(global.home)).pipe(
+      Effect.catchCause((cause) => Effect.logWarning("failed to reconcile installed plugins", { cause })),
+    )
     let release: Effect.Effect<void> | undefined = yield* registry.hold()
     yield* Effect.addFinalizer(() => release ?? Effect.void)
     // Built-ins capture services from this layer; unload them before those services close.

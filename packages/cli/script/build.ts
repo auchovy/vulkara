@@ -9,7 +9,7 @@ import { embed } from "@vulkara/script/highlights"
 import { createSolidTransformPlugin } from "@opentui/solid/bun-plugin"
 import type { BunPlugin } from "bun"
 import pkg from "../package.json"
-import { discoverPluginRuntimeSpecifiers, pluginRuntimeLoaderCode } from "@vulkara/vix/runtime-modules"
+import { discoverPluginRuntimeSpecifiers, pluginRuntimeLoaderCode, runtimePackages } from "@vulkara/vix/runtime-modules"
 import { buildAppArchive } from "./app-assets"
 import { verifyArtifact, verifySimulationGraph } from "./verify-artifact"
 import { resolveVulkaraPty } from "./vulkara-pty"
@@ -93,6 +93,7 @@ export default () => readFileSync(archive)`,
 const pluginRuntimeEntries = discoverPluginRuntimeSpecifiers()
 const pluginRuntimeModulesSource = [
   "export const resolveHostPackageRoots = () => []",
+  `export const runtimePackages = ${JSON.stringify(runtimePackages)}`,
   "const modules = {",
   ...[...pluginRuntimeEntries.keys()].map(
     (specifier) => `  ${JSON.stringify(specifier)}: ${pluginRuntimeLoaderCode(specifier, pluginRuntimeEntries)},`,
@@ -248,7 +249,7 @@ export default { path: file, version: ${JSON.stringify(vulkaraPty.version)}, sha
       2,
     ),
   )
-  await verifyArtifact(path.join(outdir, name))
+  await verifyArtifact(path.join(outdir, name), { require: ['"effect/package.json"'] })
 }
 
 async function compileExecutable(item: (typeof allTargets)[number]) {

@@ -62,6 +62,22 @@ function linuxExecutableName(appId: string): string {
   return appId.replace(/\.desktop$/, "")
 }
 
+// Dev installs in one click so a local build is installable without a wizard. Beta and prod show the
+// wizard instead: the user picks the install directory, because those installs are long-lived.
+function nsisOptions(oneClick: boolean): Configuration["nsis"] {
+  const base: Configuration["nsis"] = {
+    include: path.join(packageDir, "resources", "windows", "installer.nsh"),
+    oneClick,
+    perMachine: false,
+    installerIcon: `resources/icons/icon.ico`,
+    installerHeaderIcon: `resources/icons/icon.ico`,
+  }
+
+  if (oneClick) return base
+
+  return { ...base, allowToChangeInstallationDirectory: true }
+}
+
 const getBase = (appId: string): Configuration => {
   const target = getCurrentCli()
   const bundle = embeddingTarget(target.os, target.cpu)
@@ -223,13 +239,7 @@ const getBase = (appId: string): Configuration => {
       target: ["nsis"],
       verifyUpdateCodeSignature: false,
     },
-    nsis: {
-      include: path.join(packageDir, "resources", "windows", "installer.nsh"),
-      oneClick: true,
-      perMachine: false,
-      installerIcon: `resources/icons/icon.ico`,
-      installerHeaderIcon: `resources/icons/icon.ico`,
-    },
+    nsis: nsisOptions(true),
     linux: {
       icon: `resources/icons`,
       category: "Development",
@@ -327,6 +337,7 @@ export function getConfig() {
         appId,
         productName: "Vulkara Beta",
         protocols: { name: "Vulkara Beta", schemes: ["vulkara"] },
+        nsis: nsisOptions(false),
         publish: {
           provider: "generic",
           url: "https://vlk.tianhan.cc/update/api/beta/desktop/vulkara/",
@@ -346,6 +357,7 @@ export function getConfig() {
         appId,
         productName: "Vulkara",
         protocols: { name: "Vulkara", schemes: ["vulkara"] },
+        nsis: nsisOptions(false),
         // An Icon Composer package compiles to Assets.car, which macOS 26 and later draw the app icon from
         // (Dock, Finder, system dialogs and the system icon styles). Older macOS keeps using the ICNS.
         mac: { ...base.mac, icon: "resources/icons/icon.icon" },

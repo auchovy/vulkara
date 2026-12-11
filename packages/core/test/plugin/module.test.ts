@@ -33,6 +33,7 @@ import { createForeignPackageFilter, ensurePluginRuntime } from "@vulkara/vix/ru
 import {
   createLoader,
   discoverPluginRuntimeSpecifiers,
+  loadRuntimeModules,
   pluginRuntimeLoaderCode,
 } from "@vulkara/vix/runtime-modules"
 import { tempGlobalLayer } from "../fixture/global"
@@ -436,6 +437,24 @@ it.live(
       // A server bundle externalizes schema, and a compiled host has no package directory to link: the runtime serves it.
       expect(hostDiscovered.has("@vulkara/schema")).toBe(true)
       expect(hostDiscovered.has("@vulkara/schema/tool")).toBe(true)
+      // A library that reads the host's version requires the manifest itself, and a compiled host has no package
+      // directory to answer from: the table carries it as a module whose fields and default export both answer it.
+      expect(hostDiscovered.has("effect/package.json")).toBe(true)
+      expect(hostDiscovered.has("@vulkara/vix/package.json")).toBe(true)
+      expect(hostDiscovered.has("@vulkara/schema/package.json")).toBe(true)
+      const embedded = new Function(
+        `return (${pluginRuntimeLoaderCode("effect/package.json", hostDiscovered)})()`,
+      )() as {
+        default: { name: string }
+        name: string
+      }
+      expect(embedded.name).toBe("effect")
+      expect(embedded.default.name).toBe("effect")
+      const loadedManifest = yield* Effect.promise(async () =>
+        ((await loadRuntimeModules()["effect/package.json"]()) as { default: { name: string }; name: string }),
+      )
+      expect(loadedManifest.name).toBe("effect")
+      expect(loadedManifest.default.name).toBe("effect")
       expect(pluginRuntimeLoaderCode("effect/Option", hostDiscovered)).toBe('() => require("effect")["Option"]')
       expect(pluginRuntimeLoaderCode("effect/testing", hostDiscovered)).toBe('() => require("effect/testing")')
       expect(hostDiscovered.has("effect/http/MultipartParser/HeadersParser")).toBe(true)

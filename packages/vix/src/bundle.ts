@@ -10,6 +10,7 @@ import { PluginManifest } from "@vulkara/schema/plugin-manifest"
 import { Option, Schema } from "effect"
 import { compareVersions, installRoot, root as localRoot, stagingRoot } from "./local.js"
 import { provides } from "./runtime.js"
+import { runtimePackages } from "./runtime-modules.js"
 import { PluginConfiguration, type Configuration } from "./configuration.js"
 
 export type Result = { readonly id: string; readonly version: string; readonly path: string }
@@ -76,7 +77,10 @@ export async function install(input: {
   // old version as the one that was just installed.
   if (await exists(target)) {
     const current = await installedVersion(target, manifest.version)
-    if (current === manifest.version) return { id: manifest.id, version: current, path: target }
+    if (current === manifest.version) {
+      await unlinkHostModules(target)
+      return { id: manifest.id, version: current, path: target }
+    }
     await rm(target, { recursive: true, force: true })
   }
   // Unpack outside the watched install root, so a reload triggered by the unpack's own file events cannot load the
@@ -87,6 +91,9 @@ export async function install(input: {
   await mkdir(tmp, { recursive: true })
   try {
     await archive.extract(tmp)
+    // A bundle may have been packed with its own copy of a host module, which the runtime refuses; drop it before the
+    // install moves into the watched root so no loader can hold a handle to it.
+    await unlinkHostModules(tmp)
     await linkExternals(tmp, manifest.externals ?? [])
     await rename(tmp, target)
     // Touching the directory gives the config watcher a change event, so the host reloads without a restart.
@@ -317,26 +324,28 @@ function requireVersion(input: unknown, vulkaraVersion: string | undefined) {
 
 /**
  * The bundle's entry imports the host's own `effect`, `@vulkara/*` modules and, for its GUI, the desktop's modules.
- * A plugin directory lives outside any node_modules tree, so each host module this install actually owns as files is
- * linked into the plugin. A compiled host bundles its modules instead: `effect`, `@vulkara/vix` and `@vulkara/schema`
- * are served by the plugin runtime, and GUI-only names such as `electron` come from the app. Those are skipped; the
- * rest link to the same instances the host already loaded.
+ * The plugin runtime serves `effect`, `@vulkara/vix` and `@vulkara/schema` on every host, so they get no copy here: a
+ * link would be refused at load, and one written by an earlier version dangles after an upgrade. Each other host
+ * module this install owns as files is linked into the plugin, and a GUI-only name that resolves nowhere is only
+ * warned about.
  */
 async function linkExternals(directory: string, externals: readonly string[]) {
   if (externals.length === 0) return
   const require = createRequire(import.meta.url)
   for (const name of externals) {
-    // Bundles published before the plugin SDK took its current name declare `@vulkara/plugin`; link that name to the
-    // current package so their imports keep resolving. Drop the alias once no shipped bundle uses it (docs/vix/spec.md §7).
+    // Bundles published before the plugin SDK took its current name declare `@vulkara/plugin`; the runtime serves the
+    // renamed package under that name too. Drop the alias once no shipped bundle uses it (docs/vix/spec.md §7).
     const resolved = name === "@vulkara/plugin" ? "@vulkara/vix" : name
     if (resolved !== name)
       console.warn(`[vix] METAINF externals name "${name}" is deprecated; repack the bundle with "@vulkara/vix".`)
+    // The runtime serves this module, and it refuses a plugin's own copy. A link an earlier install left either pins
+    // that host version or dangles once an upgrade removes its files, so no copy is made here.
+    if (provides(name)) continue
     const manifest = resolveManifest(require, resolved)
     if (!manifest) {
-      // A provided module needs no file copy, and a GUI-only one never resolves here; an install must not fail for
-      // either. A genuinely missing module still fails loudly when the plugin imports it.
-      if (!provides(resolved))
-        console.warn(`[vix] externals "${name}" is not linked: this install has no copy of ${resolved}.`)
+      // A GUI-only module never resolves here, and an install must not fail for it. A genuinely missing module still
+      // fails loudly when the plugin imports it.
+      console.warn(`[vix] externals "${name}" is not linked: this install has no copy of ${resolved}.`)
       continue
     }
     const target = path.join(directory, "node_modules", ...name.split("/"))
@@ -347,10 +356,37 @@ async function linkExternals(directory: string, externals: readonly string[]) {
 
 function resolveManifest(require: NodeRequire, name: string) {
   try {
-    return require.resolve(`${name}/package.json`)
+    const manifest = require.resolve(`${name}/package.json`)
+    // The runtime plugin answers a module it serves with that module's specifier, not a path on disk: there is
+    // nothing to link in that case.
+    return path.isAbsolute(manifest) ? manifest : undefined
   } catch {
     return undefined
   }
+}
+
+/**
+ * Removes the host modules an earlier install linked into a plugin directory. The runtime serves them, and it refuses
+ * a plugin's own copy, so the link only pins an old host or dangles once an upgrade removes that host's files.
+ */
+export async function unlinkHostModules(directory: string) {
+  const modules = path.join(directory, "node_modules")
+  await Promise.all(
+    runtimePackages
+      .filter((name) => provides(name))
+      .map((name) => rm(path.join(modules, ...name.split("/")), { recursive: true, force: true })),
+  )
+}
+
+/**
+ * Repairs every installed plugin before it loads and drops the staging directories an install that died left behind.
+ * This is what an upgrade needs: the new host serves the module table, and the links the old one wrote are dead.
+ */
+export async function reconcileInstalled(home: string) {
+  const plugins = installRoot(home)
+  const ids = await readdir(plugins).catch(() => [])
+  await Promise.all(ids.map((id) => unlinkHostModules(path.join(plugins, id))))
+  await rm(stagingRoot(home), { recursive: true, force: true })
 }
 
 async function exists(target: string) {

@@ -21,10 +21,14 @@ const forbidden = [
 ]
 const overlap = Math.max(...forbidden.map((value) => value.length)) - 1
 
-export async function verifyArtifact(target: string) {
+export async function verifyArtifact(target: string, options?: { readonly require?: readonly string[] }) {
   const files = await artifactFiles(target)
   if (files.length === 0) throw new Error(`Artifact contains no published files: ${target}`)
-  for (const file of files) await scan(file)
+  const required = options?.require ?? []
+  const found = new Set<string>()
+  for (const file of files) for (const marker of await scan(file, required)) found.add(marker)
+  const missing = required.filter((marker) => !found.has(marker))
+  if (missing.length > 0) throw new Error(`Artifact ${target} is missing required content: ${missing.join(", ")}`)
 }
 
 export function verifySimulationGraph(inputs: Iterable<string>) {
@@ -45,16 +49,19 @@ async function artifactFiles(target: string): Promise<string[]> {
   return (await collectFiles(target)).map((file) => path.join(target, file))
 }
 
-async function scan(file: string) {
+async function scan(file: string, required: readonly string[]) {
+  const found = new Set<string>()
+  const tail = Math.max(overlap, ...required.map((marker) => marker.length - 1))
   let trailing = ""
   const reader = Bun.file(file).stream().getReader()
   while (true) {
     const chunk = await reader.read()
-    if (chunk.done) return
+    if (chunk.done) return found
     const text = trailing + Buffer.from(chunk.value).toString("latin1")
     const leaked = forbidden.find((marker) => text.includes(marker))
     if (leaked) throw new Error(`Artifact file ${file} contains forbidden simulation payload: ${leaked}`)
-    trailing = text.slice(-overlap)
+    for (const marker of required) if (text.includes(marker)) found.add(marker)
+    trailing = text.slice(-tail)
   }
 }
 

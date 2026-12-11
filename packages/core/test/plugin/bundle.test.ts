@@ -1,14 +1,17 @@
 import { expect, spyOn } from "bun:test"
 import { existsSync } from "node:fs"
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises"
+import { mkdir, readdir, readFile, symlink, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { Effect } from "effect"
-import { PluginBundle } from "@vulkara/vix/bundle"
+import { PluginBundle, reconcileInstalled } from "@vulkara/vix/bundle"
+import { ensurePluginRuntime } from "@vulkara/vix/runtime"
 import { testEffect } from "../lib/effect"
 import { tmpdirScoped } from "../fixture/tmpdir"
 import { PluginTestLayer } from "./fixture"
 
 const it = testEffect(PluginTestLayer)
+
+ensurePluginRuntime()
 
 const base = {
   apiVersion: 1,
@@ -393,23 +396,17 @@ it.effect("ignores a bundle file named with the pre-rename .exc extension", () =
   }),
 )
 
-it.effect("links the deprecated @vulkara/plugin external to the renamed package", () =>
+it.effect("serves a deprecated @vulkara/plugin external from the runtime and warns", () =>
   Effect.gen(function* () {
     const warn = spyOn(console, "warn").mockImplementation(() => {})
     try {
       const temp = yield* tmpdirScoped()
       yield* Effect.promise(() => publish({ home: temp.path, manifest: { ...base, externals: ["@vulkara/plugin"] } }))
 
-      yield* Effect.promise(() => install({ home: temp.path, version: "1.0.0" }))
+      const installed = yield* Effect.promise(() => install({ home: temp.path, version: "1.0.0" }))
 
-      // The link keeps the name the old bundle imports, but resolves it to the renamed package.
-      const linked = yield* Effect.promise(() =>
-        readFile(
-          path.join(temp.path, ".vulkara", "vix", "test.bundle", "node_modules", "@vulkara", "plugin", "package.json"),
-          "utf8",
-        ),
-      )
-      expect(JSON.parse(linked).name).toBe("@vulkara/vix")
+      // The runtime answers the old name with the renamed package's modules, so the install needs no link at all.
+      expect(existsSync(path.join(installed.path, "node_modules", "@vulkara", "plugin"))).toBe(false)
       expect(warn).toHaveBeenCalledTimes(1)
       expect(String(warn.mock.calls[0]?.[0])).toContain("@vulkara/plugin")
     } finally {
@@ -437,5 +434,55 @@ it.effect("installs a bundle whose external this install cannot link", () =>
     } finally {
       warn.mockRestore()
     }
+  }),
+)
+
+it.effect("leaves host modules to the runtime instead of linking them into the plugin", () =>
+  Effect.gen(function* () {
+    const temp = yield* tmpdirScoped()
+    yield* Effect.promise(() =>
+      publish({ home: temp.path, manifest: { ...base, externals: ["effect", "@vulkara/vix", "@vulkara/schema"] } }),
+    )
+
+    const installed = yield* Effect.promise(() => install({ home: temp.path, version: "1.0.0" }))
+
+    // The runtime serves these, so a copy of one would only pin this host version or dangle after an upgrade.
+    expect(existsSync(path.join(installed.path, "node_modules"))).toBe(false)
+  }),
+)
+
+it.effect("drops a host module a bundle shipped", () =>
+  Effect.gen(function* () {
+    const temp = yield* tmpdirScoped()
+    yield* Effect.promise(() =>
+      publish({ home: temp.path, manifest: base, files: { "node_modules/effect/package.json": '{"name":"effect"}' } }),
+    )
+
+    const installed = yield* Effect.promise(() => install({ home: temp.path, version: "1.0.0" }))
+
+    // The runtime refuses a plugin's own copy, so installing one must not leave it there to shadow the host.
+    expect(existsSync(path.join(installed.path, "node_modules", "effect"))).toBe(false)
+  }),
+)
+
+it.effect("drops a host link an earlier install left and a staging directory an interrupted install left", () =>
+  Effect.gen(function* () {
+    const temp = yield* tmpdirScoped()
+    yield* Effect.promise(() => publish({ home: temp.path, manifest: base }))
+    const installed = yield* Effect.promise(() => install({ home: temp.path, version: "1.0.0" }))
+    const hostEffect = path.dirname(Bun.resolveSync("effect/package.json", import.meta.dir))
+
+    yield* Effect.promise(async () => {
+      await mkdir(path.join(installed.path, "node_modules"), { recursive: true })
+      await symlink(hostEffect, path.join(installed.path, "node_modules", "effect"), "junction")
+      await mkdir(path.join(temp.path, ".vulkara", "vix-staging", "leftover"), { recursive: true })
+    })
+
+    yield* Effect.promise(() => reconcileInstalled(temp.path))
+
+    expect(existsSync(path.join(installed.path, "node_modules", "effect"))).toBe(false)
+    // Removing the link must not touch the host it pointed at.
+    expect(existsSync(path.join(hostEffect, "package.json"))).toBe(true)
+    expect(existsSync(path.join(temp.path, ".vulkara", "vix-staging"))).toBe(false)
   }),
 )
