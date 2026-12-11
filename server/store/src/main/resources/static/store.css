@@ -1,18 +1,34 @@
 
-/* 分发服务的页面统一用深色，和客户端界面一致；不跟随系统，避免宿主环境按浅色渲染。 */
+/* 页面跟随系统的浅色/深色，两套只差这一组变量。 */
 :root {
-  color-scheme: dark;
-  --paper: #0e0e10;
-  --ink: #e8e8ea;
-  --ink-soft: #cfcfd3;
-  --muted: #a2a2a8;
-  --faint: #7c7c84;
-  --hairline: #3d3d43;
-  --edge: #2a2a30;
-  --shade: #17171a;
-  --link: #8fa9ff;
-  --ok: #7fd39b;
-  --bad: #ff8f8f;
+  color-scheme: light dark;
+  --paper: #ffffff;
+  --ink: #000000;
+  --ink-soft: #333333;
+  --muted: #555555;
+  --faint: #888888;
+  --hairline: #bbbbbb;
+  --edge: #e5e5e5;
+  --shade: #f5f5f5;
+  --link: #0033aa;
+  --ok: #006600;
+  --bad: #990000;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #0e0e10;
+    --ink: #e8e8ea;
+    --ink-soft: #cfcfd3;
+    --muted: #a2a2a8;
+    --faint: #7c7c84;
+    --hairline: #3d3d43;
+    --edge: #2a2a30;
+    --shade: #17171a;
+    --link: #8fa9ff;
+    --ok: #7fd39b;
+    --bad: #ff8f8f;
+  }
 }
 
 * {

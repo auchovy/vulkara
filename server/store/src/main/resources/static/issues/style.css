@@ -1,3 +1,19 @@
+/* Issues 页固定深色，不跟随系统：这是整页阅读体验的要求，覆盖 /store.css 的浅色。 */
+:root {
+  color-scheme: dark;
+  --paper: #0e0e10;
+  --ink: #e8e8ea;
+  --ink-soft: #cfcfd3;
+  --muted: #a2a2a8;
+  --faint: #7c7c84;
+  --hairline: #3d3d43;
+  --edge: #2a2a30;
+  --shade: #17171a;
+  --link: #8fa9ff;
+  --ok: #7fd39b;
+  --bad: #ff8f8f;
+}
+
 /* Issues 页只加自己的排版；框架、按钮、表格、分隔线全部来自 /store.css。 */
 
 /* 这是阅读页，整页收窄到适合正文的宽度，
