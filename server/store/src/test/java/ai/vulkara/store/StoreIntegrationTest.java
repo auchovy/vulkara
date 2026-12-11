@@ -46,6 +46,7 @@ class StoreIntegrationTest {
     registry.add("spring.datasource.url", () -> "jdbc:sqlite:" + DATA.resolve("test.db"));
     registry.add("spring.datasource.driver-class-name", () -> "org.sqlite.JDBC");
     registry.add("store.admin-token", () -> "test-token");
+    registry.add("store.download-token", () -> "test-token");
   }
 
   @Autowired MockMvc mvc;
@@ -70,7 +71,7 @@ class StoreIntegrationTest {
         .andExpect(jsonPath("$.plugins[?(@.id == 'test.plugin')].display.name", hasItem("Test plugin")));
 
     var response =
-        mvc.perform(get("/api/v1/plugins/test.plugin/1.0.0/bundle"))
+        mvc.perform(get("/api/v1/plugins/test.plugin/1.0.0/bundle").param("token", "test-token"))
             .andExpect(status().isOk())
             .andReturn();
 
@@ -79,12 +80,14 @@ class StoreIntegrationTest {
 
   @Test
   void publishesASkillWithItsBodyAndIcon() throws Exception {
+    // 图标只从 frontmatter 取，服务端不再接收单独的 icon 文件。
     var markdown =
         """
         ---
         name: Creator
         description: Build a plugin
         category: developer-tools
+        icon: "<svg />"
         ---
 
         # Body
@@ -95,9 +98,6 @@ class StoreIntegrationTest {
                 .file(
                     new MockMultipartFile(
                         "file", "SKILL.md", "text/markdown", markdown.getBytes(StandardCharsets.UTF_8)))
-                .file(
-                    new MockMultipartFile(
-                        "icon", "icon.svg", "image/svg+xml", "<svg />".getBytes(StandardCharsets.UTF_8)))
                 .param("kind", "skill")
                 .param("id", "creator")
                 .param("version", "1.0.0")
@@ -161,7 +161,8 @@ class StoreIntegrationTest {
     mvc.perform(delete("/api/admin/artifacts/" + id).header(HttpHeaders.AUTHORIZATION, AUTH))
         .andExpect(status().isOk());
 
-    mvc.perform(get("/api/v1/plugins/quiet.plugin/1.0.0/bundle")).andExpect(status().isNotFound());
+    mvc.perform(get("/api/v1/plugins/quiet.plugin/1.0.0/bundle").param("token", "test-token"))
+        .andExpect(status().isNotFound());
   }
 
   @Test
@@ -169,6 +170,73 @@ class StoreIntegrationTest {
     mvc.perform(get("/api/admin/artifacts")).andExpect(status().isUnauthorized());
     mvc.perform(get("/api/admin/artifacts").header(HttpHeaders.AUTHORIZATION, "Bearer wrong"))
         .andExpect(status().isUnauthorized());
+  }
+
+  @Test
+  void refusesToPublishTheSamePluginVersionTwice() throws Exception {
+    var bytes = vix("test.duplicate", "1.0.0");
+    var upload =
+        multipart("/api/admin/artifacts")
+            .file(
+                new MockMultipartFile(
+                    "file", "test.duplicate-1.0.0.vix", "application/octet-stream", bytes))
+            .param("kind", "plugin")
+            .header(HttpHeaders.AUTHORIZATION, AUTH);
+
+    mvc.perform(upload).andExpect(status().isOk());
+
+    mvc.perform(
+            multipart("/api/admin/artifacts")
+                .file(
+                    new MockMultipartFile(
+                        "file", "test.duplicate-1.0.0.vix", "application/octet-stream", bytes))
+                .param("kind", "plugin")
+                .header(HttpHeaders.AUTHORIZATION, AUTH))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.error").value("test.duplicate@1.0.0 is already published"));
+
+    // 被拒之后，第一次发布的文件还在，能原样下载。
+    var response =
+        mvc.perform(get("/api/v1/plugins/test.duplicate/1.0.0/bundle").param("token", "test-token"))
+            .andExpect(status().isOk())
+            .andReturn();
+
+    assertArrayEquals(bytes, response.getResponse().getContentAsByteArray());
+  }
+
+  @Test
+  void refusesToPublishTheSameSkillVersionTwice() throws Exception {
+    var markdown =
+        """
+        ---
+        name: Twice
+        description: Published once
+        ---
+
+        # Body
+        """;
+
+    mvc.perform(
+            multipart("/api/admin/artifacts")
+                .file(
+                    new MockMultipartFile(
+                        "file", "SKILL.md", "text/markdown", markdown.getBytes(StandardCharsets.UTF_8)))
+                .param("kind", "skill")
+                .param("id", "twice")
+                .param("version", "1.0.0")
+                .header(HttpHeaders.AUTHORIZATION, AUTH))
+        .andExpect(status().isOk());
+
+    mvc.perform(
+            multipart("/api/admin/artifacts")
+                .file(
+                    new MockMultipartFile(
+                        "file", "SKILL.md", "text/markdown", markdown.getBytes(StandardCharsets.UTF_8)))
+                .param("kind", "skill")
+                .param("id", "twice")
+                .param("version", "1.0.0")
+                .header(HttpHeaders.AUTHORIZATION, AUTH))
+        .andExpect(status().isConflict());
   }
 
   private static byte[] vix(String id, String version) throws IOException {

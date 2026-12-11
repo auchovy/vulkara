@@ -18,7 +18,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.UUID;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.FileSystemUtils;
 import org.springframework.web.multipart.MultipartFile;
@@ -67,20 +69,20 @@ public class ArtifactService {
 
       var id = segment(pkg.id(), "plugin id");
       var version = segment(pkg.version(), "plugin version");
+
+      // 同一个 id 和版本只发布一次：覆盖会让已经发出去的字节悄悄变掉。
+      repository
+          .findPluginVersion(id, version)
+          .ifPresent(
+              existing -> {
+                throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, id + "@" + version + " is already published");
+              });
+
       var target =
           files.resolve("plugins").resolve(id).resolve(version).resolve(id + "-" + version + ".vix");
       Files.createDirectories(target.getParent());
       Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
-
-      repository
-          .findPluginVersion(id, version)
-          .ifPresent(
-              previous -> {
-                if (!previous.storagePath().equals(target.toString())) {
-                  removeQuietly(Path.of(previous.storagePath()).getParent());
-                }
-              });
-      repository.deletePluginVersion(id, version);
 
       var artifact =
           new Artifact(
@@ -109,24 +111,30 @@ public class ArtifactService {
 
   /** A skill is one `SKILL.md`; an optional `icon.svg` overrides the icon its frontmatter declares. */
   @Transactional
-  public Artifact storeSkill(String id, String version, MultipartFile markdown, MultipartFile icon) {
+  public Artifact storeSkill(String id, String version, MultipartFile markdown) {
     var skillId = segment(requireText(id, "skill id"), "skill id");
     var skillVersion = segment(requireText(version, "skill version"), "skill version");
+
+    // 技能也是一个版本只发布一次，理由和插件相同。
+    repository
+        .findSkillVersion(skillId, skillVersion)
+        .ifPresent(
+            existing -> {
+              throw new ResponseStatusException(
+                  HttpStatus.CONFLICT, skillId + "@" + skillVersion + " is already published");
+            });
+
     var text = readText(markdown);
     var parsed = ParsedSkill.parse(text);
-    var iconText = icon == null || icon.isEmpty() ? null : readText(icon);
-    var resolvedIcon = iconText != null && !iconText.isBlank() ? iconText.trim() : parsed.icon();
+    // 图标只从 SKILL.md 的 frontmatter 取，不再往技能目录里放副本。
+    var resolvedIcon = parsed.icon();
 
     var directory = files.resolve("skills").resolve(skillId).resolve(skillVersion);
     try {
       Files.createDirectories(directory);
       var target = directory.resolve("SKILL.md");
       Files.writeString(target, text, StandardCharsets.UTF_8);
-      if (resolvedIcon != null && !resolvedIcon.isBlank()) {
-        Files.writeString(directory.resolve("icon.svg"), resolvedIcon, StandardCharsets.UTF_8);
-      }
 
-      repository.deleteSkillVersion(skillId, skillVersion);
       var artifact =
           new Artifact(
               UUID.randomUUID().toString(),

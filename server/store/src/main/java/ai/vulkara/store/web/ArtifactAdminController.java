@@ -35,14 +35,13 @@ public class ArtifactAdminController {
   public Artifact upload(
       @RequestParam("kind") Artifact.Kind kind,
       @RequestParam("file") MultipartFile file,
-      @RequestParam(value = "icon", required = false) MultipartFile icon,
       @RequestParam(value = "id", required = false) String id,
       @RequestParam(value = "version", required = false) String version,
       @RequestParam(value = "channel", required = false) String channel,
       @RequestParam(value = "platform", required = false) String platform) {
     return switch (kind) {
       case plugin -> service.storePlugin(file);
-      case skill -> service.storeSkill(id, version, file, icon);
+      case skill -> service.storeSkill(id, version, file);
       case app -> service.storeApp(channel, platform, version, file);
     };
   }

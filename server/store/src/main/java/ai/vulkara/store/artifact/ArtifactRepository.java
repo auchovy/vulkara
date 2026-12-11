@@ -82,6 +82,20 @@ public class ArtifactRepository {
         .optional();
   }
 
+  /** The row in this slot regardless of publication state, so a re-publish can be refused. */
+  public Optional<Artifact> findSkillVersion(String artifactId, String version) {
+    return db.sql(
+            """
+            select * from artifact
+            where kind = 'skill' and artifact_id = :artifact and version = :version
+            order by created_at desc limit 1
+            """)
+        .param("artifact", artifactId)
+        .param("version", version)
+        .query(MAPPER)
+        .optional();
+  }
+
   public Optional<Artifact> findLatestPlugin(String artifactId) {
     return db.sql(
             """
