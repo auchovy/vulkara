@@ -135,6 +135,24 @@ h1 {
   letter-spacing: -0.03em;
 }
 
+/* 标题后面那个闪的方块，三个页面一致。 */
+h1::after {
+  content: "";
+  display: inline-block;
+  width: 3px;
+  height: 0.72em;
+  margin-left: 8px;
+  background: var(--link);
+  vertical-align: -0.02em;
+  animation: blink 1.2s step-end infinite;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
 /* 区块小标题：// 名字，一条下划线。 */
 .section {
   display: flex;

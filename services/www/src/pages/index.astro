@@ -151,19 +151,6 @@ const github = "https://github.com/auchovy/vulkara"
         letter-spacing: -0.03em;
       }
 
-      h1::after {
-        content: "|";
-        margin-left: 8px;
-        color: var(--link);
-        animation: blink 1.2s step-end infinite;
-      }
-
-      @keyframes blink {
-        50% {
-          opacity: 0;
-        }
-      }
-
       .platforms {
         display: grid;
         margin: 28px 0 0;
@@ -415,8 +402,8 @@ $ bun install && bun run dev:desktop`}</code></pre>
       </ul>
 
       <div class="foot">
-        <a href={storeUrl}>← 分发服务</a>
-        <a href={`${base}`}>下载 Vulkara →</a>
+        <a href="https://github.com/auchovy">Luo TianSheng</a>
+        <a href={storeUrl}>分发服务 →</a>
       </div>
     </div>
     <script is:inline>

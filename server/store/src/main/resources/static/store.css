@@ -10,17 +10,6 @@
   align-items: center;
 }
 
-h1::after {
-  content: "";
-  display: inline-block;
-  width: 3px;
-  height: 0.72em;
-  margin-left: 8px;
-  background: var(--link);
-  vertical-align: -0.02em;
-  animation: blink 1.2s step-end infinite;
-}
-
 @keyframes blink {
   50% {
     opacity: 0;
@@ -510,11 +499,7 @@ input::placeholder {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  h1::after {
-    animation: none;
-  }
-
-  .loader::after {
+    .loader::after {
     animation: none;
     width: 100%;
   }
