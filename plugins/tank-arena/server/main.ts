@@ -9,6 +9,7 @@ import { Plugin } from "@vulkara/vix"
 import type { Context } from "@vulkara/vix/promise/plugin"
 import type { RpcRegistration } from "@vulkara/vix/promise/rpc"
 import type { Manifest } from "@vulkara/schema/plugin-manifest"
+import type { Permission } from "@vulkara/schema"
 import { AbsolutePath } from "@vulkara/schema/schema"
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
@@ -20,6 +21,22 @@ import { check } from "../src/validate.js"
 import { register } from "../src/tools.js"
 
 const manifest = (await Bun.file(join(import.meta.dir, "..", "METAINF")).json()) as Manifest
+
+// 角色之间互相隔离：先全关，再只开写脚本要用的几项。
+// 黑名单堵不完——shell、子代理、新建会话、读别人会话记录、会话迁移、浏览器控件都能越界；
+// 白名单同时还关掉了 Code Mode，否则它能通过 vulkara.session_move 把工作目录挪到对手目录。
+// external_directory 没有放行，所以 read/edit/glob/grep 用绝对路径或 .. 出目录一概被拒。
+const ISOLATION: Permission.Ruleset = [
+  { action: "*", resource: "*", effect: "deny" },
+  { action: "read", resource: "*", effect: "allow" },
+  // write 与 edit 共用这个动作名。
+  { action: "edit", resource: "*", effect: "allow" },
+  { action: "glob", resource: "*", effect: "allow" },
+  { action: "grep", resource: "*", effect: "allow" },
+  { action: "todowrite", resource: "*", effect: "allow" },
+  // 插件工具按 options.permission 分组，两个工具共用这一个动作。
+  { action: "tank-arena", resource: "*", effect: "allow" },
+]
 
 export default Plugin.define({
   id: manifest.id,
@@ -33,7 +50,13 @@ export default Plugin.define({
     const data = ctx.paths.data
     // sessionID → 角色 id。空闲钩子每次都要查，遍历目录太贵；启动时从 meta.json 恢复。
     const sessions = new Map<string, string>()
-    for (const meta of await store.list(data)) sessions.set(meta.sessionID, meta.id)
+    for (const meta of await store.list(data)) {
+      sessions.set(meta.sessionID, meta.id)
+      // 隔离规则上线前建的角色会话也要补上；会话已被删掉时忽略。
+      await ctx.session
+        .update({ sessionID: meta.sessionID, permissions: ISOLATION })
+        .catch(() => undefined)
+    }
 
     let registration: RpcRegistration<typeof TankArena.Definition> | undefined
 
@@ -46,13 +69,18 @@ export default Plugin.define({
       }
     }
 
-    const settle = async (meta: store.Meta, verdict: Verdict) => {
-      const next: store.Meta = verdict.ok
-        ? { ...meta, state: "ready", failure: undefined }
-        : { ...meta, state: "failed", failure: { kind: verdict.kind, detail: verdict.detail } }
+    // 验收通过就发布；没通过只当模型还在写，页面不报错，等它下一次提交。
+    const accept = async (meta: store.Meta, verdict: Verdict) => {
+      if (!verdict.ok) return
       // 验收会剥掉模型偶尔包上的代码围栏；写回正文，比赛编译的才是同一份东西。
-      if (verdict.ok) await store.writeSource(data, meta.id, verdict.source)
-      await store.write(data, next)
+      await store.writeSource(data, meta.id, verdict.source)
+      await store.write(data, { ...meta, state: "ready", failure: undefined })
+      await changed()
+    }
+
+    // 只有模型回复失败才在页面报错。
+    const fail = async (meta: store.Meta, reason: TankArena.Failure) => {
+      await store.write(data, { ...meta, state: "failed", failure: reason })
       await changed()
     }
 
@@ -104,6 +132,65 @@ export default Plugin.define({
     // 一路收尾交给事件，而不是等实验性 idle 钩子：失败、中断都不会触发那个钩子。
     const stopping = new AbortController()
     void watch().catch(() => undefined)
+    void watchActivity().catch(() => undefined)
+
+    // 看门狗：忙碌中连续 3 分钟没有任何输出就判定卡住，中断后发一条继续指令。
+    // 工具调用期间（比如模拟跑几百秒）不算卡住，只看没有进行中的工具时的静默。
+    const STALL_MS = 180_000
+    const boot = Date.now()
+    const activity = new Map<string, number>()
+    const running = new Map<string, Set<string>>()
+    // 看门狗自己发起的中断要留给它收尾，不能被当成用户中断去验收。
+    const restarting = new Set<string>()
+    const touch = (sessionID: string) => activity.set(sessionID, Date.now())
+    const watchdog = setInterval(() => void stallCheck().catch(() => undefined), 30_000)
+
+    async function watchActivity() {
+      for await (const event of ctx.event.subscribe({
+        types: [
+          "session.step.started",
+          "session.step.streamed",
+          "session.step.ended",
+          "session.step.failed",
+          "session.text.delta",
+          "session.tool.called",
+          "session.tool.progress",
+          "session.tool.success",
+          "session.tool.failed",
+        ],
+        signal: stopping.signal,
+      })) {
+        const sessionID = String(event.data.sessionID)
+        if (!sessions.has(sessionID)) continue
+        touch(sessionID)
+        if (event.type === "session.tool.called") {
+          const calls = running.get(sessionID) ?? new Set<string>()
+          running.set(sessionID, calls.add(event.data.id))
+        }
+        if (event.type === "session.tool.success" || event.type === "session.tool.failed")
+          running.get(sessionID)?.delete(event.data.id)
+      }
+    }
+
+    async function stallCheck() {
+      const now = Date.now()
+      for (const sessionID of sessions.keys()) {
+        if (restarting.has(sessionID) || (running.get(sessionID)?.size ?? 0) > 0) continue
+        if (now - (activity.get(sessionID) ?? boot) < STALL_MS) continue
+        const session = await ctx.session.get({ sessionID }).then(
+          (info) => info,
+          () => undefined,
+        )
+        if (!session || !isBusy(session)) continue
+        const meta = await characterOf(sessionID)
+        if (!meta || meta.state !== "running") continue
+        restarting.add(sessionID)
+        const { interrupted } = await ctx.session.interrupt({ sessionID })
+        // 没有执行可中断时不会有中断事件，标记要立刻撤掉，否则之后的真中断会被吞掉。
+        if (!interrupted) restarting.delete(sessionID)
+        await resume(meta, "上一次运行 3 分钟没有输出，已中断。")
+      }
+    }
 
     async function watch() {
       for await (const event of ctx.event.subscribe({
@@ -112,18 +199,21 @@ export default Plugin.define({
       })) {
         // 关机中断会被下次启动接管，superseded 之类的非用户中断留着让下一个回合收尾。
         if (event.type === "session.execution.interrupted" && event.data.reason !== "user") continue
+        if (event.type === "session.execution.interrupted" && restarting.delete(String(event.data.sessionID))) continue
         const meta = await characterOf(String(event.data.sessionID))
         if (!meta || meta.state !== "running") continue
         const verdict = await check((await store.readSource(data, meta.id)) ?? "")
-        if (verdict.ok) await settle(meta, verdict)
-        // 脚本跑不起来：页面要看到模型自己的报错，而不是「脚本为空」。
-        else if (event.type === "session.execution.failed")
-          await settle(meta, { ok: false, kind: "provider", detail: event.data.error.message })
-        else await settle(meta, verdict)
+        if (verdict.ok) {
+          await accept(meta, verdict)
+          continue
+        }
+        // 只有回复失败才报错：页面看到模型自己的错误原文。用户中断只说明还没写完，按正常处理。
+        if (event.type === "session.execution.failed")
+          await fail(meta, { kind: "provider", detail: event.data.error.message })
       }
     }
 
-    const tools = await ctx.tool.transform((editor) => register(editor, { data, character: characterOf, settle }))
+    const tools = await ctx.tool.transform((editor) => register(editor, { data, character: characterOf, accept }))
 
     registration = await ctx.rpc.register(TankArena.Definition, {
       snapshot: async () => snapshot(),
@@ -177,6 +267,7 @@ export default Plugin.define({
             model: { providerID: input.providerID, id: input.modelID },
             location: { directory: AbsolutePath.make(directory) },
             metadata: { tankArenaCharacter: id },
+            permissions: ISOLATION,
           })
           sessionID = String(session.id)
         } catch (cause) {
@@ -201,7 +292,7 @@ export default Plugin.define({
 
         // 起会话是后台工作：提示词投递失败只把角色标成失败，不阻塞页面。
         void startCharacter(meta).catch((cause: unknown) =>
-          settle(meta, { ok: false, kind: "provider", detail: describe(cause) }),
+          fail(meta, { kind: "provider", detail: describe(cause) }),
         )
         return { id, sessionID }
       },
@@ -215,7 +306,7 @@ export default Plugin.define({
         await store.write(data, running)
         await changed()
         void resume(running, reason).catch((cause: unknown) =>
-          settle(running, { ok: false, kind: "provider", detail: describe(cause) }),
+          fail(running, { kind: "provider", detail: describe(cause) }),
         )
         return {}
       },
@@ -232,11 +323,22 @@ export default Plugin.define({
       },
     })
 
+    // 模型一轮跑完却没写出可用脚本时不让卡片干等，让它接着改；次数有上限，避免空转烧额度。
+    const MAX_CONTINUATIONS = 3
+    const continuations = new Map<string, number>()
     const idle = await ctx.session.hook("experimental.idle", async ({ sessionID }) => {
       const meta = await characterOf(String(sessionID))
-      if (!meta) return
+      if (!meta || meta.state !== "running") return
       const verdict = await check((await store.readSource(data, meta.id)) ?? "")
-      await settle(meta, verdict)
+      if (verdict.ok) {
+        continuations.delete(meta.id)
+        await accept(meta, verdict)
+        return
+      }
+      const count = (continuations.get(meta.id) ?? 0) + 1
+      if (count > MAX_CONTINUATIONS) return
+      continuations.set(meta.id, count)
+      await resume(meta, "")
     })
 
     // 上一个进程里失败或中断的会话，重启后不会再发终态事件：按落盘的忙碌时间补一次验收。
@@ -246,16 +348,17 @@ export default Plugin.define({
         (info) => info,
         () => undefined,
       )
-      // 与 Session.sessionStatus 同一条规则：只有比上一次结束更新的 busy 才算在跑。
-      if (!session || (session.time.busy !== undefined && session.time.busy > (session.time.idle ?? 0))) continue
-      await settle(meta, await check((await store.readSource(data, meta.id)) ?? ""))
+      if (!session || !isBusy(session)) continue
+      await accept(meta, await check((await store.readSource(data, meta.id)) ?? ""))
     }
 
     async function startCharacter(meta: store.Meta) {
+      touch(meta.sessionID)
       await ctx.session.prompt({ sessionID: meta.sessionID, text: instructions(meta) })
     }
 
     async function resume(meta: store.Meta, reason: string) {
+      touch(meta.sessionID)
       const alive = await ctx.session.get({ sessionID: meta.sessionID }).then(
         () => true,
         () => false,
@@ -273,6 +376,7 @@ export default Plugin.define({
         model: { providerID: meta.providerID, id: meta.modelID },
         location: { directory: AbsolutePath.make(store.directory(data, meta.id)) },
         metadata: { tankArenaCharacter: meta.id },
+        permissions: ISOLATION,
       })
       const sessionID = String(session.id)
       sessions.delete(meta.sessionID)
@@ -284,11 +388,17 @@ export default Plugin.define({
 
     return async () => {
       stopping.abort()
+      clearInterval(watchdog)
       await idle.dispose()
       await tools.dispose()
     }
   },
 })
+
+// 与 Session.sessionStatus 同一条规则：只有比上一次结束更新的 busy 才算在跑。
+function isBusy(session: { readonly time: { readonly busy?: number; readonly idle?: number } }) {
+  return session.time.busy !== undefined && session.time.busy > (session.time.idle ?? 0)
+}
 
 function instructions(meta: store.Meta) {
   return `${PROMPT}

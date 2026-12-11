@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/package.json",
   "name": "@vulkara/plugin-tank-arena",
-  "version": "0.1.15",
+  "version": "0.1.25",
   "description": "模型竞技：每个角色开一个 Agent 会话，由它写好坦克脚本，然后开打。",
   "type": "module",
   "license": "MIT",

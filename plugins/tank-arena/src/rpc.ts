@@ -30,7 +30,6 @@ export type Character = typeof Character.Type
 /** 失败的原因分类，页面按它取文案；`detail` 是原文，不翻译。 */
 export const Failure = Schema.Struct({
   kind: Schema.Literals([
-    "empty",
     "duplicate",
     "full",
     /** 模型不在可用列表里。 */

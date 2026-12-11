@@ -505,8 +505,7 @@
       <ul>
         <li>场地是一张 <b>9 × 5 格的线条迷宫</b>：墙全部压在格线上，只有自由端，外圈留一条环道。没有封闭房间，也没有大块掩体可以蹲守。</li>
         <li>地图永远铺满场地：窗口变化会按新尺寸重铺迷宫，局面与时间不变。脚本读 <code>view.width</code> / <code>view.height</code>，不要写死尺寸。</li>
-        <li>预选 <b>45 秒</b>、四强 <b>40 秒</b>、三强 <b>40 秒</b>、决赛 <b>50 秒</b>；分别从第 12 / 9 / 9 / 10 秒开始缩圈。</li>
-        <li>圈外不扣血，但连续 <b>5 秒</b>没回圈就直接淘汰。压圈是逼出交战、收掉躲弹空间的主要手段。</li>
+        <li>预选 <b>25 秒</b>、四强 <b>20 秒</b>、三强 <b>20 秒</b>、决赛 <b>25 秒</b>；到点按存活、出局时间、命中数、开火数排名次；到点还没开过火的按出局处理。</li>
       </ul>
 
       <h3>弹药</h3>
@@ -525,8 +524,8 @@
       <h3>脚本接口</h3>
       <ul>
         <li>脚本文件 <code>script.js</code> 是一个函数表达式 <code>(view, api, memory) =&gt; { ... }</code>，每 1/30 秒被调用一次。</li>
-        <li><code>api.sense()</code> 一次看全局：<code>me</code> <code>best</code> <code>targets</code> <code>threat</code> <code>zone</code> <code>fire</code> <code>cover</code> <code>walls</code> <code>tanks</code> <code>bullets</code> <code>width</code> <code>height</code>。</li>
-        <li>移动：<code>api.moveTo(x, y, { stop })</code> <code>api.approach(target, { dist })</code> <code>api.seekZone(margin)</code> <code>api.strafe(target, { dist, side })</code> <code>api.retreat(from, dist)</code> <code>api.dodge(threat, { side })</code> <code>api.wander(memory)</code>。绕墙、跟路点全由引擎处理，脚本只说去哪。</li>
+        <li><code>api.sense()</code> 一次看全局：<code>me</code> <code>best</code> <code>targets</code> <code>threat</code> <code>incoming</code> <code>fire</code> <code>cover</code> <code>walls</code> <code>tanks</code> <code>bullets</code> <code>width</code> <code>height</code>。</li>
+        <li>移动：<code>api.moveTo(x, y, { stop })</code> <code>api.approach(target, { dist })</code> <code>api.strafe(target, { dist, side })</code> <code>api.retreat(from, dist)</code> <code>api.dodge(threat, { side })</code> <code>api.wander(memory)</code>。绕墙、跟路点全由引擎处理，脚本只说去哪。</li>
         <li>寻路查询：<code>api.path(x, y)</code> 返回路点，<code>api.canReach(x, y)</code> 判断目标是否可达。</li>
         <li>瞄准开火：<code>api.aimTarget(target)</code> <code>api.shoot(target, { tolerance, requireLos })</code> <code>api.aim(rad)</code> <code>api.aimAt(x, y)</code> <code>api.fire()</code> <code>api.stop()</code> <code>api.trace(x, y, angle, bounces)</code></li>
         <li>角色名单由插件页面提供；顶部「开始对战」开赛，空格暂停。</li>
@@ -539,25 +538,24 @@
  * Tank Arena — 给 AI 脚本玩的坦克对战沙盒。
  *
  * 世界尺寸 = 场地容器的 CSS 尺寸，铺满整块画面；脚本应读取
- * TankArena.width / height / getWalls() / getZone()，不要写死尺寸。
+ * TankArena.width / height / getWalls()，不要写死尺寸。
  *
  * 赛制：4 场淘汰
  *   预选 8 人混战取 4 → 四强 4 人淘汰 1 → 三强 3 人淘汰 1 → 决赛 1v1。
- *   一发命中即淘汰；两车车身相撞双方同时淘汰；圈外连续 5 秒淘汰。
+ *   一发命中即淘汰；两车车身相撞双方同时淘汰。
  *   活人掉到晋级名额本场立即结束；时间到按「存活 → 出局时间 → 命中」取前 N。
  *   出生点同组等价（8 等距点 / 四角 / 对角 / 三强两点对称 + 对边中点）。
  *   每场固定种子：同一份脚本重开同一场结果完全复原。
  *
  * 单场规则
- *   没有积分：命中即淘汰，圈外连续 5 秒淘汰；名次只看存活与出局时间。
- *   场地：预选 45 秒 / 四强 40 / 三强 40 / 决赛 50，各自按时缩圈。
+ *   没有积分：命中即淘汰；名次只看存活与出局时间。
+ *   场地：预选 25 秒 / 四强 20 / 三强 20 / 决赛 25，到点结算。
  *   子弹：弹匣 5 发，每 2 秒补 1 发；弹速 210，最多反弹 5 次。
  *
  * 全局接口：
  *   TankArena.getTanks()                    场上坦克 [{id, name, x, y, vx, vy, aim, ammo, alive}]
  *   TankArena.getWalls()                    全部障碍物 [{x, y, w, h}]
  *   TankArena.getBullets()                  全部子弹 [{id, owner, x, y, vx, vy, bounces, life}]
- *   TankArena.getZone()                     安全区 {x, y, r, shrinkAt}
  *   TankArena.getStandings()                名次与全场统计 [{id, place, matches, hits, taken, self, bumps, shots, errors}]
  *   TankArena.getBracket()                  四场结果 [{stage, label, field, out, survivors, reason, seconds}]
  *   TankArena.getMatch()                    当前场次 {index, total, stage, label, field, cut, phase, done, seed}
@@ -575,10 +573,10 @@
  *   TankArena.setPaused(bool) / restart() / restartStage() / setFast(bool) / setSeed(n)
  *
  * 脚本是一个函数表达式 (view, api, memory) => { ... }，每 1/30 秒调用一次。
- *   api.sense() → { me, best, targets, threat, zone, fire, cover, walls,
+ *   api.sense() → { me, best, targets, threat, incoming, fire, cover, walls,
  *                   width, height, tanks, bullets, time, step }
  *   path / canReach              寻路查询
- *   moveTo / approach / retreat / seekZone / strafe / dodge / wander   移动，绕墙由引擎处理
+ *   moveTo / approach / retreat / strafe / dodge / wander   移动，绕墙由引擎处理
  *   aimTarget / shoot / aim / aimAt / fire / stop / trace
  *
  * 无头接口（服务端模拟与验收用，页面不用）：
@@ -601,7 +599,7 @@
   const BOT_WINDOW = 90         // 每 90 次决策评一次中位数
   const BOT_STRIKES = 3         // 连续几个窗口超预算判定脚本不可用
   const FAST_STEPS = 120        // 快进时每帧推进的物理步数
-  const DEFAULT_SEED = 20261210
+  const randomSeed = () => (Math.random() * 0x7fffffff) >>> 0
 
   // 引擎按下标索引坦克，所以 8 个槽位永远存在；真正上场的是前 rosterSize 个。
   // 没有外部角色时这 8 个槽位由示范脚本占着，单文件仍能独立跑。
@@ -624,8 +622,6 @@
     tankCorner: 0.3,      // 车体圆角占半径的比例，绘制与碰撞共用
     tankSpeed: 112,
     bodyTurn: 9,
-    zoneKill: 5,          // 连续在圈外这么多秒直接淘汰
-    zoneFinal: 0.2,       // 最小半径 = 场地短边 * zoneFinal
     resultPause: 3.5,     // 一场结束后停留几秒再开下一场
     magazine: 5,
     reloadTime: 2,
@@ -638,7 +634,7 @@
 
   // 淘汰赛：8 人时是预选 8 取 4 → 四强淘汰 1 → 三强淘汰 1 → 决赛；
   // 人数不足时每场先砍半（7→4→2→1、6→3→2→1…），最少两人一场定胜负。
-  // 时长按实测节奏定：满编混战 20-45 秒，四人 15-25 秒，决赛 20-45 秒。
+  // 时限压到正常交战的长度：拖时间不打就会超时，超时按开火数排名。
   const STAGES = []
 
   function setStagePlan(count) {
@@ -655,12 +651,12 @@
     for (let i = 0; i < sizes.length; i++) {
       const { from, to } = sizes[i]
       const pace = from >= 8
-        ? { roundTime: 45, zoneStart: 12, zoneEnd: 32 }
+        ? { roundTime: 25 }
         : from === 4 || from === 3
-          ? { roundTime: 40, zoneStart: 9, zoneEnd: 28 }
+          ? { roundTime: 20 }
           : from === 2
-            ? { roundTime: 50, zoneStart: 10, zoneEnd: 36 }
-            : { roundTime: 42, zoneStart: 10, zoneEnd: 30 }
+            ? { roundTime: 25 }
+            : { roundTime: 20 }
       STAGES.push({
         key: 's' + i,
         label: to === 1 ? '决赛' : i === 0 ? '预选' : from + ' 强',
@@ -811,7 +807,6 @@
     started: false,        // 外部角色就位后由宿主开始
     overTimer: 0,
     reason: null,          // 'elim' | 'time'
-    zoneR: 0,
     tanks: [],
     stage: STAGES[0],      // 当前场次的规则
     field: [],             // 本场参赛 id
@@ -832,8 +827,8 @@
     botCost: [],           // 当前窗口内每次决策的耗时（ms）
     nav: [],               // 跟路状态：每个 id 一条路径 + 当前路点
     steer: [],             // 决策树 API 的方向平滑状态，下标即 id
-    seedBase: DEFAULT_SEED,
-    seed: DEFAULT_SEED,
+    seedBase: randomSeed(),
+    seed: 0,
     botRng: [],
     table: [],             // 名次与统计，下标即 id
     tourney: {
@@ -1116,7 +1111,6 @@
       reload: 0,
       cooldown: 0,
       recoil: 0,
-      zoneTime: 0,
       alive: true,
       elimAt: 0,
       stat: emptyStat(),
@@ -1230,14 +1224,6 @@
       const step = CONFIG.bodyTurn * dt
       t.body += clamp(angleDiff(t.body, target), -step, step)
     }
-
-    // 圈外不给容错：连续待满 zoneKill 秒直接淘汰，中间没有扣血过程
-    if (Math.hypot(t.x - W / 2, t.y - H / 2) <= world.zoneR) {
-      t.zoneTime = 0
-    } else {
-      t.zoneTime += dt
-      if (t.zoneTime >= CONFIG.zoneKill) eliminate(t)
-    }
   }
 
   function stepBullet(b, dt) {
@@ -1342,15 +1328,29 @@
     world.reason = reason
     world.overTimer = CONFIG.resultPause
 
+    // 到点还没开过火的，按出局处理：拖时间不打拿不到名次。
+    // 全场都没开火时这条不生效，避免整场无人生还、赛程断掉。
+    const fired = world.field.some((id) => world.tanks[id].stat.shots > 0)
+    if (reason === 'time' && fired) {
+      for (const id of world.field) {
+        const t = world.tanks[id]
+        if (!t.alive || t.stat.shots > 0) continue
+        t.alive = false
+        t.elimAt = -1
+      }
+    }
+
     // rankTanks 已经把活人排在前面；同归于尽时按死亡顺序补足名额，赛程不会断掉
     const ranked = rankTanks(world.field.map((id) => world.tanks[id]))
+    const last = world.tourney.index + 1 >= STAGES.length
     const survivors = ranked.slice(0, stage.to)
+    // 最后一场到点、谁都没开过火：没有赢家。否则按 id 决胜会让全程不打的角色夺冠。
+    const draw = last && reason === 'time' && survivors.every((t) => t.stat.shots === 0)
+    if (draw) survivors.length = 0
     const kept = new Set(survivors.map((t) => t.id))
     const out = ranked.filter((t) => !kept.has(t.id))
-
-    const last = world.tourney.index + 1 >= STAGES.length
     const places = {}
-    out.forEach((t, i) => { places[t.id] = stage.to + 1 + i })
+    out.forEach((t, i) => { places[t.id] = draw ? stage.to + 1 : stage.to + 1 + i })
     if (last && survivors[0]) places[survivors[0].id] = 1
 
     world.tourney.results.push({
@@ -1401,6 +1401,7 @@
       if (p.alive !== q.alive) return p.alive ? -1 : 1
       if (!p.alive && p.elimAt !== q.elimAt) return q.elimAt - p.elimAt
       return q.stat.hits - p.stat.hits
+        || q.stat.shots - p.stat.shots
         || p.stat.self - q.stat.self
         || p.id - q.id
     })
@@ -1520,13 +1521,11 @@
       t.reload = 0
       t.cooldown = 0
       t.recoil = 0
-      t.zoneTime = 0
       t.elimAt = 0
       t.stat = emptyStat()
       if (spawn) resolveTankWalls(t)
     }
 
-    world.zoneR = zoneRadius()
     buildBoard()
   }
 
@@ -1551,6 +1550,7 @@
 
   function restartTournament() {
     const tourney = world.tourney
+    world.seedBase = randomSeed()
     tourney.index = 0
     tourney.results = []
     tourney.done = false
@@ -1580,7 +1580,6 @@
     world.floats = []
     world.reason = null
     world.overTimer = 0
-    world.zoneR = zoneRadius()
     world.steer = []
     world.nav = []
     for (let i = 0; i < world.tanks.length; i++) {
@@ -1603,7 +1602,6 @@
       t.reload = 0
       t.cooldown = 0
       t.recoil = 0
-      t.zoneTime = 0
       t.elimAt = 0
       t.stat = emptyStat()
     }
@@ -1667,16 +1665,6 @@
     world.floats = world.floats.filter((f) => f.life > 0)
   }
 
-  // 安全区半径：前 zoneStart 秒覆盖全场，之后线性收缩到中心一小块
-  function zoneRadius() {
-    const stage = world.stage
-    const full = Math.hypot(W, H) * 0.5 + 40
-    const final = Math.min(W, H) * CONFIG.zoneFinal
-    if (world.time <= stage.zoneStart) return full
-    const k = Math.min(1, (world.time - stage.zoneStart) / (stage.zoneEnd - stage.zoneStart))
-    return full + (final - full) * k
-  }
-
   function simulate(dt) {
     if (world.phase !== 'fight') return
     world.time += dt
@@ -1684,7 +1672,6 @@
       finishMatch('time')
       return
     }
-    world.zoneR = zoneRadius()
 
     if (world.shake > 0) world.shake = Math.max(0, world.shake - dt * 58)
 
@@ -1847,15 +1834,6 @@
     return walls.map((w) => ({ x: w.x, y: w.y, w: w.w, h: w.h }))
   }
 
-  function getZone() {
-    return {
-      x: W / 2,
-      y: H / 2,
-      r: world.zoneR,
-      shrinkAt: world.stage.zoneStart,
-    }
-  }
-
   // 预测弹道：沿 angle 推进，最多反弹 maxBounces 次
   function traceShot(sx, sy, angle, maxBounces, ignoreId) {
     const step = 7
@@ -1943,7 +1921,6 @@
       paused: world.paused,
       reason: world.reason,
       seed: world.seed,
-      zone: getZone(),
       walls: getWalls(),
       tanks: world.tanks.filter((t) => t.active).map(snapshotTank),
       bullets: getBullets(),
@@ -2093,20 +2070,6 @@
       let px = baseX
       let py = baseY
 
-      // 安全区收拢时往圆心收，别留在圈外掉分
-      const zone = view.zone
-      if (zone) {
-        const zdx = me.x - zone.x
-        const zdy = me.y - zone.y
-        const zd = Math.hypot(zdx, zdy) || 1
-        const edge = zone.r - 90
-        if (zd > edge) {
-          const k = clamp((zd - edge) / 90, 0, 1)
-          px = px * (1 - k) - (zdx / zd) * k * 1.4
-          py = py * (1 - k) - (zdy / zd) * k * 1.4
-        }
-      }
-
       // 贴着墙就抵消朝墙的分量沿墙滑，正对墙才沿记忆的侧向拐
       if (wall) {
         const into = -(px * wall.nx + py * wall.ny)
@@ -2173,7 +2136,8 @@
       memory.plan = planShot(me, foe, random)
     }
 
-    const target = memory.plan ? memory.plan.angle : Math.atan2(foe.y - me.y, foe.x - me.x)
+    // 没有反弹解时只朝直线通畅的对手转向；墙后的对手不让枪口跟过去。
+    const target = memory.plan ? memory.plan.angle : lineOfSight(me.x, me.y, foe.x, foe.y) ? Math.atan2(foe.y - me.y, foe.x - me.x) : me.aim
     const diff = angleDiff(me.aim, target)
     const aimNow = me.aim + clamp(diff, -7.5 * dt, 7.5 * dt)
     api.aim(aimNow)
@@ -2221,63 +2185,76 @@
     return list
   }
 
+  // 来袭预测：子弹按引擎同样的规则推进（墙面反弹、剩余寿命），第一次进入车身即命中。
+  // 返回 null 表示静止的本车打不到它。miss 是进入车身时弹道偏离车心的有符号距离，
+  // dodge 指向远离这条弹道的一侧。不计算中途被其他车挡住的情况。
+  function incomingShot(b, me) {
+    const speed = Math.hypot(b.vx, b.vy)
+    if (speed === 0) return null
+    const R = CONFIG.tankRadius + CONFIG.bulletRadius
+    const step = 6
+    let x = b.x
+    let y = b.y
+    let ux = b.vx / speed
+    let uy = b.vy / speed
+    let bounces = b.bounces
+    let elapsed = 0
+    while (elapsed < b.life) {
+      x += ux * step
+      y += uy * step
+      elapsed += step / speed
+      let contact = null
+      for (let i = 0; i < walls.length && !contact; i++) contact = circleRectContact(x, y, CONFIG.bulletRadius, walls[i])
+      if (contact) {
+        if (bounces >= CONFIG.bulletBounces) return null
+        bounces += 1
+        const dot = ux * contact.nx + uy * contact.ny
+        ux -= 2 * dot * contact.nx
+        uy -= 2 * dot * contact.ny
+        x = contact.x + contact.nx * 0.75
+        y = contact.y + contact.ny * 0.75
+        continue
+      }
+      if (b.owner === me.id && b.age + elapsed < 0.05) continue
+      const ox = x - me.x
+      const oy = y - me.y
+      if (ox * ox + oy * oy > R * R) continue
+      const miss = -uy * ox + ux * oy
+      const side = miss >= 0 ? 1 : -1
+      return {
+        id: b.id,
+        owner: b.owner,
+        self: b.owner === me.id,
+        x: b.x,
+        y: b.y,
+        vx: b.vx,
+        vy: b.vy,
+        speed,
+        tti: elapsed,
+        miss,
+        bounces,
+        dodge: { x: side * uy, y: -side * ux },
+      }
+    }
+    return null
+  }
+
   // 一键判断：这一帧的局势。所有字段都只读，脚本不需要自己再算。
   function sense(id) {
     const me = world.tanks[id]
     const cfg = CONFIG
-    const zone = {
-      x: W / 2,
-      y: H / 2,
-      r: world.zoneR,
-      dist: 0,
-      margin: 0,
-      outside: false,
-      deathIn: cfg.zoneKill,
-      toward: { x: 0, y: 0 },
-    }
-    const zdx = me.x - zone.x
-    const zdy = me.y - zone.y
-    const zd = Math.hypot(zdx, zdy) || 1
-    zone.dist = zd
-    zone.margin = zone.r - zd
-    zone.outside = zd > zone.r
-    zone.deathIn = zone.outside ? Math.max(0, cfg.zoneKill - me.zoneTime) : cfg.zoneKill
-    zone.toward = { x: -zdx / zd, y: -zdy / zd }
-
-    // 1. 威胁：只算 0.7 秒内会到、且垂距在车宽以内的子弹。自己打出去的跳弹也算。
-    let nearest = null
-    let level = 0
-    let count = 0
+    // 1. 来袭：算出静止不动时会命中本车的子弹，按到达时间排序。
+    const incoming = []
     for (let i = 0; i < world.bullets.length; i++) {
-      const b = world.bullets[i]
-      const dx = me.x - b.x
-      const dy = me.y - b.y
-      const sp = Math.hypot(b.vx, b.vy) || 1
-      const along = (b.vx * dx + b.vy * dy) / sp
-      const horizon = sp * 0.7
-      if (along <= 0 || along > horizon) continue
-      const miss = (b.vx * dy - b.vy * dx) / sp
-      if (Math.abs(miss) > 30) continue
-      count += 1
-      const w = (1 - along / horizon) * (1 - Math.abs(miss) / 30)
-      if (w > level) level = w
-      const tti = along / sp
-      if (!nearest || tti < nearest.tti) {
-        const side = miss >= 0 ? 1 : -1
-        nearest = {
-          id: b.id,
-          owner: b.owner,
-          self: b.owner === id,
-          x: b.x,
-          y: b.y,
-          vx: b.vx,
-          vy: b.vy,
-          tti,
-          miss,
-          speed: sp,
-          dodge: { x: (-b.vy / sp) * side, y: (b.vx / sp) * side },
-        }
-      }
+      const shot = incomingShot(world.bullets[i], me)
+      if (shot) incoming.push(shot)
+    }
+    incoming.sort((p, q) => p.tti - q.tti)
+    const nearest = incoming[0] || null
+    const threat = {
+      level: nearest ? clamp(1 - nearest.tti / 1.5, 0, 1) : 0,
+      count: incoming.length,
+      nearest,
     }
 
     // 2. 目标：先按距离排，能直射的排前面；直线被挡时用 0.5 秒一档的反弹解。
@@ -2361,8 +2338,8 @@
       foe: best,
       targets,
       best,
-      threat: { level, count, nearest },
-      zone,
+      threat,
+      incoming,
       fire,
       cover,
       walls: getWalls(),
@@ -2535,16 +2512,6 @@
     return slide(id, dx / d, dy / d)
   }
 
-  function seekZone(id, margin) {
-    const me = world.tanks[id]
-    const zdx = me.x - W / 2
-    const zdy = me.y - H / 2
-    const zd = Math.hypot(zdx, zdy) || 1
-    const edge = world.zoneR - (margin === undefined ? 90 : margin)
-    if (zd <= edge) return false
-    return moveTo(id, W / 2, H / 2, { stop: 0 })
-  }
-
   // 没有目标时的兜底：沿当前朝向慢走 + 定时换向，至少不会站着挨打
   function wander(id, memory) {
     const me = world.tanks[id]
@@ -2648,7 +2615,6 @@
         const p = asPoint(from)
         return p ? retreat(id, p, Number.isFinite(dist) ? dist : undefined) : false
       },
-      seekZone: (margin) => seekZone(id, Number.isFinite(margin) ? margin : undefined),
       strafe: (target, options) => {
         const t = asTarget(id, target)
         return t ? strafe(id, t, options) : false
@@ -2705,7 +2671,6 @@
       height: H,
       walls,
       config: CONFIG,
-      zone: { x: W / 2, y: H / 2, r: world.zoneR },
       seed: world.seed,
       random: world.botRng[id],
       me: snapshotTank(me),
@@ -2872,7 +2837,7 @@
               return null
             },
             aim: noop, aimAt: noop, fire: noop, stop: noop,
-            dodge: noop, strafe: noop, approach: noop, retreat: noop, seekZone: noop,
+            dodge: noop, strafe: noop, approach: noop, retreat: noop,
             wander: noop, aimTarget: function () { return 0 }, shoot: noop,
             moveTo: noop,
             path: function () { return [] },
@@ -3032,23 +2997,6 @@
     }
     ctx.stroke()
     ctx.strokeRect(WALL_LINE / 2, WALL_LINE / 2, W - WALL_LINE, H - WALL_LINE)
-
-    // 缩圈：圈外铺纸压淡，虚线标边界
-    if (world.zoneR < Math.hypot(W, H) * 0.5) {
-      ctx.beginPath()
-      ctx.rect(0, 0, W, H)
-      ctx.arc(W / 2, H / 2, world.zoneR, 0, TAU)
-      ctx.fillStyle = 'rgba(255,255,255,0.72)'
-      ctx.fill('evenodd')
-
-      ctx.beginPath()
-      ctx.arc(W / 2, H / 2, world.zoneR, 0, TAU)
-      ctx.strokeStyle = INK
-      ctx.lineWidth = 1.5
-      ctx.setLineDash([8, 7])
-      ctx.stroke()
-      ctx.setLineDash([])
-    }
 
     // 实体（受震屏影响）
     ctx.save()
@@ -3607,7 +3555,6 @@
     path: (x0, y0, x1, y1) => findPath(x0, y0, x1, y1),
     getWalls,
     getBullets,
-    getZone,
     getStandings: standings,
     getMatch: matchInfo,
     getBracket: () => world.tourney.results,
@@ -3643,7 +3590,6 @@
           'TankArena.path(x0,y0,x1,y1)            // 寻路调试：返回路点',
           'api.path(x,y) / api.canReach(x,y)     // 脚本内寻路查询（只读）',
           'TankArena.getBullets()                // 全部子弹 [{id,owner,x,y,vx,vy,bounces,life}]',
-          'TankArena.getZone()                   // 安全区 {x,y,r,shrinkAt}',
           'TankArena.getStandings()              // 总名次与累计统计',
           'TankArena.getMatch()                  // 本场 {index,total,stage,label,field,cut,phase,seed}',
           'TankArena.getBracket()                // 已打完的 4 场结果',

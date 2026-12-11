@@ -13,7 +13,7 @@ import type { Failure } from "./rpc.js"
 
 export type Verdict =
   | { readonly ok: true; readonly source: string }
-  | { readonly ok: false; readonly kind: Failure["kind"]; readonly detail: string }
+  | { readonly ok: false; readonly kind: "empty" | Failure["kind"]; readonly detail: string }
 
 const TIMEOUT_MS = 2_000
 const FRAMES = 30
@@ -104,6 +104,11 @@ const TARGET = {
   los: true, lead: { x: 619, y: 300 }, angle: -0.165, kind: "direct", bounces: 0, hit: 0.8,
 }
 
+const INCOMING = {
+  id: 9, owner: 1, self: false, x: 520, y: 330, vx: -400, vy: 0, speed: 400,
+  tti: 0.4, miss: 1.5, bounces: 0, dodge: { x: 0, y: 1 },
+}
+
 const SENSED = {
   time: 5.5,
   step: 1 / 30,
@@ -114,12 +119,9 @@ const SENSED = {
   threat: {
     level: 0.35,
     count: 1,
-    nearest: {
-      id: 9, owner: 1, self: false, x: 520, y: 330, vx: -400, vy: 0,
-      tti: 0.4, miss: 1.5, speed: 400, dodge: { x: 0, y: 1 },
-    },
+    nearest: INCOMING,
   },
-  zone: { x: 440, y: 330, r: 330, dist: 120, margin: 210, outside: false, deathIn: 5, toward: { x: -0.7, y: -0.7 } },
+  incoming: [INCOMING],
   fire: { ready: true, ammo: 5, reload: 0, cooldown: 0, charging: false, wallRisk: false, homeRisk: false },
   cover: { nx: 1, ny: 0, slide: { x: 0, y: 1 }, dist: 52 },
   walls: WALLS,
@@ -136,11 +138,10 @@ const VIEW = {
   height: 720,
   walls: WALLS,
   config: {
-    tankRadius: 12, tankCorner: 0.3, tankSpeed: 112, bodyTurn: 9, zoneKill: 5, zoneFinal: 0.2,
+    tankRadius: 12, tankCorner: 0.3, tankSpeed: 112, bodyTurn: 9,
     resultPause: 3.5, magazine: 5, reloadTime: 2, fireCooldown: 0.16, bulletSpeed: 210,
     bulletRadius: 3, bulletBounces: 5, bulletLife: 2.5,
   },
-  zone: { x: 440, y: 330, r: 330 },
   seed: 20261210,
   random: function () { return 0.5 },
   me: ME,
@@ -179,7 +180,6 @@ const api = {
   moveTo: noop,
   approach: noop,
   retreat: noop,
-  seekZone: noop,
   wander: noop,
   aimTarget: function () { return 0 },
   shoot: noop,

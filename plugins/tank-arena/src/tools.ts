@@ -10,7 +10,7 @@ import { optional } from "@vulkara/schema/schema"
 import { Tool } from "@vulkara/schema/tool"
 import { Schema } from "effect"
 import * as store from "./store.js"
-import { describeSimulation, simulate } from "./simulate.js"
+import { describeEvaluation, evaluate } from "./simulate.js"
 import { check } from "./validate.js"
 
 export interface Runtime {
@@ -18,21 +18,21 @@ export interface Runtime {
   readonly data: string
   /** 按会话反查角色；不是角色会话时返回 undefined。 */
   readonly character: (sessionID: string) => Promise<store.Meta | undefined>
-  /** 把验收结果写回 meta 并通知页面。 */
-  readonly settle: (meta: store.Meta, verdict: Verdict) => Promise<void>
+  /** 验收通过时把角色发布进名单并通知页面；没通过什么也不做。 */
+  readonly accept: (meta: store.Meta, verdict: Verdict) => Promise<void>
 }
 
 const options = { namespace: "tank-arena", permission: "tank-arena", codemode: true } as const
 
 const SimulateInput = Schema.Struct({
-  opponents: optional(Schema.Number).annotate({
-    description: "演示对手数量，1 到 7，默认 7。角色固定占 0 号位。",
+  scenarios: optional(Schema.Array(Schema.Literals(["duel", "squad", "full"]))).annotate({
+    description: "评测场景：duel 决斗（1 名对手）、squad 小组（3 名）、full 整届（7 名）。不传就三个全跑。",
+  }),
+  seeds: optional(Schema.Number).annotate({
+    description: "用前几组固定种子，1 到 8，默认 4。所有模型用同一组种子，结果才可比。",
   }),
   seconds: optional(Schema.Number).annotate({
-    description: "只跑这么多秒（引擎时间）并返回当时的进度；不传就跑完整届。",
-  }),
-  seed: optional(Schema.Number).annotate({
-    description: "随机种子。同一份脚本同一个种子，结果完全一致。",
+    description: "每个种子只跑这么多秒（引擎时间）并返回当时的进度；不传就跑完整届。",
   }),
 })
 
@@ -47,22 +47,23 @@ export function register(editor: ToolEditor, runtime: Runtime) {
   editor.add({
     name: "simulate",
     description:
-      "用真实引擎把当前角色的 script.js 放进淘汰赛跑一遍：默认跑满整届，传 seconds 只跑限时并返回当时进度。返回每场用时、是否存活、命中、被命中、自伤、撞车、脚本错误和最终名次；脚本报错会立刻中止并给出原因。",
+      "用真实引擎按固定种子评测当前角色的 script.js：每个场景（决斗、小组、整届）跑前几组种子，返回夺冠数、平均名次、晋级、命中率、自伤率、每场被命中与撞车、脚本错误。脚本报错会立刻中止该种子并给出原因。",
     input: SimulateInput,
     options,
     execute: async (input, context) => {
       const meta = await requireCharacter(runtime, context.sessionID)
       const source = await store.readSource(runtime.data, meta.id)
       if (source === undefined) {
-        throw new Tool.Error({ message: "还没有 script.js：先把脚本写进角色目录。" })
+        throw new Tool.Error({ message: "当前角色没有可运行的脚本。" })
       }
-      const result = simulate({
+      const evaluations = evaluate({
         source,
-        opponents: input.opponents,
+        scenarios: input.scenarios ?? ["duel", "squad", "full"],
+        seeds: input.seeds,
         seconds: input.seconds,
-        seed: input.seed,
       })
-      return { content: describeSimulation(result), metadata: { ok: result.ok } }
+      const failed = evaluations.some((evaluation) => evaluation.runs.some((run) => !run.result.ok))
+      return { content: describeEvaluation(evaluations), metadata: { ok: !failed } }
     },
   })
 
@@ -75,7 +76,7 @@ export function register(editor: ToolEditor, runtime: Runtime) {
     execute: async (_input, context) => {
       const meta = await requireCharacter(runtime, context.sessionID)
       const verdict = await check(await store.readSource(runtime.data, meta.id) ?? "")
-      await runtime.settle(meta, verdict)
+      await runtime.accept(meta, verdict)
       if (!verdict.ok) {
         const reason = verdict.detail || "脚本不符合要求"
         throw new Tool.Error({ message: `脚本没有通过检查（${verdict.kind}）：${reason}` })

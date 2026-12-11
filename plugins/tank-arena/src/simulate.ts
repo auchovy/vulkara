@@ -1,18 +1,29 @@
 /**
- * 服务端模拟：把 GUI 里同一份引擎单独跑起来，给角色会话一个真实的试车场。
+ * 服务端模拟：把 GUI 里同一份引擎单独跑起来，给角色会话一个可以评测的试车场。
  *
  * 引擎是 `arena/tank-arena.html` 里的那一段脚本；它在没有 document 时跳过渲染层，
- * 物理、决策、赛程照常推进。每次模拟都新建一份引擎实例，互不影响。
+ * 物理、决策、赛程照常推进。每场模拟都新建一份引擎实例，互不影响。
  */
 import arena from "../arena/tank-arena.html" with { type: "text" }
 
 const HTML = arena as unknown as string
 const ENGINE = extractEngine(HTML)
 
-/** 整届打满的上限：8 人四场的规则时长加起来不到 190 秒，留足余量。 */
+/** 单场整届的上限：满编四场规则时长加起来不到 190 秒，留足余量。 */
 const FULL_LIMIT = 300
 
 const DEMO_COLORS = ["#2f4e9b", "#bf6a1e", "#3f7a3a", "#64459a", "#a83c6e", "#1f7378", "#6b5a2a"]
+
+/** 评测场景只决定对手数量；对手都是内置演示脚本，所有模型面对同一批对手。 */
+export const SCENARIOS = {
+  duel: { label: "决斗", opponents: 1 },
+  squad: { label: "小组", opponents: 3 },
+  full: { label: "整届", opponents: 7 },
+} as const
+export type Scenario = keyof typeof SCENARIOS
+
+/** 固定的评测种子，按顺序取前 n 个。每个模型都在同一组种子上打，结果才可比。 */
+const EVALUATION_SEEDS = [1001, 2002, 3003, 4004, 5005, 6006, 7007, 8008]
 
 interface EngineStat {
   readonly id: number
@@ -46,22 +57,13 @@ interface Engine {
     list: readonly { readonly name: string; readonly color: string; readonly source: string | null }[],
   ): { readonly problems: readonly { readonly id: number; readonly name: string; readonly error: string }[] }
   registerBot(slot: number, fn: unknown): boolean
+  setSeed(seed: number): void
   startTournament(): boolean
   advance(seconds: number): { readonly phase: string; readonly done: boolean; readonly time: number }
-  setSeed(seed: number): void
   getBracket(): readonly EngineMatch[]
   getStandings(): readonly EngineStanding[]
   getMatch(): { readonly label: string }
   getBotLog(): ReadonlyArray<ReadonlyArray<{ readonly stage: string; readonly error: string }>>
-}
-
-export interface SimulateOptions {
-  readonly source: string
-  /** 对手数量，1..7；角色占 0 号位。默认 7，也就是满编 8 人。 */
-  readonly opponents?: number
-  /** 只跑这么多秒（引擎时间）。不传就跑完整届。 */
-  readonly seconds?: number
-  readonly seed?: number
 }
 
 export type Simulation =
@@ -89,16 +91,22 @@ export type Simulation =
       readonly detail: string
     }
 
+type OkSimulation = Extract<Simulation, { readonly ok: true }>
+
+export interface Evaluation {
+  readonly scenario: Scenario
+  readonly runs: readonly { readonly seed: number; readonly result: Simulation }[]
+}
+
 /**
  * 跑一场淘汰赛：角色在 0 号位，其余名额由内置演示脚本填满。
  * 脚本一旦抛出异常就立刻返回，别让模型等一整届；传 seconds 时到点返回当前进度。
  */
-export function simulate(input: SimulateOptions): Simulation {
-  const opponents = clamp(input.opponents, 7, 1, 7)
+export function simulate(input: { readonly source: string; readonly opponents: number; readonly seed: number; readonly seconds?: number }): Simulation {
   const engine = createEngine()
   const roster = [
     { name: "You", color: "#b5342c", source: input.source },
-    ...Array.from({ length: opponents }, (_, index) => ({
+    ...Array.from({ length: input.opponents }, (_, index) => ({
       name: `Demo ${index + 1}`,
       color: DEMO_COLORS[index] ?? "#6b5a2a",
       source: null,
@@ -110,8 +118,8 @@ export function simulate(input: SimulateOptions): Simulation {
   if (problem) return { ok: false, kind: "syntax", detail: problem.error }
 
   // applyRoster 会把没有 source 的槽位标成无效，这里换成内置演示脚本。
-  for (let slot = 1; slot <= opponents; slot++) engine.registerBot(slot, engine.demoBot)
-  if (input.seed !== undefined) engine.setSeed(input.seed)
+  for (let slot = 1; slot <= input.opponents; slot++) engine.registerBot(slot, engine.demoBot)
+  engine.setSeed(input.seed)
   if (!engine.startTournament()) return { ok: false, kind: "unknown", detail: "tournament did not start" }
 
   const timed = input.seconds !== undefined
@@ -156,33 +164,102 @@ export function simulate(input: SimulateOptions): Simulation {
   }
 }
 
-/** 给模型看的紧凑结果，字段和提示词里的规则一致。 */
-export function describeSimulation(result: Simulation): string {
-  if (!result.ok) {
-    const title = {
-      syntax: "脚本没有通过编译",
-      runtime: "脚本在比赛里报错，整场模拟已中止",
-      timeout: "整届没有在时限内打完",
-      unknown: "模拟没有跑起来",
-    }[result.kind]
-    return `${title}：${result.detail}`
-  }
-
-  const head = result.complete
-    ? `模拟完成：第 ${result.place} 名 / ${result.players} 人，冠军 ${result.champion}，赛程时间 ${result.seconds}s。`
-    : `限时 ${result.seconds}s 到点，比赛还没打完，当前是「${result.stage}」。`
-
-  const matches = result.matches.map((match) => {
-    const stat = match.stats
-    return `- ${match.label}：${match.seconds}s，${match.survived ? "存活" : "出局"}，命中 ${stat.hits}，被命中 ${stat.taken}，自伤 ${stat.self}，撞车 ${stat.bumps}`
+/**
+ * 在固定种子组上按场景各跑一遍。一个种子的语法错误说明脚本根本不能跑，直接停止，别把同样的错误跑满所有种子。
+ */
+export function evaluate(input: {
+  readonly source: string
+  readonly scenarios: readonly Scenario[]
+  readonly seeds?: number
+  readonly seconds?: number
+}): readonly Evaluation[] {
+  const seeds = EVALUATION_SEEDS.slice(0, clamp(input.seeds, 4, 1, EVALUATION_SEEDS.length))
+  return input.scenarios.map((scenario) => {
+    const runs: { seed: number; result: Simulation }[] = []
+    for (const seed of seeds) {
+      const result = simulate({ source: input.source, opponents: SCENARIOS[scenario].opponents, seed, seconds: input.seconds })
+      runs.push({ seed, result })
+      if (!result.ok && result.kind === "syntax") break
+    }
+    return { scenario, runs }
   })
+}
 
-  const totals = result.totals
-  return [
-    head,
-    ...matches,
-    `总计：命中 ${totals.hits}，被命中 ${totals.taken}，自伤 ${totals.self}，撞车 ${totals.bumps}，开火 ${totals.shots}，脚本错误 ${totals.errors}。`,
-  ].join("\n")
+/** 给模型看的评测报告：每个场景一段汇总，再附每个种子的结果。字段和提示词里的规则一致。 */
+export function describeEvaluation(evaluations: readonly Evaluation[]): string {
+  return evaluations.map(describeScenario).join("\n\n")
+}
+
+function describeScenario(evaluation: Evaluation) {
+  const { label, opponents } = SCENARIOS[evaluation.scenario]
+  const results = evaluation.runs.map((run) => run.result)
+  const done = results.filter(isOk)
+  const failed = results.filter((result) => !result.ok)
+  const complete = done.filter((result) => result.complete)
+  const matches = done.flatMap((result) => result.matches)
+  const totals = done.map((result) => result.totals)
+  const sum = (pick: (stat: EngineStanding) => number) => totals.reduce((acc, stat) => acc + pick(stat), 0)
+  const shots = sum((stat) => stat.shots)
+  const hits = sum((stat) => stat.hits)
+  const self = sum((stat) => stat.self)
+  const taken = sum((stat) => stat.taken)
+  const bumps = sum((stat) => stat.bumps)
+  const errors = sum((stat) => stat.errors)
+  const played = matches.length
+  const survived = matches.filter((match) => match.survived).length
+  const wins = complete.filter((result) => result.place === 1).length
+  const places = complete.flatMap((result) => (result.place === null ? [] : [result.place]))
+
+  const summary = [
+    `夺冠 ${wins}/${evaluation.runs.length}`,
+    `平均名次 ${mean(places)}`,
+    `晋级 ${survived}/${played} 场`,
+    `命中率 ${percent(hits, shots)}（${hits}/${shots} 发）`,
+    `自伤率 ${percent(self, shots)}`,
+    `每场被命中 ${perMatch(taken, played)}`,
+    `每场撞车 ${perMatch(bumps, played)}`,
+    `脚本错误 ${errors}`,
+  ]
+  const lines = [
+    `【${label}】${opponents} 名对手，${evaluation.runs.length} 个种子：${summary.join("，")}。`,
+    ...evaluation.runs.map((run) => `- 种子 ${run.seed}：${describeRun(run.result)}`),
+  ]
+  if (failed.length > 0) lines.push(`失败 ${failed.length} 次。`)
+  return lines.join("\n")
+}
+
+function describeRun(result: Simulation) {
+  if (!result.ok) return describeFailure(result)
+  const survived = result.matches.filter((match) => match.survived).length
+  if (!result.complete) return `限时 ${result.seconds}s 到点，停在「${result.stage}」，晋级 ${survived}/${result.matches.length} 场`
+  return `第 ${result.place} 名，晋级 ${survived}/${result.matches.length} 场，${result.seconds}s`
+}
+
+function describeFailure(result: Extract<Simulation, { readonly ok: false }>) {
+  const title = {
+    syntax: "脚本没有通过编译",
+    runtime: "脚本在比赛里报错，整场模拟已中止",
+    timeout: "整届没有在时限内打完",
+    unknown: "模拟没有跑起来",
+  }[result.kind]
+  return `${title}：${result.detail}`
+}
+
+function isOk(result: Simulation): result is OkSimulation {
+  return result.ok
+}
+
+function percent(part: number, whole: number) {
+  return whole === 0 ? "—" : `${Math.round((part / whole) * 100)}%`
+}
+
+function perMatch(count: number, matches: number) {
+  return matches === 0 ? "—" : (count / matches).toFixed(2)
+}
+
+function mean(values: readonly number[]) {
+  if (values.length === 0) return "—"
+  return (values.reduce((acc, value) => acc + value, 0) / values.length).toFixed(2)
 }
 
 /** 每次新建一份引擎：HTML 里的脚本只在没有 document 时才走无头分支。 */
