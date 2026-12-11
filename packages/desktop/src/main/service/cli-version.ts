@@ -31,6 +31,24 @@ export function shouldRetryEnsure(version: string | undefined, message: string) 
   )
 }
 
+/**
+ * The pid a failed start named as holding the managed port, when that process is one of our own CLIs. A service that
+ * keeps the port and leaves no registration behind blocks every later start while no window can be using it: a state
+ * directory that was wiped, an app that was killed, or a test run with its own XDG root. Only our own binary matches,
+ * so a foreign process that happens to hold the port is left alone.
+ */
+export function heldServicePid(message: string) {
+  const named = /already in use by PID (\d+) \((.+)\)/.exec(message)
+
+  if (!named) return undefined
+
+  const [, pid, command] = named
+
+  if (!/vulkara-cli(\.exe)?\b/.test(command) && !/src[\\/]index\.ts serve/.test(command)) return undefined
+
+  return Number(pid)
+}
+
 export function stageName(version: string, arch = process.arch) {
   return `${version}-${arch}`.replace(/[^a-zA-Z0-9._-]/g, "-")
 }

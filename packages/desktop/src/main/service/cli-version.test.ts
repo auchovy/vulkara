@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { keptStages, serviceVersion, stageMatches, shouldRetryEnsure } from "./cli-version"
+import { heldServicePid, keptStages, serviceVersion, stageMatches, shouldRetryEnsure } from "./cli-version"
 
 describe("cli-version", () => {
   test.each([
@@ -36,8 +36,7 @@ describe("cli-version", () => {
       message:
         "Timed out waiting for the background service to start\nA server already holds this environment; another process is serving C:\\data\\vulkara-local.db.",
       expected: true,
-    },
-    {
+    },    {
       version: undefined,
       message: "Background service uses an incompatible health protocol. Update this client or explicitly restart the service.",
       expected: false,
@@ -45,5 +44,26 @@ describe("cli-version", () => {
     { version: "2.0.32", message: "Background service failed to start", expected: false },
   ])("shouldRetryEnsure($version, $message) -> $expected", (input) => {
     expect(shouldRetryEnsure(input.version, input.message)).toBe(input.expected)
+  })
+
+  test.each([
+    {
+      message:
+        "Managed service port 13420 on 127.0.0.1 is already in use by PID 15560 (/Users/ekko/Library/Application Support/changhong.vulkara.desktop/cli/3.6.0-x64/vulkara-cli serve --service).",
+      expected: 15560,
+    },
+    {
+      message:
+        "Managed service port 3084 on 0.0.0.0 is already in use by PID 812 (C:\\Program Files\\nodejs\\bun.exe run --cwd C:\\src\\packages\\cli src/index.ts serve --service).",
+      expected: 812,
+    },
+    {
+      message: "Managed service port 13420 on 127.0.0.1 is already in use by PID 9000 (/usr/bin/python3 serve).",
+      expected: undefined,
+    },
+    { message: "Managed service port 13420 on 127.0.0.1 is already in use by another process.", expected: undefined },
+    { message: "Timed out waiting for the background service to start", expected: undefined },
+  ])("heldServicePid($message) -> $expected", (input) => {
+    expect(heldServicePid(input.message)).toBe(input.expected)
   })
 })

@@ -8,7 +8,7 @@ import { emitIpcEvent } from "../ipc-events"
 import { getMainWindows } from "../windows"
 import { BackgroundServiceMachine } from "./background-service-machine"
 import { cleanStages } from "./cli-stages"
-import { keptStages, serviceVersion, shouldRetryEnsure } from "./cli-version"
+import { heldServicePid, keptStages, serviceVersion, shouldRetryEnsure } from "./cli-version"
 import { DesktopCli } from "./desktop-cli"
 import { SidecarCredentials } from "./sidecar-credentials"
 import { takeSidecarProbe } from "./sidecar-probe"
@@ -91,9 +91,22 @@ const ensure = Effect.fn("BackgroundService.ensure")(function* (mode: Background
   const service = yield* Effect.tryPromise({
     try: () =>
       start(setup.cli).catch(async (error) => {
-        if (!app.isPackaged && !setup.isolated) throw error
-
         const message = error instanceof Error ? error.message : String(error)
+        const held = heldServicePid(message)
+
+        // A service can keep the managed port while leaving no registration behind — a wiped state directory, a
+        // killed app, or a test run with its own XDG root. Nothing can be using it, and the report names our own
+        // CLI, so this attempt stops it and starts again.
+        if (held !== undefined) {
+          runFork(
+            Effect.logWarning("stopping a background service that holds the port without a registration", { pid: held }),
+          )
+          await stopService(held)
+
+          return start(setup.cli)
+        }
+
+        if (!app.isPackaged && !setup.isolated) throw error
 
         const cli = await Effect.runPromise(desktopCli.reinstall).catch((failure) => {
           runFork(Effect.logError("failed to replace the staged v2 CLI", { failure }))
@@ -199,6 +212,41 @@ const adopt = Effect.fn("BackgroundService.adopt")(function* (
     runningVersion,
   }
 })
+
+/** Stops a stray service this launch identified by its own port report: SIGTERM, then SIGKILL if it outlives it. */
+async function stopService(pid: number) {
+  const running = () => {
+    try {
+      process.kill(pid, 0)
+
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  const signal = (name: NodeJS.Signals) => {
+    try {
+      process.kill(pid, name)
+    } catch {
+      // Already gone is the outcome this waits for.
+    }
+  }
+
+  signal("SIGTERM")
+
+  for (let attempt = 0; attempt < 40; attempt++) {
+    if (!running()) return
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  }
+
+  signal("SIGKILL")
+
+  for (let attempt = 0; attempt < 20; attempt++) {
+    if (!running()) return
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  }
+}
 
 function endpoint(url: string | undefined) {
   if (!url || !URL.canParse(url)) return {}
