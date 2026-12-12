@@ -68,12 +68,12 @@
 }
 
 /* Every row, the active one included, shows the close button only on hover or keyboard focus. */
-[data-titlebar-tab]:is(:hover, :has(:focus-visible), [data-editing="true"]) [data-slot="tab-close"] > button {
+[data-titlebar-tab]:is(:hover, :focus-within, [data-editing="true"]) [data-slot="tab-close"] > button {
   opacity: 1;
 }
 
 @media (hover: hover) {
-  [data-titlebar-tab]:not(:where([data-slot="mobile-tabs-drawer"] *)):is(:hover, :has(:focus-visible))
+  [data-titlebar-tab]:not(:where([data-slot="mobile-tabs-drawer"] *)):is(:hover, :focus-within)
     [data-slot="tab-status"] {
     opacity: 0;
   }
@@ -87,20 +87,6 @@
   transition: --tab-overlay 120ms ease;
 }
 
-[data-titlebar-tab][data-orientation="vertical"]:has([data-slot="tab-project"]) {
-  height: 45px;
-}
-
-[data-titlebar-tab][data-orientation="vertical"]:has([data-slot="tab-project"]) [data-slot="tab-link"] {
-  display: grid;
-  grid-template-columns: 16px minmax(0, 1fr);
-  grid-template-rows: repeat(2, var(--line-height-compact));
-  align-content: center;
-  column-gap: 6px;
-  row-gap: 0;
-  font-size: 14px;
-  line-height: var(--line-height-compact);
-}
 
 [data-titlebar-tab][data-orientation="vertical"] [data-slot="project-avatar-slot"] {
   grid-column: 1;
@@ -131,7 +117,7 @@
 
 [data-titlebar-tab]:not(:where([data-slot="mobile-tabs-drawer"] *)):is(
     :hover,
-    :has(> [data-slot="tab-link"]:focus-visible)
+    :focus-within
   ):not([data-state="pressed"]):not([data-dragging="true"]):not([data-editing="true"]) {
   --tab-overlay: var(--v2-overlay-simple-overlay-hover);
 }
@@ -148,7 +134,7 @@
   --tab-overlay: var(--v2-overlay-simple-overlay-pressed);
 }
 
-[data-titlebar-tab]:is(:hover, :has(:focus-visible), [data-state="pressed"], [data-status]) [data-slot="tab-close"] {
+[data-titlebar-tab]:is(:hover, :focus-within, [data-state="pressed"], [data-status]) [data-slot="tab-close"] {
   background: linear-gradient(var(--tab-overlay), var(--tab-overlay)), var(--tab-base);
 }
 
@@ -198,22 +184,8 @@
 }
 
 /* Sessions read as one line; the project and branch stay in the hover preview. */
-[data-slot="vertical-tabs-sidebar"] [data-titlebar-tab][data-orientation="vertical"]:has([data-slot="tab-project"]) {
-  height: 30px;
-}
-
 [data-slot="vertical-tabs-sidebar"] [data-titlebar-tab][data-orientation="vertical"] [data-slot="tab-project"] {
   display: none;
-}
-
-[data-slot="vertical-tabs-sidebar"]
-  [data-titlebar-tab][data-orientation="vertical"]:has([data-slot="tab-project"])
-  [data-slot="tab-link"] {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
-  line-height: 18px;
 }
 
 [data-slot="vertical-tabs-sidebar"] [data-component="resize-handle"] {
@@ -228,7 +200,7 @@
     [data-titlebar-tab][data-title-overflow="true"]:not(
       [data-editing="true"],
       :hover,
-      :has(:focus-visible),
+      :focus-within,
       [data-status]
     )
     [data-slot="tab-link"] {
@@ -236,7 +208,7 @@
   }
 
   [data-slot="vertical-tabs-sidebar"]
-    [data-titlebar-tab]:not(:hover, :has(:focus-visible), [data-status])
+    [data-titlebar-tab]:not(:hover, :focus-within, [data-status])
     [data-slot="tab-close"] {
     background: transparent;
   }
@@ -303,7 +275,7 @@
 }
 
 [data-titlebar-tab][data-title-overflow="true"]:not([data-editing="true"]) [data-slot="tab-link"],
-[data-titlebar-tab]:is(:hover, :has(:focus-visible), [data-active="true"], [data-status]):not([data-editing="true"])
+[data-titlebar-tab]:is(:hover, :focus-within, [data-active="true"], [data-status]):not([data-editing="true"])
   [data-slot="tab-link"] {
   --tab-title-fade-offset: calc(4px + var(--tab-link-inset, 0px));
   -webkit-mask-image: linear-gradient(
@@ -323,7 +295,7 @@
 }
 
 [data-titlebar-tab][data-title-overflow="true"]:not([data-editing="true"]):dir(rtl) [data-slot="tab-link"],
-[data-titlebar-tab]:is(:hover, :has(:focus-visible), [data-active="true"], [data-status]):not(
+[data-titlebar-tab]:is(:hover, :focus-within, [data-active="true"], [data-status]):not(
     [data-editing="true"]
   ):dir(rtl)
   [data-slot="tab-link"] {
@@ -343,7 +315,7 @@
   );
 }
 
-[data-titlebar-tab]:is(:hover, :has(:focus-visible), [data-active="true"], [data-status]):not([data-editing="true"])
+[data-titlebar-tab]:is(:hover, :focus-within, [data-active="true"], [data-status]):not([data-editing="true"])
   [data-slot="tab-link"] {
   --tab-title-fade-offset: calc(24px + var(--tab-link-inset, 0px));
 }
@@ -412,7 +384,7 @@
 @container (44px < width <= 64px) {
   [data-titlebar-tab]:not([data-orientation="vertical"]):not([data-editing="true"]):is(
       :hover,
-      :has(:focus-visible),
+      :focus-within,
       [data-active="true"],
       [data-status]
     )
@@ -423,7 +395,7 @@
 
   [data-titlebar-tab]:not([data-orientation="vertical"]):not([data-editing="true"]):is(
       :hover,
-      :has(:focus-visible),
+      :focus-within,
       [data-active="true"],
       [data-status]
     )
@@ -462,7 +434,7 @@
 
   @media (hover: hover) {
     [data-titlebar-tab]:not([data-orientation="vertical"]):not([data-status="busy"]):not(:hover):not(
-        :has(:focus-visible)
+        :focus-within
       )
       [data-slot="tab-close"] {
       display: none;

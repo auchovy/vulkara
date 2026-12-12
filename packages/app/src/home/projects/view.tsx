@@ -402,6 +402,7 @@ function HomeServerRow(props: {
       <div
         class="group/server relative flex h-7 w-full min-w-0 items-center rounded-[7px]"
         data-home-row
+        data-menu={props.contextMenuOpen(contextMenuID())}
         data-dimmed={!healthy() && !incompatible()}
         data-selected={props.selected ? "" : undefined}
       >
@@ -626,6 +627,7 @@ function HomeProjectRow(
     <div
       class="group/project relative flex h-7 min-w-0 items-center rounded-[7px]"
       data-home-row
+      data-menu={props.contextMenuOpen(contextMenuID())}
       data-dimmed={serverUnreachable()}
       data-selected={props.selected ? "" : undefined}
       onContextMenu={(event) => {

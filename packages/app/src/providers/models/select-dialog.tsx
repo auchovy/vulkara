@@ -809,7 +809,12 @@ export function DialogSelectModel(props: { provider?: string; model?: ModelState
   }
 
   return (
-    <Dialog class="command-palette command-palette-compact model-dialog" size="normal" fit>
+    <Dialog
+      class="command-palette command-palette-compact model-dialog"
+      containerClass="command-palette-container"
+      size="normal"
+      fit
+    >
       <div class="sr-only">
         <DialogTitle>{language.t("dialog.model.select.title")}</DialogTitle>
       </div>

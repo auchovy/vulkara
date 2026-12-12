@@ -12,6 +12,8 @@ export function AttachmentCard(props: {
   surface?: "base"
   /** native title attribute */
   hover?: string
+  /** While the pointer is on the card, the subtitle's quote gives its place to this action. */
+  subtitleAction?: "add" | "edit"
   titleRef?: (element: HTMLSpanElement) => void
   onClick?: () => void
   children: JSX.Element
@@ -24,6 +26,7 @@ export function AttachmentCard(props: {
       data-underline={props.underline ? "true" : undefined}
       data-wide={props.wide ? "true" : undefined}
       data-surface={props.surface}
+      data-subtitle-action={props.subtitleAction}
       role={props.clickable ? "button" : undefined}
       tabIndex={props.clickable ? 0 : undefined}
       title={props.hover}

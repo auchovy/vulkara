@@ -373,6 +373,10 @@ function createDiagramController(host: HTMLElement): DiagramController {
 
     setFullscreenState(next)
     host.toggleAttribute("data-fullscreen", next)
+    /* The titlebar joins the diagram's surface while the overlay is open, and it sits above the page: the flag goes on
+       the document so the chrome can read it without the shell asking `:has([data-component="markdown-mermaid"]
+       [data-fullscreen])`, which re-resolved the whole window's style on every insertion. */
+    document.documentElement.toggleAttribute("data-diagram-fullscreen", next)
 
     if (!next) {
       try {
@@ -432,6 +436,7 @@ function createDiagramController(host: HTMLElement): DiagramController {
     minimap.removeEventListener("click", recenterOnMinimap)
     setFullscreenState(false)
     host.removeAttribute("data-fullscreen")
+    document.documentElement.removeAttribute("data-diagram-fullscreen")
     try {
       host.hidePopover()
     } catch {

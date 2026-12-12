@@ -98,7 +98,7 @@ export function ForkDialog(props: { messages: ForkableMessage[]; onSelect: (mess
   }
 
   return (
-    <Dialog class="command-palette command-palette-compact fork-dialog" fit>
+    <Dialog class="command-palette command-palette-compact fork-dialog" containerClass="command-palette-container" fit>
       <div class="sr-only">
         <DialogTitle>{language.t("command.session.fork")}</DialogTitle>
       </div>

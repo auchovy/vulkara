@@ -1,4 +1,4 @@
-import { createMemo, For, Show, type JSX } from "solid-js"
+import { createMemo, For, onCleanup, onMount, Show, type JSX } from "solid-js"
 import { Tabs } from "@vulkara/ui/tabs"
 import { Tooltip } from "@vulkara/ui/tooltip"
 import { useLanguage } from "@/runtime/i18n/language"
@@ -14,10 +14,8 @@ import { ContextUsageHint } from "./context-usage-hint"
  * answer page, so the strip is absent.
  */
 export function SessionViewTabs(): JSX.Element {
-  const language = useLanguage()
   const layout = useLayout()
   const tabs = useTabs()
-  const views = useSessionViews()
 
   const target = createMemo(() => {
     const route = layout.route()
@@ -25,6 +23,31 @@ export function SessionViewTabs(): JSX.Element {
     if (route.type !== "session") return
 
     return findSessionTab(tabs.store, route.server, route.sessionId)
+  })
+
+  return <Show when={target()}>{(tab) => <SessionViews tab={tab()} />}</Show>
+}
+
+/**
+ * The strip. It reports itself on the shell root, because the workspace's head is measured up there and the strip is
+ * the head's second row: the root asking `:has([data-slot="replica-titlebar"] [data-slot="replica-session-views"])`
+ * made Chromium re-resolve the style of the whole window whenever anything in it was inserted.
+ */
+function SessionViews(props: { readonly tab: Tab }): JSX.Element {
+  const language = useLanguage()
+  const tabs = useTabs()
+  const views = useSessionViews()
+  let strip!: HTMLDivElement
+
+  onMount(() => {
+    // Only the bar's own row moves the workspace's head; the panel's copy (Windows) leaves it where it is, which is
+    // what the old `:has([data-slot="replica-titlebar"] [data-slot="replica-session-views"])` asked for.
+    const root = strip.closest('[data-slot="replica-titlebar"]')?.closest("[data-replica]")
+
+    if (!root) return
+
+    root.setAttribute("data-session-views", "")
+    onCleanup(() => root.removeAttribute("data-session-views"))
   })
 
   // A view its plugin stops offering keeps its stored key, so it comes back with the plugin; the conversation shows
@@ -36,42 +59,38 @@ export function SessionViewTabs(): JSX.Element {
   }
 
   return (
-    <Show when={target()}>
-      {(tab) => (
-        <Tabs value={shown(tab())} variant="line" data-slot="replica-session-views">
-          {/* The strip carries no rule of its own: the bar's rule closes it off, and the selected tab's mark sits on
-              that line. */}
-          <Tabs.List aria-label={language.t("session.view.select")} class="!h-full !gap-5 !px-0 before:!hidden">
-            <SessionTab value="chat" select={() => tabs.setMainView(tab(), "chat")}>
-              {language.t("session.view.chat")}
-            </SessionTab>
-            <SessionTab
-              value="context"
-              tooltip={() => <ContextUsageHint />}
-              select={() => tabs.setMainView(tab(), "context")}
-            >
-              {language.t("session.view.context")}
-            </SessionTab>
-            <For each={views.keys()}>
-              {(key) => (
-                <Show when={views.entry(key)}>
-                  {(entry) => (
-                    <SessionTab
-                      value={key}
-                      plugin={entry().plugin}
-                      tooltip={entry().view.tooltip}
-                      select={() => tabs.setMainView(tab(), key)}
-                    >
-                      {entry().view.title}
-                    </SessionTab>
-                  )}
-                </Show>
+    <Tabs ref={strip} value={shown(props.tab)} variant="line" data-slot="replica-session-views">
+      {/* The strip carries no rule of its own: the bar's rule closes it off, and the selected tab's mark sits on
+          that line. */}
+      <Tabs.List aria-label={language.t("session.view.select")} class="!h-full !gap-5 !px-0 before:!hidden">
+        <SessionTab value="chat" select={() => tabs.setMainView(props.tab, "chat")}>
+          {language.t("session.view.chat")}
+        </SessionTab>
+        <SessionTab
+          value="context"
+          tooltip={() => <ContextUsageHint />}
+          select={() => tabs.setMainView(props.tab, "context")}
+        >
+          {language.t("session.view.context")}
+        </SessionTab>
+        <For each={views.keys()}>
+          {(key) => (
+            <Show when={views.entry(key)}>
+              {(entry) => (
+                <SessionTab
+                  value={key}
+                  plugin={entry().plugin}
+                  tooltip={entry().view.tooltip}
+                  select={() => tabs.setMainView(props.tab, key)}
+                >
+                  {entry().view.title}
+                </SessionTab>
               )}
-            </For>
-          </Tabs.List>
-        </Tabs>
-      )}
-    </Show>
+            </Show>
+          )}
+        </For>
+      </Tabs.List>
+    </Tabs>
   )
 }
 

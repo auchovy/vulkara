@@ -11,7 +11,7 @@
   background: var(--home-row-background);
 }
 
-[data-home-row]:is(:hover, :focus-within, :has([data-menu="true"])) {
+[data-home-row]:is(:hover, :focus-within, [data-menu="true"]) {
   --home-row-surface: var(--v2-background-bg-layer-01);
 }
 
@@ -38,12 +38,12 @@
   background: linear-gradient(to left, transparent, var(--home-row-background) 8px);
 }
 
-[data-home-row]:is(:hover, :focus-within, :has([data-menu="true"])) [data-slot="home-row-label"] {
+[data-home-row]:is(:hover, :focus-within, [data-menu="true"]) [data-slot="home-row-label"] {
   -webkit-mask-image: linear-gradient(to right, black 0, black calc(100% - 44px), transparent calc(100% - 36px));
   mask-image: linear-gradient(to right, black 0, black calc(100% - 44px), transparent calc(100% - 36px));
 }
 
-[data-home-row]:is(:hover, :focus-within, :has([data-menu="true"])):dir(rtl) [data-slot="home-row-label"] {
+[data-home-row]:is(:hover, :focus-within, [data-menu="true"]):dir(rtl) [data-slot="home-row-label"] {
   -webkit-mask-image: linear-gradient(to left, black 0, black calc(100% - 44px), transparent calc(100% - 36px));
   mask-image: linear-gradient(to left, black 0, black calc(100% - 44px), transparent calc(100% - 36px));
 }

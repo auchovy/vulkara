@@ -9,7 +9,10 @@
 
 /* --- The sheet --------------------------------------------------------------------------------------------- */
 
-[data-component="dialog-v2"][data-size="x-large"]:has(.settings-provider-dialog) > [data-slot="dialog-container"] {
+/* The sheet's height is its own, so it never jumps when the model list changes. The sheet carries the class instead
+   of the dialog root asking `:has(.settings-provider-dialog)`. */
+[data-component="dialog-v2"][data-size="x-large"]
+  > [data-slot="dialog-container"].settings-provider-dialog-container {
   height: min(calc(100vh - 92px), 660px);
 }
 

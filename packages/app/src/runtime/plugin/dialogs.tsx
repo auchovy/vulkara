@@ -122,7 +122,7 @@ export function PluginSelectDialog<T>(props: { options: SelectOptions<T>; done: 
   })
 
   return (
-    <Dialog class="command-palette command-palette-compact" size="large" fit>
+    <Dialog class="command-palette command-palette-compact" containerClass="command-palette-container" size="large" fit>
       <div class="sr-only">
         <DialogTitle>{props.options.title}</DialogTitle>
       </div>

@@ -25,7 +25,10 @@ export interface TabsCloseButtonProps extends ComponentProps<"button"> {}
 
 export interface TabsContentProps extends ComponentProps<typeof Content> {}
 
-const TabsContext = createContext<{ current: () => boolean }>({ current: () => false })
+const TabsContext = createContext<{ current: () => boolean; value: () => string | undefined }>({
+  current: () => false,
+  value: () => undefined,
+})
 
 function TabsRoot(props: TabsProps) {
   const [local, rest] = splitProps(props, ["class", "classList", "variant", "orientation", "children"])
@@ -43,7 +46,7 @@ function TabsRoot(props: TabsProps) {
   }
 
   return (
-    <TabsContext.Provider value={{ current }}>
+    <TabsContext.Provider value={{ current, value: () => rest.value }}>
       <Root
         {...rest}
         orientation={local.orientation}
@@ -100,6 +103,10 @@ function TabsTrigger(props: ParentProps<TabsTriggerProps>) {
     <div
       data-slot={wrapperSlot()}
       data-value={props.value}
+      /* The wrapper carries the state its own rules style. Asking for it with `:has([data-selected])` made Chromium
+         re-evaluate the whole document on every attribute change and every element inserted anywhere. */
+      data-selected={ctx.value() === props.value ? "" : undefined}
+      data-disabled={props.disabled ? "" : undefined}
       classList={{
         ...local.classList,
         [local.class ?? ""]: !!local.class,

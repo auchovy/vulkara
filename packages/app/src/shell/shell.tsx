@@ -363,6 +363,10 @@ function ReplicaLayer(props: ParentProps) {
       class="relative flex min-h-0 min-w-0 flex-1 select-none flex-col [&_input]:select-text [&_textarea]:select-text [&_[contenteditable]]:select-text"
       data-resizing={resizing() ? "" : undefined}
       data-fullbleed={workspaceFullBleed() ? "" : undefined}
+      /* The same truth the sidebar slot announces with `data-collapsed`: a full-bleed page's bar reserves the traffic
+         lights' room when the column is gone, and asking its parent for that with `:has()` re-resolved the whole
+         window's style on every change. */
+      data-sidebar-collapsed={showSidebar() ? undefined : ""}
       style={{
         /* Every desktop window fills the workspace to the window edges and keeps only a rounded top-left corner, the
            way the reference apps do. The values live on the shell root so the sidebar hairline and the workspace share

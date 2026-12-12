@@ -99,7 +99,7 @@ export function CommandPaletteView(props: {
     )
 
   return (
-    <Dialog class="command-palette command-palette-compact" size="normal" fit>
+    <Dialog class="command-palette command-palette-compact" containerClass="command-palette-container" size="normal" fit>
       <div class="sr-only">
         <DialogTitle>{props.placeholder}</DialogTitle>
       </div>

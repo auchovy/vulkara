@@ -363,6 +363,7 @@ export function DialogCustomProvider(props: {
   return (
     <Dialog
       class="settings-provider-dialog"
+      containerClass="settings-provider-dialog-container"
       variant="settings"
       size="x-large"
       preventBackdropDismiss={busy(state()) || dirty(state())}

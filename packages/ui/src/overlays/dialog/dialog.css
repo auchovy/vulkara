@@ -283,9 +283,7 @@
   }
 
   /* The footer opens with its own inset, so the body only closes the gap above it. */
-  [data-component="dialog-v2"]
-    [data-slot="dialog-content"]:has([data-slot="dialog-footer"])
-    [data-slot="dialog-body"] {
+  [data-component="dialog-v2"] [data-slot="dialog-content"][data-footer] [data-slot="dialog-body"] {
     padding-block-end: 0;
   }
 

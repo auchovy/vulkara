@@ -149,8 +149,10 @@ html[data-os="windows"] {
 
 /* The answer page's views strip is the workspace head's second row: the conversation keeps its 48px title row and the
    workspace grows by the strip alone, so the title row stays on the traffic lights' axis and the navigation column
-   under the bar never moves. */
-[data-replica]:has([data-slot="replica-titlebar"] [data-slot="replica-session-views"]) {
+   under the bar never moves. The strip publishes itself on the shell root; the root asking
+   `:has([data-slot="replica-titlebar"] [data-slot="replica-session-views"])` made Chromium re-resolve the style of the
+   whole window whenever anything in it was inserted. */
+[data-replica][data-session-views] {
   --workspace-head-height: calc(var(--titlebar-height) + var(--titlebar-views-height));
 }
 
@@ -361,7 +363,7 @@ html[data-replica-window="translucent"][data-color-scheme="dark"] [data-slot="re
 
 /* The strip overhangs the bar, so the workspace keeps its row clear instead of scrolling under it. Only a session page
    has the strip; home, drafts and plugin pages start directly under the bar. */
-[data-replica]:has([data-slot="replica-titlebar"] [data-slot="replica-session-views"]) [data-slot="replica-main"] {
+[data-replica][data-session-views] [data-slot="replica-main"] {
   padding-block-start: var(--titlebar-views-height);
 }
 
@@ -440,7 +442,7 @@ html[data-replica-window="translucent"][data-color-scheme="dark"] [data-slot="re
 
 [data-replica]
   [data-slot="replica-session-views"]
-  [data-slot="tabs-v2-trigger-wrapper"]:has([data-selected])::after {
+  [data-slot="tabs-v2-trigger-wrapper"][data-selected]::after {
   background: var(--color-text-main);
 }
 
@@ -483,11 +485,7 @@ html[data-os="windows"] [data-replica][data-fullbleed] [data-component="window-b
 /* Collapsed, the navigation column is gone and the traffic lights float over the workspace's corner, right where a
    full-bleed page's bar starts. Give its first control the same room the app's own bar takes (see the titlebar rule
    above) so nothing runs under the lights. */
-html[data-os="macos"]
-  [data-replica][data-fullbleed]:has(
-    > [data-slot="replica-shell"] > [data-slot="replica-sidebar-slot"][data-collapsed]
-  )
-  [data-component="window-bar"] {
+html[data-os="macos"] [data-replica][data-fullbleed][data-sidebar-collapsed] [data-component="window-bar"] {
   padding-inline-start: 92px;
 }
 
@@ -499,12 +497,12 @@ html[data-os="macos"]
 /* A diagram in full screen paints the canvas edge to edge with `--v2-background-bg-base`. The bar above it would
    otherwise keep the chrome tint and read as a darker strip across the top, so the chrome joins the same surface while
    the overlay is open, and both seams that closed the bar off from the page drop with it. */
-[data-replica]:has([data-component="markdown-mermaid"][data-fullscreen]) [data-slot="replica-titlebar-side"],
-[data-replica]:has([data-component="markdown-mermaid"][data-fullscreen]) [data-slot="replica-titlebar-main"] {
+html[data-diagram-fullscreen] [data-replica] [data-slot="replica-titlebar-side"],
+html[data-diagram-fullscreen] [data-replica] [data-slot="replica-titlebar-main"] {
   background: var(--v2-background-bg-base);
 }
 
-[data-replica]:has([data-component="markdown-mermaid"][data-fullscreen]) [data-slot="replica-titlebar-rule"] {
+html[data-diagram-fullscreen] [data-replica] [data-slot="replica-titlebar-rule"] {
   opacity: 0;
 }
 
@@ -1306,7 +1304,7 @@ html[data-os="macos"] [data-slot="replica-titlebar-side"][data-collapsed] + [dat
    keeps its 6px lead under it. */
 [data-replica]
   [data-component="composer"]
-  [data-slot="composer-content"]:has(> [data-component="composer-attachments"])
+  [data-slot="composer-content"][data-attachments]
   :is([data-component="composer-editor"], [data-slot="composer-placeholder"]) {
   padding-top: 6px;
   padding-bottom: 10px;

@@ -144,20 +144,13 @@
   }
 }
 
-/* Like the project picker, results grow down from a stable search-field anchor. Other picker dialogs keep their layout. */
-[data-component="dialog-v2"]:has(.command-palette-compact) {
-  /* One scale for the palette: row and the icon controls inside a row. Width, radius, material and elevation come
-     from the shared `normal` size. */
-  --command-palette-radius-row: var(--radius-md);
-  --command-palette-radius-control: var(--radius-md);
-  --command-palette-row-height: 36px;
-  --command-palette-row-inset: 8px;
+/* Like the project picker, results grow down from a stable search-field anchor. Other picker dialogs keep their layout.
+   The sheet carries the palette's own class rather than the dialog root asking `:has(.command-palette-compact)`: that
+   made Chromium treat a class change anywhere in the document as a possible match for every open dialog. */
+[data-component="dialog-v2"] [data-slot="dialog-container"].command-palette-container {
   --command-palette-panel-max-height: 520px;
 
-  align-items: flex-start;
-}
-
-[data-component="dialog-v2"]:has(.command-palette-compact) [data-slot="dialog-container"] {
+  align-self: flex-start;
   height: auto;
   max-height: min(calc(100vh - 112px), var(--command-palette-panel-max-height));
   min-height: 0;
@@ -166,6 +159,13 @@
 }
 
 .command-palette-compact {
+  /* One scale for the palette: row and the icon controls inside a row. Width, radius, material and elevation come
+     from the shared `normal` size. */
+  --command-palette-radius-row: var(--radius-md);
+  --command-palette-radius-control: var(--radius-md);
+  --command-palette-row-height: 36px;
+  --command-palette-row-inset: 8px;
+
   [data-slot="search-list-search"] {
     position: relative;
     padding: 10px 10px 12px;
@@ -331,7 +331,7 @@
 /* The panel already paints the strong material behind the list, so a header that paints it again stacks a second
    layer and reads brighter than the panel around it. Blurring what scrolls beneath the header keeps rows legible
    without that extra tint. */
-[data-component="dialog-v2"]:has(.command-palette-compact) [data-slot="search-list-header"] {
+[data-component="dialog-v2"] .command-palette-compact [data-slot="search-list-header"] {
   background: transparent;
   backdrop-filter: var(--v2-material-blur-thick);
 }

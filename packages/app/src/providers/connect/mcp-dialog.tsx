@@ -153,7 +153,12 @@ export function McpDialog(props: {
 
   return (
     // Like the model picker and the TUI, the list has no visible header; the search field leads.
-    <Dialog class="command-palette command-palette-compact search-list-dialog mcp-dialog" size="large" fit>
+    <Dialog
+      class="command-palette command-palette-compact search-list-dialog mcp-dialog"
+      containerClass="command-palette-container"
+      size="large"
+      fit
+    >
       <Show
         when={failure()}
         fallback={

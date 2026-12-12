@@ -285,6 +285,16 @@ export function ComposerEditor(props: ComposerEditorProps) {
     }
   }
 
+  // The attachment strip is the card's first row; while it is there the draft keeps a 6px lead under it instead of the
+  // card's own 16px (see the `composer-content` rules in editor.css). The strip renders on the same four lists it is
+  // handed below, so the card reads them once instead of asking `:has(> [data-component="composer-attachments"])`.
+  const attached = () =>
+    state.mode === "normal" &&
+    (props.controller.attachments().length > 0 ||
+      (props.controller.uploads()?.length ?? 0) > 0 ||
+      (props.controller.comments()?.length ?? 0) > 0 ||
+      (props.controller.files()?.length ?? 0) > 0)
+
   return (
     <div class={`relative size-full flex flex-col gap-0 ${props.class ?? ""}`}>
       <input
@@ -334,6 +344,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
         <div
           ref={content}
           data-slot="composer-content"
+          data-attachments={attached() ? "" : undefined}
           data-history-preview={historyLayout.height !== undefined ? "" : undefined}
           data-scrollable
           class="min-h-0"
@@ -353,6 +364,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
           <div data-slot="composer-text" class="flex flex-col justify-end overflow-hidden">
             <Show when={state.mode === "normal"}>
               <ComposerAttachments
+                shown={attached()}
                 attachments={props.controller.attachments()}
                 uploads={props.controller.uploads()}
                 comments={props.controller.comments()}
@@ -893,6 +905,8 @@ function completeCodeFence(editor: HTMLDivElement) {
 }
 
 function ComposerAttachments(props: {
+  // The same condition the card writes to `data-attachments`, so the strip and the card's spacing cannot disagree.
+  shown: boolean
   attachments: ComposerAttachment[]
   uploads?: Upload[]
   comments?: ComposerComment[]
@@ -981,14 +995,7 @@ function ComposerAttachments(props: {
   )
 
   return (
-    <Show
-      when={
-        props.attachments.length > 0 ||
-        (props.uploads?.length ?? 0) > 0 ||
-        (props.comments?.length ?? 0) > 0 ||
-        (props.files?.length ?? 0) > 0
-      }
-    >
+    <Show when={props.shown}>
       <div data-component="composer-attachments" data-slot="composer-attachments" class="relative">
         <div
           ref={stripViewport}

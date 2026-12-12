@@ -99,7 +99,7 @@
 }
 
 @media (hover: hover) {
-  [data-component="attachment-card"]:hover:has([data-slot="comment-card-action"]) [data-slot="comment-card-quote"] {
+  [data-component="attachment-card"][data-subtitle-action]:hover [data-slot="comment-card-quote"] {
     display: none;
   }
 
@@ -109,8 +109,7 @@
 }
 
 @media (hover: none) {
-  [data-component="attachment-card"]:has([data-slot="comment-card-action"]:not([data-commented]))
-    [data-slot="comment-card-quote"] {
+  [data-component="attachment-card"][data-subtitle-action="add"] [data-slot="comment-card-quote"] {
     display: none;
   }
 

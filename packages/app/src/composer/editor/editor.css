@@ -259,8 +259,8 @@
 
 /* The attachment strip and the draft are two rows of one card: the strip ends flush and the draft starts 6px later,
    so they read as one stack instead of two separately padded blocks. */
-[data-slot="composer-content"]:has(> [data-component="composer-attachments"]) [data-component="composer-editor"],
-[data-slot="composer-content"]:has(> [data-component="composer-attachments"]) [data-slot="composer-placeholder"] {
+[data-slot="composer-content"][data-attachments] [data-component="composer-editor"],
+[data-slot="composer-content"][data-attachments] [data-slot="composer-placeholder"] {
   padding-top: 8px;
 }
 

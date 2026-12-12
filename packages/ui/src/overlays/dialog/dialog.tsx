@@ -6,6 +6,8 @@ import {
   Show,
   children,
   createEffect,
+  onCleanup,
+  onMount,
   splitProps,
 } from "solid-js"
 import { useDialogLayer } from "../../context/dialog"
@@ -40,7 +42,27 @@ export interface DialogTitleGroupProps {
 }
 
 export function DialogFooter(props: ParentProps) {
-  return <div data-slot="dialog-footer">{props.children}</div>
+  let footer: HTMLDivElement | undefined
+
+  /* The body keeps a closing inset for a dialog without a footer and hands it to the footer otherwise. Announcing the
+     footer on the content element is what lets the body drop that inset without `:has([data-slot="dialog-footer"])`,
+     which made Chromium re-resolve every dialog's content whenever any element in the document was inserted. */
+  onMount(() => {
+    // The footer sits straight in the content, but a dialog may wrap it with the body (a form, a stack): walk up so the
+    // announcement does not depend on that nesting.
+    const content = footer?.closest('[data-slot="dialog-content"]')
+
+    if (!content) return
+
+    content.setAttribute("data-footer", "")
+    onCleanup(() => content.removeAttribute("data-footer"))
+  })
+
+  return (
+    <div ref={footer} data-slot="dialog-footer">
+      {props.children}
+    </div>
+  )
 }
 
 export function DialogBody(props: ParentProps & { class?: ComponentProps<"div">["class"]; flush?: boolean }) {

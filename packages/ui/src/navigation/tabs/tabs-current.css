@@ -89,7 +89,7 @@
 }
 
 /* The wrapper is a div, so `:disabled` never matches it; the trigger button carries the attribute. */
-[data-component="tabs-v2"] [data-slot="tabs-v2-trigger-wrapper"]:has([data-slot="tabs-v2-trigger"]:disabled) {
+[data-component="tabs-v2"] [data-slot="tabs-v2-trigger-wrapper"][data-disabled] {
   color: var(--v2-text-text-faint);
   cursor: not-allowed;
 }
@@ -137,13 +137,13 @@
 }
 
 [data-component="tabs-v2"][data-variant="normal"][data-orientation="horizontal"]
-  [data-slot="tabs-v2-trigger-wrapper"]:has([data-selected]) {
+  [data-slot="tabs-v2-trigger-wrapper"][data-selected] {
   border-bottom-color: var(--v2-text-text-faint);
   color: var(--v2-text-text-base);
 }
 
 [data-component="tabs-v2"][data-variant="normal"][data-orientation="horizontal"]
-  [data-slot="tabs-v2-trigger-wrapper"]:not(:has([data-selected])) {
+  [data-slot="tabs-v2-trigger-wrapper"]:not([data-selected]) {
   color: var(--v2-text-text-muted);
 }
 
@@ -164,14 +164,14 @@
 }
 
 [data-component="tabs-v2"][data-variant="pill"][data-orientation="horizontal"]
-  [data-slot="tabs-v2-trigger-wrapper"]:hover:not(:disabled):not(:has([data-selected])) {
+  [data-slot="tabs-v2-trigger-wrapper"]:hover:not(:disabled):not([data-selected]) {
   background-color: var(--v2-background-bg-layer-03);
   color: var(--v2-text-text-base);
   border: var(--hairline) solid var(--v2-border-border-muted);
 }
 
 [data-component="tabs-v2"][data-variant="pill"][data-orientation="horizontal"]
-  [data-slot="tabs-v2-trigger-wrapper"]:has([data-selected]) {
+  [data-slot="tabs-v2-trigger-wrapper"][data-selected] {
   background-color: var(--v2-background-bg-layer-03);
   color: var(--v2-text-text-base);
   border: var(--hairline) solid var(--v2-border-border-muted);

@@ -97,6 +97,7 @@ export function CommentCard(props: {
         clickable={!!props.onClick}
         wide={props.wide}
         surface="base"
+        subtitleAction={props.onClick ? (props.comment ? "edit" : "add") : undefined}
         titleRef={(element) => {
           title = element
         }}

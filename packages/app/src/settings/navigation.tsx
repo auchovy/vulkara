@@ -158,7 +158,7 @@ export function SettingsNavigation(props: {
                 {(group) => (
                   <div class="settings-nav-group" role="presentation">
                     <Show when={group.label || group.action}>
-                      <div class="settings-nav-group-header" data-component="settings-nav-group-header">
+                      <div class="settings-nav-group-header" data-component="settings-nav-group-header" data-actions={group.action ? "" : undefined}>
                         {/* Group names organize the list visually; they are not tabs, so the label stays out of the
                             tablist's reading order. The optional action is a real control, so it does not. */}
                         <span aria-hidden="true">{group.label}</span>
