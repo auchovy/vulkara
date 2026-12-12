@@ -26,7 +26,7 @@ mkdir -p /tmp/milkdown-bundle && cd /tmp/milkdown-bundle
 bun add @milkdown/kit
 # 把上面的导出写进 entry.js
 bun build entry.js --format=esm --minify --target=browser \
-  --outfile=<repo>/server/store/src/main/resources/static/issues/vendor/milkdown.js
+  --outfile=<repo>/servers/vlkserver/src/main/resources/static/issues/vendor/milkdown.js
 ```
 
 产物约 513 KB（gzip 约 154 KB）。`remarkPreserveEmptyLinePlugin` 必须导出：

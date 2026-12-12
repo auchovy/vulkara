@@ -7,7 +7,7 @@
 ## 构建与运行
 
 ```sh
-cd server/store
+cd servers/vlkserver
 mvn package
 java -jar target/vulkara-store-0.1.0.jar
 ```
