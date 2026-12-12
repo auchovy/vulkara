@@ -74,6 +74,8 @@ export const root = Effect.fn("Project.root")(
 
 export const ACTIVATE_INTERVAL = 60_000
 const SWEEP_INTERVAL = Duration.hours(1)
+/** How long a trashed Project keeps its sessions before the sweep deletes it for good. */
+export const TRASH_RETENTION = Duration.days(7)
 
 export interface Options {
   readonly now?: () => number
@@ -84,6 +86,8 @@ const Now = Context.Reference<() => number>("@vulkara/Project/Now", { defaultVal
 export interface ListInput {
   /** Includes archived Projects when true. */
   readonly archived?: boolean
+  /** Returns only the Projects waiting in the trash when true. */
+  readonly trashed?: boolean
 }
 
 export interface ResolveOptions {
@@ -107,6 +111,14 @@ export interface Interface {
    * here is the backstop. Directories on disk are never touched.
    */
   readonly remove: (projectID: ID) => Effect.Effect<void, NotFoundError>
+  /**
+   * Moves a Project to the trash: it leaves the lists and every session listing, and the hourly sweep deletes it for
+   * good once it has waited `TRASH_RETENTION`. Moving it again keeps the original time, so hiding a Project twice does
+   * not extend its stay.
+   */
+  readonly trash: (projectID: ID) => Effect.Effect<Info, NotFoundError>
+  /** Takes a Project back out of the trash. */
+  readonly restore: (projectID: ID) => Effect.Effect<Info, NotFoundError>
   /** Records Project activity for recency ordering, at most once per minute per Project. */
   readonly activate: (projectID: ID, options?: ActivateOptions) => Effect.Effect<void>
   /** Resolves the owning Project without persisting it unless `persist` is true. */
@@ -141,6 +153,7 @@ function fromRow(row: typeof ProjectTable.$inferSelect): Info {
       updated: row.time_updated,
       active: row.time_active,
       archived: row.time_archived ?? undefined,
+      trashed: row.time_trashed ?? undefined,
     },
     sandboxes: row.sandboxes,
   }
@@ -290,8 +303,20 @@ const layer = Layer.effect(
       const rows = yield* db
         .select()
         .from(ProjectTable)
-        .where(input?.archived ? undefined : isNull(ProjectTable.time_archived))
-        .orderBy(desc(ProjectTable.time_active), asc(ProjectTable.id))
+        // The trash is its own list: a trashed Project is in no other one, archived or not.
+        .where(
+          input?.trashed
+            ? isNotNull(ProjectTable.time_trashed)
+            : and(
+                isNull(ProjectTable.time_trashed),
+                input?.archived ? undefined : isNull(ProjectTable.time_archived),
+              ),
+        )
+        .orderBy(
+          ...(input?.trashed
+            ? [desc(ProjectTable.time_trashed), asc(ProjectTable.id)]
+            : [desc(ProjectTable.time_active), asc(ProjectTable.id)]),
+        )
         .all()
         .pipe(Effect.orDie)
       return rows
@@ -416,6 +441,45 @@ const layer = Layer.effect(
         .pipe(Effect.orDie)
       if (!row) return yield* new NotFoundError({ projectID })
       yield* bus.publish(ProjectSchema.Event.Deleted, { projectID })
+    })
+
+    // Trashing only moves the Project out of the lists: the row, its sessions and their history stay in the database
+    // so a restore brings the whole Project back. The sweep deletes those rows once the retention window closes.
+    // A second trash keeps the first timestamp, so hiding a Project twice does not extend its stay.
+    const trash = Effect.fn("Project.trash")(function* (projectID: ID) {
+      const existing = yield* db
+        .select()
+        .from(ProjectTable)
+        .where(eq(ProjectTable.id, projectID))
+        .get()
+        .pipe(Effect.orDie)
+      if (!existing) return yield* new NotFoundError({ projectID })
+      if (existing.time_trashed !== null) return fromRow(existing)
+      const row = yield* db
+        .update(ProjectTable)
+        .set({ time_trashed: Date.now() })
+        .where(and(eq(ProjectTable.id, projectID), isNull(ProjectTable.time_trashed)))
+        .returning()
+        .get()
+        .pipe(Effect.orDie)
+      if (!row) return fromRow(existing)
+      const project = fromRow(row)
+      yield* bus.publish(ProjectSchema.Event.Updated, project)
+      return project
+    })
+
+    const restore = Effect.fn("Project.restore")(function* (projectID: ID) {
+      const row = yield* db
+        .update(ProjectTable)
+        .set({ time_trashed: null })
+        .where(eq(ProjectTable.id, projectID))
+        .returning()
+        .get()
+        .pipe(Effect.orDie)
+      if (!row) return yield* new NotFoundError({ projectID })
+      const project = fromRow(row)
+      yield* bus.publish(ProjectSchema.Event.Updated, project)
+      return project
     })
 
     const activated = new Map<ID, number>()
@@ -621,10 +685,37 @@ const layer = Layer.effect(
     })
 
     const create = Effect.fn("Project.create")(function* (input: AbsolutePath) {
-      return yield* resolve(input, { persist: true })
+      const resolved = yield* resolve(input, { persist: true })
+      // Adding the folder again is the user asking for the Project back, so it leaves the trash it may have sat in.
+      const row = yield* db
+        .update(ProjectTable)
+        .set({ time_trashed: null })
+        .where(and(eq(ProjectTable.id, resolved.id), isNotNull(ProjectTable.time_trashed)))
+        .returning()
+        .get()
+        .pipe(Effect.orDie)
+      if (row) yield* bus.publish(ProjectSchema.Event.Updated, fromRow(row))
+      return resolved
     })
 
     const sweep = Effect.fn("Project.sweep")(function* () {
+      // A Project that has waited out the retention window is deleted for good: its sessions and their stored data
+      // cascade with the row, and the folders on disk stay where they are.
+      const expired = yield* db
+        .delete(ProjectTable)
+        .where(
+          and(
+            isNotNull(ProjectTable.time_trashed),
+            lt(ProjectTable.time_trashed, Date.now() - Duration.toMillis(TRASH_RETENTION)),
+          ),
+        )
+        .returning({ id: ProjectTable.id })
+        .all()
+        .pipe(Effect.orDie)
+      yield* Effect.forEach(expired, (row) => bus.publish(ProjectSchema.Event.Deleted, { projectID: row.id }), {
+        discard: true,
+      })
+
       const cutoff = Date.now() - Duration.toMillis(SWEEP_INTERVAL)
       // Projects touched since the cutoff are left alone. Checking again in the update means a
       // resolve that moves the canonical directory mid-sweep bumps time_updated and wins.
@@ -670,7 +761,7 @@ const layer = Layer.effect(
       )
     })
 
-    return Service.of({ list, get, update, remove, activate, resolve, create, sweep })
+    return Service.of({ list, get, update, remove, trash, restore, activate, resolve, create, sweep })
   }),
 )
 

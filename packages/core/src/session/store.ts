@@ -12,7 +12,12 @@ import { MessageDecodeError } from "./error.js"
 import { SessionMessage } from "./message.js"
 import { Session } from "@vulkara/schema/session"
 import { SessionMessageTable, SessionPartTable, SessionTable } from "./sql.js"
+import { ProjectTable } from "../project/sql.js"
 import { fromRow } from "./info.js"
+
+// A Project waiting in the trash takes its sessions out of every list with it; restoring it brings them back, so the
+// filter reads the Project row instead of writing the sessions.
+const projectNotTrashed = sql`not exists (select 1 from ${ProjectTable} where ${ProjectTable.id} = ${SessionTable.project_id} and ${ProjectTable.time_trashed} is not null)`
 
 const ListInputBase = {
   workspaceID: Workspace.ID.pipe(Schema.optional),
@@ -172,7 +177,7 @@ const layer = Layer.effect(
         const requestedOrder = input.order ?? "desc"
         const order = direction === "previous" ? (requestedOrder === "asc" ? "desc" : "asc") : requestedOrder
         const sortColumn = SessionTable.time_updated
-        const conditions: SQL[] = []
+        const conditions: SQL[] = [projectNotTrashed]
         if ("directory" in input) conditions.push(eq(SessionTable.directory, input.directory))
         if (input.workspaceID) conditions.push(eq(SessionTable.workspace_id, input.workspaceID))
         if ("project" in input) conditions.push(eq(SessionTable.project_id, input.project))
@@ -257,7 +262,10 @@ const layer = Layer.effect(
           .from(SessionMessageTable)
           .innerJoin(SessionTable, eq(SessionTable.id, SessionMessageTable.session_id))
           .where(
-            sql`(${SessionMessageTable.data} LIKE ${pattern} ESCAPE '\\' OR EXISTS (SELECT 1 FROM session_part WHERE session_part.message_id = session_message.id AND session_part.data LIKE ${pattern} ESCAPE '\\'))`,
+            and(
+              sql`(${SessionMessageTable.data} LIKE ${pattern} ESCAPE '\\' OR EXISTS (SELECT 1 FROM session_part WHERE session_part.message_id = session_message.id AND session_part.data LIKE ${pattern} ESCAPE '\\'))`,
+              projectNotTrashed,
+            ),
           )
           .orderBy(desc(SessionMessageTable.time_created), desc(SessionMessageTable.id))
           .limit(MESSAGE_SEARCH_CANDIDATES)

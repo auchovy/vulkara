@@ -2262,6 +2262,15 @@ export interface ProjectApi<E = never> {
 
   /** @deprecated Use `client.experimental.project.create`. Removed in the next minor. */
   readonly create: ExperimentalProjectCreateOperation<E>
+
+  /** @deprecated Use `client.experimental.project.trashed`. Removed in the next minor. */
+  readonly trashed: ExperimentalProjectTrashedOperation<E>
+
+  /** @deprecated Use `client.experimental.project.trash`. Removed in the next minor. */
+  readonly trash: ExperimentalProjectTrashOperation<E>
+
+  /** @deprecated Use `client.experimental.project.restore`. Removed in the next minor. */
+  readonly restore: ExperimentalProjectRestoreOperation<E>
 }
 
 export type ExperimentalProjectCreateInput = { readonly directory: AbsolutePath }
@@ -2270,8 +2279,26 @@ export type ExperimentalProjectCreateOperation<E = never> = (
   input: ExperimentalProjectCreateInput,
 ) => Effect.Effect<ExperimentalProjectCreateOutput, E>
 
+export type ExperimentalProjectTrashedOutput = ReadonlyArray<Project.Info>
+export type ExperimentalProjectTrashedOperation<E = never> = () => Effect.Effect<ExperimentalProjectTrashedOutput, E>
+
+export type ExperimentalProjectTrashInput = { readonly projectID: Project.ID }
+export type ExperimentalProjectTrashOutput = Project.Info
+export type ExperimentalProjectTrashOperation<E = never> = (
+  input: ExperimentalProjectTrashInput,
+) => Effect.Effect<ExperimentalProjectTrashOutput, E>
+
+export type ExperimentalProjectRestoreInput = { readonly projectID: Project.ID }
+export type ExperimentalProjectRestoreOutput = Project.Info
+export type ExperimentalProjectRestoreOperation<E = never> = (
+  input: ExperimentalProjectRestoreInput,
+) => Effect.Effect<ExperimentalProjectRestoreOutput, E>
+
 export interface ExperimentalProjectApi<E = never> {
   readonly create: ExperimentalProjectCreateOperation<E>
+  readonly trashed: ExperimentalProjectTrashedOperation<E>
+  readonly trash: ExperimentalProjectTrashOperation<E>
+  readonly restore: ExperimentalProjectRestoreOperation<E>
 }
 
 export type FormListInput = { readonly location?: { readonly directory?: string | undefined } | undefined }
@@ -3967,6 +3994,30 @@ export type ProjectCreateOutput = ExperimentalProjectCreateOutput
 
 /** @deprecated Use `ExperimentalProjectCreateOperation`. Removed in the next minor. */
 export type ProjectCreateOperation<E = never> = ExperimentalProjectCreateOperation<E>
+
+/** @deprecated Use `ExperimentalProjectTrashedOutput`. Removed in the next minor. */
+export type ProjectTrashedOutput = ExperimentalProjectTrashedOutput
+
+/** @deprecated Use `ExperimentalProjectTrashedOperation`. Removed in the next minor. */
+export type ProjectTrashedOperation<E = never> = ExperimentalProjectTrashedOperation<E>
+
+/** @deprecated Use `ExperimentalProjectTrashInput`. Removed in the next minor. */
+export type ProjectTrashInput = ExperimentalProjectTrashInput
+
+/** @deprecated Use `ExperimentalProjectTrashOutput`. Removed in the next minor. */
+export type ProjectTrashOutput = ExperimentalProjectTrashOutput
+
+/** @deprecated Use `ExperimentalProjectTrashOperation`. Removed in the next minor. */
+export type ProjectTrashOperation<E = never> = ExperimentalProjectTrashOperation<E>
+
+/** @deprecated Use `ExperimentalProjectRestoreInput`. Removed in the next minor. */
+export type ProjectRestoreInput = ExperimentalProjectRestoreInput
+
+/** @deprecated Use `ExperimentalProjectRestoreOutput`. Removed in the next minor. */
+export type ProjectRestoreOutput = ExperimentalProjectRestoreOutput
+
+/** @deprecated Use `ExperimentalProjectRestoreOperation`. Removed in the next minor. */
+export type ProjectRestoreOperation<E = never> = ExperimentalProjectRestoreOperation<E>
 
 /** @deprecated Use `ExperimentalFileWatchInput`. Removed in the next minor. */
 export type FileWatchInput = ExperimentalFileWatchInput

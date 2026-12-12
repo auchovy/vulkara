@@ -24,6 +24,7 @@ export const ProjectTable = sqliteTable("project", {
     .default(0)
     .$defaultFn(() => Date.now()),
   time_archived: integer(),
+  time_trashed: integer(),
   sandboxes: absoluteArrayColumn().notNull(),
   commands: text({ mode: "json" }).$type<{ start?: string }>(),
   prompt: text(),

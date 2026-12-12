@@ -187,6 +187,7 @@ export const clientSettings: Entry<SettingsRootTab>[] = [
 // Pages showing the selected server, and rows of its card on the Servers page.
 export const serverSettings: Entry<SettingsServerTab | "servers">[] = [
   { tab: "projects", label: "settings.tab.projects" },
+  { tab: "trash", label: "settings.tab.trash", keywords: "trash deleted restore recycle bin 回收站 删除" },
   { tab: "workspaces", label: "settings.tab.workspaces", keywords: "workspaces disk usage cleanup delete" },
   { tab: "providers", label: "settings.providers.title", keywords: "connect api key credentials" },
   { tab: "models", label: "settings.models.title", keywords: "model picker visibility" },

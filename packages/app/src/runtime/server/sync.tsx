@@ -117,13 +117,13 @@ function createServerSyncContextInner(serverSDK: ServerSDK, data: Data) {
     },
   })
 
-  // Mirrors the server's list: unarchived projects, most recently active first. Unknown projects join the list and
-  // archived ones leave it.
+  // Mirrors the server's list: unarchived, untrashed projects, most recently active first. Unknown projects join the
+  // list and archived or trashed ones leave it.
   function applyProjectUpdate(update: Parameters<typeof updateProjectInfo>[1]) {
     setGlobalStore("project", (projects) => {
       const rest = projects.filter((project) => project.id !== update.id)
 
-      if (update.time.archived) return rest
+      if (update.time.archived || update.time.trashed) return rest
 
       const previous = projects.find((project) => project.id === update.id)
 

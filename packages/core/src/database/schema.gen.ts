@@ -297,6 +297,7 @@ const schema: Omit<DatabaseMigration.Migration, "id"> = {
           \`time_initialized\` integer,
           \`time_active\` integer DEFAULT 0 NOT NULL,
           \`time_archived\` integer,
+          \`time_trashed\` integer,
           \`sandboxes\` text NOT NULL,
           \`commands\` text,
           \`prompt\` text

@@ -36,6 +36,8 @@ export const Time = Schema.Struct({
   updated: NonNegativeInt,
   active: NonNegativeInt,
   archived: optional(NonNegativeInt),
+  /** When the user moved the project to the trash; it leaves the lists until restored or deleted for good. */
+  trashed: optional(NonNegativeInt),
 }).annotate({ identifier: "Project.Time" })
 export interface Time extends Schema.Schema.Type<typeof Time> {}
 

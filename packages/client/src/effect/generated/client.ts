@@ -213,6 +213,11 @@ import type {
   ProjectRemoveOutput,
   ExperimentalProjectCreateInput,
   ExperimentalProjectCreateOutput,
+  ExperimentalProjectTrashedOutput,
+  ExperimentalProjectTrashInput,
+  ExperimentalProjectTrashOutput,
+  ExperimentalProjectRestoreInput,
+  ExperimentalProjectRestoreOutput,
   FormListInput,
   FormListOutput,
   PermissionRequestListInput,
@@ -1516,8 +1521,31 @@ const EndpointExperimentalProjectCreate =
       ),
     )
 
+const EndpointExperimentalProjectTrashed = (raw: RawClient["server.project"]) => () =>
+  preserveEffect<ExperimentalProjectTrashedOutput>()(
+    raw["experimental.project.trashed"]({}).pipe(Effect.mapError(mapClientError)),
+  )
+
+const EndpointExperimentalProjectTrash = (raw: RawClient["server.project"]) => (input: ExperimentalProjectTrashInput) =>
+  preserveEffect<ExperimentalProjectTrashOutput>()(
+    raw["experimental.project.trash"]({ params: { projectID: input["projectID"] } }).pipe(
+      Effect.mapError(mapClientError),
+    ),
+  )
+
+const EndpointExperimentalProjectRestore =
+  (raw: RawClient["server.project"]) => (input: ExperimentalProjectRestoreInput) =>
+    preserveEffect<ExperimentalProjectRestoreOutput>()(
+      raw["experimental.project.restore"]({ params: { projectID: input["projectID"] } }).pipe(
+        Effect.mapError(mapClientError),
+      ),
+    )
+
 const adaptGroupExperimentalProject = (raw: RawClient["server.project"]) => ({
   create: EndpointExperimentalProjectCreate(raw),
+  trashed: EndpointExperimentalProjectTrashed(raw),
+  trash: EndpointExperimentalProjectTrash(raw),
+  restore: EndpointExperimentalProjectRestore(raw),
 })
 
 const EndpointFormList = (raw: RawClient["server.form"]) => (input?: FormListInput) =>
@@ -2604,6 +2632,12 @@ const adaptClient = (raw: RawClient) => {
       ...client.project,
       /** @deprecated Use `client.experimental.project.create`. Removed in the next minor. */
       create: client.experimental.project.create,
+      /** @deprecated Use `client.experimental.project.trashed`. Removed in the next minor. */
+      trashed: client.experimental.project.trashed,
+      /** @deprecated Use `client.experimental.project.trash`. Removed in the next minor. */
+      trash: client.experimental.project.trash,
+      /** @deprecated Use `client.experimental.project.restore`. Removed in the next minor. */
+      restore: client.experimental.project.restore,
     },
     file: {
       ...client.file,

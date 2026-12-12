@@ -2,7 +2,6 @@ import { useDialog } from "@vulkara/ui/context/dialog"
 import { ConfirmDialog } from "@vulkara/ui/confirm-dialog"
 import { displayName } from "@vulkara/ui/project-avatar"
 import { Project } from "@vulkara/schema/project"
-import { useQueryClient } from "@tanstack/solid-query"
 import { useLanguage } from "@/runtime/i18n/language"
 import { ServerConnection } from "@/runtime/server/registry"
 import { useGlobal } from "@/runtime/server/runtime"
@@ -12,10 +11,13 @@ import { showToast } from "@/shell/notifications/toast"
 import type { LocalProject } from "@/shell/state/layout"
 import { useTabs } from "@/shell/tabs/tabs"
 import { notifySessionTabsRemoved } from "@/shell/titlebar/session-events"
+import { useProjectListsRefresh } from "./lists"
 
 /**
- * Confirms and deletes a project together with every session in it. The directory stays on disk: resolving it again
- * recreates the project. Open session tabs of the project close here, and `project.deleted` drops it from the lists.
+ * Confirms and moves a project to the trash, together with every session in it. It leaves every list at once, the
+ * sessions still running stop, and open session tabs of the project close here. The directory stays on disk, and the
+ * trash keeps the project for seven days: restoring it brings the sessions back, and the sweep deletes it for good
+ * afterwards.
  */
 export function useDeleteProject() {
   const dialog = useDialog()
@@ -23,7 +25,7 @@ export function useDeleteProject() {
   const global = useGlobal()
   const tabs = useTabs()
   const pins = usePinnedSessions()
-  const queryClient = useQueryClient()
+  const refreshLists = useProjectListsRefresh()
 
   return (conn: ServerConnection.Any, project: LocalProject) => {
     const projectID = project.id
@@ -35,7 +37,8 @@ export function useDeleteProject() {
 
     const confirm = async () => {
       try {
-        await ctx.sdk.api.project.remove({ projectID })
+        await ctx.sdk.api.experimental.project.trash({ projectID })
+
         const sessionIDs = tabs.store.flatMap((tab) => {
           if (tab.type !== "session" || tab.server !== server) return []
 
@@ -44,11 +47,7 @@ export function useDeleteProject() {
 
         pins.remove(sessionIDs)
         notifySessionTabsRemoved({ server, directory: project.worktree, sessionIDs })
-        void queryClient.invalidateQueries({ queryKey: ["home-sessions", conn], exact: true })
-        void queryClient.invalidateQueries({
-          queryKey: [ctx.sdk.scope, "settings-workspace-project-metadata"],
-          exact: true,
-        })
+        refreshLists(conn)
       } catch (cause) {
         showToast({
           title: language.t("project.delete.failed.title"),

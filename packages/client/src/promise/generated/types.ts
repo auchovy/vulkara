@@ -316,7 +316,7 @@ export type ProjectCommands = { start?: string }
 
 export type ProjectPrompt = string
 
-export type ProjectTime = { created: number; updated: number; active: number; archived?: number }
+export type ProjectTime = { created: number; updated: number; active: number; archived?: number; trashed?: number }
 
 export type PermissionID = string
 
@@ -4701,6 +4701,16 @@ export type ExperimentalProjectCreateInput = { readonly directory: string }
 
 export type ExperimentalProjectCreateOutput = Project
 
+export type ExperimentalProjectTrashedOutput = Array<Project>
+
+export type ExperimentalProjectTrashInput = { readonly projectID: string }
+
+export type ExperimentalProjectTrashOutput = Project
+
+export type ExperimentalProjectRestoreInput = { readonly projectID: string }
+
+export type ExperimentalProjectRestoreOutput = Project
+
 export type FormListInput = { readonly location?: { readonly directory?: string | undefined } | undefined }
 
 export type FormListOutput = { location: LocationPublicRef; data: Array<FormInfo> }
@@ -5747,6 +5757,21 @@ export type ProjectCreateInput = ExperimentalProjectCreateInput
 
 /** @deprecated Use `ExperimentalProjectCreateOutput`. Removed in the next minor. */
 export type ProjectCreateOutput = ExperimentalProjectCreateOutput
+
+/** @deprecated Use `ExperimentalProjectTrashedOutput`. Removed in the next minor. */
+export type ProjectTrashedOutput = ExperimentalProjectTrashedOutput
+
+/** @deprecated Use `ExperimentalProjectTrashInput`. Removed in the next minor. */
+export type ProjectTrashInput = ExperimentalProjectTrashInput
+
+/** @deprecated Use `ExperimentalProjectTrashOutput`. Removed in the next minor. */
+export type ProjectTrashOutput = ExperimentalProjectTrashOutput
+
+/** @deprecated Use `ExperimentalProjectRestoreInput`. Removed in the next minor. */
+export type ProjectRestoreInput = ExperimentalProjectRestoreInput
+
+/** @deprecated Use `ExperimentalProjectRestoreOutput`. Removed in the next minor. */
+export type ProjectRestoreOutput = ExperimentalProjectRestoreOutput
 
 /** @deprecated Use `ExperimentalFileWriteInput`. Removed in the next minor. */
 export type FileWriteInput = ExperimentalFileWriteInput

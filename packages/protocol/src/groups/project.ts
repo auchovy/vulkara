@@ -67,6 +67,46 @@ export const ProjectGroup = HttpApiGroup.make("server.project")
       }),
     ),
   )
+  .add(
+    HttpApiEndpoint.get("experimental.project.trashed", "/api/experimental/project/trashed", {
+      success: Schema.Array(Project.Info),
+    }).annotateMerge(
+      OpenApi.annotations({
+        identifier: "experimental.project.trashed",
+        summary: "List trashed projects",
+        description:
+          "Experimental: may change without compatibility guarantees. List the projects waiting in the trash, most recently trashed first.",
+      }),
+    ),
+  )
+  .add(
+    HttpApiEndpoint.delete("experimental.project.trash", "/api/experimental/project/:projectID", {
+      params: { projectID: Project.ID },
+      success: Project.Info,
+      error: ProjectNotFoundError,
+    }).annotateMerge(
+      OpenApi.annotations({
+        identifier: "experimental.project.trash",
+        summary: "Move project to trash",
+        description:
+          "Experimental: may change without compatibility guarantees. Move a project and its sessions to the trash, where restoring them, a permanent delete, or seven days ends it. Sessions still running stop.",
+      }),
+    ),
+  )
+  .add(
+    HttpApiEndpoint.post("experimental.project.restore", "/api/experimental/project/:projectID/restore", {
+      params: { projectID: Project.ID },
+      success: Project.Info,
+      error: ProjectNotFoundError,
+    }).annotateMerge(
+      OpenApi.annotations({
+        identifier: "experimental.project.restore",
+        summary: "Restore project",
+        description:
+          "Experimental: may change without compatibility guarantees. Take a project and its sessions back out of the trash.",
+      }),
+    ),
+  )
   .annotateMerge(
     OpenApi.annotations({
       title: "project",

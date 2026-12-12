@@ -4,6 +4,7 @@ export type SettingsRootTab =
   | "notifications"
   | "shortcuts"
   | "projects"
+  | "trash"
   | "workspaces"
   | "providers"
   | "models"
@@ -19,7 +20,14 @@ declare const pluginTab: unique symbol
 export type SettingsPluginTab = string & { readonly [pluginTab]: true }
 
 /** Root pages that show one server's settings: the selected server, or the default one. */
-export type SettingsServerTab = "projects" | "workspaces" | "providers" | "models" | "extensions" | "memory"
+export type SettingsServerTab =
+  | "projects"
+  | "trash"
+  | "workspaces"
+  | "providers"
+  | "models"
+  | "extensions"
+  | "memory"
 
 export type SettingsProjectTab = "general" | "workspaces" | "extensions"
 
@@ -50,6 +58,7 @@ const rootTabs: Record<SettingsRootTab, true> = {
   notifications: true,
   shortcuts: true,
   projects: true,
+  trash: true,
   workspaces: true,
   providers: true,
   models: true,

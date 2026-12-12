@@ -19,10 +19,11 @@ import { Menu } from "@vulkara/ui/menu"
 import { Tooltip } from "@vulkara/ui/tooltip"
 import { BrandWordmark } from "@vulkara/ui/brand-wordmark"
 import { displayName } from "@vulkara/ui/project-avatar"
+import { Project } from "@vulkara/schema/project"
 import { useLanguage } from "@/runtime/i18n/language"
 import { ServerConnection, useServers } from "@/runtime/server/registry"
 import { useGlobal } from "@/runtime/server/runtime"
-import { usePlatform } from "@/runtime/platform/platform"
+import { usePlatform, type ContextMenuItem } from "@/runtime/platform/platform"
 import { Persistence } from "@/runtime/persistence/schema"
 import { Persist, persisted } from "@/runtime/persistence/storage"
 import { arrayMove } from "@/runtime/array-move"
@@ -664,6 +665,14 @@ function ProjectRow(props: {
   // A folder on another machine has no place here to open, so that row leaves the menu entirely.
   const canReveal = () => props.actions.canReveal(group().conn)
 
+  // The global project stands for directories that belong to no repository, and an unregistered folder was never a
+  // project: neither has a project row the trash could take.
+  const canDelete = () => {
+    const id = group().project?.id
+
+    return !!id && id !== Project.ID.global
+  }
+
   const revealLabel = () =>
     language.t(
       fileManagerApp(platform.platform === "desktop" ? (platform.os ?? "unknown") : "unknown").actionLabel,
@@ -727,24 +736,31 @@ function ProjectRow(props: {
     const conn = group().conn
 
     // Every row carries a glyph: a menu where only some items have one reads as a list with holes in it.
-    const chosen = await show(
-      [
-        { id: "newSession", label: language.t("command.session.new"), icon: "newSession" },
-        { type: "separator" },
-        { id: "rename", label: language.t("common.rename"), icon: "rename" },
-        {
-          id: "fold",
-          label: language.t(props.folded() ? "replica.project.unfold" : "replica.project.fold"),
-          icon: props.folded() ? "unfold" : "fold",
-        },
-        { type: "separator" },
-        { id: "copyPath", label: language.t("session.location.copyPath"), icon: "copy" },
-        ...(canReveal() ? [{ id: "reveal", label: revealLabel(), icon: "reveal" }] : []),
-        { type: "separator" },
-        { id: "settings", label: `${language.t("project.settings.menu")}…`, icon: "project" },
-      ],
-      position,
+    const items: ContextMenuItem[] = [
+      { id: "newSession", label: language.t("command.session.new"), icon: "newSession" },
+      { type: "separator" },
+      { id: "rename", label: language.t("common.rename"), icon: "rename" },
+      {
+        id: "fold",
+        label: language.t(props.folded() ? "replica.project.unfold" : "replica.project.fold"),
+        icon: props.folded() ? "unfold" : "fold",
+      },
+      { type: "separator" },
+      { id: "copyPath", label: language.t("session.location.copyPath"), icon: "copy" },
+    ]
+
+    if (canReveal()) items.push({ id: "reveal", label: revealLabel(), icon: "reveal" })
+
+    items.push(
+      { type: "separator" },
+      { id: "settings", label: `${language.t("project.settings.menu")}…`, icon: "project" },
     )
+
+    // A folder the trash can take ends the menu under its own rule.
+    if (canDelete())
+      items.push({ type: "separator" }, { id: "delete", label: language.t("settings.projects.delete"), icon: "delete" })
+
+    const chosen = await show(items, position)
 
     if (chosen === "newSession") props.actions.openNewSession(conn, directory())
     else if (chosen === "rename") startRename()
@@ -752,6 +768,7 @@ function ProjectRow(props: {
     else if (chosen === "copyPath") void copyPath(directory())
     else if (chosen === "reveal") props.actions.reveal(conn, target())
     else if (chosen === "settings") props.actions.edit(conn, target())
+    else if (chosen === "delete") props.actions.remove(conn, target())
   }
 
   return (
@@ -879,6 +896,15 @@ function ProjectRow(props: {
               {language.t("project.settings.menu")}…
             </Menu.Item>
           </Menu.Group>
+          <Show when={canDelete()}>
+            <Menu.Separator />
+            <Menu.Group>
+              <Menu.GroupLabel>{language.t("menu.group.danger")}</Menu.GroupLabel>
+              <Menu.Item data-variant="critical" onSelect={() => props.actions.remove(group().conn, target())}>
+                {language.t("settings.projects.delete")}
+              </Menu.Item>
+            </Menu.Group>
+          </Show>
         </Menu.Context.Content>
       </Menu.Context.Portal>
     </Menu.Context>
@@ -946,7 +972,7 @@ function ConversationNav() {
     }
   }
 
-  // A cross-session delivery sends a letter from the sender's row to the recipient's. Only `deliver` stamps the
+  // A cross-session delivery sends a letter from the sender's row to the recipient's. Only `send` stamps the
   // envelope into the payload, so a person's own prompt never triggers it.
   createEffect(() => {
     for (const conn of global.servers.list()) {

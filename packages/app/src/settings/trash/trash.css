@@ -1,0 +1,54 @@
+/* The expiry sits with the row's controls, one step quieter than the buttons beside it. */
+.settings-trash-expiry {
+  color: var(--v2-text-text-muted);
+  font-size: var(--font-size-x-small);
+  font-weight: 400;
+  line-height: var(--line-height-compact);
+  white-space: nowrap;
+}
+
+.settings-trash-note {
+  padding-block: 12px;
+  color: var(--v2-text-text-muted);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: var(--line-height-base);
+}
+
+/* The empty state is the whole page, so it takes a mark and two lines instead of one bare sentence. */
+.settings-trash-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 48px 16px;
+  text-align: center;
+}
+
+.settings-trash-empty-mark {
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 2px;
+  border-radius: var(--settings-radius-md);
+  background: var(--v2-background-bg-layer-02);
+  color: var(--v2-icon-icon-muted);
+}
+
+.settings-trash-empty-title {
+  color: var(--v2-text-text-base);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: var(--line-height-compact);
+}
+
+.settings-trash-empty-description {
+  max-width: 42ch;
+  color: var(--v2-text-text-muted);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: var(--line-height-base);
+}

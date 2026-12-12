@@ -17,6 +17,7 @@ import { SettingsKeybinds } from "./keybinds/keybinds"
 import { SettingsNotifications } from "./notifications/notifications"
 import { SettingsProviders } from "./providers/providers"
 import { SettingsModels } from "./models/models"
+import { SettingsTrash } from "./trash/trash"
 import { SettingsServerGeneral, SettingsServerList } from "./servers/servers"
 import { SettingsServerSwitcher } from "./servers/switcher"
 import { SettingsServerUnavailable } from "./servers/unavailable"
@@ -51,6 +52,7 @@ const serverTabs = [
   { value: "extensions", icon: pageIcons.extensions, label: "settings.tab.extensions" },
   { value: "memory", icon: pageIcons.memory, label: "settings.tab.memory" },
   { value: "projects", icon: pageIcons.projects, label: "settings.tab.projects" },
+  { value: "trash", icon: pageIcons.trash, label: "settings.tab.trash" },
   { value: "workspaces", icon: pageIcons.workspaces, label: "settings.tab.workspaces" },
 ] as const
 
@@ -61,6 +63,7 @@ const serverPages = {
   extensions: { title: "settings.tab.extensions", description: "settings.extensions.description" },
   memory: { title: "settings.tab.memory", description: "settings.memory.description" },
   projects: { title: "settings.projects.title", description: "settings.projects.description" },
+  trash: { title: "settings.tab.trash", description: "settings.trash.description" },
   workspaces: { title: "settings.tab.workspaces", description: "settings.workspaces.description" },
 } as const
 
@@ -417,6 +420,9 @@ function RootSettings() {
                   })
                 }
               />
+            </Tabs.Content>
+            <Tabs.Content value="trash" class="settings-panel" data-scrollable>
+              <SettingsTrash server={server} headerAction={<SettingsServerSwitcher />} />
             </Tabs.Content>
             <Tabs.Content value="workspaces" class="settings-panel" data-scrollable>
               <SettingsWorkspaces

@@ -2,12 +2,13 @@ import { describe, expect } from "bun:test"
 import { $ } from "bun"
 import fs from "fs/promises"
 import path from "path"
-import { Effect, Layer, Stream } from "effect"
+import { Duration, Effect, Layer, Stream } from "effect"
+import { eq } from "drizzle-orm"
 import { AppNodeBuilder } from "@vulkara/core/effect/app-node-builder"
 import { LayerNode } from "@vulkara/util/effect/layer-node"
 import { Bus } from "@vulkara/core/bus"
 import { Database } from "@vulkara/core/database/database"
-import { Project } from "@vulkara/core/project"
+import { Project, TRASH_RETENTION } from "@vulkara/core/project"
 import { ProjectSchema } from "@vulkara/core/project/schema"
 import { ProjectTable } from "@vulkara/core/project/sql"
 import { SessionTable } from "@vulkara/core/session/sql"
@@ -914,6 +915,89 @@ describe("Project.resolve", () => {
           Project.ID.make(yield* Effect.promise(() => rootCommit(tmp.path))),
         )
       }).pipe(Effect.provide(counted().layer))
+    }),
+  )
+})
+
+describe("Project.trash", () => {
+  it.effect("takes a Project out of the lists until it is restored", () =>
+    Effect.gen(function* () {
+      const db = (yield* Database.Service).db
+      const project = yield* Project.Service
+      const id = Project.ID.make("trash")
+      yield* db
+        .insert(ProjectTable)
+        .values({
+          id,
+          worktree: abs("/trash"),
+          sandboxes: [],
+          time_created: 1,
+          time_updated: 1,
+          time_active: 1,
+        })
+        .run()
+
+      const trashed = yield* project.trash(id)
+      expect(trashed.time.trashed).toBeGreaterThan(0)
+      expect(yield* project.list()).toEqual([])
+      expect(yield* project.list({ trashed: true })).toMatchObject([{ id, canonical: abs("/trash") }])
+
+      // Trashing again keeps the first window instead of extending the Project's stay.
+      expect((yield* project.trash(id)).time.trashed).toBe(trashed.time.trashed)
+
+      expect((yield* project.restore(id)).time.trashed).toBeUndefined()
+      expect((yield* project.list()).map((item) => item.id)).toEqual([id])
+      expect(yield* project.list({ trashed: true })).toEqual([])
+    }),
+  )
+
+  it.effect("deletes a Project that waited out the retention window and leaves a fresh one in the trash", () =>
+    Effect.gen(function* () {
+      const db = (yield* Database.Service).db
+      const project = yield* Project.Service
+      const now = Date.now()
+      const expired = Project.ID.make("expired")
+      const fresh = Project.ID.make("fresh")
+      const row = (id: Project.ID, directory: string, trashed: number) => ({
+        id,
+        worktree: abs(directory),
+        sandboxes: [],
+        time_created: 1,
+        time_updated: 1,
+        time_active: 1,
+        time_trashed: trashed,
+      })
+      yield* db
+        .insert(ProjectTable)
+        .values([
+          row(expired, "/expired", now - Duration.toMillis(TRASH_RETENTION) - 1_000),
+          row(fresh, "/fresh", now - Duration.toMillis(TRASH_RETENTION) + 60_000),
+        ])
+        .run()
+      yield* db
+        .insert(SessionTable)
+        .values({
+          id: Session.ID.make("ses_expired"),
+          project_id: expired,
+          slug: "expired",
+          directory: abs("/expired"),
+          path: "",
+          version: "1",
+        })
+        .run()
+
+      yield* project.sweep()
+
+      expect(yield* project.get(expired)).toBeUndefined()
+      // The sessions cascade with the row, so nothing is left behind for the lists to find again.
+      expect(
+        yield* db
+          .select()
+          .from(SessionTable)
+          .where(eq(SessionTable.id, Session.ID.make("ses_expired")))
+          .all(),
+      ).toEqual([])
+      expect((yield* project.list({ trashed: true })).map((item) => item.id)).toEqual([fresh])
     }),
   )
 })

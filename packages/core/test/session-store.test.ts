@@ -141,6 +141,37 @@ describe("SessionStore", () => {
     }),
   )
 
+  it.effect("hides the sessions of a project waiting in the trash until it is restored", () =>
+    Effect.gen(function* () {
+      yield* seedSessions([
+        { id: "ses_visible", updated: 20, title: "Visible work" },
+        { id: "ses_older", updated: 10, title: "Older work" },
+      ])
+      const database = yield* Database.Service
+      const store = yield* SessionStore.Service
+      const titles = () =>
+        store.list({ search: "work" }).pipe(Effect.map((sessions) => sessions.map((session) => String(session.id))))
+
+      expect(yield* titles()).toEqual(["ses_visible", "ses_older"])
+
+      yield* database.db
+        .update(ProjectTable)
+        .set({ time_trashed: Date.now() })
+        .where(eq(ProjectTable.id, Project.ID.global))
+        .run()
+
+      expect(yield* titles()).toEqual([])
+
+      yield* database.db
+        .update(ProjectTable)
+        .set({ time_trashed: null })
+        .where(eq(ProjectTable.id, Project.ID.global))
+        .run()
+
+      expect(yield* titles()).toEqual(["ses_visible", "ses_older"])
+    }),
+  )
+
   it.effect("pages messages by durable sequence, not timestamp or ID, and scopes cursor lookup", () =>
     Effect.gen(function* () {
       const sessionID = Session.ID.make("ses_messages")

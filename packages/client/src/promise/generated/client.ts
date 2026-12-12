@@ -207,6 +207,11 @@ import type {
   ProjectRemoveOutput,
   ExperimentalProjectCreateInput,
   ExperimentalProjectCreateOutput,
+  ExperimentalProjectTrashedOutput,
+  ExperimentalProjectTrashInput,
+  ExperimentalProjectTrashOutput,
+  ExperimentalProjectRestoreInput,
+  ExperimentalProjectRestoreOutput,
   FormListInput,
   FormListOutput,
   PermissionRequestListInput,
@@ -1166,6 +1171,39 @@ export function make(options: ClientOptions) {
               body: { directory: input["directory"] },
               successStatus: 200,
               declaredStatuses: [400, 401],
+              empty: false,
+            },
+            requestOptions,
+          ),
+        trashed: (requestOptions?: RequestOptions) =>
+          request<ExperimentalProjectTrashedOutput>(
+            {
+              method: "GET",
+              path: `/api/experimental/project/trashed`,
+              successStatus: 200,
+              declaredStatuses: [400, 401],
+              empty: false,
+            },
+            requestOptions,
+          ),
+        trash: (input: ExperimentalProjectTrashInput, requestOptions?: RequestOptions) =>
+          request<ExperimentalProjectTrashOutput>(
+            {
+              method: "DELETE",
+              path: `/api/experimental/project/${encodeURIComponent(input.projectID)}`,
+              successStatus: 200,
+              declaredStatuses: [400, 401, 404],
+              empty: false,
+            },
+            requestOptions,
+          ),
+        restore: (input: ExperimentalProjectRestoreInput, requestOptions?: RequestOptions) =>
+          request<ExperimentalProjectRestoreOutput>(
+            {
+              method: "POST",
+              path: `/api/experimental/project/${encodeURIComponent(input.projectID)}/restore`,
+              successStatus: 200,
+              declaredStatuses: [400, 401, 404],
               empty: false,
             },
             requestOptions,
@@ -3418,6 +3456,12 @@ export function make(options: ClientOptions) {
       ...client.project,
       /** @deprecated Use `client.experimental.project.create`. Removed in the next minor. */
       create: client.experimental.project.create,
+      /** @deprecated Use `client.experimental.project.trashed`. Removed in the next minor. */
+      trashed: client.experimental.project.trashed,
+      /** @deprecated Use `client.experimental.project.trash`. Removed in the next minor. */
+      trash: client.experimental.project.trash,
+      /** @deprecated Use `client.experimental.project.restore`. Removed in the next minor. */
+      restore: client.experimental.project.restore,
     },
     file: {
       ...client.file,

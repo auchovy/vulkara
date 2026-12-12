@@ -16,6 +16,7 @@ import { PersistentPty } from "@vulkara/core/persistent-pty"
 import { Project } from "@vulkara/core/project"
 import { Worktree } from "@vulkara/core/worktree"
 import { Session } from "@vulkara/core/session"
+import { SessionExecution } from "@vulkara/core/session/execution"
 import { SessionStore } from "@vulkara/core/session/store"
 import { Knowledge } from "@vulkara/core/knowledge"
 import { Instance } from "@vulkara/core/instance/service"
@@ -70,6 +71,7 @@ const applicationServiceNodes = [
   Worktree.node,
   Session.node,
   SessionStore.node,
+  SessionExecution.node,
   Knowledge.node,
   Instance.node,
   SessionTransfer.node,
