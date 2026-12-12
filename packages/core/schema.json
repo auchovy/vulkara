@@ -1,8 +1,8 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "45f89e62-f78a-42b9-8402-9c9678481892",
-  "prevIds": ["d91d05b5-25d7-4afd-8ce1-f8f061216a18"],
+  "id": "afb4b2aa-bdca-4905-8369-88fb49d5ba63",
+  "prevIds": ["45f89e62-f78a-42b9-8402-9c9678481892"],
   "ddl": [
     {
       "name": "account_state",
@@ -1915,6 +1915,16 @@
       "default": null,
       "generated": null,
       "name": "time_archived",
+      "entityType": "columns",
+      "table": "project"
+    },
+    {
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "time_trashed",
       "entityType": "columns",
       "table": "project"
     },
