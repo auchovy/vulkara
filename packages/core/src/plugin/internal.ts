@@ -87,12 +87,11 @@ import { QuestionTool } from "../tool/plugin/question.js"
 import { ReadToolFileSystem } from "../tool/read-filesystem.js"
 import { ReadTool } from "../tool/plugin/read.js"
 import { ArtifactTools } from "../tool/plugin/artifact.js"
-import { DeliverTool } from "../tool/plugin/deliver.js"
 import { ForkTool } from "../tool/plugin/fork.js"
-import { SteerTool } from "../tool/plugin/steer.js"
+import { SendTool } from "../tool/plugin/send.js"
+import { SendInboxTool } from "../tool/plugin/sendinbox.js"
 import { SessionsTool } from "../tool/plugin/sessions.js"
 import { TranscriptTool } from "../tool/plugin/transcript.js"
-import { QueueTool } from "../tool/plugin/queue.js"
 import { RecallTool } from "../tool/plugin/recall.js"
 import { SessionCreateTool } from "../tool/plugin/session-create.js"
 import { KnowledgeTools } from "../tool/plugin/knowledge.js"
@@ -282,11 +281,10 @@ const pre = [
   QuestionTool.Plugin,
   ReadTool.Plugin,
   ArtifactTools.Plugin,
-  DeliverTool.Plugin,
+  SendTool.Plugin,
+  SendInboxTool.Plugin,
   SessionsTool.Plugin,
   TranscriptTool.Plugin,
-  QueueTool.Plugin,
-  SteerTool.Plugin,
   RecallTool.Plugin,
   ForkTool.Plugin,
   SessionCreateTool.Plugin,

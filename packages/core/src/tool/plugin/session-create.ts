@@ -12,8 +12,8 @@ export const description = [
   "Create a new session in this project and return its id. A session is a conversation, not a file.",
   "The new session is complete on its own: it appears in the session list and takes messages like any other session. It is attached to this session for display only, not as a subagent.",
   "Use it when the work should continue in a fresh context instead of this session: a long task that would fill this one, or a task for a different agent.",
-  "Pass `prompt` to start the new session immediately with the first message; omit it to leave the session idle and deliver to it later.",
-  "This session does not see what happens inside it. Address it with `deliver({ to, text })`, the same way as any other session.",
+  "Pass `prompt` to start the new session immediately with the first message; omit it to leave the session idle and send to it later.",
+  "This session does not see what happens inside it. Address it with `send({ to, text })`, the same way as any other session.",
   "To start an agent that runs this task and reports back to you, use `subagent` instead.",
 ].join("\n")
 
@@ -75,7 +75,7 @@ export const Plugin = {
                 `The session that created you is "${parent?.title?.trim() || context.sessionID}" (${context.sessionID}).`,
                 input.title ? `You were given the title "${input.title}" at creation.` : undefined,
                 purpose ? `The creator stated this purpose: ${purpose}` : "The creator stated no specific purpose.",
-                "The creator cannot see how you work; it only sends you later messages with deliver and asks for your result when it needs one.",
+                "The creator cannot see how you work; it only sends you later messages with send and asks for your result when it needs one.",
               ]
                 .filter((line): line is string => line !== undefined)
                 .join("\n")
@@ -83,7 +83,7 @@ export const Plugin = {
               const created = yield* ctx.session
                 .create({
                   // The parent is display lineage, not subagent ownership: the new session appears in the session list
-                  // and is driven by `deliver`, while only `subagent` marks an internal child agent.
+                  // and is driven by `send`, while only `subagent` marks an internal child agent.
                   parentID: context.sessionID,
                   title: input.title,
                   metadata: { createdBy: { sessionID: context.sessionID } },
@@ -113,8 +113,8 @@ export const Plugin = {
                   `Created session @${title} (${created.id}).`,
                   input.prompt
                     ? "It starts on the message you passed."
-                    : "It is idle until something is delivered to it.",
-                  `Address it later with deliver({ to: "${created.id}", text: "..." }).`,
+                    : "It is idle until something is sent to it.",
+                  `Address it later with send({ to: "${created.id}", text: "..." }).`,
                 ].join("\n"),
                 metadata: { sessionID: created.id },
               }

@@ -301,10 +301,9 @@ type ToolTitle = { readonly live: UiI18nOrdinaryKey; readonly done: UiI18nOrdina
  */
 const TOOL_TITLES = {
   create: { live: "ui.answer.call.create", done: "ui.answer.call.create.done" },
-  deliver: { live: "ui.answer.call.deliver", done: "ui.answer.call.deliver.done" },
+  send: { live: "ui.answer.call.send", done: "ui.answer.call.send.done" },
+  sendinbox: { live: "ui.answer.call.sendinbox", done: "ui.answer.call.sendinbox.done" },
   fork: { live: "ui.answer.call.fork", done: "ui.answer.call.fork.done" },
-  queue: { live: "ui.answer.call.queue", done: "ui.answer.call.queue.done" },
-  steer: { live: "ui.answer.call.steer", done: "ui.answer.call.steer.done" },
   recall: { live: "ui.answer.call.recall", done: "ui.answer.call.recall.done" },
   sessions: { live: "ui.answer.call.sessions", done: "ui.answer.call.sessions.done" },
   transcript: { live: "ui.answer.call.transcript", done: "ui.answer.call.transcript.done" },
@@ -362,10 +361,9 @@ function toolTitle(
 /** The short noun a summary calls a tool by: English keeps the advertised name, Chinese names the action. */
 const TOOL_NAMES = {
   create: "ui.answer.tool.name.create",
-  deliver: "ui.answer.tool.name.deliver",
+  send: "ui.answer.tool.name.send",
+  sendinbox: "ui.answer.tool.name.sendinbox",
   fork: "ui.answer.tool.name.fork",
-  queue: "ui.answer.tool.name.queue",
-  steer: "ui.answer.tool.name.steer",
   recall: "ui.answer.tool.name.recall",
   sessions: "ui.answer.tool.name.sessions",
   transcript: "ui.answer.tool.name.transcript",

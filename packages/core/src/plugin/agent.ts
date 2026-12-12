@@ -59,7 +59,8 @@ export const Plugin = define({
         item.mode = "primary"
         item.permissions.push(
           { action: "question", resource: "*", effect: "allow" },
-          { action: "deliver", resource: "*", effect: "allow" },
+          { action: "send", resource: "*", effect: "allow" },
+          { action: "sendinbox", resource: "*", effect: "allow" },
         )
       })
 
@@ -71,7 +72,8 @@ export const Plugin = define({
         item.permissions.push(
           { action: "question", resource: "*", effect: "deny" },
           { action: "subagent", resource: "*", effect: "deny" },
-          { action: "deliver", resource: "*", effect: "allow" },
+          { action: "send", resource: "*", effect: "allow" },
+          { action: "sendinbox", resource: "*", effect: "allow" },
         )
       })
 
@@ -94,7 +96,8 @@ export const Plugin = define({
           { action: "read", resource: "*.env.example", effect: "allow" },
           { action: "subagent", resource: "*", effect: "deny" },
           { action: "external_directory", resource: "*", effect: "allow" },
-          { action: "deliver", resource: "*", effect: "allow" },
+          { action: "send", resource: "*", effect: "allow" },
+          { action: "sendinbox", resource: "*", effect: "allow" },
           { action: "knowledge_search", resource: "*", effect: "allow" },
         )
       })

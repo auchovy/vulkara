@@ -8,7 +8,8 @@ import { Permission } from "@vulkara/core/permission"
 import { Session } from "@vulkara/core/session"
 import { SessionSchema } from "@vulkara/core/session/schema"
 import { Tool } from "@vulkara/core/tool"
-import { DeliverTool } from "@vulkara/core/tool/plugin/deliver"
+import { SendTool } from "@vulkara/core/tool/plugin/send"
+import { SendInboxTool } from "@vulkara/core/tool/plugin/sendinbox"
 import { AbsolutePath } from "@vulkara/core/schema"
 import { Money } from "@vulkara/schema/money"
 import { Project } from "@vulkara/schema/project"
@@ -25,7 +26,7 @@ const targetID = id("target")
 const duplicateID = id("duplicate")
 const uniqueID = id("unique")
 const sealedID = id("sealed")
-const deliveredID = SessionMessage.ID.make("msg_deliver_sent")
+const deliveredID = SessionMessage.ID.make("msg_sent")
 const at = DateTime.makeUnsafe(0)
 
 const it = testEffect(
@@ -38,7 +39,7 @@ const it = testEffect(
 const session = (id: Session.ID, title: string, directory = "/project", archived = false) =>
   SessionSchema.Info.make({
     id,
-    projectID: Project.ID.make("prj_deliver"),
+    projectID: Project.ID.make("prj_send"),
     cost: Money.USD.zero,
     tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
     time: archived ? { created: at, updated: at, archived: at } : { created: at, updated: at },
@@ -46,18 +47,21 @@ const session = (id: Session.ID, title: string, directory = "/project", archived
     location: { directory: AbsolutePath.make(directory) },
   })
 
+type Prompt = {
+  id?: SessionMessage.ID
+  sessionID: Session.ID
+  text: string
+  files?: readonly { uri: string; name?: string; description?: string }[]
+  metadata?: Record<string, unknown>
+  delivery?: SessionInbox.Delivery
+  resume?: boolean
+}
+
 const setup = (directory = "/project") =>
   Effect.gen(function* () {
-    const prompts: Array<{
-      id?: SessionMessage.ID
-      sessionID: Session.ID
-      text: string
-      files?: readonly { uri: string; name?: string; description?: string }[]
-      metadata?: Record<string, unknown>
-      delivery?: SessionInbox.Delivery
-      resume?: boolean
-    }> = []
+    const prompts: Prompt[] = []
     const asserts: unknown[] = []
+    const interruptions: Session.ID[] = []
     const sessions = [
       session(targetID, "Reviewer"),
       session(duplicateID, "Reviewer"),
@@ -66,10 +70,14 @@ const setup = (directory = "/project") =>
     ]
     const self = session(selfID, "Build", directory)
 
-    yield* registerToolPlugin(DeliverTool.Plugin, {
+    const assert = (input: unknown) =>
+      Effect.sync(() => {
+        asserts.push(input)
+      })
+    const overrides = {
       event: { subscribe: () => Stream.empty },
       session: {
-        get: ({ sessionID }) =>
+        get: ({ sessionID }: { sessionID: Session.ID }) =>
           sessionID === self.id
             ? Effect.succeed(self)
             : Effect.succeed(sessions.find((session) => session.id === sessionID)).pipe(
@@ -77,12 +85,12 @@ const setup = (directory = "/project") =>
                   session ? Effect.succeed(session) : Effect.fail(new Error(`Session not found: ${sessionID}`)),
                 ),
               ),
-        list: (input) =>
+        list: (input?: { search?: string }) =>
           Effect.succeed({
             data: sessions.filter((session) => !input?.search || session.title === input.search),
             cursor: {},
           }),
-        prompt: (input) =>
+        prompt: (input: Prompt) =>
           Effect.sync(() => {
             prompts.push(input)
             return SessionInbox.User.make({
@@ -93,55 +101,82 @@ const setup = (directory = "/project") =>
               time: { created: at },
             })
           }),
+        interrupt: ({ sessionID }: { sessionID: Session.ID }) =>
+          Effect.sync(() => {
+            interruptions.push(sessionID)
+            return { interrupted: true }
+          }),
+        inbox: {
+          list: () =>
+            Effect.succeed([
+              SessionInbox.User.make({
+                id: SessionMessage.ID.make("msg_mine"),
+                sessionID: targetID,
+                payload: { text: "instruction", metadata: { delivery: { from: { sessionID: selfID } } } },
+                delivery: "queue",
+                time: { created: at },
+              }),
+              SessionInbox.User.make({
+                id: SessionMessage.ID.make("msg_person"),
+                sessionID: targetID,
+                payload: { text: "instruction" },
+                delivery: "queue",
+                time: { created: at },
+              }),
+            ]),
+          cancel: () => Effect.void,
+          update: () => Effect.void,
+        },
       },
-    }).pipe(
-      Effect.provide(
-        permissionLayer({
-          assert: (input) =>
-            Effect.sync(() => {
-              asserts.push(input)
-            }),
-        }),
-      ),
+    }
+
+    yield* registerToolPlugin(SendTool.Plugin, overrides).pipe(
+      Effect.provide(permissionLayer({ assert })),
+    )
+    yield* registerToolPlugin(SendInboxTool.Plugin, overrides).pipe(
+      Effect.provide(permissionLayer({ assert })),
     )
 
-    return { registry: yield* Tool.Service, prompts, asserts }
+    return { registry: yield* Tool.Service, prompts, asserts, interruptions }
   })
 
-const call = (registry: Tool.Interface, input: unknown, sessionID = selfID) =>
+const call = (registry: Tool.Interface, tool: string, input: unknown, sessionID = selfID) =>
   executeTool(registry, {
     sessionID,
     ...toolIdentity,
-    call: { type: "tool-call", id: "call-deliver", name: "deliver", input },
+    call: { type: "tool-call", id: `call-${tool}`, name: tool, input },
   })
 
-describe("DeliverTool", () => {
-  it.effect("delivers to a session ID with a readable envelope", () =>
+describe("SendTool", () => {
+  it.effect("delivers at the next step boundary with a readable envelope", () =>
     Effect.gen(function* () {
-      const { registry, prompts, asserts } = yield* setup()
+      const { registry, prompts, asserts, interruptions } = yield* setup()
 
-      const result = yield* call(registry, { to: targetID, text: "Check the failing build." })
+      const result = yield* call(registry, "send", { to: targetID, text: "Check the failing build." })
 
       expect(result.status).toBe("completed")
-      expect(result.output).toMatchObject({ sessionID: targetID, status: "queued" })
+      expect(result.output).toMatchObject({ sessionID: targetID, delivery: "steer", interrupted: false })
       const messageID = result.output?.messageID
       expect(messageID).toBeString()
       expect(messageID).toBe(prompts[0]?.id ?? "")
-      expect(asserts).toMatchObject([{ action: "deliver", resources: [targetID] }])
+      expect(asserts).toMatchObject([{ action: "send", resources: [targetID] }])
+      expect(interruptions).toEqual([])
       expect(prompts).toHaveLength(1)
-      expect(prompts[0]).toMatchObject({ sessionID: targetID, delivery: "queue", resume: true })
+      expect(prompts[0]).toMatchObject({ sessionID: targetID, delivery: "steer", resume: true })
       const text = prompts[0]?.text ?? ""
-      expect(text).toContain("⟦cross-session delivery⟧")
+      expect(text).toContain("⟦cross-session message⟧")
       expect(text).toContain(`from: @Build (${selfID})`)
+      expect(text).toContain("delivery: at the target's next step boundary")
       expect(text).toContain("intent: request")
-      expect(text).toContain(`reply_to: none`)
+      expect(text).toContain("reply_to: none")
       expect(text).toContain("expects_reply: yes")
       expect(text).toMatch(/sent_at: \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/)
+      expect(text).toContain(`reply_with: send({ to: "${selfID}"`)
       expect(text).toContain(`messageID: "${messageID}"`)
       expect(text).toContain("⟦message⟧")
       expect(text).toContain("Check the failing build.")
       expect(prompts[0]?.metadata).toMatchObject({
-        delivery: { from: { sessionID: selfID }, to: targetID, intent: "request" },
+        delivery: { from: { sessionID: selfID }, to: targetID, mode: "steer", intent: "request" },
       })
     }),
   )
@@ -150,11 +185,11 @@ describe("DeliverTool", () => {
     Effect.gen(function* () {
       const { registry, prompts } = yield* setup()
 
-      expect(yield* call(registry, { to: "Docs", text: "Read the design." })).toMatchObject({
+      expect(yield* call(registry, "send", { to: "Docs", text: "Read the design." })).toMatchObject({
         status: "completed",
         output: { sessionID: uniqueID },
       })
-      expect(yield* call(registry, { to: `@session:${targetID}`, text: "Read the design." })).toMatchObject({
+      expect(yield* call(registry, "sendinbox", { to: `@session:${targetID}`, text: "Read the design." })).toMatchObject({
         status: "completed",
         output: { sessionID: targetID },
       })
@@ -166,41 +201,57 @@ describe("DeliverTool", () => {
     Effect.gen(function* () {
       const { registry, prompts } = yield* setup()
 
-      expect(yield* call(registry, { to: selfID, text: "Loop." })).toMatchObject({ status: "error" })
-      const ambiguous = yield* call(registry, { to: "Reviewer", text: "Which one?" })
+      expect(yield* call(registry, "send", { to: selfID, text: "Loop." })).toMatchObject({ status: "error" })
+      const ambiguous = yield* call(registry, "send", { to: "Reviewer", text: "Which one?" })
       expect(ambiguous.status).toBe("error")
       expect(ambiguous.error?.message).toContain(targetID)
       expect(ambiguous.error?.message).toContain(duplicateID)
-      expect(yield* call(registry, { to: targetID, intent: "reply", text: "Done." })).toMatchObject({
-        status: "error",
-      })
+      for (const tool of ["send", "sendinbox"]) {
+        const reply = yield* call(registry, tool, { to: targetID, intent: "reply", text: "Done." })
+        expect(reply.status).toBe("error")
+        expect(reply.error?.message).toContain("replyTo")
+      }
       expect(prompts).toHaveLength(0)
     }),
   )
 
-  it.effect("refuses an archived target and queues nothing", () =>
+  it.effect("refuses an archived target and sends nothing", () =>
     Effect.gen(function* () {
       const { registry, prompts } = yield* setup()
 
-      const sealed = yield* call(registry, { to: sealedID, text: "Wake up." })
+      const sealed = yield* call(registry, "send", { to: sealedID, text: "Wake up." })
       expect(sealed.status).toBe("error")
       expect(sealed.error?.message).toContain("is archived and takes no work")
       expect(prompts).toHaveLength(0)
     }),
   )
 
-  it.effect("answers with replyTo and always queues", () =>
+  it.effect("interrupts only when asked and reports pending messages from here", () =>
+    Effect.gen(function* () {
+      const { registry, prompts, interruptions } = yield* setup()
+
+      const queued = yield* call(registry, "send", { to: targetID, text: "Keep going." })
+      expect(queued.output).toMatchObject({ interrupted: false, pendingFromHere: 1 })
+      expect(interruptions).toEqual([])
+
+      const stopped = yield* call(registry, "send", { to: targetID, text: "Stop.", interrupt: true })
+      expect(stopped.output).toMatchObject({ interrupted: true, pendingFromHere: 1 })
+      expect(interruptions).toEqual([targetID])
+      expect(prompts[1]?.delivery).toBe("steer")
+    }),
+  )
+
+  it.effect("answers with replyTo", () =>
     Effect.gen(function* () {
       const { registry, prompts } = yield* setup()
 
-      yield* call(registry, {
+      yield* call(registry, "send", {
         to: targetID,
         intent: "reply",
         replyTo: { sessionID: targetID, messageID: deliveredID },
         text: "Finished.",
       })
 
-      expect(prompts[0]).toMatchObject({ sessionID: targetID, delivery: "queue" })
       const text = prompts[0]?.text ?? ""
       expect(text).toContain("intent: reply")
       expect(text).toContain(`reply_to: ${targetID}/${deliveredID}`)
@@ -212,7 +263,7 @@ describe("DeliverTool", () => {
     Effect.gen(function* () {
       const { registry, prompts } = yield* setup(process.cwd())
 
-      const result = yield* call(registry, {
+      const result = yield* call(registry, "send", {
         to: targetID,
         text: "Review the manifest.",
         files: [{ path: "package.json", description: "the package manifest" }],
@@ -233,7 +284,7 @@ describe("DeliverTool", () => {
     Effect.gen(function* () {
       const { registry, prompts } = yield* setup(process.cwd())
 
-      const result = yield* call(registry, {
+      const result = yield* call(registry, "send", {
         to: targetID,
         text: "Read this.",
         files: [{ path: "../outside-the-project.txt" }],
@@ -242,6 +293,26 @@ describe("DeliverTool", () => {
       expect(result.status).toBe("error")
       expect(result.error?.message).toContain("outside the project directory")
       expect(prompts).toHaveLength(0)
+    }),
+  )
+})
+
+describe("SendInboxTool", () => {
+  it.effect("queues the message behind the target's current work", () =>
+    Effect.gen(function* () {
+      const { registry, prompts, asserts } = yield* setup()
+
+      const result = yield* call(registry, "sendinbox", { to: targetID, text: "Run the suite after this." })
+
+      expect(result.status).toBe("completed")
+      expect(result.output).toMatchObject({ sessionID: targetID, delivery: "queue", pendingFromHere: 1 })
+      expect(asserts).toMatchObject([{ action: "sendinbox", resources: [targetID] }])
+      expect(prompts[0]).toMatchObject({ sessionID: targetID, delivery: "queue", resume: true })
+      expect(prompts[0]?.text).toContain("delivery: after the target finishes its current work")
+      expect(prompts[0]?.metadata).toMatchObject({ delivery: { mode: "queue", to: targetID } })
+      const [content] = result.content ?? []
+      expect(content?.type).toBe("text")
+      if (content?.type === "text") expect(content.text).toContain("Queued for @Reviewer")
     }),
   )
 })

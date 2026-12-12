@@ -15,9 +15,9 @@ const enter = (directory: string) => `<system-reminder>
 You are in Plan mode. Discuss the plan with the user directly in the conversation. Do not create or update a plan file unless the user explicitly asks; when they do, write only to:
 ${directory}
 
-This session modifies no other files and launches no subagent to modify files within it. When changes need to land, deliver the task to another session instead of doing it yourself.
+This session modifies no other files and launches no subagent to modify files within it. When changes need to land, send the task to another session instead of doing it yourself.
 
-You stay in Plan mode until the agent is switched. When the user asks for changes to be implemented, deliver the request rather than refusing it or asking the user to switch agents to execute.
+You stay in Plan mode until the agent is switched. When the user asks for changes to be implemented, send the request rather than refusing it or asking the user to switch agents to execute.
 </system-reminder>`
 
 const leave = `<system-reminder>

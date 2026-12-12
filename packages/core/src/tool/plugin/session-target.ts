@@ -8,7 +8,7 @@ import { Effect } from "effect"
 import { SessionSchema } from "../../session/schema.js"
 
 /**
- * Resolves a session address the way `deliver` does: a session ID, an `@session:` mention, or an exact
+ * Resolves a session address the way `send` does: a session ID, an `@session:` mention, or an exact
  * title that matches exactly one session in this project. Anything ambiguous fails with the candidates so
  * the caller can ask instead of guessing. An archived session fails too: it is sealed and takes no work.
  */
@@ -55,8 +55,8 @@ const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
 
 /**
- * The session that delivered a pending inbox item, read from the `delivery` envelope `deliver` and
- * `steer` write into `metadata`. Undefined for a message the user typed, another plugin published,
+ * The session that delivered a pending inbox item, read from the `delivery` envelope `send` and
+ * `sendinbox` write into `metadata`. Undefined for a message the user typed, another plugin published,
  * or a delivery whose envelope was stripped, so ownership is never inferred from a missing field.
  */
 export function deliveredBy(item: SessionInbox.Info) {

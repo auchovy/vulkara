@@ -6,8 +6,7 @@ import { SessionSchema } from "@vulkara/core/session/schema"
 import { ForkEmptyError, MessageNotFoundError, NotFoundError } from "@vulkara/core/session/error"
 import { parseDivergence, parseStatusPorcelain } from "@vulkara/core/git"
 import { ForkTool } from "@vulkara/core/tool/plugin/fork"
-import { SteerTool } from "@vulkara/core/tool/plugin/steer"
-import { QueueTool } from "@vulkara/core/tool/plugin/queue"
+import { SendTool } from "@vulkara/core/tool/plugin/send"
 import { SessionsTool } from "@vulkara/core/tool/plugin/sessions"
 import { RecallTool, planRecall, run as runRecall } from "@vulkara/core/tool/plugin/recall"
 import { Tool } from "@vulkara/core/tool"
@@ -71,19 +70,6 @@ const admitted = (id: SessionMessage.ID) =>
     time: { created: 0 },
     delivery: "queue",
     payload: { text: "instruction" },
-  })
-
-const queued = (input: { id: string; sessionID?: Session.ID; from?: Session.ID; text?: string }) =>
-  Schema.decodeUnknownSync(SessionInbox.Info)({
-    type: "user",
-    id: input.id,
-    sessionID: input.sessionID ?? TARGET,
-    time: { created: 0 },
-    delivery: "queue",
-    payload: {
-      text: input.text ?? "instruction",
-      ...(input.from ? { metadata: { delivery: { from: { sessionID: input.from } } } } : {}),
-    },
   })
 
 const call = (name: string, input: unknown) => ({
@@ -366,19 +352,19 @@ describe("built-in orchestrator tools", () => {
       expect(result.output.failed).toEqual([
         {
           id: "msg_delivered",
-          reason: "Not pending: already delivered or unknown. Use steer to send a corrected message.",
+          reason: "Not pending: already delivered or unknown. Use send to send a corrected message.",
         },
       ])
     }),
   )
 
-  effectIt.live("steer leaves the target alone unless interruption is asked for", () =>
+  effectIt.live("send leaves the target alone unless interruption is asked for", () =>
     Effect.gen(function* () {
       const registry = yield* Tool.Service
       let interrupted = false
       let delivered = 0
       let delivery: string | undefined
-      yield* registerToolPlugin(SteerTool.Plugin, {
+      yield* registerToolPlugin(SendTool.Plugin, {
         session: {
           get: (input) => Effect.succeed(info(input.sessionID)),
           interrupt: () =>
@@ -392,7 +378,7 @@ describe("built-in orchestrator tools", () => {
               delivered++
               delivery = input.delivery
 
-              return admitted(input.id ?? SessionMessage.ID.make("msg_steer"))
+              return admitted(input.id ?? SessionMessage.ID.make("msg_send"))
             }),
           inbox: {
             list: () => Effect.succeed([inboxItem("msg_mine", MINE), inboxItem("msg_user")]),
@@ -402,7 +388,7 @@ describe("built-in orchestrator tools", () => {
         },
       })
 
-      const result = yield* executeTool(registry, call("steer", { to: TARGET, text: "start over" }))
+      const result = yield* executeTool(registry, call("send", { to: TARGET, text: "start over" }))
 
       expect(result.status).toBe("completed")
       expect(interrupted).toBe(false)
@@ -411,65 +397,6 @@ describe("built-in orchestrator tools", () => {
       expect(result.output.interrupted).toBe(false)
       // The earlier delivery is left pending but reported, so the caller can decide to recall it.
       expect(result.output.pendingFromHere).toBe(1)
-    }),
-  )
-
-  effectIt.live("queue reports duplicates and never cancels anything", () =>
-    Effect.gen(function* () {
-      const registry = yield* Tool.Service
-      const cancelled: string[] = []
-      const pending = [
-        queued({ id: "msg_a", sessionID: MINE, from: OTHER }),
-        queued({ id: "msg_b", sessionID: MINE, from: OTHER }),
-        queued({ id: "msg_person", sessionID: MINE }),
-      ]
-      yield* registerToolPlugin(QueueTool.Plugin, {
-        session: {
-          get: ({ sessionID }) => Effect.succeed(info(sessionID)),
-          inbox: {
-            list: () => Effect.succeed(pending),
-            cancel: (input) =>
-              Effect.sync(() => {
-                cancelled.push(input.inboxID)
-              }),
-            update: () => Effect.void,
-          },
-        },
-      })
-
-      const listed = completed<{
-        items: Array<{ id: string; duplicates: number; from: string | null }>
-      }>(yield* executeTool(registry, call("queue", {})))
-
-      expect(listed.items.map((item) => item.duplicates)).toEqual([2, 2, 1])
-      expect(listed.items.map((item) => item.from)).toEqual([OTHER, OTHER, null])
-      expect(cancelled).toEqual([])
-    }),
-  )
-
-  effectIt.live("queue manages a direct child but refuses any other session", () =>
-    Effect.gen(function* () {
-      const registry = yield* Tool.Service
-      const child = info(OTHER, { parentID: MINE })
-      yield* registerToolPlugin(QueueTool.Plugin, {
-        session: {
-          get: ({ sessionID }) => Effect.succeed(sessionID === OTHER ? child : info(sessionID)),
-          inbox: {
-            list: () => Effect.succeed([queued({ id: "msg_child", sessionID: OTHER, from: TARGET })]),
-            cancel: () => Effect.void,
-            update: () => Effect.void,
-          },
-        },
-      })
-
-      const managed = completed<{ items: Array<{ id: string }> }>(
-        yield* executeTool(registry, call("queue", { sessionID: OTHER })),
-      )
-      expect(managed.items.map((item) => item.id)).toEqual(["msg_child"])
-
-      const refused = yield* executeTool(registry, call("queue", { sessionID: TARGET }))
-      expect(refused.status).toBe("error")
-      expect(refused.error?.message).toContain("direct child")
     }),
   )
 })
