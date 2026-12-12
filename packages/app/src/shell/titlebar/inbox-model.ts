@@ -7,7 +7,7 @@ import { ServerConnection, useServers } from "@/runtime/server/registry"
 import { canUseServer } from "@/runtime/server/health-machine"
 import { useLanguage } from "@/runtime/i18n/language"
 import { projectSettingsKey, useSettings } from "@/settings/model"
-import { useLayout } from "@/shell/state/layout"
+import { useCurrentRoute } from "@/shell/state/layout"
 import { useTabs } from "@/shell/tabs/tabs"
 import { sessionBusy, sessionRequests, type SessionRequests } from "@/shell/layout/project-avatar-state"
 import { pathKey } from "@/workspaces/path-key"
@@ -56,7 +56,7 @@ export function createSessionInbox(options: { archived?: boolean } = {}) {
   const global = useGlobal()
   const servers = useServers()
   const settings = useSettings()
-  const layout = useLayout()
+  const route = useCurrentRoute()
   const tabs = useTabs()
   const language = useLanguage()
   const queryClient = useQueryClient()
@@ -281,11 +281,14 @@ export function createSessionInbox(options: { archived?: boolean } = {}) {
   const byKey = createMemo(() => new Map(entries().map((entry) => [entry.key, entry])))
 
   const selected = (entry: InboxEntry) => {
-    const route = layout.route()
+    const current = route()
 
-    if (route.type !== "session" || route.server !== entry.server) return false
+    if (current.type !== "session" || current.server !== entry.server) return false
 
-    return route.sessionId === entry.session.id || entry.ctx.data.session.root(route.sessionId) === entry.session.id
+    return (
+      current.sessionId === entry.session.id ||
+      entry.ctx.data.session.root(current.sessionId) === entry.session.id
+    )
   }
 
   // Git info is not stored on the session, so load it for the rows a view shows and mark each location settled once

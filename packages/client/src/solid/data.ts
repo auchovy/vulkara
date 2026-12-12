@@ -213,6 +213,8 @@ type Store = {
     message: Record<string, SessionMessageInfo[]>
     messageCursor: Record<string, string | undefined>
     messageLoading: Record<string, boolean>
+    // Whether the first transcript read ended. A view tells an empty session apart from one still loading by it.
+    messageSettled: Record<string, boolean>
     // A restore keeps the anchor page and the newest window apart; these edges bound the unloaded rows between.
     messageGap: Record<string, SessionMessageGap | undefined>
     pending: Record<string, SessionInboxInfo[]>
@@ -385,6 +387,7 @@ export function createData(config: CreateDataInput) {
       message: {},
       messageCursor: {},
       messageLoading: {},
+      messageSettled: {},
       messageGap: {},
       pending: {},
       permission: {},
@@ -718,6 +721,7 @@ export function createData(config: CreateDataInput) {
         delete draft.message[sessionID]
         delete draft.messageCursor[sessionID]
         delete draft.messageLoading[sessionID]
+        delete draft.messageSettled[sessionID]
         delete draft.messageGap[sessionID]
         delete draft.pending[sessionID]
         if (messages.length) draft.message[sessionID] = messages
@@ -774,6 +778,7 @@ export function createData(config: CreateDataInput) {
         delete draft.message[sessionID]
         delete draft.messageCursor[sessionID]
         delete draft.messageLoading[sessionID]
+        delete draft.messageSettled[sessionID]
         delete draft.messageGap[sessionID]
         delete draft.pending[sessionID]
         delete draft.permission[sessionID]
@@ -1933,6 +1938,9 @@ export function createData(config: CreateDataInput) {
               // A resync replaces the transcript with the newest page, so any hole a restore left is gone.
               setStore("session", "messageGap", sessionID, undefined)
             })
+          }).finally(() => {
+            if (deletedAt.has(sessionID)) return
+            setStore("session", "messageSettled", sessionID, true)
           })
         },
         more(sessionID: string) {
@@ -1940,6 +1948,10 @@ export function createData(config: CreateDataInput) {
         },
         loading(sessionID: string) {
           return store.session.messageLoading[sessionID] ?? false
+        },
+        /** The first read of this transcript ended, whether it delivered rows or failed. */
+        settled(sessionID: string) {
+          return store.session.messageSettled[sessionID] ?? false
         },
         async loadMore(
           sessionID: string,

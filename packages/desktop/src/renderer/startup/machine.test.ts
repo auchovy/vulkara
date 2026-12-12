@@ -93,6 +93,7 @@ describe("desktop startup", () => {
     ["the locale", mounted.filter((event) => event.type !== "locale.settled"), "booting"],
     ["the route", mounted.filter((event) => event.type !== "route.preloaded"), "hydrating"],
     ["tabs", mounted, "hydrating"],
+    ["the first screen's data", [...mounted, { type: "tabs.ready" }], "hydrating"],
   ] satisfies [string, StartupEvent[], string][])(
     "shows the app with the server it has when %s never settle",
     (_name, events, waiting) => {
@@ -115,8 +116,17 @@ describe("desktop startup", () => {
     expect(selectFirstLaunch(result.state)).toBe(true)
   })
 
+  test("keeps the splash up until the first screen has its data", () => {
+    const waiting = replay([...mounted, { type: "tabs.ready" }])
+    const ready = replay([{ type: "first-screen.ready" }], waiting.state)
+
+    expect(waiting.state.status).toBe("hydrating")
+    expect(ready.state.status).toBe("fading")
+    expect(ready.effects).toEqual([fade])
+  })
+
   test("removes the overlay when its transition never ends", () => {
-    const fading = replay([...mounted, { type: "tabs.ready" }])
+    const fading = replay([...mounted, { type: "tabs.ready" }, { type: "first-screen.ready" }])
     const result = replay([{ type: "fade.timed-out" }, { type: "overlay.transition-ended" }], fading.state)
 
     expect(fading.state.status).toBe("fading")
@@ -127,7 +137,10 @@ describe("desktop startup", () => {
   })
 
   test("skips the fade under reduced motion", () => {
-    const result = replay([...mounted, { type: "tabs.ready" }], start({ reducedMotion: true }).state)
+    const result = replay(
+      [...mounted, { type: "tabs.ready" }, { type: "first-screen.ready" }],
+      start({ reducedMotion: true }).state,
+    )
 
     expect(result.state.status).toBe("revealed")
     expect(result.effects.at(-1)).toEqual([cancel])
@@ -143,7 +156,11 @@ describe("desktop startup", () => {
 
   test("waits for the preview wordmark to draw once the window is focused", () => {
     const preview = start({ firstLaunch: true, preview: true }).state
-    const ready = replay([...mounted, { type: "onboarding.settled" }, { type: "tabs.ready" }], preview)
+
+    const ready = replay(
+      [...mounted, { type: "onboarding.settled" }, { type: "tabs.ready" }, { type: "first-screen.ready" }],
+      preview,
+    )
 
     expect(selectDrawingPaused(preview)).toBe(true)
     expect(ready.state.status).toBe("hydrating")
@@ -177,6 +194,7 @@ describe("desktop startup", () => {
         ...mounted.slice(1),
         { type: "tabs.ready" },
         { type: "onboarding.settled" },
+        { type: "first-screen.ready" },
         { type: "overlay.transition-ended" },
       ],
       fresh.state,
@@ -196,6 +214,7 @@ describe("desktop startup", () => {
       [],
       hydration,
       [],
+      [],
       fade,
       [cancel],
     ])
@@ -204,7 +223,10 @@ describe("desktop startup", () => {
 
   test("follows a sidecar that moves before or after the window's own answer", () => {
     const early = replay([{ type: "sidecar.changed", data: moved }, ...mounted])
-    const late = replay([...mounted, { type: "tabs.ready" }, { type: "sidecar.changed", data: moved }])
+
+    const late = replay(
+      [...mounted, { type: "tabs.ready" }, { type: "first-screen.ready" }, { type: "sidecar.changed", data: moved }],
+    )
 
     expect(selectSidecar(early.state)).toBe(moved)
     expect(late.state.status).toBe("fading")
@@ -216,7 +238,7 @@ describe("desktop startup", () => {
     ["onboarding fails", mounted, "hydrating"],
     [
       "onboarding fails after the app shows",
-      [...mounted, { type: "tabs.ready" }, { type: "fade.timed-out" }],
+      [...mounted, { type: "tabs.ready" }, { type: "first-screen.ready" }, { type: "fade.timed-out" }],
       "revealed",
     ],
   ] satisfies [string, StartupEvent[], string][])("shows the error page when %s", (_name, events, from) => {
@@ -242,7 +264,7 @@ describe("desktop startup", () => {
 
   test("ignores timers from a phase it has left", () => {
     const hydrating = replay(mounted).state
-    const fading = replay([{ type: "tabs.ready" }], hydrating).state
+    const fading = replay([{ type: "tabs.ready" }, { type: "first-screen.ready" }], hydrating).state
 
     expect(transitionStartup(hydrating, { type: "sidecar.timed-out" }).state).toBe(hydrating)
     expect(transitionStartup(hydrating, { type: "fade.timed-out" }).state).toBe(hydrating)

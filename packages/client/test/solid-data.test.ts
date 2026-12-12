@@ -52,6 +52,36 @@ test("uses the configured initial window and retains normal cursor page sizes", 
   }
 })
 
+test("settles a transcript's first read even when the read fails", async () => {
+  const api = Vulkara.make({
+    baseUrl: "http://vulkara.local",
+    fetch: async (input, init) => {
+      const url = new URL((input instanceof Request ? input : new Request(input, init)).url)
+
+      return url.toString().includes("ses_failed")
+        ? Response.json({ message: "offline" }, { status: 503 })
+        : Response.json({ data: [], cursor: {} })
+    },
+  })
+  const setup = createRoot((dispose) => ({
+    data: createData({
+      api: () => api,
+      directory: "/project",
+      event: { on: () => () => {}, listen: () => () => {} },
+    }),
+    dispose,
+  }))
+  try {
+    expect(setup.data.session.message.settled("ses_empty")).toBe(false)
+    await setup.data.session.message.sync("ses_empty")
+    expect(setup.data.session.message.settled("ses_empty")).toBe(true)
+    await expect(setup.data.session.message.sync("ses_failed")).rejects.toThrow()
+    expect(setup.data.session.message.settled("ses_failed")).toBe(true)
+  } finally {
+    setup.dispose()
+  }
+})
+
 test("counts every subagent page in a root session's cost", async () => {
   const child = (index: number): SessionInfo => ({
     ...session(0),

@@ -12,6 +12,8 @@ export { ServerConnection, useServers } from "./runtime/server/registry"
 
 export { useGlobal } from "./runtime/server/runtime"
 
+export { useFirstScreenReady } from "./startup/first-screen"
+
 export { useTabs } from "./shell/tabs/tabs"
 
 export { createDraftStore } from "./runtime/persistence/drafts"

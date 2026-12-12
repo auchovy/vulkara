@@ -10,6 +10,7 @@ import {
   ServerConnection,
   useCommand,
   useCurrentRoute,
+  useFirstScreenReady,
   usePluginServers,
   useTabs,
   type LayoutRoute,
@@ -265,10 +266,16 @@ function createStartupDriver(input: {
 function DesktopStartupReady(props: { dispatch: (event: StartupEvent) => void }) {
   const tabs = useTabs()
   const route = useCurrentRoute()
+  const firstScreen = useFirstScreenReady()
   createEffect(() => props.dispatch({ type: "route.changed", route: route() }))
   createEffect(() => {
     if (!tabs.ready() || !tabs.infoReady()) return
     props.dispatch({ type: "tabs.ready" })
+  })
+  // The splash leaves over a screen that is already complete: the sidebar's lists and the restored session.
+  createEffect(() => {
+    if (!firstScreen()) return
+    props.dispatch({ type: "first-screen.ready" })
   })
 
   return null

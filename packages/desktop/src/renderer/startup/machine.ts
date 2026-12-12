@@ -24,7 +24,8 @@ export type DrawingPhase = "not-needed" | "pending" | "running" | "done"
 /**
  * The window's startup splash, from the first render to the revealed app. The app interface mounts once the server,
  * the first-launch decision, the locale and the plugin servers are known (`hydrating`); the splash fades out once the
- * route, onboarding and tabs are ready. Every waiting phase has a timer, so the splash cannot stay up forever.
+ * route, onboarding, tabs and the first screen's data are ready. Every waiting phase has a timer, so the splash
+ * cannot stay up forever.
  */
 export type StartupState =
   | {
@@ -54,6 +55,7 @@ export type StartupState =
       readonly routePreloaded: boolean
       readonly onboardingDone: boolean
       readonly tabsReady: boolean
+      readonly firstScreenReady: boolean
       readonly drawing: DrawingPhase
     }
   | {
@@ -92,6 +94,7 @@ export type StartupEvent =
   | { readonly type: "route.changed"; readonly route: LayoutRoute }
   | { readonly type: "onboarding.settled" }
   | { readonly type: "tabs.ready" }
+  | { readonly type: "first-screen.ready" }
   | { readonly type: "drawing.started" }
   | { readonly type: "drawing.ended" }
   | { readonly type: "overlay.transition-ended" }
@@ -256,6 +259,9 @@ function step(state: StartupState, event: StartupEvent): StartupTransition {
 
   if (event.type === "tabs.ready") return state.tabsReady ? unchanged(state) : reveal({ ...state, tabsReady: true })
 
+  if (event.type === "first-screen.ready")
+    return state.firstScreenReady ? unchanged(state) : reveal({ ...state, firstScreenReady: true })
+
   if (event.type === "hydration.timed-out") return beginReveal(state)
 
   return unchanged(state)
@@ -311,6 +317,7 @@ function mount(state: Extract<StartupState, { status: "booting" }>): StartupTran
     routePreloaded: state.routePreloaded,
     onboardingDone: !state.firstLaunch,
     tabsReady: false,
+    firstScreenReady: false,
     drawing: state.drawing,
   })
 }
@@ -318,7 +325,8 @@ function mount(state: Extract<StartupState, { status: "booting" }>): StartupTran
 function reveal(state: Extract<StartupState, { status: "hydrating" }>): StartupTransition {
   const drawn = state.drawing === "not-needed" || state.drawing === "done"
 
-  if (!state.routePreloaded || !state.onboardingDone || !state.tabsReady || !drawn) return to(state)
+  if (!state.routePreloaded || !state.onboardingDone || !state.tabsReady || !state.firstScreenReady || !drawn)
+    return to(state)
 
   return beginReveal(state)
 }
