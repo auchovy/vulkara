@@ -31,6 +31,10 @@ Object.assign(process.env, {
   VULKARA_DESKTOP_REMOTE_DEBUGGING_PORT: String(freePort()),
   VULKARA_DESKTOP_OUT_DIR: build,
   ELECTRON_ENTRY: join(build, "main", "index.js"),
+  // A sandbox is driven over CDP: it keeps its window in front and keeps drawing while something covers
+  // it, and it opens no detached DevTools window — that window would hide the page from a driver and
+  // stall every animation it waits on.
+  VULKARA_DESKTOP_SANDBOX: "1",
 })
 
 console.log(

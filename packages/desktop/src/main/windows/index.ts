@@ -26,6 +26,7 @@ import {
   wireReload,
   wireZoom,
 } from "./appearance"
+import { focusWindow } from "./focus"
 import { registerRendererProtocol, setProtocolReporter } from "./protocol"
 import { loadWindow } from "./scheme"
 import { createWindowRegistry } from "./registry"
@@ -173,11 +174,22 @@ export const mainWindows = Effect.fn("Window.make")(function* () {
       manageWindowState(win, stateFile, state, displays)
     }
 
-    const focusForTests = () => {
-      if (app.isPackaged || process.env.VULKARA_TEST_ONBOARDING !== "1") return
+    // A sandbox runs while another app may cover the screen, and it has to stay watchable and drivable over
+    // CDP. An occluded window is reported as hidden with its frames stopped, so a driver waits forever for an
+    // element to become stable, and macOS never presents a window created on another app's fullscreen Space.
+    // Pinning to every Space (over fullscreen apps too) and never throttling is what keeps it visible.
+    const sandbox = process.env.VULKARA_DESKTOP_SANDBOX === "1"
 
-      if (process.platform === "darwin") app.focus({ steal: true })
-      win.focus()
+    if (sandbox) {
+      win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
+      win.webContents.setBackgroundThrottling(false)
+    }
+
+    // macOS needs `steal` to activate from another app, which is what pulls a covered window forward.
+    const bringForward = () => {
+      if (!sandbox && (app.isPackaged || process.env.VULKARA_TEST_ONBOARDING !== "1")) return
+
+      focusWindow(win, app)
     }
 
     const reveal = createRevealDriver({
@@ -185,7 +197,7 @@ export const mainWindows = Effect.fn("Window.make")(function* () {
       show: (reason) => {
         if (win.isDestroyed()) return
         win.show()
-        focusForTests()
+        bringForward()
         runFork(Effect.logInfo("main window visible", reason === "ready" ? { window: id } : { window: id, reason }))
       },
     })
@@ -205,12 +217,13 @@ export const mainWindows = Effect.fn("Window.make")(function* () {
     wireZoom(win)
 
     // A development run exists to be inspected: every window opens its own detached DevTools window.
-    // The desktop launcher runs unpackaged, so packaged builds never open one.
-    if (!app.isPackaged && process.env.VULKARA_DESKTOP_DISABLE_DEVTOOLS !== "1")
+    // The desktop launcher runs unpackaged, so packaged builds never open one. A sandbox is scripted
+    // instead, and a detached DevTools window would cover the app window and hide the page from the driver.
+    if (!app.isPackaged && !sandbox && process.env.VULKARA_DESKTOP_DISABLE_DEVTOOLS !== "1")
       win.webContents.openDevTools({ mode: "detach" })
 
     if (early) {
-      focusForTests()
+      bringForward()
       runFork(Effect.logInfo("main window visible", { window: id, shownAt: early.shownAt }))
     }
 
