@@ -644,6 +644,8 @@ export const dict = {
   "session.tab.session": "Session",
   "session.tab.more": "More...",
   "session.view.select": "Session view",
+  "session.view.chat": "Chat",
+  "session.view.context": "Context",
   "session.tab.add": "Add tab",
   "session.tab.closeOthers": "Close other tabs",
   "session.tab.recentHint": "Hold {{key}} for recently closed",

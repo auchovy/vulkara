@@ -439,6 +439,8 @@ export const dict = {
   "home.providerTip": "连接提供商以使用更多模型",
 
   "session.tab.session": "会话",
+  "session.view.chat": "对话",
+  "session.view.context": "上下文",
   "session.tab.unknown": "未知会话",
   "session.panel.reviewAndFiles": "审查和文件",
   "session.error.notFound": "找不到此会话",

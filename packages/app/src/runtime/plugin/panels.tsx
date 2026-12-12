@@ -730,3 +730,61 @@ export function MobilePanel(props: {
     </PanelContext.Provider>
   )
 }
+
+/**
+ * Renders one plugin panel in the answer page's place, instead of beside the conversation. The panel reads a wide
+ * placement, the same one it reads in the side region: this frame has no region of its own to report, and its panel
+ * is the page rather than a tab in a strip.
+ */
+export function MainPanel(props: {
+  /** The panel to show, by `${plugin}:${panel id}`. */
+  panel: string
+  view: MountedSession
+  screen: SessionScreen
+  sidebar: PanelSidebar
+}): JSX.Element {
+  const host = usePluginHost()
+
+  const entry = createMemo((): RegionEntry | undefined => {
+    const item = host.items(BuiltinPanel).find((item) => panelKey(item.plugin, item.value.id) === props.panel)
+
+    if (!item) return
+    const [tab] = item.value.list(panelInput(() => props.view, props.screen, { open: [item.value.id] }))
+
+    if (!tab) return
+
+    return { key: props.panel, plugin: item.plugin, tab, provider: item.value }
+  })
+
+  return (
+    <Show when={entry()?.plugin} keyed>
+      {(plugin) => (
+        <div data-slot="session-main-panel" class="flex size-full min-h-0 flex-col overflow-hidden">
+          <PanelContext.Provider
+            value={{
+              visible: () => true,
+              present: () => true,
+              placement: () => "side",
+              reserve: () => false,
+              animate: () => false,
+              sidebar: props.sidebar,
+              open: () => [entry()!.tab.id],
+            }}
+          >
+            <Contribution plugin={plugin}>
+              {() =>
+                entry()!.provider.render(
+                  panelInput(() => props.view, props.screen, {
+                    get tab() {
+                      return entry()!.tab
+                    },
+                  }),
+                )
+              }
+            </Contribution>
+          </PanelContext.Provider>
+        </div>
+      )}
+    </Show>
+  )
+}

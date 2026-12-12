@@ -6,7 +6,7 @@ import { useWorkspaceLocation } from "@/workspaces/location"
 import { useServerSDK } from "@/runtime/server/client"
 import { base64Encode } from "@vulkara/util/encode"
 import { ServerConnection } from "@/runtime/server/registry"
-import { tabKey, useTabs } from "@/shell/tabs/tabs"
+import { tabKey, useTabs, type TabMainView } from "@/shell/tabs/tabs"
 
 export const useSessionKey = () => {
   const params = useParams()
@@ -44,6 +44,8 @@ export const useSessionLayout = () => {
     setBottomHeight: (height: number) => tabs.setRegionSize(currentTab(), "bottomHeight", height),
     splitRatio: () => tabs.regionSize(currentTab(), "splitRatio"),
     setSplitRatio: (ratio: number) => tabs.setRegionSize(currentTab(), "splitRatio", ratio),
+    mainView: () => tabs.mainView(currentTab()),
+    setMainView: (view: TabMainView) => tabs.setMainView(currentTab(), view),
   }
 
   return {

@@ -56,6 +56,9 @@ export type TabRegion = "side" | "bottom"
 
 export type TabRegionSize = "sessionWidth" | "bottomHeight" | "splitRatio"
 
+/** What the answer page shows above the composer: the conversation itself, or the context panel in its place. */
+export type TabMainView = "chat" | "context"
+
 export const draftHref = (draftID: string) => `/new-session?draftId=${encodeURIComponent(draftID)}`
 
 export const tabHref = (tab: Tab) =>
@@ -886,6 +889,26 @@ export const { use: useTabs, provider: TabsProvider } = createSimpleContext({
         if (!tab) return
 
         return regions[tabKey(tab)]?.[size]
+      },
+      mainView(tab: Tab | undefined): TabMainView {
+        if (!tab) return "chat"
+
+        return regions[tabKey(tab)]?.view ?? "chat"
+      },
+      setMainView(tab: Tab | undefined, view: TabMainView) {
+        if (!tab) return
+        const key = tabKey(tab)
+        const current = regions[key]
+
+        if (current?.view === view) return
+
+        if (!current) {
+          setRegions(key, { view })
+
+          return
+        }
+
+        setRegions(key, "view", view)
       },
       setRegionSize(tab: Tab | undefined, size: TabRegionSize, value: number) {
         if (!tab) return

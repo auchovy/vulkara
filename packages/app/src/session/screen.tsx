@@ -24,7 +24,7 @@ import { SESSION_PANEL_WIDTH_MIN } from "@/session/session-panel-width"
 import { useLayout } from "@/shell/state/layout"
 import { SessionPanelFrame } from "@/session/session-frame"
 import { PluginLinks } from "@/runtime/plugin/render"
-import { createPanelSidebar, createRegion, MobilePanel } from "@/runtime/plugin/panels"
+import { createPanelSidebar, createRegion, MainPanel, MobilePanel } from "@/runtime/plugin/panels"
 import { createMobileViews, MobileViewTabs } from "@/runtime/plugin/mobile"
 import { usePluginAttachment } from "@/runtime/plugin/host-apis"
 import { createMountedSession } from "@/runtime/plugin/mounted-session"
@@ -225,6 +225,13 @@ function SessionScreenContent(props: {
 
   const conversationVisible = createMemo(() => isDesktop() || mobileView() === "session")
 
+  /** Which view the answer page shows above the composer. */
+  const mainView = () => session.layout.view().main.view()
+
+  // The context panel takes the conversation's place. The conversation stays mounted underneath: switching back costs
+  // no rebuild and leaves its scroll where it was.
+  const contextView = createMemo(() => isDesktop() && mainView() === "context" && !!session.identity.params.id)
+
   // Narrow-screen views that ask to stay mounted once shown, e.g. a terminal that keeps its shell's screen.
   createEffect(() => {
     const entry = mobileEntry()
@@ -240,7 +247,7 @@ function SessionScreenContent(props: {
     screen,
     timeline,
     region,
-    visible: conversationVisible,
+    visible: () => conversationVisible() && !contextView(),
   })
 
   props.bindBackground(composer.requests.background.tasks)
@@ -253,14 +260,14 @@ function SessionScreenContent(props: {
   const quote = createTimelineQuote({
     root: timeline.scroller,
     sessionKey: session.identity.sessionKey,
-    enabled: () => conversationVisible() && composer.quote.available(),
+    enabled: () => conversationVisible() && !contextView() && composer.quote.available(),
     add: composer.quote.add,
   })
 
   createTimelineQuoteHighlight({
     root: timeline.scroller,
     source: composer.quote.source,
-    enabled: () => conversationVisible() && composer.quote.available(),
+    enabled: () => conversationVisible() && !contextView() && composer.quote.available(),
   })
 
   const sessionErrorFallback = (cause: unknown, reset: () => void) => {
@@ -395,7 +402,7 @@ function SessionScreenContent(props: {
           throw error()
         }}
       </Show>
-      <div class="relative isolate flex-1 min-h-0 overflow-hidden">
+      <div class="relative isolate flex-1 min-h-0 overflow-hidden" inert={contextView() || undefined}>
         <Show when={!isDesktop() && session.identity.params.id}>
           <For each={cachedViews()}>
             {(entry) => (
@@ -438,6 +445,12 @@ function SessionScreenContent(props: {
             </Show>
           </Match>
         </Switch>
+        {/* The context panel in the conversation's place. It paints its own surface over the transcript kept behind it. */}
+        <Show when={contextView()}>
+          <div data-slot="session-main-view" class="absolute inset-0 z-10 bg-[var(--color-main)]">
+            <MainPanel panel="context:main" view={props.view()} screen={props.screen} sidebar={sidebar} />
+          </div>
+        </Show>
       </div>
 
       {/* The composer region overflows this zero-height row upward, over a timeline that scrolls on underneath it. It

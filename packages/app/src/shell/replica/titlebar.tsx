@@ -18,6 +18,7 @@ import { findMainSurface } from "@/runtime/plugin/main-surface"
 import { SidebarToggle } from "@/shell/sidebar-toggle"
 import { WindowsMenuBar } from "@/shell/titlebar/windows-menu"
 import { ReplicaTitlebarActions } from "./titlebar-actions"
+import { SessionViewTabs } from "./session-view-tabs"
 import { WorkspaceBadge } from "./workspace-badge"
 
 const BUTTON =
@@ -238,92 +239,104 @@ export function ReplicaTitleBar(props: {
           style={titlebarColors(pluginTitlebar())}
         >
           {/* Collapsed, the column's head is gone, so the workspace bar offers the way back in and the menu bar that
-              otherwise sits beside it. Kept in its own group so the empty state can hide the rest of the bar while
-              the way back to the column stays available. */}
-          {/* A wrapper, not a `Show`: this group is inserted or removed while the column is still moving, and the
-              insert alone pushed the title by one control's width. Its track goes 0fr → 1fr on the column's own
-              timing, so the title travels with the column instead of jumping ahead of it. */}
-          <div
-            data-slot="replica-titlebar-collapsed-slot"
-            data-shown={props.sidebarOpen ? undefined : ""}
-            inert={props.sidebarOpen}
-          >
-            <div data-slot="replica-titlebar-collapsed" class="flex shrink-0 items-center gap-3">
-              <SidebarToggle />
-              {/* The docked segment above stays mounted and owns the accelerator listener in both states. */}
-              <WindowsMenuBar keys={false} />
+              otherwise sits beside it. It keeps its own track rather than a `Show`: the group is inserted or removed
+              while the column is still moving, and the insert alone pushed the title by one control's width. The track
+              goes 0fr → 1fr on the column's own timing, so the title travels with the column instead of jumping ahead
+              of it. The navigation controls follow, and the views strip below starts on their edge. */}
+          <div data-slot="replica-titlebar-leading">
+            <div
+              data-slot="replica-titlebar-collapsed-slot"
+              data-shown={props.sidebarOpen ? undefined : ""}
+              inert={props.sidebarOpen}
+            >
+              <div data-slot="replica-titlebar-collapsed" class="flex shrink-0 items-center gap-3">
+                <SidebarToggle />
+                {/* The docked segment above stays mounted and owns the accelerator listener in both states. */}
+                <WindowsMenuBar keys={false} />
+              </div>
+            </div>
+
+            <div
+              data-slot="replica-titlebar-nav"
+              data-ui="titlebar-nav"
+              data-session-only
+              class="flex shrink-0 items-center gap-0.5"
+            >
+              <button
+                type="button"
+                data-replica-control
+                class={BUTTON}
+                aria-label={language.t("replica.titlebar.back")}
+                disabled={!history.canBack()}
+                onClick={back}
+              >
+                <Icon name="outline-arrow-left" size="small" />
+              </button>
+              <button
+                type="button"
+                data-replica-control
+                class={BUTTON}
+                aria-label={language.t("replica.titlebar.forward")}
+                disabled={!history.canForward()}
+                onClick={forward}
+              >
+                <Icon name="outline-arrow-right" size="small" />
+              </button>
             </div>
           </div>
 
-          <div
-            data-slot="replica-titlebar-nav"
-            data-ui="titlebar-nav"
-            data-session-only
-            class="flex shrink-0 items-center gap-0.5"
-          >
-          <button
-            type="button"
-            data-replica-control
-            class={BUTTON}
-            aria-label={language.t("replica.titlebar.back")}
-            disabled={!history.canBack()}
-            onClick={back}
-          >
-            <Icon name="outline-arrow-left" size="small" />
-          </button>
-          <button
-            type="button"
-            data-replica-control
-            class={BUTTON}
-            aria-label={language.t("replica.titlebar.forward")}
-            disabled={!history.canForward()}
-            onClick={forward}
-          >
-            <Icon name="outline-arrow-right" size="small" />
-          </button>
-        </div>
+          {/* The workspace's head: the title band, with the window's actions at its trailing edge. */}
+          <div data-slot="replica-titlebar-head">
+            <div data-slot="replica-titlebar-title">
+              <span data-session-only class="flex min-w-0 flex-1 items-center gap-2.5">
+                <span
+                  ref={titleElement}
+                  class="min-w-0 truncate text-[14px] leading-5 font-[500] text-[var(--color-text-main)] outline-none"
+                  classList={{ "cursor-text select-text": titleState.editing }}
+                  contenteditable={titleState.editing ? "plaintext-only" : undefined}
+                  data-ui="titlebar-title"
+                  dir="auto"
+                  onDblClick={beginRename}
+                  onKeyDown={(event) => {
+                    if (!titleState.editing) return
+                    event.stopPropagation()
 
-          <span data-session-only class="flex min-w-0 flex-1 items-center gap-2.5">
-            <span
-              ref={titleElement}
-              class="min-w-0 truncate text-[14px] leading-5 font-[500] text-[var(--color-text-main)] outline-none"
-              classList={{ "cursor-text select-text": titleState.editing }}
-              contenteditable={titleState.editing ? "plaintext-only" : undefined}
-              data-ui="titlebar-title"
-              dir="auto"
-              onDblClick={beginRename}
-              onKeyDown={(event) => {
-                if (!titleState.editing) return
-                event.stopPropagation()
+                    if (event.key === "Enter") {
+                      event.preventDefault()
+                      void commitRename(true)
 
-                if (event.key === "Enter") {
-                  event.preventDefault()
-                  void commitRename(true)
+                      return
+                    }
 
-                  return
-                }
+                    if (event.key !== "Escape") return
+                    event.preventDefault()
+                    void commitRename(false)
+                  }}
+                  onBlur={() => {
+                    // Losing the window is not the user leaving the editor; keep it open so the rename survives.
+                    if (!document.hasFocus()) return
+                    void commitRename(true)
+                  }}
+                />
+                <Show when={workspace()}>
+                  {(item) => <WorkspaceBadge workspace={item().workspace} branch={item().branch} />}
+                </Show>
+              </span>
 
-                if (event.key !== "Escape") return
-                event.preventDefault()
-                void commitRename(false)
-              }}
-              onBlur={() => {
-                // Losing the window is not the user leaving the editor; keep it open so the rename survives.
-                if (!document.hasFocus()) return
-                void commitRename(true)
-              }}
-            />
-            <Show when={workspace()}>
-              {(item) => <WorkspaceBadge workspace={item().workspace} branch={item().branch} />}
-            </Show>
-          </span>
-
-          {/* Windows gives the three window buttons the caption row, so the conversation's controls head the panel
-              instead: the bar keeps only the menu, centred on the same 40px band as the buttons. */}
-          <Show when={!windows()}>
-            <div class="ms-auto flex shrink-0 items-center gap-2">
-              <ReplicaTitlebarActions placement="workspace" fps={!props.empty} />
+              {/* Windows gives the three window buttons the caption row, so the conversation's controls head the panel
+                  instead: the bar keeps only the menu, centred on the same 40px band as the buttons. */}
+              <Show when={!windows()}>
+                <div class="ms-auto flex shrink-0 items-center gap-2">
+                  <ReplicaTitlebarActions placement="workspace" fps={!props.empty} />
+                </div>
+              </Show>
             </div>
+          </div>
+
+          {/* The answer page's views: the bar's own second row, starting at the leading controls' edge so the strip
+              hangs off the same line they do. Windows gives that row to the panel's head instead. */}
+          <Show when={!windows()}>
+            <SessionViewTabs />
           </Show>
 
           {/* Closes the workspace's head off against the page below. The navigation column and the side panel keep

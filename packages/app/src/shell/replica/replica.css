@@ -2,13 +2,15 @@
    and every size below comes from the v6 token table rather than ad-hoc component values. */
 [data-replica] {
   /* The window bar spans the whole window at the reference's 48px, split at the sidebar boundary: its left segment
-     heads the navigation column, its right segment heads the workspace. */
-  --titlebar-height: 48px;
+     heads the navigation column, its right segment heads the workspace. A conversation's answer page adds the views
+     strip under the title, and the bar grows by that strip's height alone. */
+  --titlebar-base-height: 48px;
+  --titlebar-views-height: 26px;
+  --titlebar-height: var(--titlebar-base-height);
   /* macOS traffic lights are 14px buttons whose top edge the shell places at 15px, so their centres ride 22px below
      the window's top edge, not the bar's 24px geometric centre. Every segment of the bar centres its contents on
-     that line, and `--titlebar-axis-gutter` is what is left below it. */
+     that line: the title row is exactly one axis band tall, and a conversation's views strip starts under it. */
   --titlebar-axis: 22px;
-  --titlebar-axis-gutter: max(0px, calc(var(--titlebar-height) - 2 * var(--titlebar-axis)));
 
   --navigation-sidebar-width: 280px;
   --sidebar-header-height: 32px;
@@ -118,9 +120,9 @@
 }
 
 /* Windows has no traffic lights: the reference harness gives its caption row 40px and centres the controls on it,
-   so the bar and its axis shrink together and `--titlebar-axis-gutter` still resolves to a positive step. */
+   so the bar and its axis shrink together and the title row still spans exactly one axis band. */
 html:not([data-os="macos"]) [data-replica] {
-  --titlebar-height: 40px;
+  --titlebar-base-height: 40px;
   --titlebar-axis: 20px;
 }
 
@@ -128,10 +130,7 @@ html:not([data-os="macos"]) [data-replica] {
    buttons is set to the same 40, so the menu and the buttons share one band and centre on it. Reading the height back
    from `env(titlebar-area-height)` keeps the strip from drifting away from the buttons if the overlay changes. */
 html[data-os="windows"] [data-replica] {
-  --titlebar-height: env(titlebar-area-height, 40px);
-  /* Windows has no traffic lights to clear, so the bar's content centres on the whole band instead of sitting above
-     a control row that is not there. */
-  --titlebar-axis-gutter: 0px;
+  --titlebar-base-height: env(titlebar-area-height, 40px);
 }
 
 /* The dialog layer portals to the document body, outside the replica root, so a full-window layer there cannot inherit
@@ -142,6 +141,12 @@ html[data-os="windows"] {
      modal sheet and any viewer all start under the caption strip, so nothing paints over the window buttons. The
      components read this variable, never the platform, so a new overlay inherits the lock without knowing about it. */
   --overlay-inset-block-start: var(--titlebar-height);
+}
+
+/* The answer page's views strip is the bar's second row: the conversation's head keeps its 48px title row and grows by
+   the strip alone, so the title row stays on the traffic lights' axis. */
+[data-replica]:has([data-slot="replica-titlebar"] [data-slot="replica-session-views"]) {
+  --titlebar-height: calc(var(--titlebar-base-height) + var(--titlebar-views-height));
 }
 
 /* Dark mode follows the design system's neutral implementation: the canvas is a near-black (#111111) and the
@@ -295,7 +300,9 @@ html[data-replica-window="translucent"][data-color-scheme="dark"] [data-slot="re
   overflow: hidden;
   padding-inline-start: var(--sidebar-header-lead);
   padding-inline-end: 8px;
-  padding-block-end: var(--titlebar-axis-gutter);
+  /* Its one control centres on the axis line, so the segment keeps that row's height whatever the bar grows to below
+     it. */
+  padding-block-end: calc(var(--titlebar-height) - 2 * var(--titlebar-axis));
   background: var(--color-sidebar);
   /* Every property that changes on a collapse rides the column's own clock. Padding was left out, so the segment's
      content box snapped 22px (96px on macOS) narrower on the first frame while its width was still travelling. Opacity
@@ -323,20 +330,98 @@ html[data-replica-window="translucent"][data-color-scheme="dark"] [data-slot="re
 
 /* The workspace's head: canvas, the conversation title, and the window actions at its trailing edge. No rule under
    it: the bar, the navigation column and the page below read as one piece of chrome, and the seam between them stays
-   invisible in both schemes. */
+   invisible in both schemes. The title band comes first; the answer page's views take the row under it across both
+   columns, so the strip hangs off the leading controls' edge instead of the title's. */
 [data-slot="replica-titlebar-main"] {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  /* The title band, then the answer page's views under it. The gap is what the base bar leaves under the band, so the
+     two rows add up to the bar's height: an empty second row is exactly that gutter, and the strip fills it. */
+  grid-template-rows: calc(2 * var(--titlebar-axis)) minmax(0, 1fr);
+  row-gap: calc(var(--titlebar-base-height) - 2 * var(--titlebar-axis));
   flex: 1;
-  align-items: center;
-  gap: 8px;
+  align-items: start;
+  column-gap: 8px;
   min-width: 0;
   padding-inline: 20px;
-  padding-block-end: var(--titlebar-axis-gutter);
+  padding-block-end: 0;
   background: var(--color-main);
   box-shadow: none;
   /* macOS gives the floating traffic lights their room here while the column is gone. Without a transition that 72px
      landed in one frame and the title jumped sideways ahead of the column that was still closing. */
   transition: padding-inline-start 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+[data-slot="replica-titlebar-leading"] {
+  display: flex;
+  align-items: center;
+  /* No gap: the collapsed slot carries the step to the navigation controls itself, so an empty slot leaves no 8px
+     between the bar's edge and the back button — the views strip below starts on that same edge. */
+  gap: 0;
+  /* The title row's own height, so its controls stay on the axis line whatever the strip below the title adds. */
+  height: calc(2 * var(--titlebar-axis));
+  min-width: 0;
+}
+
+/* The title band. It is the axis band exactly, so its contents centre on the traffic lights while the views take the
+   row under it. */
+[data-slot="replica-titlebar-head"] {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+[data-slot="replica-titlebar-title"] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: calc(2 * var(--titlebar-axis));
+  min-width: 0;
+}
+
+/* The answer page's views: the conversation, and the context panel that takes its place. The selected one is ink with
+   the bar's baseline under it, the way the reference marks a view. The shared tab strip keeps only its box here: its
+   own rule would draw a second line above the bar's, and its 14px label is one step above this row. */
+[data-slot="replica-titlebar-main"] > [data-slot="replica-session-views"] {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+
+[data-replica] [data-slot="replica-session-views"] {
+  height: var(--titlebar-views-height);
+  min-width: 0;
+}
+
+[data-replica] [data-slot="replica-session-views"] [data-slot="tabs-v2-trigger"] {
+  font-size: var(--font-size-section);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-compact);
+  color: var(--color-text-tertiary);
+}
+
+[data-replica] [data-slot="replica-session-views"] [data-slot="tabs-v2-trigger"]:where(:hover, :focus-visible) {
+  color: var(--color-text-main);
+}
+
+[data-replica] [data-slot="replica-session-views"] [data-slot="tabs-v2-trigger"][data-selected] {
+  color: var(--color-text-main);
+}
+
+/* The mark spans the label itself and lands on the bar's rule, so the selected view reads as a tab of the page below
+   it rather than as a control in the bar. Its ends stay square: a 2px bar is narrower than any radius the scale has. */
+[data-replica] [data-slot="replica-session-views"] [data-slot="tabs-v2-trigger-wrapper"]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 2px;
+  background: transparent;
+}
+
+[data-replica]
+  [data-slot="replica-session-views"]
+  [data-slot="tabs-v2-trigger-wrapper"]:has([data-selected])::after {
+  background: var(--color-text-main);
 }
 
 /* A full-bleed plugin page runs to the window's top edge on the workspace side. The bar leaves the flow so the
@@ -414,6 +499,8 @@ html[data-os="macos"]
 
 [data-slot="replica-titlebar-collapsed-slot"][data-shown] {
   grid-template-columns: minmax(0, 1fr);
+  /* The way back in stands one step off the navigation controls, the gap the leading group itself no longer carries. */
+  margin-inline-end: 8px;
 }
 
 [data-slot="replica-titlebar-collapsed-slot"] > [data-slot="replica-titlebar-collapsed"] {
@@ -1261,7 +1348,9 @@ html:not([data-os="windows"]) [data-replica] [data-slot="replica-shell"]:has(#re
 }
 
 /* The panel's own head keeps the bars' height, so all three heads share one baseline; the split pane below keeps the
-   taller strip of an inner tab row. The strip's own rule in the tabs stylesheet pins 52px, so this one outranks it. */
+   taller strip of an inner tab row. The strip's own rule in the tabs stylesheet pins 52px, so this one outranks it.
+   Its tabs and actions ride the same axis band as the conversation's title: the band's own gutter stays under them, so
+   the panel's content still starts on the line the other two columns start theirs. */
 [data-replica] #review-panel [data-slot="session-side-pane"]:first-child [data-component="tabs"] {
   --tabs-bar-height: var(--titlebar-height);
 }
@@ -1274,9 +1363,10 @@ html:not([data-os="windows"]) [data-replica] [data-slot="replica-shell"]:has(#re
   box-shadow: none;
 }
 
-:root [data-replica] #review-panel [data-slot="session-side-pane"]:first-child [data-component="tabs"]
-  [data-slot="tabs-list"] {
+:root [data-replica] #review-panel [data-slot="session-side-pane"]:first-child [data-slot="tabs-list"],
+:root [data-replica] #review-panel [data-slot="session-side-pane"]:first-child [data-slot="session-side-panel-actions"] {
   height: var(--titlebar-height);
+  padding-block-end: calc(var(--titlebar-height) - 2 * var(--titlebar-axis));
 }
 
 /* The panel's selected tab reads as the same capsule as the titlebar's FPS control: one filled pill, no outline and
@@ -1615,9 +1705,8 @@ html[data-os="windows"] [data-slot="replica-titlebar"][data-empty] [data-slot="r
 
 /* The collapse control and the menu bar stay: they head the navigation column. Everything that describes the
    conversation moves into the panel, so the bar does not repeat it. */
-html[data-os="windows"] [data-slot="replica-titlebar-main"] > [data-slot="replica-titlebar-nav"],
-html[data-os="windows"] [data-slot="replica-titlebar-main"] > span[data-session-only],
-html[data-os="windows"] [data-slot="replica-titlebar-main"] > div.ms-auto,
+html[data-os="windows"] [data-slot="replica-titlebar-main"] [data-slot="replica-titlebar-nav"],
+html[data-os="windows"] [data-slot="replica-titlebar-main"] > [data-slot="replica-titlebar-head"],
 html[data-os="windows"] [data-slot="replica-titlebar-main"] > [data-slot="replica-titlebar-rule"] {
   display: none;
 }

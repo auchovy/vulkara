@@ -12,6 +12,7 @@ import { Persistence } from "@/runtime/persistence/schema"
 import { TabStorage } from "@/shell/tabs/schema"
 import { createScrollPersistence, type SessionScroll } from "./scroll"
 import type { ClosedSideTab } from "@/runtime/plugin/closed-tabs"
+import type { TabMainView } from "@/shell/tabs/tabs"
 import { SessionStateKey } from "@/runtime/server/scope"
 import { createSessionKeyReader, ensureSessionKey, pruneSessionKeys } from "./helpers"
 import { requireServerKey } from "@/shell/routes/session"
@@ -51,6 +52,8 @@ export type TabRegions = {
   setBottomHeight(height: number): void
   splitRatio: Accessor<number | undefined>
   setSplitRatio(ratio: number): void
+  mainView: Accessor<TabMainView>
+  setMainView(view: TabMainView): void
 }
 
 export type LayoutRoute =
@@ -643,6 +646,11 @@ export const { use: useLayout, provider: LayoutProvider } = createSimpleContext(
             toggle() {
               regions.setSideOpened(!regions.sideOpened())
             },
+          },
+          /** What the answer page shows above the composer: the conversation, or the context panel in its place. */
+          main: {
+            view: regions.mainView,
+            setView: regions.setMainView,
           },
           /** The pane under the session and the side region, shown while it holds tabs and the user has not hidden it. */
           bottom: {

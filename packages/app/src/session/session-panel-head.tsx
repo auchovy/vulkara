@@ -7,6 +7,7 @@ import { usePlatform } from "@/runtime/platform/platform"
 import { useServer } from "@/runtime/server/current"
 import type { LocalProject } from "@/shell/state/layout"
 import { ReplicaTitlebarActions } from "@/shell/replica/titlebar-actions"
+import { SessionViewTabs } from "@/shell/replica/session-view-tabs"
 import { WorkspaceBadge } from "@/shell/replica/workspace-badge"
 import { createTitlebarHistory } from "@/shell/titlebar/history-store"
 import { workspaceSelectionDirectories } from "@/workspaces/paths"
@@ -54,42 +55,46 @@ export function SessionPanelHead(props: {
 
   return (
     <Show when={platform.platform === "desktop" && platform.os === "windows"}>
-      <div
-        data-slot="session-panel-head"
-        class="flex h-10 shrink-0 items-center gap-1 border-b border-v2-border-border-base ps-2 pe-3"
-      >
-        <button
-          type="button"
-          class={BUTTON}
-          aria-label={language.t("replica.titlebar.back")}
-          disabled={!history.canBack()}
-          onClick={history.back}
-        >
-          <Icon name="outline-arrow-left" size="small" />
-        </button>
-        <button
-          type="button"
-          class={BUTTON}
-          aria-label={language.t("replica.titlebar.forward")}
-          disabled={!history.canForward()}
-          onClick={history.forward}
-        >
-          <Icon name="outline-arrow-right" size="small" />
-        </button>
-        <div class="flex min-w-0 flex-1 items-center gap-2">
-          <span
-            data-ui="session-panel-head-title"
-            class="min-w-0 truncate px-1 text-[14px] font-[500] leading-5 text-[var(--color-text-main)]"
-            dir="auto"
+      <div data-slot="session-panel-head" class="flex shrink-0 flex-col border-b border-v2-border-border-base">
+        <div class="flex h-10 items-center gap-1 ps-2 pe-3">
+          <button
+            type="button"
+            class={BUTTON}
+            aria-label={language.t("replica.titlebar.back")}
+            disabled={!history.canBack()}
+            onClick={history.back}
           >
-            {props.title}
-          </span>
-          <Show when={workspace()}>
-            {(item) => <WorkspaceBadge workspace={item().workspace} branch={item().branch} />}
-          </Show>
+            <Icon name="outline-arrow-left" size="small" />
+          </button>
+          <button
+            type="button"
+            class={BUTTON}
+            aria-label={language.t("replica.titlebar.forward")}
+            disabled={!history.canForward()}
+            onClick={history.forward}
+          >
+            <Icon name="outline-arrow-right" size="small" />
+          </button>
+          <div class="flex min-w-0 flex-1 items-center gap-2">
+            <span
+              data-ui="session-panel-head-title"
+              class="min-w-0 truncate px-1 text-[14px] font-[500] leading-5 text-[var(--color-text-main)]"
+              dir="auto"
+            >
+              {props.title}
+            </span>
+            <Show when={workspace()}>
+              {(item) => <WorkspaceBadge workspace={item().workspace} branch={item().branch} />}
+            </Show>
+          </div>
+          <div class="flex shrink-0 items-center gap-2">
+            <ReplicaTitlebarActions placement="workspace" />
+          </div>
         </div>
-        <div class="flex shrink-0 items-center gap-2">
-          <ReplicaTitlebarActions placement="workspace" />
+        {/* The caption strip belongs to the window buttons, so the answer page's views sit in the panel's own head,
+            under the title and above the rule that closes it off. */}
+        <div data-slot="session-panel-views" class="flex shrink-0 items-center ps-2 empty:hidden">
+          <SessionViewTabs />
         </div>
       </div>
     </Show>
