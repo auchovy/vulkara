@@ -17,7 +17,7 @@ import { ServerProvider, useData } from "@/runtime/server/current"
 import { useServers } from "@/runtime/server/registry"
 import { showToast } from "@/shell/notifications/toast"
 import { ModuleHeader, ModulePage } from "@/shell/module-page"
-import { loadCatalog, loadPluginCatalog, type CatalogPlugin, type CatalogSkill } from "./catalog"
+import { loadCatalog, loadPluginCatalog, updateOf, type CatalogPlugin, type CatalogSkill } from "./catalog"
 import { ExploreMarket, type MarketEntry, type MarketGroup, type MarketSection, type MarketSource } from "./market"
 import { PluginInstallDialog } from "./plugin-install-dialog"
 import { CatalogPluginDetail, categoryLabels, InstalledPluginDetail, UninstallPluginDialog } from "./plugins"
@@ -168,6 +168,16 @@ function ExplorePage() {
     () => new Set(installed.plugins().flatMap((plugin) => (plugin.id ? [plugin.id] : []))),
   )
 
+  // The catalog entry for an installed plugin is how the page knows a newer release exists; the available shelf keeps
+  // hiding that id, so the installed card carries the update instead of a second card.
+  const catalogByID = createMemo(() => new Map(pluginCatalogEntries().map((entry) => [entry.id, entry])))
+
+  /** The newer release an installed bundle can move to; a package install updates through its own registry instead. */
+  const updateFor = (plugin: PluginInfo) =>
+    plugin.source.type === "local"
+      ? updateOf(plugin.id ? catalogByID().get(plugin.id) : undefined, plugin.source.version)
+      : undefined
+
   // A plugin lists the skills it contributes on its own card, so the installed list only holds the user's skills.
   const ownSkills = createMemo(() => {
     const contributed = new Set(installed.plugins().flatMap((plugin) => (plugin.id ? [plugin.id] : [])))
@@ -288,7 +298,7 @@ function ExplorePage() {
       <UninstallPluginDialog plugin={plugin} onUninstalled={() => void installed.refetchPlugins()} />
     ))
 
-  const installCatalogPlugin = (entry: CatalogPlugin) =>
+  const installCatalogPlugin = (entry: CatalogPlugin, updating?: boolean) =>
     void dialog.show(() => (
       <PluginInstallDialog
         package={entry.package}
@@ -298,6 +308,7 @@ function ExplorePage() {
         id={entry.id}
         entry={entry}
         versions={entry.versions}
+        updating={updating}
         onInstalled={() => void installed.refetchPlugins()}
       />
     ))
@@ -352,6 +363,8 @@ function ExplorePage() {
       case "plugin": {
         const name = pluginLabel(item.plugin)
         const failed = item.plugin.state.status === "failed"
+        // The row's name is all a screen reader reads, so a newer release has to be said there too.
+        const update = updateFor(item.plugin)
 
         return {
           ...base,
@@ -359,8 +372,12 @@ function ExplorePage() {
           description: failed ? language.t("explore.plugins.state.failedHint") : (item.plugin.display?.description ?? ""),
           icon: item.plugin.display?.icon,
           glyph: "plugin",
+          badge: update ? language.t("explore.plugins.update.badge") : undefined,
           failed,
-          label: language.t("explore.market.row.installed", { name, source: sourceLabel }),
+          label: language.t(update ? "explore.market.row.outdated" : "explore.market.row.installed", {
+            name,
+            source: sourceLabel,
+          }),
           open: () => openItem(item),
         }
       }
@@ -548,12 +565,22 @@ function ExplorePage() {
     }
 
     switch (item.kind) {
-      case "plugin":
+      case "plugin": {
+        const update = updateFor(item.plugin)
+        const updateVersion = update?.versions?.[0]?.version
+
         return (
           <ModulePage label={pluginLabel(item.plugin)}>
             <ModuleHeader
               title={pluginLabel(item.plugin)}
               description={item.plugin.display?.description}
+              actions={
+                update && updateVersion ? (
+                  <Button variant="contrast" size="small" onClick={() => installCatalogPlugin(update, true)}>
+                    {language.t("explore.plugins.update.to", { version: updateVersion })}
+                  </Button>
+                ) : undefined
+              }
               back={sectionBack()}
             />
             <InstalledPluginDetail
@@ -565,6 +592,8 @@ function ExplorePage() {
             />
           </ModulePage>
         )
+      }
+
       case "catalog-plugin":
         return (
           <ModulePage label={item.entry.name}>

@@ -30,6 +30,8 @@ export function PluginInstallDialog(props: {
   entry?: CatalogPlugin
   /** Every version this entry has, newest first. */
   versions?: readonly CatalogVersion[]
+  /** The id is already installed and this release replaces it, so every label says update instead of install. */
+  updating?: boolean
   onInstalled?: () => void
 }) {
   const language = useLanguage()
@@ -38,7 +40,14 @@ export function PluginInstallDialog(props: {
   const [state, setState] = createStore({ package: "", busy: false, error: "" })
 
   if (props.bundle && props.entry)
-    return <BundleInstallDialog entry={props.entry} versions={props.versions} onInstalled={props.onInstalled} />
+    return (
+      <BundleInstallDialog
+        entry={props.entry}
+        versions={props.versions}
+        updating={props.updating}
+        onInstalled={props.onInstalled}
+      />
+    )
 
   const target = () => (props.package ?? state.package).trim()
 
@@ -139,15 +148,36 @@ export function PluginInstallDialog(props: {
   )
 }
 
+/**
+ * The dialog's words. The flow is the same whether the release is not loaded yet or replaces the one that is; only
+ * the labels differ, so they sit together instead of as ternaries at each call site.
+ */
+const COPY = {
+  install: {
+    title: "explore.plugins.install.title",
+    submit: "explore.plugins.bundle.install",
+    busy: "explore.plugins.bundle.installing",
+    success: "explore.plugins.bundle.success",
+  },
+  update: {
+    title: "explore.plugins.update.title",
+    submit: "explore.plugins.update.submit",
+    busy: "explore.plugins.update.installing",
+    success: "explore.plugins.update.success",
+  },
+} as const
+
 /** One button: the server finds the bundle, verifies it and unpacks it. Nothing for the user to configure. */
 function BundleInstallDialog(props: {
   entry: CatalogPlugin
   versions?: readonly CatalogVersion[]
+  updating?: boolean
   onInstalled?: () => void
 }) {
   const language = useLanguage()
   const dialog = useDialog()
   const server = useServerSDK()
+  const copy = () => COPY[props.updating ? "update" : "install"]
 
   const [state, setState] = createStore({
     version: props.entry.version ?? props.versions?.[0]?.version ?? "",
@@ -170,7 +200,7 @@ function BundleInstallDialog(props: {
       props.onInstalled?.()
       showToast({
         variant: "success",
-        title: language.t("explore.plugins.bundle.success", { name: props.entry.name }),
+        title: language.t(copy().success, { name: props.entry.name }),
       })
 
       // The interpreter environment lives in the server, so installing is done before it is ready; say that instead of
@@ -198,12 +228,12 @@ function BundleInstallDialog(props: {
   return (
     <Dialog fit>
       <DialogHeader hideClose>
-        <DialogTitleGroup title={language.t("explore.plugins.install.title")} />
+        <DialogTitleGroup title={language.t(copy().title)} />
       </DialogHeader>
 
       <DialogBody flush class="explore-install-body">
         <Show when={state.busy}>
-          <Progress indeterminate aria-label={language.t("explore.plugins.bundle.installing")} />
+          <Progress indeterminate aria-label={language.t(copy().busy)} />
         </Show>
 
         <div class="explore-install-head">
@@ -276,7 +306,7 @@ function BundleInstallDialog(props: {
           {language.t("explore.plugins.install.cancel")}
         </Button>
         <Button variant="submit" disabled={state.busy} aria-busy={state.busy} onClick={() => void submit()}>
-          {language.t(state.busy ? "explore.plugins.bundle.installing" : "explore.plugins.bundle.install")}
+          {language.t(state.busy ? copy().busy : copy().submit)}
         </Button>
       </DialogFooter>
     </Dialog>

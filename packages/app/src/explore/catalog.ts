@@ -167,3 +167,16 @@ export function loadPluginCatalog(server: {
 export function categoryOf(input: string | undefined): Catalog.Category | undefined {
   return Catalog.isCategory(input) ? input : undefined
 }
+
+/**
+ * The release an installed version can move to. A catalog entry lists its versions newest first, so an installed
+ * version found later in that list has a newer release; one the catalog never published, or one that is already
+ * newest, says nothing about an update.
+ */
+export function updateOf(entry: CatalogPlugin | undefined, installed: string | undefined): CatalogPlugin | undefined {
+  if (entry === undefined || installed === undefined) return undefined
+
+  const index = entry.versions?.findIndex((version) => version.version === installed) ?? -1
+
+  return index > 0 ? entry : undefined
+}
