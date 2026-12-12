@@ -1,8 +1,14 @@
 :root {
-  /* Fonts have one source: the role stacks below. `@vulkara/ui/font` prepends the user's choice to them and nothing
-     else copies the list; a surface reads `--font-family-sans|mono|terminal`, never a literal family. */
+  /* Fonts have one source: the role stacks below. `@vulkara/ui/font` prepends the user's choice to them, with the
+     sans CJK faces of the role's own list between the two, and nothing else copies the list; a surface reads
+     `--font-family-sans|mono|terminal`, never a literal family. */
   --font-family-sans-default:
     "Songti SC", "Noto Serif SC", serif;
+  /* A chosen family usually carries Latin glyphs only, and the CJK in front of the serif default above would drag
+     Chinese into 宋体 while the Latin stays in the chosen face. `<Font>` puts these faces between the choice and the
+     default, so Chinese follows the choice into the system's sans face instead. */
+  --font-family-sans-cjk:
+    "PingFang SC", "Noto Sans SC", "Microsoft YaHei";
   /* No bare `monospace` tail: on Windows it resolves CJK to SimSun before the CJK faces below. */
   --font-family-mono-default:
     "SF Mono", "JetBrains Mono", "Fira Code", Consolas, "Liberation Mono", Menlo, Courier,
