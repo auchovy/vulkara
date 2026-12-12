@@ -1,3 +1,4 @@
+import path from "node:path"
 import { defineConfig } from "electron-vite"
 import type { Plugin } from "vite"
 import { BetaNotes } from "./script/beta-notes"
@@ -15,6 +16,14 @@ function resolveChannel() {
 }
 
 const appPlugin = (await import("@vulkara/app/vite")).default
+
+// A sandbox run builds into its own directory: two dev instances sharing `out` would empty and rewrite each
+// other's main bundle while the lazy entry is still being imported. The directory stays one level below the
+// package root because DesktopPaths resolves `resources` from the parent of `main`.
+const outputRoot = process.env.VULKARA_DESKTOP_OUT_DIR
+
+const outputDir = (scope: "main" | "preload" | "renderer") =>
+  outputRoot === undefined ? {} : { outDir: path.resolve(outputRoot, scope) }
 
 // Every module the entry reaches through static imports lands in one chunk. Automatic splitting
 // otherwise fragments the initial graph into ~50 files shared with lazy routes, and each file costs
@@ -57,6 +66,7 @@ export default defineConfig(async ({ command }) => {
         "import.meta.env.VULKARA_CHANNEL": JSON.stringify(channel === "local" ? "dev" : channel),
       },
       build: {
+        ...outputDir("main"),
         minify: command === "build",
         rolldownOptions: {
           input: { index: "src/main/index.ts" },
@@ -98,6 +108,7 @@ export default defineConfig(async ({ command }) => {
     },
     preload: {
       build: {
+        ...outputDir("preload"),
         minify: command === "build",
         rolldownOptions: {
           input: { index: "src/preload/index.ts" },
@@ -128,6 +139,7 @@ export default defineConfig(async ({ command }) => {
       publicDir: "../../../app/public",
       root: "src/renderer",
       build: {
+        ...outputDir("renderer"),
         minify: command === "build",
         sourcemap: true,
         rolldownOptions: {

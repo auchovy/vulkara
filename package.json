@@ -12,6 +12,7 @@
     "dev:vite": "bun run --cwd packages/cli --conditions=browser dev/vite.ts",
     "dev:vite:live": "sh -c 'VULKARA_TUI_CHANNEL=dev VULKARA_PASSWORD=\"$(vulkara service get password)\" exec bun run dev:vite \"$@\" --server \"$(vulkara service status)\"' --",
     "dev:desktop": "bun --cwd packages/desktop dev",
+    "sandbox:desktop": "bun --cwd packages/desktop sandbox",
     "dev:web": "bun --cwd packages/app dev",
     "dev:www": "bun run --cwd services/www dev",
     "lint": "oxlint && ast-grep scan -c script/ast-grep/gui-plugins/sgconfig.yml && bun script/sdk-docs.ts && bun script/check-design-language.ts",

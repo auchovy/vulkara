@@ -2,7 +2,10 @@ import { $ } from "bun"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 
-export async function prepareDevElectron() {
+/** The identity macOS reads back from the bundle, which `app.setName()` cannot change. */
+export type BundleIdentity = { readonly name: string; readonly id: string }
+
+export async function prepareDevElectron(identity: BundleIdentity) {
   const electron = dirname(fileURLToPath(import.meta.resolve("electron/package.json")))
   const icon = Bun.file(join(import.meta.dirname, "../icons/dev/icon.icns"))
 
@@ -12,11 +15,13 @@ export async function prepareDevElectron() {
     .update(await Bun.file(join(electron, "package.json")).text())
     .update(await icon.arrayBuffer())
     .update(await Bun.file(import.meta.filename).text())
+    .update(identity.name)
+    .update(identity.id)
     .digest("hex")
     .slice(0, 16)
 
   const root = join(import.meta.dirname, "../node_modules/.cache/vulkara-dev", hash)
-  const bundle = join(root, "Vulkara Dev.app")
+  const bundle = join(root, `${identity.name}.app`)
   // Electron uses the executable's name to distinguish development from packaged apps.
   const executable = join(bundle, "Contents/MacOS/Electron")
 
@@ -28,10 +33,10 @@ export async function prepareDevElectron() {
   const plist = join(bundle, "Contents/Info.plist")
 
   for (const key of ["CFBundleName", "CFBundleDisplayName"]) {
-    await $`plutil -replace ${key} -string ${"Vulkara Dev"} ${plist}`
+    await $`plutil -replace ${key} -string ${identity.name} ${plist}`
   }
 
-  await $`plutil -replace CFBundleIdentifier -string changhong.vulkara.desktop.dev ${plist}`
+  await $`plutil -replace CFBundleIdentifier -string ${identity.id} ${plist}`
   await $`plutil -insert NSAutoFillRequiresTextContentTypeForOneTimeCodeOnMac -bool true ${plist}`
   await Bun.write(join(bundle, "Contents/Resources/electron.icns"), icon)
   // Changing the bundle resources invalidates Electron's signature.

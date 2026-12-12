@@ -23,9 +23,13 @@ const appIDs = {
 } as const satisfies Record<Channel, string>
 
 // Local renderer/server mode keeps the dev application identity.
-export const APP_NAME = app.isPackaged ? appNames[CHANNEL] : "Vulkara Dev"
+// A sandbox overrides both through the environment; the bundle identity has to match, because macOS takes the
+// Dock and app-switcher name from `Info.plist` and ignores `app.setName()`.
+export const APP_NAME = app.isPackaged ? appNames[CHANNEL] : (process.env.VULKARA_DESKTOP_APP_NAME ?? "Vulkara Dev")
 
-export const APP_ID = app.isPackaged ? appIDs[CHANNEL] : "changhong.vulkara.desktop.dev"
+export const APP_ID = app.isPackaged
+  ? appIDs[CHANNEL]
+  : (process.env.VULKARA_DESKTOP_APP_ID ?? "changhong.vulkara.desktop.dev")
 
 /**
  * The distribution service this build reads its plugin catalog from. It ships in the binary because a packaged app

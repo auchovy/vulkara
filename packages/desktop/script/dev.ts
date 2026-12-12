@@ -13,7 +13,7 @@ type ServerSource = { type: "build" } | { type: "download"; version: string }
 
 type DevOptions = { server: ServerSource; electron: string[] }
 
-async function main() {
+export async function main() {
   process.env.VULKARA_CHANNEL = "local"
   process.env.VULKARA_VERSION ??= `2.0.0-local-${Date.now()}`
   process.env.VULKARA_DISABLE_CHANNEL_DB = "0"
@@ -42,7 +42,11 @@ async function prepareDesktop() {
     $`bun ./script/copy-icons.ts ${process.env.VULKARA_CHANNEL ?? "dev"}`,
   ])
 
-  if (process.platform === "darwin") process.env.ELECTRON_EXEC_PATH = await prepareDevElectron()
+  if (process.platform === "darwin")
+    process.env.ELECTRON_EXEC_PATH = await prepareDevElectron({
+      name: process.env.VULKARA_DESKTOP_APP_NAME ?? "Vulkara Dev",
+      id: process.env.VULKARA_DESKTOP_APP_ID ?? "changhong.vulkara.desktop.dev",
+    })
 }
 
 /**
