@@ -1,0 +1,24 @@
+# Single-container deployment: `vulkara serve` exposes the REST API and the embedded web UI on the same port.
+#
+# Build the Linux binary first, then compose:
+#   VULKARA_TARGET=linux-x64-baseline-musl bun run --cwd packages/cli build
+#   VULKARA_PASSWORD="$(openssl rand -base64 32)" docker compose up -d
+services:
+  vulkara:
+    build:
+      context: ./packages/cli
+    image: vulkara:local
+    restart: unless-stopped
+    ports:
+      - "${VULKARA_PORT:-4096}:4096"
+    environment:
+      # Required. Without it `serve` generates a random password on every start, which no client can know.
+      VULKARA_PASSWORD: ${VULKARA_PASSWORD:?set VULKARA_PASSWORD in .env}
+    volumes:
+      # Sessions, credentials, config and cache all live under the XDG roots set in the Dockerfile.
+      - vulkara-data:/data
+      # Agent tools run inside the container, so mount whatever it should be allowed to touch.
+      # - ${VULKARA_WORKSPACE:-./workspace}:/workspace
+
+volumes:
+  vulkara-data:
