@@ -1,7 +1,7 @@
 // Type-level contract of the registries, checked by `bun typecheck`. Nothing imports this file. Each `@ts-expect-error`
 // fails the typecheck if its line stops being an error.
 import { Plugin } from "./index.js"
-import { CodeBlock, CodeBlockAction, MenuItem, Theme, TitlebarItem } from "./index.js"
+import { CodeBlock, CodeBlockAction, MenuItem, SessionView, Theme, TitlebarItem } from "./index.js"
 
 const Fixture = Plugin.define({})
 
@@ -32,6 +32,20 @@ export const menus: Plugin.Setup<typeof Fixture> = (ctx) => {
 
   // A pill without `run` only shows its label.
   ctx.add(TitlebarItem, { id: "status", label: "Ready" })
+}
+
+export const sessionViews: Plugin.Setup<typeof Fixture> = (ctx) => {
+  // A view renders once per selection and reads the routed session through the getter.
+  ctx.add(SessionView, {
+    id: "plan",
+    get title() {
+      return ctx.t("view.plan")
+    },
+    render: () => undefined,
+  })
+
+  // @ts-expect-error a view needs a render
+  ctx.add(SessionView, { id: "plan", title: "Plan" })
 }
 
 export const codeBlocks: Plugin.Setup<typeof Fixture> = (ctx) => {

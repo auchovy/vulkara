@@ -25,6 +25,7 @@ import { useLayout } from "@/shell/state/layout"
 import { SessionPanelFrame } from "@/session/session-frame"
 import { PluginLinks } from "@/runtime/plugin/render"
 import { createPanelSidebar, createRegion, MainPanel, MobilePanel } from "@/runtime/plugin/panels"
+import { SessionViewContent, useSessionViews } from "@/runtime/plugin/session-views"
 import { createMobileViews, MobileViewTabs } from "@/runtime/plugin/mobile"
 import { usePluginAttachment } from "@/runtime/plugin/host-apis"
 import { createMountedSession } from "@/runtime/plugin/mounted-session"
@@ -228,9 +229,17 @@ function SessionScreenContent(props: {
   /** Which view the answer page shows above the composer. */
   const mainView = () => session.layout.view().main.view()
 
-  // The context panel takes the conversation's place. The conversation stays mounted underneath: switching back costs
-  // no rebuild and leaves its scroll where it was.
-  const contextView = createMemo(() => isDesktop() && mainView() === "context" && !!session.identity.params.id)
+  const views = useSessionViews()
+
+  // A view other than the conversation takes its place, which stays mounted underneath: switching back costs no rebuild
+  // and leaves its scroll where it was. The context panel is the app's own such view; plugins add theirs after it, and
+  // one a disabled plugin stops offering falls back to the conversation while its stored key waits for the plugin.
+  const pageView = createMemo(
+    () => isDesktop() && !!session.identity.params.id && (mainView() === "context" || !!views.entry(mainView())),
+  )
+
+  const contextView = createMemo(() => pageView() && mainView() === "context")
+  const pluginView = createMemo(() => (pageView() ? views.entry(mainView()) : undefined))
 
   // Narrow-screen views that ask to stay mounted once shown, e.g. a terminal that keeps its shell's screen.
   createEffect(() => {
@@ -247,7 +256,7 @@ function SessionScreenContent(props: {
     screen,
     timeline,
     region,
-    visible: () => conversationVisible() && !contextView(),
+    visible: () => conversationVisible() && !pageView(),
   })
 
   props.bindBackground(composer.requests.background.tasks)
@@ -260,14 +269,14 @@ function SessionScreenContent(props: {
   const quote = createTimelineQuote({
     root: timeline.scroller,
     sessionKey: session.identity.sessionKey,
-    enabled: () => conversationVisible() && !contextView() && composer.quote.available(),
+    enabled: () => conversationVisible() && !pageView() && composer.quote.available(),
     add: composer.quote.add,
   })
 
   createTimelineQuoteHighlight({
     root: timeline.scroller,
     source: composer.quote.source,
-    enabled: () => conversationVisible() && !contextView() && composer.quote.available(),
+    enabled: () => conversationVisible() && !pageView() && composer.quote.available(),
   })
 
   const sessionErrorFallback = (cause: unknown, reset: () => void) => {
@@ -402,53 +411,65 @@ function SessionScreenContent(props: {
           throw error()
         }}
       </Show>
-      <div class="relative isolate flex-1 min-h-0 overflow-hidden" inert={contextView() || undefined}>
-        <Show when={!isDesktop() && session.identity.params.id}>
-          <For each={cachedViews()}>
-            {(entry) => (
-              <div
-                class="absolute inset-0"
-                classList={{ invisible: mobileView() !== entry.key }}
-                inert={mobileView() !== entry.key || undefined}
-              >
+      <div class="relative flex-1 min-h-0 overflow-hidden">
+        {/* The conversation keeps its place under a view that takes its place, hidden and inert, so switching back costs
+            no rebuild and leaves its scroll where it was. */}
+        <div class="isolate absolute inset-0 overflow-hidden" inert={pageView() || undefined}>
+          <Show when={!isDesktop() && session.identity.params.id}>
+            <For each={cachedViews()}>
+              {(entry) => (
+                <div
+                  class="absolute inset-0"
+                  classList={{ invisible: mobileView() !== entry.key }}
+                  inert={mobileView() !== entry.key || undefined}
+                >
+                  <MobilePanel
+                    screen={props.screen}
+                    entry={entry}
+                    view={props.view()}
+                    sidebar={sidebar}
+                    visible={mobileView() === entry.key}
+                    open={() => region.openFor(entry.plugin)}
+                  />
+                </div>
+              )}
+            </For>
+          </Show>
+          <Switch>
+            <Match when={!isDesktop() && mobileEntry()?.mobile.cached}>
+              <></>
+            </Match>
+            <Match when={!isDesktop() && session.identity.params.id ? mobileEntry() : undefined}>
+              {(entry) => (
                 <MobilePanel
                   screen={props.screen}
-                  entry={entry}
+                  entry={entry()}
                   view={props.view()}
                   sidebar={sidebar}
-                  visible={mobileView() === entry.key}
-                  open={() => region.openFor(entry.plugin)}
+                  visible
+                  open={() => region.openFor(entry().plugin)}
                 />
-              </div>
-            )}
-          </For>
-        </Show>
-        <Switch>
-          <Match when={!isDesktop() && mobileEntry()?.mobile.cached}>
-            <></>
-          </Match>
-          <Match when={!isDesktop() && session.identity.params.id ? mobileEntry() : undefined}>
-            {(entry) => (
-              <MobilePanel
-                screen={props.screen}
-                entry={entry()}
-                view={props.view()}
-                sidebar={sidebar}
-                visible
-                open={() => region.openFor(entry().plugin)}
-              />
-            )}
-          </Match>
-          <Match when={session.identity.params.id}>
-            <Show when={messagesReady()} fallback={<SessionHistoryLoading />}>
-              {timelineView()}
-            </Show>
-          </Match>
-        </Switch>
-        {/* The context panel in the conversation's place. It paints its own surface over the transcript kept behind it. */}
-        <Show when={contextView()}>
+              )}
+            </Match>
+            <Match when={session.identity.params.id}>
+              <Show when={messagesReady()} fallback={<SessionHistoryLoading />}>
+                {timelineView()}
+              </Show>
+            </Match>
+          </Switch>
+        </div>
+        {/* A view in the conversation's place: the context panel, or a view a plugin adds. It paints its own surface
+            over the transcript kept behind it. */}
+        <Show when={pageView()}>
           <div data-slot="session-main-view" class="absolute inset-0 z-10 bg-[var(--color-main)]">
-            <MainPanel panel="context:main" view={props.view()} screen={props.screen} sidebar={sidebar} />
+            <Switch>
+              <Match when={contextView()}>
+                <MainPanel panel="context:main" view={props.view()} screen={props.screen} sidebar={sidebar} />
+              </Match>
+              <Match when={pluginView()}>
+                {(entry) => <SessionViewContent entry={entry()} session={props.view} screen={props.screen} />}
+              </Match>
+            </Switch>
           </div>
         </Show>
       </div>

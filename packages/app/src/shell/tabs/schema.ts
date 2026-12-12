@@ -57,8 +57,9 @@ export const Regions = Schema.Record(
       bottom: Schema.optional(Schema.Boolean),
       bottomHeight: Schema.optional(Schema.Finite),
       splitRatio: Schema.optional(Schema.Finite),
-      // Which view the answer page shows: the conversation, or the context panel taking its place.
-      view: Schema.optional(Schema.Literals(["chat", "context"])),
+      // Which view the answer page shows: the conversation, the context panel taking its place, or a plugin's view
+      // under `${plugin}:${id}`.
+      view: Schema.optional(Schema.String),
     }).pipe(Schema.encodeKeys({ side: "review" })),
   ),
 )

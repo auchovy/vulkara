@@ -2343,6 +2343,24 @@ await ctx.session.hook("retry", (event) =&gt; {
         <tr><td><code>group</code>、<code>missing</code>、<code>hidden</code>、<code>file</code>、<code>tabbable</code></td><td>分组与可见性。</td></tr>
       </table>
 
+      <h4><code>SessionView</code> — 回答页视图</h4>
+      <p>会话页标题下方那一行视图（「对话」「上下文」）之后，插件的视图作为额外的 tab 出现；选中后它接管对话的位置，对话留在下面不卸载，切回来时滚动位置和草稿都还在。tab 由宿主绘制，选中状态与「每个会话标签记住哪个视图」也由宿主保存；插件被停用时它的 tab 一起消失，该会话回落到「对话」，重新启用后视图恢复。</p>
+      <table>
+        <tr><th>字段</th><th>说明</th></tr>
+        <tr><td><code>id</code></td><td>视图 id，插件内唯一，存为 <code>&lt;插件 id&gt;:&lt;id&gt;</code>；用小写字母、数字和连字符。</td></tr>
+        <tr><td><code>title</code></td><td>tab 上的文字。用 getter 读取，跟随语言切换。</td></tr>
+        <tr><td><code>order</code></td><td>排在内置两个视图之后，升序，默认 0。</td></tr>
+        <tr><td><code>render(input)</code></td><td>渲染视图，<code>input</code> 含 <code>session</code>、<code>screen</code>。只在选中时挂载，切走即卸载。</td></tr>
+      </table>
+      <pre><span class="path">gui/main.tsx</span><code>ctx.add(SessionView, {
+  id: "plan",
+  get title() {
+    return ctx.t("view.plan")
+  },
+  order: 1,
+  render: (input) =&gt; &lt;Plan session={input.session} /&gt;,
+})</code></pre>
+
       <h4><code>SettingsPage</code> — 设置页或设置区块</h4>
       <table>
         <tr><th>字段</th><th>说明</th></tr>
@@ -2484,6 +2502,8 @@ ctx.add(MainSurface, {
   order: 0,
   render: () =&gt; &lt;div style={{ position: "fixed", right: 16, bottom: 12 }}&gt;...&lt;/div&gt;,
 })</code></pre>
+
+      <p>会话页标题下的视图条不在插槽里：视图是 <a href="#s4-9">4.9</a> 的 <code>SessionView</code> 注册表。它需要宿主为每个 tab 负责选中态、按会话标签持久化和插件停用时的回退，插槽只给内容位置，给不了这些。</p>
 
       <h3 id="s4-11">4.11 ctx.ui 组件</h3>
 

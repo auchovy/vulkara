@@ -383,6 +383,43 @@ export interface Panel {
   enter?(input: PanelProps): void
 }
 
+/**
+ * What `SessionView.render` receives. `session` is a reactive getter; `screen` is the constant owning screen. Read the
+ * getter where you use it and do not destructure.
+ */
+export interface SessionViewProps {
+  /** The routed session. */
+  readonly session: MountedSession
+  /** The session screen that owns the view's conversation; always present. */
+  readonly screen: SessionScreen
+}
+
+/**
+ * A view of the answer page, listed beside the conversation and its context: the host draws its tab under the
+ * session's title, after the app's own two, and renders it in place of the conversation. The view mounts while it is
+ * selected and unmounts when another view shows, as the context panel does.
+ */
+export interface SessionView {
+  /**
+   * The view's id, unique within the plugin. The tab stores it as `${plugin}:${id}`, as a side panel stores its tab
+   * keys; use lowercase letters, digits and hyphens.
+   */
+  readonly id: string
+  /** The tab's label. Read it from a getter to follow the language. */
+  readonly title: string
+  /**
+   * Views list in ascending order after the conversation and its context; ties keep contribution order. Defaults to 0.
+   */
+  readonly order?: number
+  /**
+   * Renders the view once, while it is selected; its own reactivity updates it. A render that throws renders nothing
+   * and records the error.
+   *
+   * @param input - The routed session and the constant owning screen.
+   */
+  render(input: SessionViewProps): JSX.Element
+}
+
 /** A search entry of a `SettingsPage`, indexed without mounting the page. */
 export interface SettingEntry {
   /** The `data-action` of the row search reveals. An entry with the SettingsPage's own id describes the page itself. */
@@ -1050,6 +1087,22 @@ export const MenuItem = Registry.define<MenuItem>("menu-item")
  * ```
  */
 export const Panel = Registry.define<Panel>("panel")
+
+/**
+ * The registry of views of the answer page, after the conversation and its context.
+ *
+ * @example
+ * ```ts
+ * ctx.add(SessionView, {
+ *   id: "plan",
+ *   get title() {
+ *     return ctx.t("view.plan")
+ *   },
+ *   render: (input) => <Plan session={input.session} />,
+ * })
+ * ```
+ */
+export const SessionView = Registry.define<SessionView>("session-view")
 
 /**
  * The registry of settings pages, sections on host pages, and rows in host sections.

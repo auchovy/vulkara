@@ -1,17 +1,19 @@
-import { createMemo, Show, type JSX } from "solid-js"
+import { createMemo, For, Show, type JSX } from "solid-js"
 import { Tabs } from "@vulkara/ui/tabs"
 import { useLanguage } from "@/runtime/i18n/language"
+import { useSessionViews } from "@/runtime/plugin/session-views"
 import { useLayout } from "@/shell/state/layout"
-import { findSessionTab, useTabs } from "@/shell/tabs/tabs"
+import { findSessionTab, useTabs, type Tab } from "@/shell/tabs/tabs"
 
 /**
- * The answer page's two views, named under the conversation's title: the conversation itself, and the context panel
- * that takes its place. A draft or any other route has no answer page, so the strip is absent there.
+ * The answer page's views, named under the conversation's title: the conversation, the context panel that takes its
+ * place, and any view a plugin adds after them. A draft or any other route has no answer page, so the strip is absent.
  */
 export function SessionViewTabs(): JSX.Element {
   const language = useLanguage()
   const layout = useLayout()
   const tabs = useTabs()
+  const views = useSessionViews()
 
   const target = createMemo(() => {
     const route = layout.route()
@@ -21,10 +23,18 @@ export function SessionViewTabs(): JSX.Element {
     return findSessionTab(tabs.store, route.server, route.sessionId)
   })
 
+  // A view its plugin stops offering keeps its stored key, so it comes back with the plugin; the conversation shows
+  // until then, and the strip must select something it lists.
+  const shown = (tab: Tab) => {
+    const view = tabs.mainView(tab)
+
+    return view === "context" || views.entry(view) ? view : "chat"
+  }
+
   return (
     <Show when={target()}>
       {(tab) => (
-        <Tabs value={tabs.mainView(tab())} variant="line" data-slot="replica-session-views">
+        <Tabs value={shown(tab())} variant="line" data-slot="replica-session-views">
           {/* The strip carries no rule of its own: the bar's rule closes it off, and the selected tab's mark sits on
               that line. */}
           <Tabs.List aria-label={language.t("session.view.select")} class="!h-full !gap-5 !px-0 before:!hidden">
@@ -46,6 +56,23 @@ export function SessionViewTabs(): JSX.Element {
             >
               {language.t("session.view.context")}
             </Tabs.Trigger>
+            <For each={views.keys()}>
+              {(key) => (
+                <Show when={views.entry(key)}>
+                  {(entry) => (
+                    <Tabs.Trigger
+                      value={key}
+                      data-replica-control
+                      class="!border-b-0"
+                      classes={{ button: "!px-0" }}
+                      onClick={() => tabs.setMainView(tab(), key)}
+                    >
+                      {entry().view.title}
+                    </Tabs.Trigger>
+                  )}
+                </Show>
+              )}
+            </For>
           </Tabs.List>
         </Tabs>
       )}
