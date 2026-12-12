@@ -742,6 +742,8 @@ export function MainPanel(props: {
   view: MountedSession
   screen: SessionScreen
   sidebar: PanelSidebar
+  /** The page shows this panel; a panel kept behind another view reads false. */
+  visible: boolean
 }): JSX.Element {
   const host = usePluginHost()
 
@@ -762,7 +764,7 @@ export function MainPanel(props: {
         <div data-slot="session-main-panel" class="flex size-full min-h-0 flex-col overflow-hidden">
           <PanelContext.Provider
             value={{
-              visible: () => true,
+              visible: () => props.visible,
               present: () => true,
               placement: () => "side",
               reserve: () => false,

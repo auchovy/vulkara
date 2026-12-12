@@ -2345,12 +2345,14 @@ await ctx.session.hook("retry", (event) =&gt; {
 
       <h4><code>SessionView</code> — 回答页视图</h4>
       <p>会话页标题下方那一行视图——会话 tab 栏（「对话」「上下文」）——之后，插件的视图作为额外的 tab 出现；选中后它接管对话的位置，对话留在下面不卸载，切回来时滚动位置和草稿都还在。tab 由宿主绘制，选中状态与「每个会话标签记住哪个视图」也由宿主保存；插件被停用时它的 tab 一起消失，该会话回落到「对话」，重新启用后视图恢复。</p>
+      <p>视图首次显示后常驻：切到别的 tab 或回到对话，它只是隐藏、不可交互，切回不重建，滚动位置和数据都还在；换一个会话则从新开始。<code>tooltip()</code> 返回的内容由宿主挂在 tab 上，不要求视图被选中，随数据更新。</p>
       <table>
         <tr><th>字段</th><th>说明</th></tr>
         <tr><td><code>id</code></td><td>视图 id，插件内唯一，存为 <code>&lt;插件 id&gt;:&lt;id&gt;</code>；用小写字母、数字和连字符。</td></tr>
         <tr><td><code>title</code></td><td>tab 上的文字。用 getter 读取，跟随语言切换。</td></tr>
         <tr><td><code>order</code></td><td>排在内置两个视图之后，升序，默认 0。</td></tr>
-        <tr><td><code>render(input)</code></td><td>渲染视图，<code>input</code> 含 <code>session</code>、<code>screen</code>。只在选中时挂载，切走即卸载。</td></tr>
+        <tr><td><code>tooltip()</code></td><td>tab 上的 tooltip：这个视图是什么，或它现在装了什么。宿主把它挂在 tab 上，视图没被选中时也生效；返回的内容保持响应式。需要会话时用 <code>ctx.sessions.current()</code>。</td></tr>
+        <tr><td><code>render(input)</code></td><td>渲染视图，<code>input</code> 含 <code>session</code>、<code>screen</code>、<code>visible()</code>。首次显示时挂载，之后随会话常驻；<code>visible()</code> 在它被别的视图或对话盖住时为 false，用它暂停只在屏上才有意义的工作。</td></tr>
       </table>
       <pre><span class="path">gui/main.tsx</span><code>ctx.add(SessionView, {
   id: "plan",
@@ -2358,7 +2360,8 @@ await ctx.session.hook("retry", (event) =&gt; {
     return ctx.t("view.plan")
   },
   order: 1,
-  render: (input) =&gt; &lt;Plan session={input.session} /&gt;,
+  tooltip: () =&gt; ctx.t("view.plan.help"),
+  render: (input) =&gt; &lt;Plan session={input.session} visible={input.visible()} /&gt;,
 })</code></pre>
 
       <h4><code>SettingsPage</code> — 设置页或设置区块</h4>

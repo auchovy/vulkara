@@ -1477,7 +1477,7 @@ export const dict = {
   "replica.context.tokens": "Token",
   "replica.context.cost": "花费",
   "replica.context.usage": "上下文",
-  "replica.context.open": "打开上下文用量",
+  "replica.context.unmeasured": "尚未测量",
   "perf.monitor.open": "打开性能监控",
   "perf.monitor.title": "性能监控",
   "perf.monitor.fps": "FPS",

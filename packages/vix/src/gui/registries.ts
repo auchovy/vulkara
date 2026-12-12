@@ -392,12 +392,18 @@ export interface SessionViewProps {
   readonly session: MountedSession
   /** The session screen that owns the view's conversation; always present. */
   readonly screen: SessionScreen
+  /**
+   * Whether this view is the one on screen. A view stays mounted once it has been shown, so this reads false while
+   * another view or the conversation covers it; read it to pause work that only matters while it shows.
+   */
+  readonly visible: () => boolean
 }
 
 /**
  * A view of the answer page, listed beside the conversation and its context: the host draws its tab under the
- * session's title, after the app's own two, and renders it in place of the conversation. The view mounts while it is
- * selected and unmounts when another view shows, as the context panel does.
+ * session's title, after the app's own two, and shows it in place of the conversation. A view mounts when it is first
+ * shown and stays mounted for that session, hidden and inert while another view or the conversation covers it, so
+ * switching back keeps its scroll and its data. A new session starts every view fresh.
  */
 export interface SessionView {
   /**
@@ -412,7 +418,13 @@ export interface SessionView {
    */
   readonly order?: number
   /**
-   * Renders the view once, while it is selected; its own reactivity updates it. A render that throws renders nothing
+   * The tab's tooltip: what the view is, or what it holds right now. The host mounts it on the tab while the strip is
+   * on screen, whether or not the view is selected, and keeps it reactive. Read the routed session through
+   * `ctx.sessions.current()` when the tooltip needs one.
+   */
+  readonly tooltip?: () => JSX.Element
+  /**
+   * Renders the view once, when it is first shown; its own reactivity updates it. A render that throws renders nothing
    * and records the error.
    *
    * @param input - The routed session and the constant owning screen.

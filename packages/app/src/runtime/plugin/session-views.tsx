@@ -43,6 +43,8 @@ export function SessionViewContent(props: {
   entry: SessionViewEntry
   session: Accessor<MountedSession>
   screen: SessionScreen
+  /** The view is the one on screen; a view kept behind another reads false. */
+  visible: boolean
 }): JSX.Element {
   return (
     <div data-slot="session-plugin-view" class="flex size-full min-h-0 flex-col overflow-hidden">
@@ -53,6 +55,7 @@ export function SessionViewContent(props: {
               return props.session()
             },
             screen: props.screen,
+            visible: () => props.visible,
           })
         }
       </Contribution>

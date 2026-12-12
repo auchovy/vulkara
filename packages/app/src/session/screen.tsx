@@ -144,10 +144,12 @@ function SessionScreenContent(props: {
     timelineScrollbarHidden: boolean
     sideMounted: boolean
     mobileCached: string[]
+    pageViews: string[]
   }>({
     timelineScrollbarHidden: false,
     sideMounted: false,
     mobileCached: [],
+    pageViews: [],
   })
 
   const sideVisible = createMemo(() => isDesktop() && screen.side.open())
@@ -238,8 +240,20 @@ function SessionScreenContent(props: {
     () => isDesktop() && !!session.identity.params.id && (mainView() === "context" || !!views.entry(mainView())),
   )
 
-  const contextView = createMemo(() => pageView() && mainView() === "context")
-  const pluginView = createMemo(() => (pageView() ? views.entry(mainView()) : undefined))
+  // A view in the conversation's place stays mounted once it has been shown, like the conversation under it: switching
+  // back costs no rebuild and keeps the view's scroll and its data. Only the shown one is visible and interactive, and
+  // another session starts with an empty page.
+  createEffect(on(session.identity.sessionKey, () => setStore("pageViews", []), { defer: true }))
+
+  createEffect(() => {
+    const key = pageView() ? mainView() : undefined
+
+    if (!key || store.pageViews.includes(key)) return
+    setStore("pageViews", (keys) => [...keys, key])
+  })
+
+  // A view a disabled plugin stops offering leaves the page; its stored key waits for the plugin, as before.
+  const pageViews = createMemo(() => store.pageViews.filter((key) => key === "context" || !!views.entry(key)))
 
   // Narrow-screen views that ask to stay mounted once shown, e.g. a terminal that keeps its shell's screen.
   createEffect(() => {
@@ -458,18 +472,47 @@ function SessionScreenContent(props: {
             </Match>
           </Switch>
         </div>
-        {/* A view in the conversation's place: the context panel, or a view a plugin adds. It paints its own surface
-            over the transcript kept behind it. */}
-        <Show when={pageView()}>
-          <div data-slot="session-main-view" class="absolute inset-0 z-10 bg-[var(--color-main)]">
-            <Switch>
-              <Match when={contextView()}>
-                <MainPanel panel="context:main" view={props.view()} screen={props.screen} sidebar={sidebar} />
-              </Match>
-              <Match when={pluginView()}>
-                {(entry) => <SessionViewContent entry={entry()} session={props.view} screen={props.screen} />}
-              </Match>
-            </Switch>
+        {/* The answer page's views take the conversation's place, which stays mounted behind them. The shown one paints
+            its own surface; the others keep their place in the page, invisible and inert, so switching back is
+            immediate. */}
+        <Show when={pageViews().length > 0}>
+          <div
+            data-slot="session-main-view"
+            class="absolute inset-0 z-10 bg-[var(--color-main)]"
+            classList={{ invisible: !pageView() }}
+            inert={!pageView() || undefined}
+          >
+            <For each={pageViews()}>
+              {(key) => (
+                <div
+                  class="absolute inset-0"
+                  classList={{ invisible: !pageView() || mainView() !== key }}
+                  inert={!pageView() || mainView() !== key || undefined}
+                >
+                  <Switch>
+                    <Match when={key === "context"}>
+                      <MainPanel
+                        panel="context:main"
+                        view={props.view()}
+                        screen={props.screen}
+                        sidebar={sidebar}
+                        visible={pageView() && mainView() === key}
+                      />
+                    </Match>
+                    <Match when={views.entry(key)}>
+                      {(entry) => (
+                        <SessionViewContent
+                          entry={entry()}
+                          session={props.view}
+                          screen={props.screen}
+                          visible={pageView() && mainView() === key}
+                        />
+                      )}
+                    </Match>
+                  </Switch>
+                </div>
+              )}
+            </For>
           </div>
         </Show>
       </div>

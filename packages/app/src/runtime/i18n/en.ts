@@ -1819,7 +1819,7 @@ export const dict = {
   "replica.context.tokens": "Tokens",
   "replica.context.cost": "Cost",
   "replica.context.usage": "Context",
-  "replica.context.open": "Open context usage",
+  "replica.context.unmeasured": "Not measured yet",
   "perf.monitor.open": "Open performance monitor",
   "perf.monitor.title": "Performance monitor",
   "perf.monitor.fps": "FPS",

@@ -405,6 +405,13 @@ html[data-replica-window="translucent"][data-color-scheme="dark"] [data-slot="re
   min-width: 0;
 }
 
+/* A tab's tooltip wraps the trigger in a flex box of its own. It carries no height here: the trigger keeps the
+   strip's row, so a tab with a tooltip sits exactly on the line of one without. */
+[data-replica] [data-slot="replica-session-views"] [data-component="tooltip-v2-trigger"] {
+  height: 100%;
+  align-items: stretch;
+}
+
 [data-replica] [data-slot="replica-session-views"] [data-slot="tabs-v2-trigger"] {
   font-size: var(--font-size-section);
   font-weight: var(--font-weight-medium);
@@ -519,15 +526,6 @@ html[data-os="macos"]
 [data-slot="replica-titlebar-collapsed-slot"] > [data-slot="replica-titlebar-collapsed"] {
   min-width: 0;
   overflow: hidden;
-}
-
-/* The usage readout trims its line box to the cap height and the baseline. A 16px line box keeps half a pixel of
-   descent space under the baseline, which leaves 12px numerals 0.26px below the bar's axis while the vector ring
-   beside them sits exactly on it; the trim moves the digits' own centre onto the same line. */
-[data-ui="titlebar-context"] > span {
-  display: block;
-  text-box-trim: trim-both;
-  text-box-edge: cap alphabetic;
 }
 
 /* The panel's own head: the session side region writes its width, so the workspace segment ends where the workspace

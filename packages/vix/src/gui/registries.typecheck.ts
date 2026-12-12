@@ -35,12 +35,13 @@ export const menus: Plugin.Setup<typeof Fixture> = (ctx) => {
 }
 
 export const sessionViews: Plugin.Setup<typeof Fixture> = (ctx) => {
-  // A view renders once per selection and reads the routed session through the getter.
+  // A view renders once, when it is first shown, and reads the routed session through the getter.
   ctx.add(SessionView, {
     id: "plan",
     get title() {
       return ctx.t("view.plan")
     },
+    tooltip: () => ctx.t("view.plan"),
     render: () => undefined,
   })
 
