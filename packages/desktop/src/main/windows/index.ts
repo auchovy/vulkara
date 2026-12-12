@@ -174,13 +174,16 @@ export const mainWindows = Effect.fn("Window.make")(function* () {
       manageWindowState(win, stateFile, state, displays)
     }
 
-    // A sandbox is launched while another app may cover the screen, and it has to stay watchable and
-    // drivable over CDP: an occluded window is reported as hidden with its frames stopped, so a driver
-    // waits forever for an element to become stable. Keeping it drawing and bringing it forward is what
-    // keeps it usable, without pinning it above every other window.
+    // A sandbox runs while another app may cover the screen, and it has to stay watchable and drivable over
+    // CDP. An occluded window is reported as hidden with its frames stopped, so a driver waits forever for an
+    // element to become stable, and macOS never presents a window created on another app's fullscreen Space.
+    // Pinning to every Space (over fullscreen apps too) and never throttling is what keeps it visible.
     const sandbox = process.env.VULKARA_DESKTOP_SANDBOX === "1"
 
-    if (sandbox) win.webContents.setBackgroundThrottling(false)
+    if (sandbox) {
+      win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
+      win.webContents.setBackgroundThrottling(false)
+    }
 
     // macOS needs `steal` to activate from another app, which is what pulls a covered window forward.
     const bringForward = () => {
