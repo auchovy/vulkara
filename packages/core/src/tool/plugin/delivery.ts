@@ -16,7 +16,7 @@ import { SessionTarget } from "./session-target.js"
 import { Timestamp } from "./timestamp.js"
 
 /** How the target receives the message: at its next step boundary, or after its current work finishes. */
-export type Mode = "steer" | "queue"
+export type Mode = "steer" | "kinbox"
 
 export type FileInput = { readonly path: string; readonly name?: string; readonly description?: string }
 

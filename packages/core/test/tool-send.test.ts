@@ -97,7 +97,7 @@ const setup = (directory = "/project") =>
               id: input.id ?? deliveredID,
               sessionID: input.sessionID,
               payload: { text: input.text, metadata: input.metadata },
-              delivery: input.delivery ?? "queue",
+              delivery: input.delivery ?? "kinbox",
               time: { created: at },
             })
           }),
@@ -113,14 +113,14 @@ const setup = (directory = "/project") =>
                 id: SessionMessage.ID.make("msg_mine"),
                 sessionID: targetID,
                 payload: { text: "instruction", metadata: { delivery: { from: { sessionID: selfID } } } },
-                delivery: "queue",
+                delivery: "kinbox",
                 time: { created: at },
               }),
               SessionInbox.User.make({
                 id: SessionMessage.ID.make("msg_person"),
                 sessionID: targetID,
                 payload: { text: "instruction" },
-                delivery: "queue",
+                delivery: "kinbox",
                 time: { created: at },
               }),
             ]),
@@ -305,11 +305,11 @@ describe("SendInboxTool", () => {
       const result = yield* call(registry, "sendinbox", { to: targetID, text: "Run the suite after this." })
 
       expect(result.status).toBe("completed")
-      expect(result.output).toMatchObject({ sessionID: targetID, delivery: "queue", pendingFromHere: 1 })
+      expect(result.output).toMatchObject({ sessionID: targetID, delivery: "kinbox", pendingFromHere: 1 })
       expect(asserts).toMatchObject([{ action: "sendinbox", resources: [targetID] }])
-      expect(prompts[0]).toMatchObject({ sessionID: targetID, delivery: "queue", resume: true })
+      expect(prompts[0]).toMatchObject({ sessionID: targetID, delivery: "kinbox", resume: true })
       expect(prompts[0]?.text).toContain("delivery: after the target finishes its current work")
-      expect(prompts[0]?.metadata).toMatchObject({ delivery: { mode: "queue", to: targetID } })
+      expect(prompts[0]?.metadata).toMatchObject({ delivery: { mode: "kinbox", to: targetID } })
       const [content] = result.content ?? []
       expect(content?.type).toBe("text")
       if (content?.type === "text") expect(content.text).toContain("Queued for @Reviewer")

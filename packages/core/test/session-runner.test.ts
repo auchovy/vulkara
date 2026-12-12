@@ -1342,7 +1342,7 @@ describe("SessionRunnerLLM", () => {
           location: Location.Ref.make({ directory: AbsolutePath.make("/project") }),
           projectID: Project.ID.global,
         },
-        delivery: "queue",
+        delivery: "kinbox",
       },
     })
     yield* stream.release
@@ -1847,7 +1847,7 @@ describe("SessionRunnerLLM", () => {
     const compaction = yield* s.sessionInbox.admitCompaction({
       id: SessionMessage.ID.create(),
       sessionID,
-      delivery: "queue",
+      delivery: "kinbox",
     })
     yield* s.sessionInbox.admit({
       id: SessionMessage.ID.create(),
@@ -1858,7 +1858,7 @@ describe("SessionRunnerLLM", () => {
           location: Location.Ref.make({ directory: AbsolutePath.make("/moved") }),
           projectID: Project.ID.global,
         },
-        delivery: "queue",
+        delivery: "kinbox",
       },
     })
 
@@ -1887,7 +1887,7 @@ describe("SessionRunnerLLM", () => {
           location: Location.Ref.make({ directory: AbsolutePath.make("/moved") }),
           projectID: Project.ID.global,
         },
-        delivery: "queue",
+        delivery: "kinbox",
       },
     })
 
@@ -1908,7 +1908,7 @@ describe("SessionRunnerLLM", () => {
     ).toEqual([Bus.versionedType(SessionEvent.Moved.type, 1), Bus.versionedType(SessionEvent.InboxDelivered.type, 1)])
   })
 
-  for (const delivery of ["steer", "queue"] as const) {
+  for (const delivery of ["steer", "kinbox"] as const) {
     scenario(`preserves a tool continuation and step allowance across chained moves (${delivery})`, function* (s) {
       const agents = yield* Agent.Service
       yield* agents.transform((editor) =>
@@ -1965,7 +1965,7 @@ describe("SessionRunnerLLM", () => {
     const tools = yield* s.blockTools()
     const run = yield* s.resume.pipe(Effect.forkChild)
     yield* tools.started
-    yield* s.session.prompt({ sessionID, text: "Queued for later", delivery: "queue", resume: false })
+    yield* s.session.prompt({ sessionID, text: "Queued for later", delivery: "kinbox", resume: false })
     yield* s.sessionInbox.admit({
       id: SessionMessage.ID.create(),
       sessionID,
@@ -2002,7 +2002,7 @@ describe("SessionRunnerLLM", () => {
     const compaction = yield* s.sessionInbox.admitCompaction({
       id: SessionMessage.ID.create(),
       sessionID,
-      delivery: "queue",
+      delivery: "kinbox",
     })
     yield* s.sessionInbox.admit({
       id: SessionMessage.ID.create(),
@@ -2902,7 +2902,7 @@ describe("SessionRunnerLLM", () => {
     yield* s.admit("Active work")
     const active = yield* s.resumePaused
 
-    const first = yield* s.session.compact({ sessionID, delivery: "queue" })
+    const first = yield* s.session.compact({ sessionID, delivery: "kinbox" })
     expect(yield* SessionInbox.find(s.db, first.id)).toMatchObject({
       id: first.id,
     })
@@ -2913,7 +2913,7 @@ describe("SessionRunnerLLM", () => {
     yield* s.session.prompt({
       sessionID,
       text: "Queue after compaction",
-      delivery: "queue",
+      delivery: "kinbox",
       resume: false,
     })
     expect(yield* SessionInbox.has(s.db, sessionID, "steer")).toBe(true)
@@ -2947,7 +2947,7 @@ describe("SessionRunnerLLM", () => {
     yield* s.session.prompt({
       sessionID,
       text: "Continue after failure",
-      delivery: "queue",
+      delivery: "kinbox",
       resume: false,
     })
     yield* active.finish
@@ -3015,7 +3015,7 @@ describe("SessionRunnerLLM", () => {
     const active = yield* s.resumePaused
 
     const compaction = yield* s.session.compact({ sessionID })
-    yield* s.session.prompt({ sessionID, text: "Queued prompt", delivery: "queue", resume: false })
+    yield* s.session.prompt({ sessionID, text: "Queued prompt", delivery: "kinbox", resume: false })
     yield* active.finish
 
     // Steer-delivered compaction runs at the boundary after the active step, ahead of
@@ -4016,7 +4016,7 @@ describe("SessionRunnerLLM", () => {
     const queued = yield* s.session.prompt({
       sessionID,
       text: "Queued during compaction",
-      delivery: "queue",
+      delivery: "kinbox",
       resume: false,
     })
     const steered = yield* s.admit("Steered during compaction")
@@ -4810,7 +4810,7 @@ describe("SessionRunnerLLM", () => {
     yield* s.session.prompt({
       sessionID,
       text: "Wait until continuation ends",
-      delivery: "queue",
+      delivery: "kinbox",
     })
     yield* first.finish
 
@@ -4828,7 +4828,7 @@ describe("SessionRunnerLLM", () => {
     const run = yield* runner.drain({ sessionID, force: false }).pipe(Effect.forkChild)
     yield* stream.started
 
-    yield* s.session.prompt({ sessionID, text: "B", delivery: "queue", resume: false })
+    yield* s.session.prompt({ sessionID, text: "B", delivery: "kinbox", resume: false })
     const steer = yield* s.admit("S")
     s.systemLoadHook = Effect.gen(function* () {
       s.systemLoadHook = Effect.void
@@ -4858,7 +4858,7 @@ describe("SessionRunnerLLM", () => {
       item: {
         type: "move",
         payload: { location, projectID: Project.ID.global },
-        delivery: "queue",
+        delivery: "kinbox",
       },
     })
     const steer = yield* s.admit("S")
@@ -4889,12 +4889,12 @@ describe("SessionRunnerLLM", () => {
     yield* s.session.prompt({
       sessionID,
       text: "Run after interrupt",
-      delivery: "queue",
+      delivery: "kinbox",
     })
     yield* s.session.interrupt(sessionID)
     expect(yield* Fiber.await(run)).toMatchObject({ _tag: "Failure" })
     expect(s.requests).toHaveLength(1)
-    expect(yield* SessionInbox.has(s.db, sessionID, "queue")).toBe(true)
+    expect(yield* SessionInbox.has(s.db, sessionID, "kinbox")).toBe(true)
     const resumed = yield* s.resume.pipe(Effect.forkChild)
     yield* stream.started
     yield* stream.release
@@ -4938,8 +4938,8 @@ describe("SessionRunnerLLM", () => {
     yield* s.llm.push(TestLLM.stop(), TestLLM.stop(), TestLLM.stop())
 
     const first = yield* s.resumePaused
-    yield* s.session.prompt({ sessionID, text: "Queue first", delivery: "queue" })
-    yield* s.session.prompt({ sessionID, text: "Queue second", delivery: "queue" })
+    yield* s.session.prompt({ sessionID, text: "Queue first", delivery: "kinbox" })
+    yield* s.session.prompt({ sessionID, text: "Queue second", delivery: "kinbox" })
     yield* first.finish
 
     expect(s.requests).toHaveLength(3)
@@ -4949,7 +4949,7 @@ describe("SessionRunnerLLM", () => {
   })
 
   scenario("stops a steer-scoped drain before queued input", function* (s) {
-    yield* s.session.prompt({ sessionID, text: "Queue for later", delivery: "queue", resume: false })
+    yield* s.session.prompt({ sessionID, text: "Queue for later", delivery: "kinbox", resume: false })
     yield* s.session.prompt({ sessionID, text: "Steer now", resume: false })
     yield* s.llm.push(TestLLM.stop())
 
@@ -4959,7 +4959,7 @@ describe("SessionRunnerLLM", () => {
     expect(s.requests).toHaveLength(1)
     expect(userTexts(s.requests[0])).toEqual(["Steer now"])
     expect(yield* SessionInbox.has(s.db, sessionID, "steer")).toBe(false)
-    expect(yield* SessionInbox.has(s.db, sessionID, "queue")).toBe(true)
+    expect(yield* SessionInbox.has(s.db, sessionID, "kinbox")).toBe(true)
   })
 
   scenario("a steer-scoped drain runs a queued manual compaction next in line", function* (s) {
@@ -4967,7 +4967,7 @@ describe("SessionRunnerLLM", () => {
     const compaction = yield* s.sessionInbox.admitCompaction({
       id: SessionMessage.ID.create(),
       sessionID,
-      delivery: "queue",
+      delivery: "kinbox",
     })
 
     const runner = yield* SessionRunner.Service
@@ -4984,11 +4984,11 @@ describe("SessionRunnerLLM", () => {
   })
 
   scenario("a steer-scoped drain leaves a compaction parked behind a queued prompt", function* (s) {
-    yield* s.session.prompt({ sessionID, text: "Queue for later", delivery: "queue", resume: false })
+    yield* s.session.prompt({ sessionID, text: "Queue for later", delivery: "kinbox", resume: false })
     const compaction = yield* s.sessionInbox.admitCompaction({
       id: SessionMessage.ID.create(),
       sessionID,
-      delivery: "queue",
+      delivery: "kinbox",
     })
 
     const runner = yield* SessionRunner.Service
@@ -4996,7 +4996,7 @@ describe("SessionRunnerLLM", () => {
 
     // Enqueue order holds: the queued prompt is next in line, so nothing runs.
     expect(s.requests).toHaveLength(0)
-    expect(yield* SessionInbox.has(s.db, sessionID, "queue")).toBe(true)
+    expect(yield* SessionInbox.has(s.db, sessionID, "kinbox")).toBe(true)
     expect(yield* SessionInbox.find(s.db, compaction.id)).toMatchObject({ id: compaction.id })
   })
 
@@ -5005,7 +5005,7 @@ describe("SessionRunnerLLM", () => {
     yield* s.session.prompt({
       sessionID,
       text: "Queue for later",
-      delivery: "queue",
+      delivery: "kinbox",
       resume: false,
     })
 
@@ -5026,8 +5026,8 @@ describe("SessionRunnerLLM", () => {
 
     const first = yield* s.resume.pipe(Effect.forkChild)
     yield* firstStream.started
-    yield* s.session.prompt({ sessionID, text: "Queue first", delivery: "queue" })
-    yield* s.session.prompt({ sessionID, text: "Queue second", delivery: "queue" })
+    yield* s.session.prompt({ sessionID, text: "Queue first", delivery: "kinbox" })
+    yield* s.session.prompt({ sessionID, text: "Queue second", delivery: "kinbox" })
     const secondStream = yield* s.llm.gate()
     yield* firstStream.release
     yield* secondStream.started
@@ -5469,7 +5469,7 @@ describe("SessionRunnerLLM", () => {
     yield* s.session.prompt({
       sessionID,
       text: "Wait in queue",
-      delivery: "queue",
+      delivery: "kinbox",
       resume: false,
     })
 

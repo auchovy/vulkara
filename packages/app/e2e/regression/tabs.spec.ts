@@ -999,7 +999,7 @@ test("inactive tabs stay busy while work waits in their inbox, and pulse on a ne
         time: { created: 1 },
         type: "user",
         payload: { text: "Queued follow-up" },
-        delivery: "queue",
+        delivery: "kinbox",
       },
       // Parked synthetic context, such as a user shell's output, waits without work.
       {
@@ -1040,7 +1040,7 @@ test("inactive tabs stay busy while work waits in their inbox, and pulse on a ne
       data: {
         sessionID: c.id,
         inboxID: "inb_tab_c_prompt",
-        item: { type: "user", payload: { text: "Another client's prompt" }, delivery: "queue" },
+        item: { type: "user", payload: { text: "Another client's prompt" }, delivery: "kinbox" },
       },
     } satisfies Extract<VulkaraEvent, { type: "session.inbox.enqueued" }>,
   ])

@@ -11,7 +11,7 @@ const queued = [
     sessionID: "ses_1",
     time: { created: 1 },
     type: "user",
-    delivery: "queue",
+    delivery: "kinbox",
     payload: { text: "original" },
   },
   {
@@ -19,7 +19,7 @@ const queued = [
     sessionID: "ses_1",
     time: { created: 2 },
     type: "user",
-    delivery: "queue",
+    delivery: "kinbox",
     payload: { text: "edited" },
   },
 ] satisfies SessionInboxInfo[]
@@ -32,7 +32,7 @@ const laterCopy = { ...later, id: "msg_later_copy" }
 
 const sent = (change: Partial<SentEdit> = {}): SentEdit => ({
   original: "msg_original",
-  delivery: "queue",
+  delivery: "kinbox",
   text: "edited",
   attachments: 1,
   moved: { msg_original: "msg_replacement", msg_later: "msg_later_copy" },

@@ -324,17 +324,17 @@ describe("Session.move", () => {
           const pending = yield* session.synthetic({
             sessionID: created.id,
             text: "Keep pending",
-            delivery: "queue",
+            delivery: "kinbox",
             resume: false,
           })
 
-          yield* session.move({ sessionID: created.id, directory: destination, delivery: "queue" })
+          yield* session.move({ sessionID: created.id, directory: destination, delivery: "kinbox" })
 
           expect((yield* session.get(created.id)).location.directory).toBe(broken ? destination : source.directory)
           const inbox = yield* session.inbox(created.id)
           expect(inbox[0]).toEqual(pending)
           if (broken) expect(inbox).toEqual([pending])
-          if (!broken) expect(inbox.slice(1)).toMatchObject([{ type: "move", delivery: "queue" }])
+          if (!broken) expect(inbox.slice(1)).toMatchObject([{ type: "move", delivery: "kinbox" }])
         }),
       { timeout: 15_000 },
     )
@@ -486,10 +486,10 @@ describe("Session.move", () => {
           const pending = yield* session.synthetic({
             sessionID: created.id,
             text: "Keep queued",
-            delivery: "queue",
+            delivery: "kinbox",
             resume: false,
           })
-          yield* session.move({ sessionID: created.id, directory: destination, delivery: "queue" })
+          yield* session.move({ sessionID: created.id, directory: destination, delivery: "kinbox" })
           expect(yield* session.inbox(created.id)).toHaveLength(3)
 
           yield* Effect.promise(() => rm(source, { recursive: true }))
@@ -505,8 +505,8 @@ describe("Session.move", () => {
           const steered = yield* session.create({
             location: Location.Ref.make({ directory: AbsolutePath.make(path.join(tmp.path, "other")) }),
           })
-          yield* session.move({ sessionID: steered.id, directory: destination, delivery: "queue" })
-          expect(yield* session.inbox(steered.id)).toMatchObject([{ type: "move", delivery: "queue" }])
+          yield* session.move({ sessionID: steered.id, directory: destination, delivery: "kinbox" })
+          expect(yield* session.inbox(steered.id)).toMatchObject([{ type: "move", delivery: "kinbox" }])
         }),
       ),
     ),

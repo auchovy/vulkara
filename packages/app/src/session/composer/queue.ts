@@ -46,7 +46,7 @@ export function createSessionQueue(input: {
   const queued = createMemo(() =>
     data.session.pending
       .list(input.sessionID)
-      .filter((item): item is QueuedPrompt => item.type === "user" && item.delivery === "queue"),
+      .filter((item): item is QueuedPrompt => item.type === "user" && item.delivery === "kinbox"),
   )
 
   const [state, setState] = createSignal(createQueueState(untrack(queued)))
@@ -241,7 +241,7 @@ export function createSessionQueue(input: {
     // in one rewrite, which leaves the queue unchanged if any admission fails.
     const admission = { ...replacement, id: operation.moved[operation.original], delivery: operation.delivery }
 
-    if (operation.delivery === "queue")
+    if (operation.delivery === "kinbox")
       return rewrite(operation.attempt, hidden, undefined, {
         original: operation.original,
         admission: { ...admission, resume: false },
@@ -251,7 +251,7 @@ export function createSessionQueue(input: {
     // Like a queued edit, an original the server delivered meanwhile keeps the edit draft instead of sending twice.
     const pending = await server.api.session.inbox.list({ sessionID: input.sessionID })
 
-    if (!pending.some((item) => item.id === operation.original && item.type === "user" && item.delivery === "queue"))
+    if (!pending.some((item) => item.id === operation.original && item.type === "user" && item.delivery === "kinbox"))
       throw new Error("Queued prompt was delivered before the edit")
     const background = input.background()
     await data.session.prompt(admission)
@@ -276,9 +276,9 @@ export function createSessionQueue(input: {
   ) => {
     const pending = await server.api.session.inbox.list({ sessionID: input.sessionID })
 
-    if (pending.some((item) => item.delivery === "queue" && item.type !== "user"))
+    if (pending.some((item) => item.delivery === "kinbox" && item.type !== "user"))
       throw new Error("Queued control items block reordering")
-    const current = pending.filter((item): item is QueuedPrompt => item.type === "user" && item.delivery === "queue")
+    const current = pending.filter((item): item is QueuedPrompt => item.type === "user" && item.delivery === "kinbox")
     const ordered = inboxIDs ? inboxIDs.flatMap((id) => current.filter((item) => item.id === id)) : current
 
     // An edited prompt delivered meanwhile is no longer queued; fail so the edit draft stays.
@@ -317,7 +317,7 @@ export function createSessionQueue(input: {
               agents: item.payload.agents,
               skills: item.payload.skills,
               metadata: item.payload.metadata,
-              delivery: "queue" as const,
+              delivery: "kinbox" as const,
               resume: false,
             }
 

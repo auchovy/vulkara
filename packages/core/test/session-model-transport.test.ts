@@ -575,7 +575,7 @@ describe("SessionModelTransport", () => {
         })
         expect(yield* Fiber.join(queued)).toMatchObject({
           _tag: "Failure",
-          failure: { reason: { _tag: "Transport", code: "owner-closed", phase: "queue", delivery: "not-sent" } },
+          failure: { reason: { _tag: "Transport", code: "owner-closed", phase: "kinbox", delivery: "not-sent" } },
         })
         expect(closed).toBe(1)
       }),

@@ -105,7 +105,7 @@ const FollowUpBehaviorSetting: Component = () => {
   const settings = useSettings()
 
   const options = createMemo((): { value: FollowUpBehavior; label: string }[] => [
-    { value: "queue", label: language.t("settings.general.row.followUpBehavior.queue") },
+    { value: "kinbox", label: language.t("settings.general.row.followUpBehavior.queue") },
     { value: "steer", label: language.t("settings.general.row.followUpBehavior.steer") },
   ])
 

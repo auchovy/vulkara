@@ -196,7 +196,7 @@ it.live("serves stored media as refs only to clients that opt in while experimen
           sessionID,
           text: "Again",
           files: [{ uri: media(png), name: "again.png" }],
-          delivery: "queue",
+          delivery: "kinbox",
           resume: false,
         })
         const pending: unknown = await opted.session.inbox.list({ sessionID })
@@ -308,7 +308,7 @@ it.live("follows experimental.media_blob from the session's project config and s
           sessionID: session.id,
           text: "Look",
           files: [{ uri: `data:image/png;base64,${png}`, name: "shot.png" }],
-          delivery: "queue",
+          delivery: "kinbox",
           resume: false,
         })
         expect(await opted.session.inbox.list({ sessionID: session.id })).toMatchObject([

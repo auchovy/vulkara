@@ -1205,7 +1205,7 @@ export function createPromptState(input: PromptInput): PromptState {
         group: "Prompt",
         palette: true,
         run() {
-          onSubmit("queue")
+          onSubmit("kinbox")
         },
       },
     ],
@@ -1381,7 +1381,7 @@ export function createPromptState(input: PromptInput): PromptState {
 
     const command = next.mode === "shell" ? undefined : selectedCommand(next.text, next.command)
     if (
-      delivery === "queue" &&
+      delivery === "kinbox" &&
       (next.mode === "shell" ||
         isNewCommand(next.text) ||
         isCompactCommand(next.text) ||

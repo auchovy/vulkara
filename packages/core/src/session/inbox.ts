@@ -278,7 +278,7 @@ export const make = Effect.fn("SessionInbox.make")(function* () {
       bus.publish(SessionEvent.InboxDeliveryChanged, {
         sessionID: input.sessionID,
         inboxID: input.id,
-        delivery: "queue",
+        delivery: "kinbox",
       }),
     ),
   )
@@ -387,7 +387,7 @@ export const projectCancelled = Effect.fn("SessionInbox.projectCancelled")(funct
       and(
         eq(SessionInboxTable.id, input.id),
         eq(SessionInboxTable.session_id, input.sessionID),
-        or(eq(SessionInboxTable.delivery, "queue"), eq(SessionInboxTable.delivery, "steer")),
+        or(eq(SessionInboxTable.delivery, "kinbox"), eq(SessionInboxTable.delivery, "steer")),
       ),
     )
     .returning({ id: SessionInboxTable.id })
@@ -421,7 +421,7 @@ export const projectDeliveryChanged = Effect.fn("SessionInbox.projectDeliveryCha
   (db: DatabaseService, input: PendingRef & { readonly delivery: Delivery }) =>
     projectDelivery(db, {
       ...input,
-      from: input.delivery === "steer" ? "queue" : "steer",
+      from: input.delivery === "steer" ? "kinbox" : "steer",
       to: input.delivery,
     }),
 )
@@ -511,7 +511,7 @@ export const has = Effect.fn("SessionInbox.has")(function* (
       and(
         eq(SessionInboxTable.session_id, sessionID),
         scope === "input"
-          ? or(eq(SessionInboxTable.delivery, "steer"), eq(SessionInboxTable.delivery, "queue"))
+          ? or(eq(SessionInboxTable.delivery, "steer"), eq(SessionInboxTable.delivery, "kinbox"))
           : eq(SessionInboxTable.delivery, scope),
       ),
     )
@@ -601,7 +601,7 @@ const firstQueued = (db: DatabaseService, sessionID: SessionSchema.ID) =>
   db
     .select()
     .from(SessionInboxTable)
-    .where(and(eq(SessionInboxTable.session_id, sessionID), eq(SessionInboxTable.delivery, "queue")))
+    .where(and(eq(SessionInboxTable.session_id, sessionID), eq(SessionInboxTable.delivery, "kinbox")))
     .orderBy(asc(SessionInboxTable.enqueued_seq))
     .limit(1)
     .get()

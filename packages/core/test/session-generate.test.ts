@@ -322,7 +322,7 @@ it.effect(
       yield* bus.publish(SessionEvent.InboxEnqueued, {
         sessionID,
         inboxID: SessionMessage.ID.create(),
-        item: { type: "user", payload: { text: "Queued input must remain invisible" }, delivery: "queue" },
+        item: { type: "user", payload: { text: "Queued input must remain invisible" }, delivery: "kinbox" },
       })
       instruction = "Changed context"
       const before = yield* durableState(db, sessionID)

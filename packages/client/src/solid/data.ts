@@ -1655,7 +1655,7 @@ export function createData(config: CreateDataInput) {
           const pending = store.session.pending[sessionID] ?? []
           const item = pending.find((entry) => entry.id === inboxID && entry.type === "user")
           if (!item) return undefined
-          if (item.delivery === "queue") return "queued"
+          if (item.delivery === "kinbox") return "queued"
           const messages = store.session.message[sessionID] ?? []
           const boundary = messages.findLastIndex((entry) => entry.type === "idle")
           if ((store.session.active[sessionID] ?? "idle") === "idle")

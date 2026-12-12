@@ -12,7 +12,7 @@ import type { ComposerDelivery } from "../adapter"
 const IS_MAC = /(Mac|iPod|iPhone|iPad)/.test(navigator.platform)
 
 const sendLabels = {
-  queue: "session.quote.queue",
+  kinbox: "session.quote.queue",
   steer: "session.quote.steer",
   send: "session.quote.send",
 } as const

@@ -101,7 +101,7 @@ export function visibleTimelineMessages(
   revertMessageID?: string,
 ) {
   const queued = new Set(
-    pending.flatMap((item) => (item.type === "user" && item.delivery === "queue" ? [item.id] : [])),
+    pending.flatMap((item) => (item.type === "user" && item.delivery === "kinbox" ? [item.id] : [])),
   )
 
   const inputs = new Set(

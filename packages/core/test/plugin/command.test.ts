@@ -39,7 +39,7 @@ describe("CommandPlugin.Plugin", () => {
       const prompts: {
         text: string
         files?: readonly { readonly uri: string }[]
-        delivery?: "steer" | "queue"
+        delivery?: "steer" | "kinbox"
       }[] = []
       yield* CommandPlugin.Plugin.effect(
         host({
@@ -83,7 +83,7 @@ describe("CommandPlugin.Plugin", () => {
         invocation: {
           sessionID: Session.ID.make("ses_test"),
           prompt: { text: "extra context", files: [{ uri: "file:///tmp/context.md" }] },
-          delivery: "queue",
+          delivery: "kinbox",
         },
       })
       yield* command.execute({
@@ -114,7 +114,7 @@ describe("CommandPlugin.Plugin", () => {
         {
           text: PROMPT_INITIALIZE.replace("${path}", project).replaceAll("$ARGUMENTS", "extra context"),
           files: [{ uri: "file:///tmp/context.md" }],
-          delivery: "queue",
+          delivery: "kinbox",
         },
         {
           text: PROMPT_REVIEW.replace("${path}", project).replaceAll("$ARGUMENTS", () => "branch $& $$ $` $'"),

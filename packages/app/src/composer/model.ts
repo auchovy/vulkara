@@ -595,7 +595,7 @@ export function createComposerModel(
           // the composer value as a new prompt. Enter keeps it queued in
           // place; the alternate action sends it as a steer.
           if (queue?.editing()) {
-            queue.confirmEdit(submitOptions?.alternate ? "steer" : "queue")
+            queue.confirmEdit(submitOptions?.alternate ? "steer" : "kinbox")
 
             return
           }

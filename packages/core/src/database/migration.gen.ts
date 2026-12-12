@@ -84,6 +84,7 @@ import m81 from "./migration/20261205164024_breezy_electro.js"
 import m82 from "./migration/20261205171436_magenta_vengeance.js"
 import m83 from "./migration/20261206081028_knowledge-library-state.js"
 import m84 from "./migration/20261207131836_knowledge-document-text.js"
+import m86 from "./migration/20261212150000_inbox-delivery-kinbox.js"
 
 export const migrations = [
   m00,
@@ -171,4 +172,5 @@ export const migrations = [
   m82,
   m83,
   m84,
+  m86,
 ] satisfies DatabaseMigration.Migration[]

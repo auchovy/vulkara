@@ -451,7 +451,7 @@ export function Prompt(props: PromptProps) {
           event?.stopPropagation()
           if (!input.focused) return
           if (auto()?.visible && !auto()?.completeQueueableCommand()) return
-          const handled = await submit("queue")
+          const handled = await submit("kinbox")
           if (!handled) return
           dialog.clear()
         },
@@ -1123,7 +1123,7 @@ export function Prompt(props: PromptProps) {
     if (move.creating()) return false
     if (auto()?.visible) return false
     const trimmed = store.prompt.text.trim()
-    if (!trimmed && (!props.sessionID || store.mode === "shell" || delivery === "queue"))
+    if (!trimmed && (!props.sessionID || store.mode === "shell" || delivery === "kinbox"))
       return delivery === "steer" ? (await props.onEmptySubmit?.()) === true : false
     const exitWord = trimmed === "exit" || trimmed === "quit" || trimmed === ":q"
     const inputText = expandTrackedPastedText(
@@ -1138,7 +1138,7 @@ export function Prompt(props: PromptProps) {
       renderer.widthMethod,
     )
     const slash = argumentSlash(inputText, keymapCommands())
-    if (delivery === "queue" && (store.mode === "shell" || exitWord || slash)) {
+    if (delivery === "kinbox" && (store.mode === "shell" || exitWord || slash)) {
       toast.show({ message: "This prompt cannot be queued", variant: "warning" })
       return false
     }
@@ -1157,7 +1157,7 @@ export function Prompt(props: PromptProps) {
       (data.location.command.list(currentLocation.ref) ?? []).some((command) => command.name === slashHead.name)
     const editorSelection = editorContext()
     const pendingEditorSelection = editorSelection && editor.labelState() === "pending" ? editorSelection : undefined
-    if (delivery === "queue" && pendingEditorSelection) {
+    if (delivery === "kinbox" && pendingEditorSelection) {
       toast.show({ message: "Editor context cannot be queued", variant: "warning" })
       return false
     }

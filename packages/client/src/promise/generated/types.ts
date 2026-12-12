@@ -117,7 +117,7 @@ export type SkillID = string
 
 export type SkillName = string
 
-export type SessionInboxDelivery = "steer" | "queue"
+export type SessionInboxDelivery = "steer" | "kinbox"
 
 export type SessionInboxSyntheticPayload = { text: string; description?: string; metadata?: { [x: string]: JsonValue } }
 
@@ -3780,7 +3780,7 @@ export type SessionUpdateOutput = void
 export type SessionMoveInput = {
   readonly sessionID: string
   readonly directory: string
-  readonly delivery?: ("steer" | "queue") | undefined
+  readonly delivery?: ("steer" | "kinbox") | undefined
 }
 
 export type SessionMoveOutput = void
@@ -3811,7 +3811,7 @@ export type SessionPromptInput = {
       }>
     | undefined
   readonly metadata?: { readonly [x: string]: JsonValue } | undefined
-  readonly delivery?: ("steer" | "queue") | null | undefined
+  readonly delivery?: ("steer" | "kinbox") | null | undefined
   readonly resume?: boolean | null | undefined
 }
 
@@ -3842,7 +3842,7 @@ export type SessionCommandInput = {
         readonly mention?: { readonly start: number; readonly end: number; readonly text: string }
       }>
     | undefined
-  readonly delivery?: ("steer" | "queue") | null | undefined
+  readonly delivery?: ("steer" | "kinbox") | null | undefined
 }
 
 export type SessionCommandOutput = void
@@ -3853,7 +3853,7 @@ export type SessionSyntheticInput = {
   readonly text: string
   readonly description?: string | null | undefined
   readonly metadata?: { readonly [x: string]: JsonValue } | undefined
-  readonly delivery?: ("steer" | "queue") | null | undefined
+  readonly delivery?: ("steer" | "kinbox") | null | undefined
   readonly resume?: boolean | null | undefined
 }
 
@@ -3870,7 +3870,7 @@ export type SessionShellOutput = void
 export type SessionCompactInput = {
   readonly sessionID: string
   readonly id?: string | undefined
-  readonly delivery?: ("steer" | "queue") | undefined
+  readonly delivery?: ("steer" | "kinbox") | undefined
 }
 
 export type SessionCompactOutput = { data: SessionInboxCompaction }["data"]
@@ -3919,7 +3919,7 @@ export type SessionInboxCancelOutput = void
 export type SessionInboxUpdateInput = {
   readonly sessionID: string
   readonly inboxID: string
-  readonly delivery: "steer" | "queue"
+  readonly delivery: "steer" | "kinbox"
 }
 
 export type SessionInboxUpdateOutput = void

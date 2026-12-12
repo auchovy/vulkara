@@ -334,7 +334,7 @@ export function createActiveSessionRegion(input: {
     status: (sessionID, messageID) => data.session.pending.status(sessionID, messageID),
     queue: ({ sessionID, messageID }) =>
       server.api.session.inbox
-        .update({ sessionID, inboxID: messageID, delivery: "queue" })
+        .update({ sessionID, inboxID: messageID, delivery: "kinbox" })
         .then(() => undefined, notifyFailed),
     remove: ({ sessionID, messageID }) =>
       server.api.session.inbox.cancel({ sessionID, inboxID: messageID }).then(() => undefined, notifyFailed),

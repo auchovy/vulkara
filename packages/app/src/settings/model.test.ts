@@ -64,7 +64,7 @@ describe("settings schema", () => {
         timelineWidth: "comfortable",
         newQuestionUI: false,
         mobileTitlebarPosition: "top",
-        followUpBehavior: "queue",
+        followUpBehavior: "kinbox",
         transcriptView: "standard",
         collapseTiming: "completion",
       },
@@ -110,7 +110,7 @@ describe("settings schema", () => {
     })
 
     expect(settings.general).toMatchObject({
-      followUpBehavior: "queue",
+      followUpBehavior: "kinbox",
       timelineWidth: "comfortable",
       newQuestionUI: false,
     })

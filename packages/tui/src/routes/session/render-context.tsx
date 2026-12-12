@@ -7,7 +7,7 @@ import type { ThinkingMode } from "../../context/thinking"
 import type { createTimelineAnchors } from "./anchors"
 import type { GroupKind } from "./grouping/session"
 
-export type PendingAction = "steer" | "queue" | "cancel"
+export type PendingAction = "steer" | "kinbox" | "cancel"
 
 export const context = createContext<{
   /** Content width: terminal width minus vertical tabs, sidebar, and padding. */

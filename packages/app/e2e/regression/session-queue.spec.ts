@@ -57,13 +57,13 @@ function createQueueMock(seed: string[], messages: SessionMessageInfo[] = []) {
     time: { created: 1700000000000 + index },
     type: "user",
     payload: { text },
-    delivery: "queue",
+    delivery: "kinbox",
   }))
 
   const events: VulkaraEvent[] = []
   const prompts: (typeof PromptBody.Type)[] = []
   const compactions: SessionInboxInfo[] = []
-  const changes: { inboxID: string; action: "cancel" | "steer" | "queue" }[] = []
+  const changes: { inboxID: string; action: "cancel" | "steer" | "kinbox" }[] = []
   const log: string[] = []
   // Live background shell commands (`GET /api/shell`).
   const shells: ShellInfo[] = []
@@ -136,7 +136,7 @@ function createQueueMock(seed: string[], messages: SessionMessageInfo[] = []) {
     onBackground: () => {
       log.push("background")
     },
-    onInboxChange: (input: { sessionID: string; inboxID: string; action: "cancel" | "steer" | "queue" }) => {
+    onInboxChange: (input: { sessionID: string; inboxID: string; action: "cancel" | "steer" | "kinbox" }) => {
       changes.push({ inboxID: input.inboxID, action: input.action })
       log.push(`${input.action}:${input.inboxID}`)
       const index = rows.findIndex((row) => row.id === input.inboxID)
@@ -164,7 +164,7 @@ function createQueueMock(seed: string[], messages: SessionMessageInfo[] = []) {
 async function openQueue(
   page: Page,
   mock: ReturnType<typeof createQueueMock>,
-  followUpBehavior?: "queue" | "steer",
+  followUpBehavior?: "kinbox" | "steer",
   revert?: string,
   status: "idle" | "running" = "running",
   model = { id: "queue-model", name: "Queue Model" },
@@ -218,7 +218,7 @@ function userRow(page: Page, messageID: string) {
 
 test("follow-up preference controls Enter while Mod+Enter uses the alternate delivery", async ({ page }) => {
   const mock = createQueueMock([])
-  const view = await openQueue(page, mock, "queue")
+  const view = await openQueue(page, mock, "kinbox")
 
   await view.input.fill("queue this follow-up")
   await view.input.press("Enter")
@@ -226,7 +226,7 @@ test("follow-up preference controls Enter while Mod+Enter uses the alternate del
 
   await view.input.fill("steer this correction")
   await view.input.press("ControlOrMeta+Enter")
-  await expect.poll(() => mock.prompts.map((prompt) => prompt.delivery)).toEqual(["queue", "steer"])
+  await expect.poll(() => mock.prompts.map((prompt) => prompt.delivery)).toEqual(["kinbox", "steer"])
   await expect(view.input).toHaveText("")
 })
 
@@ -283,14 +283,14 @@ test.describe("touch keyboard", () => {
     await bar.getByRole("button", { name: "Queue", exact: true }).tap()
     await expect
       .poll(() => mock.prompts.map((prompt) => [prompt.delivery, prompt.text]))
-      .toEqual([["queue", "check the logs\nthen the tests"]])
+      .toEqual([["kinbox", "check the logs\nthen the tests"]])
 
     await view.input.fill("use the staging database")
     await bar.getByRole("button", { name: "Steer", exact: true }).tap()
     await expect
       .poll(() => mock.prompts.map((prompt) => [prompt.delivery, prompt.text]))
       .toEqual([
-        ["queue", "check the logs\nthen the tests"],
+        ["kinbox", "check the logs\nthen the tests"],
         ["steer", "use the staging database"],
       ])
     await expect(view.input).toBeEmpty()
@@ -579,7 +579,7 @@ test("editing restores the existing draft and replaces only the original queue p
     "tighten the error copy and add a retry hint",
     "third queued prompt",
   ])
-  expect(mock.prompts.every((prompt) => prompt.delivery === "queue" && prompt.resume === false)).toBe(true)
+  expect(mock.prompts.every((prompt) => prompt.delivery === "kinbox" && prompt.resume === false)).toBe(true)
   expect(mock.changes).toEqual([
     { inboxID: "inb_seed_3", action: "cancel" },
     { inboxID: "inb_seed_2", action: "cancel" },
@@ -606,10 +606,10 @@ test("a queued prompt the server delivers mid-edit returns the draft typed befor
   await expect(view.input).toBeFocused()
 })
 
-for (const delivery of ["queue", "steer"] as const) {
+for (const delivery of ["kinbox", "steer"] as const) {
   test(`editing a prompt the server delivered meanwhile keeps the edit draft (${delivery})`, async ({ page }) => {
     const mock = createQueueMock(["first queued prompt", "second queued prompt"])
-    const view = await openQueue(page, mock, "queue")
+    const view = await openQueue(page, mock, "kinbox")
     await view.rows.getByText("second queued prompt", { exact: true }).click()
     await expect(view.input).toHaveText("second queued prompt")
     await expect(view.input).toBeFocused()
@@ -617,7 +617,7 @@ for (const delivery of ["queue", "steer"] as const) {
     await view.input.pressSequentially(", edited")
     // The server delivers the original before the edit lands; this client has not heard yet.
     mock.rows.splice(1, 1)
-    await view.input.press(delivery === "queue" ? "Enter" : "ControlOrMeta+Enter")
+    await view.input.press(delivery === "kinbox" ? "Enter" : "ControlOrMeta+Enter")
 
     await expect(page.getByText("Request failed")).toBeVisible()
     await expect(view.input).toHaveText("second queued prompt, edited")
@@ -657,7 +657,7 @@ for (const change of ["reorder", "edit"] as const) {
   })
 }
 
-for (const delivery of ["steer", "queue"] as const) {
+for (const delivery of ["steer", "kinbox"] as const) {
   test(`an edit sent as a ${delivery} stays interactive while the server is slow to confirm it`, async ({ page }) => {
     const mock = createQueueMock(["first queued prompt", "second queued prompt"])
     mock.rows[1].payload.files = [
@@ -684,7 +684,7 @@ for (const delivery of ["steer", "queue"] as const) {
     await expect(view.input).toBeFocused()
     await view.input.press("End")
     await view.input.pressSequentially(", edited")
-    await view.input.press(delivery === "queue" ? "Enter" : "ControlOrMeta+Enter")
+    await view.input.press(delivery === "kinbox" ? "Enter" : "ControlOrMeta+Enter")
     await admission.arrived
 
     // The composer is free at once and the strip shows the edit, pending, in the original's place.
@@ -707,7 +707,7 @@ for (const delivery of ["steer", "queue"] as const) {
     await expect(texts).toHaveText(["first queued prompt, edited too", "second queued prompt, edited"])
 
     const final =
-      delivery === "queue"
+      delivery === "kinbox"
         ? ["first queued prompt, edited too", "second queued prompt, edited"]
         : ["first queued prompt, edited too"]
 
@@ -721,7 +721,7 @@ for (const delivery of ["steer", "queue"] as const) {
     expect(mock.prompts[0]).toMatchObject({ text: "second queued prompt, edited", delivery })
     expect(mock.prompts[0].files?.map((file) => file.uri.startsWith("data:image/png;"))).toEqual([true])
     await expect
-      .poll(() => mock.rows.filter((row) => row.delivery === "queue").map((row) => row.payload.text))
+      .poll(() => mock.rows.filter((row) => row.delivery === "kinbox").map((row) => row.payload.text))
       .toEqual(final)
     expect(mock.rows.filter((row) => row.delivery === "steer").map((row) => row.payload.text)).toEqual(
       delivery === "steer" ? ["second queued prompt, edited"] : [],
@@ -897,8 +897,8 @@ test("Undo preserves mentioned file and agent references on resubmission", async
   expect(mock.prompts[0].agents).toMatchObject([{ name: "build", mention: { text: "@build" } }])
 })
 
-for (const delivery of ["queue", "steer"] as const) {
-  test(`${delivery === "queue" ? "Undo" : "/undo of a pending steer"} keeps unmentioned file context`, async ({
+for (const delivery of ["kinbox", "steer"] as const) {
+  test(`${delivery === "kinbox" ? "Undo" : "/undo of a pending steer"} keeps unmentioned file context`, async ({
     page,
   }) => {
     // Another client (for example ACP) can attach a file without mentioning it.
@@ -916,7 +916,7 @@ for (const delivery of ["queue", "steer"] as const) {
     ]
     const view = await openQueue(page, mock)
 
-    if (delivery === "queue") await view.rows.getByRole("button", { name: "Undo" }).click()
+    if (delivery === "kinbox") await view.rows.getByRole("button", { name: "Undo" }).click()
 
     if (delivery === "steer") {
       await expect(userRow(page, inboxID)).toContainText("inspect this file")
@@ -1034,7 +1034,7 @@ test("reverting a delivered prompt leaves queued prompts alone, as in the TUI", 
 
 test("a shell command cannot wait in the queue, as in the TUI", async ({ page }) => {
   const mock = createQueueMock([])
-  const view = await openQueue(page, mock, "queue")
+  const view = await openQueue(page, mock, "kinbox")
   const shells: string[] = []
   page.on("request", (request) => {
     if (new URL(request.url()).pathname.endsWith(`/${sessionID}/shell`)) shells.push(request.url())
@@ -1102,7 +1102,7 @@ for (const [action, status] of [
     await pending.getByRole("button", { name: action }).click()
 
     await expect(pending).toHaveCount(0)
-    expect(mock.changes).toEqual([{ inboxID, action: action === "Delete" ? "cancel" : "queue" }])
+    expect(mock.changes).toEqual([{ inboxID, action: action === "Delete" ? "cancel" : "kinbox" }])
     // Neither action returns the prompt to the composer; a moved steer waits in the queue.
     await expect(view.input).toHaveText("")
     await expect(view.rows).toHaveCount(action === "Delete" ? 0 : 1)
@@ -1133,7 +1133,7 @@ test("waiting steers group under one Pending line, each keeping its own actions 
   await first.locator('[data-slot="user-message-text"]').hover()
   await expect(first.locator('[data-slot="user-message-run-actions"]')).toHaveCSS("opacity", "1")
   await first.getByRole("button", { name: "Move to queue" }).click()
-  await expect.poll(() => mock.changes).toEqual([{ inboxID: mock.rows[0].id, action: "queue" }])
+  await expect.poll(() => mock.changes).toEqual([{ inboxID: mock.rows[0].id, action: "kinbox" }])
 })
 
 test("/undo returns a pending steer's review comment to the composer", async ({ page }) => {
@@ -1182,8 +1182,8 @@ test("/undo returns a pending steer's review comment to the composer", async ({ 
   expect(mock.changes).toEqual([{ inboxID: row.id, action: "cancel" }])
 })
 
-for (const delivery of ["steer", "queue"] as const) {
-  test(`keeps finished tools above a pending ${delivery === "queue" ? "queue-to-steer" : "steer"} follow-up`, async ({
+for (const delivery of ["steer", "kinbox"] as const) {
+  test(`keeps finished tools above a pending ${delivery === "kinbox" ? "queue-to-steer" : "steer"} follow-up`, async ({
     page,
   }, testInfo) => {
     const model = { id: "queue-model", providerID: "opencode" }
@@ -1221,7 +1221,7 @@ for (const delivery of ["steer", "queue"] as const) {
     const inboxID = mock.rows[0].id
     const pending = transcript.locator(`[data-timeline-row="UserMessage"][data-message-id="${inboxID}"]`)
 
-    if (delivery === "queue") {
+    if (delivery === "kinbox") {
       const queued = view.rows.filter({ hasText: followUp })
       await expect(queued).toBeVisible()
       await expect(pending).toHaveCount(0)

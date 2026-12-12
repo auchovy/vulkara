@@ -255,7 +255,7 @@ export function viewQueue(
     busy: state.status === "mutating" || state.status === "editing-while-mutating",
     undoing: state.status === "mutating" && state.active.type === "undo",
     delivery: context.working ? context.behavior : "steer",
-    alternate: editing ? "steer" : context.working ? (context.behavior === "queue" ? "steer" : "queue") : undefined,
+    alternate: editing ? "steer" : context.working ? (context.behavior === "kinbox" ? "steer" : "kinbox") : undefined,
   }
 }
 
@@ -341,12 +341,12 @@ function confirmEdit(state: QueueState, event: Extract<QueueEvent, { type: "edit
   const item = state.items[position] ?? state.edit.item
   const pristine = isPristine(item, event.prompt)
 
-  if (pristine && event.delivery === "queue") return changed(closed, [restored])
+  if (pristine && event.delivery === "kinbox") return changed(closed, [restored])
 
   // An unchanged prompt steers in place instead of being replaced.
   if (pristine) return enqueue(closed, { type: "steer", id: item.id }, [restored])
   // A queued edit re-admits the prompts after it, so they are pending too; their IDs are minted now.
-  const after = event.delivery === "queue" && position >= 0 ? state.items.slice(position + 1) : []
+  const after = event.delivery === "kinbox" && position >= 0 ? state.items.slice(position + 1) : []
 
   return enqueue(
     closed,

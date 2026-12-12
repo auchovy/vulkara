@@ -41,7 +41,7 @@ export const decodeArguments = Schema.decodeUnknownSync(
       directory: Schema.optional(Schema.String),
       title: Schema.optional(Schema.String),
       text: Schema.optional(Schema.String),
-      delivery: Schema.optional(Schema.Literals(["steer", "queue"])),
+      delivery: Schema.optional(Schema.Literals(["steer", "kinbox"])),
       model: Schema.optional(Schema.String),
       variant: Schema.optional(Schema.String),
     }),

@@ -32,7 +32,7 @@ export type ComposerSelection = {
   variant?: string
 }
 
-export type ComposerDelivery = "steer" | "queue"
+export type ComposerDelivery = "steer" | "kinbox"
 
 // Contract between the composer and the session prompt queue. The session
 // owns the queue (pending inbox items); the composer only asks which delivery

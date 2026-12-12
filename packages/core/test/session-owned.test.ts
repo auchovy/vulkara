@@ -252,7 +252,7 @@ describe("Session-owned handles", () => {
         id: first.id,
         text: "Ignored retry",
         files: [{ uri: "file:///missing-owned-retry" }],
-        delivery: "queue",
+        delivery: "kinbox",
       })
 
       expect(retried).toEqual(first)
@@ -281,7 +281,7 @@ describe("Session-owned handles", () => {
       const other = fixture.sessions.forSession(otherID)
       const prompt = yield* first.prompt({ text: "Keep this", metadata: { source: "first" }, resume: false })
       const retry = { id: prompt.id, text: "Ignore this", metadata: { source: "retry" }, resume: false }
-      expect(yield* second.prompt({ ...retry, delivery: "queue" })).toEqual(prompt)
+      expect(yield* second.prompt({ ...retry, delivery: "kinbox" })).toEqual(prompt)
       const conflict = yield* other.prompt(retry).pipe(Effect.flip)
       expect(conflict).toBeInstanceOf(PromptConflictError)
       expect(conflict).toMatchObject({ _tag: "Session.PromptConflictError", sessionID: otherID, messageID: prompt.id })
@@ -565,16 +565,16 @@ describe("Session-owned handles", () => {
       const fixture = yield* setup()
       const handle = fixture.sessions.forSession(sessionID)
       const second = fixture.sessions.forSession(sessionID)
-      const queued = yield* handle.synthetic({ text: "Queued", delivery: "queue", resume: false })
+      const queued = yield* handle.synthetic({ text: "Queued", delivery: "kinbox", resume: false })
       const steer = yield* handle.prompt({ text: "Steer", resume: false })
-      const compact = yield* handle.compact({ delivery: "queue" })
+      const compact = yield* handle.compact({ delivery: "kinbox" })
 
       yield* second.steerInbox(queued.id)
       yield* second.queueInbox(steer.id)
       expect(yield* handle.inbox()).toMatchObject([
         { id: queued.id, delivery: "steer" },
-        { id: steer.id, delivery: "queue" },
-        { id: compact.id, type: "compaction", delivery: "queue" },
+        { id: steer.id, delivery: "kinbox" },
+        { id: compact.id, type: "compaction", delivery: "kinbox" },
       ])
       expect(fixture.wakes).toHaveLength(2)
       expect(yield* fixture.sessions.forSession(otherID).cancelInbox(queued.id).pipe(Effect.flip)).toMatchObject({
@@ -598,7 +598,7 @@ describe("Session-owned handles", () => {
         sessionID,
         inboxID: queued.id,
       })
-      expect(yield* handle.inbox()).toMatchObject([{ id: steer.id, delivery: "queue" }])
+      expect(yield* handle.inbox()).toMatchObject([{ id: steer.id, delivery: "kinbox" }])
       yield* second.cancelInbox(steer.id)
       expect(yield* handle.inbox()).toEqual([])
       const missingID = SessionSchema.ID.make("ses_owned_missing")
@@ -847,16 +847,16 @@ describe("SessionInbox command contracts", () => {
         const user = yield* admit({
           id: SessionMessage.ID.create(),
           sessionID,
-          item: { type: "user", payload: { text: "Captured services" }, delivery: "queue" },
+          item: { type: "user", payload: { text: "Captured services" }, delivery: "kinbox" },
         })
-        expect(yield* reconcile({ id: user.id, sessionID, type: "user", delivery: "queue" })).toEqual(user)
+        expect(yield* reconcile({ id: user.id, sessionID, type: "user", delivery: "kinbox" })).toEqual(user)
         yield* steer({ id: user.id, sessionID })
         yield* queue({ id: user.id, sessionID })
         yield* cancel({ id: user.id, sessionID })
         const [compaction, duplicate] = yield* Effect.all(
           [
-            admitCompaction({ id: SessionMessage.ID.create(), sessionID, delivery: "queue" }),
-            other.admitCompaction({ id: SessionMessage.ID.create(), sessionID, delivery: "queue" }),
+            admitCompaction({ id: SessionMessage.ID.create(), sessionID, delivery: "kinbox" }),
+            other.admitCompaction({ id: SessionMessage.ID.create(), sessionID, delivery: "kinbox" }),
           ],
           { concurrency: "unbounded" },
         )
@@ -918,7 +918,7 @@ describe("SessionInbox command contracts", () => {
                 yield* admission.admit({
                   id: original.id,
                   sessionID,
-                  item: { type: original.type, payload: { text: "Ignored retry" }, delivery: "queue" },
+                  item: { type: original.type, payload: { text: "Ignored retry" }, delivery: "kinbox" },
                 }),
               ).toMatchObject({ id: original.id, sessionID, type: original.type, payload: original.payload })
               yield* Effect.forEach(
@@ -965,7 +965,7 @@ describe("SessionInbox command contracts", () => {
       const id = SessionMessage.ID.create()
       const requests = [
         { sessionID, item: { type: "user", payload: { text: "First" }, delivery: "steer" } },
-        { sessionID, item: { type: "user", payload: { text: "Retry" }, delivery: "queue" } },
+        { sessionID, item: { type: "user", payload: { text: "Retry" }, delivery: "kinbox" } },
         { sessionID, item: { type: "synthetic", payload: { text: "Other type" }, delivery: "steer" } },
         { sessionID: otherID, item: { type: "user", payload: { text: "Other Session" }, delivery: "steer" } },
       ] satisfies Array<{ sessionID: SessionSchema.ID; item: SessionInbox.Item }>
@@ -1001,7 +1001,7 @@ describe("SessionInbox command contracts", () => {
       const pending = yield* admission.admit({
         id: SessionMessage.ID.create(),
         sessionID,
-        item: { type: "user", payload: { text: "Pending" }, delivery: "queue" },
+        item: { type: "user", payload: { text: "Pending" }, delivery: "kinbox" },
       })
       const input = { id: pending.id, sessionID }
       yield* Effect.forEach([admission.cancel, admission.steer, admission.queue], (mutation) =>
@@ -1045,7 +1045,7 @@ describe("SessionInbox command contracts", () => {
       const pending = yield* admission.admit({
         id: SessionMessage.ID.create(),
         sessionID,
-        item: { type: "user", payload: { text: "Pending" }, delivery: "queue" },
+        item: { type: "user", payload: { text: "Pending" }, delivery: "kinbox" },
       })
       const defect = new Error("Projector failed")
       yield* fixture.bus.project(SessionEvent.InboxEnqueued, () => Effect.die(defect))

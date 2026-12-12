@@ -132,7 +132,7 @@ describe("SessionProjector", () => {
       const bus = yield* Bus.Service
       const inbox = yield* SessionInbox.Service
       const inputID = SessionMessage.ID.make("msg_manual_compaction")
-      yield* inbox.admitCompaction({ id: inputID, sessionID, delivery: "queue" })
+      yield* inbox.admitCompaction({ id: inputID, sessionID, delivery: "kinbox" })
 
       yield* bus.publish(SessionEvent.Compaction.Failed, {
         sessionID,
@@ -1233,7 +1233,7 @@ describe("SessionProjector", () => {
               }),
             ],
           },
-          delivery: "queue",
+          delivery: "kinbox",
           enqueued_seq: 3,
           time_created: 3,
         })
@@ -1287,7 +1287,7 @@ describe("SessionProjector", () => {
       expect(yield* SessionInbox.nextPromotable(db, sessionID, "input")).toEqual({
         id: inboxID,
         type: "user",
-        delivery: "queue",
+        delivery: "kinbox",
       })
 
       yield* bus.publish(SessionEvent.InboxDelivered, { sessionID, inboxID })
@@ -1379,7 +1379,7 @@ describe("SessionProjector", () => {
           session_id: sessionID,
           type: "user",
           payload: { text: "queued", files: [ref] },
-          delivery: "queue",
+          delivery: "kinbox",
           enqueued_seq: 3,
           time_created: 3,
         })
@@ -1463,7 +1463,7 @@ describe("SessionProjector", () => {
       yield* inbox.admit({
         id,
         sessionID,
-        item: { type: "user", payload: { text: "inline", files: [attachment("shot.png")] }, delivery: "queue" },
+        item: { type: "user", payload: { text: "inline", files: [attachment("shot.png")] }, delivery: "kinbox" },
       })
 
       const row = yield* db
@@ -1582,7 +1582,7 @@ describe("SessionProjector", () => {
       yield* inbox.admit({
         id,
         sessionID,
-        item: { type: "user", payload: { text: "later", files: [attachment("shot.png")] }, delivery: "queue" },
+        item: { type: "user", payload: { text: "later", files: [attachment("shot.png")] }, delivery: "kinbox" },
       })
       expect(yield* db.select().from(BlobRefTable).all().pipe(Effect.orDie)).toHaveLength(1)
       expect(yield* db.select().from(BlobTable).all().pipe(Effect.orDie)).toHaveLength(1)

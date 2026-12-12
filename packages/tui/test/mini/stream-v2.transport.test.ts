@@ -231,7 +231,7 @@ afterEach(() => {
 })
 
 describe("V2 mini transport", () => {
-  test.each(["steer", "queue"] as const)("cancels the first local %s after attaching while busy", async (delivery) => {
+  test.each(["steer", "kinbox"] as const)("cancels the first local %s after attaching while busy", async (delivery) => {
     const events = feed()
     events.push(connected())
     const inbox: SessionInboxInfo[] = []
@@ -1078,7 +1078,7 @@ describe("V2 mini transport", () => {
     await transport.close()
   })
 
-  test.each(["queue", "steer"] as const)("keeps pending %s out of scrollback until delivery", async (delivery) => {
+  test.each(["kinbox", "steer"] as const)("keeps pending %s out of scrollback until delivery", async (delivery) => {
     const events = feed()
     events.push(connected())
     const client = sdk({
@@ -1098,7 +1098,7 @@ describe("V2 mini transport", () => {
                 { id: "effect", name: "Effect" },
               ],
             },
-            delivery: "queue",
+            delivery: "kinbox",
           },
           {
             id: "msg_cancelled",
@@ -1124,7 +1124,7 @@ describe("V2 mini transport", () => {
         ?.prompts.map((item) => [item.messageID, item.delivery])
 
     expect(pending()).toEqual([
-      ["msg_queued", "queue"],
+      ["msg_queued", "kinbox"],
       ["msg_cancelled", delivery],
     ])
     events.push({
@@ -1146,11 +1146,11 @@ describe("V2 mini transport", () => {
       created: 4,
       type: "session.inbox.delivery.changed",
       durable: durable("ses_1", 3),
-      data: { sessionID: "ses_1", inboxID: "msg_queued", delivery: "queue" },
+      data: { sessionID: "ses_1", inboxID: "msg_queued", delivery: "kinbox" },
     })
-    while (pending()?.[0]?.[1] !== "queue") await Bun.sleep(0)
+    while (pending()?.[0]?.[1] !== "kinbox") await Bun.sleep(0)
     expect(pending()).toEqual([
-      ["msg_queued", "queue"],
+      ["msg_queued", "kinbox"],
       ["msg_cancelled", delivery],
     ])
     events.push({
@@ -1161,7 +1161,7 @@ describe("V2 mini transport", () => {
       data: { sessionID: "ses_1", inboxID: "msg_cancelled" },
     })
     while (pending()?.length !== 1) await Bun.sleep(0)
-    expect(pending()).toEqual([["msg_queued", "queue"]])
+    expect(pending()).toEqual([["msg_queued", "kinbox"]])
     expect(ui.commits).toEqual([])
     events.push({
       id: "evt_promoted",
@@ -1309,7 +1309,7 @@ describe("V2 mini transport", () => {
         files: [],
         includeFiles: false,
       },
-      "queue",
+      "kinbox",
     )
     events.push({
       id: "evt_queued_promoted",
@@ -4130,7 +4130,7 @@ describe("V2 mini transport", () => {
               sessionID: "ses_child",
               type: "user",
               payload: { text: "", files: [image] },
-              delivery: "queue",
+              delivery: "kinbox",
               time: { created: 3 },
             },
           ],

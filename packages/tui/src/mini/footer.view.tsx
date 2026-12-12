@@ -148,7 +148,7 @@ export function RunFooterView(props: RunFooterViewProps) {
   const [route, setRoute] = createSignal<FooterPromptRoute>({ type: "composer" })
   const [subagentMenuRows, setSubagentMenuRows] = createSignal(RUN_SUBAGENT_PANEL_ROWS)
   const queuedPrompts = createMemo(() => props.queuedPrompts?.() ?? [])
-  const queue = createMemo(() => queuedPrompts().filter((item) => item.delivery === "queue"))
+  const queue = createMemo(() => queuedPrompts().filter((item) => item.delivery === "kinbox"))
   const prompt = createMemo(() => active().type === "prompt" && route().type === "composer")
   const selectingSubagent = createMemo(() => active().type === "prompt" && route().type === "subagent-menu")
   const selectingQueued = createMemo(() => active().type === "prompt" && route().type === "queued-menu")
@@ -794,7 +794,7 @@ export function RunFooterView(props: RunFooterViewProps) {
                             onClose={closePanel}
                             onSelect={async (item) => {
                               if (
-                                await queuedPromptAction(item.delivery === "queue" ? "steer" : "queue", item.messageID)
+                                await queuedPromptAction(item.delivery === "kinbox" ? "steer" : "kinbox", item.messageID)
                               )
                                 closePanel()
                             }}

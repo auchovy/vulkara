@@ -50,7 +50,7 @@ function fixture() {
       listeners.forEach((listener) => (listener as (event: { name: string; details: VulkaraEvent }) => void)({ name: event.type, details: event }))
       return seq
     }
-    const enqueue = (id: string, text: string, delivery: "steer" | "queue" = "steer") =>
+    const enqueue = (id: string, text: string, delivery: "steer" | "kinbox" = "steer") =>
       emit("session.inbox.enqueued", { inboxID: id, item: { type: "user", delivery, payload: { text } } })
     const deliver = (id: string) => emit("session.inbox.delivered", { inboxID: id })
     const stepStarted = (assistantMessageID: string, started: number) =>

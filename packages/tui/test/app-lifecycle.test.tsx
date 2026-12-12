@@ -1866,7 +1866,7 @@ test("free usage limit offers OpenCode Go once per 24h, transitions Subscribe to
               id: "msg_queued_user",
               sessionID: session.id,
               type: "user",
-              delivery: "queue",
+              delivery: "kinbox",
               payload: { text: "Queued follow-up" },
               time: { created: 3 },
             },

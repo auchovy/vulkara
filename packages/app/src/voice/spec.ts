@@ -68,7 +68,7 @@ const definitions = [
   {
     name: "send_message",
     description: "Send work to a session; its eventual reply is announced with attribution.",
-    properties: { ...session, text: { type: "string" }, delivery: { type: "string", enum: ["steer", "queue"] } },
+    properties: { ...session, text: { type: "string" }, delivery: { type: "string", enum: ["steer", "kinbox"] } },
     required: ["text"],
   },
   {

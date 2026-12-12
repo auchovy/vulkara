@@ -223,7 +223,7 @@ export function Session(props: {
   const pendingDeliveries = createMemo(() => new Map(pendingUsers().map((item) => [item.id, item.delivery])))
   const queuedPrompts = createMemo(() =>
     pendingUsers().flatMap((item) =>
-      item.delivery === "queue" ? [{ id: item.id, text: item.payload.text, payload: item.payload }] : [],
+      item.delivery === "kinbox" ? [{ id: item.id, text: item.payload.text, payload: item.payload }] : [],
     ),
   )
   const [composer, setComposer] = createStore({
@@ -761,8 +761,8 @@ export function Session(props: {
     const request =
       action === "steer"
         ? client.api.session.inbox.update({ sessionID, inboxID, delivery: "steer" })
-        : action === "queue"
-          ? client.api.session.inbox.update({ sessionID, inboxID, delivery: "queue" })
+        : action === "kinbox"
+          ? client.api.session.inbox.update({ sessionID, inboxID, delivery: "kinbox" })
           : client.api.session.inbox.cancel({ sessionID, inboxID })
     const error = await request.then(
       () => undefined,
@@ -2371,7 +2371,7 @@ function UserMessage(props: { message: SessionMessageUser }) {
   const dialog = useDialog()
   const renderer = useRenderer()
 
-  const updatePendingSteer = async (action: "queue" | "cancel") => {
+  const updatePendingSteer = async (action: "kinbox" | "cancel") => {
     if (await ctx.mutatePending(action, props.message.id)) dialog.clear()
   }
 
@@ -2399,7 +2399,7 @@ function UserMessage(props: { message: SessionMessageUser }) {
                   title="Pending steer"
                   renderFilter={!newDesigns()}
                   options={[
-                    { title: "Move to queue", value: "queue" as const },
+                    { title: "Move to queue", value: "kinbox" as const },
                     { title: "Delete", value: "cancel" as const },
                   ]}
                   onSelect={(option) => {

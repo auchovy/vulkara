@@ -587,7 +587,7 @@ test.each([56, 160])("exit confirmation replaces routine footer details at %i co
     currentModel: { providerID: "vulkara", modelID: "gpt-5" },
     currentVariant: "high",
     state: { usage: { tokens: 12000, percent: 10 } },
-    queuedPrompts: [{ messageID: "queued", prompt: { text: "later", parts: [] }, delivery: "queue" }],
+    queuedPrompts: [{ messageID: "queued", prompt: { text: "later", parts: [] }, delivery: "kinbox" }],
   })
   try {
     await app.renderOnce()
@@ -1284,7 +1284,7 @@ test("direct subagent panel closes when moving up from the first item", async ()
   }
 })
 
-test.each(["queue", "steer"] as const)("direct footer toggles and deletes pending %s prompts", async (delivery) => {
+test.each(["kinbox", "steer"] as const)("direct footer toggles and deletes pending %s prompts", async (delivery) => {
   const actions: string[] = []
   const app = await renderFooter({
     height: RUN_SUBAGENT_PANEL_ROWS,
@@ -1312,22 +1312,22 @@ test.each(["queue", "steer"] as const)("direct footer toggles and deletes pendin
     const list = panelMenu(app.renderer.root)
     expect(frame).toContain("Pending prompts")
     expect(frame).toContain("follow up")
-    expect(frame).toContain(delivery === "queue" ? "queued" : "steering")
-    expect(frame).toContain(`enter ${delivery === "queue" ? "steer" : "queue"} · ctrl+d delete · ctrl+u undo`)
+    expect(frame).toContain(delivery === "kinbox" ? "queued" : "steering")
+    expect(frame).toContain(`enter ${delivery === "steer" ? "queue" : "steer"} · ctrl+d delete · ctrl+u undo`)
     expect(frame).not.toContain("┌")
     expect(frame).not.toContain("┃")
     expectPaletteList(list, 0)
     app.mockInput.pressEnter()
     await Bun.sleep(0)
     await app.renderOnce()
-    expect(actions).toEqual([`${delivery === "queue" ? "steer" : "queue"}:m-1`])
+    expect(actions).toEqual([`${delivery === "kinbox" ? "steer" : "kinbox"}:m-1`])
     expect(app.captureCharFrame()).toContain("1 pending")
 
     app.mockInput.pressKey("x", { ctrl: true })
     app.mockInput.pressKey("q")
     await app.renderOnce()
-    expect(app.captureCharFrame()).toContain(delivery === "queue" ? "steering" : "queued")
-    expect(app.captureCharFrame()).toContain(delivery === "queue" ? "enter queue" : "enter steer")
+    expect(app.captureCharFrame()).toContain(delivery === "kinbox" ? "steering" : "queued")
+    expect(app.captureCharFrame()).toContain(delivery === "kinbox" ? "enter queue" : "enter steer")
     app.mockInput.pressKey("d", { ctrl: true })
     await Bun.sleep(0)
     await app.renderOnce()
@@ -1349,7 +1349,7 @@ test("undo appends a pending prompt to the draft", async () => {
       text: "look at main.ts",
       parts: [],
     },
-    delivery: "queue",
+    delivery: "kinbox",
   }
   const app = await renderFooter({
     queuedPrompts: [queued],
@@ -1389,7 +1389,7 @@ test("undo appends a pending prompt to the draft", async () => {
 test("undo leaves the queue and input alone when cancellation fails", async () => {
   const statuses: string[] = []
   const app = await renderFooter({
-    queuedPrompts: [{ messageID: "m-1", prompt: { text: "still queued", parts: [] }, delivery: "queue" }],
+    queuedPrompts: [{ messageID: "m-1", prompt: { text: "still queued", parts: [] }, delivery: "kinbox" }],
     onStatus: (status) => statuses.push(status),
     onQueuedPromptAction: async () => {
       throw new Error("cancel failed")
@@ -1419,7 +1419,7 @@ test("undo retains mentioned files when the prompt is sent again", async () => {
     queuedPrompts: [
       {
         messageID: "m-1",
-        delivery: "queue",
+        delivery: "kinbox",
         prompt: {
           messageID: "m-1",
           text: "inspect @src/main.ts please",
@@ -1477,8 +1477,8 @@ test("direct footer steers the oldest queued prompt from an empty composer", asy
   const app = await renderFooter({
     queuedPrompts: [
       { messageID: "m-steering", prompt: { text: "already steering", parts: [] }, delivery: "steer" },
-      { messageID: "m-1", prompt: { text: "first", parts: [] }, delivery: "queue" },
-      { messageID: "m-2", prompt: { text: "second", parts: [] }, delivery: "queue" },
+      { messageID: "m-1", prompt: { text: "first", parts: [] }, delivery: "kinbox" },
+      { messageID: "m-2", prompt: { text: "second", parts: [] }, delivery: "kinbox" },
     ],
     onQueuedPromptAction: async (action, inboxID) => {
       if (action === "steer") steered.push(inboxID)
@@ -1524,7 +1524,7 @@ test("direct footer preserves steer and queue submission shortcuts while busy", 
     await Bun.sleep(0)
     expect(submitted).toEqual([
       { text: "steer now", parts: [], delivery: "steer" },
-      { text: "queue later", parts: [], delivery: "queue" },
+      { text: "queue later", parts: [], delivery: "kinbox" },
     ])
   } finally {
     app.cleanup()
@@ -1535,7 +1535,7 @@ test("direct footer does not steer queued work on a double submit", async () => 
   const submitted: RunPrompt[] = []
   const steered: string[] = []
   const app = await renderFooter({
-    queuedPrompts: [{ messageID: "m-1", prompt: { text: "queued", parts: [] }, delivery: "queue" }],
+    queuedPrompts: [{ messageID: "m-1", prompt: { text: "queued", parts: [] }, delivery: "kinbox" }],
     onSubmit: async (prompt) => {
       submitted.push(prompt)
       await Bun.sleep(10)
@@ -1750,7 +1750,7 @@ test("direct footer counts queued and steering work while running", async () => 
       forms: [],
     },
     queuedPrompts: [
-      { messageID: "m-queued", prompt: { text: "follow up", parts: [] }, delivery: "queue" },
+      { messageID: "m-queued", prompt: { text: "follow up", parts: [] }, delivery: "kinbox" },
       { messageID: "m-steering", prompt: { text: "steer now", parts: [] }, delivery: "steer" },
     ],
   })
@@ -1805,7 +1805,7 @@ test.each([16, 20, 24, 32])("status takeovers retain complete instructions at %i
       providers: [provider()],
       currentModel: { providerID: "vulkara", modelID: "gpt-5" },
       state: { exit: 1, usage: { tokens: 12000, percent: 10 } },
-      queuedPrompts: [{ messageID: "queued", prompt: { text: "later", parts: [] }, delivery: "queue" }],
+      queuedPrompts: [{ messageID: "queued", prompt: { text: "later", parts: [] }, delivery: "kinbox" }],
     })
     try {
       for (const state of [
@@ -1931,7 +1931,7 @@ test("an oversized queue shortcut prevents backfilling shorter work and identity
   const app = await renderFooter({
     width: 32,
     tuiConfig: createTuiResolvedConfig({ keybinds: { "session.queued_prompts": "ctrl+shift+alt+q" } }),
-    queuedPrompts: [{ messageID: "queued", prompt: { text: "later", parts: [] }, delivery: "queue" }],
+    queuedPrompts: [{ messageID: "queued", prompt: { text: "later", parts: [] }, delivery: "kinbox" }],
     subagents: {
       tabs: [subagent({ sessionID: "s-1", label: "Explore", description: "Inspect" })],
       details: {},
@@ -1994,7 +1994,7 @@ test.each(["ctrl+g", "none"])("context actions use only configured bindings (%s)
         "command.palette.show": "ctrl+y",
       },
     }),
-    queuedPrompts: [{ messageID: "queued", prompt: { text: "later", parts: [] }, delivery: "queue" }],
+    queuedPrompts: [{ messageID: "queued", prompt: { text: "later", parts: [] }, delivery: "kinbox" }],
     subagents: {
       tabs: [subagent({ sessionID: "s-1", label: "Explore", description: "Inspect" })],
       details: {},

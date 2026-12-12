@@ -470,7 +470,7 @@ const Group = HttpApiGroup.make("mock")
   .add(
     HttpApiEndpoint.patch("sessionInboxUpdate", "/api/session/:sessionID/inbox/:inboxID", {
       params: { ...SessionParams, inboxID: Schema.String },
-      payload: Schema.Struct({ delivery: Schema.Literals(["steer", "queue"]) }),
+      payload: Schema.Struct({ delivery: Schema.Literals(["steer", "kinbox"]) }),
       success: NoContent,
     }),
   )

@@ -147,10 +147,10 @@ describe("ConfigCommandPlugin.Plugin", () => {
           invocation: {
             sessionID: Session.ID.make("ses_test"),
             prompt: { text: item.input },
-            delivery: "queue",
+            delivery: "kinbox",
           },
         })
-        expect(prompts).toEqual([{ text: item.expected, delivery: "queue" }])
+        expect(prompts).toEqual([{ text: item.expected, delivery: "kinbox" }])
       }),
     )
   }
@@ -228,14 +228,14 @@ Review files`,
             invocation: {
               sessionID: Session.ID.make("ses_test"),
               prompt: { text: "details", files: [{ uri: "file:///tmp/context.md" }] },
-              delivery: "queue",
+              delivery: "kinbox",
             },
           })
           expect(prompts).toEqual([
             {
               text: "Write docs\n\ndetails",
               files: [{ uri: "file:///tmp/context.md" }],
-              delivery: "queue",
+              delivery: "kinbox",
             },
           ])
 

@@ -58,7 +58,7 @@ function ComposerStory(props: {
   inspectRequest?: boolean
   continueOnStop?: boolean
   longLabels?: boolean
-  alternate?: "queue" | "steer"
+  alternate?: "kinbox" | "steer"
   manySuggestions?: boolean
   history?: boolean
   manyHistory?: boolean
@@ -235,7 +235,7 @@ function ComposerStory(props: {
         queue: props.alternate
           ? {
               count: () => 0,
-              delivery: () => (props.alternate === "queue" ? "steer" : "queue"),
+              delivery: () => (props.alternate === "kinbox" ? "steer" : "kinbox"),
               alternate: () => props.alternate,
               editing: () => undefined,
               confirmEdit() {},
@@ -529,9 +529,9 @@ export const NarrowLayout = {
 }
 
 export const ToolbarOverflow = {
-  args: { alternate: "queue" },
-  argTypes: { alternate: { control: "select", options: ["none", "queue", "steer"] } },
-  render: (args: { alternate: "none" | "queue" | "steer" }) => (
+  args: { alternate: "kinbox" },
+  argTypes: { alternate: { control: "select", options: ["none", "kinbox", "steer"] } },
+  render: (args: { alternate: "none" | "kinbox" | "steer" }) => (
     <div class="w-[min(420px,calc(100vw-80px))]">
       <ComposerStory
         longLabels

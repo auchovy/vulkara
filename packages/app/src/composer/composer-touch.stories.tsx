@@ -17,7 +17,7 @@ const states = [
   { id: "idle-draft", name: "Idle session, draft" },
   { id: "working", name: "Working, empty (Stop)" },
   { id: "steer", name: "Working + draft, steer first" },
-  { id: "queue", name: "Working + draft, queue first" },
+  { id: "kinbox", name: "Working + draft, queue first" },
   { id: "editing", name: "Editing a queued prompt" },
   { id: "shell", name: "Shell command" },
   { id: "sending", name: "Sending" },
@@ -32,7 +32,7 @@ const drafts: Record<State, string> = {
   "idle-draft": "Now run the focused tests",
   working: "",
   steer: "Also post the PR link in the thread",
-  queue: "After that, update the changelog",
+  kinbox: "After that, update the changelog",
   editing: "Rename the flag before merging",
   shell: "bun test composer",
   sending: "Ship it",
@@ -92,7 +92,7 @@ const text = (content: string): ComposerPersistedState["prompt"] => [
 ]
 
 function TouchComposer(props: { state: State }) {
-  const working = ["working", "steer", "queue", "editing"].includes(props.state)
+  const working = ["working", "steer", "kinbox", "editing"].includes(props.state)
 
   const [session, setSession] = createStore<{ working: boolean; fresh: boolean; log: string[]; variant: string }>({
     working,
@@ -116,10 +116,10 @@ function TouchComposer(props: { state: State }) {
   const queue = {
     count: () => (props.state === "editing" ? 1 : 0),
     undoing: () => false,
-    delivery: () => (props.state === "queue" ? ("queue" as const) : ("steer" as const)),
-    alternate: () => (props.state === "queue" ? ("steer" as const) : ("queue" as const)),
+    delivery: () => (props.state === "kinbox" ? ("kinbox" as const) : ("steer" as const)),
+    alternate: () => (props.state === "kinbox" ? ("steer" as const) : ("kinbox" as const)),
     editing: () => (props.state === "editing" ? "inb_story_editing" : undefined),
-    confirmEdit: (delivery: "steer" | "queue") => record(`Edited queued prompt, ${delivery}`),
+    confirmEdit: (delivery: "steer" | "kinbox") => record(`Edited queued prompt, ${delivery}`),
     cancelEdit: () => record("Cancelled the edit"),
     editFirst: () => false,
   }

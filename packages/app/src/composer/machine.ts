@@ -295,7 +295,7 @@ function submit(state: ComposerSubmitState, snapshot: SubmitSnapshot, done: Subm
   }
 
   // Like the TUI, a shell command runs now or not at all; it cannot wait in the queue.
-  if (snapshot.mode === "shell" && snapshot.delivery === "queue")
+  if (snapshot.mode === "shell" && snapshot.delivery === "kinbox")
     return { state, effects: [{ type: "notify.unqueueable" }, { type: "done", done, sent: false }] }
 
   const value: ComposerSubmission = {

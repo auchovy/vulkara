@@ -1135,7 +1135,7 @@ describe("SessionExecution interrupt continuation", () => {
       const database = yield* Database.Service
       const sessionID = Session.ID.make("ses_continue_steer")
       yield* seedSessions(database, [sessionID])
-      yield* seedInbox(database, sessionID, ["steer", "queue"])
+      yield* seedInbox(database, sessionID, ["steer", "kinbox"])
 
       const draining = yield* Deferred.make<void>()
       const drains: Array<{ force: boolean; promotable?: SessionInbox.Promotable }> = []
@@ -1168,7 +1168,7 @@ describe("SessionExecution interrupt continuation", () => {
       const database = yield* Database.Service
       const sessionID = Session.ID.make("ses_continue_parked")
       yield* seedSessions(database, [sessionID])
-      yield* seedInbox(database, sessionID, ["queue"])
+      yield* seedInbox(database, sessionID, ["kinbox"])
 
       const draining = yield* Deferred.make<void>()
       const drains: Array<SessionInbox.Promotable | undefined> = []
@@ -1219,7 +1219,7 @@ describe("SessionExecution interrupt continuation", () => {
       const database = yield* Database.Service
       const sessionID = Session.ID.make("ses_continue_compaction")
       yield* seedSessions(database, [sessionID])
-      yield* seedInbox(database, sessionID, [{ delivery: "queue", type: "compaction" }])
+      yield* seedInbox(database, sessionID, [{ delivery: "kinbox", type: "compaction" }])
 
       const draining = yield* Deferred.make<void>()
       const drains: Array<{ force: boolean; promotable?: SessionInbox.Promotable }> = []
@@ -1252,7 +1252,7 @@ describe("SessionExecution interrupt continuation", () => {
       const database = yield* Database.Service
       const sessionID = Session.ID.make("ses_continue_control_behind")
       yield* seedSessions(database, [sessionID])
-      yield* seedInbox(database, sessionID, ["queue", { delivery: "queue", type: "compaction" }])
+      yield* seedInbox(database, sessionID, ["kinbox", { delivery: "kinbox", type: "compaction" }])
 
       const drains: Array<{ force: boolean; promotable?: SessionInbox.Promotable }> = []
       const scope = yield* Scope.make()

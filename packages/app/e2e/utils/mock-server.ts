@@ -1572,7 +1572,7 @@ const decodeRevertStage = Schema.decodeUnknownOption(Schema.Struct({ messageID: 
 const decodePermissionReply = Schema.decodeUnknownOption(Schema.Struct({ decision: Permission.Reply }))
 
 const decodePromptRequest = Schema.decodeUnknownOption(
-  Schema.Struct({ id: lenient(Schema.String), delivery: lenient(Schema.Literal("queue")) }),
+  Schema.Struct({ id: lenient(Schema.String), delivery: lenient(Schema.Literal("kinbox")) }),
 )
 
 const decodePromptPayload = Schema.decodeUnknownOption(

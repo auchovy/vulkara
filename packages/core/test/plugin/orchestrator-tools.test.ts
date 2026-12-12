@@ -58,7 +58,7 @@ const inboxItem = (id: string, from?: Session.ID) =>
     id,
     sessionID: TARGET,
     time: { created: 0 },
-    delivery: "queue",
+    delivery: "kinbox",
     payload: { text: "instruction", ...(from ? { metadata: { delivery: { from: { sessionID: from } } } } : {}) },
   })
 
@@ -68,7 +68,7 @@ const admitted = (id: SessionMessage.ID) =>
     id,
     sessionID: TARGET,
     time: { created: 0 },
-    delivery: "queue",
+    delivery: "kinbox",
     payload: { text: "instruction" },
   })
 

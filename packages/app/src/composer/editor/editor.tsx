@@ -1831,7 +1831,7 @@ function ComposerEditorTouchBar(props: { controller: ComposerEditorModel; docked
 
     if (!queue.alternate()) return i18n.t("ui.promptInput.send")
 
-    return queue.delivery() === "queue" ? i18n.t("ui.promptInput.queue") : i18n.t("ui.promptInput.steer")
+    return queue.delivery() === "kinbox" ? i18n.t("ui.promptInput.queue") : i18n.t("ui.promptInput.steer")
   }
 
   const busy = () => (view.submit.busy?.() ?? false) && !view.submit.stopping()

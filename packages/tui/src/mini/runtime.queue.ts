@@ -266,7 +266,7 @@ export async function runPromptQueue(input: QueueInput): Promise<void> {
       const sent = { ...prompt, messageID: SessionMessage.ID.create() }
       const admission = state.admission
       admissionVersion += 1
-      const delivery = prompt.delivery ?? "queue"
+      const delivery = prompt.delivery ?? "kinbox"
       input.onSend?.(sent, false)
       admissions = admissions
         .then(() => admission)

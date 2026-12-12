@@ -18,9 +18,9 @@ it.live("Effect plugins can admit session compaction", () =>
     const created = yield* context.session.create({ title: "Plugin compaction" })
     const id = SessionMessage.ID.create()
 
-    const admitted = yield* context.session.compact({ sessionID: created.id, id, delivery: "queue" })
+    const admitted = yield* context.session.compact({ sessionID: created.id, id, delivery: "kinbox" })
 
-    expect(admitted).toMatchObject({ id, sessionID: created.id, type: "compaction", delivery: "queue" })
+    expect(admitted).toMatchObject({ id, sessionID: created.id, type: "compaction", delivery: "kinbox" })
     expect(yield* sessions.inbox(created.id)).toContainEqual(admitted)
     expect(yield* context.session.compact({ sessionID: Session.ID.create() }).pipe(Effect.flip)).toMatchObject({
       _tag: "Session.NotFoundError",

@@ -111,8 +111,8 @@ describe("Session.compact", () => {
       expect((yield* session.context(created.id)).find((message) => message.id === first.id)).toBeUndefined()
 
       const queued = yield* session.create({ location })
-      const queue = yield* session.compact({ sessionID: queued.id, delivery: "queue" })
-      expect(queue).toMatchObject({ type: "compaction", delivery: "queue" })
+      const queue = yield* session.compact({ sessionID: queued.id, delivery: "kinbox" })
+      expect(queue).toMatchObject({ type: "compaction", delivery: "kinbox" })
     }),
   )
 

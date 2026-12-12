@@ -252,7 +252,7 @@ describe("Composer submission", () => {
     expect(state.current()).toEqual([{ type: "text", content: "", start: 0, end: 0 }])
   })
 
-  test.each(["steer", "queue"] as const)(
+  test.each(["steer", "kinbox"] as const)(
     "sends only the selected quote as a %s, including its comment mentions, without clearing the draft",
     async (delivery) => {
       const state = createMemoryComposerState({ prompt: "/review keep this draft" }).capture()
@@ -495,7 +495,7 @@ describe("Composer submission", () => {
     expect(draft.context.items()).toEqual([])
   })
 
-  test.each(["steer", "queue"] as const)(
+  test.each(["steer", "kinbox"] as const)(
     "shows a %s in the session as the composer clears, before its selection commits",
     async (delivery) => {
       const state = createMemoryComposerState({ prompt: "ship it" }).capture()
@@ -963,7 +963,7 @@ describe("Composer submission", () => {
     test("leaves the work alone for a queued prompt or an idle session", async () => {
       const run = running()
 
-      await run.submit("queue")
+      await run.submit("kinbox")
       await run.submit("steer", false)
       expect(run.calls).not.toContain("background")
     })

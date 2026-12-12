@@ -17,7 +17,7 @@ const item = (id: string, text = `${id} text`): QueuedPrompt => ({
   sessionID: "ses_1",
   time: { created: 1 },
   type: "user",
-  delivery: "queue",
+  delivery: "kinbox",
   payload: { text },
 })
 
@@ -71,7 +71,7 @@ describe("an edit always returns the draft it replaced", () => {
   test("when the server delivers it while another row's edit is in flight", () => {
     const result = replay(createQueueState([one, two]), [
       { type: "edit.start", id: "inb_2", reverted: false, draft: draft("") },
-      { type: "edit.confirm", delivery: "queue", reverted: false, prompt: prompt("inb_2 edited"), ids },
+      { type: "edit.confirm", delivery: "kinbox", reverted: false, prompt: prompt("inb_2 edited"), ids },
       { type: "edit.start", id: "inb_1", reverted: false, draft: draft("my unsent draft") },
     ])
 
@@ -98,7 +98,7 @@ describe("an edit always returns the draft it replaced", () => {
   test("a failed edit that never reached the server returns to the composer", () => {
     const sent = replay(createQueueState([one, two]), [
       { type: "edit.start", id: "inb_1", reverted: false, draft: draft("") },
-      { type: "edit.confirm", delivery: "queue", reverted: false, prompt: prompt("inb_1 edited"), ids },
+      { type: "edit.confirm", delivery: "kinbox", reverted: false, prompt: prompt("inb_1 edited"), ids },
     ])
 
     const attempt = runs(sent.effects)[0].attempt
@@ -127,7 +127,7 @@ describe("queue changes run one at a time", () => {
     const reorder = runs(reordering.effects)
 
     expect(reorder.map((operation) => operation.type)).toEqual(["reorder"])
-    expect(viewQueue(reordering.state, { working: true, behavior: "queue" })).toMatchObject({ busy: true })
+    expect(viewQueue(reordering.state, { working: true, behavior: "kinbox" })).toMatchObject({ busy: true })
     // The waiting steer and removal hide their rows at once.
     expect(rowIDs(reordering.state)).toEqual(["inb_2"])
 
@@ -158,7 +158,7 @@ describe("queue changes run one at a time", () => {
   test("confirming an unchanged edit as a steer waits behind the edit in flight", () => {
     const result = replay(createQueueState([one, two]), [
       { type: "edit.start", id: "inb_2", reverted: false, draft: draft("") },
-      { type: "edit.confirm", delivery: "queue", reverted: false, prompt: prompt("inb_2 edited"), ids },
+      { type: "edit.confirm", delivery: "kinbox", reverted: false, prompt: prompt("inb_2 edited"), ids },
       { type: "edit.start", id: "inb_1", reverted: false, draft: draft("my draft") },
       { type: "edit.confirm", delivery: "steer", reverted: false, prompt: prompt("inb_1 text"), ids },
     ])
@@ -202,7 +202,7 @@ describe("optimistic rows", () => {
   test("an edit in flight shows on its row as pending", () => {
     const result = replay(createQueueState([one, two]), [
       { type: "edit.start", id: "inb_1", reverted: false, draft: draft("") },
-      { type: "edit.confirm", delivery: "queue", reverted: false, prompt: prompt("inb_1 edited"), ids },
+      { type: "edit.confirm", delivery: "kinbox", reverted: false, prompt: prompt("inb_1 edited"), ids },
     ])
 
     expect(selectQueueRows(result.state)).toEqual([
@@ -288,7 +288,7 @@ test("undo waits for an idle queue and refuses shell mode", () => {
   const undoing = transitionQueue(state, { type: "undo.requested", id: "inb_1", mode: "normal" })
   const attempt = runs(undoing.effects)[0].attempt
 
-  expect(viewQueue(undoing.state, { working: true, behavior: "queue" })).toMatchObject({ undoing: true, busy: true })
+  expect(viewQueue(undoing.state, { working: true, behavior: "kinbox" })).toMatchObject({ undoing: true, busy: true })
 
   const undone = transitionQueue(undoing.state, {
     type: "mutation.undone",

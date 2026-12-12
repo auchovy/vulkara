@@ -1435,7 +1435,7 @@ for (const row of [
         time: { created: T0 },
         type: "user",
         payload: { text: "Queued follow-up" },
-        delivery: "queue",
+        delivery: "kinbox",
       },
     ],
   },

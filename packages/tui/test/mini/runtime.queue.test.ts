@@ -46,7 +46,7 @@ describe("run runtime queue", () => {
         await active.promise
       },
       admit: async (input, delivery) => {
-        expect(delivery).toBe("queue")
+        expect(delivery).toBe("kinbox")
         queued.resolve(input)
       },
       settle: async () => ui.api.close(),
@@ -320,9 +320,9 @@ describe("run runtime queue", () => {
 
     ui.submit("one")
     ui.submit("two", undefined, "steer")
-    ui.submit("three", undefined, "queue")
+    ui.submit("three", undefined, "kinbox")
     while (admitted.length < 2) await Bun.sleep(0)
-    expect(admitted).toEqual(["two:steer", "three:queue"])
+    expect(admitted).toEqual(["two:steer", "three:kinbox"])
     expect(emitted).toEqual([false, false, false])
     expect(ui.commits).toEqual([])
 

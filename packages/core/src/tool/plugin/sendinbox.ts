@@ -31,7 +31,7 @@ export const Input = Schema.Struct({
 export const Output = Schema.Struct({
   sessionID: SessionSchema.ID,
   messageID: SessionMessage.ID,
-  delivery: Schema.Literal("queue"),
+  delivery: Schema.Literal("kinbox"),
   /** Deliveries from this session still pending in the target, which `recall` can withdraw. */
   pendingFromHere: Schema.Int,
 })
@@ -57,11 +57,11 @@ export const Plugin = {
               if (problem) return yield* new ToolFailure({ message: problem })
 
               const { from, target } = yield* Delivery.assertTarget({ ctx, permission, context, to: input.to, action: name })
-              const prepared = yield* Delivery.assemble({ fs, from, target, message: input, mode: "queue" })
+              const prepared = yield* Delivery.assemble({ fs, from, target, message: input, mode: "kinbox" })
               const pendingFromHere = yield* Delivery.pendingFromHere(ctx, target.id, from.id)
               const admitted = yield* Delivery.admit(ctx, {
                 target,
-                mode: "queue",
+                mode: "kinbox",
                 resume: input.resume ?? true,
                 ...prepared,
               })
@@ -71,7 +71,7 @@ export const Plugin = {
                 output: {
                   sessionID: target.id,
                   messageID: admitted.id,
-                  delivery: "queue" as const,
+                  delivery: "kinbox" as const,
                   pendingFromHere,
                 },
                 content: [

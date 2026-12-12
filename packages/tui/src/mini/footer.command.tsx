@@ -957,7 +957,7 @@ export function RunQueuedPromptSelectBody(props: {
     props.prompts().map((prompt) => ({
       category: "",
       display: prompt.prompt.text.replaceAll("\n", " "),
-      footer: prompt.delivery === "queue" ? "queued" : "steering",
+      footer: prompt.delivery === "kinbox" ? "queued" : "steering",
       keywords: prompt.prompt.text,
       prompt,
     })),

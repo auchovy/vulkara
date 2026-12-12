@@ -56,7 +56,7 @@ const queuedShot = {
   id: "msg_queued",
   sessionID: session.id,
   type: "user",
-  delivery: "queue",
+  delivery: "kinbox",
   payload: messages[1],
   time: { created: 4 },
 }

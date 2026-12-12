@@ -990,7 +990,7 @@ describe("Session.prompt", () => {
       yield* session.prompt(input)
       yield* SessionInbox.promote(db, bus, sessionID, "steer")
 
-      const retried = yield* session.prompt({ ...input, delivery: "queue" })
+      const retried = yield* session.prompt({ ...input, delivery: "kinbox" })
 
       expect(retried).toMatchObject({ id: messageID, type: "user", payload: { text: input.text } })
       expect(yield* admitted(messageID)).toBeUndefined()
@@ -1056,7 +1056,7 @@ describe("Session.prompt", () => {
         id: messageID,
         sessionID,
         text: "Fix the failing tests",
-        delivery: "queue",
+        delivery: "kinbox",
         resume: false,
       })
 
@@ -1376,11 +1376,11 @@ describe("Session.prompt", () => {
       const input = yield* session.synthetic({
         sessionID,
         text: "Queued completion",
-        delivery: "queue",
+        delivery: "kinbox",
         resume: false,
       })
 
-      expect(input.delivery).toBe("queue")
+      expect(input.delivery).toBe("kinbox")
       expect(yield* SessionInbox.has(db, sessionID, "input")).toBe(true)
       expect(yield* SessionInbox.promote(db, bus, sessionID, "steer")).toBe(0)
       expect(yield* session.messages({ sessionID })).toEqual([])
@@ -1443,14 +1443,14 @@ describe("Session.inbox", () => {
       const queued = yield* session.synthetic({
         sessionID,
         text: "Queued completion",
-        delivery: "queue",
+        delivery: "kinbox",
         resume: false,
       })
       const second = yield* session.prompt({ sessionID, text: "Second steer", resume: false })
 
       expect(yield* session.inbox(sessionID)).toMatchObject([
         { id: first.id, type: "user", delivery: "steer" },
-        { id: queued.id, type: "synthetic", delivery: "queue" },
+        { id: queued.id, type: "synthetic", delivery: "kinbox" },
         { id: second.id, type: "user", delivery: "steer" },
       ])
 
@@ -1487,7 +1487,7 @@ describe("Session.inbox", () => {
         id: inputID,
         sessionID,
         text: "Queue this",
-        delivery: "queue",
+        delivery: "kinbox",
         resume: false,
       })
 
@@ -1506,10 +1506,10 @@ describe("Session.inbox", () => {
         id: inputID,
         sessionID,
         text: "Queue this",
-        delivery: "queue",
+        delivery: "kinbox",
         resume: false,
       })
-      expect(retried).toMatchObject({ id: inputID, delivery: "queue" })
+      expect(retried).toMatchObject({ id: inputID, delivery: "kinbox" })
     }),
   )
 
@@ -1520,7 +1520,7 @@ describe("Session.inbox", () => {
       const queued = yield* session.synthetic({
         sessionID,
         text: "Steer this",
-        delivery: "queue",
+        delivery: "kinbox",
         resume: false,
       })
       const alreadySteered = yield* session.prompt({ sessionID, text: "Already steer", resume: false })
@@ -1538,7 +1538,7 @@ describe("Session.inbox", () => {
       wakeCalls.length = 0
       yield* session.queueInbox({ sessionID, inboxID: queued.id })
       expect(yield* session.inbox(sessionID)).toMatchObject([
-        { id: queued.id, delivery: "queue" },
+        { id: queued.id, delivery: "kinbox" },
         { id: alreadySteered.id, delivery: "steer" },
       ])
       expect(wakeCalls).toEqual([])

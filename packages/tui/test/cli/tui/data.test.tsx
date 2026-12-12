@@ -1006,7 +1006,7 @@ test("updates and removes queued inputs from durable lifecycle events", async ()
       data: {
         sessionID,
         inboxID: "message-queued",
-        item: { type: "user", payload: { text: "Steer me" }, delivery: "queue" },
+        item: { type: "user", payload: { text: "Steer me" }, delivery: "kinbox" },
       },
     })
     await wait(() => data.session.pending.list(sessionID).length === 1)
@@ -1031,12 +1031,12 @@ test("updates and removes queued inputs from durable lifecycle events", async ()
       created: 3,
       type: "session.inbox.delivery.changed",
       durable: durable(sessionID, 2),
-      data: { sessionID, inboxID: "message-queued", delivery: "queue" },
+      data: { sessionID, inboxID: "message-queued", delivery: "kinbox" },
     })
     await wait(() =>
       data.session.pending
         .list(sessionID)
-        .some((item) => item.id === "message-queued" && item.type !== "compaction" && item.delivery === "queue"),
+        .some((item) => item.id === "message-queued" && item.type !== "compaction" && item.delivery === "kinbox"),
     )
     expect(rows).not.toContainEqual(expect.objectContaining({ type: "message", messageID: "message-queued" }))
 
@@ -1048,7 +1048,7 @@ test("updates and removes queued inputs from durable lifecycle events", async ()
       data: {
         sessionID,
         inboxID: "message-cancelled",
-        item: { type: "user", payload: { text: "Delete me" }, delivery: "queue" },
+        item: { type: "user", payload: { text: "Delete me" }, delivery: "kinbox" },
       },
     })
     await wait(() => data.session.pending.list(sessionID).length === 2)
@@ -1619,7 +1619,7 @@ test("tracks session status from active sessions and execution events", async ()
       data: {
         sessionID: "session-manual",
         inboxID: "message-compaction",
-        item: { type: "compaction", payload: {}, delivery: "queue" },
+        item: { type: "compaction", payload: {}, delivery: "kinbox" },
       },
     })
     await wait(() => data.session.pending.list("session-manual").some((item) => item.id === "message-compaction"))
@@ -1803,7 +1803,7 @@ test("restores queued compaction from durable pending input", async () => {
       time: { created: 1 },
       type: "compaction" as const,
       payload: {},
-      delivery: "queue" as const,
+      delivery: "kinbox" as const,
     },
     {
       id: "message-compaction-later",
@@ -1811,7 +1811,7 @@ test("restores queued compaction from durable pending input", async () => {
       time: { created: 2 },
       type: "compaction" as const,
       payload: {},
-      delivery: "queue" as const,
+      delivery: "kinbox" as const,
     },
   ]
   const calls = createFetch((url) => {

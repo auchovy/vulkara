@@ -43,7 +43,7 @@ const generalSchema = Persistence.struct({
   mobileTitlebarPosition: Schema.Literals(["top", "bottom"]),
   // Owned by the review plugin, which copies it out once; kept so settings rewrites cannot drop it first.
   mobileDiffWrap: Persistence.optional(Schema.Boolean),
-  followUpBehavior: Schema.Literals(["queue", "steer"]),
+  followUpBehavior: Schema.Literals(["kinbox", "steer"]),
   transcriptView: Schema.Literals(["compact", "standard", "detailed", "verbose"]),
   collapseTiming: Schema.Literals(["completion", "next-input"]),
 })
@@ -117,25 +117,38 @@ function legacyReduceMotion(value: unknown) {
   return value
 }
 
+// Follow-up behavior stored "queue" until the delivery mode was renamed to "kinbox"; the behavior is unchanged.
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- a migration reads any persisted value; unrecognized ones pass through untouched
+function legacyFollowUpBehavior(value: unknown) {
+  if (value === "queue") return "kinbox"
+
+  return value
+}
+
 export const settingsPersistence = Persistence.migrate(
   settingsSchema,
   Persistence.legacy({
     appearance: Persistence.optional(Schema.Unknown),
+    general: Persistence.optional(Schema.Unknown),
   }).pipe(
     Schema.decode({
       decode: SchemaGetter.transform((value) => {
         const appearance = value.appearance
-
-        if (!Predicate.isObject(appearance)) return value
+        const general = value.general
 
         return {
           ...value,
-          appearance: {
-            ...appearance,
-            // Inter shipped as the UI face until it was removed from the bundle; an empty value selects the default.
-            sans: appearance.sans === "Inter" ? "" : appearance.sans,
-            reduceMotion: legacyReduceMotion(appearance.reduceMotion),
-          },
+          general: Predicate.isObject(general)
+            ? { ...general, followUpBehavior: legacyFollowUpBehavior(general.followUpBehavior) }
+            : general,
+          appearance: Predicate.isObject(appearance)
+            ? {
+                ...appearance,
+                // Inter shipped as the UI face until it was removed from the bundle; an empty value selects the default.
+                sans: appearance.sans === "Inter" ? "" : appearance.sans,
+                reduceMotion: legacyReduceMotion(appearance.reduceMotion),
+              }
+            : appearance,
         }
       }),
       encode: SchemaGetter.transform((value) => value),
@@ -149,7 +162,7 @@ export const defaultSettings: Settings = {
     timelineWidth: "comfortable",
     newQuestionUI: false,
     mobileTitlebarPosition: "top",
-    followUpBehavior: "queue",
+    followUpBehavior: "kinbox",
     transcriptView: "standard",
     collapseTiming: "completion",
   },

@@ -99,7 +99,7 @@ describe("visibleTimelineMessages", () => {
 
   test("moves a queued input after existing work when changed to steer", () => {
     const source = [...messages.slice(0, 3), work]
-    expect(visibleTimelineMessages(source, [{ ...steer, delivery: "queue" }]).map((message) => message.id)).toEqual([
+    expect(visibleTimelineMessages(source, [{ ...steer, delivery: "kinbox" }]).map((message) => message.id)).toEqual([
       "msg_1",
       "msg_2",
       "msg_5",
@@ -162,7 +162,7 @@ describe("visibleTimelineMessages", () => {
         sessionID: "ses_1",
         time: { created: 3 },
         type: "user",
-        delivery: "queue",
+        delivery: "kinbox",
         payload: { text: "queued" },
       },
     ] satisfies SessionInboxInfo[]

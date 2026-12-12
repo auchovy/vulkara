@@ -313,7 +313,7 @@ describe("send_message", () => {
     const voice = setup()
 
     await voice.run("send_message", { text: "Stop and look at this." })
-    await voice.run("send_message", { text: "Afterwards, lint.", delivery: "queue" })
+    await voice.run("send_message", { text: "Afterwards, lint.", delivery: "kinbox" })
 
     expect(voice.calls.background).toEqual(["ses_here"])
   })

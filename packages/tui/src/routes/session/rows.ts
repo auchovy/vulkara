@@ -62,7 +62,7 @@ export function createSessionRows(
     const inputs = new Set(data.session.input.list(sessionID()))
     const pending = data.session.pending.list(sessionID())
     const queued = new Set(
-      pending.flatMap((item) => (item.type === "user" && item.delivery === "queue" ? [item.id] : [])),
+      pending.flatMap((item) => (item.type === "user" && item.delivery === "kinbox" ? [item.id] : [])),
     )
     const visible = queued.size === 0 ? messages : messages.filter((message) => !queued.has(message.id))
     const boundary = revertBoundary()
@@ -153,7 +153,7 @@ export function createSessionRows(
       () =>
         data.session.pending.list(sessionID()).flatMap((item) => {
           if (item.type === "compaction") return [`${item.id}:compaction`]
-          if (item.type === "user" && item.delivery === "queue") return [`${item.id}:queue`]
+          if (item.type === "user" && item.delivery === "kinbox") return [`${item.id}:queue`]
           return []
         }),
       rebuild,

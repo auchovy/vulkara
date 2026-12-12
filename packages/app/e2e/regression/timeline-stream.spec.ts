@@ -2385,7 +2385,7 @@ test("a pending quote send hides mentions and keeps the comment read-only", asyn
   expect(admission.requests).toHaveLength(1)
   admission.release()
   await expect(popup).toHaveCount(0)
-  await expect.poll(() => sent).toEqual(["queue"])
+  await expect.poll(() => sent).toEqual(["kinbox"])
 })
 
 function selectQuoteText(target: Locator) {

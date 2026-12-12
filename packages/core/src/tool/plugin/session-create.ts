@@ -93,7 +93,7 @@ export const Plugin = {
 
               if (input.prompt) {
                 yield* ctx.session
-                  .prompt({ sessionID: created.id, text: input.prompt, delivery: "queue", resume: true })
+                  .prompt({ sessionID: created.id, text: input.prompt, delivery: "kinbox", resume: true })
                   .pipe(
                     Effect.mapError(
                       (error) =>
