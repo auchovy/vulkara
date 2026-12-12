@@ -6,8 +6,9 @@ import { useLayout } from "@/shell/state/layout"
 import { findSessionTab, useTabs, type Tab } from "@/shell/tabs/tabs"
 
 /**
- * The answer page's views, named under the conversation's title: the conversation, the context panel that takes its
- * place, and any view a plugin adds after them. A draft or any other route has no answer page, so the strip is absent.
+ * The session tab strip (会话 tab 栏), the answer page's views named under the conversation's title: the conversation,
+ * the context panel that takes its place, and any view a plugin adds after them. A draft or any other route has no
+ * answer page, so the strip is absent.
  */
 export function SessionViewTabs(): JSX.Element {
   const language = useLanguage()

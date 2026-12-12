@@ -15,8 +15,8 @@ export function sessionViewKey(plugin: string, id: string) {
 }
 
 /**
- * The views plugins offer on the answer page, in strip order. Only the keys are compared downstream, so a title that
- * follows the language updates its tab in place instead of rebuilding it.
+ * The views plugins offer on the answer page's session tab strip (会话 tab 栏), in strip order. Only the keys are
+ * compared downstream, so a title that follows the language updates its tab in place instead of rebuilding it.
  */
 export function useSessionViews() {
   const host = usePluginHost()

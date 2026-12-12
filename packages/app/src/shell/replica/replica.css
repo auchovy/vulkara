@@ -392,9 +392,9 @@ html[data-replica-window="translucent"][data-color-scheme="dark"] [data-slot="re
   min-width: 0;
 }
 
-/* The answer page's views: the conversation, and the context panel that takes its place. The selected one is ink with
-   the workspace head's baseline under it, the way the reference marks a view. The shared tab strip keeps only its box
-   here: its own rule would draw a second line above the bar's, and its 14px label is one step above this row. */
+/* The session tab strip (会话 tab 栏): the conversation, and the context panel that takes its place. The selected one is
+   ink with the workspace head's baseline under it, the way the reference marks a view. The shared tab strip keeps only
+   its box here: its own rule would draw a second line above the bar's, and its 14px label is one step above this row. */
 [data-slot="replica-titlebar-main"] > [data-slot="replica-session-views"] {
   grid-column: 1 / -1;
   grid-row: 2;

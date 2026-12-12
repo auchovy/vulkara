@@ -57,9 +57,9 @@ export type TabRegion = "side" | "bottom"
 export type TabRegionSize = "sessionWidth" | "bottomHeight" | "splitRatio"
 
 /**
- * What the answer page shows above the composer: the conversation itself, the context panel in its place, or a view a
- * plugin contributes. A plugin view is stored as `${plugin}:${id}`; one no longer offered falls back to the
- * conversation.
+ * What the session tab strip (会话 tab 栏) shows above the composer: the conversation itself, the context panel in its
+ * place, or a view a plugin contributes. A plugin view is stored as `${plugin}:${id}`; one no longer offered falls back
+ * to the conversation.
  */
 export type TabMainView = "chat" | "context" | (string & {})
 
