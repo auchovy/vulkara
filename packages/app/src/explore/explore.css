@@ -782,6 +782,56 @@
   padding-bottom: 24px;
 }
 
+/* An entry's page keeps its head too: a README can run several screens, and neither the way back nor the entry's own
+   action should leave with it. The head carries the page's top inset itself, so pinning it does not press the title
+   against the pane's edge, and it paints the workspace canvas, so the text disappears exactly at its lower edge. */
+.module-page-inner:has(> .explore-detail) {
+  padding-top: 0;
+}
+
+.module-page-inner:has(> .explore-detail) > .module-page-head {
+  position: sticky;
+  top: 0;
+  z-index: var(--layer-sticky);
+  padding-block-start: 32px;
+  background: var(--color-main);
+}
+
+/* A pinned head hands off to the content with a fade rather than a hairline, the way the settings page does: the strip
+   repeats the canvas and gives it up through a mask, so content scrolling under the head softens instead of ending at
+   a hard edge. It only has height once the page has actually scrolled, so at the top the spacing is untouched. */
+@property --explore-head-fade {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+.explore-market-top::after,
+.module-page-inner:has(> .explore-detail) > .module-page-head::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline: 0;
+  height: var(--explore-head-fade);
+  background: linear-gradient(var(--color-main), transparent);
+  pointer-events: none;
+}
+
+@supports (animation-timeline: scroll()) {
+  .module-page:has(> .module-page-inner > .explore-market),
+  .module-page:has(> .module-page-inner > .explore-detail) {
+    animation: explore-head-fade linear both;
+    animation-timeline: scroll(self);
+    animation-range: 0 32px;
+  }
+}
+
+@keyframes explore-head-fade {
+  to {
+    --explore-head-fade: 24px;
+  }
+}
+
 /* A page whose body is one long document fills the window height instead of growing past it: the page itself keeps no
    overflow, the document is the only scrollport, and the bottom inset above is the only space under it. */
 .module-page-inner:has(.module-skill-doc) {
@@ -795,13 +845,29 @@
 .module-page-inner[data-wide]:has(> .explore-market) {
   max-width: 948px;
   gap: 0;
-  padding: 24px 24px 88px;
+  /* The top inset belongs to the pinned block below, so the page itself starts flush with the pane. */
+  padding: 0 24px 88px;
 }
 
 .explore-market {
   display: flex;
   flex-direction: column;
   container-type: inline-size;
+}
+
+/* The list keeps its title, tools and shelf switch above the scroll: the page stays the one scrollport, so a long
+   shelf passes under this block instead of carrying it away. The block paints the workspace canvas — the same fill
+   behind the page — so nothing shows through while rows move under it. It lays its children out as a column: the
+   switch keeps its `align-self` (as a block it would stretch into a full-width track) and its margin stays inside the
+   block, so the canvas covers the whole pinned area rather than leaving a strip of rows visible under it. */
+.explore-market-top {
+  position: sticky;
+  top: 0;
+  z-index: var(--layer-sticky);
+  display: flex;
+  flex-direction: column;
+  padding-top: 24px;
+  background: var(--color-main);
 }
 /* The shelf switch sits above the title as two quiet labels, the way the reference splits its two pages. */
 /* The tab row keeps the page's own rhythm; the control itself owns every pixel of

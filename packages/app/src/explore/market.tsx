@@ -93,56 +93,58 @@ export function ExploreMarket(props: {
 }) {
   return (
     <div class="explore-market">
-      <header class="explore-market-head">
-        <div>
-          <h1>{props.pageTitle}</h1>
-          <p class="explore-market-sub">{props.description}</p>
-        </div>
+      <div class="explore-market-top">
+        <header class="explore-market-head">
+          <div>
+            <h1>{props.pageTitle}</h1>
+            <p class="explore-market-sub">{props.description}</p>
+          </div>
 
-        <div class="explore-market-tools">
-          <label class="explore-market-search">
-            <Icon name="magnifying-glass" size="small" class="explore-market-search-icon" />
-            <input
-              ref={(element) => props.setField(element)}
-              type="search"
-              value={props.query}
-              placeholder={props.searchPlaceholder}
-              aria-label={props.searchLabel}
-              autocomplete="off"
-              spellcheck={false}
-              onInput={(event) => props.onQuery(event.currentTarget.value)}
-              onKeyDown={(event) => {
-                if (event.key !== "Escape") return
+          <div class="explore-market-tools">
+            <label class="explore-market-search">
+              <Icon name="magnifying-glass" size="small" class="explore-market-search-icon" />
+              <input
+                ref={(element) => props.setField(element)}
+                type="search"
+                value={props.query}
+                placeholder={props.searchPlaceholder}
+                aria-label={props.searchLabel}
+                autocomplete="off"
+                spellcheck={false}
+                onInput={(event) => props.onQuery(event.currentTarget.value)}
+                onKeyDown={(event) => {
+                  if (event.key !== "Escape") return
 
-                props.onQuery("")
-                event.currentTarget.blur()
-              }}
-            />
-          </label>
+                  props.onQuery("")
+                  event.currentTarget.blur()
+                }}
+              />
+            </label>
 
-          <button
-            type="button"
-            class="explore-market-icon"
-            aria-label={props.refreshLabel}
-            aria-busy={props.refreshing}
-            disabled={props.refreshing}
-            onClick={() => props.onRefresh()}
-          >
-            <Icon name="refresh" size="small" />
-          </button>
-        </div>
-      </header>
+            <button
+              type="button"
+              class="explore-market-icon"
+              aria-label={props.refreshLabel}
+              aria-busy={props.refreshing}
+              disabled={props.refreshing}
+              onClick={() => props.onRefresh()}
+            >
+              <Icon name="refresh" size="small" />
+            </button>
+          </div>
+        </header>
 
-      <SegmentedControl
-        class="explore-market-tabs"
-        value={props.sectionKey}
-        onChange={(value) => value && props.onSelectTab(value)}
-        aria-label={props.tabsLabel}
-      >
-        <For each={props.tabs}>
-          {(tab) => <SegmentedControlItem value={tab.id}>{tab.label}</SegmentedControlItem>}
-        </For>
-      </SegmentedControl>
+        <SegmentedControl
+          class="explore-market-tabs"
+          value={props.sectionKey}
+          onChange={(value) => value && props.onSelectTab(value)}
+          aria-label={props.tabsLabel}
+        >
+          <For each={props.tabs}>
+            {(tab) => <SegmentedControlItem value={tab.id}>{tab.label}</SegmentedControlItem>}
+          </For>
+        </SegmentedControl>
+      </div>
 
       {props.alert}
 
