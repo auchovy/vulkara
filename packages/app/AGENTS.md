@@ -166,6 +166,7 @@ bun perf/restore.probe.ts --port 63520 --label before
 | ----- | ------- |
 | `drift.probe.ts` | Leaves each simulated transcript partway up, switches away and back, and reports where the saved row lands (`--cv` adds row-level `content-visibility:auto`, `--size` sets its estimate; `--fraction`, `--pages` and `--only` control the parked position and scope). |
 | `restore.probe.ts` | Style and layout recalculation, scroll reads and task time while leaving and returning to a scrolled session; `--cv`, `--detach`, `--hide`, `--nohas`, `--noready` and `--trace` isolate one candidate cost. |
+| `stage.probe.ts` | Which session layers are mounted, which one paints, whether a parked layer keeps its DOM and refuses focus, and what a non-session route does to them. |
 | `undo.probe.ts` | The composer path of `/undo` on the 72-turn stress transcript, keystroke by keystroke; `--matrix`, `--warm`, `--cv`, `--mut` and `--trace` narrow the cost. |
 | `navigation.probe.ts` | The `navigation.bench.ts` "new session from a session" case as counters and long tasks. |
 

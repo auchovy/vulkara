@@ -1,5 +1,5 @@
 import { useCommand } from "@/shell/commands/command"
-import { useSelectedSessionKey } from "@/session/route-view-cache"
+import { useSelectedSessionKey } from "@/session/selection"
 import { selectedSessionCommands, type SessionCommandKind } from "./session-command-registry"
 
 const kinds = ["session", "composer"] as const satisfies readonly SessionCommandKind[]

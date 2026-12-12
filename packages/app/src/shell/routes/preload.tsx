@@ -34,11 +34,12 @@ export const PluginSurfaceScreen = lazy(() =>
   import("@/shell/routes/plugin-surface").then((module) => ({ default: module.PluginSurfaceScreen })),
 )
 
-// The one route the router rebuilds on every switch, so it resolves module-level instead of through `lazy()`.
+// The one route the shell keeps mounted across session switches, so it resolves module-level instead of through
+// `lazy()`: the first layer waits for the chunk, every later one renders synchronously.
 const loadSessionRoute = () =>
-  Promise.all([import("@/session/route"), File.preload()]).then(([module]) => module.TargetSessionRouteContent)
+  Promise.all([import("@/session/route"), File.preload()]).then(([module]) => module.SessionLayer)
 
-export const TargetSessionRouteContent = lazyRoute(loadSessionRoute)
+export const SessionLayerRoute = lazyRoute(loadSessionRoute)
 
 /** Warm the chunk behind `url`; navigating there later renders instead of waiting for the download. */
 export function preloadRoute(url: string) {
@@ -58,8 +59,7 @@ export function preloadRoute(url: string) {
 
   if (/^\/plugins\/[^/]+\/[^/]+$/.test(pathname)) return PluginSurfaceScreen.preload().then(() => undefined)
 
-  if (/^\/server\/[^/]+\/session\/[^/]+$/.test(pathname))
-    return TargetSessionRouteContent.preload().then(() => undefined)
+  if (/^\/server\/[^/]+\/session\/[^/]+$/.test(pathname)) return SessionLayerRoute.preload().then(() => undefined)
 
   return Promise.resolve()
 }

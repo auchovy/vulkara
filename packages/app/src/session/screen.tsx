@@ -51,7 +51,7 @@ import { SessionHeaderDrag, windowDragEnabled } from "./header/drag-area"
 import { usePlatform } from "@/runtime/platform/platform"
 import { useServer } from "@/runtime/server/current"
 import { createTimelineCache } from "./timeline/cache"
-import { useSelectedSessionKey } from "./route-view-cache"
+import { useSelectedSessionKey } from "./selection"
 import { createPanelMotion, holdLandingWidth, panelOpacity, setPanelResizing } from "@/shell/panel-motion"
 
 export function SessionScreenView(props: { session: SessionModel }) {

@@ -28,6 +28,7 @@ import { usePlatform } from "@/runtime/platform/platform"
 import { useGlobal } from "@/runtime/server/runtime"
 import { ServerConnection } from "@/runtime/server/registry"
 import { useTabs, type DraftTab } from "@/shell/tabs/tabs"
+import { SessionStage } from "@/shell/session-stage"
 import { useLayout } from "@/shell/state/layout"
 import { useLocation, useNavigate } from "@solidjs/router"
 import { ResizeHandle } from "@vulkara/ui/resize-handle"
@@ -135,6 +136,7 @@ function ReplicaLayer(props: ParentProps) {
    * a plain reference keeps the page it already has, and the URL key still rebuilds it on real navigation.
    */
   let pageCache: { key: string; node: JSX.Element } | undefined
+
   const page = createMemo(() => {
     const key = `${location.pathname}${location.search}${location.hash}`
 
@@ -143,6 +145,7 @@ function ReplicaLayer(props: ParentProps) {
     const content = untrack(() => props.children)
     const node = <Suspense>{content}</Suspense>
     pageCache = { key, node }
+
     return node
   })
   /**
@@ -150,6 +153,7 @@ function ReplicaLayer(props: ParentProps) {
    * rebuild it on the way back. Caching the routed node here instead kept the DOM but not its owner: after one
    * navigation the visible page was inert, and its controls — the back button included — stopped responding.
    */
+
   const mobile = createMediaQuery("(max-width: 767px)")
   const sessionInbox = createSessionInbox()
 
@@ -271,6 +275,7 @@ function ReplicaLayer(props: ParentProps) {
   // preference is untouched, so the column returns as they leave the page.
   const immersive = () => {
     const route = layout.route()
+
     if (route.type !== "plugin") return false
 
     return findMainSurface(host.items(MainSurface), route.plugin, route.surface)?.value.immersive === true
@@ -286,10 +291,12 @@ function ReplicaLayer(props: ParentProps) {
   // A plugin page can take the window's top edge on the workspace side. The navigation column's head stays, so the
   // window is still draggable from it and the traffic lights keep their room. An immersive page takes that edge too:
   // it owns the whole window, so the workspace's own top bar has nowhere left to sit.
+
   const workspaceFullBleed = () => {
     if (immersive()) return true
 
     const route = layout.route()
+
     if (route.type !== "plugin") return false
 
     return findMainSurface(host.items(MainSurface), route.plugin, route.surface)?.value.fullBleed === true
@@ -433,6 +440,11 @@ function ReplicaLayer(props: ParentProps) {
               own sheet, so the fill and the corner belong to the workspace rather than to a session, a module or a
               plugin. It clips, so nothing inside reaches the caption strip above it. */}
           <div data-slot="workspace-sheet" class="relative flex min-h-0 min-w-0 flex-1 flex-col">
+            {/* Session screens are painted by the stage, outside the routed page, so switching conversations
+                hides a layer instead of rebuilding the transcript. It is always mounted: a layer has to outlive
+                a visit to Home or Settings, or coming back would rebuild the session it was meant to keep. */}
+            <SessionStage />
+
             <Show when={welcome()}>
               <div class="flex min-h-0 min-w-0 flex-1 flex-col">
                 <HomeNewChat />

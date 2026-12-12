@@ -5,19 +5,20 @@ import {
   Match,
   on,
   onCleanup,
-  onMount,
   Show,
   Switch,
   untrack,
+  useContext,
   type ParentProps,
 } from "solid-js"
 import { Title } from "@solidjs/meta"
-import { useParams } from "@solidjs/router"
+import { RouterContext, useParams } from "@solidjs/router"
 import { createStore } from "solid-js/store"
 import { makeEventListener } from "@solid-primitives/event-listener"
 import { DataProvider } from "@vulkara/session-ui/context"
 import { SessionUserMessage } from "@vulkara/session-ui/message"
 import { TextShimmer } from "@vulkara/ui/text-shimmer"
+import { base64Encode } from "@vulkara/util/encode"
 import { isFallbackTitle } from "@vulkara/util/session-title-fallback"
 import { CommentsProvider } from "@/composer/comments"
 import { readPromptPresentation } from "@/composer/comment-note"
@@ -28,7 +29,8 @@ import { useProviders } from "@/providers/catalog/providers"
 import { useLanguage } from "@/runtime/i18n/language"
 import { useNotification } from "@/shell/notifications/notification"
 import { ComposerPersistenceProvider } from "@/composer/persistence"
-import { useData, useServer } from "@/runtime/server/current"
+import { ServerProvider, useData, useServer } from "@/runtime/server/current"
+import { useGlobal } from "@/runtime/server/runtime"
 import { ServerConnection } from "@/runtime/server/registry"
 import { useSettingsCommand } from "@/settings/command"
 import { useSettings } from "@/settings/model"
@@ -40,12 +42,17 @@ import { useSessionModel } from "./model"
 import { SessionPendingSkeleton } from "./session-pending-skeleton"
 import { SessionPanelFrame } from "./session-frame"
 import { SessionIdentityHeader } from "./session-identity-header"
-import { ServerUnavailablePanel } from "./server-unavailable-panel"
+import { ServerSignedOutPanel, ServerUnavailablePanel } from "./server-unavailable-panel"
 import { SessionErrorFallback, SessionNotFoundPanel } from "./route-error"
 import { sessionRouteView } from "./resolution-machine"
 import { createSessionResolution } from "./session-resolution"
 import { useSessionKey } from "./session-layout"
-import { CachedSessionRouteView, setSelectedSessionKey, useSelectedSessionKey } from "./route-view-cache"
+import {
+  SessionLayerContext,
+  setSelectedSessionKey,
+  useSelectedSessionKey,
+  useSessionLayerActive,
+} from "./selection"
 import { SessionScreenView } from "./screen"
 import { PreparingComposer } from "./preparing-composer"
 
@@ -187,8 +194,8 @@ function ResolvedTargetSessionRoute() {
           <ServerUnavailablePanel reason="incompatible" onClose={closeTab} />
         </SessionStatePanel>
       </Match>
-      {/* Not keyed inside the cached view: the screen and its providers survive tab switches through the
-          route view cache below, which reads each session through retained inputs instead of remounting. */}
+      {/* Not keyed: the layer that holds this view stays mounted while another session is routed, so the screen
+          and its providers are created once per opened session instead of once per visit. */}
       <Match when={view().type === "ready"}>
         <LocationProvider directory={directory()}>
           <ReadySessionRouteView directory={directory()} serverKey={server.key} />
@@ -218,35 +225,30 @@ function ResolvedTargetSessionRoute() {
   )
 }
 
-// The router keys its outlet by path, so this component itself is rebuilt on every session switch. It hands
-// the heavy subtree to the route view cache: the first mount renders it into a detached root, later switches
-// to the same session just move that DOM back in.
+// The layer around this component is the one the shell's stage keeps mounted across switches. Becoming the routed
+// session again is the equivalent of being mounted for the first time: the landing re-arms from this signal, and
+// the hidden layer is already laid out at its own size, so the restore lands without the jump that followed a move.
 function ReadySessionRouteView(props: { directory: string; serverKey: ServerConnection.Key }) {
   const { sessionKey } = useSessionKey()
-
-  // Announce the activation from `onMount`, once the cached DOM sits in the document: landing that starts
-  // before insertion reads zero scroll heights from the detached tree, which placed the view wrong and
-  // jumped it after the move. Clearing on cleanup makes a return to the same session re-arm its restore.
+  const active = useSessionLayerActive()
   const selected = useSelectedSessionKey()
-  onMount(() => {
+
+  createEffect(() => {
+    if (!active()) return
+
     const key = untrack(sessionKey)
 
     setSelectedSessionKey(key)
-    // A later route's mount may already have announced its own key; only clear the one this route announced.
+    // A later layer's activation may already have announced its own key; only clear the one this layer announced.
     onCleanup(() => {
       if (untrack(selected) === key) setSelectedSessionKey(undefined)
     })
   })
 
   return (
-    <CachedSessionRouteView
-      key={sessionKey()}
-      render={() => (
-        <SessionUIProvider directory={props.directory} server={props.serverKey}>
-          <TargetSessionPage />
-        </SessionUIProvider>
-      )}
-    />
+    <SessionUIProvider directory={props.directory} server={props.serverKey}>
+      <TargetSessionPage />
+    </SessionUIProvider>
   )
 }
 
@@ -323,6 +325,69 @@ function SessionDocumentTitle(props: { sessionID: () => string }) {
   return (
     <Show when={title()} keyed>
       {(value) => <Title>{`${value} · Vulkara`}</Title>}
+    </Show>
+  )
+}
+
+/**
+ * One session screen, as the shell's stage mounts it.
+ *
+ * The layer outlives the route, so `useParams()` cannot read the router's one live params object: a parked layer
+ * would answer with whichever session is routed now, and its request effects would fire for that session. Pin them
+ * to the session this layer renders. The location stays live on purpose — the timeline reads `location.state` to
+ * reveal a message, and that belongs to the navigation, not to the layer.
+ */
+export function SessionLayer(props: { server: ServerConnection.Key; sessionID: string; active: boolean }) {
+  const router = useContext(RouterContext)
+
+  if (!router) return null
+
+  return (
+    <RouterContext.Provider
+      value={{ ...router, params: { serverKey: base64Encode(props.server), id: props.sessionID } }}
+    >
+      <SessionLayerContext.Provider value={() => props.active}>
+        <TargetServerRoute server={props.server}>
+          <TargetSessionRouteContent />
+        </TargetServerRoute>
+      </SessionLayerContext.Provider>
+    </RouterContext.Provider>
+  )
+}
+
+function TargetServerRoute(props: ParentProps<{ server: ServerConnection.Key }>) {
+  const global = useGlobal()
+
+  // The registry merges stored and provided connections into fresh objects whenever any of its inputs are written,
+  // including writes that leave this server's connection unchanged (a session switch touches the store). The keyed
+  // Show below remounts the whole subtree on an identity change, so the memo only moves on a content change.
+  const connection = createMemo(
+    () => global.servers.list().find((item) => ServerConnection.key(item) === props.server),
+    undefined,
+    {
+      equals: (previous, next) =>
+        previous === next ||
+        (!!previous &&
+          !!next &&
+          ServerConnection.key(previous) === ServerConnection.key(next) &&
+          JSON.stringify(previous) === JSON.stringify(next)),
+    },
+  )
+
+  return (
+    <Show when={connection()} keyed>
+      {(connection) => (
+        <ServerProvider
+          conn={connection}
+          signedOut={
+            <SessionStatePanel>
+              <ServerSignedOutPanel conn={connection} />
+            </SessionStatePanel>
+          }
+        >
+          {props.children}
+        </ServerProvider>
+      )}
     </Show>
   )
 }

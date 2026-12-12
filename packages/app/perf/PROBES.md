@@ -103,6 +103,22 @@ Each run prints `landed=` (scrolled, height, top row), `return-reads`, `wheel-re
 reinserting the same tree costs 0.89–0.92 s; with row-level `content-visibility` it costs 0.18 s; wheel reads stay
 around 0.53 s in every variant.
 
+## stage.probe.ts
+
+Switches between mounted conversations and reports what the shell's session stage did with them: how many layers
+exist, which one paints, whether each still holds its messages, whether a parked layer can take focus, and whether
+the transcript the probe stamped before the switch came back. Files the invariants behind keeping sessions mounted:
+one painted layer, no rebuild on a return, nothing painted while a non-session route is on screen, and keystrokes
+in the painted conversation only (`keptDOM` is the stamp count, so `0` means the layer was rebuilt).
+
+```sh
+bun perf/stage.probe.ts --port 63520 --label stage
+```
+
+| Flag | Default | Meaning |
+| ---- | ------- | ------- |
+| `--port`, `--label` | `63999`, `stage` | As above. |
+
 ## undo.probe.ts
 
 Types `/undo` into the composer key by key, presses Enter, and lets the mock's `onRevertStage` push
