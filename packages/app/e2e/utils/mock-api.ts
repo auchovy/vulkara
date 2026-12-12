@@ -180,6 +180,13 @@ const Group = HttpApiGroup.make("mock")
       success: Json,
     }),
   )
+  // `FleetSettingsBridge` applies the cross-device switch on every connect, so the route always has to answer.
+  .add(
+    HttpApiEndpoint.post("fleetEnabled", "/api/experimental/fleet/enabled", {
+      payload: Schema.Struct({ enabled: Schema.Boolean }),
+      success: NoContent,
+    }),
+  )
   .add(HttpApiEndpoint.get("pluginInbox", "/api/experimental/plugin/inbox", { success: Json }))
   .add(
     HttpApiEndpoint.post("pluginInboxMark", "/api/experimental/plugin/inbox/mark", {
