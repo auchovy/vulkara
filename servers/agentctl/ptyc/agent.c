@@ -24,6 +24,7 @@
 #include <unistd.h>
 
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <sys/types.h>
 #include <sys/wait.h>
 
@@ -56,12 +57,39 @@ static void on_signal(int sig)
 
 /* ----------------------------------------------------------- 地址与连接 */
 
-static char *read_target(const char *path)
+struct regconfig {
+	char *target;
+	char *token;
+};
+
+static char *trim(char *p)
 {
+	char *end;
+
+	while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n')
+		p++;
+
+	end = p + strlen(p);
+
+	while (end > p && (end[-1] == ' ' || end[-1] == '\t' ||
+			   end[-1] == '\r' || end[-1] == '\n'))
+		end--;
+
+	*end = '\0';
+
+	return p;
+}
+
+/*
+ * register.conf：第一行是 ptyctl 地址，另起一行写 node token。
+ * token 行可省略，此时按旧格式注册；ptyctl 要求 token 时会拒绝。
+ */
+static struct regconfig read_config(const char *path)
+{
+	struct regconfig cfg = {0};
 	FILE *f;
 	char *line = NULL;
 	size_t cap = 0;
-	char *target = NULL;
 
 	f = fopen(path, "r");
 
@@ -69,37 +97,114 @@ static char *read_target(const char *path)
 		die("cannot open %s: %s", path, strerror(errno));
 
 	while (getline(&line, &cap, f) != -1) {
-		char *p = line;
-		char *end;
+		char *p = trim(line);
 
-		while (*p == ' ' || *p == '\t')
-			p++;
-
-		if (*p == '#' || *p == '\n' || *p == '\0')
+		if (!*p || *p == '#')
 			continue;
 
-		end = p + strlen(p);
+		if (strncmp(p, "token", 5) == 0) {
+			if (p[5] != ' ' && p[5] != '\t')
+				die("%s: bad token line", path);
 
-		while (end > p && (end[-1] == '\n' || end[-1] == '\r' ||
-				   end[-1] == ' ' || end[-1] == '\t'))
-			end--;
+			free(cfg.token);
+			cfg.token = xstrdup(trim(p + 5));
+			continue;
+		}
 
-		*end = '\0';
-		target = xstrdup(p);
-		break;
+		if (cfg.target)
+			die("%s: unexpected line: %s", path, p);
+
+		cfg.target = xstrdup(p);
 	}
 
 	free(line);
 	fclose(f);
 
-	if (!target)
+	if (!cfg.target)
 		die("%s: no ptyctl address", path);
 
-	return target;
+	if (cfg.token && !*cfg.token)
+		die("%s: empty token", path);
+
+	return cfg;
 }
 
-static void split_target(const char *target, char *host, size_t hostlen,
-			 char *port, size_t portlen)
+static void fill_random(unsigned char *buf, size_t n)
+{
+	int fd = open("/dev/urandom", O_RDONLY);
+
+	if (fd < 0)
+		die("/dev/urandom: %s", strerror(errno));
+
+	while (n > 0) {
+		ssize_t r = read(fd, buf, n);
+
+		if (r < 0 && errno == EINTR)
+			continue;
+
+		if (r <= 0)
+			die("/dev/urandom: %s", strerror(errno));
+
+		buf += r;
+		n -= (size_t)r;
+	}
+
+	close(fd);
+}
+
+/* 生成 32 位十六进制 node token，和地址一起原子写回 register.conf。 */
+void agent_new_token(const char *path)
+{
+	static const char hex[] = "0123456789abcdef";
+	struct regconfig cfg = read_config(path);
+	unsigned char raw[16];
+	char token[33];
+	size_t n = strlen(path) + 5;
+	char *tmp = xmalloc(n);
+	FILE *f;
+
+	fill_random(raw, sizeof(raw));
+
+	for (size_t i = 0; i < sizeof(raw); i++) {
+		token[i * 2] = hex[raw[i] >> 4];
+		token[i * 2 + 1] = hex[raw[i] & 0x0f];
+	}
+
+	token[32] = '\0';
+	snprintf(tmp, n, "%s.tmp", path);
+
+	f = fopen(tmp, "w");
+
+	if (!f)
+		die("cannot write %s: %s", tmp, strerror(errno));
+
+	fprintf(f,
+		"# ptyctl 地址与 node token\n%s\ntoken %s\n",
+		cfg.target,
+		token);
+
+	if (fclose(f) != 0)
+		die("cannot write %s: %s", tmp, strerror(errno));
+
+	if (chmod(tmp, 0600) != 0)
+		warnx("chmod %s: %s", tmp, strerror(errno));
+
+	if (rename(tmp, path) != 0)
+		die("cannot replace %s: %s", path, strerror(errno));
+
+	free(tmp);
+	free(cfg.target);
+	free(cfg.token);
+
+	printf("%s\n", token);
+	fflush(stdout);
+}
+
+static void split_target(const char *target,
+			 char *host,
+			 size_t hostlen,
+			 char *port,
+			 size_t portlen)
 {
 	const char *colon;
 
@@ -111,7 +216,10 @@ static void split_target(const char *target, char *host, size_t hostlen,
 		if (!end)
 			die("register.conf: bad address: %s", target);
 
-		snprintf(host, hostlen, "%.*s", (int)(end - target - 1),
+		snprintf(host,
+			 hostlen,
+			 "%.*s",
+			 (int)(end - target - 1),
 			 target + 1);
 
 		if (end[1] == ':')
@@ -387,8 +495,7 @@ static void handle_control(int fd, const char *line)
 		send_all(fd, "PONG\n", 5);
 }
 
-static int run_remote(int fd, struct lines *in, const char *id,
-		      const char *src)
+static int run_remote(int fd, struct lines *in, const char *id, const char *src)
 {
 	int fds[2];
 	pid_t pid;
@@ -579,7 +686,7 @@ static char *policy_snapshot(void)
 	return str_take(&s);
 }
 
-static bool say_hello(int fd)
+static bool say_hello(int fd, const char *token)
 {
 	char host[256];
 	char *policy;
@@ -599,10 +706,19 @@ static bool say_hello(int fd)
 	ep = b64_encode(policy, strlen(policy), &len);
 
 	str_init(&s);
-	str_puts(&s, "HELLO 1 ");
+	str_puts(&s, token ? "HELLO 2 " : "HELLO 1 ");
 	str_puts(&s, eh);
 	str_putc(&s, ' ');
 	str_puts(&s, ep);
+
+	if (token) {
+		char *et = b64_encode(token, strlen(token), &len);
+
+		str_putc(&s, ' ');
+		str_puts(&s, et);
+		free(et);
+	}
+
 	str_putc(&s, '\n');
 
 	rc = send_all(fd, s.buf, s.len);
@@ -615,11 +731,11 @@ static bool say_hello(int fd)
 	return rc == 0;
 }
 
-static void agent_loop(int fd)
+static void agent_loop(int fd, const char *token)
 {
 	struct lines in = {0};
 
-	if (!say_hello(fd)) {
+	if (!say_hello(fd, token)) {
 		free(in.buf);
 		return;
 	}
@@ -645,7 +761,7 @@ static void agent_loop(int fd)
 void agent_run(const char *path)
 {
 	struct sigaction sa;
-	char *target = read_target(path);
+	struct regconfig cfg = read_config(path);
 
 	memset(&sa, 0, sizeof(sa));
 	sa.sa_handler = on_signal;
@@ -654,18 +770,19 @@ void agent_run(const char *path)
 	sigaction(SIGHUP, &sa, NULL);
 
 	for (;;) {
-		int fd = connect_target(target);
+		int fd = connect_target(cfg.target);
 
 		if (fd < 0) {
-			warnx("cannot reach ptyctl at %s; retrying", target);
+			warnx("cannot reach ptyctl at %s; retrying",
+			      cfg.target);
 			sleep(2 + (unsigned)(getpid() % 5));
 			continue;
 		}
 
-		warnx("registered with ptyctl at %s", target);
-		agent_loop(fd);
+		warnx("registered with ptyctl at %s", cfg.target);
+		agent_loop(fd, cfg.token);
 		close(fd);
-		warnx("lost ptyctl at %s; reconnecting", target);
+		warnx("lost ptyctl at %s; reconnecting", cfg.target);
 		sleep(2 + (unsigned)(getpid() % 5));
 	}
 }

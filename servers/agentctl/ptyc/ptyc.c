@@ -889,7 +889,7 @@ static void show_help(FILE *out)
 {
 	fprintf(out,
 		"usage: ptyc [-c COMMAND] [--policy SOURCE] [--pty=auto|always|never]\n"
-		"            [--register]\n"
+		"            [--register | --gettok]\n"
 		"\n"
 		"Runs COMMAND (or stdin) through a policy-gated mini-shell backed by a PTY.\n"
 		"Only commands named in the policy may run.  SOURCE is a policy file or\n"
@@ -897,7 +897,8 @@ static void show_help(FILE *out)
 		"inside $(...) and `...` are checked against the same policy.\n"
 		"\n"
 		"--register turns ptyc into a ptyctl node: it reads register.conf for\n"
-		"the ptyctl address and serves remote commands instead of running one.\n");
+		"the ptyctl address and node token, then serves remote commands.\n"
+		"--gettok writes a fresh node token to register.conf and prints it.\n");
 }
 
 /* ---------------------------------------------------------------- 交互 */
@@ -956,12 +957,14 @@ int main(int argc, char **argv)
 	struct option *opt_policy = NULL;
 	struct option *opt_pty = NULL;
 	struct option *opt_register = NULL;
+	struct option *opt_gettok = NULL;
 	struct option *opt_help = NULL;
 	const char *command;
 	const char *external;
 	const char *env_policy;
 	const char *pty;
 	bool reg;
+	bool gettok;
 
 	ap = argparse_create("ptyc", "0.1");
 	if (!ap)
@@ -984,6 +987,9 @@ int main(int argc, char **argv)
 	    argparse_add0(ap, &opt_register, NULL, "register",
 			  "run as a ptyctl node; read register.conf", NULL,
 			  0) != 0 ||
+	    argparse_add0(ap, &opt_gettok, NULL, "gettok",
+			  "write a node token to register.conf and print it",
+			  NULL, 0) != 0 ||
 	    argparse_add0(ap, &opt_help, "h", "help", "show this help",
 			  NULL, 0) != 0)
 		die("cannot define options: %s", argparse_error(ap));
@@ -1012,8 +1018,17 @@ int main(int argc, char **argv)
 	env_policy = getenv("PTYC_POLICY");
 	pty = opt_pty ? opt_pty->sval : NULL;
 	reg = opt_register != NULL;
+	gettok = opt_gettok != NULL;
 
 	argparse_destroy(ap);
+
+	if (gettok) {
+		if (command || reg)
+			die("--gettok cannot be combined with -c or --register");
+
+		agent_new_token("register.conf");
+		return 0;
+	}
 
 	if (pty) {
 		g_pty_mode = -1;

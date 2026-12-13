@@ -8,6 +8,9 @@
  */
 void agent_run(const char *path) __attribute__((noreturn));
 
+/* 生成 node token 并写回 register.conf，同时打印到 stdout。 */
+void agent_new_token(const char *path);
+
 /*
  * 由 ptyc.c 实现，agent.c 在子进程里调用，避免把整个执行器导出。
  */
