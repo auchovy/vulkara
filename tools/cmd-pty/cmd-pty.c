@@ -642,6 +642,43 @@ static struct list parse(const char *src)
 
 /* -------------------------------------------------------------- expansion */
 
+struct shell_var {
+	struct shell_var *next;
+	char *name;
+	char *value;
+};
+
+static struct shell_var *g_vars;
+
+static const char *var_get(const char *name)
+{
+	struct shell_var *v;
+
+	for (v = g_vars; v; v = v->next)
+		if (strcmp(v->name, name) == 0)
+			return v->value;
+	return getenv(name);
+}
+
+static void var_set(const char *name, const char *value)
+{
+	struct shell_var *v;
+
+	for (v = g_vars; v; v = v->next) {
+		if (strcmp(v->name, name) == 0) {
+			free(v->value);
+			v->value = xstrdup(value);
+			return;
+		}
+	}
+
+	v = xmalloc(sizeof(*v));
+	v->name = xstrdup(name);
+	v->value = xstrdup(value);
+	v->next = g_vars;
+	g_vars = v;
+}
+
 static int g_last_status;
 static int g_depth;
 
@@ -795,7 +832,7 @@ static char *expand_word(const char *raw)
 					die("unterminated ${...}");
 				char *name = xstrndup(p + 2,
 						      (size_t)(end - (p + 2)));
-				const char *val = getenv(name);
+				const char *val = var_get(name);
 
 				if (val)
 					str_puts(&out, val);
@@ -826,7 +863,7 @@ static char *expand_word(const char *raw)
 					q++;
 				char *name =
 					xstrndup(p + 1, (size_t)(q - (p + 1)));
-				const char *val = getenv(name);
+				const char *val = var_get(name);
 
 				if (val)
 					str_puts(&out, val);
@@ -878,6 +915,18 @@ static bool is_assignment(const char *s)
 		if (!(isalnum((unsigned char)*p) || *p == '_'))
 			return false;
 	return true;
+}
+
+static void run_assignment(const char *assign)
+{
+	const char *eq = strchr(assign, '=');
+	char *name;
+
+	if (!eq)
+		return;
+	name = xstrndup(assign, (size_t)(eq - assign));
+	var_set(name, eq + 1);
+	free(name);
 }
 
 struct expanded {
@@ -1022,8 +1071,13 @@ static int exec_pipeline(struct pipeline *pl, bool child_mode)
 			return 126;
 		}
 		if (start == ex[i].argc) {
-			warnx("denied: bare assignments are not runnable");
-			return 126;
+			if (pl->ncmds != 1) {
+				warnx("denied: assignments must stand alone");
+				return 126;
+			}
+			for (int j = 0; j < start; j++)
+				run_assignment(ex[i].argv[j]);
+			return 0;
 		}
 
 		const char *name = ex[i].argv[start];
