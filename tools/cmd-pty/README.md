@@ -1,0 +1,83 @@
+# cmd-pty
+
+A small C program that runs a command line through a **name allow-list** and
+hands each child a real PTY. It parses and executes the line itself; it never
+passes anything to `/bin/sh`.
+
+## Why not `sh -c`
+
+If you parse the line, check it, then hand the string to a shell, the allow-list
+is decorative: `$(...)`, `env`, `sh -c`, `xargs`, `find -exec` all get through.
+`cmd-pty` owns the language instead:
+
+- every simple command's `argv[0]` is checked, including commands produced by
+  `$(...)` and `` `...` ``, which are parsed and executed recursively through
+  the same checker;
+- `argv[0]` may not contain `/` (`./ls` and `/tmp/ls` are rejected);
+- lookup uses a fixed PATH (`CMDPTY_PATH` overrides it), not the caller's PATH;
+- expansion happens first, so `"r"m`, `\rm` and `$VAR` are all checked after
+  they resolve to a name.
+
+## Build
+
+```sh
+make
+```
+
+## Use
+
+```sh
+./cmd-pty --policy policy.conf -c 'ls | wc -l'
+./cmd-pty --policy policy.conf <<'EOF'
+echo a; echo b
+cat /etc/hosts | head -5
+EOF
+```
+
+Without `-c`, it reads stdin. Interactive use prints a `cmd-pty>` prompt.
+
+## Policy
+
+One bare command name per line. Missing or empty policy is a hard failure — it
+refuses to run anything rather than defaulting to allow.
+
+```conf
+ls
+cat
+grep
+wc
+```
+
+Keep out of the policy anything that can execute another program (`sh`, `env`,
+`sudo`, `xargs`, `find`, `awk`, `perl`, `python`, ...). The list only controls
+which program runs, not what that program may read or write; if `cat` is
+allowed, every file `cat` can open is readable.
+
+## Syntax
+
+| Feature | Behavior |
+| --- | --- |
+| `;` | sequence |
+| `&&` `\|\|` | conditional on previous status |
+| `\|` | pipeline via `pipe(2)` |
+| `<` `>` `>>` | redirection via `open(2)` |
+| `N>` `N>>` `N>&M` `N<&M` | numbered descriptors |
+| `'...'` `"..."` `\` | quoting |
+| `$VAR` `${VAR}` `$?` `$$` | variable expansion |
+| `$(...)` `` `...` `` | command substitution, recursively checked |
+
+## Deliberately not supported
+
+- **Word splitting and globbing.** A value can never silently turn into a
+  different argument vector. `$X` is always one argument.
+- **Interactive / full-screen programs** (`less`, `vi`/`vim`, `top`, `ssh`, ...).
+  stdin is `/dev/null` and no key input is forwarded; the PTY exists so ordinary
+  commands see a terminal (colors, line buffering), not to run a TUI.
+- **Heredocs and background jobs.**
+
+## PTY mode
+
+`--pty=auto` (default) uses a PTY only when stdout is a terminal, so captured
+output stays clean. `--pty=always` forces it; `--pty=never` disables it. The PTY
+is configured with `ECHO` and `ONLCR` off, so output is not echoed back and
+`\n` is not rewritten to `\r\n`.
