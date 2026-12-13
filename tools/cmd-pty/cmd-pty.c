@@ -386,6 +386,44 @@ static const char *skip_backtick(const char *p)
 	return NULL;
 }
 
+static const struct {
+	const char *text;
+	enum token_kind kind;
+} lex_ops[] = {
+	{"&&", T_AND},
+	{"||", T_OR},
+	{">>", T_REDIR_APPEND},
+	{">&", T_REDIR_DUP_OUT},
+	{"<&", T_REDIR_DUP_IN},
+	{";", T_SEMI},
+	{"|", T_PIPE},
+	{">", T_REDIR_OUT},
+	{"<", T_REDIR_IN},
+	{NULL, T_EOF},
+};
+
+static bool lex_operator(const char *p, enum token_kind *kind, size_t *len)
+{
+	for (size_t i = 0; lex_ops[i].text; i++) {
+		size_t n = strlen(lex_ops[i].text);
+
+		if (strncmp(p, lex_ops[i].text, n) != 0)
+			continue;
+
+		*kind = lex_ops[i].kind;
+		*len = n;
+		return true;
+	}
+
+	if (*p != '&')
+		return false;
+
+	warnx("background jobs are not supported");
+	*kind = T_SEMI;
+	*len = 1;
+	return true;
+}
+
 static void lex_next(struct lexer *l)
 {
 	const char *p = l->p;
@@ -432,95 +470,64 @@ static void lex_next(struct lexer *l)
 	enum token_kind kind;
 	size_t len;
 
-	if (p[0] == '&' && p[1] == '&') {
-		kind = T_AND;
-		len = 2;
-	} else if (p[0] == '|' && p[1] == '|') {
-		kind = T_OR;
-		len = 2;
-	} else if (p[0] == '>' && p[1] == '>') {
-		kind = T_REDIR_APPEND;
-		len = 2;
-	} else if (p[0] == '>' && p[1] == '&') {
-		kind = T_REDIR_DUP_OUT;
-		len = 2;
-	} else if (p[0] == '<' && p[1] == '&') {
-		kind = T_REDIR_DUP_IN;
-		len = 2;
-	} else if (p[0] == ';') {
-		kind = T_SEMI;
-		len = 1;
-	} else if (p[0] == '|') {
-		kind = T_PIPE;
-		len = 1;
-	} else if (p[0] == '>') {
-		kind = T_REDIR_OUT;
-		len = 1;
-	} else if (p[0] == '<') {
-		kind = T_REDIR_IN;
-		len = 1;
-	} else if (p[0] == '&') {
-		warnx("background jobs are not supported");
-		kind = T_SEMI;
-		len = 1;
-	} else {
-		/* a word: scan across quotes, escapes and substitutions */
-		const char *start = p;
-
-		while (*p) {
-			unsigned char c = (unsigned char)*p;
-
-			if (c == ' ' || c == '\t' || c == '\r' || c == '\n')
-				break;
-			if (c == ';' || c == '&' || c == '|' || c == '<' ||
-			    c == '>' || c == '(' || c == ')')
-				break;
-			if (c == '\\') {
-				p += p[1] ? 2 : 1;
-				continue;
-			}
-			if (c == '\'') {
-				p = skip_squote(p + 1);
-				if (!p)
-					die("unterminated single quote");
-				continue;
-			}
-			if (c == '"') {
-				p = skip_dquote(p + 1);
-				if (!p)
-					die("unterminated double quote");
-				continue;
-			}
-			if (c == '$' && p[1] == '(') {
-				p = skip_paren(p + 2);
-				if (!p)
-					die("unterminated command substitution");
-				continue;
-			}
-			if (c == '`') {
-				p = skip_backtick(p + 1);
-				if (!p)
-					die("unterminated backquote");
-				continue;
-			}
-			p++;
+	if (lex_operator(p, &kind, &len)) {
+		if (fd >= 0 && kind != T_REDIR_OUT && kind != T_REDIR_APPEND &&
+		    kind != T_REDIR_IN && kind != T_REDIR_DUP_OUT &&
+		    kind != T_REDIR_DUP_IN) {
+			die("unexpected %d before operator", fd);
 		}
-		l->tok = (struct token){
-			.kind = T_WORD,
-			.text = xstrndup(start, (size_t)(p - start)),
-			.fd = -1};
-		l->p = p;
+
+		l->tok = (struct token){.kind = kind, .fd = fd};
+		l->p = p + len;
 		return;
 	}
 
-	if (fd >= 0 && kind != T_REDIR_OUT && kind != T_REDIR_APPEND &&
-	    kind != T_REDIR_IN && kind != T_REDIR_DUP_OUT &&
-	    kind != T_REDIR_DUP_IN) {
-		die("unexpected %d before operator", fd);
+	/* a word: scan across quotes, escapes and substitutions */
+	const char *start = p;
+
+	while (*p) {
+		unsigned char c = (unsigned char)*p;
+
+		if (c == ' ' || c == '\t' || c == '\r' || c == '\n')
+			break;
+		if (c == ';' || c == '&' || c == '|' || c == '<' || c == '>' ||
+		    c == '(' || c == ')')
+			break;
+		if (c == '\\') {
+			p += p[1] ? 2 : 1;
+			continue;
+		}
+		if (c == '\'') {
+			p = skip_squote(p + 1);
+			if (!p)
+				die("unterminated single quote");
+			continue;
+		}
+		if (c == '"') {
+			p = skip_dquote(p + 1);
+			if (!p)
+				die("unterminated double quote");
+			continue;
+		}
+		if (c == '$' && p[1] == '(') {
+			p = skip_paren(p + 2);
+			if (!p)
+				die("unterminated command substitution");
+			continue;
+		}
+		if (c == '`') {
+			p = skip_backtick(p + 1);
+			if (!p)
+				die("unterminated backquote");
+			continue;
+		}
+		p++;
 	}
 
-	l->tok = (struct token){.kind = kind, .fd = fd};
-	l->p = p + len;
+	l->tok = (struct token){.kind = T_WORD,
+				.text = xstrndup(start, (size_t)(p - start)),
+				.fd = -1};
+	l->p = p;
 }
 
 static void lex_skip_newlines(struct lexer *l)
@@ -648,15 +655,23 @@ static struct list parse(const char *src)
 			conn = CONN_AND;
 			lex_next(&l);
 			lex_skip_newlines(&l);
-		} else if (l.tok.kind == T_OR) {
+			continue;
+		}
+
+		if (l.tok.kind == T_OR) {
 			conn = CONN_OR;
 			lex_next(&l);
 			lex_skip_newlines(&l);
-		} else if (l.tok.kind == T_SEMI || l.tok.kind == T_NEWLINE) {
-			lex_next(&l);
-		} else if (l.tok.kind != T_EOF) {
-			die("unexpected token");
+			continue;
 		}
+
+		if (l.tok.kind == T_SEMI || l.tok.kind == T_NEWLINE) {
+			lex_next(&l);
+			continue;
+		}
+
+		if (l.tok.kind != T_EOF)
+			die("unexpected token");
 	}
 
 	return lst;
@@ -1057,16 +1072,19 @@ static void apply_redirs(const struct expanded *ex)
 
 		if (r->op == T_REDIR_IN || r->op == T_REDIR_OUT ||
 		    r->op == T_REDIR_APPEND) {
-			int flags;
+			int flags = O_WRONLY | O_CREAT;
+			int fd;
 
 			if (r->op == T_REDIR_IN)
 				flags = O_RDONLY;
-			else if (r->op == T_REDIR_OUT)
-				flags = O_WRONLY | O_CREAT | O_TRUNC;
-			else
-				flags = O_WRONLY | O_CREAT | O_APPEND;
 
-			int fd = open(r->target, flags, 0666);
+			if (r->op == T_REDIR_OUT)
+				flags |= O_TRUNC;
+
+			if (r->op == T_REDIR_APPEND)
+				flags |= O_APPEND;
+
+			fd = open(r->target, flags, 0666);
 
 			if (fd < 0) {
 				warnx("cannot open %s: %s",
@@ -1180,7 +1198,9 @@ static int exec_pipeline(struct pipeline *pl, bool child_mode)
 			if (i > 0) {
 				if (dup2(prev_read, STDIN_FILENO) < 0)
 					_exit(1);
-			} else if (!has_redir(&ex[i], STDIN_FILENO)) {
+			}
+
+			if (i == 0 && !has_redir(&ex[i], STDIN_FILENO)) {
 				int devnull = open("/dev/null", O_RDONLY);
 
 				if (devnull >= 0) {
@@ -1197,7 +1217,9 @@ static int exec_pipeline(struct pipeline *pl, bool child_mode)
 					_exit(1);
 				close(pfd[0]);
 				close(pfd[1]);
-			} else if (binds_slave) {
+			}
+
+			if (binds_slave) {
 				if (dup2(slave, STDOUT_FILENO) < 0)
 					_exit(1);
 			}
@@ -1279,7 +1301,8 @@ static int exec_pipeline(struct pipeline *pl, bool child_mode)
 		if (i == n - 1) {
 			if (WIFEXITED(st))
 				status = WEXITSTATUS(st);
-			else if (WIFSIGNALED(st))
+
+			if (WIFSIGNALED(st))
 				status = 128 + WTERMSIG(st);
 		}
 	}
@@ -1330,29 +1353,39 @@ int main(int argc, char **argv)
 		    strcmp(argv[i], "--help") == 0) {
 			show_help(stdout);
 			return 0;
-		} else if (strcmp(argv[i], "-c") == 0) {
+		}
+
+		if (strcmp(argv[i], "-c") == 0) {
 			if (++i >= argc)
 				die("-c needs an argument");
 			command = argv[i];
-		} else if (strcmp(argv[i], "--policy") == 0) {
+			continue;
+		}
+
+		if (strcmp(argv[i], "--policy") == 0) {
 			if (++i >= argc)
 				die("--policy needs an argument");
 			policy = argv[i];
-		} else if (strncmp(argv[i], "--pty=", 6) == 0) {
+			continue;
+		}
+
+		if (strncmp(argv[i], "--pty=", 6) == 0) {
 			const char *v = argv[i] + 6;
 
+			g_pty_mode = -1;
 			if (strcmp(v, "auto") == 0)
 				g_pty_mode = 0;
-			else if (strcmp(v, "always") == 0)
+			if (strcmp(v, "always") == 0)
 				g_pty_mode = 1;
-			else if (strcmp(v, "never") == 0)
+			if (strcmp(v, "never") == 0)
 				g_pty_mode = 2;
-			else
+			if (g_pty_mode < 0)
 				die("invalid --pty value: %s", v);
-		} else {
-			show_help(stderr);
-			return 2;
+			continue;
 		}
+
+		show_help(stderr);
+		return 2;
 	}
 
 	if (!policy)
