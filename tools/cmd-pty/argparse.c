@@ -14,8 +14,14 @@
 #define INIT_VAL_CAP 1
 #define INIT_ERR_CAP 512
 
-#define A_STAT_CMD  (1 << 1)
-#define A_STAT_RUN  (1 << 2)
+/* Longest option name the parser will match.  Tokens and registrations at or
+ * above this length are rejected instead of being copied into a VLA. */
+#define OPT_NAME_MAX 64
+
+#define A_STAT_CMD     (1 << 1)
+#define A_STAT_RUN     (1 << 2)
+#define A_STAT_HELP    (1 << 3)
+#define A_STAT_VERSION (1 << 4)
 
 #define OPT_PREFIX(is_long) (is_long ? "--" : "-")
 
@@ -206,7 +212,7 @@ static int store_option_val(struct argparse *ap,
                             char *tok,
                             const char *val)
 {
-        if (op_hdr->view.nval > op_hdr->_maxval) {
+        if (op_hdr->view.nval >= op_hdr->_maxval) {
                 error_rec(ap, "%s%s option value out of %d", OPT_PREFIX(is_long), tok, op_hdr->_maxval);
                 return A_ERROR_CONSTRAINT_MULTI_VAL;
         }
@@ -260,9 +266,6 @@ static struct option_hdr *_valid_mutual(struct argparse *ap, struct option_hdr *
         return NULL;
 }
 
-/* Try to take a value for option, if the option not needs a value
- * or max is zero, that return 0 also return options consume value
- * count. */
 /*
  * A following token is only taken as an option value when it cannot be an
  * option of its own.  Values such as "-x" or "-c" must stay legal, so the
@@ -270,7 +273,7 @@ static struct option_hdr *_valid_mutual(struct argparse *ap, struct option_hdr *
  */
 static bool starts_option(struct argparse *ap, const char *tok)
 {
-        char name[64];
+        char name[OPT_NAME_MAX];
         const char *p;
         size_t len;
 
@@ -294,6 +297,9 @@ static bool starts_option(struct argparse *ap, const char *tok)
         return find_hdr_option(ap, name) != NULL;
 }
 
+/* Try to take a value for option, if the option not needs a value
+ * or max is zero, that return 0 also return options consume value
+ * count. */
 static int try_take_val(struct argparse *ap,
                         struct option_hdr *op_hdr,
                         int is_long,
@@ -302,6 +308,8 @@ static int try_take_val(struct argparse *ap,
                         int *i,
                         char *argv[])
 {
+        int r;
+
         if (op_hdr->_slot) {
                 *op_hdr->_slot = &op_hdr->view;
 
@@ -331,7 +339,10 @@ static int try_take_val(struct argparse *ap,
 
         /* equal sign or concat value */
         if (external_val) {
-                store_option_val(ap, op_hdr, is_long, tok, external_val);
+                r = store_option_val(ap, op_hdr, is_long, tok, external_val);
+                if (r != 0)
+                        return r;
+
                 return (int) op_hdr->view.nval;
         }
 
@@ -346,7 +357,10 @@ static int try_take_val(struct argparse *ap,
                         break;
                 }
 
-                store_option_val(ap, op_hdr, is_long, tok, val); // <- count++
+                r = store_option_val(ap, op_hdr, is_long, tok, val); // <- count++
+                if (r != 0)
+                        return r;
+
                 *i += 1;
         }
 
@@ -381,11 +395,12 @@ static int handle_short_concat(struct argparse *ap, char *tok, int *i, char *arg
 
 static int handle_short_assign(struct argparse *ap, char *tok, int *i, char *argv[])
 {
+        char name[OPT_NAME_MAX];
         int r = 0;
         char *eqval = NULL;
         struct option_hdr *op_hdr = NULL;
-
         char *eq = strchr(tok, '=');
+
         if (eq) {
                 size_t len = eq - tok;
                 if (len == 0) {
@@ -393,8 +408,12 @@ static int handle_short_assign(struct argparse *ap, char *tok, int *i, char *arg
                         return A_ERROR_SYNTAX_INVALID;
                 }
 
+                if (len >= sizeof(name)) {
+                        error_rec(ap, "unknown option: -%s", tok);
+                        return A_ERROR_SYNTAX_UNKNOWN_OPTION;
+                }
+
                 eqval = eq + 1;
-                char name[len + 1];
                 memcpy(name, tok, len);
                 name[len] = '\0';
 
@@ -494,16 +513,21 @@ static int handle_short(struct argparse *ap, int *i, char *tok, char *argv[])
 
 static int handle_long(struct argparse *ap, int *i, char *tok, char *argv[])
 {
+        char name[OPT_NAME_MAX];
         int r;
         char *eqval = NULL;
         struct option_hdr *op_hdr = NULL;
-
         char *eq = strchr(tok, '=');
-        if (eq) {
-                eqval = eq + 1;
 
+        if (eq) {
                 size_t len = eq - tok;
-                char name[len + 1];
+
+                if (len >= sizeof(name)) {
+                        error_rec(ap, "unknown option: --%s", tok);
+                        return A_ERROR_SYNTAX_UNKNOWN_OPTION;
+                }
+
+                eqval = eq + 1;
                 memcpy(name, tok, len);
                 name[len] = '\0';
 
@@ -528,32 +552,39 @@ static int handle_long(struct argparse *ap, int *i, char *tok, char *argv[])
         return r < 0 ? r : 0;
 }
 
-static void check_warn_exists(struct argparse *ap, const char *longopt, const char *shortopt)
+static int check_name_conflict(struct argparse *ap,
+                               const char *longopt,
+                               const char *shortopt)
 {
-        /* check exists */
         if (longopt && find_hdr_option(ap, longopt)) {
-                WARNING("long option --%s already exists\n", longopt);
-                return;
+                error_rec(ap, "long option --%s already exists", longopt);
+                return A_ERROR_CONFIG;
         }
 
         if (shortopt && find_hdr_option(ap, shortopt)) {
-                WARNING("short option -%s already exists\n", shortopt);
-                return;
+                error_rec(ap, "short option -%s already exists", shortopt);
+                return A_ERROR_CONFIG;
         }
+
+        return 0;
 }
 
 int internal_argparse_callback_help(struct argparse *ap, struct option *opt)
 {
         (void) opt;
         printf("%s", argparse_help(ap));
-        exit(0);
+        fflush(stdout);
+        ap->_stat_flags |= A_STAT_HELP;
+        return 0;
 }
 
 int internal_argparse_callback_version(struct argparse *ap, struct option *opt)
 {
         (void) opt;
         printf("%s %s\n", ap->name, ap->version);
-        exit(0);
+        fflush(stdout);
+        ap->_stat_flags |= A_STAT_VERSION;
+        return 0;
 }
 
 struct argparse *argparse_create(const char *name, const char *version)
@@ -677,12 +708,24 @@ int argparse_addn(struct argparse *ap,
         int r;
         struct option_hdr *op_hdr;
 
+        if (!ap)
+                return A_ERROR_CONFIG_NULL_PARSER;
+
         if (ap->_stat_flags & A_STAT_RUN) {
                 error_rec(ap, "after call argparse_run()");
                 return A_ERROR_CONFIG_ALREADY_RUN;
         }
 
-        check_warn_exists(ap, longopt, shortopt);
+        if ((shortopt && strlen(shortopt) >= OPT_NAME_MAX) ||
+            (longopt && strlen(longopt) >= OPT_NAME_MAX)) {
+                error_rec(ap, "option name too long: %s",
+                          longopt ? longopt : shortopt);
+                return A_ERROR_CONFIG_INVALID;
+        }
+
+        r = check_name_conflict(ap, longopt, shortopt);
+        if (r != 0)
+                return r;
 
         op_hdr = calloc(1, sizeof(*op_hdr));
         if (!op_hdr) {
@@ -844,17 +887,17 @@ static int argparse_dispatch(struct argparse *ap,
 
 static int parse(struct argparse *ap, int argc, char *argv[])
 {
+        struct ptrvec args_copy;
         int r;
         int i = 1; /* skip self */
         struct argparse *cmd = NULL;
 
-        argparse_sync_stat(ap);
-
         if (!ap || !argv || argc <= 0)
                 return A_ERROR_CONFIG_INVALID;
 
+        argparse_sync_stat(ap);
+
         /* sub command argv copy */
-        struct ptrvec args_copy;
         if ((r = ptrvec_init(&args_copy)) != 0)
                 goto out;
 
@@ -872,13 +915,22 @@ static int parse(struct argparse *ap, int argc, char *argv[])
         if (cmd) {
                 if ((r = parse(cmd, (int) ptrvec_count(&args_copy), (char **) args_copy.items)) != 0) {
                         snprintf(ap->error, sizeof(ap->error), "%s", cmd->error);
-                        return r;
+                        goto out;
                 }
 
-                r = cmd->cmd_callback(cmd);
-                if (r != 0) {
-                        error_rec(ap, "%s: callback fail", cmd->name);
-                        return r;
+                /* Help and version request a stop; report it to the caller
+                 * through the parent parser instead of running the command. */
+                if (cmd->_stat_flags & (A_STAT_HELP | A_STAT_VERSION)) {
+                        ap->_stat_flags |= cmd->_stat_flags & (A_STAT_HELP | A_STAT_VERSION);
+                        goto out;
+                }
+
+                if (cmd->cmd_callback) {
+                        r = cmd->cmd_callback(cmd);
+                        if (r != 0) {
+                                error_rec(ap, "%s: callback fail", cmd->name);
+                                goto out;
+                        }
                 }
         }
 
@@ -909,6 +961,14 @@ int argparse_run(struct argparse *ap, int argc, char *argv[])
 const char *argparse_error(struct argparse *ap)
 {
         return ap->error;
+}
+
+int argparse_exit_requested(struct argparse *ap)
+{
+        if (!ap)
+                return 0;
+
+        return (ap->_stat_flags & (A_STAT_HELP | A_STAT_VERSION)) != 0;
 }
 
 /* Query an option with user input */

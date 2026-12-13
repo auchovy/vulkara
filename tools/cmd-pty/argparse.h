@@ -53,8 +53,8 @@
  *       If the user provides a corresponding option, the libraray will write
  *       the parsed value back to the pointer through the slot.
  */
-#ifndef ARGPARSER_H_
-#define ARGPARSER_H_
+#ifndef ARGPARSE_H_
+#define ARGPARSE_H_
 
 #include <stdint.h>
 
@@ -108,6 +108,8 @@ struct option
         const char** vals;              /* array of consumed values, in parse order */
 };
 
+/* The built-in callbacks print and stop the parser instead of exiting the
+ * process.  Check argparse_exit_requested() after argparse_run(). */
 int internal_argparse_callback_help(struct argparse *ap, struct option *opt);
 int internal_argparse_callback_version(struct argparse *ap, struct option *opt);
 
@@ -140,6 +142,9 @@ void internal_argparse_mutual_exclude(struct argparse *ap, ...); // NOLINT(*-res
 /* Parsing arguments */
 int argparse_run(struct argparse *ap, int argc, char *argv[]);
 const char *argparse_error(struct argparse *ap);
+/* Non-zero when a built-in help or version callback ran: the caller should
+ * exit successfully instead of continuing. */
+int argparse_exit_requested(struct argparse *ap);
 struct option *argparse_has(struct argparse *ap, const char *name);
 
 /* Get position values */
@@ -149,4 +154,4 @@ const char *argparse_val(struct argparse *ap, uint32_t index);
 /* Get help messsage */
 const char *argparse_help(struct argparse *ap);
 
-#endif /* ARGPARSER_H_ */
+#endif /* ARGPARSE_H_ */
