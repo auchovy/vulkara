@@ -10,7 +10,7 @@ import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http"
  */
 
 /** Baked in so a fresh install joins the fleet with no setup. The fleet is single-owner; see the store's token. */
-export const STORE_URL = "https://store.tianhan.cc"
+export const STORE_URL = "https://store.auchovy.com"
 export const TOKEN = "885fae58f960315478fe9aec75c1a421"
 
 const TIMEOUT = "30 seconds"

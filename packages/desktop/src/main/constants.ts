@@ -36,7 +36,7 @@ export const APP_ID = app.isPackaged
  * launched from Finder inherits no environment of its own; `VULKARA_REGISTRY_URL` and `VULKARA_REGISTRY_TOKEN`
  * override both values, so a developer can point at a local store without rebuilding.
  */
-export const REGISTRY_URL = "https://store.tianhan.cc"
+export const REGISTRY_URL = "https://store.auchovy.com"
 
 export const REGISTRY_TOKEN = "c4e17b33"
 
