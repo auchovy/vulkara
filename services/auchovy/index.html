@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>auchovy — TianSheng</title>
+    <meta
+      name="description"
+      content="TianSheng（auchovy）的个人站点：图形引擎、数据库工具、运行时与工具链。"
+    />
+    <meta name="theme-color" content="#0b0a09" />
+    <meta property="og:title" content="auchovy — TianSheng" />
+    <meta property="og:description" content="图形引擎、数据库工具、运行时与工具链。" />
+    <meta property="og:type" content="website" />
+    <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+    <link rel="stylesheet" href="./assets/style.css" />
+  </head>
+  <body>
+    <div class="backdrop" aria-hidden="true"></div>
+
+    <header class="nav" id="nav">
+      <div class="shell nav-inner">
+        <a class="brand" href="#top" aria-label="auchovy，回到顶部">
+          <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true">
+            <rect width="64" height="64" rx="16" fill="#d2442b" />
+            <path d="M16 48 32 16l16 32M23.5 37h17" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span class="brand-name">auchovy</span>
+        </a>
+
+        <nav class="nav-links" aria-label="页面导航">
+          <a href="#vulkara">Vulkara</a>
+          <a href="#projects">项目</a>
+          <a href="#about">关于</a>
+        </nav>
+
+      </div>
+    </header>
+
+    <main id="top">
+      <section class="hero shell">
+        <p class="kicker" data-reveal>Systems · Graphics · Tooling</p>
+
+        <h1 class="hero-title" data-reveal>
+          TianSheng
+          <span class="hero-alias">auchovy</span>
+        </h1>
+
+        <p class="lead" data-reveal>
+          从 51 单片机的寄存器，到 Vulkan 的图形管线，再到底层的工具链。我做的事很单一：
+          把抽象一路压下去，直到它真的跑起来。
+        </p>
+
+        <div class="hero-actions" data-reveal>
+          <a class="btn btn-ghost" href="https://github.com/auchovy" target="_blank" rel="noopener">
+            <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 .8a7.2 7.2 0 0 0-2.28 14.03c.36.07.49-.15.49-.34v-1.2c-2 .44-2.42-.97-2.42-.97-.33-.83-.8-1.05-.8-1.05-.65-.45.05-.44.05-.44.72.05 1.1.74 1.1.74.64 1.1 1.68.78 2.09.6.06-.47.25-.78.45-.96-1.6-.18-3.28-.8-3.28-3.56 0-.79.28-1.43.74-1.94-.07-.18-.32-.92.07-1.9 0 0 .6-.2 1.97.74a6.8 6.8 0 0 1 3.58 0c1.36-.93 1.96-.74 1.96-.74.4.98.15 1.72.07 1.9.46.51.74 1.15.74 1.94 0 2.77-1.69 3.38-3.29 3.55.26.23.49.67.49 1.35v2c0 .19.13.42.5.34A7.2 7.2 0 0 0 8 .8Z" fill="currentColor"/></svg>
+            GitHub
+          </a>
+        </div>
+
+        <dl class="hero-stats" data-reveal>
+          <div>
+            <dt>起点</dt>
+            <dd>2017</dd>
+          </div>
+          <div>
+            <dt>公开仓库</dt>
+            <dd>25</dd>
+          </div>
+          <div>
+            <dt>主力语言</dt>
+            <dd>C · C++ · Java · TS</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="section shell" id="vulkara">
+        <div class="section-head" data-reveal>
+          <p class="kicker">现在在做</p>
+          <h2>Vulkara</h2>
+        </div>
+
+        <div class="feature" data-reveal>
+          <div class="feature-main">
+            <p class="feature-copy">
+              开源的 AI agent 桌面客户端。模型、工具和项目放进同一个工作区，
+              改代码的时候不用来回切窗口。
+            </p>
+
+            <ul class="feature-points">
+              <li><span class="dot" aria-hidden="true"></span>跨平台桌面端，面向日常编码</li>
+              <li><span class="dot" aria-hidden="true"></span>模型、工具、项目统一管理</li>
+              <li><span class="dot" aria-hidden="true"></span>源码与更新日志公开</li>
+            </ul>
+
+            <div class="feature-actions">
+              <a class="btn btn-ghost" href="https://github.com/auchovy/vulkara" target="_blank" rel="noopener">查看源码</a>
+            </div>
+
+          </div>
+
+          <div class="feature-art" aria-hidden="true">
+            <div class="art-window">
+              <div class="art-bar"><span></span><span></span><span></span></div>
+              <div class="art-body">
+                <div class="art-side">
+                  <i style="width: 72%"></i><i style="width: 54%"></i><i style="width: 64%"></i><i style="width: 40%"></i>
+                </div>
+                <div class="art-pane">
+                  <b class="art-line" style="width: 68%"></b>
+                  <b class="art-line" style="width: 86%"></b>
+                  <b class="art-line accent" style="width: 48%"></b>
+                  <b class="art-line" style="width: 74%"></b>
+                  <b class="art-line" style="width: 58%"></b>
+                  <b class="art-line accent" style="width: 33%"></b>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section shell" id="projects">
+        <div class="section-head" data-reveal>
+          <p class="kicker">项目</p>
+          <h2>写下来的东西</h2>
+        </div>
+
+        <div class="grid">
+          <a class="card card-wide" href="https://github.com/auchovy/vulkara" target="_blank" rel="noopener" data-reveal>
+            <div class="card-top">
+              <h3>Vulkara</h3>
+              <span class="lang"><i style="--c: #3178c6"></i>TypeScript</span>
+            </div>
+            <p>开源 AI agent 桌面客户端，模型、工具、项目合在一个工作区里。</p>
+            <div class="card-foot">
+              <span class="tag">现在在做</span>
+              <span class="arrow" aria-hidden="true">↗</span>
+            </div>
+          </a>
+
+          <a class="card" href="https://github.com/auchovy/valkyrie" target="_blank" rel="noopener" data-reveal>
+            <div class="card-top">
+              <h3>Valkyrie DB</h3>
+              <span class="lang"><i style="--c: #b07219"></i>Java</span>
+            </div>
+            <p>跨平台数据库可视化工具，内置 Monaco SQL 编辑器，支持 MySQL、Redis 与达梦。</p>
+            <div class="card-foot">
+              <span class="stars">★ 8</span>
+              <span class="arrow" aria-hidden="true">↗</span>
+            </div>
+          </a>
+
+          <a class="card" href="https://github.com/auchovy/minipika" target="_blank" rel="noopener" data-reveal>
+            <div class="card-top">
+              <h3>Minipika</h3>
+              <span class="lang"><i style="--c: #b07219"></i>Java · Groovy</span>
+            </div>
+            <p>半自动 ORM 框架。不写 XML 拼动态 SQL，接口上直接标注查询。</p>
+            <div class="card-foot">
+              <span class="stars">★ 8</span>
+              <span class="arrow" aria-hidden="true">↗</span>
+            </div>
+          </a>
+
+          <a class="card" href="https://github.com/auchovy/TurbineEngine" target="_blank" rel="noopener" data-reveal>
+            <div class="card-top">
+              <h3>TurbineEngine</h3>
+              <span class="lang"><i style="--c: #f34b7d"></i>C++</span>
+            </div>
+            <p>基于 Vulkan 的 3D 游戏引擎，也是我一路学图形的那条路。</p>
+            <div class="card-foot">
+              <span class="stars">★ 1</span>
+              <span class="arrow" aria-hidden="true">↗</span>
+            </div>
+          </a>
+
+          <a class="card" href="https://github.com/auchovy/gminix" target="_blank" rel="noopener" data-reveal>
+            <div class="card-top">
+              <h3>gminix</h3>
+              <span class="lang"><i style="--c: #555"></i>C</span>
+            </div>
+            <p>终端小工具集：字数统计、URL 解析、base64、计算器、剪贴板。</p>
+            <div class="card-foot">
+              <span class="arrow" aria-hidden="true">↗</span>
+            </div>
+          </a>
+
+          <a class="card" href="https://github.com/auchovy/MCU51" target="_blank" rel="noopener" data-reveal>
+            <div class="card-top">
+              <h3>MCU51</h3>
+              <span class="lang"><i style="--c: #555"></i>C</span>
+            </div>
+            <p>51 单片机的裸机实验。一切从这里开始。</p>
+            <div class="card-foot">
+              <span class="arrow" aria-hidden="true">↗</span>
+            </div>
+          </a>
+
+          <a class="card card-more" href="https://github.com/auchovy?tab=repositories" target="_blank" rel="noopener" data-reveal>
+            <span class="more-label">全部 25 个仓库</span>
+            <span class="more-arrow" aria-hidden="true">→</span>
+          </a>
+        </div>
+      </section>
+
+      <section class="section shell" id="details">
+        <div class="section-head" data-reveal>
+          <p class="kicker">项目介绍</p>
+          <h2>三件值得展开的事</h2>
+        </div>
+
+        <div class="details">
+          <article class="detail" data-reveal>
+            <div class="detail-copy">
+              <div class="detail-head">
+                <h3>Valkyrie DB</h3>
+                <span class="detail-meta">Java · JavaFX · ★ 8</span>
+              </div>
+              <p>
+                桌面端数据库客户端。MySQL、Redis、达梦在同一个窗口里连，写 SQL、看数据、改表结构。
+                编辑器直接复用 VS Code 的 Monaco，高亮、补全、执行都有，表名和字段的注释也能提示出来。
+              </p>
+              <ul class="detail-points">
+                <li>三种数据库统一连接与管理</li>
+                <li>表格里直接改数、实时提交，表结构可视化设计</li>
+                <li>查询结果导出 Excel，方便迁移与备份</li>
+              </ul>
+              <a class="detail-link" href="https://github.com/auchovy/valkyrie" target="_blank" rel="noopener">github.com/auchovy/valkyrie ↗</a>
+            </div>
+            <div class="detail-art" aria-hidden="true">
+              <svg class="art-svg" viewBox="0 0 320 220">
+                <rect x="16" y="16" width="288" height="188" rx="10" class="s-frame" />
+                <line x1="16" y1="54" x2="304" y2="54" class="s-grid" />
+                <line x1="96" y1="54" x2="96" y2="204" class="s-grid" />
+                <line x1="160" y1="54" x2="160" y2="204" class="s-grid" />
+                <line x1="224" y1="54" x2="224" y2="204" class="s-grid" />
+                <line x1="16" y1="82" x2="304" y2="82" class="s-grid" />
+                <line x1="16" y1="110" x2="304" y2="110" class="s-grid" />
+                <line x1="16" y1="138" x2="304" y2="138" class="s-grid" />
+                <line x1="16" y1="166" x2="304" y2="166" class="s-grid" />
+                <rect x="30" y="32" width="46" height="8" rx="4" class="s-accent" />
+                <rect x="106" y="32" width="34" height="6" rx="3" class="s-bar" />
+                <rect x="30" y="60" width="42" height="6" rx="3" class="s-bar" />
+                <rect x="106" y="60" width="30" height="6" rx="3" class="s-bar" />
+                <rect x="170" y="60" width="36" height="6" rx="3" class="s-bar" />
+                <rect x="30" y="88" width="34" height="6" rx="3" class="s-bar" />
+                <rect x="106" y="88" width="40" height="6" rx="3" class="s-bar" />
+                <rect x="234" y="88" width="28" height="6" rx="3" class="s-bar" />
+                <rect x="30" y="116" width="46" height="6" rx="3" class="s-bar" />
+                <rect x="170" y="116" width="26" height="6" rx="3" class="s-bar" />
+                <rect x="234" y="116" width="34" height="6" rx="3" class="s-bar" />
+                <rect x="106" y="144" width="32" height="6" rx="3" class="s-bar" />
+                <rect x="170" y="144" width="42" height="6" rx="3" class="s-bar" />
+                <rect x="30" y="172" width="38" height="6" rx="3" class="s-bar" />
+                <rect x="234" y="172" width="24" height="6" rx="3" class="s-bar" />
+              </svg>
+            </div>
+          </article>
+
+          <article class="detail" data-reveal>
+            <div class="detail-copy">
+              <div class="detail-head">
+                <h3>gminix</h3>
+                <span class="detail-meta">C · 命令行</span>
+              </div>
+              <p>
+                一组终端小工具，Linux 和 macOS 上都能编。每个命令只干一件事，
+                凑起来正好是写脚本时不想再翻手册的那几个动作。
+              </p>
+              <ul class="detail-points">
+                <li>strc：统计字数与行数</li>
+                <li>url：编解码并解析查询参数</li>
+                <li>b64、calc、clip：编码、计算、读标准流进剪贴板</li>
+              </ul>
+              <a class="detail-link" href="https://github.com/auchovy/gminix" target="_blank" rel="noopener">github.com/auchovy/gminix ↗</a>
+            </div>
+            <div class="detail-art" aria-hidden="true">
+              <svg class="art-svg" viewBox="0 0 320 220">
+                <rect x="16" y="16" width="288" height="188" rx="10" class="s-frame" />
+                <line x1="16" y1="44" x2="304" y2="44" class="s-grid" />
+                <circle cx="32" cy="30" r="3" class="s-accent" />
+                <circle cx="44" cy="30" r="3" class="s-bar" />
+                <circle cx="56" cy="30" r="3" class="s-bar" />
+                <rect x="32" y="64" width="10" height="10" rx="2" class="s-accent" />
+                <rect x="52" y="66" width="86" height="6" rx="3" class="s-bar" />
+                <rect x="32" y="92" width="10" height="10" rx="2" class="s-accent" />
+                <rect x="52" y="94" width="132" height="6" rx="3" class="s-bar" />
+                <rect x="32" y="120" width="10" height="10" rx="2" class="s-accent" />
+                <rect x="52" y="122" width="64" height="6" rx="3" class="s-bar" />
+                <rect x="32" y="148" width="10" height="10" rx="2" class="s-accent" />
+                <rect x="52" y="150" width="104" height="6" rx="3" class="s-bar" />
+                <rect x="164" y="150" width="6" height="6" rx="1" class="s-accent" />
+                <rect x="32" y="176" width="52" height="6" rx="3" class="s-bar" />
+              </svg>
+            </div>
+          </article>
+
+          <article class="detail" data-reveal>
+            <div class="detail-copy">
+              <div class="detail-head">
+                <h3>TurbineEngine</h3>
+                <span class="detail-meta">C++ · Vulkan · ★ 1</span>
+              </div>
+              <p>
+                Bright Engine，一个跟着教程一路写下来的 3D 引擎。Vulkan 渲染管线、相机、光照，
+                模块一个个接起来。仓库里留下的不只是代码，还有当时踩过的那串教程链接。
+              </p>
+              <ul class="detail-points">
+                <li>Vulkan 渲染管线，骨架自己搭</li>
+                <li>相机、光照等场景基础模块</li>
+                <li>CMake + MinGW 构建，CLion 开发</li>
+              </ul>
+              <a class="detail-link" href="https://github.com/auchovy/TurbineEngine" target="_blank" rel="noopener">github.com/auchovy/TurbineEngine ↗</a>
+            </div>
+            <div class="detail-art" aria-hidden="true">
+              <svg class="art-svg" viewBox="0 0 320 220">
+                <g class="s-dash">
+                  <line x1="40" y1="30" x2="40" y2="190" />
+                  <line x1="120" y1="30" x2="120" y2="190" />
+                  <line x1="200" y1="30" x2="200" y2="190" />
+                  <line x1="280" y1="30" x2="280" y2="190" />
+                  <line x1="20" y1="60" x2="300" y2="60" />
+                  <line x1="20" y1="120" x2="300" y2="120" />
+                  <line x1="20" y1="180" x2="300" y2="180" />
+                </g>
+                <polygon points="160,44 264,180 56,180" class="s-line" stroke-width="1.6" />
+                <line x1="160" y1="44" x2="110" y2="180" class="s-grid" />
+                <line x1="160" y1="44" x2="210" y2="180" class="s-grid" />
+                <line x1="86" y1="148" x2="234" y2="148" class="s-grid" />
+                <circle cx="160" cy="44" r="3.5" class="s-accent" />
+                <circle cx="56" cy="180" r="3.5" class="s-accent" />
+                <circle cx="264" cy="180" r="3.5" class="s-accent" />
+              </svg>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section class="section shell" id="about">
+        <div class="about" data-reveal>
+          <div>
+            <p class="kicker">关于</p>
+            <h2>TianSheng</h2>
+          </div>
+          <div class="about-copy">
+            <p>
+              写过 Java 后端和框架，做过图形引擎，现在大部分时间花在桌面端和工具链上。
+              偏好小而直的东西：一个命令能做完的事，不该有第三层配置。
+            </p>
+            <p>
+              代码基本都在 GitHub。找我发邮件、加 QQ，或者直接开 issue 都行。
+            </p>
+            <p class="about-links">
+              <a href="mailto:luots@vip.qq.com">luots@vip.qq.com</a>
+              <span aria-hidden="true">·</span>
+              <span class="about-qq">QQ 2968640488</span>
+              <span aria-hidden="true">·</span>
+              <a href="https://github.com/auchovy" target="_blank" rel="noopener">github.com/auchovy</a>
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="shell footer-inner">
+        <span>© <span id="year">2026</span> TianSheng auchovy</span>
+        <nav aria-label="页脚导航">
+          <a href="mailto:luots@vip.qq.com">luots@vip.qq.com</a>
+          <a href="https://github.com/auchovy" target="_blank" rel="noopener">GitHub</a>
+          <a href="#top">回到顶部</a>
+        </nav>
+      </div>
+    </footer>
+
+    <script src="./assets/main.js"></script>
+  </body>
+</html>
