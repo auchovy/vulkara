@@ -3,25 +3,41 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>ptyctl</title>
-<link rel="icon" href="data:,">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23111'/%3E%3Crect x='7' y='9' width='4' height='14' fill='%23fff'/%3E%3Crect x='14' y='9' width='11' height='3' fill='%23fff'/%3E%3Crect x='14' y='15' width='8' height='3' fill='%23fff'/%3E%3Crect x='14' y='21' width='5' height='3' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/admin.css">
 </head>
 <body>
-<div class="frame">
-	<header class="manhead">
-		<div class="brand">ptyctl <span class="ver">0.1</span></div>
-		<nav id="nav" hidden>
-			<a href="#/apps" data-nav>应用</a>
-			<a href="#/nodes" data-admin data-nav>节点</a>
-			<a href="#/users" data-admin data-nav>账号</a>
-			<a href="#/tokens" data-nav>令牌</a>
-			<span class="note" id="who"></span>
-			<button type="button" id="logout">退出</button>
-		</nav>
-	</header>
-	<main id="view"></main>
+<div class="app" id="shell" hidden>
+	<aside class="rail">
+		<div class="rail-top">
+			<a class="mark" href="#/apps">ptyctl</a>
+			<p class="rail-note">节点控制台</p>
+		</div>
+		<div class="rail-nav" id="nav">
+			<div class="nav-group">
+				<div class="nav-group-head">
+					<span>应用</span>
+					<button type="button" class="plus" id="new-app" aria-label="新建应用" title="新建应用">+</button>
+				</div>
+				<div class="nav-apps" id="apps"></div>
+			</div>
+			<div class="nav-pages">
+				<a href="#/nodes" data-nav="nodes" data-admin>节点</a>
+				<a href="#/users" data-nav="users" data-admin>账号</a>
+				<a href="#/tokens" data-nav="tokens">令牌</a>
+			</div>
+		</div>
+		<div class="rail-foot">
+			<span class="who" id="who"></span>
+			<button type="button" class="link" id="logout">退出</button>
+		</div>
+	</aside>
+	<main class="view" id="view"></main>
 </div>
+<div class="login" id="login" hidden></div>
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
 <script src="/admin.js"></script>
 </body>
 </html>

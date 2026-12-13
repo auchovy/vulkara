@@ -3,67 +3,135 @@
 /*
  * ptyctl 控制台。
  *
- * 没有框架：每个视图都从接口拿数据，重建那一块 DOM。所有用户数据一律走
- * textContent，应用名、prompt 和命令输出都当纯文本处理。
+ * 没有框架：每个视图从接口拿数据后重建自己的 DOM。应用名、prompt 和命令
+ * 输出一律走 textContent，当纯文本处理。
  */
 
+const shell = document.getElementById('shell');
+const login = document.getElementById('login');
 const view = document.getElementById('view');
 const nav = document.getElementById('nav');
+const appsNav = document.getElementById('apps');
+const who = document.getElementById('who');
 const logout = document.getElementById('logout');
+const newApp = document.getElementById('new-app');
+const toasts = document.getElementById('toasts');
 
-let me = null;
+const state = {
+	me: null,
+	apps: [],
+	nodes: [],
+	offline: [],
+	current: null,
+};
+
+let seq = 0;
+let uid = 0;
 
 /* --------------------------------------------------------------- 小工具 */
 
-function el(tag, props = {}, ...kids) {
+function h(tag, props = {}, ...kids) {
 	const node = document.createElement(tag);
 
 	for (const [key, value] of Object.entries(props)) {
+		if (value == null || value === false)
+			continue;
+
 		if (key === 'class')
 			node.className = value;
 		else if (key === 'text')
 			node.textContent = value;
-		else if (key === 'value')
+		else if (key === 'dataset')
+			Object.assign(node.dataset, value);
+		else if (key === 'value' || key === 'checked' || key === 'disabled' || key === 'hidden')
 			continue;
-		else if (key.startsWith('on'))
+		else if (key.startsWith('on') && typeof value === 'function')
 			node.addEventListener(key.slice(2).toLowerCase(), value);
 		else if (value === true)
 			node.setAttribute(key, '');
-		else if (value !== false && value != null)
-			node.setAttribute(key, value);
+		else
+			node.setAttribute(key, String(value));
 	}
 
-	if (props.value !== undefined && 'value' in node)
-		node.value = props.value;
-
-	for (const kid of kids.flat()) {
+	for (const kid of kids.flat(Infinity)) {
 		if (kid == null || kid === false)
 			continue;
 
 		node.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
 	}
 
+	if (props.value !== undefined && 'value' in node)
+		node.value = props.value;
+
+	if (props.checked !== undefined && 'checked' in node)
+		node.checked = props.checked;
+
+	if (props.disabled)
+		node.disabled = true;
+
+	if (props.hidden)
+		node.hidden = true;
+
 	return node;
 }
 
-function field(label, control, hint) {
-	return el('div', {},
-		el('label', { text: label }),
-		control,
-		hint ? el('div', { class: 'note', text: hint }) : null);
+function ensureId(control) {
+	if (!control.id)
+		control.id = 'f' + ++uid;
+
+	return control;
 }
 
-function table(headers, rows) {
-	return el('table', {},
-		el('thead', {}, el('tr', {}, ...headers.map((h) => el('th', { text: h })))),
-		el('tbody', {}, ...rows));
+function selectBox(control) {
+	return h('span', { class: 'select-wrap' }, control);
 }
 
-function go(hash) {
-	if (location.hash === hash)
-		render();
+function field(labelText, control) {
+	ensureId(control);
+
+	return h('div', { class: 'field' },
+		h('label', { class: 'label', for: control.id, text: labelText }),
+		control);
+}
+
+function selectField(labelText, control) {
+	ensureId(control);
+
+	return h('div', { class: 'field' },
+		h('label', { class: 'label', for: control.id, text: labelText }),
+		selectBox(control));
+}
+
+function groupField(labelText, control) {
+	return h('div', { class: 'field' },
+		h('span', { class: 'label', text: labelText }),
+		control);
+}
+
+function toast(message) {
+	const node = h('div', { class: 'toast', text: message });
+
+	toasts.append(node);
+	setTimeout(() => node.remove(), 3200);
+}
+
+function copyText(value) {
+	const fallback = () => {
+		const area = h('textarea', { class: 'clip', value, readonly: true, 'aria-hidden': 'true' });
+
+		document.body.append(area);
+		area.select();
+
+		const copied = document.execCommand('copy');
+
+		area.remove();
+		toast(copied ? '已复制' : '复制失败');
+	};
+
+	if (navigator.clipboard && window.isSecureContext)
+		navigator.clipboard.writeText(value).then(() => toast('已复制'), fallback);
 	else
-		location.hash = hash;
+		fallback();
 }
 
 async function api(path, options = {}) {
@@ -86,11 +154,14 @@ async function api(path, options = {}) {
 		}
 	}
 
-	if (res.status === 401 && me) {
-		me = null;
-		renderLogin();
+	if (res.status === 401 && state.me) {
+		state.me = null;
+		state.apps = [];
+		state.current = null;
+		showLogin();
+		toast('登录已失效');
 
-		const error = new Error('登录已失效，请重新登录');
+		const error = new Error('登录已失效');
 
 		error.expired = true;
 		throw error;
@@ -102,738 +173,1400 @@ async function api(path, options = {}) {
 	return data;
 }
 
-function copy(text) {
-	if (navigator.clipboard)
-		navigator.clipboard.writeText(text);
+function formatTime(seconds) {
+	if (!seconds)
+		return '-';
+
+	const date = new Date(seconds * 1000);
+	const pad = (value) => String(value).padStart(2, '0');
+
+	return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' +
+		pad(date.getDate()) + ' ' + pad(date.getHours()) + ':' +
+		pad(date.getMinutes());
 }
 
-function setActive(hash) {
-	for (const link of nav.querySelectorAll('[data-nav]'))
-		link.classList.toggle('on', link.getAttribute('href') === hash);
+/* --------------------------------------------------------------- 对话框 */
+
+function openDialog({ title, description, body, footer }) {
+	const dlg = h('dialog', { class: 'dlg' },
+		h('div', { class: 'dlg-head' },
+			h('h2', { class: 'dlg-title', text: title }),
+			description ? h('p', { class: 'dlg-desc', text: description }) : null),
+		body ? h('div', { class: 'dlg-body' }, body) : null,
+		footer ? h('div', { class: 'dlg-foot' }, footer) : null);
+
+	document.body.append(dlg);
+	dlg.addEventListener('close', () => dlg.remove());
+	dlg.showModal();
+
+	return dlg;
 }
 
-/* --------------------------------------------------------------- 登录 */
+function formDialog({ title, description, fields, submitText, validate, onSubmit }) {
+	const error = h('p', { class: 'form-error', role: 'alert' });
+	const cancel = h('button', { type: 'button', class: 'btn' }, '取消');
+	const submit = h('button', { type: 'submit', class: 'btn', dataset: { solid: '' } }, submitText);
+	const form = h('form', {},
+		h('div', { class: 'dlg-body' }, ...fields),
+		h('div', { class: 'dlg-foot' }, error, cancel, submit));
+	const dlg = h('dialog', { class: 'dlg' },
+		h('div', { class: 'dlg-head' },
+			h('h2', { class: 'dlg-title', text: title }),
+			description ? h('p', { class: 'dlg-desc', text: description }) : null),
+		form);
 
-function renderLogin() {
-	nav.hidden = true;
-
-	const user = el('input', { autocomplete: 'username', placeholder: 'admin' });
-	const password = el('input', { type: 'password', autocomplete: 'current-password' });
-	const status = el('div', { class: 'note' });
-	const submit = el('button', { type: 'submit' }, '登录');
-	const form = el('form', {},
-		field('账号', user),
-		field('口令', password),
-		status,
-		el('div', { class: 'actions' }, submit));
+	document.body.append(dlg);
+	dlg.addEventListener('close', () => dlg.remove());
 
 	form.addEventListener('submit', async (event) => {
 		event.preventDefault();
+		error.textContent = '';
+
+		if (validate && !validate())
+			return;
+
 		submit.disabled = true;
-		status.className = 'note';
-		status.textContent = '验证中…';
 
 		try {
-			me = await api('/api/login', {
-				method: 'POST',
-				body: { user: user.value, password: password.value },
-			});
-			await start();
-		} catch (error) {
-			status.className = 'note err';
-			status.textContent = error.message;
-		} finally {
+			const message = await onSubmit();
+
+			if (message) {
+				error.textContent = message;
+				submit.disabled = false;
+				return;
+			}
+
+			dlg.close();
+		} catch (failure) {
+			if (failure.expired)
+				return;
+
+			error.textContent = failure.message;
 			submit.disabled = false;
 		}
 	});
 
-	view.replaceChildren(el('div', { class: 'login' },
-		el('h1', { text: 'ptyctl' }),
-		form));
+	cancel.addEventListener('click', () => dlg.close());
+	dlg.showModal();
+
+	const first = form.querySelector('input:not([type="checkbox"]), select, textarea');
+
+	(first || cancel).focus();
+
+	return dlg;
+}
+
+function confirmDialog({ title, description, confirmText }) {
+	return new Promise((resolve) => {
+		let accepted = false;
+
+		const cancel = h('button', { type: 'button', class: 'btn' }, '取消');
+		const ok = h('button', { type: 'button', class: 'btn', dataset: { solid: '' } }, confirmText);
+		const dlg = openDialog({ title, description, footer: [cancel, ok] });
+
+		cancel.addEventListener('click', () => dlg.close());
+		ok.addEventListener('click', () => {
+			accepted = true;
+			dlg.close();
+		});
+		dlg.addEventListener('close', () => resolve(accepted));
+		cancel.focus();
+	});
+}
+
+function showToken(value) {
+	const copy = h('button', { type: 'button', class: 'btn' }, '复制');
+	const close = h('button', { type: 'button', class: 'btn', dataset: { solid: '' } }, '关闭');
+	const dlg = openDialog({
+		title: '令牌已生成',
+		description: '关闭后不再显示。',
+		body: h('code', { class: 'token-value', text: value }),
+		footer: [copy, close],
+	});
+
+	copy.addEventListener('click', () => copyText(value));
+	close.addEventListener('click', () => dlg.close());
+	copy.focus();
+}
+
+/* --------------------------------------------------------------- 登录 */
+
+function showLogin() {
+	seq++;
+	state.me = null;
+	state.apps = [];
+	state.current = null;
+	shell.hidden = true;
+	login.hidden = false;
+	document.title = 'ptyctl';
+
+	if (location.hash)
+		history.replaceState(null, '', location.pathname + location.search);
+
+	for (const dlg of document.querySelectorAll('dialog[open]'))
+		dlg.close();
+
+	const user = h('input', { class: 'input', autocomplete: 'username', placeholder: 'admin' });
+	const password = h('input', { class: 'input', type: 'password', autocomplete: 'current-password' });
+	const error = h('p', { class: 'login-error', role: 'alert' });
+	const submit = h('button', { type: 'submit', class: 'btn', dataset: { solid: '' } }, '登录');
+	const form = h('form', { class: 'login-form' },
+		h('h1', { class: 'login-title', text: '登录' }),
+		field('账号', user),
+		field('口令', password),
+		error,
+		h('div', { class: 'login-actions' }, submit));
+
+	form.addEventListener('submit', async (event) => {
+		event.preventDefault();
+		error.textContent = '';
+
+		if (!user.value.trim() || !password.value) {
+			error.textContent = '账号和口令都不能为空。';
+			return;
+		}
+
+		submit.disabled = true;
+
+		try {
+			state.me = await api('/api/login', {
+				method: 'POST',
+				body: { user: user.value.trim(), password: password.value },
+			});
+		} catch (failure) {
+			if (failure.expired)
+				return;
+
+			error.textContent = failure.message;
+			submit.disabled = false;
+			return;
+		}
+
+		login.hidden = true;
+
+		try {
+			await enter();
+		} catch (failure) {
+			if (failure.expired)
+				return;
+
+			shell.hidden = false;
+			login.hidden = true;
+			renderError(failure.message);
+		}
+	});
+
+	login.replaceChildren(
+		h('div', { class: 'login-left' },
+			h('div', {},
+				h('span', { class: 'login-mark', text: 'ptyctl' }),
+				h('p', { class: 'login-note', text: '节点控制台' })),
+			h('span', { class: 'login-host', text: location.host })),
+		h('div', { class: 'login-right' }, form));
 	user.focus();
 }
 
-/* --------------------------------------------------------------- 引导 */
+/* --------------------------------------------------------------- 外壳 */
 
-async function start() {
-	nav.hidden = false;
-	document.getElementById('who').textContent = me.user;
+async function loadApps() {
+	const { apps = [] } = await api('/api/apps');
+
+	state.apps = apps;
+}
+
+async function enter() {
+	shell.hidden = false;
+	login.hidden = true;
+	who.textContent = state.me.user;
+
+	if (!location.hash.startsWith('#/'))
+		history.replaceState(null, '', location.pathname + location.search + '#/apps');
 
 	for (const link of nav.querySelectorAll('[data-admin]'))
-		link.hidden = !me.admin;
+		link.hidden = !state.me.admin;
 
+	newApp.hidden = !state.me.admin;
+
+	await loadApps();
 	await render();
 }
 
 async function boot() {
 	try {
-		me = await api('/api/me');
+		state.me = await api('/api/me');
 	} catch {
-		me = null;
+		state.me = null;
 	}
 
-	if (me)
-		await start();
-	else
-		renderLogin();
+	if (!state.me) {
+		showLogin();
+		return;
+	}
+
+	try {
+		await enter();
+	} catch (failure) {
+		if (failure.expired)
+			return;
+
+		shell.hidden = false;
+		login.hidden = true;
+		renderError(failure.message);
+	}
+}
+
+function drawNav() {
+	const current = state.current;
+
+	appsNav.replaceChildren(
+		...(state.apps.map((app) => h('a', {
+			class: 'nav-app',
+			href: '#/apps/' + app.id,
+			'aria-current': current && current.kind === 'app' &&
+				current.id === app.id ? 'page' : null,
+		},
+			h('span', { class: 'nav-app-name', text: app.name }),
+			h('span', { class: 'count', text: String((app.services || []).length) })))));
+
+	if (!state.apps.length)
+		appsNav.replaceChildren(h('p', { class: 'nav-empty', text: '没有应用' }));
+
+	for (const link of nav.querySelectorAll('[data-nav]')) {
+		if (current && current.kind === link.dataset.nav)
+			link.setAttribute('aria-current', 'page');
+		else
+			link.removeAttribute('aria-current');
+	}
+}
+
+function renderError(message) {
+	state.current = null;
+	drawNav();
+	document.title = 'ptyctl';
+	view.replaceChildren(
+		h('header', { class: 'page-head' },
+			h('div', {}, h('h1', { text: '出错了' }))),
+		h('section', { class: 'section' },
+			h('p', { class: 'form-error', text: message })));
 }
 
 /* --------------------------------------------------------------- 路由 */
 
+function currentHash() {
+	return location.hash || '#/apps';
+}
+
+function hashAppId() {
+	const match = currentHash().match(/^#\/apps\/(\d+)$/);
+
+	return match ? Number(match[1]) : null;
+}
+
 async function render() {
-	if (!me)
+	if (!state.me)
 		return;
 
-	const hash = location.hash || '#/apps';
-	const detail = hash.match(/^#\/apps\/(\d+)$/);
+	const ticket = ++seq;
+	const route = currentHash();
+	const id = hashAppId();
+
+	window.scrollTo(0, 0);
 
 	try {
-		if (detail)
-			await appView(Number(detail[1]));
-		else if (hash === '#/nodes' && me.admin)
-			await nodesView();
-		else if (hash === '#/users' && me.admin)
-			await usersView();
-		else if (hash === '#/tokens')
-			await tokensView();
-		else
-			await appsView();
-	} catch (error) {
-		if (error.expired)
+		if (route === '#/nodes' && state.me.admin) {
+			await renderNodes(ticket);
+			return;
+		}
+
+		if (route === '#/users' && state.me.admin) {
+			await renderUsers(ticket);
+			return;
+		}
+
+		if (route === '#/tokens') {
+			await renderTokens(ticket);
+			return;
+		}
+
+		if (id == null || !route.startsWith('#/apps')) {
+			await renderAppsHome(ticket);
+			return;
+		}
+
+		await renderApp(id, ticket);
+	} catch (failure) {
+		if (failure.expired || ticket !== seq)
 			return;
 
-		view.replaceChildren(el('h1', { text: '出错了' }),
-			el('div', { class: 'note err', text: error.message }));
+		if (failure.message === 'no such app' ||
+		    failure.message === 'not authorized for this app') {
+			await loadApps().catch(() => {});
+			toast(failure.message);
+
+			if (currentHash().startsWith('#/apps/'))
+				location.hash = '#/apps';
+			else
+				await render();
+
+			return;
+		}
+
+		renderError(failure.message);
 	}
+}
+
+async function renderAppsHome(ticket) {
+	const first = state.apps[0];
+
+	if (first) {
+		await renderApp(first.id, ticket);
+		return;
+	}
+
+	state.current = { kind: 'apps' };
+	document.title = 'ptyctl';
+	drawNav();
+	view.replaceChildren(
+		h('header', { class: 'page-head' },
+			h('div', {},
+				h('h1', { text: '应用' }),
+				h('p', { class: 'page-meta', text: '0 个应用' }))),
+		h('section', { class: 'section' },
+			h('div', { class: 'empty' },
+				h('p', { text: state.me.admin ? '还没有应用。' : '没有可用的应用。' }),
+				state.me.admin
+					? h('button', { type: 'button', class: 'btn', dataset: { solid: '' }, onclick: newAppDialog }, '新建应用')
+					: null)));
+}
+
+async function renderApp(id, ticket) {
+	const [app, nodes] = await Promise.all([
+		api('/info?id=' + id),
+		state.me.admin ? api('/api/nodes') : Promise.resolve(null),
+	]);
+
+	if (ticket !== seq)
+		return;
+
+	if (nodes) {
+		state.nodes = nodes.nodes || [];
+		state.offline = nodes.offline || [];
+	}
+
+	state.current = { kind: 'app', id };
+	document.title = app.name + ' · ptyctl';
+	drawNav();
+	view.replaceChildren(...appView(app));
 }
 
 /* --------------------------------------------------------------- 应用 */
 
-async function appsView() {
-	setActive('#/apps');
+function newAppDialog() {
+	const name = h('input', { class: 'input', placeholder: '订单系统', autocomplete: 'off' });
+	const prompt = h('textarea', { class: 'textarea', rows: 5 });
+	const error = h('p', { class: 'field-error', role: 'alert' });
+	const nameField = field('名称', name);
 
-	const data = await api('/api/apps');
-	const list = data.apps || [];
-	const rows = list.map((app) => {
-		const services = (app.services || [])
-			.map((s) => s.name + ' (' + s.keys.length + ')')
-			.join(' · ');
-
-		return el('tr', {},
-			el('td', { class: 'num', text: String(app.id) }),
-			el('td', {}, el('a', { href: '#/apps/' + app.id, text: app.name })),
-			el('td', { class: 'note', text: services || '未配置服务' }),
-			el('td', { class: 'right' },
-				el('a', { href: '#/apps/' + app.id, text: '打开' })));
+	nameField.append(error);
+	name.addEventListener('input', () => {
+		error.textContent = '';
+		name.removeAttribute('data-invalid');
 	});
 
-	view.replaceChildren(
-		el('h1', { text: '应用' }),
-		el('p', { class: 'lede', text: '应用把服务映射到 ptyc 节点。agent 通过 /app/list 发现应用，用 /info 拿节点键，再用 /exec 执行命令。' }),
-		el('div', { class: 'section', text: '清单' }),
-		list.length
-			? table(['id', '名称', '服务', ''], rows)
-			: el('div', { class: 'empty', text: '还没有应用。' }),
-		...me.admin ? [
-			el('div', { class: 'section', text: '新建' }),
-			newAppCard(),
-		] : []);
+	formDialog({
+		title: '新建应用',
+		fields: [nameField, field('Prompt', prompt)],
+		submitText: '创建',
+		validate: () => {
+			if (name.value.trim())
+				return true;
+
+			error.textContent = '名称不能为空。';
+			name.setAttribute('data-invalid', '');
+			name.focus();
+
+			return false;
+		},
+		onSubmit: async () => {
+			const app = await api('/api/apps', {
+				method: 'POST',
+				body: { name: name.value.trim(), prompt: prompt.value },
+			});
+
+			state.apps = [...state.apps, app];
+			location.hash = '#/apps/' + app.id;
+
+			return null;
+		},
+	});
 }
 
-function newAppCard() {
-	const name = el('input', { placeholder: '订单系统' });
-	const prompt = el('textarea', { placeholder: '这个应用由哪些服务组成、数据放在哪里、agent 操作时要注意什么。' });
-	const status = el('div', { class: 'note' });
-	const submit = el('button', { type: 'submit' }, '创建');
-	const form = el('form', { class: 'card' },
-		el('div', { class: 'card-head' }, el('strong', {}, '新应用')),
-		field('名称', name, '例如：订单系统'),
-		field('Prompt', prompt, '会通过 /info 原样返回给 agent。'),
-		status,
-		el('div', { class: 'actions' }, submit));
+function metaText(app, services) {
+	const nodes = new Set(services.flatMap((service) => service.keys)).size;
+
+	return '应用 #' + app.id + ' / ' + services.length + ' 个服务 / ' +
+		nodes + ' 个节点';
+}
+
+function appView(app) {
+	const services = app.services || [];
+	const heading = h('h1', { text: app.name });
+	const meta = h('p', { class: 'page-meta', text: metaText(app, services) });
+	const updateMeta = (list) => {
+		meta.textContent = metaText(app, list);
+	};
+	const terminal = terminalSection(app);
+	const parts = [
+		h('header', { class: 'page-head' },
+			h('div', {}, heading, meta),
+			state.me.admin
+				? h('div', { class: 'page-actions' }, deleteAppButton(app))
+				: null),
+		terminal.section,
+	];
+
+	if (state.me.admin) {
+		parts.push(servicesSection(app, terminal.refresh, updateMeta));
+		parts.push(descriptionSection(app, heading));
+	} else {
+		parts.push(readonlyServices(services));
+		parts.push(readonlyPrompt(app));
+	}
+
+	return parts;
+}
+
+function deleteAppButton(app) {
+	return h('button', {
+		type: 'button',
+		class: 'link',
+		onclick: async () => {
+			const confirmed = await confirmDialog({
+				title: '删除应用「' + app.name + '」？',
+				description: '应用的服务和账号授权一并删除，不能撤销。',
+				confirmText: '删除',
+			});
+
+			if (!confirmed)
+				return;
+
+			try {
+				await api('/api/apps/' + app.id, { method: 'DELETE' });
+			} catch (failure) {
+				if (!failure.expired)
+					toast(failure.message);
+
+				return;
+			}
+
+			state.apps = state.apps.filter((item) => item.id !== app.id);
+
+			if (currentHash().startsWith('#/apps/'))
+				location.hash = '#/apps';
+			else
+				await render();
+		},
+	}, '删除应用');
+}
+
+/* --------------------------------------------------------------- 执行 */
+
+function terminalSection(app) {
+	const pick = h('select', { 'aria-label': '服务' });
+	const command = h('input', {
+		class: 'term-cmd',
+		placeholder: '命令',
+		'aria-label': '命令',
+		spellcheck: 'false',
+		autocomplete: 'off',
+	});
+	const run = h('button', { type: 'submit', class: 'term-run' }, '执行');
+	const out = h('div', { class: 'term-out', hidden: true });
+	const bar = h('form', { class: 'term-bar' },
+		h('span', { class: 'term-pick' }, pick),
+		h('span', { class: 'term-prompt', 'aria-hidden': 'true', text: '$' }),
+		command,
+		run);
+	const section = h('section', { class: 'section' },
+		h('div', { class: 'section-head' },
+			h('h2', { text: '执行' })),
+		h('div', { class: 'terminal' }, bar, out));
+
+	const refresh = () => {
+		const keep = pick.value;
+
+		pick.replaceChildren(
+			h('option', { value: '', text: '全部服务' }),
+			...(app.services || []).map((service) =>
+				h('option', { value: service.name, text: service.name })));
+
+		pick.value = (app.services || []).some((service) => service.name === keep)
+			? keep
+			: '';
+	};
+
+	refresh();
+
+	bar.addEventListener('submit', async (event) => {
+		event.preventDefault();
+
+		const text = command.value.trim();
+
+		if (!text) {
+			command.focus();
+			return;
+		}
+
+		run.disabled = true;
+		run.textContent = '执行中';
+		out.hidden = false;
+		out.replaceChildren(h('p', { class: 'term-note', text: '正在执行…' }));
+
+		try {
+			const body = { app: app.id, command: command.value };
+
+			if (pick.value)
+				body.service = pick.value;
+
+			const data = await api('/exec', { method: 'POST', body });
+
+			out.replaceChildren(...(data.results || []).map(resultBlock));
+		} catch (failure) {
+			if (!failure.expired)
+				out.replaceChildren(h('p', { class: 'term-note', text: failure.message }));
+		} finally {
+			run.disabled = false;
+			run.textContent = '执行';
+		}
+	});
+
+	return { section, refresh };
+}
+
+function resultBlock(result) {
+	const status = result.error
+		? h('span', { class: 'term-code', text: result.error })
+		: h('span', {
+			class: 'term-code',
+			dataset: result.code === 0 ? {} : { fail: '' },
+			text: 'exit ' + result.code,
+		});
+
+	return h('div', { class: 'term-result' },
+		h('div', { class: 'term-row' },
+			h('span', { class: 'term-key', text: result.key }),
+			result.truncated ? h('span', { class: 'term-code', text: '已截断' }) : null,
+			h('button', { type: 'button', class: 'term-copy', onclick: () => copyText(result.key) }, '复制 key'),
+			status),
+		result.output ? h('pre', { text: result.output }) : null);
+}
+
+/* --------------------------------------------------------------- 服务编辑 */
+
+function signature(services) {
+	return JSON.stringify(services.map((service) => ({
+		name: service.name,
+		keys: service.keys,
+	})));
+}
+
+function servicesSection(app, refreshTerminal, updateMeta) {
+	const services = (app.services || []).map((service) => ({
+		name: service.name,
+		keys: [...service.keys],
+	}));
+
+	let saved = signature(services);
+	let inputs = [];
+
+	const rows = h('div');
+	const error = h('p', { class: 'form-error', hidden: true, role: 'alert' });
+	const status = h('span', { class: 'save-state', role: 'status' });
+	const add = h('button', { type: 'button', class: 'link' }, '添加服务');
+	const save = h('button', { type: 'submit', class: 'btn', disabled: true }, '保存服务');
+	const form = h('form', { class: 'section' },
+		h('div', { class: 'section-head' },
+			h('h2', { text: '服务' }),
+			h('div', { class: 'tools' }, add, status, save)),
+		rows,
+		error);
+
+	const sync = () => {
+		const dirty = signature(services) !== saved;
+
+		save.disabled = !dirty;
+
+		if (dirty) {
+			status.textContent = '';
+			error.hidden = true;
+		}
+	};
+
+	const draw = () => {
+		inputs = [];
+
+		if (!services.length) {
+			rows.replaceChildren(h('div', { class: 'empty' },
+				h('p', { text: '还没有服务。' })));
+			return;
+		}
+
+		rows.replaceChildren(...services.map(serviceRow));
+	};
+
+	function serviceRow(service, index) {
+		const name = h('input', {
+			class: 'svc-name',
+			value: service.name,
+			placeholder: '服务名',
+			'aria-label': '服务名',
+		});
+		const remove = h('button', { type: 'button', class: 'link' }, '移除');
+
+		inputs.push(name);
+		name.addEventListener('input', () => {
+			service.name = name.value;
+			sync();
+		});
+		remove.addEventListener('click', () => {
+			services.splice(index, 1);
+			draw();
+			sync();
+		});
+
+		const keys = h('div', { class: 'keys' },
+			...(service.keys.length
+				? service.keys.map((key) => {
+					const drop = h('button', {
+						type: 'button',
+						class: 'key-x',
+						'aria-label': '移除 ' + key,
+						text: '×',
+					});
+
+					drop.addEventListener('click', () => {
+						service.keys = service.keys.filter((item) => item !== key);
+						draw();
+						sync();
+					});
+
+					return h('span', { class: 'key' }, h('code', { text: key }), drop);
+				})
+				: [h('span', { class: 'muted', text: '无节点' })]));
+
+		const available = state.nodes.filter((node) => !service.keys.includes(node.key));
+		const picker = available.length
+			? selectBox(h('select', { class: 'select', 'aria-label': '从在线节点添加' },
+				h('option', { value: '', text: '从在线节点添加' }),
+				...available.map((node) => h('option', { value: node.key, text: node.key }))))
+			: null;
+
+		if (picker) {
+			const select = picker.querySelector('select');
+
+			select.addEventListener('change', () => {
+				if (!select.value)
+					return;
+
+				service.keys.push(select.value);
+				draw();
+				sync();
+			});
+		}
+
+		const manual = h('input', {
+			class: 'input',
+			placeholder: '节点键',
+			'aria-label': '节点键',
+			spellcheck: 'false',
+			autocomplete: 'off',
+		});
+		const addKey = h('button', { type: 'button', class: 'btn' }, '添加');
+		const submitKey = () => {
+			const value = manual.value.trim();
+
+			if (!value) {
+				manual.focus();
+				return;
+			}
+
+			if (!service.keys.includes(value))
+				service.keys.push(value);
+
+			manual.value = '';
+			draw();
+			sync();
+		};
+
+		addKey.addEventListener('click', submitKey);
+		manual.addEventListener('keydown', (event) => {
+			if (event.key !== 'Enter')
+				return;
+
+			event.preventDefault();
+			submitKey();
+		});
+
+		return h('div', { class: 'service' },
+			h('div', { class: 'service-name' }, name, remove),
+			keys,
+			h('div', { class: 'key-add' }, picker, manual, addKey));
+	}
+
+	add.addEventListener('click', () => {
+		services.push({ name: '', keys: [] });
+		draw();
+		sync();
+		inputs[inputs.length - 1]?.focus();
+	});
 
 	form.addEventListener('submit', async (event) => {
 		event.preventDefault();
-		submit.disabled = true;
-		status.className = 'note';
-		status.textContent = '创建中…';
+
+		const empty = services.findIndex((service) => !service.name.trim());
+
+		if (empty >= 0) {
+			error.hidden = false;
+			error.textContent = '每个服务都要有名称。';
+			inputs[empty]?.focus();
+			return;
+		}
+
+		save.disabled = true;
+		status.textContent = '保存中';
 
 		try {
-			const app = await api('/api/apps', {
-				method: 'POST',
-				body: { name: name.value, prompt: prompt.value },
+			const updated = await api('/api/apps/' + app.id, {
+				method: 'PATCH',
+				body: {
+					services: services.map((service) => ({
+						name: service.name.trim(),
+						keys: service.keys,
+					})),
+				},
 			});
 
-			go('#/apps/' + app.id);
-		} catch (error) {
-			status.className = 'note err';
-			status.textContent = error.message;
-			submit.disabled = false;
+			services.length = 0;
+			services.push(...updated.services.map((service) => ({
+				name: service.name,
+				keys: [...service.keys],
+			})));
+			saved = signature(services);
+			app.services = updated.services;
+			state.apps = state.apps.map((item) =>
+				item.id === app.id ? { ...item, services: updated.services } : item);
+
+			draw();
+			sync();
+			refreshTerminal();
+			updateMeta(updated.services);
+			drawNav();
+			status.textContent = '已保存';
+
+			setTimeout(() => {
+				if (status.isConnected && status.textContent === '已保存')
+					status.textContent = '';
+			}, 2400);
+		} catch (failure) {
+			if (failure.expired)
+				return;
+
+			error.hidden = false;
+			error.textContent = failure.message;
+			save.disabled = false;
+		}
+	});
+
+	draw();
+	sync();
+
+	return form;
+}
+
+function descriptionSection(app, heading) {
+	const name = h('input', { class: 'input', value: app.name });
+	const prompt = h('textarea', { class: 'textarea', rows: 6, value: app.prompt });
+	const error = h('p', { class: 'form-error', hidden: true, role: 'alert' });
+	const status = h('span', { class: 'save-state', role: 'status' });
+	const save = h('button', { type: 'submit', class: 'btn', disabled: true }, '保存');
+	const nameField = field('名称', name);
+	const promptField = field('Prompt', prompt);
+	const form = h('form', { class: 'section' },
+		h('div', { class: 'section-head' },
+			h('h2', { text: '描述' }),
+			h('div', { class: 'tools' }, status, save)),
+		nameField,
+		promptField,
+		error);
+
+	let saved = JSON.stringify([app.name, app.prompt]);
+
+	const sync = () => {
+		const dirty = JSON.stringify([name.value, prompt.value]) !== saved;
+
+		save.disabled = !dirty;
+
+		if (dirty) {
+			status.textContent = '';
+			error.hidden = true;
+			name.removeAttribute('data-invalid');
+		}
+	};
+
+	name.addEventListener('input', sync);
+	prompt.addEventListener('input', sync);
+
+	form.addEventListener('submit', async (event) => {
+		event.preventDefault();
+
+		if (!name.value.trim()) {
+			error.hidden = false;
+			error.textContent = '名称不能为空。';
+			name.setAttribute('data-invalid', '');
+			name.focus();
+			return;
+		}
+
+		save.disabled = true;
+		status.textContent = '保存中';
+
+		try {
+			const updated = await api('/api/apps/' + app.id, {
+				method: 'PATCH',
+				body: { name: name.value.trim(), prompt: prompt.value },
+			});
+
+			app.name = updated.name;
+			app.prompt = updated.prompt;
+			name.value = updated.name;
+			prompt.value = updated.prompt;
+			saved = JSON.stringify([updated.name, updated.prompt]);
+			heading.textContent = updated.name;
+			state.apps = state.apps.map((item) =>
+				item.id === app.id ? { ...item, name: updated.name } : item);
+			document.title = updated.name + ' · ptyctl';
+			drawNav();
+			sync();
+			status.textContent = '已保存';
+
+			setTimeout(() => {
+				if (status.isConnected && status.textContent === '已保存')
+					status.textContent = '';
+			}, 2400);
+		} catch (failure) {
+			if (failure.expired)
+				return;
+
+			error.hidden = false;
+			error.textContent = failure.message;
+			save.disabled = false;
 		}
 	});
 
 	return form;
 }
 
-async function appView(id) {
-	setActive('#/apps');
+function readonlyServices(services) {
+	const body = services.length
+		? h('div', {}, ...services.map((service) => h('div', { class: 'service' },
+			h('div', { class: 'service-name' },
+				h('span', { class: 'svc-read', text: service.name })),
+			h('div', { class: 'keys' },
+				...(service.keys.length
+					? service.keys.map((key) => h('span', { class: 'key' },
+						h('code', { text: key })))
+					: [h('span', { class: 'muted', text: '无节点' })])))))
+		: h('div', { class: 'empty' }, h('p', { text: '没有服务。' }));
 
-	const app = await api('/info?id=' + id);
-	const nodes = me.admin ? ((await api('/api/nodes')).nodes || []) : [];
-	const heading = el('h1', { text: app.name });
-	const parts = [
-		heading,
-		el('p', { class: 'lede', text: '应用 #' + app.id }),
-	];
-
-	if (me.admin) {
-		const run = runCard(app);
-		const editor = appEditor(app, nodes, heading, run.refresh);
-		parts.push(el('div', { class: 'section', text: '描述' }), editor.promptCard);
-		parts.push(el('div', { class: 'section', text: '服务' }), editor.serviceCard);
-		parts.push(el('div', { class: 'section', text: '执行' }), run.card);
-		parts.push(el('div', { class: 'actions' }, editor.remove));
-	} else {
-		parts.push(el('div', { class: 'section', text: '描述' }),
-			el('pre', { text: app.prompt || '（没有 prompt）' }));
-		parts.push(el('div', { class: 'section', text: '服务' }),
-			...readonlyServices(app));
-		parts.push(el('div', { class: 'section', text: '执行' }), runCard(app).card);
-	}
-
-	view.replaceChildren(...parts);
+	return h('section', { class: 'section' },
+		h('div', { class: 'section-head' }, h('h2', { text: '服务' })),
+		body);
 }
 
-function readonlyServices(app) {
-	const services = app.services || [];
-
-	if (!services.length)
-		return [el('div', { class: 'empty', text: '还没有服务。' })];
-
-	return services.map((service) => el('div', { class: 'service' },
-		el('div', { class: 'service-head' }, el('strong', { text: service.name })),
-		service.keys.length
-			? el('div', { class: 'actions' }, ...service.keys.map((key) => el('code', { text: key })))
-			: el('div', { class: 'note', text: '没有节点。' })));
-}
-
-function appEditor(app, nodes, heading, refreshRun) {
-	const name = el('input', { value: app.name });
-	const prompt = el('textarea', { value: app.prompt });
-	const status = el('div', { class: 'note' });
-
-	const services = (app.services || []).map((s) => ({
-		name: s.name,
-		keys: [...(s.keys || [])],
-	}));
-
-	const serviceBox = el('div');
-	const serviceCard = el('div', { class: 'card' },
-		el('div', { class: 'card-head' }, el('strong', {}, '服务与节点')),
-		serviceBox,
-		el('div', { class: 'actions' },
-			el('button', {
-				type: 'button',
-				class: 'ghost',
-				onclick: () => {
-					services.push({ name: '', keys: [] });
-					draw();
-				},
-			}, '添加服务')));
-
-	const save = el('button', { type: 'button' }, '保存');
-	const promptCard = el('div', { class: 'card' },
-		field('名称', name),
-		field('Prompt', prompt, '会通过 /info 原样返回给 agent。'),
-		status,
-		el('div', { class: 'actions' }, save));
-
-	save.addEventListener('click', async () => {
-		save.disabled = true;
-		status.className = 'note';
-		status.textContent = '保存中…';
-
-		try {
-			const updated = await api('/api/apps/' + app.id, {
-				method: 'PATCH',
-				body: {
-					name: name.value,
-					prompt: prompt.value,
-					services,
-				},
-			});
-
-			app.name = updated.name;
-			app.prompt = updated.prompt;
-			app.services = updated.services;
-			heading.textContent = updated.name;
-			refreshRun();
-			status.className = 'note ok';
-			status.textContent = '已保存。';
-		} catch (error) {
-			status.className = 'note err';
-			status.textContent = error.message;
-		} finally {
-			save.disabled = false;
-		}
-	});
-
-	const remove = el('button', { type: 'button', class: 'danger' }, '删除应用');
-
-	remove.addEventListener('click', async () => {
-		if (!confirm('删除应用「' + app.name + '」？账号里对它的授权也会一并清掉。'))
-			return;
-
-		try {
-			await api('/api/apps/' + app.id, { method: 'DELETE' });
-			go('#/apps');
-		} catch (error) {
-			alert(error.message);
-		}
-	});
-
-	function draw() {
-		if (!services.length) {
-			serviceBox.replaceChildren(el('div', { class: 'empty', text: '还没有服务。每个服务是一组节点键。' }));
-			return;
-		}
-
-		serviceBox.replaceChildren(...services.map(serviceRow));
-	}
-
-	function serviceRow(service, index) {
-		const serviceName = el('input', { value: service.name, placeholder: 'auth' });
-
-		serviceName.addEventListener('input', () => {
-			service.name = serviceName.value;
-		});
-
-		const keys = el('textarea', { class: 'keys' });
-		keys.value = service.keys.join('\n');
-		keys.placeholder = '每行一个节点键，例如 db1@10.0.0.5';
-
-		keys.addEventListener('input', () => {
-			service.keys = keys.value.split('\n').map((v) => v.trim()).filter(Boolean);
-		});
-
-		const removeService = el('button', {
-			type: 'button',
-			class: 'ghost',
-			onclick: () => {
-				services.splice(index, 1);
-				draw();
-			},
-		}, '删除');
-
-		return el('div', { class: 'service' },
-			el('div', { class: 'service-head' }, serviceName, removeService),
-			el('label', { text: '节点键' }),
-			keys,
-			nodePicker(service, keys, nodes));
-	}
-
-	draw();
-
-	return { promptCard, serviceCard, remove };
-}
-
-function nodePicker(service, keys, nodes) {
-	if (!nodes.length)
-		return el('div', { class: 'note', text: '没有在线节点可以挑选，直接填节点键。' });
-
-	const select = el('select', {},
-		el('option', { value: '' }, '从在线节点添加…'),
-		...nodes.map((node) => el('option', { value: node.key }, node.key)));
-
-	select.addEventListener('change', () => {
-		if (select.value && !service.keys.includes(select.value)) {
-			service.keys.push(select.value);
-			keys.value = service.keys.join('\n');
-		}
-
-		select.value = '';
-	});
-
-	return select;
-}
-
-/* --------------------------------------------------------------- 执行 */
-
-function runCard(app) {
-	const service = el('select');
-	const command = el('input', { class: 'grow', placeholder: 'cd /tmp && ls -l' });
-	const status = el('div', { class: 'note' });
-	const out = el('div', { class: 'run-out' });
-	const button = el('button', { type: 'button' }, '执行');
-
-	/* 保存应用后只换选项，命令和结果留在原地。 */
-	function refresh() {
-		const keep = service.value;
-
-		service.replaceChildren(
-			el('option', { value: '' }, '全部服务'),
-			...(app.services || []).map((s) => el('option', { value: s.name }, s.name)));
-		service.value = keep;
-	}
-
-	refresh();
-
-	button.addEventListener('click', async () => {
-		if (!command.value.trim()) {
-			status.className = 'note err';
-			status.textContent = '先写一条命令。';
-			return;
-		}
-
-		button.disabled = true;
-		status.className = 'note';
-		status.textContent = '执行中…';
-		out.replaceChildren();
-
-		try {
-			const body = { app: app.id, command: command.value };
-
-			if (service.value)
-				body.service = service.value;
-
-			const result = await api('/exec', { method: 'POST', body });
-
-			status.textContent = '';
-			out.replaceChildren(...(result.results || []).map(resultBlock));
-
-			if (!(result.results || []).length)
-				out.replaceChildren(el('div', { class: 'empty', text: '没有节点。' }));
-		} catch (error) {
-			status.className = 'note err';
-			status.textContent = error.message;
-		} finally {
-			button.disabled = false;
-		}
-	});
-
-	command.addEventListener('keydown', (event) => {
-		if (event.key === 'Enter')
-			button.click();
-	});
-
-	const card = el('div', { class: 'card' },
-		el('div', { class: 'inline' }, service, command, button),
-		status,
-		out);
-
-	return { card, refresh };
-}
-
-function resultBlock(result) {
-	const badge = result.error
-		? el('span', { class: 'badge bad', text: result.error })
-		: el('span', {
-			class: 'badge ' + (result.code === 0 ? 'good' : 'bad'),
-			text: 'exit ' + result.code,
-		});
-
-	return el('div', { class: 'result' },
-		el('div', { class: 'result-head' },
-			el('span', { class: 'key', text: result.key }),
-			badge,
-			result.truncated ? el('span', { class: 'badge', text: '输出已截断' }) : null,
-			el('button', {
-				type: 'button',
-				class: 'ghost',
-				onclick: () => copy(result.key),
-			}, '复制 key')),
-		result.output ? el('pre', { text: result.output }) : null);
+function readonlyPrompt(app) {
+	return h('section', { class: 'section' },
+		h('div', { class: 'section-head' }, h('h2', { text: '描述' })),
+		app.prompt
+			? h('pre', { class: 'prompt-view', text: app.prompt })
+			: h('p', { class: 'muted' }, '没有 prompt。'));
 }
 
 /* --------------------------------------------------------------- 节点 */
 
-async function nodesView() {
-	setActive('#/nodes');
-
+async function renderNodes(ticket) {
 	const data = await api('/api/nodes');
-	const filter = el('input', { placeholder: '过滤 key、主机名或别名' });
-	const box = el('div');
 
-	function draw() {
-		const q = filter.value.trim().toLowerCase();
-		const nodes = (data.nodes || []).filter((node) =>
-			!q ||
-			node.key.toLowerCase().includes(q) ||
-			node.hostname.toLowerCase().includes(q) ||
-			node.aliases.join(',').toLowerCase().includes(q));
+	if (ticket !== seq)
+		return;
 
-		const rows = nodes.map((node) => el('tr', {},
-			el('td', {},
-				el('code', { text: node.key }),
-				el('div', { class: 'actions' },
-					el('button', {
-						type: 'button',
-						class: 'ghost',
-						onclick: () => copy(node.key),
-					}, '复制 key'))),
-			el('td', { text: node.hostname }),
-			el('td', { class: 'note', text: node.ip }),
-			el('td', {}, ...(node.aliases.length
-				? node.aliases.map((alias) => el('span', { class: 'badge', text: alias }))
-				: [el('span', { class: 'note', text: '-' })])),
-			el('td', { class: 'note', text: node.apps.length ? node.apps.join(', ') : '未授权' })));
+	state.nodes = data.nodes || [];
+	state.offline = data.offline || [];
+	state.current = { kind: 'nodes' };
+	document.title = '节点 · ptyctl';
+	drawNav();
 
-		box.replaceChildren(nodes.length
-			? table(['key', '主机名', 'IP', '别名', '应用'], rows)
-			: el('div', { class: 'empty', text: '没有匹配的在线节点。' }));
+	const filter = h('input', {
+		class: 'input filter',
+		type: 'search',
+		placeholder: '过滤',
+		'aria-label': '过滤节点',
+	});
+	const body = h('div');
 
-		if (data.offline && data.offline.length)
-			box.append(
-				el('div', { class: 'section', text: '离线别名' }),
-				table(['别名', '节点键'], data.offline.map((item) => el('tr', {},
-					el('td', {}, el('code', { text: item.alias })),
-					el('td', { class: 'note', text: item.key })))));
-	}
+	const draw = () => {
+		const query = filter.value.trim().toLowerCase();
+		const nodes = state.nodes.filter((node) => !query ||
+			[node.key, node.hostname, node.ip, ...(node.aliases || [])]
+				.join(' ')
+				.toLowerCase()
+				.includes(query));
+
+		body.replaceChildren(nodes.length
+			? nodesTable(nodes)
+			: h('div', { class: 'empty' },
+				h('p', { text: query ? '没有匹配的节点。' : '没有在线节点。' })));
+	};
 
 	filter.addEventListener('input', draw);
-
-	view.replaceChildren(
-		el('h1', { text: '节点' }),
-		el('p', { class: 'lede', text: '连接到 ptyctl 的 ptyc 节点。key 是主机名加来源 IP；只有被应用引用的节点才能被执行。' }),
-		el('div', { class: 'section', text: '在线' }),
-		filter,
-		el('div', { class: 'actions' }),
-		box);
-
 	draw();
+
+	const parts = [
+		h('header', { class: 'page-head' },
+			h('div', {},
+				h('h1', { text: '节点' }),
+				h('p', {
+					class: 'page-meta',
+					text: state.nodes.length + ' 个在线 / ' + state.offline.length + ' 个离线',
+				})),
+			h('div', { class: 'page-actions' }, filter)),
+		h('section', { class: 'section' }, body),
+	];
+
+	if (state.offline.length)
+		parts.push(offlineSection(state.offline));
+
+	view.replaceChildren(...parts);
+}
+
+function nodesTable(nodes) {
+	return h('div', { class: 'table-scroll' },
+		h('table', { class: 'table' },
+			h('thead', {},
+				h('tr', {},
+					h('th', { text: '节点键' }),
+					h('th', { text: '主机名' }),
+					h('th', { text: 'IP' }),
+					h('th', { text: '别名' }),
+					h('th', { text: '应用' }))),
+			h('tbody', {}, ...nodes.map(nodeRow))));
+}
+
+function nodeRow(node) {
+	const names = (node.apps || []).map((id) => {
+		const app = state.apps.find((item) => item.id === id);
+
+		return app ? app.name : '#' + id;
+	});
+
+	return h('tr', {},
+		h('td', {},
+			h('div', { class: 'cell-keys' },
+				h('code', { text: node.key }),
+				h('button', {
+					type: 'button',
+					class: 'link',
+					onclick: () => copyText(node.key),
+				}, '复制'))),
+		h('td', { class: 'cell-mono', text: node.hostname }),
+		h('td', { class: 'cell-mono muted', text: node.ip }),
+		h('td', { class: 'cell-list', text: (node.aliases || []).join('、') || '-' }),
+		h('td', { class: 'cell-list', text: names.join('、') || '未引用' }));
+}
+
+function offlineSection(offline) {
+	return h('section', { class: 'section' },
+		h('div', { class: 'section-head' }, h('h2', { text: '离线别名' })),
+		h('div', { class: 'table-scroll' },
+			h('table', { class: 'table' },
+				h('thead', {},
+					h('tr', {},
+						h('th', { text: '别名' }),
+						h('th', { text: '节点键' }))),
+				h('tbody', {}, ...offline.map((item) => h('tr', {},
+					h('td', { class: 'cell-mono', text: item.alias }),
+					h('td', { class: 'cell-mono muted', text: item.key })))))));
 }
 
 /* --------------------------------------------------------------- 账号 */
 
-async function usersView() {
-	setActive('#/users');
+async function renderUsers(ticket) {
+	const { users = [] } = await api('/api/users');
 
-	const [{ users }, { apps }] = await Promise.all([
-		api('/api/users'),
-		api('/api/apps'),
-	]);
+	if (ticket !== seq)
+		return;
 
-	const name = el('input', { placeholder: 'alice' });
-	const password = el('input', { type: 'password', placeholder: '至少 8 位' });
-	const role = el('select', {},
-		el('option', { value: 'user' }, '普通账号'),
-		el('option', { value: 'admin' }, '管理员'));
-	const appBoxes = new Map();
-	const appList = el('div', { class: 'actions' },
-		...(apps || []).map((app) => {
-			const box = el('input', { type: 'checkbox', value: String(app.id) });
+	state.current = { kind: 'users' };
+	document.title = '账号 · ptyctl';
+	drawNav();
 
-			box.style.width = 'auto';
-			appBoxes.set(app.id, box);
+	view.replaceChildren(
+		h('header', { class: 'page-head' },
+			h('div', {},
+				h('h1', { text: '账号' }),
+				h('p', { class: 'page-meta', text: users.length + ' 个账号' })),
+			h('div', { class: 'page-actions' },
+				h('button', {
+					type: 'button',
+					class: 'btn',
+					dataset: { solid: '' },
+					onclick: newUserDialog,
+				}, '新建账号'))),
+		h('section', { class: 'section' },
+			users.length
+				? usersTable(users)
+				: h('div', { class: 'empty' }, h('p', { text: '没有账号。' }))));
+}
 
-			return el('label', { class: 'inline' }, box, el('span', { text: app.name }));
-		}));
+function usersTable(users) {
+	return h('div', { class: 'table-scroll' },
+		h('table', { class: 'table' },
+			h('thead', {},
+				h('tr', {},
+					h('th', { text: '账号' }),
+					h('th', { text: '角色' }),
+					h('th', { text: '授权应用' }),
+					h('th', {}, h('span', { class: 'sr-only', text: '操作' })))),
+			h('tbody', {}, ...users.map(userRow))));
+}
 
-	if (!(apps || []).length)
-		appList.append(el('span', { class: 'note', text: '还没有应用。' }));
+function userRow(user) {
+	const grants = user.role === 'admin'
+		? '全部'
+		: (user.apps || []).map((id) => {
+			const app = state.apps.find((item) => item.id === id);
 
-	const status = el('div', { class: 'note' });
-	const submit = el('button', { type: 'submit' }, '创建');
-	const form = el('form', { class: 'card' },
-		el('div', { class: 'card-head' }, el('strong', {}, '新账号')),
-		field('账号', name),
-		field('口令', password),
-		field('角色', role, '普通账号只能使用被授权的应用；管理员可以管理应用、节点和账号。'),
-		field('授权应用', appList),
-		status,
-		el('div', { class: 'actions' }, submit));
+			return app ? app.name : '#' + id;
+		}).join('、') || '无';
+	const change = h('button', {
+		type: 'button',
+		class: 'link',
+		onclick: () => changePasswordDialog(user),
+	}, '改口令');
+	const remove = user.name === state.me.user
+		? null
+		: h('button', {
+			type: 'button',
+			class: 'link',
+			onclick: () => deleteUser(user),
+		}, '删除');
 
-	form.addEventListener('submit', async (event) => {
-		event.preventDefault();
-		submit.disabled = true;
-		status.className = 'note';
-		status.textContent = '创建中…';
+	return h('tr', {},
+		h('td', { class: 'cell-name', text: user.name }),
+		h('td', { text: user.role === 'admin' ? '管理员' : '普通' }),
+		h('td', { class: 'cell-list', text: grants }),
+		h('td', { class: 'cell-actions' }, change, remove));
+}
 
-		const chosen = [...appBoxes.entries()]
-			.filter(([, box]) => box.checked)
-			.map(([id]) => id);
+function newUserDialog() {
+	const name = h('input', { class: 'input', placeholder: 'alice', autocomplete: 'off' });
+	const password = h('input', { class: 'input', type: 'password', autocomplete: 'new-password' });
+	const role = h('select', { class: 'select' },
+		h('option', { value: 'user' }, '普通'),
+		h('option', { value: 'admin' }, '管理员'));
+	const nameError = h('p', { class: 'field-error', role: 'alert' });
+	const passwordError = h('p', { class: 'field-error', role: 'alert' });
+	const boxes = new Map();
+	const checks = state.apps.length
+		? h('div', { class: 'check-list' }, ...state.apps.map((app) => {
+			const box = h('input', { type: 'checkbox' });
 
-		try {
+			boxes.set(app.id, box);
+
+			return h('label', { class: 'check' }, box, h('span', { text: app.name }));
+		}))
+		: h('p', { class: 'field-hint' }, '没有应用。');
+	const note = h('p', { class: 'field-hint', hidden: true }, '管理员可使用全部应用。');
+	const nameField = field('账号', name);
+	const passwordField = field('口令', password);
+	const grantsField = groupField('授权应用', checks);
+
+	nameField.append(nameError);
+	passwordField.append(passwordError);
+	grantsField.append(note);
+
+	const syncRole = () => {
+		const admin = role.value === 'admin';
+
+		note.hidden = !admin;
+
+		for (const box of boxes.values()) {
+			box.disabled = admin;
+
+			if (admin)
+				box.checked = false;
+
+			box.closest('.check')?.toggleAttribute('data-disabled', admin);
+		}
+	};
+
+	role.addEventListener('change', syncRole);
+	name.addEventListener('input', () => {
+		nameError.textContent = '';
+		name.removeAttribute('data-invalid');
+	});
+	password.addEventListener('input', () => {
+		passwordError.textContent = '';
+		password.removeAttribute('data-invalid');
+	});
+
+	formDialog({
+		title: '新建账号',
+		fields: [nameField, passwordField, selectField('角色', role), grantsField],
+		submitText: '创建',
+		validate: () => {
+			let ok = true;
+
+			if (!name.value.trim()) {
+				nameError.textContent = '账号不能为空。';
+				name.setAttribute('data-invalid', '');
+				ok = false;
+			}
+
+			if (password.value.length < 8) {
+				passwordError.textContent = '口令至少 8 位。';
+				password.setAttribute('data-invalid', '');
+				ok = false;
+			}
+
+			return ok;
+		},
+		onSubmit: async () => {
+			const grants = [...boxes.entries()]
+				.filter(([, box]) => box.checked)
+				.map(([id]) => id);
+
 			await api('/api/users', {
 				method: 'POST',
 				body: {
-					name: name.value,
+					name: name.value.trim(),
 					password: password.value,
 					role: role.value,
-					apps: chosen,
+					apps: grants,
 				},
 			});
 
-			await usersView();
-		} catch (error) {
-			status.className = 'note err';
-			status.textContent = error.message;
-			submit.disabled = false;
-		}
+			await render();
+
+			return null;
+		},
 	});
-
-	const appNames = new Map((apps || []).map((app) => [app.id, app.name]));
-	const rows = (users || []).map((user) => userRow(user, appNames));
-
-	view.replaceChildren(
-		el('h1', { text: '账号' }),
-		el('p', { class: 'lede', text: '账号决定谁能看到哪些应用。令牌跟在账号上，吊销账号时它的令牌一起失效。' }),
-		el('div', { class: 'section', text: '清单' }),
-		users.length
-			? table(['账号', '角色', '授权应用', ''], rows)
-			: el('div', { class: 'empty', text: '没有账号。' }),
-		el('div', { class: 'section', text: '新建' }),
-		form);
 }
 
-function userRow(user, appNames) {
-	const apps = user.role === 'admin'
-		? '全部'
-		: (user.apps || []).map((id) => appNames.get(id) || ('#' + id)).join(', ') || '无';
+function changePasswordDialog(user) {
+	const password = h('input', { class: 'input', type: 'password', autocomplete: 'new-password' });
+	const error = h('p', { class: 'field-error', role: 'alert' });
+	const passwordField = field('新口令', password);
 
-	const actions = el('td', { class: 'right' });
-	const change = el('button', { type: 'button', class: 'ghost' }, '改口令');
-	const remove = el('button', { type: 'button', class: 'danger' }, '删除');
-
-	change.addEventListener('click', () => {
-		const input = el('input', { type: 'password', placeholder: '新口令，至少 8 位' });
-		const save = el('button', { type: 'button' }, '保存');
-		const cancel = el('button', { type: 'button', class: 'ghost' }, '取消');
-		const editor = el('div', { class: 'inline' }, input, save, cancel);
-
-		save.addEventListener('click', async () => {
-			try {
-				await api('/api/users/' + encodeURIComponent(user.name), {
-					method: 'PATCH',
-					body: { password: input.value },
-				});
-				editor.replaceChildren(el('span', { class: 'note ok', text: '已更新' }));
-			} catch (error) {
-				editor.append(el('span', { class: 'note err', text: error.message }));
-			}
-		});
-
-		cancel.addEventListener('click', () => {
-			editor.replaceWith(change, remove);
-		});
-
-		change.replaceWith(editor);
-		remove.remove();
-		input.focus();
+	passwordField.append(error);
+	password.addEventListener('input', () => {
+		error.textContent = '';
+		password.removeAttribute('data-invalid');
 	});
 
-	remove.addEventListener('click', async () => {
-		if (!confirm('删除账号「' + user.name + '」？它的令牌会一起失效。'))
-			return;
+	formDialog({
+		title: '改口令',
+		description: '账号 ' + user.name,
+		fields: [passwordField],
+		submitText: '保存',
+		validate: () => {
+			if (password.value.length >= 8)
+				return true;
 
-		try {
-			await api('/api/users/' + encodeURIComponent(user.name), { method: 'DELETE' });
-			await usersView();
-		} catch (error) {
-			alert(error.message);
-		}
+			error.textContent = '口令至少 8 位。';
+			password.setAttribute('data-invalid', '');
+
+			return false;
+		},
+		onSubmit: async () => {
+			await api('/api/users/' + encodeURIComponent(user.name), {
+				method: 'PATCH',
+				body: { password: password.value },
+			});
+
+			await render();
+			toast('已保存');
+
+			return null;
+		},
+	});
+}
+
+async function deleteUser(user) {
+	const confirmed = await confirmDialog({
+		title: '删除账号「' + user.name + '」？',
+		description: '账号的令牌会同时失效，应用授权一并删除。',
+		confirmText: '删除',
 	});
 
-	actions.append(change, remove);
+	if (!confirmed)
+		return;
 
-	return el('tr', {},
-		el('td', {}, el('strong', { text: user.name })),
-		el('td', { text: user.role === 'admin' ? '管理员' : '普通' }),
-		el('td', { class: 'note', text: apps }),
-		actions);
+	try {
+		await api('/api/users/' + encodeURIComponent(user.name), { method: 'DELETE' });
+	} catch (failure) {
+		if (!failure.expired)
+			toast(failure.message);
+
+		return;
+	}
+
+	await render();
 }
 
 /* --------------------------------------------------------------- 令牌 */
 
-async function tokensView() {
-	setActive('#/tokens');
+async function renderTokens(ticket) {
+	const { tokens = [] } = await api('/api/tokens');
 
-	const { tokens } = await api('/api/tokens');
-	const users = me.admin ? (await api('/api/users')).users : [];
-	const label = el('input', { placeholder: 'ci-runner' });
-	const owner = el('select', {},
-		...users.map((user) => el('option', { value: user.name }, user.name)));
-	const status = el('div', { class: 'note' });
-	const banner = el('div');
-	const submit = el('button', { type: 'submit' }, '生成');
-	const form = el('form', { class: 'card' },
-		el('div', { class: 'card-head' }, el('strong', {}, '新令牌')),
-		field('标签', label, '用来区分调用方，例如 ci-runner、ops。'),
-		me.admin ? field('所属账号', owner) : null,
-		status,
-		el('div', { class: 'actions' }, submit));
+	if (ticket !== seq)
+		return;
 
-	form.addEventListener('submit', async (event) => {
-		event.preventDefault();
-		submit.disabled = true;
-		status.className = 'note';
-		status.textContent = '生成中…';
+	state.current = { kind: 'tokens' };
+	document.title = '令牌 · ptyctl';
+	drawNav();
 
-		try {
-			const body = { label: label.value };
+	view.replaceChildren(
+		h('header', { class: 'page-head' },
+			h('div', {},
+				h('h1', { text: '令牌' }),
+				h('p', { class: 'page-meta', text: tokens.length + ' 个令牌' })),
+			h('div', { class: 'page-actions' },
+				h('button', {
+					type: 'button',
+					class: 'btn',
+					dataset: { solid: '' },
+					onclick: newTokenDialog,
+				}, '生成令牌'))),
+		h('section', { class: 'section' },
+			tokens.length
+				? tokensTable(tokens)
+				: h('div', { class: 'empty' }, h('p', { text: '没有令牌。' }))));
+}
 
-			if (me.admin)
-				body.user = owner.value;
+function tokensTable(tokens) {
+	return h('div', { class: 'table-scroll' },
+		h('table', { class: 'table' },
+			h('thead', {},
+				h('tr', {},
+					h('th', { text: '标签' }),
+					h('th', { text: '账号' }),
+					h('th', { text: '创建时间' }),
+					h('th', {}, h('span', { class: 'sr-only', text: '操作' })))),
+			h('tbody', {}, ...tokens.map(tokenRow))));
+}
 
-			const result = await api('/api/tokens', { method: 'POST', body });
+function tokenRow(token) {
+	const revoke = h('button', {
+		type: 'button',
+		class: 'link',
+		onclick: async () => {
+			const confirmed = await confirmDialog({
+				title: '吊销令牌「' + token.label + '」？',
+				description: '使用这个令牌的调用方会立即失去访问。',
+				confirmText: '吊销',
+			});
 
-			status.textContent = '';
-			label.value = '';
-			banner.replaceChildren(el('div', { class: 'card' },
-				el('div', { class: 'card-head' }, el('strong', {}, '令牌只显示这一次')),
-				el('pre', { text: result.token }),
-				el('div', { class: 'actions' },
-					el('button', {
-						type: 'button',
-						class: 'ghost',
-						onclick: () => copy(result.token),
-					}, '复制'))));
-
-			await tokensView();
-			view.prepend(banner.firstChild);
-		} catch (error) {
-			status.className = 'note err';
-			status.textContent = error.message;
-		} finally {
-			submit.disabled = false;
-		}
-	});
-
-	const rows = (tokens || []).map((token) => {
-		const remove = el('button', { type: 'button', class: 'danger' }, '吊销');
-
-		remove.addEventListener('click', async () => {
-			if (!confirm('吊销令牌「' + token.label + '」？'))
+			if (!confirmed)
 				return;
 
 			try {
 				await api('/api/tokens/' + token.id, { method: 'DELETE' });
-				await tokensView();
-			} catch (error) {
-				alert(error.message);
-			}
-		});
+			} catch (failure) {
+				if (!failure.expired)
+					toast(failure.message);
 
-		return el('tr', {},
-			el('td', { text: token.label }),
-			el('td', { class: 'note', text: token.user }),
-			el('td', { class: 'note', text: token.created ? new Date(token.created * 1000).toLocaleString() : '-' }),
-			el('td', { class: 'right' }, remove));
+				return;
+			}
+
+			await render();
+		},
+	}, '吊销');
+
+	return h('tr', {},
+		h('td', { class: 'cell-name', text: token.label }),
+		h('td', { class: 'cell-list', text: token.user }),
+		h('td', { class: 'cell-mono muted', text: formatTime(token.created) }),
+		h('td', { class: 'cell-actions' }, revoke));
+}
+
+async function newTokenDialog() {
+	const label = h('input', { class: 'input', placeholder: 'ci-runner', autocomplete: 'off' });
+	const error = h('p', { class: 'field-error', role: 'alert' });
+	const labelField = field('标签', label);
+	const fields = [labelField];
+	let owner = null;
+
+	labelField.append(error);
+	label.addEventListener('input', () => {
+		error.textContent = '';
+		label.removeAttribute('data-invalid');
 	});
 
-	view.replaceChildren(
-		el('h1', { text: '令牌' }),
-		el('p', { class: 'lede', text: 'agent 用 Authorization: Bearer <token> 调用。令牌继承所属账号的应用授权。' }),
-		el('div', { class: 'section', text: '清单' }),
-		tokens.length
-			? table(['标签', '账号', '创建时间', ''], rows)
-			: el('div', { class: 'empty', text: '没有令牌。' }),
-		el('div', { class: 'section', text: '新建' }),
-		form,
-		banner);
+	if (state.me.admin) {
+		try {
+			const { users = [] } = await api('/api/users');
+
+			if (users.length) {
+				owner = h('select', { class: 'select' },
+					...users.map((user) => h('option', { value: user.name, text: user.name })));
+				owner.value = users.some((user) => user.name === state.me.user)
+					? state.me.user
+					: users[0].name;
+				fields.push(selectField('所属账号', owner));
+			}
+		} catch (failure) {
+			if (!failure.expired)
+				toast(failure.message);
+
+			return;
+		}
+	}
+
+	let dialog;
+	dialog = formDialog({
+		title: '生成令牌',
+		description: '令牌只显示一次。',
+		fields,
+		submitText: '生成',
+		validate: () => {
+			if (label.value.trim())
+				return true;
+
+			error.textContent = '标签不能为空。';
+			label.setAttribute('data-invalid', '');
+
+			return false;
+		},
+		onSubmit: async () => {
+			const body = { label: label.value.trim() };
+
+			if (owner)
+				body.user = owner.value;
+
+			const result = await api('/api/tokens', { method: 'POST', body });
+
+			dialog.close();
+			showToken(result.token);
+			await render();
+
+			return null;
+		},
+	});
 }
 
 /* --------------------------------------------------------------- 启动 */
+
+newApp.addEventListener('click', newAppDialog);
 
 logout.addEventListener('click', async () => {
 	try {
@@ -842,13 +1575,11 @@ logout.addEventListener('click', async () => {
 		// 会话可能已经失效
 	}
 
-	me = null;
-	location.hash = '';
-	renderLogin();
+	showLogin();
 });
 
 window.addEventListener('hashchange', () => {
-	if (me)
+	if (state.me)
 		render();
 });
 
