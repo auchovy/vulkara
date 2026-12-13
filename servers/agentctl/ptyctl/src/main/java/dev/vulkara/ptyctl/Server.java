@@ -123,8 +123,10 @@ final class Server {
 
 			Auth.Principal who = identify(in, out, parts);
 
-			if (who == null)
+			if (who == null) {
+				drain(in, socket);
 				return;
+			}
 
 			String[] request = parts;
 
@@ -170,6 +172,19 @@ final class Server {
 					// 已经关了
 				}
 			}
+		}
+	}
+
+	/*
+	 * 客户端把 AUTH 和请求一起写出来。直接关掉带未读数据的连接会发
+	 * RST，客户端就看不到 ERR，只报 Broken pipe。
+	 */
+	private static void drain(BufferedReader in, Socket socket) {
+		try {
+			socket.setSoTimeout(1000);
+			in.readLine();
+		} catch (IOException ignored) {
+			// 没有更多数据
 		}
 	}
 
