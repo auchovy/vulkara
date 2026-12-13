@@ -26,7 +26,7 @@ import java.util.concurrent.Future;
  * 控制台是两张纸上的单页应用（index.html / admin.css / admin.js），
  * 和网站一样是黑白等宽风格。接口分两类：
  *
- *   /app/list  /info  /exec     给 agent 用的公共接口，Bearer 令牌
+ *   /projects/list  /info  /exec  给 agent 用的公共接口，Bearer 令牌
  *   /api/...                    给控制台用的管理接口，会话 Cookie
  *
  * 两类接口共用一套账号和授权；命令最终仍由 ptyc 按自己的策略放行，
@@ -168,7 +168,7 @@ final class Admin {
 			return;
 		}
 
-		if (path.equals("/app/list") && method.equals("GET")) {
+		if (path.equals("/projects/list") && method.equals("GET")) {
 			appList(ex);
 			return;
 		}
@@ -183,13 +183,13 @@ final class Admin {
 			return;
 		}
 
-		if (path.equals("/api/apps")) {
+		if (path.equals("/api/projects")) {
 			appsIndex(ex, method);
 			return;
 		}
 
-		if (path.startsWith("/api/apps/")) {
-			appOne(ex, method, path.substring("/api/apps/".length()));
+		if (path.startsWith("/api/projects/")) {
+			appOne(ex, method, path.substring("/api/projects/".length()));
 			return;
 		}
 
@@ -280,7 +280,7 @@ final class Admin {
 			list.add(one);
 		}
 
-		sendJson(ex, 200, Map.of("apps", list));
+		sendJson(ex, 200, Map.of("projects", list));
 	}
 
 	private void info(HttpExchange ex) throws IOException {
@@ -332,7 +332,7 @@ final class Admin {
 	private void exec(HttpExchange ex) throws IOException {
 		Auth.Principal who = requirePrincipal(ex);
 		Map<String, Object> body = readJson(ex);
-		Apps.App app = visible(who, Json.number(body.get("app"), 0));
+		Apps.App app = visible(who, Json.number(body.get("project"), 0));
 		String command = Json.string(body.get("command"), "").strip();
 
 		if (command.isEmpty())
@@ -377,7 +377,7 @@ final class Admin {
 
 		Map<String, Object> response = new LinkedHashMap<>();
 
-		response.put("app", app.id());
+		response.put("project", app.id());
 		response.put("results", out);
 		sendJson(ex, 200, response);
 	}
@@ -424,7 +424,7 @@ final class Admin {
 		List<String> keys = new ArrayList<>(app.allKeys());
 
 		if (keys.isEmpty())
-			throw new HttpError(400, "app has no nodes");
+			throw new HttpError(400, "project has no nodes");
 
 		return keys;
 	}
@@ -445,7 +445,7 @@ final class Admin {
 		return one;
 	}
 
-	/* ------------------------------------------------------------ 应用 */
+	/* ------------------------------------------------------------ 项目 */
 
 	private void appsIndex(HttpExchange ex, String method) throws IOException {
 		if (method.equals("GET")) {
@@ -456,7 +456,7 @@ final class Admin {
 				if (who.mayUse(app.id()))
 					list.add(appJson(app));
 
-			sendJson(ex, 200, Map.of("apps", list));
+			sendJson(ex, 200, Map.of("projects", list));
 			return;
 		}
 
@@ -481,18 +481,18 @@ final class Admin {
 		try {
 			id = Long.parseLong(raw);
 		} catch (NumberFormatException e) {
-			throw new HttpError(404, "no such app");
+			throw new HttpError(404, "no such project");
 		}
 
 		if (!who.mayUse(id))
-			throw new HttpError(403, "not authorized for this app");
+			throw new HttpError(403, "not authorized for this project");
 
 		switch (method) {
 		case "GET" -> {
 			Apps.App app = apps.get(id);
 
 			if (app == null)
-				throw new HttpError(404, "no such app");
+				throw new HttpError(404, "no such project");
 
 			sendJson(ex, 200, appJson(app));
 		}
@@ -504,7 +504,7 @@ final class Admin {
 			Apps.App current = apps.get(id);
 
 			if (current == null)
-				throw new HttpError(404, "no such app");
+				throw new HttpError(404, "no such project");
 
 			Object services = body.get("services");
 			Apps.App app = apps.update(id,
@@ -581,10 +581,10 @@ final class Admin {
 		Apps.App app = apps.get(id);
 
 		if (app == null)
-			throw new HttpError(404, "no such app");
+			throw new HttpError(404, "no such project");
 
 		if (!who.mayUse(id))
-			throw new HttpError(403, "not authorized for this app");
+			throw new HttpError(403, "not authorized for this project");
 
 		return app;
 	}
@@ -611,7 +611,7 @@ final class Admin {
 			one.put("ip", node.ip);
 			one.put("aliases", byKey.getOrDefault(node.key,
 							      List.of()));
-			one.put("apps", apps.claimedBy(node.key));
+			one.put("projects", apps.claimedBy(node.key));
 			list.add(one);
 		}
 
@@ -660,7 +660,7 @@ final class Admin {
 			Json.string(body.get("name"), ""),
 			Json.string(body.get("password"), ""),
 			Json.string(body.get("role"), Users.USER),
-			appIds(body.get("apps")))));
+			appIds(body.get("projects")))));
 	}
 
 	private void userOne(HttpExchange ex, String method, String name)
@@ -676,8 +676,8 @@ final class Admin {
 			if (body.get("role") instanceof String role)
 				users.setRole(name, role);
 
-			if (body.containsKey("apps"))
-				users.setApps(name, appIds(body.get("apps")));
+			if (body.containsKey("projects"))
+				users.setApps(name, appIds(body.get("projects")));
 
 			Users.Account a = users.get(name);
 
@@ -705,7 +705,7 @@ final class Admin {
 
 		out.put("name", a.name());
 		out.put("role", a.role());
-		out.put("apps", new ArrayList<Object>(a.apps()));
+		out.put("projects", new ArrayList<Object>(a.apps()));
 
 		return out;
 	}

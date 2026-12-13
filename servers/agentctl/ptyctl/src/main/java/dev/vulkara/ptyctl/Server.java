@@ -27,8 +27,8 @@ import java.util.concurrent.TimeUnit;
  * 一条连接上来先看首行：HELLO 是 ptyc 注册，其余必须先是 AUTH <token>，
  * 然后才是请求。节点和客户端共用一个端口，靠首行区分。
  *
- * 执行权限只有两档：管理员哪台都能跑；普通账号只能跑自己获授权应用里
- * 引用了的节点。没被任何应用引用的节点，普通账号碰不到。
+ * 执行权限只有两档：管理员哪台都能跑；普通账号只能跑自己获授权项目里
+ * 引用了的节点。没被任何项目引用的节点，普通账号碰不到。
  */
 final class Server {
 	private static final int READ_TIMEOUT_MS = 90_000;

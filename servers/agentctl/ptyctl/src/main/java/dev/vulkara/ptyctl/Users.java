@@ -20,9 +20,9 @@ import javax.crypto.spec.PBEKeySpec;
 /*
  * 账号表。
  *
- * 每行一个账号，制表符分隔：名字、角色、迭代次数、盐、哈希、授权应用。
- * 密码只存 PBKDF2-HMAC-SHA256 哈希，文件权限 0600。授权应用是逗号分隔的
- * 应用 id，管理员忽略这一列。
+ * 每行一个账号，制表符分隔：名字、角色、迭代次数、盐、哈希、授权项目。
+ * 密码只存 PBKDF2-HMAC-SHA256 哈希，文件权限 0600。授权项目是逗号分隔的
+ * 项目 id，管理员忽略这一列。
  */
 final class Users {
 	static final String ADMIN = "admin";
@@ -238,7 +238,7 @@ final class Users {
 		save();
 	}
 
-	/* 应用删除后清掉指向它的授权，避免旧 id 留在账号里。 */
+	/* 项目删除后清掉指向它的授权，避免旧 id 留在账号里。 */
 	synchronized void revokeApp(long app) throws IOException {
 		refresh();
 

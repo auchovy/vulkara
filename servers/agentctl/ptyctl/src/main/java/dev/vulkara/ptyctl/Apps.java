@@ -13,13 +13,13 @@ import java.util.Set;
 import java.util.TreeSet;
 
 /*
- * 应用表。
+ * 项目表。
  *
- * 一个应用有名字、给 agent 看的 prompt，以及若干服务；每个服务是一组
- * ptyc 节点键（host@ip）。节点只有出现在某个应用的服务里才算被授权，
+ * 一个项目有名字、给 agent 看的 prompt，以及若干服务；每个服务是一组
+ * ptyc 节点键（host@ip）。节点只有出现在某个项目的服务里才算被授权，
  * 没被引用的节点谁都不能执行。
  *
- * 存成 apps.json；应用少，整份读写，临时文件加原子改名。
+ * 存成 apps.json；项目少，整份读写，临时文件加原子改名。
  */
 final class Apps {
 	record Service(String name, String prompt, List<String> keys) {
@@ -79,7 +79,7 @@ final class Apps {
 	synchronized App update(long id, String name, String prompt,
 				List<Service> services) throws IOException {
 		if (!map.containsKey(id))
-			throw new IllegalArgumentException("no such app: " + id);
+			throw new IllegalArgumentException("no such project: " + id);
 
 		App app = build(id, name, prompt, services);
 
@@ -96,7 +96,7 @@ final class Apps {
 		save();
 	}
 
-	/* 哪些应用引用了这个节点键。 */
+	/* 哪些项目引用了这个节点键。 */
 	synchronized List<Long> claimedBy(String key) {
 		List<Long> ids = new ArrayList<>();
 
@@ -143,7 +143,7 @@ final class Apps {
 
 		if (cleanName.isEmpty() || cleanName.length() > 80)
 			throw new IllegalArgumentException(
-				"app name must be 1-80 characters");
+				"project name must be 1-80 characters");
 
 		if (cleanPrompt.length() > 64 * 1024)
 			throw new IllegalArgumentException("prompt is too long");

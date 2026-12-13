@@ -371,9 +371,9 @@ function showLogin() {
 /* --------------------------------------------------------------- 外壳 */
 
 async function loadApps() {
-	const { apps = [] } = await api('/api/apps');
+	const { projects = [] } = await api('/api/projects');
 
-	state.apps = apps;
+	state.apps = projects;
 }
 
 async function enter() {
@@ -500,8 +500,8 @@ async function render() {
 		if (failure.expired || ticket !== seq)
 			return;
 
-		if (failure.message === 'no such app' ||
-		    failure.message === 'not authorized for this app') {
+		if (failure.message === 'no such project' ||
+		    failure.message === 'not authorized for this project') {
 			await loadApps().catch(() => {});
 			toast(failure.message);
 
@@ -543,7 +543,7 @@ async function renderAppsHome(ticket) {
 
 async function renderApp(id, ticket) {
 	const [app, nodes] = await Promise.all([
-		api('/api/apps/' + id),
+		api('/api/projects/' + id),
 		state.me.admin ? api('/api/nodes') : Promise.resolve(null),
 	]);
 
@@ -590,7 +590,7 @@ function newAppDialog() {
 			return false;
 		},
 		onSubmit: async () => {
-			const app = await api('/api/apps', {
+			const app = await api('/api/projects', {
 				method: 'POST',
 				body: { name: name.value.trim(), prompt: prompt.value },
 			});
@@ -653,7 +653,7 @@ function deleteAppButton(app) {
 				return;
 
 			try {
-				await api('/api/apps/' + app.id, { method: 'DELETE' });
+				await api('/api/projects/' + app.id, { method: 'DELETE' });
 			} catch (failure) {
 				if (!failure.expired)
 					toast(failure.message);
@@ -863,7 +863,7 @@ async function deleteService(app, index, onSaved) {
 		}));
 
 	try {
-		const updated = await api('/api/apps/' + app.id, {
+		const updated = await api('/api/projects/' + app.id, {
 			method: 'PATCH',
 			body: { services },
 		});
@@ -1060,7 +1060,7 @@ function serviceDialog(app, index, onSaved) {
 			else
 				services.push(entry);
 
-			const updated = await api('/api/apps/' + app.id, {
+			const updated = await api('/api/projects/' + app.id, {
 				method: 'PATCH',
 				body: { services },
 			});
@@ -1127,7 +1127,7 @@ function descriptionSection(app, heading) {
 		status.textContent = '保存中';
 
 		try {
-			const updated = await api('/api/apps/' + app.id, {
+			const updated = await api('/api/projects/' + app.id, {
 				method: 'PATCH',
 				body: { name: name.value.trim(), prompt: prompt.value },
 			});
@@ -1273,7 +1273,7 @@ function nodesTable(nodes) {
 }
 
 function nodeRow(node) {
-	const names = (node.apps || []).map((id) => {
+	const names = (node.projects || []).map((id) => {
 		const app = state.apps.find((item) => item.id === id);
 
 		return app ? app.name : '#' + id;
@@ -1353,7 +1353,7 @@ function usersTable(users) {
 function userRow(user) {
 	const grants = user.role === 'admin'
 		? '全部'
-		: (user.apps || []).map((id) => {
+		: (user.projects || []).map((id) => {
 			const app = state.apps.find((item) => item.id === id);
 
 			return app ? app.name : '#' + id;
@@ -1462,7 +1462,7 @@ function newUserDialog() {
 					name: name.value.trim(),
 					password: password.value,
 					role: role.value,
-					apps: grants,
+					projects: grants,
 				},
 			});
 

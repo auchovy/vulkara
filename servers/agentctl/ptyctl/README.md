@@ -5,7 +5,7 @@ small HTTP API for agents.
 
 A ptyc started with `--register` connects out, reports its hostname and the
 policy it loaded, and waits for commands. ptyctl keeps that connection open,
-groups nodes into applications, and executes commands either from the CLI or
+groups nodes into projects, and executes commands either from the CLI or
 over HTTP.
 
 ## Build
@@ -66,10 +66,9 @@ black and white, no framework.
 - **项目** — create a project, write the prompt agents will read, and give each
   service a prompt and a set of node keys. The node picker lists connected
   nodes.
-- **节点** — connected nodes, their aliases, and which applications reference
-  them. A node that appears in no application cannot be executed by a
-  non-admin.
-- **账号** — create accounts, set passwords, and grant applications. `admin`
+- **节点** — connected nodes, their aliases, and which projects reference
+  them. A node that appears in no project cannot be executed by a non-admin.
+- **账号** — create accounts, set passwords, and grant projects. `admin`
   manages everything; a normal account only sees and runs what it was granted.
 - **令牌** — named bearer tokens for agents. The value is shown once; only its
   SHA-256 is stored. Revoking a token or deleting its account takes effect on
@@ -88,12 +87,12 @@ Authorization: Bearer pctl_57125b20589333775e46eeb2c2e5d543
 
 or the console's session cookie.
 
-### `GET /app/list`
+### `GET /projects/list`
 
-Applications this caller may use:
+Projects this caller may use:
 
 ```json
-{"apps":[{"id":1,"name":"订单系统"}]}
+{"projects":[{"id":1,"name":"订单系统"}]}
 ```
 
 ### `GET /info?id=1`
@@ -128,15 +127,15 @@ service prompt are embedded as written; every service lists its node keys.
 
 ```json
 {
-  "app": 1,
+  "project": 1,
   "service": "auth",
   "command": "cd /tmp && ls -l",
   "timeout": 300
 }
 ```
 
-`service` may be omitted to run on every node in the application. `keys` may be
-given instead, but only with keys that belong to the application. The command is
+`service` may be omitted to run on every node in the project. `keys` may be
+given instead, but only with keys that belong to the project. The command is
 one line, passed to ptyc as-is; it is not split by the hub. `timeout` is in
 seconds (default 300, maximum 3600).
 
@@ -144,7 +143,7 @@ All nodes run in parallel and the response keeps their order:
 
 ```json
 {
-  "app": 1,
+  "project": 1,
   "results": [
     {
       "key": "web01@10.0.0.7",
@@ -181,7 +180,7 @@ overrides the environment. The `ptyctl ALIAS COMMAND...` shortcut only reads
 those defaults; use `exec --addr` to override.
 
 `alias`, `unalias` and the address defaults are for admins. `list` shows a
-normal account only the nodes its applications reference. `NODE` may be a key, a
+normal account only the nodes its projects reference. `NODE` may be a key, a
 hostname, or an alias; a hostname matching more than one node is ambiguous.
 
 Manage tokens on the hub host, without the console:
@@ -222,8 +221,8 @@ and ptyc kills the command's process group and reconnects.
 
 - The node policy is still the last gate. ptyctl never widens it, and a refused
   command comes back as ptyc's exit status with the reason in `output`.
-- A node becomes reachable only when an application lists its key. A non-admin
-  can execute only keys from applications it was granted; an admin can execute
+- A node becomes reachable only when a project lists its key. A non-admin
+  can execute only keys from projects it was granted; an admin can execute
   any connected node.
 - `--node-token` authenticates the node fleet. It is one shared secret, so it
   proves "an operator installed this", not which host it is.
