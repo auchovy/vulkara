@@ -29,6 +29,8 @@ const HEARTBEAT = "20 seconds"
 const OFFLINE_AFTER = 60_000
 /** A parent chain this deep is a cycle or a corrupt transcript; refuse rather than loop. */
 const MAX_ANCESTORS = 32
+/** Where a share lands when this machine has no Project named like the sender's directory. */
+const SHARED = "共享会话"
 
 export interface Options {
   readonly enabled?: boolean
@@ -107,27 +109,48 @@ export const configured = (options: Options = {}) =>
           platform: process.platform,
         }
 
-        // A new session lands in this machine's clone of the same Project: the Project ID comes from the git remote, so
-        // both sides resolve the same repository at their own path. Anything else fails instead of importing a Session
-        // that points at a directory this machine does not have.
-        const locationFor = (data: SessionTransfer.Data) =>
-          Effect.gen(function* () {
-            const project = yield* projects.get(data.info.projectID)
-            if (!project)
-              return yield* Effect.fail(
-                new Error(
-                  `this machine has no project ${data.info.projectID} (the share came from ${data.info.location.directory})`,
-                ),
-              )
-            const directory = path.join(project.canonical, data.info.subpath ?? "")
-            const present = yield* Effect.promise(() =>
-              stat(directory).then(
+        const present = (directory: string) =>
+          Effect.promise(() =>
+            stat(directory).then(
+              () => true,
+              () => false,
+            ),
+          )
+
+        // A Session whose Project is not on this machine still has to open somewhere: one inbox directory beside the
+        // user's documents, or the data directory when Documents is redirected or not writable.
+        const shareInbox = Effect.fnUntraced(function* () {
+          for (const directory of [path.join(os.homedir(), "Documents", SHARED), path.join(global.data, SHARED)]) {
+            const created = yield* Effect.promise(() =>
+              mkdir(directory, { recursive: true }).then(
                 () => true,
                 () => false,
               ),
             )
-            if (!present) return yield* Effect.fail(new Error(`the project directory is missing: ${directory}`))
-            return { directory: AbsolutePath.make(directory) }
+            if (created) return AbsolutePath.make(directory)
+          }
+          return yield* Effect.fail(new Error("no writable directory for shared sessions"))
+        })
+
+        // Both machines mint a Project ID on their own: an older identity rule or a renamed git remote leaves the
+        // sender and the receiver with different values for the same repository, so the ID in a share is no more than a
+        // hint. The directory name is the one identity both sides agree on; a name this machine does not have lands in
+        // the inbox instead of failing the import.
+        const locationFor = (data: SessionTransfer.Data) =>
+          Effect.gen(function* () {
+            const name = path.basename(data.info.location.directory.replaceAll("\\", "/"))
+            const project = (yield* projects.list()).find(
+              (item) => path.basename(item.canonical.replaceAll("\\", "/")) === name,
+            )
+            if (project !== undefined) {
+              // A subpath is where inside the Project the Session ran; the Project root is the fallback when that
+              // directory is gone, because a Session that opens somewhere still beats one that opens nowhere.
+              const directory = data.info.subpath ? path.join(project.canonical, data.info.subpath) : project.canonical
+              if (yield* present(directory)) return { directory: AbsolutePath.make(directory) }
+              if (directory !== project.canonical && (yield* present(project.canonical)))
+                return { directory: AbsolutePath.make(project.canonical) }
+            }
+            return { directory: yield* shareInbox() }
           })
 
         const importShare = Effect.fn("Fleet.importShare")(function* (payload: ReadonlyArray<unknown>) {
