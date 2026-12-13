@@ -790,8 +790,8 @@ static pid_t open_pty(int *master_out) {
   return slave;
 }
 
-/* 0 = auto, 1 = always, 2 = never */
-static int g_pty_mode = 0;
+/* 0 = auto, 1 = always (default), 2 = never */
+static int g_pty_mode = 1;
 
 static bool want_pty(bool child_mode) {
   if (child_mode) return false;
@@ -919,6 +919,10 @@ static int exec_pipeline(Pipeline *pl, bool child_mode) {
         setenv(ex[i].argv[start], eq + 1, 1);
         start++;
       }
+
+      /* A tty, but not a colour-capable one: plain text output, no escapes. */
+      setenv("TERM", "dumb", 1);
+      setenv("NO_COLOR", "1", 1);
 
       exec_command(ex[i].argv[start], &ex[i].argv[start], environ);
     }

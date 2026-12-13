@@ -77,7 +77,11 @@ allowed, every file `cat` can open is readable.
 
 ## PTY mode
 
-`--pty=auto` (default) uses a PTY only when stdout is a terminal, so captured
-output stays clean. `--pty=always` forces it; `--pty=never` disables it. The PTY
-is configured with `ECHO` and `ONLCR` off, so output is not echoed back and
-`\n` is not rewritten to `\r\n`.
+Every command runs against a real PTY so programs see `isatty` and behave as if
+attached to a terminal. This is not a terminal emulator: there is no screen
+handling, no escape parsing and no colour. The PTY is configured with `ECHO` and
+`ONLCR` off, so input is not echoed and `\n` is not rewritten to `\r\n`, and the
+child gets `TERM=dumb` plus `NO_COLOR=1` so it emits plain text.
+
+`--pty=always` is the default. `--pty=never` disables the PTY; `--pty=auto` only
+enables it when stdout is a terminal.
