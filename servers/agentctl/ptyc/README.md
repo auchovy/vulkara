@@ -65,7 +65,7 @@ flag that command must never receive. Missing or empty policy is a hard failure
 ls
 cat
 grep
-sort -o --output
+sort -o --output --compress-program
 ```
 
 Flags are matched against the command's arguments:
