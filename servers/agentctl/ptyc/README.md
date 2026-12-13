@@ -82,6 +82,14 @@ Flags are matched against the command's arguments:
 Matching is textual, so a policy flag can also hit a value that looks like one
 (`grep -e -o`); that is the safe direction.
 
+A name that starts with `/` is a path command. Both the entry and the command
+word are resolved with `realpath(3)` before they are compared, so with
+`/opt/tools/foo` in the policy, `cd /opt/tools && ./foo` runs it, while the same
+word in another directory resolves elsewhere and is denied. A path entry must
+exist when the policy is read, and an entry with a slash but no leading `/` is
+rejected. Bare names still go through the PATH search. The entry trusts the file
+at that path, so point it at a directory the agent cannot write.
+
 Keep out of the policy anything that can execute another program (`sh`, `env`,
 `sudo`, `xargs`, `find`, `awk`, `perl`, `python`, ...). The list only controls
 which program runs, not what that program may read or write; if `cat` is

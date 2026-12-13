@@ -50,9 +50,10 @@
 extern char **environ;
 
 /*
- * 命令在固定 PATH 中查找，argv[0] 不允许带斜杠。否则 `./ls` 或 `/tmp/ls`
- * 就能用一个木马绕过按名字的白名单。PTYC_PATH 可以扩大搜索范围，但其中
- * 每个目录都必须对提供命令的人不可写。
+ * 裸名字在固定 PATH 中查找。带斜杠的名字不查 PATH，直接执行父进程解析好的
+ * 绝对路径，所以 `./ls`、`/tmp/ls` 里的木马换不来放行：那条路径本身必须
+ * 出现在策略里。PTYC_PATH 可以扩大搜索范围，但其中每个目录都必须对提供
+ * 命令的人不可写。
  */
 static const char *exec_path(void)
 {
@@ -65,8 +66,10 @@ static void
 exec_command(const char *name, char *const argv[], char *const envp[])
 {
 	if (strchr(name, '/')) {
-		warnx("denied: command paths are not allowed: %s", name);
-		_exit(126);
+		execve(name, argv, envp);
+
+		warnx("cannot execute %s: %s", name, strerror(errno));
+		_exit(127);
 	}
 
 	char *path = xstrdup(exec_path());
@@ -621,6 +624,9 @@ static int exec_pipeline(struct pipeline *pl, bool child_mode)
 {
 	struct expanded *ex =
 		xmalloc(sizeof(struct expanded) * (size_t)pl->ncmds);
+	char **direct = xmalloc(sizeof(char *) * (size_t)pl->ncmds);
+
+	memset(direct, 0, sizeof(char *) * (size_t)pl->ncmds);
 
 	/* 启动任何进程之前先把整条管道展开并检查完，避免被拒绝的后半段
 	 * 留下半条正在运行的管道。
@@ -652,10 +658,20 @@ static int exec_pipeline(struct pipeline *pl, bool child_mode)
 
 		const char *name = ex[i].argv[start];
 
+		/* 带斜杠的命令按 realpath 解析成规范绝对路径，再与策略比对；
+		 * 只由路径决定的执行文件不会落到 cwd 或 PATH 里。
+		 */
 		if (strchr(name, '/')) {
-			warnx("denied: command paths are not allowed: %s",
-			      name);
-			return 126;
+			direct[i] = realpath(name, NULL);
+
+			if (!direct[i]) {
+				warnx("denied: cannot resolve %s: %s",
+				      name,
+				      strerror(errno));
+				return 126;
+			}
+
+			name = direct[i];
 		}
 
 		if (!policy_allows(name)) {
@@ -764,8 +780,9 @@ static int exec_pipeline(struct pipeline *pl, bool child_mode)
 			setenv("TERM", "dumb", 1);
 			setenv("NO_COLOR", "1", 1);
 
-			exec_command(
-				ex[i].argv[start], &ex[i].argv[start], environ);
+			exec_command(direct[i] ? direct[i] : ex[i].argv[start],
+				     &ex[i].argv[start],
+				     environ);
 		}
 
 		setpgid(pid, pid);

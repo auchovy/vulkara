@@ -70,12 +70,32 @@ void policy_load(const char *path)
 			end++;
 
 		char saved = *end;
+		char *name = NULL;
 
 		*end = '\0';
 
-		rule = policy_find(p);
+		if (*p != '/' && strchr(p, '/'))
+			die("policy: command paths must be absolute: %s", p);
+
+		/*
+		 * 路径命令按 realpath
+		 * 的结果登记，符号链接指向同一目标即同一条。
+		 */
+		if (*p == '/') {
+			name = realpath(p, NULL);
+
+			if (!name)
+				die("policy: %s: %s", p, strerror(errno));
+		}
+
+		if (!name)
+			name = xstrdup(p);
+
+		rule = policy_find(name);
 		if (!rule)
-			rule = policy_add(p);
+			rule = policy_add(name);
+
+		free(name);
 
 		*end = saved;
 		p = end;
