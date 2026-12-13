@@ -49,9 +49,12 @@ function previewBuildNumber() {
 
 const bot = ["actions-user", "opencode", "vulkara-agent[bot]"]
 const teamPath = path.resolve(import.meta.dir, "../../../.github/TEAM_MEMBERS")
+// The file is optional: this fork ships no `.github/TEAM_MEMBERS`, and every build imports this module, so a missing
+// file must read as no names rather than fail the sidecar.
 const team = [
   ...(await Bun.file(teamPath)
     .text()
+    .catch(() => "")
     .then((x) => x.split(/\r?\n/).map((x) => x.trim()))
     .then((x) => x.filter((x) => x && !x.startsWith("#")))),
   ...bot,
