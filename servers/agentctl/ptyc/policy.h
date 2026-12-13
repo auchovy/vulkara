@@ -1,0 +1,14 @@
+// SPDX-License-Identifier: MIT
+#ifndef PTYC_POLICY_H
+#define PTYC_POLICY_H
+
+#include <stdbool.h>
+#include <stddef.h>
+
+void policy_load(const char *path);
+bool policy_allows(const char *name);
+const char *policy_denied_flag(const char *name, char *const argv[], int start);
+size_t policy_count(void);
+const char *policy_name(size_t i);
+
+#endif /* PTYC_POLICY_H */

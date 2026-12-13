@@ -27,6 +27,11 @@ make
 `argparse.c` and `readline.c` are vendored from gminix (MIT): option parsing and
 the interactive line editor have no external dependency.
 
+The sources are split by role: `policy.c` reads the policy, `syntax.c` lexes and
+parses, `complete.c` builds completion candidates, `util.c` holds the error
+helpers and small utilities, and `ptyc.c` keeps expansion, execution and the
+REPL.
+
 ## Use
 
 ```sh
