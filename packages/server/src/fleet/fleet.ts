@@ -14,18 +14,18 @@ import { mkdir, stat } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 import { randomUUID } from "node:crypto"
-import { Distribution } from "./distribution.js"
+import { Store } from "./store.js"
 
 /**
  * Fleet membership: this process registers itself with the distribution service, heartbeats so other machines can see
- * it, and imports sessions they send. The distribution service is a relay only — a share is one file that lives for a day at most.
+ * it, and imports sessions they send. The store is a relay only — a share is one file that lives for a day at most.
  *
  * A machine is the Vulkara server process, not the desktop window: the import, its compaction and the outgoing share
  * all need the Session database, and the heartbeat must not stop when a window is minimized or closed.
  */
 
 const HEARTBEAT = "20 seconds"
-/** The distribution service treats a machine as offline after a minute without a heartbeat; the client caches the flag per heartbeat. */
+/** The store treats a machine as offline after a minute without a heartbeat; the client caches the flag per heartbeat. */
 const OFFLINE_AFTER = 60_000
 /** A parent chain this deep is a cycle or a corrupt transcript; refuse rather than loop. */
 const MAX_ANCESTORS = 32
@@ -47,13 +47,13 @@ export interface Status {
     readonly lastSeen: string
     readonly online: boolean
   }>
-  readonly incoming: ReadonlyArray<Distribution.Incoming>
-  readonly outgoing: ReadonlyArray<Distribution.Outgoing>
+  readonly incoming: ReadonlyArray<Store.Incoming>
+  readonly outgoing: ReadonlyArray<Store.Outgoing>
 }
 
 export interface Interface {
   readonly status: Effect.Effect<Status>
-  /** Sends a session and the ancestors an importer needs, waiting only for the distribution service to accept the package. */
+  /** Sends a session and the ancestors an importer needs, waiting only for the store to accept the package. */
   readonly share: (input: {
     readonly sessionID: Session.ID
     readonly target: string
@@ -76,9 +76,9 @@ interface Identity {
 
 interface Snapshot {
   readonly reachable: boolean
-  readonly machines: ReadonlyArray<Distribution.Machine>
-  readonly incoming: ReadonlyArray<Distribution.Incoming>
-  readonly outgoing: ReadonlyArray<Distribution.Outgoing>
+  readonly machines: ReadonlyArray<Store.Machine>
+  readonly incoming: ReadonlyArray<Store.Incoming>
+  readonly outgoing: ReadonlyArray<Store.Outgoing>
 }
 
 const empty: Snapshot = { reachable: false, machines: [], incoming: [], outgoing: [] }
@@ -97,13 +97,13 @@ export const configured = (options: Options = {}) =>
         const projects = yield* Project.Service
         const sessions = yield* Session.Service
         const transfer = yield* SessionTransfer.Service
-        const distribution = Distribution.make(yield* HttpClient.HttpClient)
+        const store = Store.make(yield* HttpClient.HttpClient)
         const identity = yield* Effect.promise(() => loadIdentity(global.data))
         const state = yield* Ref.make(empty)
         const enabled = yield* Ref.make(options.enabled === true)
         // Wakes the loop on a toggle, so enabling registers immediately and disabling stops before the next heartbeat.
         const changes = yield* Queue.unbounded<void>()
-        const registration: Distribution.Registration = {
+        const registration: Store.Registration = {
           name: identity.name,
           version: app.version,
           platform: process.platform,
@@ -192,8 +192,8 @@ export const configured = (options: Options = {}) =>
           return target.info.id
         })
 
-        const receive = Effect.fn("Fleet.receive")(function* (incoming: Distribution.Incoming) {
-          const detail = yield* distribution.getShare(identity.id, incoming.id)
+        const receive = Effect.fn("Fleet.receive")(function* (incoming: Store.Incoming) {
+          const detail = yield* store.getShare(identity.id, incoming.id)
           if (detail.sessions === undefined) return
           const result = yield* importShare(detail.sessions).pipe(Effect.result)
           if (Result.isFailure(result)) {
@@ -201,7 +201,7 @@ export const configured = (options: Options = {}) =>
               shareID: incoming.id,
               reason: result.failure.message,
             })
-            yield* distribution
+            yield* store
               .reportResult(identity.id, incoming.id, {
                 status: "failed",
                 error: result.failure.message,
@@ -211,7 +211,7 @@ export const configured = (options: Options = {}) =>
               )
             return
           }
-          yield* distribution
+          yield* store
             .reportResult(identity.id, incoming.id, { status: "imported", sessionID: result.success })
             .pipe(Effect.catch((error) => Effect.logWarning("failed to report share result", { error: error.message })))
         })
@@ -234,7 +234,7 @@ export const configured = (options: Options = {}) =>
                 return
               }
               if (!registered) {
-                const outcome = yield* distribution.register(identity.id, registration).pipe(Effect.result)
+                const outcome = yield* store.register(identity.id, registration).pipe(Effect.result)
                 if (Result.isFailure(outcome)) {
                   const message = outcome.failure.message
                   if (message !== lastFailure)
@@ -246,13 +246,13 @@ export const configured = (options: Options = {}) =>
                 }
                 registered = true
               }
-              const beat = yield* distribution.heartbeat(identity.id).pipe(Effect.result)
+              const beat = yield* store.heartbeat(identity.id).pipe(Effect.result)
               if (Result.isFailure(beat)) {
                 const message = beat.failure.message
                 if (message !== lastFailure)
-                  yield* Effect.logWarning("fleet heartbeat failed; the distribution service is unreachable", { reason: message })
+                  yield* Effect.logWarning("fleet heartbeat failed; the store is unreachable", { reason: message })
                 lastFailure = message
-                // A distribution service restart forgets machines; the next round registers again.
+                // A store restart forgets machines; the next round registers again.
                 registered = false
                 yield* Ref.update(state, (current) => ({ ...current, reachable: false }))
                 yield* Effect.race(Effect.sleep(HEARTBEAT), Queue.take(changes))
@@ -295,7 +295,7 @@ export const configured = (options: Options = {}) =>
             }),
           )
           const title = data.at(-1)?.info.title?.trim() || input.sessionID
-          const created = yield* distribution.createShare(identity.id, {
+          const created = yield* store.createShare(identity.id, {
             id: randomUUID(),
             target: input.target,
             sessionID: input.sessionID,
@@ -305,7 +305,7 @@ export const configured = (options: Options = {}) =>
           yield* Ref.update(state, (snapshot) => {
             const target = snapshot.machines.find((machine) => machine.id === input.target)
             if (!target) return snapshot
-            const outgoing: Distribution.Outgoing = {
+            const outgoing: Store.Outgoing = {
               id: created.id,
               target: { id: target.id, name: target.name },
               sessionID: input.sessionID,

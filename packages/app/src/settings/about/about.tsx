@@ -15,7 +15,7 @@ const upstream = "https://github.com/auchovy/vulkara"
 
 const author = "https://github.com/auchovy"
 
-const issues = "https://distribution.tianhan.cc/issues"
+const issues = "https://store.tianhan.cc/issues"
 
 export function SettingsAbout() {
   const language = useLanguage()

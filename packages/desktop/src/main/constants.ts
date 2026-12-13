@@ -34,9 +34,9 @@ export const APP_ID = app.isPackaged
 /**
  * The distribution service this build reads its plugin catalog from. It ships in the binary because a packaged app
  * launched from Finder inherits no environment of its own; `VULKARA_REGISTRY_URL` and `VULKARA_REGISTRY_TOKEN`
- * override both values, so a developer can point at a local distribution service without rebuilding.
+ * override both values, so a developer can point at a local store without rebuilding.
  */
-export const REGISTRY_URL = "https://distribution.tianhan.cc"
+export const REGISTRY_URL = "https://store.tianhan.cc"
 
 export const REGISTRY_TOKEN = "c4e17b33"
 
