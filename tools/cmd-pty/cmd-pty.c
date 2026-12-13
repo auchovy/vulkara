@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 /*
  * cmd-pty — a policy-gated command runner that hands its children a real PTY.
  *
@@ -17,7 +18,7 @@
  */
 
 #if !defined(__APPLE__)
-#  define _GNU_SOURCE 1
+#define _GNU_SOURCE 1
 #endif
 
 #include <ctype.h>
@@ -38,107 +39,138 @@
 #include <sys/wait.h>
 
 #if defined(__APPLE__)
-#  include <util.h>
+#include <util.h>
 #else
-#  include <pty.h>
+#include <pty.h>
 #endif
 
 extern char **environ;
-
 /* ------------------------------------------------------------------ utils */
 
-static void die(const char *fmt, ...) __attribute__((noreturn, format(printf, 1, 2)));
-static void die(const char *fmt, ...) {
-  va_list ap;
-  va_start(ap, fmt);
-  fputs("cmd-pty: ", stderr);
-  vfprintf(stderr, fmt, ap);
-  fputc('\n', stderr);
-  va_end(ap);
-  exit(2);
+static void die(const char *fmt, ...)
+	__attribute__((noreturn, format(printf, 1, 2)));
+
+static void die(const char *fmt, ...)
+{
+	va_list ap;
+
+	va_start(ap, fmt);
+	fputs("cmd-pty: ", stderr);
+	vfprintf(stderr, fmt, ap);
+	fputc('\n', stderr);
+	va_end(ap);
+	exit(2);
 }
 
 static void warnx(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
-static void warnx(const char *fmt, ...) {
-  va_list ap;
-  va_start(ap, fmt);
-  fputs("cmd-pty: ", stderr);
-  vfprintf(stderr, fmt, ap);
-  fputc('\n', stderr);
-  va_end(ap);
+
+static void warnx(const char *fmt, ...)
+{
+	va_list ap;
+
+	va_start(ap, fmt);
+	fputs("cmd-pty: ", stderr);
+	vfprintf(stderr, fmt, ap);
+	fputc('\n', stderr);
+	va_end(ap);
 }
 
-static void *xmalloc(size_t n) {
-  void *p = malloc(n ? n : 1);
-  if (!p) die("out of memory");
-  return p;
+static void *xmalloc(size_t n)
+{
+	void *p = malloc(n ? n : 1);
+
+	if (!p)
+		die("out of memory");
+	return p;
 }
 
-static void *xrealloc(void *p, size_t n) {
-  void *q = realloc(p, n ? n : 1);
-  if (!q) die("out of memory");
-  return q;
+static void *xrealloc(void *p, size_t n)
+{
+	void *q = realloc(p, n ? n : 1);
+
+	if (!q)
+		die("out of memory");
+	return q;
 }
 
-static char *xstrndup(const char *s, size_t n) {
-  char *p = xmalloc(n + 1);
-  memcpy(p, s, n);
-  p[n] = '\0';
-  return p;
+static char *xstrndup(const char *s, size_t n)
+{
+	char *p = xmalloc(n + 1);
+
+	memcpy(p, s, n);
+	p[n] = '\0';
+	return p;
 }
 
-static char *xstrdup(const char *s) { return xstrndup(s, strlen(s)); }
-
-typedef struct {
-  char *buf;
-  size_t len, cap;
-} Str;
-
-static void str_init(Str *s) {
-  s->cap = 32;
-  s->buf = xmalloc(s->cap);
-  s->buf[0] = '\0';
-  s->len = 0;
+static char *xstrdup(const char *s)
+{
+	return xstrndup(s, strlen(s));
 }
 
-static void str_reserve(Str *s, size_t extra) {
-  if (s->len + extra + 1 <= s->cap) return;
-  while (s->cap < s->len + extra + 1) s->cap *= 2;
-  s->buf = xrealloc(s->buf, s->cap);
+struct strbuf {
+	char *buf;
+	size_t len, cap;
+};
+
+static void str_init(struct strbuf *s)
+{
+	s->cap = 32;
+	s->buf = xmalloc(s->cap);
+	s->buf[0] = '\0';
+	s->len = 0;
 }
 
-static void str_putc(Str *s, char c) {
-  str_reserve(s, 1);
-  s->buf[s->len++] = c;
-  s->buf[s->len] = '\0';
+static void str_reserve(struct strbuf *s, size_t extra)
+{
+	if (s->len + extra + 1 <= s->cap)
+		return;
+	while (s->cap < s->len + extra + 1)
+		s->cap *= 2;
+	s->buf = xrealloc(s->buf, s->cap);
 }
 
-static void str_putn(Str *s, const char *p, size_t n) {
-  str_reserve(s, n);
-  memcpy(s->buf + s->len, p, n);
-  s->len += n;
-  s->buf[s->len] = '\0';
+static void str_putc(struct strbuf *s, char c)
+{
+	str_reserve(s, 1);
+	s->buf[s->len++] = c;
+	s->buf[s->len] = '\0';
 }
 
-static void str_puts(Str *s, const char *p) { str_putn(s, p, strlen(p)); }
-
-static char *str_take(Str *s) {
-  char *out = s->buf;
-  s->buf = NULL;
-  s->len = s->cap = 0;
-  return out;
+static void str_putn(struct strbuf *s, const char *p, size_t n)
+{
+	str_reserve(s, n);
+	memcpy(s->buf + s->len, p, n);
+	s->len += n;
+	s->buf[s->len] = '\0';
 }
 
-static void write_all(int fd, const char *p, size_t n) {
-  while (n > 0) {
-    ssize_t w = write(fd, p, n);
-    if (w < 0) {
-      if (errno == EINTR) continue;
-      return;
-    }
-    p += w;
-    n -= (size_t)w;
-  }
+static void str_puts(struct strbuf *s, const char *p)
+{
+	str_putn(s, p, strlen(p));
+}
+
+static char *str_take(struct strbuf *s)
+{
+	char *out = s->buf;
+
+	s->buf = NULL;
+	s->len = s->cap = 0;
+	return out;
+}
+
+static void write_all(int fd, const char *p, size_t n)
+{
+	while (n > 0) {
+		ssize_t w = write(fd, p, n);
+
+		if (w < 0) {
+			if (errno == EINTR)
+				continue;
+			return;
+		}
+		p += w;
+		n -= (size_t)w;
+	}
 }
 
 /* ---------------------------------------------------------------- policy */
@@ -146,32 +178,43 @@ static void write_all(int fd, const char *p, size_t n) {
 static char **g_policy;
 static size_t g_policy_n;
 
-static void load_policy(const char *path) {
-  FILE *f = fopen(path, "r");
-  if (!f) die("cannot open policy %s: %s", path, strerror(errno));
+static void load_policy(const char *path)
+{
+	FILE *f = fopen(path, "r");
 
-  char *line = NULL;
-  size_t cap = 0;
-  size_t n = 0;
-  while (getline(&line, &cap, f) != -1) {
-    char *p = line;
-    while (*p == ' ' || *p == '\t') p++;
-    if (*p == '#' || *p == '\n' || *p == '\0') continue;
-    char *end = p;
-    while (*end && *end != '\n' && *end != ' ' && *end != '\t') end++;
-    g_policy = xrealloc(g_policy, sizeof(char *) * (n + 1));
-    g_policy[n++] = xstrndup(p, (size_t)(end - p));
-  }
-  free(line);
-  fclose(f);
-  g_policy_n = n;
-  if (n == 0) die("policy %s is empty; refusing to run anything", path);
+	if (!f)
+		die("cannot open policy %s: %s", path, strerror(errno));
+	char *line = NULL;
+	size_t cap = 0;
+	size_t n = 0;
+
+	while (getline(&line, &cap, f) != -1) {
+		char *p = line;
+
+		while (*p == ' ' || *p == '\t')
+			p++;
+		if (*p == '#' || *p == '\n' || *p == '\0')
+			continue;
+		char *end = p;
+
+		while (*end && *end != '\n' && *end != ' ' && *end != '\t')
+			end++;
+		g_policy = xrealloc(g_policy, sizeof(char *) * (n + 1));
+		g_policy[n++] = xstrndup(p, (size_t)(end - p));
+	}
+	free(line);
+	fclose(f);
+	g_policy_n = n;
+	if (n == 0)
+		die("policy %s is empty; refusing to run anything", path);
 }
 
-static bool policy_allows(const char *name) {
-  for (size_t i = 0; i < g_policy_n; i++)
-    if (strcmp(g_policy[i], name) == 0) return true;
-  return false;
+static bool policy_allows(const char *name)
+{
+	for (size_t i = 0; i < g_policy_n; i++)
+		if (strcmp(g_policy[i], name) == 0)
+			return true;
+	return false;
 }
 
 /*
@@ -180,360 +223,421 @@ static bool policy_allows(const char *name) {
  * trojan binary.  CMDPTY_PATH may widen the search, but every directory in it
  * must be unwritable by whoever supplies the command.
  */
-static const char *exec_path(void) {
-  const char *p = getenv("CMDPTY_PATH");
-  return p && *p ? p : "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin";
+static const char *exec_path(void)
+{
+	const char *p = getenv("CMDPTY_PATH");
+
+	return p && *p ? p : "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin";
 }
 
-static void exec_command(const char *name, char *const argv[], char *const envp[]) {
-  if (strchr(name, '/')) {
-    warnx("denied: command paths are not allowed: %s", name);
-    _exit(126);
-  }
+static void
+exec_command(const char *name, char *const argv[], char *const envp[])
+{
+	if (strchr(name, '/')) {
+		warnx("denied: command paths are not allowed: %s", name);
+		_exit(126);
+	}
 
-  char *path = xstrdup(exec_path());
-  char *save = NULL;
-  for (char *dir = strtok_r(path, ":", &save); dir; dir = strtok_r(NULL, ":", &save)) {
-    Str candidate;
-    str_init(&candidate);
-    str_puts(&candidate, dir);
-    str_putc(&candidate, '/');
-    str_puts(&candidate, name);
-    execve(candidate.buf, argv, envp);
-  }
+	char *path = xstrdup(exec_path());
+	char *save = NULL;
 
-  warnx("cannot execute %s: %s", name, strerror(errno));
-  _exit(127);
+	for (char *dir = strtok_r(path, ":", &save); dir;
+	     dir = strtok_r(NULL, ":", &save)) {
+		struct strbuf candidate;
+
+		str_init(&candidate);
+		str_puts(&candidate, dir);
+		str_putc(&candidate, '/');
+		str_puts(&candidate, name);
+		execve(candidate.buf, argv, envp);
+	}
+
+	warnx("cannot execute %s: %s", name, strerror(errno));
+	_exit(127);
 }
 
 /* ----------------------------------------------------------------- lexer */
 
-typedef enum {
-  T_EOF,
-  T_NEWLINE,
-  T_WORD,
-  T_SEMI,
-  T_AND,
-  T_OR,
-  T_PIPE,
-  T_REDIR_OUT,
-  T_REDIR_APPEND,
-  T_REDIR_IN,
-  T_REDIR_DUP_OUT,
-  T_REDIR_DUP_IN,
-} TokKind;
+enum token_kind {
+	T_EOF,
+	T_NEWLINE,
+	T_WORD,
+	T_SEMI,
+	T_AND,
+	T_OR,
+	T_PIPE,
+	T_REDIR_OUT,
+	T_REDIR_APPEND,
+	T_REDIR_IN,
+	T_REDIR_DUP_OUT,
+	T_REDIR_DUP_IN,
+};
 
-typedef struct {
-  TokKind kind;
-  char *text; /* T_WORD payload, owned */
-  int fd;     /* redirection fd, -1 when unspecified */
-} Tok;
+struct token {
+	enum token_kind kind;
+	char *text; /* T_WORD payload, owned */
+	int fd;	    /* redirection fd, -1 when unspecified */
+};
 
-typedef struct {
-  const char *src;
-  const char *p;
-  Tok tok;
-} Lexer;
+struct lexer {
+	const char *src;
+	const char *p;
+	struct token tok;
+};
 
-static const char *skip_squote(const char *p) {
-  const char *q = strchr(p, '\'');
-  return q ? q + 1 : NULL;
+static const char *skip_squote(const char *p)
+{
+	const char *q = strchr(p, '\'');
+
+	return q ? q + 1 : NULL;
 }
 
 static const char *skip_paren(const char *p);
 static const char *skip_backtick(const char *p);
 
-static const char *skip_dquote(const char *p) {
-  while (*p) {
-    if (*p == '\\') {
-      p += p[1] ? 2 : 1;
-      continue;
-    }
-    if (*p == '"') return p + 1;
-    if (*p == '$' && p[1] == '(') {
-      p = skip_paren(p + 2);
-      if (!p) return NULL;
-      continue;
-    }
-    if (*p == '`') {
-      p = skip_backtick(p + 1);
-      if (!p) return NULL;
-      continue;
-    }
-    p++;
-  }
-  return NULL;
+static const char *skip_dquote(const char *p)
+{
+	while (*p) {
+		if (*p == '\\') {
+			p += p[1] ? 2 : 1;
+			continue;
+		}
+		if (*p == '"')
+			return p + 1;
+		if (*p == '$' && p[1] == '(') {
+			p = skip_paren(p + 2);
+			if (!p)
+				return NULL;
+			continue;
+		}
+		if (*p == '`') {
+			p = skip_backtick(p + 1);
+			if (!p)
+				return NULL;
+			continue;
+		}
+		p++;
+	}
+	return NULL;
 }
 
-static const char *skip_paren(const char *p) {
-  int depth = 1;
-  while (*p) {
-    if (*p == '\\') {
-      p += p[1] ? 2 : 1;
-      continue;
-    }
-    if (*p == '\'') {
-      p = skip_squote(p + 1);
-      if (!p) return NULL;
-      continue;
-    }
-    if (*p == '"') {
-      p = skip_dquote(p + 1);
-      if (!p) return NULL;
-      continue;
-    }
-    if (*p == '`') {
-      p = skip_backtick(p + 1);
-      if (!p) return NULL;
-      continue;
-    }
-    if (*p == '(') depth++;
-    if (*p == ')') {
-      if (--depth == 0) return p + 1;
-    }
-    p++;
-  }
-  return NULL;
+static const char *skip_paren(const char *p)
+{
+	int depth = 1;
+
+	while (*p) {
+		if (*p == '\\') {
+			p += p[1] ? 2 : 1;
+			continue;
+		}
+		if (*p == '\'') {
+			p = skip_squote(p + 1);
+			if (!p)
+				return NULL;
+			continue;
+		}
+		if (*p == '"') {
+			p = skip_dquote(p + 1);
+			if (!p)
+				return NULL;
+			continue;
+		}
+		if (*p == '`') {
+			p = skip_backtick(p + 1);
+			if (!p)
+				return NULL;
+			continue;
+		}
+		if (*p == '(')
+			depth++;
+		if (*p == ')') {
+			if (--depth == 0)
+				return p + 1;
+		}
+		p++;
+	}
+	return NULL;
 }
 
-static const char *skip_backtick(const char *p) {
-  while (*p) {
-    if (*p == '\\') {
-      p += p[1] ? 2 : 1;
-      continue;
-    }
-    if (*p == '`') return p + 1;
-    p++;
-  }
-  return NULL;
+static const char *skip_backtick(const char *p)
+{
+	while (*p) {
+		if (*p == '\\') {
+			p += p[1] ? 2 : 1;
+			continue;
+		}
+		if (*p == '`')
+			return p + 1;
+		p++;
+	}
+	return NULL;
 }
 
-static void lex_next(Lexer *l) {
-  const char *p = l->p;
+static void lex_next(struct lexer *l)
+{
+	const char *p = l->p;
 
-  for (;;) {
-    while (*p == ' ' || *p == '\t' || *p == '\r') p++;
-    if (*p == '\\' && p[1] == '\n') {
-      p += 2;
-      continue;
-    }
-    break;
-  }
+	for (;;) {
+		while (*p == ' ' || *p == '\t' || *p == '\r')
+			p++;
+		if (*p == '\\' && p[1] == '\n') {
+			p += 2;
+			continue;
+		}
+		break;
+	}
 
-  if (*p == '#') {
-    while (*p && *p != '\n') p++;
-  }
+	if (*p == '#') {
+		while (*p && *p != '\n')
+			p++;
+	}
 
-  if (*p == '\n') {
-    l->tok = (Tok){.kind = T_NEWLINE, .fd = -1};
-    l->p = p + 1;
-    return;
-  }
-  if (!*p) {
-    l->tok = (Tok){.kind = T_EOF, .fd = -1};
-    l->p = p;
-    return;
-  }
+	if (*p == '\n') {
+		l->tok = (struct token){.kind = T_NEWLINE, .fd = -1};
+		l->p = p + 1;
+		return;
+	}
+	if (!*p) {
+		l->tok = (struct token){.kind = T_EOF, .fd = -1};
+		l->p = p;
+		return;
+	}
 
-  int fd = -1;
-  if (isdigit((unsigned char)*p)) {
-    const char *q = p;
-    while (isdigit((unsigned char)*q)) q++;
-    if (*q == '>' || *q == '<') {
-      fd = atoi(p);
-      p = q;
-    }
-  }
+	int fd = -1;
 
-  TokKind kind;
-  size_t len;
+	if (isdigit((unsigned char)*p)) {
+		const char *q = p;
 
-  if (p[0] == '&' && p[1] == '&') {
-    kind = T_AND;
-    len = 2;
-  } else if (p[0] == '|' && p[1] == '|') {
-    kind = T_OR;
-    len = 2;
-  } else if (p[0] == '>' && p[1] == '>') {
-    kind = T_REDIR_APPEND;
-    len = 2;
-  } else if (p[0] == '>' && p[1] == '&') {
-    kind = T_REDIR_DUP_OUT;
-    len = 2;
-  } else if (p[0] == '<' && p[1] == '&') {
-    kind = T_REDIR_DUP_IN;
-    len = 2;
-  } else if (p[0] == ';') {
-    kind = T_SEMI;
-    len = 1;
-  } else if (p[0] == '|') {
-    kind = T_PIPE;
-    len = 1;
-  } else if (p[0] == '>') {
-    kind = T_REDIR_OUT;
-    len = 1;
-  } else if (p[0] == '<') {
-    kind = T_REDIR_IN;
-    len = 1;
-  } else if (p[0] == '&') {
-    warnx("background jobs are not supported");
-    kind = T_SEMI;
-    len = 1;
-  } else {
-    /* a word: scan across quotes, escapes and substitutions */
-    const char *start = p;
-    while (*p) {
-      unsigned char c = (unsigned char)*p;
-      if (c == ' ' || c == '\t' || c == '\r' || c == '\n') break;
-      if (c == ';' || c == '&' || c == '|' || c == '<' || c == '>' || c == '(' || c == ')') break;
-      if (c == '\\') {
-        p += p[1] ? 2 : 1;
-        continue;
-      }
-      if (c == '\'') {
-        p = skip_squote(p + 1);
-        if (!p) die("unterminated single quote");
-        continue;
-      }
-      if (c == '"') {
-        p = skip_dquote(p + 1);
-        if (!p) die("unterminated double quote");
-        continue;
-      }
-      if (c == '$' && p[1] == '(') {
-        p = skip_paren(p + 2);
-        if (!p) die("unterminated command substitution");
-        continue;
-      }
-      if (c == '`') {
-        p = skip_backtick(p + 1);
-        if (!p) die("unterminated backquote");
-        continue;
-      }
-      p++;
-    }
-    l->tok = (Tok){.kind = T_WORD, .text = xstrndup(start, (size_t)(p - start)), .fd = -1};
-    l->p = p;
-    return;
-  }
+		while (isdigit((unsigned char)*q))
+			q++;
+		if (*q == '>' || *q == '<') {
+			fd = atoi(p);
+			p = q;
+		}
+	}
 
-  if (fd >= 0 && kind != T_REDIR_OUT && kind != T_REDIR_APPEND && kind != T_REDIR_IN &&
-      kind != T_REDIR_DUP_OUT && kind != T_REDIR_DUP_IN) {
-    die("unexpected %d before operator", fd);
-  }
+	enum token_kind kind;
+	size_t len;
 
-  l->tok = (Tok){.kind = kind, .fd = fd};
-  l->p = p + len;
+	if (p[0] == '&' && p[1] == '&') {
+		kind = T_AND;
+		len = 2;
+	} else if (p[0] == '|' && p[1] == '|') {
+		kind = T_OR;
+		len = 2;
+	} else if (p[0] == '>' && p[1] == '>') {
+		kind = T_REDIR_APPEND;
+		len = 2;
+	} else if (p[0] == '>' && p[1] == '&') {
+		kind = T_REDIR_DUP_OUT;
+		len = 2;
+	} else if (p[0] == '<' && p[1] == '&') {
+		kind = T_REDIR_DUP_IN;
+		len = 2;
+	} else if (p[0] == ';') {
+		kind = T_SEMI;
+		len = 1;
+	} else if (p[0] == '|') {
+		kind = T_PIPE;
+		len = 1;
+	} else if (p[0] == '>') {
+		kind = T_REDIR_OUT;
+		len = 1;
+	} else if (p[0] == '<') {
+		kind = T_REDIR_IN;
+		len = 1;
+	} else if (p[0] == '&') {
+		warnx("background jobs are not supported");
+		kind = T_SEMI;
+		len = 1;
+	} else {
+		/* a word: scan across quotes, escapes and substitutions */
+		const char *start = p;
+
+		while (*p) {
+			unsigned char c = (unsigned char)*p;
+
+			if (c == ' ' || c == '\t' || c == '\r' || c == '\n')
+				break;
+			if (c == ';' || c == '&' || c == '|' || c == '<' ||
+			    c == '>' || c == '(' || c == ')')
+				break;
+			if (c == '\\') {
+				p += p[1] ? 2 : 1;
+				continue;
+			}
+			if (c == '\'') {
+				p = skip_squote(p + 1);
+				if (!p)
+					die("unterminated single quote");
+				continue;
+			}
+			if (c == '"') {
+				p = skip_dquote(p + 1);
+				if (!p)
+					die("unterminated double quote");
+				continue;
+			}
+			if (c == '$' && p[1] == '(') {
+				p = skip_paren(p + 2);
+				if (!p)
+					die("unterminated command substitution");
+				continue;
+			}
+			if (c == '`') {
+				p = skip_backtick(p + 1);
+				if (!p)
+					die("unterminated backquote");
+				continue;
+			}
+			p++;
+		}
+		l->tok = (struct token){
+			.kind = T_WORD,
+			.text = xstrndup(start, (size_t)(p - start)),
+			.fd = -1};
+		l->p = p;
+		return;
+	}
+
+	if (fd >= 0 && kind != T_REDIR_OUT && kind != T_REDIR_APPEND &&
+	    kind != T_REDIR_IN && kind != T_REDIR_DUP_OUT &&
+	    kind != T_REDIR_DUP_IN) {
+		die("unexpected %d before operator", fd);
+	}
+
+	l->tok = (struct token){.kind = kind, .fd = fd};
+	l->p = p + len;
 }
 
-static void lex_skip_newlines(Lexer *l) {
-  while (l->tok.kind == T_NEWLINE) lex_next(l);
+static void lex_skip_newlines(struct lexer *l)
+{
+	while (l->tok.kind == T_NEWLINE)
+		lex_next(l);
 }
 
 /* ------------------------------------------------------------------ AST */
 
-typedef struct {
-  int fd;
-  TokKind op;
-  char *target;
-} Redir;
+struct redir {
+	int fd;
+	enum token_kind op;
+	char *target;
+};
 
-typedef struct {
-  char **argv;
-  int argc;
-  Redir *redirs;
-  int nredirs;
-} Cmd;
+struct command {
+	char **argv;
+	int argc;
+	struct redir *redirs;
+	int nredirs;
+};
 
-enum { CONN_ALWAYS, CONN_AND, CONN_OR };
+enum connector { CONN_ALWAYS, CONN_AND, CONN_OR };
 
-typedef struct {
-  Cmd *cmds;
-  int ncmds;
-  int conn;
-} Pipeline;
+struct pipeline {
+	struct command *cmds;
+	int ncmds;
+	int conn;
+};
 
-typedef struct {
-  Pipeline *items;
-  int n;
-} List;
+struct list {
+	struct pipeline *items;
+	int n;
+};
 
-static void parse_pipeline(Lexer *l, int conn, List *list) {
-  Pipeline pl = {.conn = conn};
+static void parse_pipeline(struct lexer *l, int conn, struct list *lst)
+{
+	struct pipeline pl = {.conn = conn};
 
-  for (;;) {
-    Cmd cmd = {0};
+	for (;;) {
+		struct command cmd = {0};
 
-    while (l->tok.kind == T_WORD || l->tok.kind == T_REDIR_OUT ||
-           l->tok.kind == T_REDIR_APPEND || l->tok.kind == T_REDIR_IN ||
-           l->tok.kind == T_REDIR_DUP_OUT || l->tok.kind == T_REDIR_DUP_IN) {
-      if (l->tok.kind == T_WORD) {
-        cmd.argv = xrealloc(cmd.argv, sizeof(char *) * (size_t)(cmd.argc + 1));
-        cmd.argv[cmd.argc++] = l->tok.text;
-        lex_next(l);
-        continue;
-      }
+		while (l->tok.kind == T_WORD || l->tok.kind == T_REDIR_OUT ||
+		       l->tok.kind == T_REDIR_APPEND ||
+		       l->tok.kind == T_REDIR_IN ||
+		       l->tok.kind == T_REDIR_DUP_OUT ||
+		       l->tok.kind == T_REDIR_DUP_IN) {
+			if (l->tok.kind == T_WORD) {
+				cmd.argv = xrealloc(
+					cmd.argv,
+					sizeof(char *) *
+						(size_t)(cmd.argc + 1));
+				cmd.argv[cmd.argc++] = l->tok.text;
+				lex_next(l);
+				continue;
+			}
 
-      Tok op = l->tok;
-      int fd = op.fd;
-      if (fd < 0) fd = (op.kind == T_REDIR_IN || op.kind == T_REDIR_DUP_IN) ? 0 : 1;
-      lex_next(l);
-      if (l->tok.kind != T_WORD) die("redirection is missing a target");
-      cmd.redirs = xrealloc(cmd.redirs, sizeof(Redir) * (size_t)(cmd.nredirs + 1));
-      cmd.redirs[cmd.nredirs++] = (Redir){.fd = fd, .op = op.kind, .target = l->tok.text};
-      lex_next(l);
-    }
+			struct token op = l->tok;
+			int fd = op.fd;
 
-    cmd.argv = xrealloc(cmd.argv, sizeof(char *) * (size_t)(cmd.argc + 1));
-    cmd.argv[cmd.argc] = NULL;
+			if (fd < 0)
+				fd = (op.kind == T_REDIR_IN ||
+				      op.kind == T_REDIR_DUP_IN)
+					     ? 0
+					     : 1;
+			lex_next(l);
+			if (l->tok.kind != T_WORD)
+				die("redirection is missing a target");
+			cmd.redirs =
+				xrealloc(cmd.redirs,
+					 sizeof(struct redir) *
+						 (size_t)(cmd.nredirs + 1));
+			cmd.redirs[cmd.nredirs++] = (struct redir){
+				.fd = fd, .op = op.kind, .target = l->tok.text};
+			lex_next(l);
+		}
 
-    pl.cmds = xrealloc(pl.cmds, sizeof(Cmd) * (size_t)(pl.ncmds + 1));
-    pl.cmds[pl.ncmds++] = cmd;
+		cmd.argv = xrealloc(cmd.argv,
+				    sizeof(char *) * (size_t)(cmd.argc + 1));
+		cmd.argv[cmd.argc] = NULL;
+		pl.cmds = xrealloc(pl.cmds,
+				   sizeof(struct command) *
+					   (size_t)(pl.ncmds + 1));
+		pl.cmds[pl.ncmds++] = cmd;
+		if (l->tok.kind != T_PIPE)
+			break;
+		lex_next(l);
+		lex_skip_newlines(l);
+	}
 
-    if (l->tok.kind != T_PIPE) break;
-    lex_next(l);
-    lex_skip_newlines(l);
-  }
-
-  list->items = xrealloc(list->items, sizeof(Pipeline) * (size_t)(list->n + 1));
-  list->items[list->n++] = pl;
+	lst->items = xrealloc(lst->items,
+			      sizeof(struct pipeline) * (size_t)(lst->n + 1));
+	lst->items[lst->n++] = pl;
 }
 
-static List parse(const char *src) {
-  List list = {0};
-  Lexer l = {.src = src, .p = src};
-  lex_next(&l);
+static struct list parse(const char *src)
+{
+	struct list lst = {0};
+	struct lexer l = {.src = src, .p = src};
 
-  int conn = CONN_ALWAYS;
-  while (l.tok.kind != T_EOF) {
-    if (l.tok.kind == T_NEWLINE || l.tok.kind == T_SEMI) {
-      conn = CONN_ALWAYS;
-      lex_next(&l);
-      continue;
-    }
+	lex_next(&l);
+	int conn = CONN_ALWAYS;
 
-    if (l.tok.kind == T_AND || l.tok.kind == T_OR) {
-      die("unexpected operator");
-    }
+	while (l.tok.kind != T_EOF) {
+		if (l.tok.kind == T_NEWLINE || l.tok.kind == T_SEMI) {
+			conn = CONN_ALWAYS;
+			lex_next(&l);
+			continue;
+		}
 
-    parse_pipeline(&l, conn, &list);
-    conn = CONN_ALWAYS;
-
-    if (l.tok.kind == T_AND) {
-      conn = CONN_AND;
-      lex_next(&l);
-      lex_skip_newlines(&l);
-    } else if (l.tok.kind == T_OR) {
-      conn = CONN_OR;
-      lex_next(&l);
-      lex_skip_newlines(&l);
-    } else if (l.tok.kind == T_SEMI || l.tok.kind == T_NEWLINE) {
-      lex_next(&l);
-    } else if (l.tok.kind != T_EOF) {
-      die("unexpected token");
-    }
-  }
-  return list;
+		if (l.tok.kind == T_AND || l.tok.kind == T_OR)
+			die("unexpected operator");
+		parse_pipeline(&l, conn, &lst);
+		conn = CONN_ALWAYS;
+		if (l.tok.kind == T_AND) {
+			conn = CONN_AND;
+			lex_next(&l);
+			lex_skip_newlines(&l);
+		} else if (l.tok.kind == T_OR) {
+			conn = CONN_OR;
+			lex_next(&l);
+			lex_skip_newlines(&l);
+		} else if (l.tok.kind == T_SEMI || l.tok.kind == T_NEWLINE) {
+			lex_next(&l);
+		} else if (l.tok.kind != T_EOF) {
+			die("unexpected token");
+		}
+	}
+	return lst;
 }
 
 /* -------------------------------------------------------------- expansion */
@@ -543,516 +647,626 @@ static int g_depth;
 
 static int run_source(const char *src, bool child_mode);
 
-static char *capture_command(const char *src) {
-  if (++g_depth > 32) die("command substitution nested too deeply");
+static char *capture_command(const char *src)
+{
+	if (++g_depth > 32)
+		die("command substitution nested too deeply");
+	int fds[2];
 
-  int fds[2];
-  if (pipe(fds) != 0) die("pipe: %s", strerror(errno));
+	if (pipe(fds) != 0)
+		die("pipe: %s", strerror(errno));
+	pid_t pid = fork();
 
-  pid_t pid = fork();
-  if (pid < 0) die("fork: %s", strerror(errno));
+	if (pid < 0)
+		die("fork: %s", strerror(errno));
+	if (pid == 0) {
+		close(fds[0]);
+		dup2(fds[1], STDOUT_FILENO);
+		close(fds[1]);
+		int rc = run_source(src, true);
 
-  if (pid == 0) {
-    close(fds[0]);
-    dup2(fds[1], STDOUT_FILENO);
-    close(fds[1]);
-    int rc = run_source(src, true);
-    _exit(rc);
-  }
+		_exit(rc);
+	}
 
-  close(fds[1]);
+	close(fds[1]);
+	struct strbuf out;
 
-  Str out;
-  str_init(&out);
-  char buf[4096];
-  for (;;) {
-    ssize_t n = read(fds[0], buf, sizeof buf);
-    if (n < 0) {
-      if (errno == EINTR) continue;
-      break;
-    }
-    if (n == 0) break;
-    str_putn(&out, buf, (size_t)n);
-  }
-  close(fds[0]);
+	str_init(&out);
+	char buf[4096];
 
-  int st;
-  while (waitpid(pid, &st, 0) < 0 && errno == EINTR) {
-  }
+	for (;;) {
+		ssize_t n = read(fds[0], buf, sizeof(buf));
 
-  while (out.len > 0 && out.buf[out.len - 1] == '\n') out.buf[--out.len] = '\0';
+		if (n < 0) {
+			if (errno == EINTR)
+				continue;
+			break;
+		}
+		if (n == 0)
+			break;
+		str_putn(&out, buf, (size_t)n);
+	}
+	close(fds[0]);
+	int st;
 
-  g_depth--;
-  return str_take(&out);
+	while (waitpid(pid, &st, 0) < 0 && errno == EINTR)
+		continue;
+	while (out.len > 0 && out.buf[out.len - 1] == '\n')
+		out.buf[--out.len] = '\0';
+	g_depth--;
+	return str_take(&out);
 }
 
-static char *unescape_backtick(const char *s) {
-  Str out;
-  str_init(&out);
-  while (*s) {
-    if (*s == '\\' && (s[1] == '`' || s[1] == '\\' || s[1] == '$')) {
-      str_putc(&out, s[1]);
-      s += 2;
-      continue;
-    }
-    str_putc(&out, *s++);
-  }
-  return str_take(&out);
+static char *unescape_backtick(const char *s)
+{
+	struct strbuf out;
+
+	str_init(&out);
+	while (*s) {
+		if (*s == '\\' &&
+		    (s[1] == '`' || s[1] == '\\' || s[1] == '$')) {
+			str_putc(&out, s[1]);
+			s += 2;
+			continue;
+		}
+		str_putc(&out, *s++);
+	}
+	return str_take(&out);
 }
 
-static char *expand_word(const char *raw) {
-  Str out;
-  str_init(&out);
+static char *expand_word(const char *raw)
+{
+	struct strbuf out;
 
-  bool in_single = false, in_double = false;
-  const char *p = raw;
+	str_init(&out);
+	bool in_single = false, in_double = false;
+	const char *p = raw;
 
-  while (*p) {
-    char c = *p;
+	while (*p) {
+		char c = *p;
 
-    if (in_single) {
-      if (c == '\'') {
-        in_single = false;
-        p++;
-        continue;
-      }
-      str_putc(&out, c);
-      p++;
-      continue;
-    }
+		if (in_single) {
+			if (c == '\'') {
+				in_single = false;
+				p++;
+				continue;
+			}
+			str_putc(&out, c);
+			p++;
+			continue;
+		}
 
-    if (c == '\\') {
-      if (in_double) {
-        char n = p[1];
-        if (n == '$' || n == '"' || n == '\\' || n == '`' || n == '\n') {
-          if (n != '\n') str_putc(&out, n);
-          p += 2;
-          continue;
-        }
-        str_putc(&out, c);
-        p++;
-        continue;
-      }
-      if (p[1]) {
-        str_putc(&out, p[1]);
-        p += 2;
-        continue;
-      }
-      p++;
-      continue;
-    }
+		if (c == '\\') {
+			if (in_double) {
+				char n = p[1];
 
-    if (c == '\'' && !in_double) {
-      in_single = true;
-      p++;
-      continue;
-    }
+				if (n == '$' || n == '"' || n == '\\' ||
+				    n == '`' || n == '\n') {
+					if (n != '\n')
+						str_putc(&out, n);
+					p += 2;
+					continue;
+				}
+				str_putc(&out, c);
+				p++;
+				continue;
+			}
+			if (p[1]) {
+				str_putc(&out, p[1]);
+				p += 2;
+				continue;
+			}
+			p++;
+			continue;
+		}
 
-    if (c == '"') {
-      in_double = !in_double;
-      p++;
-      continue;
-    }
+		if (c == '\'' && !in_double) {
+			in_single = true;
+			p++;
+			continue;
+		}
 
-    if (c == '$') {
-      if (p[1] == '(') {
-        const char *end = skip_paren(p + 2);
-        if (!end) die("unterminated command substitution");
-        char *inner = xstrndup(p + 2, (size_t)(end - 1 - (p + 2)));
-        char *repl = capture_command(inner);
-        str_puts(&out, repl);
-        free(repl);
-        free(inner);
-        p = end;
-        continue;
-      }
-      if (p[1] == '{') {
-        const char *end = strchr(p + 2, '}');
-        if (!end) die("unterminated ${...}");
-        char *name = xstrndup(p + 2, (size_t)(end - (p + 2)));
-        const char *val = getenv(name);
-        if (val) str_puts(&out, val);
-        free(name);
-        p = end + 1;
-        continue;
-      }
-      if (p[1] == '?') {
-        char num[16];
-        snprintf(num, sizeof num, "%d", g_last_status);
-        str_puts(&out, num);
-        p += 2;
-        continue;
-      }
-      if (p[1] == '$') {
-        char num[16];
-        snprintf(num, sizeof num, "%d", (int)getpid());
-        str_puts(&out, num);
-        p += 2;
-        continue;
-      }
-      if (isalpha((unsigned char)p[1]) || p[1] == '_') {
-        const char *q = p + 1;
-        while (isalnum((unsigned char)*q) || *q == '_') q++;
-        char *name = xstrndup(p + 1, (size_t)(q - (p + 1)));
-        const char *val = getenv(name);
-        if (val) str_puts(&out, val);
-        free(name);
-        p = q;
-        continue;
-      }
-      str_putc(&out, '$');
-      p++;
-      continue;
-    }
+		if (c == '"') {
+			in_double = !in_double;
+			p++;
+			continue;
+		}
 
-    if (c == '`') {
-      const char *end = skip_backtick(p + 1);
-      if (!end) die("unterminated backquote");
-      char *inner = xstrndup(p + 1, (size_t)(end - 1 - (p + 1)));
-      char *unescaped = unescape_backtick(inner);
-      char *repl = capture_command(unescaped);
-      str_puts(&out, repl);
-      free(repl);
-      free(unescaped);
-      free(inner);
-      p = end;
-      continue;
-    }
+		if (c == '$') {
+			if (p[1] == '(') {
+				const char *end = skip_paren(p + 2);
 
-    str_putc(&out, c);
-    p++;
-  }
+				if (!end)
+					die("unterminated command substitution");
+				char *inner = xstrndup(
+					p + 2, (size_t)(end - 1 - (p + 2)));
+				char *repl = capture_command(inner);
 
-  if (in_single || in_double) die("unterminated quote");
+				str_puts(&out, repl);
+				free(repl);
+				free(inner);
+				p = end;
+				continue;
+			}
+			if (p[1] == '{') {
+				const char *end = strchr(p + 2, '}');
 
-  return str_take(&out);
+				if (!end)
+					die("unterminated ${...}");
+				char *name = xstrndup(p + 2,
+						      (size_t)(end - (p + 2)));
+				const char *val = getenv(name);
+
+				if (val)
+					str_puts(&out, val);
+				free(name);
+				p = end + 1;
+				continue;
+			}
+			if (p[1] == '?') {
+				char num[16];
+
+				snprintf(num, sizeof(num), "%d", g_last_status);
+				str_puts(&out, num);
+				p += 2;
+				continue;
+			}
+			if (p[1] == '$') {
+				char num[16];
+
+				snprintf(num, sizeof(num), "%d", (int)getpid());
+				str_puts(&out, num);
+				p += 2;
+				continue;
+			}
+			if (isalpha((unsigned char)p[1]) || p[1] == '_') {
+				const char *q = p + 1;
+
+				while (isalnum((unsigned char)*q) || *q == '_')
+					q++;
+				char *name =
+					xstrndup(p + 1, (size_t)(q - (p + 1)));
+				const char *val = getenv(name);
+
+				if (val)
+					str_puts(&out, val);
+				free(name);
+				p = q;
+				continue;
+			}
+			str_putc(&out, '$');
+			p++;
+			continue;
+		}
+
+		if (c == '`') {
+			const char *end = skip_backtick(p + 1);
+
+			if (!end)
+				die("unterminated backquote");
+			char *inner =
+				xstrndup(p + 1, (size_t)(end - 1 - (p + 1)));
+			char *unescaped = unescape_backtick(inner);
+			char *repl = capture_command(unescaped);
+
+			str_puts(&out, repl);
+			free(repl);
+			free(unescaped);
+			free(inner);
+			p = end;
+			continue;
+		}
+
+		str_putc(&out, c);
+		p++;
+	}
+
+	if (in_single || in_double)
+		die("unterminated quote");
+	return str_take(&out);
 }
 
-static bool is_assignment(const char *s) {
-  const char *eq = strchr(s, '=');
-  if (!eq || eq == s) return false;
-  if (isdigit((unsigned char)s[0])) return false;
-  for (const char *p = s; p < eq; p++)
-    if (!(isalnum((unsigned char)*p) || *p == '_')) return false;
-  return true;
+static bool is_assignment(const char *s)
+{
+	const char *eq = strchr(s, '=');
+
+	if (!eq || eq == s)
+		return false;
+	if (isdigit((unsigned char)s[0]))
+		return false;
+	for (const char *p = s; p < eq; p++)
+		if (!(isalnum((unsigned char)*p) || *p == '_'))
+			return false;
+	return true;
 }
 
-typedef struct {
-  char **argv;
-  int argc;
-  Redir *redirs;
-  int nredirs;
-} Expanded;
+struct expanded {
+	char **argv;
+	int argc;
+	struct redir *redirs;
+	int nredirs;
+};
 
-static void expand_cmd(Cmd *cmd, Expanded *ex) {
-  ex->argv = xmalloc(sizeof(char *) * (size_t)(cmd->argc + 1));
-  for (int i = 0; i < cmd->argc; i++) ex->argv[i] = expand_word(cmd->argv[i]);
-  ex->argv[cmd->argc] = NULL;
-  ex->argc = cmd->argc;
-
-  ex->redirs = xmalloc(sizeof(Redir) * (size_t)(cmd->nredirs ? cmd->nredirs : 1));
-  for (int i = 0; i < cmd->nredirs; i++) {
-    ex->redirs[i] = cmd->redirs[i];
-    ex->redirs[i].target = expand_word(cmd->redirs[i].target);
-  }
-  ex->nredirs = cmd->nredirs;
+static void expand_cmd(struct command *cmd, struct expanded *ex)
+{
+	ex->argv = xmalloc(sizeof(char *) * (size_t)(cmd->argc + 1));
+	for (int i = 0; i < cmd->argc; i++)
+		ex->argv[i] = expand_word(cmd->argv[i]);
+	ex->argv[cmd->argc] = NULL;
+	ex->argc = cmd->argc;
+	ex->redirs = xmalloc(sizeof(struct redir) *
+			     (size_t)(cmd->nredirs ? cmd->nredirs : 1));
+	for (int i = 0; i < cmd->nredirs; i++) {
+		ex->redirs[i] = cmd->redirs[i];
+		ex->redirs[i].target = expand_word(cmd->redirs[i].target);
+	}
+	ex->nredirs = cmd->nredirs;
 }
 
-static bool has_redir(const Expanded *ex, int fd) {
-  for (int i = 0; i < ex->nredirs; i++)
-    if (ex->redirs[i].fd == fd) return true;
-  return false;
+static bool has_redir(const struct expanded *ex, int fd)
+{
+	for (int i = 0; i < ex->nredirs; i++)
+		if (ex->redirs[i].fd == fd)
+			return true;
+	return false;
 }
 
 /* -------------------------------------------------------------- execution */
 
-static void set_pty_termios(int slave) {
-  struct termios t;
-  if (tcgetattr(slave, &t) != 0) return;
-  t.c_lflag &= ~(ECHO);
-  t.c_oflag &= ~(ONLCR);
-  tcsetattr(slave, TCSANOW, &t);
+static void set_pty_termios(int slave)
+{
+	struct termios t;
+
+	if (tcgetattr(slave, &t) != 0)
+		return;
+	t.c_lflag &= ~(ECHO);
+	t.c_oflag &= ~(ONLCR);
+	tcsetattr(slave, TCSANOW, &t);
 }
 
-static pid_t open_pty(int *master_out) {
-  int master, slave;
-  struct winsize ws;
-  memset(&ws, 0, sizeof ws);
-  ws.ws_row = 24;
-  ws.ws_col = 80;
+static pid_t open_pty(int *master_out)
+{
+	int master, slave;
+	struct winsize ws;
 
-  struct winsize cur;
-  if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &cur) == 0 && cur.ws_row && cur.ws_col) ws = cur;
+	memset(&ws, 0, sizeof(ws));
+	ws.ws_row = 24;
+	ws.ws_col = 80;
+	struct winsize cur;
 
-  if (openpty(&master, &slave, NULL, NULL, &ws) != 0) die("openpty: %s", strerror(errno));
-  set_pty_termios(slave);
-  *master_out = master;
-  return slave;
+	if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &cur) == 0 && cur.ws_row &&
+	    cur.ws_col)
+		ws = cur;
+	if (openpty(&master, &slave, NULL, NULL, &ws) != 0)
+		die("openpty: %s", strerror(errno));
+	set_pty_termios(slave);
+	*master_out = master;
+	return slave;
 }
 
 /* 0 = auto, 1 = always (default), 2 = never */
 static int g_pty_mode = 1;
 
-static bool want_pty(bool child_mode) {
-  if (child_mode) return false;
-  if (g_pty_mode == 2) return false;
-  if (g_pty_mode == 1) return true;
-  return isatty(STDOUT_FILENO);
+static bool want_pty(bool child_mode)
+{
+	if (child_mode)
+		return false;
+	if (g_pty_mode == 2)
+		return false;
+	if (g_pty_mode == 1)
+		return true;
+	return isatty(STDOUT_FILENO);
 }
 
-static void apply_redirs(const Expanded *ex) {
-  for (int i = 0; i < ex->nredirs; i++) {
-    const Redir *r = &ex->redirs[i];
+static void apply_redirs(const struct expanded *ex)
+{
+	for (int i = 0; i < ex->nredirs; i++) {
+		const struct redir *r = &ex->redirs[i];
 
-    if (r->op == T_REDIR_IN || r->op == T_REDIR_OUT || r->op == T_REDIR_APPEND) {
-      int flags;
-      if (r->op == T_REDIR_IN) flags = O_RDONLY;
-      else if (r->op == T_REDIR_OUT) flags = O_WRONLY | O_CREAT | O_TRUNC;
-      else flags = O_WRONLY | O_CREAT | O_APPEND;
-      int fd = open(r->target, flags, 0666);
-      if (fd < 0) {
-        warnx("cannot open %s: %s", r->target, strerror(errno));
-        _exit(1);
-      }
-      if (dup2(fd, r->fd) < 0) _exit(1);
-      close(fd);
-      continue;
-    }
+		if (r->op == T_REDIR_IN || r->op == T_REDIR_OUT ||
+		    r->op == T_REDIR_APPEND) {
+			int flags;
 
-    if (strcmp(r->target, "-") == 0) {
-      close(r->fd);
-      continue;
-    }
-    char *end = NULL;
-    long src = strtol(r->target, &end, 10);
-    if (!end || *end != '\0' || src < 0 || src > 255) {
-      warnx("invalid file descriptor: %s", r->target);
-      _exit(1);
-    }
-    if (dup2((int)src, r->fd) < 0) _exit(1);
-  }
+			if (r->op == T_REDIR_IN)
+				flags = O_RDONLY;
+			else if (r->op == T_REDIR_OUT)
+				flags = O_WRONLY | O_CREAT | O_TRUNC;
+			else
+				flags = O_WRONLY | O_CREAT | O_APPEND;
+			int fd = open(r->target, flags, 0666);
+
+			if (fd < 0) {
+				warnx("cannot open %s: %s",
+				      r->target,
+				      strerror(errno));
+				_exit(1);
+			}
+			if (dup2(fd, r->fd) < 0)
+				_exit(1);
+			close(fd);
+			continue;
+		}
+
+		if (strcmp(r->target, "-") == 0) {
+			close(r->fd);
+			continue;
+		}
+		char *end = NULL;
+		long src = strtol(r->target, &end, 10);
+
+		if (!end || *end != '\0' || src < 0 || src > 255) {
+			warnx("invalid file descriptor: %s", r->target);
+			_exit(1);
+		}
+		if (dup2((int)src, r->fd) < 0)
+			_exit(1);
+	}
 }
 
-static int exec_pipeline(Pipeline *pl, bool child_mode) {
-  Expanded *ex = xmalloc(sizeof(Expanded) * (size_t)pl->ncmds);
+static int exec_pipeline(struct pipeline *pl, bool child_mode)
+{
+	struct expanded *ex =
+		xmalloc(sizeof(struct expanded) * (size_t)pl->ncmds);
 
-  /* Expand and vet the entire pipeline before spawning anything.  This keeps a
-   * rejected tail from leaving half a pipeline running. */
-  for (int i = 0; i < pl->ncmds; i++) {
-    expand_cmd(&pl->cmds[i], &ex[i]);
+	/* Expand and vet the entire pipeline before spawning anything.  This
+	 * keeps a rejected tail from leaving half a pipeline running.
+	 */
+	for (int i = 0; i < pl->ncmds; i++) {
+		expand_cmd(&pl->cmds[i], &ex[i]);
+		int start = 0;
 
-    int start = 0;
-    while (start < ex[i].argc && is_assignment(ex[i].argv[start])) start++;
+		while (start < ex[i].argc && is_assignment(ex[i].argv[start]))
+			start++;
+		if (ex[i].argc == 0) {
+			warnx("denied: empty command");
+			return 126;
+		}
+		if (start == ex[i].argc) {
+			warnx("denied: bare assignments are not runnable");
+			return 126;
+		}
 
-    if (ex[i].argc == 0) {
-      warnx("denied: empty command");
-      return 126;
-    }
-    if (start == ex[i].argc) {
-      warnx("denied: bare assignments are not runnable");
-      return 126;
-    }
+		const char *name = ex[i].argv[start];
 
-    const char *name = ex[i].argv[start];
-    if (strchr(name, '/')) {
-      warnx("denied: command paths are not allowed: %s", name);
-      return 126;
-    }
-    if (!policy_allows(name)) {
-      warnx("denied: '%s' is not in the policy", name);
-      return 126;
-    }
-  }
+		if (strchr(name, '/')) {
+			warnx("denied: command paths are not allowed: %s",
+			      name);
+			return 126;
+		}
+		if (!policy_allows(name)) {
+			warnx("denied: '%s' is not in the policy", name);
+			return 126;
+		}
+	}
 
-  int n = pl->ncmds;
-  pid_t *pids = xmalloc(sizeof(pid_t) * (size_t)n);
+	int n = pl->ncmds;
+	pid_t *pids = xmalloc(sizeof(pid_t) * (size_t)n);
 
-  bool use_pty = want_pty(child_mode);
-  int master = -1;
-  int slave = -1;
-  if (use_pty) slave = open_pty(&master);
+	bool use_pty = want_pty(child_mode);
+	int master = -1;
+	int slave = -1;
 
-  int prev_read = -1;
+	if (use_pty)
+		slave = open_pty(&master);
+	int prev_read = -1;
 
-  for (int i = 0; i < n; i++) {
-    int pfd[2] = {-1, -1};
-    if (i < n - 1 && pipe(pfd) != 0) die("pipe: %s", strerror(errno));
+	for (int i = 0; i < n; i++) {
+		int pfd[2] = {-1, -1};
 
-    pid_t pid = fork();
-    if (pid < 0) die("fork: %s", strerror(errno));
+		if (i < n - 1 && pipe(pfd) != 0)
+			die("pipe: %s", strerror(errno));
+		pid_t pid = fork();
 
-    if (pid == 0) {
-      setpgid(0, 0);
+		if (pid < 0)
+			die("fork: %s", strerror(errno));
+		if (pid == 0) {
+			setpgid(0, 0);
+			bool binds_slave = use_pty && i == n - 1 &&
+					   !has_redir(&ex[i], STDOUT_FILENO);
+			if (i > 0) {
+				if (dup2(prev_read, STDIN_FILENO) < 0)
+					_exit(1);
+			} else if (!has_redir(&ex[i], STDIN_FILENO)) {
+				int devnull = open("/dev/null", O_RDONLY);
 
-      bool binds_slave = use_pty && i == n - 1 && !has_redir(&ex[i], STDOUT_FILENO);
+				if (devnull >= 0) {
+					dup2(devnull, STDIN_FILENO);
+					close(devnull);
+				}
+			}
+			if (prev_read >= 0)
+				close(prev_read);
+			if (i < n - 1) {
+				if (dup2(pfd[1], STDOUT_FILENO) < 0)
+					_exit(1);
+				close(pfd[0]);
+				close(pfd[1]);
+			} else if (binds_slave) {
+				if (dup2(slave, STDOUT_FILENO) < 0)
+					_exit(1);
+			}
 
-      if (i > 0) {
-        if (dup2(prev_read, STDIN_FILENO) < 0) _exit(1);
-      } else if (!has_redir(&ex[i], STDIN_FILENO)) {
-        int devnull = open("/dev/null", O_RDONLY);
-        if (devnull >= 0) {
-          dup2(devnull, STDIN_FILENO);
-          close(devnull);
-        }
-      }
-      if (prev_read >= 0) close(prev_read);
+			/* Drop the PTY descriptors in every child.  A stray
+			 * slave fd keeps the master from ever reaching EOF, and
+			 * a stray master is pointless.
+			 */
+			if (use_pty && slave >= 0)
+				close(slave);
+			if (use_pty && master >= 0)
+				close(master);
+			apply_redirs(&ex[i]);
+			int start = 0;
 
-      if (i < n - 1) {
-        if (dup2(pfd[1], STDOUT_FILENO) < 0) _exit(1);
-        close(pfd[0]);
-        close(pfd[1]);
-      } else if (binds_slave) {
-        if (dup2(slave, STDOUT_FILENO) < 0) _exit(1);
-      }
+			while (start < ex[i].argc &&
+			       is_assignment(ex[i].argv[start])) {
+				char *eq = strchr(ex[i].argv[start], '=');
+				*eq = '\0';
+				setenv(ex[i].argv[start], eq + 1, 1);
+				start++;
+			}
 
-      /* Drop the PTY descriptors in every child.  A stray slave fd keeps the
-       * master from ever reaching EOF, and a stray master is pointless. */
-      if (use_pty && slave >= 0) close(slave);
-      if (use_pty && master >= 0) close(master);
+			/* A tty, but not a colour-capable one: plain text
+			 * output, no escapes.
+			 */
+			setenv("TERM", "dumb", 1);
+			setenv("NO_COLOR", "1", 1);
+			exec_command(
+				ex[i].argv[start], &ex[i].argv[start], environ);
+		}
 
-      apply_redirs(&ex[i]);
+		setpgid(pid, pid);
+		pids[i] = pid;
+		if (prev_read >= 0)
+			close(prev_read);
+		prev_read = -1;
+		if (i < n - 1) {
+			close(pfd[1]);
+			prev_read = pfd[0];
+		}
+	}
 
-      int start = 0;
-      while (start < ex[i].argc && is_assignment(ex[i].argv[start])) {
-        char *eq = strchr(ex[i].argv[start], '=');
-        *eq = '\0';
-        setenv(ex[i].argv[start], eq + 1, 1);
-        start++;
-      }
+	if (prev_read >= 0)
+		close(prev_read);
+	if (use_pty) {
+		close(slave);
+		char buf[4096];
 
-      /* A tty, but not a colour-capable one: plain text output, no escapes. */
-      setenv("TERM", "dumb", 1);
-      setenv("NO_COLOR", "1", 1);
+		for (;;) {
+			ssize_t nr = read(master, buf, sizeof(buf));
 
-      exec_command(ex[i].argv[start], &ex[i].argv[start], environ);
-    }
+			if (nr < 0) {
+				if (errno == EINTR)
+					continue;
+				break;
+			}
+			if (nr == 0)
+				break;
+			write_all(STDOUT_FILENO, buf, (size_t)nr);
+		}
+		close(master);
+	}
 
-    setpgid(pid, pid);
-    pids[i] = pid;
+	int status = 0;
 
-    if (prev_read >= 0) close(prev_read);
-    prev_read = -1;
-    if (i < n - 1) {
-      close(pfd[1]);
-      prev_read = pfd[0];
-    }
-  }
+	for (int i = 0; i < n; i++) {
+		int st;
 
-  if (prev_read >= 0) close(prev_read);
-  if (use_pty) {
-    close(slave);
-    char buf[4096];
-    for (;;) {
-      ssize_t nr = read(master, buf, sizeof buf);
-      if (nr < 0) {
-        if (errno == EINTR) continue;
-        break;
-      }
-      if (nr == 0) break;
-      write_all(STDOUT_FILENO, buf, (size_t)nr);
-    }
-    close(master);
-  }
+		while (waitpid(pids[i], &st, 0) < 0) {
+			if (errno != EINTR)
+				break;
+		}
+		if (i == n - 1) {
+			if (WIFEXITED(st))
+				status = WEXITSTATUS(st);
+			else if (WIFSIGNALED(st))
+				status = 128 + WTERMSIG(st);
+		}
+	}
 
-  int status = 0;
-  for (int i = 0; i < n; i++) {
-    int st;
-    while (waitpid(pids[i], &st, 0) < 0) {
-      if (errno != EINTR) break;
-    }
-    if (i == n - 1) {
-      if (WIFEXITED(st)) status = WEXITSTATUS(st);
-      else if (WIFSIGNALED(st)) status = 128 + WTERMSIG(st);
-    }
-  }
-
-  free(pids);
-  return status;
+	free(pids);
+	return status;
 }
 
-static int run_source(const char *src, bool child_mode) {
-  List list = parse(src);
+static int run_source(const char *src, bool child_mode)
+{
+	struct list lst = parse(src);
 
-  int status = 0;
-  for (int i = 0; i < list.n; i++) {
-    Pipeline *pl = &list.items[i];
-    if (pl->conn == CONN_AND && status != 0) continue;
-    if (pl->conn == CONN_OR && status == 0) continue;
-    status = exec_pipeline(pl, child_mode);
-    g_last_status = status;
-  }
-  return status;
+	int status = 0;
+
+	for (int i = 0; i < lst.n; i++) {
+		struct pipeline *pl = &lst.items[i];
+
+		if (pl->conn == CONN_AND && status != 0)
+			continue;
+		if (pl->conn == CONN_OR && status == 0)
+			continue;
+		status = exec_pipeline(pl, child_mode);
+		g_last_status = status;
+	}
+	return status;
 }
 
 /* ------------------------------------------------------------------- main */
 
-static void usage(FILE *out) {
-  fprintf(out,
-          "usage: cmd-pty [-c COMMAND] [--policy FILE] [--pty=auto|always|never]\n"
-          "\n"
-          "Runs COMMAND (or stdin) through a policy-gated mini-shell backed by a PTY.\n"
-          "Only commands named in the policy file may run.  Commands inside $(...)\n"
-          "and `...` are checked against the same policy.\n");
+static void show_help(FILE *out)
+{
+	fprintf(out,
+		"usage: cmd-pty [-c COMMAND] [--policy FILE] [--pty=auto|always|never]\n"
+		"\n"
+		"Runs COMMAND (or stdin) through a policy-gated mini-shell backed by a PTY.\n"
+		"Only commands named in the policy file may run.  Commands inside $(...)\n"
+		"and `...` are checked against the same policy.\n");
 }
 
-int main(int argc, char **argv) {
-  const char *command = NULL;
-  const char *policy = getenv("CMDPTY_POLICY");
+int main(int argc, char **argv)
+{
+	const char *command = NULL;
+	const char *policy = getenv("CMDPTY_POLICY");
 
-  for (int i = 1; i < argc; i++) {
-    if (strcmp(argv[i], "-h") == 0 || strcmp(argv[i], "--help") == 0) {
-      usage(stdout);
-      return 0;
-    } else if (strcmp(argv[i], "-c") == 0) {
-      if (++i >= argc) die("-c needs an argument");
-      command = argv[i];
-    } else if (strcmp(argv[i], "--policy") == 0) {
-      if (++i >= argc) die("--policy needs an argument");
-      policy = argv[i];
-    } else if (strncmp(argv[i], "--pty=", 6) == 0) {
-      const char *v = argv[i] + 6;
-      if (strcmp(v, "auto") == 0) g_pty_mode = 0;
-      else if (strcmp(v, "always") == 0) g_pty_mode = 1;
-      else if (strcmp(v, "never") == 0) g_pty_mode = 2;
-      else die("invalid --pty value: %s", v);
-    } else {
-      usage(stderr);
-      return 2;
-    }
-  }
+	for (int i = 1; i < argc; i++) {
+		if (strcmp(argv[i], "-h") == 0 ||
+		    strcmp(argv[i], "--help") == 0) {
+			show_help(stdout);
+			return 0;
+		} else if (strcmp(argv[i], "-c") == 0) {
+			if (++i >= argc)
+				die("-c needs an argument");
+			command = argv[i];
+		} else if (strcmp(argv[i], "--policy") == 0) {
+			if (++i >= argc)
+				die("--policy needs an argument");
+			policy = argv[i];
+		} else if (strncmp(argv[i], "--pty=", 6) == 0) {
+			const char *v = argv[i] + 6;
 
-  if (!policy) policy = "policy.conf";
-  load_policy(policy);
+			if (strcmp(v, "auto") == 0)
+				g_pty_mode = 0;
+			else if (strcmp(v, "always") == 0)
+				g_pty_mode = 1;
+			else if (strcmp(v, "never") == 0)
+				g_pty_mode = 2;
+			else
+				die("invalid --pty value: %s", v);
+		} else {
+			show_help(stderr);
+			return 2;
+		}
+	}
 
-  signal(SIGPIPE, SIG_IGN);
+	if (!policy)
+		policy = "policy.conf";
+	load_policy(policy);
+	signal(SIGPIPE, SIG_IGN);
+	if (command)
+		return run_source(command, false) & 0xff;
+	if (!isatty(STDIN_FILENO)) {
+		struct strbuf src;
 
-  if (command) return run_source(command, false) & 0xff;
+		str_init(&src);
+		char buf[4096];
+		ssize_t n;
 
-  if (!isatty(STDIN_FILENO)) {
-    Str src;
-    str_init(&src);
-    char buf[4096];
-    ssize_t n;
-    while ((n = read(STDIN_FILENO, buf, sizeof buf)) > 0) str_putn(&src, buf, (size_t)n);
+		while ((n = read(STDIN_FILENO, buf, sizeof(buf))) > 0)
+			str_putn(&src, buf, (size_t)n);
+		int status = run_source(src.buf, false) & 0xff;
 
-    int status = run_source(src.buf, false) & 0xff;
-    free(src.buf);
-    return status;
-  }
+		free(src.buf);
+		return status;
+	}
 
-  for (;;) {
-    fputs("cmd-pty> ", stderr);
-    fflush(stderr);
+	for (;;) {
+		fputs("cmd-pty> ", stderr);
+		fflush(stderr);
+		char *line = NULL;
+		size_t cap = 0;
+		ssize_t n = getline(&line, &cap, stdin);
 
-    char *line = NULL;
-    size_t cap = 0;
-    ssize_t n = getline(&line, &cap, stdin);
-    if (n < 0) {
-      free(line);
-      break;
-    }
-    run_source(line, false);
-    free(line);
-  }
-  return g_last_status & 0xff;
+		if (n < 0) {
+			free(line);
+			break;
+		}
+		run_source(line, false);
+		free(line);
+	}
+	return g_last_status & 0xff;
 }
