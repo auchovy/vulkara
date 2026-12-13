@@ -51,22 +51,32 @@ recognize them; there they are ordinary names and the policy decides.
 
 ## Policy
 
-One bare command name per line. Missing or empty policy is a hard failure — it
-refuses to run anything rather than defaulting to allow.
+One command per line. The first token is the name; every token after it is a
+flag that command must never receive. Missing or empty policy is a hard failure
+— it refuses to run anything rather than defaulting to allow.
 
 ```conf
 ls
 cat
 grep
-wc
+sort -o --output
 ```
+
+Flags are matched against the command's arguments:
+
+- `-o` also matches `-oFILE` and a bundled `-ro`;
+- `--output` also matches `--output=FILE` and an abbreviation such as `--outp`;
+- arguments after `--` are not options and are not checked.
+
+Matching is textual, so a policy flag can also hit a value that looks like one
+(`grep -e -o`); that is the safe direction.
 
 Keep out of the policy anything that can execute another program (`sh`, `env`,
 `sudo`, `xargs`, `find`, `awk`, `perl`, `python`, ...). The list only controls
 which program runs, not what that program may read or write; if `cat` is
-allowed, every file `cat` can open is readable, and a command such as
-`sort -o` can still write a file through its own options. The language itself
-offers no `>`, so it cannot be used to write one.
+allowed, every file `cat` can open is readable. Commands can still write
+through their own options, so flags such as `sort -o` belong in the policy.
+The language itself offers no `>`, so it cannot be used to write one.
 
 ## Syntax
 

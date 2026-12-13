@@ -1,22 +1,18 @@
 // SPDX-License-Identifier: MIT
 /*
- * ptyc — a policy-gated command runner that hands its children a real PTY.
+ * ptyc —— 受策略约束的命令执行器，为每个子进程分配真实 PTY。
  *
- * The point of this program is NOT to forward a shell.  If you hand the whole
- * line to /bin/sh -c, the allow-list is decorative: `$(...)`, `env`, `sh -c`,
- * `xargs` and friends all punch straight through it.  So this program owns the
- * language: it lexes, parses, expands and executes the line itself, and it
- * checks argv[0] of every simple command — including commands that appear
- * inside command substitutions — against the policy before anything runs.
+ * 这个程序的重点不是转发 shell。若把整行交给 /bin/sh -c，白名单就是摆设：
+ * `$(...)`、`env`、`sh -c`、`xargs` 之类都能直接穿透。所以语言由本程序自己
+ * 拥有：词法、语法、展开、执行全部自己做，并在运行前按策略检查每条简单命令
+ * 的 argv[0]——包括命令替换里出现的命令。
  *
- * Supported syntax: words, '...' "..." \escapes, $VAR, ${VAR}, $?, $(...),
- * `...`, ; && || | < 2>&1, and newlines as separators.
+ * 支持的语法：单词、'...' "..." \转义、$VAR、${VAR}、$?、$(...)、
+ * `...`、; && || | < 2>&1，以及换行分隔。
  *
- * Deliberately unsupported: output redirection (`>`, `>>`, `N>`), word
- * splitting, globbing, job control and heredocs.  File output is rejected
- * because an allow-listed command must not be able to write files behind the
- * policy's back.  Word splitting and globbing are omitted so a value can never
- * silently turn into a different argument vector.
+ * 刻意不支持：输出重定向（`>`、`>>`、`N>`）、单词拆分、通配、作业控制和
+ * heredoc。禁止写文件，是因为白名单里的命令不能绕过策略落盘；不做单词拆分
+ * 和通配，是为了让一个值永远不会悄悄变成另一个参数向量。
  */
 
 #if !defined(__APPLE__)
@@ -52,7 +48,7 @@
 
 extern char **environ;
 
-/* ------------------------------------------------------------------ utils */
+/* ------------------------------------------------------------------ 工具 */
 
 static void die(const char *fmt, ...)
 	__attribute__((noreturn, format(printf, 1, 2)));
@@ -191,10 +187,36 @@ static void write_all(int fd, const char *p, size_t n)
 	}
 }
 
-/* ---------------------------------------------------------------- policy */
+/* ---------------------------------------------------------------- 策略 */
 
-static char **g_policy;
+struct policy_rule {
+	char *name;
+	char **deny;
+	size_t ndeny;
+};
+
+static struct policy_rule *g_policy;
 static size_t g_policy_n;
+
+static struct policy_rule *policy_find(const char *name)
+{
+	for (size_t i = 0; i < g_policy_n; i++)
+		if (strcmp(g_policy[i].name, name) == 0)
+			return &g_policy[i];
+
+	return NULL;
+}
+
+static struct policy_rule *policy_add(const char *name)
+{
+	struct policy_rule *rule;
+
+	g_policy = xrealloc(g_policy, sizeof(*g_policy) * (g_policy_n + 1));
+	rule = &g_policy[g_policy_n++];
+	*rule = (struct policy_rule){.name = xstrdup(name)};
+
+	return rule;
+}
 
 static void load_policy(const char *path)
 {
@@ -205,10 +227,11 @@ static void load_policy(const char *path)
 
 	char *line = NULL;
 	size_t cap = 0;
-	size_t n = 0;
 
 	while (getline(&line, &cap, f) != -1) {
 		char *p = line;
+		struct policy_rule *rule;
+		char *end;
 
 		while (*p == ' ' || *p == '\t')
 			p++;
@@ -216,43 +239,122 @@ static void load_policy(const char *path)
 		if (*p == '#' || *p == '\n' || *p == '\0')
 			continue;
 
-		char *end = p;
-
+		end = p;
 		while (*end && *end != '\n' && *end != ' ' && *end != '\t')
 			end++;
 
-		g_policy = xrealloc(g_policy, sizeof(char *) * (n + 1));
-		g_policy[n++] = xstrndup(p, (size_t)(end - p));
+		char saved = *end;
+
+		*end = '\0';
+
+		rule = policy_find(p);
+		if (!rule)
+			rule = policy_add(p);
+
+		*end = saved;
+		p = end;
+
+		/* 命令之后的 token 是该命令绝不能收到的 flag。 */
+		for (;;) {
+			while (*p == ' ' || *p == '\t')
+				p++;
+
+			if (*p == '#' || *p == '\n' || *p == '\0')
+				break;
+
+			end = p;
+			while (*end && *end != '\n' && *end != ' ' &&
+			       *end != '\t')
+				end++;
+
+			if (end - p < 2 || *p != '-')
+				die("policy: expected a flag, got '%.*s'",
+				    (int)(end - p),
+				    p);
+
+			rule->deny = xrealloc(
+				rule->deny, sizeof(char *) * (rule->ndeny + 1));
+			rule->deny[rule->ndeny++] =
+				xstrndup(p, (size_t)(end - p));
+
+			p = end;
+		}
 	}
 
 	free(line);
 	fclose(f);
 
-	g_policy_n = n;
-
-	if (n == 0)
+	if (g_policy_n == 0)
 		die("policy %s is empty; refusing to run anything", path);
+}
+
+/*
+ * 策略里的 flag 按 getopt 的视角匹配实参，取值偏保守：短选项同时匹配粘连
+ * 值（-oFILE）和捆绑形式（-ro）；长选项同时匹配等号形式和唯一前缀。
+ * `--` 之后的参数不是选项，不检查。
+ */
+static bool flag_matches(const char *rule, const char *arg)
+{
+	size_t len = strlen(rule);
+
+	if (rule[1] == '-') {
+		const char *eq = strchr(arg, '=');
+		size_t alen = eq ? (size_t)(eq - arg) : strlen(arg);
+
+		/* getopt_long 接受长选项的唯一前缀。 */
+		return alen > 2 && alen <= len && strncmp(arg, rule, alen) == 0;
+	}
+
+	if (rule[2] == '\0') {
+		if (strncmp(arg, rule, 2) == 0)
+			return true;
+
+		if (arg[0] == '-' && arg[1] != '-')
+			for (const char *p = arg + 1; *p; p++)
+				if (*p == rule[1])
+					return true;
+
+		return false;
+	}
+
+	return strncmp(arg, rule, len) == 0 &&
+	       (arg[len] == '\0' || arg[len] == '=');
 }
 
 static bool policy_allows(const char *name)
 {
-	for (size_t i = 0; i < g_policy_n; i++)
-		if (strcmp(g_policy[i], name) == 0)
-			return true;
+	return policy_find(name) != NULL;
+}
 
-	return false;
+/* 返回命中的策略 flag；argv 可接受时返回 NULL。 */
+static const char *
+policy_denied_flag(const char *name, char *const argv[], int start)
+{
+	struct policy_rule *rule = policy_find(name);
+
+	if (!rule)
+		return NULL;
+
+	for (int i = start + 1; argv[i]; i++) {
+		if (strcmp(argv[i], "--") == 0)
+			break;
+
+		for (size_t j = 0; j < rule->ndeny; j++)
+			if (flag_matches(rule->deny[j], argv[i]))
+				return rule->deny[j];
+	}
+
+	return NULL;
 }
 
 /*
- * Completion works on words, not on the parse tree.  The line is split on the
- * same delimiters the lexer uses; the word under the cursor is either the
- * command or an argument.  Command words come from the policy.  Arguments are
- * paths, except for cd, which only takes directories.
+ * 补全基于单词，而不是语法树。按词法器相同的分隔符切分当前行，光标所在的
+ * 单词要么是命令，要么是参数。命令词从策略里取；参数按路径补全，cd 例外，
+ * 只补目录。
  *
- * Path candidates are real directory entries; a directory ends in '/', so a
- * second Tab descends into it.  Characters the lexer would treat specially are
- * backslash-escaped.  `~` is not expanded here because the lexer does not
- * expand it either, and completion never looks inside quotes.
+ * 路径候选来自真实的目录项；目录以 '/' 结尾，再按一次 Tab 就能进去。词法器
+ * 会特殊处理的字符用反斜杠转义。`~` 在这里不展开，因为词法器也不展开它；
+ * 补全同样不会看引号内部。
  */
 static bool is_word_sep(char c)
 {
@@ -262,7 +364,7 @@ static bool is_word_sep(char c)
 	return isspace((unsigned char)c) || strchr(";|&<>()", c) != NULL;
 }
 
-/* Copy a slice and drop backslashes, matching the lexer's escape rule. */
+/* 复制一段切片并去掉反斜杠，与词法器的转义规则一致。 */
 static char *unescape(const char *s, size_t len)
 {
 	char *out = xmalloc(len + 1);
@@ -320,7 +422,7 @@ static char **complete_policy(void)
 	size_t n = 0;
 
 	for (size_t i = 0; i < g_policy_n; i++)
-		out[n++] = xstrdup(g_policy[i]);
+		out[n++] = xstrdup(g_policy[i].name);
 
 	out[n] = NULL;
 
@@ -432,7 +534,7 @@ static char **complete_command(const char *line, int cursor)
 	while (start > 0 && !is_word_sep(line[start - 1]))
 		start--;
 
-	/* `>` is rejected by the lexer; do not suggest write targets. */
+	/* `>` 会被词法器拒绝，不要给出写入目标。 */
 	prev = start;
 
 	while (prev > 0 && isspace((unsigned char)line[prev - 1]))
@@ -441,7 +543,7 @@ static char **complete_command(const char *line, int cursor)
 	if (prev > 0 && line[prev - 1] == '>')
 		return NULL;
 
-	/* Start of the simple command the word belongs to. */
+	/* 当前单词所属简单命令的起点。 */
 	cmd = start;
 
 	while (cmd > 0 && !strchr(";|&(", line[cmd - 1]))
@@ -463,10 +565,9 @@ static char **complete_command(const char *line, int cursor)
 }
 
 /*
- * Commands are looked up in a fixed PATH and argv[0] may not contain a slash.
- * Otherwise `./ls` or `/tmp/ls` would sail past a name-based allow-list with a
- * trojan binary.  PTYC_PATH may widen the search, but every directory in it
- * must be unwritable by whoever supplies the command.
+ * 命令在固定 PATH 中查找，argv[0] 不允许带斜杠。否则 `./ls` 或 `/tmp/ls`
+ * 就能用一个木马绕过按名字的白名单。PTYC_PATH 可以扩大搜索范围，但其中
+ * 每个目录都必须对提供命令的人不可写。
  */
 static const char *exec_path(void)
 {
@@ -501,7 +602,7 @@ exec_command(const char *name, char *const argv[], char *const envp[])
 	_exit(127);
 }
 
-/* ----------------------------------------------------------------- lexer */
+/* ----------------------------------------------------------------- 词法 */
 
 enum token_kind {
 	T_EOF,
@@ -520,8 +621,8 @@ enum token_kind {
 
 struct token {
 	enum token_kind kind;
-	char *text; /* T_WORD payload, owned */
-	int fd;	    /* redirection fd, -1 when unspecified */
+	char *text; /* T_WORD 的内容，由本结构拥有 */
+	int fd;	    /* 重定向 fd，未指定时为 -1 */
 };
 
 struct lexer {
@@ -729,10 +830,8 @@ static void lex_next(struct lexer *l)
 		}
 
 		/*
-		 * An allow-listed command must not be able to write files
-		 * behind the policy's back, so file output is not part of the
-		 * language.  Descriptor duplication still works: 2>&1 writes
-		 * nothing.
+		 * 白名单里的命令不能绕过策略写文件，因此文件输出不属于这门
+		 * 语言。描述符复制仍然保留：2>&1 不写任何文件。
 		 */
 		if (kind == T_REDIR_OUT || kind == T_REDIR_APPEND)
 			die("output redirection is disabled");
@@ -742,7 +841,7 @@ static void lex_next(struct lexer *l)
 		return;
 	}
 
-	/* a word: scan across quotes, escapes and substitutions */
+	/* 单词：跨过引号、转义和命令替换扫描 */
 	const char *start = p;
 
 	while (*p) {
@@ -803,7 +902,7 @@ static void lex_skip_newlines(struct lexer *l)
 		lex_next(l);
 }
 
-/* ------------------------------------------------------------------ AST */
+/* ------------------------------------------------------------------ 语法树 */
 
 struct redir {
 	int fd;
@@ -944,7 +1043,7 @@ static struct list parse(const char *src)
 	return lst;
 }
 
-/* -------------------------------------------------------------- expansion */
+/* -------------------------------------------------------------- 展开 */
 
 struct shell_var {
 	struct shell_var *next;
@@ -1303,7 +1402,7 @@ static bool has_redir(const struct expanded *ex, int fd)
 	return false;
 }
 
-/* -------------------------------------------------------------- execution */
+/* -------------------------------------------------------------- 执行 */
 
 static void set_pty_termios(int slave)
 {
@@ -1340,7 +1439,7 @@ static pid_t open_pty(int *master_out)
 	return slave;
 }
 
-/* 0 = auto, 1 = always (default), 2 = never */
+/* 0 = 自动，1 = 总是（默认），2 = 从不 */
 static int g_pty_mode = 1;
 
 static bool want_pty(bool child_mode)
@@ -1415,8 +1514,8 @@ static int exec_pipeline(struct pipeline *pl, bool child_mode)
 	struct expanded *ex =
 		xmalloc(sizeof(struct expanded) * (size_t)pl->ncmds);
 
-	/* Expand and vet the entire pipeline before spawning anything.  This
-	 * keeps a rejected tail from leaving half a pipeline running.
+	/* 启动任何进程之前先把整条管道展开并检查完，避免被拒绝的后半段
+	 * 留下半条正在运行的管道。
 	 */
 	for (int i = 0; i < pl->ncmds; i++) {
 		expand_cmd(&pl->cmds[i], &ex[i]);
@@ -1453,6 +1552,14 @@ static int exec_pipeline(struct pipeline *pl, bool child_mode)
 
 		if (!policy_allows(name)) {
 			warnx("denied: '%s' is not in the policy", name);
+			return 126;
+		}
+
+		const char *denied =
+			policy_denied_flag(name, ex[i].argv, start);
+
+		if (denied) {
+			warnx("denied: '%s' does not take %s", name, denied);
 			return 126;
 		}
 	}
@@ -1516,9 +1623,8 @@ static int exec_pipeline(struct pipeline *pl, bool child_mode)
 					_exit(1);
 			}
 
-			/* Drop the PTY descriptors in every child.  A stray
-			 * slave fd keeps the master from ever reaching EOF, and
-			 * a stray master is pointless.
+			/* 每个子进程里都要关掉 PTY 描述符。残留的 slave 会让
+			 * master 永远等不到 EOF，残留的 master 则毫无意义。
 			 */
 			if (use_pty && slave >= 0)
 				close(slave);
@@ -1536,8 +1642,7 @@ static int exec_pipeline(struct pipeline *pl, bool child_mode)
 				start++;
 			}
 
-			/* A tty, but not a colour-capable one: plain text
-			 * output, no escapes.
+			/* 是 tty，但不支持颜色：纯文本输出，不带转义序列。
 			 */
 			setenv("TERM", "dumb", 1);
 			setenv("NO_COLOR", "1", 1);
@@ -1628,7 +1733,7 @@ static int run_source(const char *src, bool child_mode)
 	return status;
 }
 
-/* ------------------------------------------------------------------- main */
+/* ------------------------------------------------------------------- 主程序 */
 
 static void show_help(FILE *out)
 {
@@ -1640,11 +1745,10 @@ static void show_help(FILE *out)
 		"and `...` are checked against the same policy.\n");
 }
 
-/* ---------------------------------------------------------------- repl */
+/* ---------------------------------------------------------------- 交互 */
 
 /*
- * Match a whole line against a builtin name, ignoring surrounding blanks.
- * Anything else is left to the parser.
+ * 将整行与内建命令名比较，忽略首尾空白；其他内容交给解析器。
  */
 static bool line_equals(const char *line, const char *word)
 {
@@ -1664,11 +1768,10 @@ static bool line_equals(const char *line, const char *word)
 }
 
 /*
- * The two builtins exist at the prompt only.  -c and piped input go straight
- * to run_source(), so an `exit` there is just another name for the policy to
- * accept or deny.
+ * 两个内建命令只在提示符下有效。-c 和管道输入直接进入 run_source()，
+ * 那里的 `exit` 只是普通命令名，由策略决定放行还是拒绝。
  *
- * Returns true when the REPL should stop.
+ * REPL 需要停止时返回 true。
  */
 static bool repl_line(char *line)
 {
@@ -1707,8 +1810,8 @@ int main(int argc, char **argv)
 		die("out of memory");
 
 	/*
-	 * One option per line reads better than the one-argument-per-line
-	 * layout clang-format forces with BinPackArguments disabled.
+	 * 一行一个选项，比 clang-format 在关闭 BinPackArguments 后强制的
+	 * 一参一行更好读。
 	 */
 	/* clang-format off */
 	if (argparse_add1(ap, &opt_cmd, "c", NULL,
@@ -1742,7 +1845,7 @@ int main(int argc, char **argv)
 		return 2;
 	}
 
-	/* Option values point into argv and stay valid after the destroy. */
+	/* 选项值指向 argv，destroy 之后仍然有效。 */
 	command = opt_cmd ? opt_cmd->sval : NULL;
 	policy = opt_policy ? opt_policy->sval : getenv("PTYC_POLICY");
 	pty = opt_pty ? opt_pty->sval : NULL;
