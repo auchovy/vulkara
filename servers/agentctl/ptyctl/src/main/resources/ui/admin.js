@@ -202,13 +202,13 @@ function openDialog({ title, description, body, footer }) {
 	return dlg;
 }
 
-function formDialog({ title, description, fields, submitText, validate, onSubmit }) {
+function formDialog({ title, description, fields, submitText, validate, onSubmit, aside }) {
 	const error = h('p', { class: 'form-error', role: 'alert' });
 	const cancel = h('button', { type: 'button', class: 'btn' }, '取消');
 	const submit = h('button', { type: 'submit', class: 'btn', dataset: { solid: '' } }, submitText);
 	const form = h('form', {},
 		h('div', { class: 'dlg-body' }, ...fields),
-		h('div', { class: 'dlg-foot' }, error, cancel, submit));
+		h('div', { class: 'dlg-foot' }, aside || null, error, cancel, submit));
 	const dlg = h('dialog', { class: 'dlg' },
 		h('div', { class: 'dlg-head' },
 			h('h2', { class: 'dlg-title', text: title }),
@@ -543,7 +543,7 @@ async function renderAppsHome(ticket) {
 
 async function renderApp(id, ticket) {
 	const [app, nodes] = await Promise.all([
-		api('/info?id=' + id),
+		api('/api/apps/' + id),
 		state.me.admin ? api('/api/nodes') : Promise.resolve(null),
 	]);
 
@@ -765,187 +765,143 @@ function resultBlock(result) {
 
 /* --------------------------------------------------------------- 服务编辑 */
 
-function signature(services) {
-	return JSON.stringify(services.map((service) => ({
-		name: service.name,
-		keys: service.keys,
-	})));
-}
-
 function servicesSection(app, refreshTerminal, updateMeta) {
-	const services = (app.services || []).map((service) => ({
-		name: service.name,
-		keys: [...service.keys],
-	}));
-
-	let saved = signature(services);
-	let inputs = [];
-
-	const rows = h('div');
-	const error = h('p', { class: 'form-error', hidden: true, role: 'alert' });
-	const status = h('span', { class: 'save-state', role: 'status' });
-	const add = h('button', { type: 'button', class: 'link' }, '添加服务');
-	const save = h('button', { type: 'submit', class: 'btn', disabled: true }, '保存服务');
-	const form = h('form', { class: 'section' },
+	const body = h('div');
+	const add = h('button', {
+		type: 'button',
+		class: 'btn',
+		dataset: { solid: '' },
+	}, '新增服务');
+	const section = h('section', { class: 'section' },
 		h('div', { class: 'section-head' },
 			h('h2', { text: '服务' }),
-			h('div', { class: 'tools' }, add, status, save)),
-		rows,
-		error);
+			h('div', { class: 'tools' }, add)),
+		body);
 
-	const sync = () => {
-		const dirty = signature(services) !== saved;
-
-		save.disabled = !dirty;
-
-		if (dirty) {
-			status.textContent = '';
-			error.hidden = true;
-		}
+	const apply = (services) => {
+		app.services = services;
+		state.apps = state.apps.map((item) =>
+			item.id === app.id ? { ...item, services } : item);
+		refreshTerminal();
+		updateMeta(services);
+		drawNav();
+		draw();
 	};
 
 	const draw = () => {
-		inputs = [];
+		const services = app.services || [];
+		const online = new Set(state.nodes.map((node) => node.key));
 
-		if (!services.length) {
-			rows.replaceChildren(h('div', { class: 'empty' },
-				h('p', { text: '还没有服务。' })));
-			return;
-		}
+		body.replaceChildren(services.length
+			? h('div', { class: 'table-scroll' },
+				h('table', { class: 'table svc-table' },
+					h('thead', {},
+						h('tr', {},
+							h('th', { text: '服务名' }),
+							h('th', { text: '节点' }),
+							h('th', { class: 'cell-prompt', text: 'Prompt' }),
+							h('th', {}, h('span', { class: 'sr-only', text: '操作' })))),
+					h('tbody', {}, ...services.map((service, index) => {
+						const preview = (service.prompt || '').split('\n')
+							.map((line) => line.trim())
+							.find(Boolean);
 
-		rows.replaceChildren(...services.map(serviceRow));
+						return h('tr', {},
+							h('td', { class: 'cell-name', text: service.name }),
+							h('td', {
+								class: 'cell-list',
+								text: service.keys.length
+									? service.keys.map((key) => online.has(key)
+										? key
+										: key + '（不在线）').join('、')
+									: '未绑定',
+							}),
+							h('td', { class: 'cell-prompt' },
+								h('div', {
+									class: 'prompt-cell',
+									text: preview || '-',
+									title: service.prompt || undefined,
+								})),
+							h('td', { class: 'cell-actions' },
+								h('button', {
+									type: 'button',
+									class: 'link',
+									onclick: () => serviceDialog(app, index, apply),
+								}, '编辑'),
+								h('button', {
+									type: 'button',
+									class: 'link',
+									onclick: () => deleteService(app, index, apply),
+								}, '删除')));
+					}))))
+			: h('div', { class: 'empty' }, h('p', { text: '没有服务。' })));
 	};
 
-	function serviceRow(service, index) {
-		const name = h('input', {
-			class: 'svc-name',
-			value: service.name,
-			placeholder: '服务名',
-			'aria-label': '服务名',
-		});
-		const remove = h('button', { type: 'button', class: 'link' }, '移除');
-
-		inputs.push(name);
-		name.addEventListener('input', () => {
-			service.name = name.value;
-			sync();
-		});
-		remove.addEventListener('click', () => {
-			services.splice(index, 1);
-			draw();
-			sync();
-		});
-
-		const pick = h('button', { type: 'button', class: 'link' }, '选择节点');
-
-		pick.addEventListener('click', () => {
-			pickNodesDialog(service, () => {
-				draw();
-				sync();
-			});
-		});
-
-		const keys = h('div', { class: 'keys' },
-			...(service.keys.length
-				? service.keys.map((key) => {
-					const drop = h('button', {
-						type: 'button',
-						class: 'key-x',
-						'aria-label': '移除 ' + key,
-						text: '×',
-					});
-
-					drop.addEventListener('click', () => {
-						service.keys = service.keys.filter((item) => item !== key);
-						draw();
-						sync();
-					});
-
-					return h('span', { class: 'key' }, h('code', { text: key }), drop);
-				})
-				: [h('span', { class: 'muted', text: '无节点' })]));
-
-		return h('div', { class: 'service' },
-			h('div', { class: 'service-name' }, name, pick, remove),
-			keys);
-	}
-
-	add.addEventListener('click', () => {
-		services.push({ name: '', keys: [] });
-		draw();
-		sync();
-		inputs[inputs.length - 1]?.focus();
-	});
-
-	form.addEventListener('submit', async (event) => {
-		event.preventDefault();
-
-		const empty = services.findIndex((service) => !service.name.trim());
-
-		if (empty >= 0) {
-			error.hidden = false;
-			error.textContent = '每个服务都要有名称。';
-			inputs[empty]?.focus();
-			return;
-		}
-
-		save.disabled = true;
-		status.textContent = '保存中';
-
-		try {
-			const updated = await api('/api/apps/' + app.id, {
-				method: 'PATCH',
-				body: {
-					services: services.map((service) => ({
-						name: service.name.trim(),
-						keys: service.keys,
-					})),
-				},
-			});
-
-			services.length = 0;
-			services.push(...updated.services.map((service) => ({
-				name: service.name,
-				keys: [...service.keys],
-			})));
-			saved = signature(services);
-			app.services = updated.services;
-			state.apps = state.apps.map((item) =>
-				item.id === app.id ? { ...item, services: updated.services } : item);
-
-			draw();
-			sync();
-			refreshTerminal();
-			updateMeta(updated.services);
-			drawNav();
-			status.textContent = '已保存';
-
-			setTimeout(() => {
-				if (status.isConnected && status.textContent === '已保存')
-					status.textContent = '';
-			}, 2400);
-		} catch (failure) {
-			if (failure.expired)
-				return;
-
-			error.hidden = false;
-			error.textContent = failure.message;
-			save.disabled = false;
-		}
-	});
-
+	add.addEventListener('click', () => serviceDialog(app, -1, apply));
 	draw();
-	sync();
 
-	return form;
+	return section;
+}
+
+async function deleteService(app, index, onSaved) {
+	const service = app.services[index];
+	const confirmed = await confirmDialog({
+		title: '删除服务「' + service.name + '」？',
+		description: '服务会从项目中移除。',
+		confirmText: '删除',
+	});
+
+	if (!confirmed)
+		return;
+
+	const services = app.services
+		.filter((_, i) => i !== index)
+		.map((item) => ({
+			name: item.name,
+			prompt: item.prompt,
+			keys: item.keys,
+		}));
+
+	try {
+		const updated = await api('/api/apps/' + app.id, {
+			method: 'PATCH',
+			body: { services },
+		});
+
+		onSaved(updated.services);
+	} catch (failure) {
+		if (!failure.expired)
+			toast(failure.message);
+	}
 }
 
 /*
- * 一个服务可以部署到多个节点。对话框按节点键列出在线节点和已绑定但不在线
+ * 一个服务可以部署到多个节点。列表按节点键列出在线节点和已绑定但不在线
  * 的键，搜索只过滤列表，已选的项不会因为过滤而丢失。
  */
-function pickNodesDialog(service, onChange) {
-	const selected = new Set(service.keys);
+function serviceDialog(app, index, onSaved) {
+	const current = index >= 0 ? app.services[index] : null;
+	const name = h('input', {
+		class: 'input',
+		value: current ? current.name : '',
+		placeholder: '服务名',
+		autocomplete: 'off',
+	});
+	const prompt = h('textarea', {
+		class: 'textarea',
+		rows: 6,
+		value: current ? current.prompt : '',
+	});
+	const nameError = h('p', { class: 'field-error', role: 'alert' });
+	const nameField = field('服务名', name);
+
+	nameField.append(nameError);
+	name.addEventListener('input', () => {
+		nameError.textContent = '';
+		name.removeAttribute('data-invalid');
+	});
+
+	const selected = new Set(current ? current.keys : []);
 	const known = new Map();
 
 	for (const node of state.nodes)
@@ -955,7 +911,7 @@ function pickNodesDialog(service, onChange) {
 			meta: '',
 		});
 
-	for (const key of service.keys)
+	for (const key of selected)
 		if (!known.has(key))
 			known.set(key, { key, hint: '', meta: '不在线' });
 
@@ -976,6 +932,11 @@ function pickNodesDialog(service, onChange) {
 		autocomplete: 'off',
 	});
 	const addManual = h('button', { type: 'button', class: 'btn' }, '添加');
+	const nodes = h('div', { class: 'field' },
+		h('span', { class: 'label', text: '节点' }),
+		h('div', { class: 'picker-search' }, search, toggle),
+		list,
+		h('div', { class: 'key-add' }, manual, addManual));
 
 	const visible = () => {
 		const query = search.value.trim().toLowerCase();
@@ -1061,33 +1022,55 @@ function pickNodesDialog(service, onChange) {
 		event.preventDefault();
 		submitManual();
 	});
-
-	const cancel = h('button', { type: 'button', class: 'btn' }, '取消');
-	const apply = h('button', { type: 'button', class: 'btn', dataset: { solid: '' } }, '确定');
-	const dlg = openDialog({
-		title: service.name.trim() ? service.name + ' 的节点' : '服务的节点',
-		description: '勾选这个服务部署的节点。',
-		body: [
-			h('div', { class: 'picker-search' }, search, toggle),
-			list,
-			h('div', { class: 'key-add' }, manual, addManual),
-		],
-		footer: [count, cancel, apply],
+	search.addEventListener('input', draw);
+	search.addEventListener('keydown', (event) => {
+		if (event.key === 'Enter')
+			event.preventDefault();
 	});
 
-	search.addEventListener('input', draw);
-	cancel.addEventListener('click', () => dlg.close());
-	apply.addEventListener('click', () => {
-		const kept = service.keys.filter((key) => selected.has(key));
-		const added = [...selected].filter((key) => !service.keys.includes(key));
+	const dlg = formDialog({
+		title: index >= 0 ? '编辑服务' : '新增服务',
+		fields: [nameField, field('Prompt', prompt), nodes],
+		aside: count,
+		submitText: index >= 0 ? '保存' : '创建',
+		validate: () => {
+			if (name.value.trim())
+				return true;
 
-		service.keys = [...kept, ...added];
-		dlg.close();
-		onChange();
+			nameError.textContent = '服务名不能为空。';
+			name.setAttribute('data-invalid', '');
+			name.focus();
+
+			return false;
+		},
+		onSubmit: async () => {
+			const services = (app.services || []).map((item) => ({
+				name: item.name,
+				prompt: item.prompt,
+				keys: item.keys,
+			}));
+			const entry = {
+				name: name.value.trim(),
+				prompt: prompt.value,
+				keys: [...selected],
+			};
+
+			if (index >= 0)
+				services[index] = entry;
+			else
+				services.push(entry);
+
+			const updated = await api('/api/apps/' + app.id, {
+				method: 'PATCH',
+				body: { services },
+			});
+
+			onSaved(updated.services);
+			return undefined;
+		},
 	});
 
 	draw();
-	search.focus();
 
 	return dlg;
 }
@@ -1114,11 +1097,14 @@ function descriptionSection(app, heading) {
 		const dirty = JSON.stringify([name.value, prompt.value]) !== saved;
 
 		save.disabled = !dirty;
+		save.toggleAttribute('data-solid', dirty);
 
 		if (dirty) {
-			status.textContent = '';
+			status.textContent = '未保存';
 			error.hidden = true;
 			name.removeAttribute('data-invalid');
+		} else if (status.textContent === '未保存') {
+			status.textContent = '';
 		}
 	};
 
@@ -1137,6 +1123,7 @@ function descriptionSection(app, heading) {
 		}
 
 		save.disabled = true;
+		save.removeAttribute('data-solid');
 		status.textContent = '保存中';
 
 		try {
@@ -1166,9 +1153,9 @@ function descriptionSection(app, heading) {
 			if (failure.expired)
 				return;
 
+			sync();
 			error.hidden = false;
 			error.textContent = failure.message;
-			save.disabled = false;
 		}
 	});
 
@@ -1176,20 +1163,35 @@ function descriptionSection(app, heading) {
 }
 
 function readonlyServices(services) {
-	const body = services.length
-		? h('div', {}, ...services.map((service) => h('div', { class: 'service' },
-			h('div', { class: 'service-name' },
-				h('span', { class: 'svc-read', text: service.name })),
-			h('div', { class: 'keys' },
-				...(service.keys.length
-					? service.keys.map((key) => h('span', { class: 'key' },
-						h('code', { text: key })))
-					: [h('span', { class: 'muted', text: '无节点' })])))))
-		: h('div', { class: 'empty' }, h('p', { text: '没有服务。' }));
-
 	return h('section', { class: 'section' },
 		h('div', { class: 'section-head' }, h('h2', { text: '服务' })),
-		body);
+		services.length
+			? h('div', { class: 'table-scroll' },
+				h('table', { class: 'table svc-table' },
+					h('thead', {},
+						h('tr', {},
+							h('th', { text: '服务名' }),
+							h('th', { text: '节点' }),
+							h('th', { class: 'cell-prompt', text: 'Prompt' }))),
+					h('tbody', {}, ...services.map((service) => {
+						const preview = (service.prompt || '').split('\n')
+							.map((line) => line.trim())
+							.find(Boolean);
+
+						return h('tr', {},
+							h('td', { class: 'cell-name', text: service.name }),
+							h('td', {
+								class: 'cell-list',
+								text: service.keys.join('、') || '未绑定',
+							}),
+							h('td', { class: 'cell-prompt' },
+								h('div', {
+									class: 'prompt-cell',
+									text: preview || '-',
+									title: service.prompt || undefined,
+								})));
+					}))))
+			: h('div', { class: 'empty' }, h('p', { text: '没有服务。' })));
 }
 
 function readonlyPrompt(app) {

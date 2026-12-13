@@ -818,81 +818,6 @@ pre {
 	overflow-wrap: anywhere;
 }
 
-/* ------------------------------------------------------------ 服务编辑 */
-
-.service {
-	padding: 14px 0;
-}
-
-.service + .service {
-	border-top: 1px solid var(--rule);
-}
-
-.service:first-child {
-	padding-top: 0;
-}
-
-.service-name {
-	display: flex;
-	align-items: center;
-	gap: 16px;
-}
-
-.svc-name {
-	flex: 1;
-	min-width: 0;
-	height: 30px;
-	padding: 0 2px;
-	border: 0;
-	border-bottom: 1px solid var(--rule);
-	background: transparent;
-	font-size: 14px;
-	font-weight: 600;
-}
-
-.svc-name:hover {
-	border-bottom-color: var(--faint);
-}
-
-.svc-name:focus {
-	outline: none;
-	border-bottom-color: var(--ink);
-	box-shadow: 0 1px 0 0 var(--ink);
-}
-
-.keys {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 4px 20px;
-	min-height: 22px;
-	margin-top: 8px;
-}
-
-.key {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	font-size: 12px;
-	line-height: 18px;
-}
-
-.key-x {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	width: 16px;
-	height: 16px;
-	color: var(--muted);
-	font-size: 13px;
-	line-height: 1;
-}
-
-.key-x:hover {
-	background: var(--wash);
-	color: var(--ink);
-}
-
 .key-add {
 	display: flex;
 	flex-wrap: wrap;
@@ -991,12 +916,6 @@ pre {
 	overflow-wrap: anywhere;
 }
 
-.svc-read {
-	font-size: 14px;
-	font-weight: 600;
-	line-height: 30px;
-}
-
 /* ------------------------------------------------------------ 表格 */
 
 .table-scroll {
@@ -1075,6 +994,15 @@ pre {
 }
 
 .cell-list {
+	color: var(--muted);
+	font-size: 12px;
+}
+
+.prompt-cell {
+	max-width: 360px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 	color: var(--muted);
 	font-size: 12px;
 }
@@ -1547,15 +1475,32 @@ pre {
 		flex: 0 0 auto;
 	}
 
+	.table.svc-table {
+		min-width: 0;
+		table-layout: fixed;
+	}
+
+	.svc-table th:nth-child(1) {
+		width: 96px;
+	}
+
+	.svc-table th:last-child {
+		width: 84px;
+	}
+
+	.svc-table .cell-prompt {
+		display: none;
+	}
+
+	.svc-table .cell-list {
+		overflow-wrap: anywhere;
+	}
+
 	.key-add .input {
 		flex: 1 1 100%;
 		width: 100%;
 		max-width: none;
 		min-width: 0;
-	}
-
-	.svc-name {
-		font-size: 13px;
 	}
 
 	.dlg-foot {

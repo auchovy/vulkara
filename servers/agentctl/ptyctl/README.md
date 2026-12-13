@@ -63,8 +63,9 @@ node.
 `http://hub:7718/` is a single page, styled like the rest of the site: monospace,
 black and white, no framework.
 
-- **应用** — create an application, write the prompt agents will read, and give
-  each service a set of node keys. The node picker lists connected nodes.
+- **项目** — create a project, write the prompt agents will read, and give each
+  service a prompt and a set of node keys. The node picker lists connected
+  nodes.
 - **节点** — connected nodes, their aliases, and which applications reference
   them. A node that appears in no application cannot be executed by a
   non-admin.
@@ -97,19 +98,30 @@ Applications this caller may use:
 
 ### `GET /info?id=1`
 
-One application, with the node keys behind every service and the prompt written
-for agents:
+One project as a `text/markdown` brief for agents. The project prompt and each
+service prompt are embedded as written; every service lists its node keys.
 
-```json
-{
-  "id": 1,
-  "name": "订单系统",
-  "prompt": "订单系统的 auth、sync、order 服务。只读操作优先。",
-  "services": [
-    {"name": "auth", "keys": ["web01@10.0.0.7"]},
-    {"name": "sync", "keys": ["web02@10.0.0.8", "web03@10.0.0.9"]}
-  ]
-}
+```markdown
+# 订单系统
+
+项目 #1，2 个服务，3 个节点
+
+订单系统的 auth、sync、order 服务。只读操作优先。
+
+## auth
+
+只读登录服务，数据在 `/app/auth`。
+
+节点：
+- `web01@10.0.0.7`
+
+## sync
+
+同步任务入口。
+
+节点：
+- `web02@10.0.0.8`
+- `web03@10.0.0.9`
 ```
 
 ### `POST /exec`

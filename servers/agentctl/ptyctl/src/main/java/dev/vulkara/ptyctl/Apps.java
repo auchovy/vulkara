@@ -22,7 +22,7 @@ import java.util.TreeSet;
  * 存成 apps.json；应用少，整份读写，临时文件加原子改名。
  */
 final class Apps {
-	record Service(String name, List<String> keys) {
+	record Service(String name, String prompt, List<String> keys) {
 	}
 
 	record App(long id, String name, String prompt,
@@ -153,16 +153,22 @@ final class Apps {
 
 		for (Service s : services) {
 			String service = s.name().strip();
+			String servicePrompt = s.prompt() == null ? "" : s.prompt();
 
 			if (!validService(service))
 				throw new IllegalArgumentException(
 					"bad service name: " + s.name());
 
+			if (servicePrompt.length() > 64 * 1024)
+				throw new IllegalArgumentException(
+					"service prompt is too long");
+
 			if (!seen.add(service))
 				throw new IllegalArgumentException(
 					"duplicate service: " + service);
 
-			Service one = new Service(service, cleanKeys(s.keys()));
+			Service one = new Service(service, servicePrompt,
+						  cleanKeys(s.keys()));
 
 			clean.add(one);
 		}
@@ -223,6 +229,7 @@ final class Apps {
 
 					services.add(new Service(
 						Json.string(one.get("name"), ""),
+						Json.string(one.get("prompt"), ""),
 						List.copyOf(keys)));
 				}
 
@@ -250,6 +257,7 @@ final class Apps {
 				Map<String, Object> service = new LinkedHashMap<>();
 
 				service.put("name", s.name());
+				service.put("prompt", s.prompt());
 				service.put("keys", new ArrayList<Object>(s.keys()));
 				services.add(service);
 			}

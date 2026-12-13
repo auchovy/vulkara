@@ -287,7 +287,46 @@ final class Admin {
 		Auth.Principal who = requirePrincipal(ex);
 		Apps.App app = visible(who, queryId(ex));
 
-		sendJson(ex, 200, appJson(app));
+		send(ex, "text/markdown; charset=utf-8",
+		     infoMarkdown(app).getBytes(StandardCharsets.UTF_8));
+	}
+
+	/*
+	 * 给 agent 读的项目说明。项目和服务各自的 prompt 由用户按 Markdown
+	 * 撰写，原样嵌进对应小节；节点键跟在服务小节下面。
+	 */
+	private static String infoMarkdown(Apps.App app) {
+		StringBuilder out = new StringBuilder();
+
+		out.append("# ").append(app.name()).append("\n\n")
+		   .append("项目 #").append(app.id())
+		   .append("，").append(app.services().size()).append(" 个服务，")
+		   .append(app.allKeys().size()).append(" 个节点\n");
+
+		if (!app.prompt().isBlank())
+			out.append("\n").append(app.prompt().strip()).append("\n");
+
+		for (Apps.Service service : app.services()) {
+			out.append("\n## ").append(service.name()).append("\n");
+
+			if (!service.prompt().isBlank())
+				out.append("\n").append(service.prompt().strip())
+				   .append("\n");
+
+			out.append("\n节点：");
+
+			if (service.keys().isEmpty()) {
+				out.append("无\n");
+				continue;
+			}
+
+			out.append("\n");
+
+			for (String key : service.keys())
+				out.append("- `").append(key).append("`\n");
+		}
+
+		return out.toString();
 	}
 
 	private void exec(HttpExchange ex) throws IOException {
@@ -499,6 +538,7 @@ final class Admin {
 			Map<String, Object> one = new LinkedHashMap<>();
 
 			one.put("name", s.name());
+			one.put("prompt", s.prompt());
 			one.put("keys", new ArrayList<Object>(s.keys()));
 			services.add(one);
 		}
@@ -530,6 +570,7 @@ final class Admin {
 
 			out.add(new Apps.Service(
 				Json.string(one.get("name"), ""),
+				Json.string(one.get("prompt"), ""),
 				List.copyOf(keys)));
 		}
 
