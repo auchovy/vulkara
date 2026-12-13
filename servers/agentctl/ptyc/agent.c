@@ -438,6 +438,7 @@ static char *b64_decode(const char *src, size_t *out_len)
 	}
 
 	*out_len = len;
+	out[len] = '\0';
 
 	return out;
 }
