@@ -69,11 +69,20 @@ of a runner:
 ./ptyc --register
 ```
 
-It reads `register.conf` from the working directory: one line with the ptyctl
-`HOST[:PORT]` (port 7717 by default, IPv6 in brackets), blank lines and `#`
-comments allowed. ptyc connects out, reports its hostname and the effective
-policy, and reconnects a few seconds after the hub goes away. See
-`register.conf.example`.
+It reads `register.conf` from the working directory: a line with the ptyctl
+`HOST[:PORT]` (port 7717 by default, IPv6 in brackets), then an optional
+`token <node-token>` line. Blank lines and `#` comments are allowed. ptyc
+connects out, reports its hostname, the effective policy and the token, then
+reconnects a few seconds after the hub goes away. See `register.conf.example`.
+
+`--gettok` writes a fresh 32-character token into `register.conf` and prints it:
+
+```sh
+./ptyc --gettok
+```
+
+The file is replaced atomically with mode 0600. The same value goes into the
+hub's `--node-token`; without it the hub refuses the connection.
 
 Each remote command runs in a fresh child, so `cd` and variables do not survive
 between commands. stdin is `/dev/null`, the PTY stays off, and output streams
@@ -83,9 +92,9 @@ one loaded at startup; edit `policy.conf` and restart the node to change it.
 If the hub connection drops while a command is running, ptyc kills the whole
 process group before reconnecting, so a cancelled command does not keep running.
 
-`--register` cannot be combined with `-c`. The channel has no authentication:
-the policy is the only gate, and anyone who can reach the hub can run anything
-the policy allows on every registered node.
+`--register` cannot be combined with `-c` or `--gettok`. The node token only
+identifies the fleet to the hub; the policy is the gate for every command, and
+the hub decides which account may reach which node.
 
 ## Policy
 

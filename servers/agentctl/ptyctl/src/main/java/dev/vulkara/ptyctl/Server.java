@@ -8,7 +8,9 @@ import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -22,15 +24,20 @@ import java.util.concurrent.TimeUnit;
 /*
  * 注册中心。
  *
- * 一条连接上来先看首行：HELLO 是 ptyc 注册，其余是客户端请求。节点和客户端
- * 共用同一个端口，靠首行区分。每个连接一个虚拟线程，几千个节点也只是几千个
- * 阻塞在 read 上的虚拟线程。
+ * 一条连接上来先看首行：HELLO 是 ptyc 注册，其余必须先是 AUTH <token>，
+ * 然后才是请求。节点和客户端共用一个端口，靠首行区分。
+ *
+ * 执行权限只有两档：管理员哪台都能跑；普通账号只能跑自己获授权应用里
+ * 引用了的节点。没被任何应用引用的节点，普通账号碰不到。
  */
 final class Server {
 	private static final int READ_TIMEOUT_MS = 90_000;
 
 	private final ConcurrentHashMap<String, Node> nodes = new ConcurrentHashMap<>();
 	private final AliasStore aliases;
+	private final Apps apps;
+	private final Auth auth;
+	private final String nodeToken;
 	private final ServerSocket listener;
 	private final ScheduledExecutorService heartbeat =
 		Executors.newSingleThreadScheduledExecutor(r -> {
@@ -41,8 +48,12 @@ final class Server {
 			return t;
 		});
 
-	Server(InetSocketAddress bind, Path aliasFile) throws IOException {
-		aliases = new AliasStore(aliasFile);
+	Server(InetSocketAddress bind, Path aliasFile, String nodeToken,
+	       Auth auth, Apps apps) throws IOException {
+		this.aliases = new AliasStore(aliasFile);
+		this.nodeToken = nodeToken;
+		this.auth = auth;
+		this.apps = apps;
 		listener = new ServerSocket();
 		listener.setReuseAddress(true);
 		listener.bind(bind);
@@ -52,13 +63,27 @@ final class Server {
 		return (InetSocketAddress) listener.getLocalSocketAddress();
 	}
 
+	Map<String, String> aliasSnapshot() {
+		return aliases.snapshot();
+	}
+
+	List<Node> nodes() {
+		return new ArrayList<>(nodes.values());
+	}
+
+	Node node(String key) {
+		return nodes.get(key);
+	}
+
 	void run() throws IOException {
 		heartbeat.scheduleAtFixedRate(this::pingAll, 30, 30, TimeUnit.SECONDS);
 
-		System.err.println("ptyctl listening on " + address());
-		System.err.println("aliases: " + aliases.path().toAbsolutePath());
-		System.err.println("no authentication: anyone who can reach this port " +
-				   "can run policy-allowed commands on every node");
+		System.err.println("ptyctl nodes:   " + address());
+		System.err.println("ptyctl aliases: " +
+				   aliases.path().toAbsolutePath());
+		System.err.println(nodeToken == null ?
+			"node token:     none (anyone who can reach this port may register)" :
+			"node token:     required");
 
 		for (;;) {
 			Socket socket = listener.accept();
@@ -70,6 +95,8 @@ final class Server {
 	void remove(Node node) {
 		nodes.remove(node.key, node);
 	}
+
+	/* --------------------------------------------------------- 连接入口 */
 
 	private void handle(Socket socket) {
 		boolean owned = false;
@@ -86,23 +113,52 @@ final class Server {
 			if (line == null)
 				return;
 
-			String[] parts = line.split(" ", 4);
+			String[] parts = line.split(" ", 5);
 
-			if (!parts[0].equals("HELLO"))
-				socket.setSoTimeout(0);
-
-			switch (parts[0]) {
-			case "HELLO" -> {
+			if (parts[0].equals("HELLO")) {
 				register(socket, in, out, parts);
 				owned = true;
+				return;
 			}
-			case "LIST" -> list(out, false);
-			case "LISTV" -> list(out, true);
-			case "ALIAS" -> setAlias(out, parts);
-			case "UNALIAS" -> removeAlias(out, parts);
-			case "EXEC" -> execute(in, out, parts);
-			default -> Wire.writeLine(out,
-				"ERR " + Wire.b64("unknown request: " + parts[0]));
+
+			Auth.Principal who = identify(in, out, parts);
+
+			if (who == null)
+				return;
+
+			String[] request = parts;
+
+			if (parts[0].equals("AUTH")) {
+				String next = Wire.readLine(in);
+
+				if (next == null)
+					return;
+
+				request = next.split(" ", 5);
+			}
+
+			socket.setSoTimeout(0);
+
+			switch (request[0]) {
+			case "LIST" -> list(who, out, false);
+			case "LISTV" -> list(who, out, true);
+			case "ALIAS" -> {
+				if (!who.admin())
+					Wire.writeLine(out, "ERR " + Wire.b64(
+						"admin only"));
+				else
+					setAlias(out, request);
+			}
+			case "UNALIAS" -> {
+				if (!who.admin())
+					Wire.writeLine(out, "ERR " + Wire.b64(
+						"admin only"));
+				else
+					removeAlias(out, request);
+			}
+			case "EXEC" -> execute(who, in, out, request);
+			default -> Wire.writeLine(out, "ERR " + Wire.b64(
+				"unknown request: " + request[0]));
 			}
 		} catch (IOException ignored) {
 			// 对端断开，连接到此为止
@@ -117,12 +173,42 @@ final class Server {
 		}
 	}
 
+	/* 首行必须是 AUTH <token>；返回 null 表示已经回过错误。 */
+	private Auth.Principal identify(BufferedReader in, OutputStream out,
+					String[] parts) throws IOException {
+		if (!parts[0].equals("AUTH")) {
+			Wire.writeLine(out, "ERR " + Wire.b64(
+				"AUTH <token> required"));
+			return null;
+		}
+
+		if (parts.length < 2) {
+			Wire.writeLine(out, "ERR " + Wire.b64(
+				"AUTH needs a token"));
+			return null;
+		}
+
+		Auth.Principal who = auth.token(parts[1]);
+
+		if (who == null) {
+			Wire.writeLine(out, "ERR " + Wire.b64("invalid token"));
+			return null;
+		}
+
+		return who;
+	}
+
 	private void register(Socket socket, BufferedReader in, OutputStream out,
 			      String[] parts) throws IOException {
-		if (parts.length < 4 || !parts[1].equals("1")) {
+		if (parts.length < 4) {
 			Wire.writeLine(out, "ERR " + Wire.b64("bad hello"));
 			return;
 		}
+
+		String token = parts.length > 4 ? Wire.unb64String(parts[4]) : null;
+
+		if (!hello(socket, out, parts[1], token))
+			return;
 
 		socket.setSoTimeout(READ_TIMEOUT_MS);
 
@@ -137,7 +223,32 @@ final class Server {
 		Wire.writeLine(out, "OK " + Wire.b64(node.key));
 	}
 
-	private void list(OutputStream out, boolean verbose) throws IOException {
+	private boolean hello(Socket socket, OutputStream out, String version,
+			      String token) throws IOException {
+		if (!version.equals("1") && !version.equals("2")) {
+			Wire.writeLine(out, "ERR " + Wire.b64("bad hello"));
+			return false;
+		}
+
+		if (nodeToken == null)
+			return true;
+
+		if (!version.equals("2") || token == null ||
+		    !MessageDigest.isEqual(nodeToken.getBytes(
+						    StandardCharsets.UTF_8),
+					   token.getBytes(
+						    StandardCharsets.UTF_8))) {
+			Wire.writeLine(out, "ERR " + Wire.b64("bad node token"));
+			return false;
+		}
+
+		return true;
+	}
+
+	/* ------------------------------------------------------------ 节点列表 */
+
+	private void list(Auth.Principal who, OutputStream out, boolean verbose)
+		throws IOException {
 		Map<String, List<String>> byNode = new HashMap<>();
 
 		for (Map.Entry<String, String> e : aliases.snapshot().entrySet())
@@ -149,6 +260,9 @@ final class Server {
 		sorted.sort(Comparator.comparing(n -> n.key));
 
 		for (Node node : sorted) {
+			if (!maySee(who, node.key))
+				continue;
+
 			List<String> names = byNode.getOrDefault(node.key, List.of());
 
 			Wire.writeLine(out, "NODE " + Wire.b64(node.key) + " " +
@@ -158,16 +272,31 @@ final class Server {
 		}
 
 		for (Map.Entry<String, String> e : aliases.snapshot().entrySet())
-			if (!nodes.containsKey(e.getValue()))
+			if (!nodes.containsKey(e.getValue()) &&
+			    maySee(who, e.getValue()))
 				Wire.writeLine(out, "OFFLINE " + Wire.b64(e.getKey()) +
 					" " + Wire.b64(e.getValue()));
 
 		Wire.writeLine(out, "END");
 	}
 
+	private boolean maySee(Auth.Principal who, String key) {
+		if (who.admin())
+			return true;
+
+		for (long id : apps.claimedBy(key))
+			if (who.mayUse(id))
+				return true;
+
+		return false;
+	}
+
+	/* ---------------------------------------------------------------- 别名 */
+
 	private void setAlias(OutputStream out, String[] parts) throws IOException {
 		if (parts.length < 3) {
-			Wire.writeLine(out, "ERR " + Wire.b64("ALIAS needs a name and a node"));
+			Wire.writeLine(out, "ERR " + Wire.b64(
+				"ALIAS needs a name and a node"));
 			return;
 		}
 
@@ -200,10 +329,13 @@ final class Server {
 		Wire.writeLine(out, "OK");
 	}
 
-	private void execute(BufferedReader in, OutputStream out, String[] parts)
-		throws IOException {
+	/* ---------------------------------------------------------------- 执行 */
+
+	private void execute(Auth.Principal who, BufferedReader in, OutputStream out,
+			     String[] parts) throws IOException {
 		if (parts.length < 3) {
-			Wire.writeLine(out, "ERR " + Wire.b64("EXEC needs a node and a command"));
+			Wire.writeLine(out, "ERR " + Wire.b64(
+				"EXEC needs a node and a command"));
 			return;
 		}
 
@@ -213,6 +345,12 @@ final class Server {
 
 		if (node == null) {
 			Wire.writeLine(out, "ERR " + Wire.b64(noMatch(target)));
+			return;
+		}
+
+		if (!maySee(who, node.key)) {
+			Wire.writeLine(out, "ERR " + Wire.b64(
+				"not authorized for " + node.key));
 			return;
 		}
 
@@ -233,14 +371,15 @@ final class Server {
 
 			request.cancelled = true;
 
-			if (request.started)
+			if (request.started && !request.finished)
 				node.abort();
 		});
 
 		int code;
 
 		try {
-			code = node.run(command, out, request);
+			code = node.run(command, data -> Wire.writeLine(out,
+				"OUT " + Wire.b64(data)), request);
 		} catch (IOException e) {
 			if (request.started)
 				node.abort();
@@ -250,6 +389,44 @@ final class Server {
 		}
 
 		Wire.writeLine(out, "DONE " + code);
+	}
+
+	/* 供管理面调用：一次一条命令，超时就断开节点（ptyc 会杀掉进程组）。 */
+	record Result(int code, String error) {
+	}
+
+	Result run(Auth.Principal who, String key, String command, Node.Sink sink,
+		   long timeoutMs) {
+		Node node = nodes.get(key);
+
+		if (node == null)
+			return new Result(-1, "node is offline");
+
+		if (!maySee(who, key))
+			return new Result(-1, "not authorized for this node");
+
+		Node.Request request = new Node.Request();
+		Thread guard = Thread.ofVirtual().start(() -> {
+			try {
+				Thread.sleep(timeoutMs);
+			} catch (InterruptedException e) {
+				return;
+			}
+
+			request.cancelled = true;
+
+			if (request.started && !request.finished)
+				node.abort();
+		});
+
+		try {
+			return new Result(node.run(command, sink, request), null);
+		} catch (IOException e) {
+			return new Result(-1, request.cancelled ?
+					  "timed out" : e.getMessage());
+		} finally {
+			guard.interrupt();
+		}
 	}
 
 	private Node resolve(String target) {

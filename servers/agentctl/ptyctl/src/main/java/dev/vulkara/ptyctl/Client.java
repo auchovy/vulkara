@@ -5,10 +5,9 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.Socket;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /*
- * 一次性客户端：一条连接，一个请求。
+ * 一次性客户端：一条连接，一个请求。首行永远是 AUTH <token>。
  *
  * 执行命令期间额外起一个心跳线程，让 ptyctl 能分辨"客户端还活着但在等输出"
  * 和"客户端已经走了"。
@@ -19,13 +18,14 @@ final class Client {
 	private Client() {
 	}
 
-	static int exec(Address address, String target, String command)
-		throws IOException {
-		try (Socket socket = address.connect()) {
+	static int exec(Address address, String token, String target,
+			String command) throws IOException {
+		try (Socket socket = open(address, token)) {
 			BufferedReader in = Wire.reader(
 				new BufferedInputStream(socket.getInputStream()));
 			OutputStream out = socket.getOutputStream();
-			AtomicBoolean done = new AtomicBoolean();
+			java.util.concurrent.atomic.AtomicBoolean done =
+				new java.util.concurrent.atomic.AtomicBoolean();
 
 			Wire.writeLine(out, "EXEC " + Wire.b64(target) + " " +
 				Wire.b64(command));
@@ -58,8 +58,9 @@ final class Client {
 		}
 	}
 
-	static int list(Address address, boolean verbose) throws IOException {
-		try (Socket socket = address.connect()) {
+	static int list(Address address, String token, boolean verbose)
+		throws IOException {
+		try (Socket socket = open(address, token)) {
 			BufferedReader in = Wire.reader(
 				new BufferedInputStream(socket.getInputStream()));
 			OutputStream out = socket.getOutputStream();
@@ -91,19 +92,29 @@ final class Client {
 		}
 	}
 
-	static int alias(Address address, String name, String target)
-		throws IOException {
-		return simple(address, "ALIAS " + Wire.b64(name) + " " +
+	static int alias(Address address, String token, String name,
+			 String target) throws IOException {
+		return simple(address, token, "ALIAS " + Wire.b64(name) + " " +
 			      Wire.b64(target));
 	}
 
-	static int unalias(Address address, String name) throws IOException {
-		return simple(address, "UNALIAS " + Wire.b64(name));
+	static int unalias(Address address, String token, String name)
+		throws IOException {
+		return simple(address, token, "UNALIAS " + Wire.b64(name));
 	}
 
-	private static int simple(Address address, String request)
+	private static Socket open(Address address, String token)
 		throws IOException {
-		try (Socket socket = address.connect()) {
+		Socket socket = address.connect();
+
+		Wire.writeLine(socket.getOutputStream(), "AUTH " + token);
+
+		return socket;
+	}
+
+	private static int simple(Address address, String token, String request)
+		throws IOException {
+		try (Socket socket = open(address, token)) {
 			BufferedReader in = Wire.reader(
 				new BufferedInputStream(socket.getInputStream()));
 			OutputStream out = socket.getOutputStream();
@@ -125,7 +136,8 @@ final class Client {
 		}
 	}
 
-	private static void startHeartbeat(OutputStream out, AtomicBoolean done) {
+	private static void startHeartbeat(OutputStream out,
+					   java.util.concurrent.atomic.AtomicBoolean done) {
 		Thread.ofVirtual().start(() -> {
 			try {
 				while (!done.get()) {

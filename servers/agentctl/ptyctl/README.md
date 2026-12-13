@@ -1,10 +1,12 @@
 # ptyctl
 
-Registration hub for [`ptyc`](../ptyc/README.md) nodes.
+Registration hub for [`ptyc`](../ptyc/README.md) nodes, with a web console and a
+small HTTP API for agents.
 
-A ptyc started with `--register` connects out to ptyctl, reports its hostname and
-the policy it loaded, and then waits for commands. ptyctl keeps that connection
-open, binds a short alias to the node, and forwards commands by alias.
+A ptyc started with `--register` connects out, reports its hostname and the
+policy it loaded, and waits for commands. ptyctl keeps that connection open,
+groups nodes into applications, and executes commands either from the CLI or
+over HTTP.
 
 ## Build
 
@@ -13,61 +15,170 @@ mvn -o package
 java -jar target/ptyctl.jar help
 ```
 
-JDK 21, no third-party dependencies.
+JDK 21, no third-party dependencies. The console is embedded in the jar.
 
-## Use
-
-Start the hub:
+## Start
 
 ```sh
-java -jar target/ptyctl.jar serve --port 7717 --aliases aliases.conf
+java -jar target/ptyctl.jar serve \
+    --data /var/lib/ptyctl \
+    --node-token "$(head -c16 /dev/urandom | xxd -p)"
 ```
 
-Point each node at it with `register.conf` (one line, `HOST[:PORT]`, port 7717
-by default):
+- `--port` (default 7717) is the node and client protocol.
+- `--http-port` (default 7718) serves the console and the agent API.
+- `--bind` defaults to `0.0.0.0`.
+- `--data` holds `users.conf`, `tokens.conf`, `apps.json` and `aliases.conf`.
+
+On the first start, when there are no accounts, ptyctl creates `admin` with a
+random password and prints it once:
+
+```
+ptyctl: no accounts yet; created admin
+ptyctl: admin password: 4fqwf3vmwevu8yvsgt
+```
+
+Change it in the console, or reset it on the hub host with
+`java -jar ptyctl.jar passwd admin`. Data files are written atomically with mode
+0600.
+
+### Nodes
+
+`ptyc --gettok` writes a 32-character node token to `register.conf`. Put the same
+value in `--node-token`, and every node must present it in `HELLO` or the hub
+refuses the connection. Without `--node-token` any host that can reach the port
+may register, which is only safe when the port is private.
 
 ```conf
 10.0.0.5:7717
+token 0123456789abcdef0123456789abcdef
 ```
 
-then start ptyc there with `--register`. Nodes appear automatically:
+Start ptyc there with `--register`. Nodes appear as `hostname@source-ip`; the IP
+comes from the connection, not from the node, so a DHCP change makes it a new
+node.
+
+## Console
+
+`http://hub:7718/` is a single page, styled like the rest of the site: monospace,
+black and white, no framework.
+
+- **应用** — create an application, write the prompt agents will read, and give
+  each service a set of node keys. The node picker lists connected nodes.
+- **节点** — connected nodes, their aliases, and which applications reference
+  them. A node that appears in no application cannot be executed by a
+  non-admin.
+- **账号** — create accounts, set passwords, and grant applications. `admin`
+  manages everything; a normal account only sees and runs what it was granted.
+- **令牌** — named bearer tokens for agents. The value is shown once; only its
+  SHA-256 is stored. Revoking a token or deleting its account takes effect on
+  the next request.
+
+Sessions live in memory: restarting ptyctl logs browsers out. Tokens are stored
+on disk and survive restarts.
+
+## Agent API
+
+Two ways to authenticate, same authorization rules:
+
+```http
+Authorization: Bearer pctl_57125b20589333775e46eeb2c2e5d543
+```
+
+or the console's session cookie.
+
+### `GET /app/list`
+
+Applications this caller may use:
+
+```json
+{"apps":[{"id":1,"name":"订单系统"}]}
+```
+
+### `GET /info?id=1`
+
+One application, with the node keys behind every service and the prompt written
+for agents:
+
+```json
+{
+  "id": 1,
+  "name": "订单系统",
+  "prompt": "订单系统的 auth、sync、order 服务。只读操作优先。",
+  "services": [
+    {"name": "auth", "keys": ["web01@10.0.0.7"]},
+    {"name": "sync", "keys": ["web02@10.0.0.8", "web03@10.0.0.9"]}
+  ]
+}
+```
+
+### `POST /exec`
+
+```json
+{
+  "app": 1,
+  "service": "auth",
+  "command": "cd /tmp && ls -l",
+  "timeout": 300
+}
+```
+
+`service` may be omitted to run on every node in the application. `keys` may be
+given instead, but only with keys that belong to the application. The command is
+one line, passed to ptyc as-is; it is not split by the hub. `timeout` is in
+seconds (default 300, maximum 3600).
+
+All nodes run in parallel and the response keeps their order:
+
+```json
+{
+  "app": 1,
+  "results": [
+    {
+      "key": "web01@10.0.0.7",
+      "code": 0,
+      "output": "total 8\n...",
+      "truncated": false,
+      "error": null
+    }
+  ]
+}
+```
+
+`error` is set instead of a result when the node is offline, not authorized, or
+timed out. `truncated` means the output hit the 1 MiB cap. A timeout aborts the
+node connection, so ptyc kills the command's process group and reconnects.
+
+A node runs one command at a time; concurrent requests for the same key wait.
+
+## CLI
+
+The CLI authenticates with the same tokens. Keep one in `$PTYCTL_TOKEN`:
 
 ```sh
-java -jar target/ptyctl.jar list
-java -jar target/ptyctl.jar list -v          # also print each policy
-java -jar target/ptyctl.jar alias web01 web01@10.0.0.7
-java -jar target/ptyctl.jar web01 'ls -l /var/log; df -h'
-java -jar target/ptyctl.jar exec --addr 10.0.0.5:7717 web01 'uptime'
+export PTYCTL_TOKEN=pctl_...
+java -jar ptyctl.jar list
+java -jar ptyctl.jar list -v
+java -jar ptyctl.jar alias web01 web01@10.0.0.7
+java -jar ptyctl.jar web01 'ls -l /var/log; df -h'
+java -jar ptyctl.jar exec --addr 10.0.0.5:7717 web01 'uptime'
 ```
 
-The client address defaults to `$PTYCTL_ADDR`, then `127.0.0.1:7717`. The
-`ptyctl ALIAS COMMAND...` shortcut takes the address from that default only;
-use `exec --addr ...` or the environment variable to override it.
+The client address defaults to `$PTYCTL_ADDR`, then `127.0.0.1:7717`. `--token`
+overrides the environment. The `ptyctl ALIAS COMMAND...` shortcut only reads
+those defaults; use `exec --addr` to override.
 
-`NODE` in `alias` may be a node key (`hostname@ip`), a hostname, or another
-alias. A hostname that matches more than one node is rejected as ambiguous.
+`alias`, `unalias` and the address defaults are for admins. `list` shows a
+normal account only the nodes its applications reference. `NODE` may be a key, a
+hostname, or an alias; a hostname matching more than one node is ambiguous.
 
-`web01` may be run as a single argument or as several; the arguments are joined
-with spaces, so quote anything that needs its own spaces or shell characters:
+Manage tokens on the hub host, without the console:
 
 ```sh
-java -jar target/ptyctl.jar web01 'printf "a b\n"'
+java -jar ptyctl.jar token add ci-runner --user ops
+java -jar ptyctl.jar token list
+java -jar ptyctl.jar token rm 1a2b3c4d
 ```
-
-Each command runs in its own process on the node: `cd` and shell variables do
-not carry over between commands. Only one command runs per node at a time;
-another client waits for the lock.
-
-## Aliases
-
-`aliases.conf` holds one `alias node-key` per line. Entries are written with an
-atomic rename, so a crash cannot leave a half-written file. Aliases survive
-restarts and are listed as `offline` while their node is not connected.
-
-A node key is `hostname@source-ip`. The IP comes from the connection, not from
-the node, and it is part of the key: after a DHCP change the same host is a new
-node and the alias must be rebound. Do not register two hosts with the same
-name from the same IP; the second connection replaces the first.
 
 ## Protocol
 
@@ -77,25 +188,36 @@ which one it is.
 
 | Direction | Frame | Meaning |
 | --- | --- | --- |
-| node → hub | `HELLO 1 <hostname> <policy>` | register |
+| node → hub | `HELLO 2 <hostname> <policy> <token>` | register with a node token |
+| node → hub | `HELLO 1 <hostname> <policy>` | register, accepted only without `--node-token` |
 | hub → node | `OK <key>` | accepted |
 | hub → node | `EXEC <id> <command>` | run a command |
 | node → hub | `OUT <id> <data>` | output chunk |
 | node → hub | `DONE <id> <code>` | command finished |
 | hub → node | `PING` / node → hub `PONG` | keepalive, every 30s |
+| client → hub | `AUTH <token>` | first line of every client connection |
 | client → hub | `LIST` / `LISTV` | list nodes |
 | client → hub | `ALIAS <name> <node>` | bind an alias |
 | client → hub | `UNALIAS <name>` | remove an alias |
 | client → hub | `EXEC <node> <command>` | run through the hub |
 
-A node that sends nothing for 90 seconds is dropped. While a command runs, the
-node keeps answering `PING`; if a client disappears mid-command, the hub closes
-the node connection and ptyc kills the command's process group and reconnects.
+A client that sends anything before `AUTH` is rejected. A node that sends
+nothing for 90 seconds is dropped. While a command runs the node keeps answering
+`PING`; if a client disappears mid-command, the hub closes the node connection,
+and ptyc kills the command's process group and reconnects.
 
 ## Security
 
-There is no authentication. Anyone who can reach the port can run any command
-the node's policy allows on every registered node, and can rebind aliases. Run
-ptyctl on a management network, and keep ptyc's policy as narrow as the job
-allows. A policy entry for `cat` means every file that user can read; do not run
-ptyc as root.
+- The node policy is still the last gate. ptyctl never widens it, and a refused
+  command comes back as ptyc's exit status with the reason in `output`.
+- A node becomes reachable only when an application lists its key. A non-admin
+  can execute only keys from applications it was granted; an admin can execute
+  any connected node.
+- `--node-token` authenticates the node fleet. It is one shared secret, so it
+  proves "an operator installed this", not which host it is.
+- The console speaks plain HTTP. Put it behind TLS, or keep the ports on a
+  management network. Bearer tokens travel in a header and are readable by
+  anyone on the path.
+- Commands run as the ptyc user. Do not run ptyc as root, and keep its policy as
+  narrow as the job allows: an entry for `cat` means every file that user can
+  read.

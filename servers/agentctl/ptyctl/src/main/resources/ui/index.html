@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ptyctl</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/admin.css">
+</head>
+<body>
+<div class="frame">
+	<header class="manhead">
+		<div class="brand">ptyctl <span class="ver">0.1</span></div>
+		<nav id="nav" hidden>
+			<a href="#/apps" data-nav>应用</a>
+			<a href="#/nodes" data-admin data-nav>节点</a>
+			<a href="#/users" data-admin data-nav>账号</a>
+			<a href="#/tokens" data-nav>令牌</a>
+			<span class="note" id="who"></span>
+			<button type="button" id="logout">退出</button>
+		</nav>
+	</header>
+	<main id="view"></main>
+</div>
+<script src="/admin.js"></script>
+</body>
+</html>

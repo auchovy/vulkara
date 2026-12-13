@@ -22,6 +22,11 @@ final class Node {
 	private static final int DONE = 2;
 	private static final int LOST = 3;
 
+	/* 输出落到哪里：TCP 客户端包成帧，HTTP 客户端写进缓冲区。 */
+	interface Sink {
+		void write(byte[] data) throws IOException;
+	}
+
 	private record Frame(int kind, byte[] data, int code) {
 	}
 
@@ -83,10 +88,10 @@ final class Node {
 	static final class Request {
 		volatile boolean started;
 		volatile boolean cancelled;
+		volatile boolean finished;
 	}
 
-	int run(String command, OutputStream clientOut, Request request)
-		throws IOException {
+	int run(String command, Sink sink, Request request) throws IOException {
 		exec.lock();
 
 		try {
@@ -108,8 +113,7 @@ final class Node {
 				}
 
 				if (frame.kind() == OUT) {
-					Wire.writeLine(clientOut,
-						       "OUT " + Wire.b64(frame.data()));
+					sink.write(frame.data());
 					continue;
 				}
 
@@ -122,6 +126,11 @@ final class Node {
 			Thread.currentThread().interrupt();
 			throw new IOException("interrupted");
 		} finally {
+			/*
+			 * 命令已经结束。客户端只会在收到 DONE 之后断开，所以先
+			 * 置位，断开线程就不会把它当成中途取消去杀连接。
+			 */
+			request.finished = true;
 			exec.unlock();
 		}
 	}
