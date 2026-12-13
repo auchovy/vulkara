@@ -16,7 +16,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.TreeSet;
-import java.util.stream.Stream;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 
@@ -109,45 +108,80 @@ public class CatalogService {
    * a known platform is left out rather than shown as a dead button.
    */
   public List<Catalog.AppEntry> apps(String channel) {
+    return builds(channel).values().stream().map(List::getFirst).toList();
+  }
+
+  /**
+   * What a platform published before its newest build. The newest one is already the page's download button, so it is
+   * never repeated here; the rest stay reachable by version.
+   */
+  public List<Catalog.AppEntry> history(String channel) {
+    return builds(channel).values().stream()
+        .flatMap(entries -> entries.stream().skip(1))
+        .sorted(
+            Comparator.comparing(Catalog.AppEntry::version, SemVer::compare)
+                .reversed()
+                .thenComparing(Catalog.AppEntry::platform))
+        .toList();
+  }
+
+  private TreeMap<String, List<Catalog.AppEntry>> builds(String channel) {
     var local =
         repository.listPublished(Artifact.Kind.app).stream()
             .filter(artifact -> artifact.channel().equals(channel))
             .filter(CatalogService::isBuild)
             .filter(artifact -> !artifact.version().isBlank() && !artifact.platform().isBlank())
-            .collect(
-                Collectors.toMap(
-                    Artifact::platform,
-                    artifact -> artifact,
-                    (left, right) -> SemVer.compare(left.version(), right.version()) >= 0 ? left : right));
+            .collect(Collectors.groupingBy(Artifact::platform));
 
     var byPlatform = mirrors.list(channel).stream().collect(Collectors.groupingBy(AppMirror::platform));
     var platforms = new TreeSet<String>(local.keySet());
     platforms.addAll(byPlatform.keySet());
 
-    return platforms.stream()
-        .map(platform -> app(channel, platform, local.get(platform), byPlatform.getOrDefault(platform, List.of())))
-        .toList();
+    var builds = new TreeMap<String, List<Catalog.AppEntry>>();
+    for (var platform : platforms) {
+      builds.put(
+          platform,
+          entries(
+              channel,
+              platform,
+              local.getOrDefault(platform, List.of()),
+              byPlatform.getOrDefault(platform, List.of())));
+    }
+    return builds;
   }
 
   /**
-   * One platform's newest build and every host that serves it. A build uploaded here keeps its local address as one
-   * of the nodes, so a page can offer "本站" beside the mirrors without a second source of truth.
+   * Every build a platform has published, newest first. An upload and the mirrors that serve the same version are one
+   * build: the hosts are its nodes, so a page offers "本站" beside the mirrors without a second source of truth.
    */
-  private Catalog.AppEntry app(
-      String channel, String platform, Artifact local, List<AppMirror> candidates) {
-    var version =
-        Stream.concat(
-                local == null ? Stream.<String>empty() : Stream.of(local.version()),
-                candidates.stream().map(AppMirror::version))
-            .max(SemVer::compare)
-            .orElse("");
+  private List<Catalog.AppEntry> entries(
+      String channel, String platform, List<Artifact> local, List<AppMirror> candidates) {
+    var versions = new TreeSet<String>((left, right) -> SemVer.compare(right, left));
+    local.forEach(artifact -> versions.add(artifact.version()));
+    candidates.forEach(mirror -> versions.add(mirror.version()));
+
+    return versions.stream()
+        .map(version -> entry(channel, platform, version, local, candidates))
+        .toList();
+  }
+
+  private Catalog.AppEntry entry(
+      String channel,
+      String platform,
+      String version,
+      List<Artifact> local,
+      List<AppMirror> candidates) {
+    var build =
+        local.stream()
+            .filter(artifact -> artifact.version().equals(version))
+            .findFirst()
+            .orElse(null);
 
     var nodes = new ArrayList<Catalog.AppNode>();
     for (var mirror : candidates) {
       if (mirror.version().equals(version)) nodes.add(new Catalog.AppNode(mirror.name(), mirror.url()));
     }
 
-    var build = local != null && local.version().equals(version) ? local : null;
     if (build != null) {
       nodes.add(new Catalog.AppNode("本站", absolute("/api/v1/updates/" + channel + "/" + build.fileName())));
     }

@@ -90,6 +90,29 @@ class AppMirrorIntegrationTest {
   }
 
   @Test
+  void historyKeepsOlderBuildsAndLeavesOutTheNewest() throws Exception {
+    var older =
+        create("旧版", "darwin-x64", "8.0.0", "https://old.example.com/v8.dmg", 201);
+    var newer =
+        create("新版", "darwin-x64", "8.1.0", "https://new.example.com/v8.dmg", 201);
+
+    mvc.perform(get("/api/v1/apps/latest/history"))
+        .andExpect(
+            jsonPath("$[?(@.platform == 'darwin-x64' && @.version == '8.0.0')].nodes[*].name")
+                .value(org.hamcrest.Matchers.contains("旧版")))
+        // 最新版仍然是页面上的下载按钮，不在历史里重复。
+        .andExpect(jsonPath("$[?(@.platform == 'darwin-x64' && @.version == '8.1.0')]").isEmpty());
+
+    for (var id :
+        java.util.List.of(
+            com.jayway.jsonpath.JsonPath.<String>read(older, "$.id"),
+            com.jayway.jsonpath.JsonPath.<String>read(newer, "$.id"))) {
+      mvc.perform(delete("/api/admin/mirrors/" + id).header(HttpHeaders.AUTHORIZATION, AUTH))
+          .andExpect(status().isNoContent());
+    }
+  }
+
+  @Test
   void hidesAnUnpublishedHost() throws Exception {
     var body = create("临时节点", "win-x64", "3.6.0", "https://temp.example.com/setup.exe", 201);
     var id = com.jayway.jsonpath.JsonPath.read(body, "$.id");

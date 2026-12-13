@@ -120,6 +120,12 @@ public class CatalogController {
     return catalog.apps(channel);
   }
 
+  /** The builds behind each platform's newest one, so a page can offer the versions it no longer links by default. */
+  @GetMapping("/apps/{channel}/history")
+  public List<Catalog.AppEntry> history(@PathVariable String channel) {
+    return catalog.history(channel);
+  }
+
   /** `If-None-Match` may carry several tags, and a weak tag compares equal to its strong form. */
   private static boolean matches(String header, String etag) {
     for (var candidate : header.split(",")) {
