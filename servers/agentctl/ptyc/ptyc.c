@@ -10,11 +10,13 @@
  * inside command substitutions — against the policy before anything runs.
  *
  * Supported syntax: words, '...' "..." \escapes, $VAR, ${VAR}, $?, $(...),
- * `...`, ; && || | < > >> N> N>> 2>&1, and newlines as separators.
+ * `...`, ; && || | < 2>&1, and newlines as separators.
  *
- * Deliberately unsupported: word splitting, globbing, job control, heredocs.
- * The first two are omitted on purpose so a value can never silently turn into
- * a different argument vector.
+ * Deliberately unsupported: output redirection (`>`, `>>`, `N>`), word
+ * splitting, globbing, job control and heredocs.  File output is rejected
+ * because an allow-listed command must not be able to write files behind the
+ * policy's back.  Word splitting and globbing are omitted so a value can never
+ * silently turn into a different argument vector.
  */
 
 #if !defined(__APPLE__)
@@ -424,10 +426,20 @@ static char **complete_command(const char *line, int cursor)
 	char *word;
 	int start = cursor;
 	int cmd;
+	int prev;
 	bool at_command;
 
 	while (start > 0 && !is_word_sep(line[start - 1]))
 		start--;
+
+	/* `>` is rejected by the lexer; do not suggest write targets. */
+	prev = start;
+
+	while (prev > 0 && isspace((unsigned char)line[prev - 1]))
+		prev--;
+
+	if (prev > 0 && line[prev - 1] == '>')
+		return NULL;
 
 	/* Start of the simple command the word belongs to. */
 	cmd = start;
@@ -715,6 +727,15 @@ static void lex_next(struct lexer *l)
 		    kind != T_REDIR_DUP_IN) {
 			die("unexpected %d before operator", fd);
 		}
+
+		/*
+		 * An allow-listed command must not be able to write files
+		 * behind the policy's back, so file output is not part of the
+		 * language.  Descriptor duplication still works: 2>&1 writes
+		 * nothing.
+		 */
+		if (kind == T_REDIR_OUT || kind == T_REDIR_APPEND)
+			die("output redirection is disabled");
 
 		l->tok = (struct token){.kind = kind, .fd = fd};
 		l->p = p + len;

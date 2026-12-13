@@ -64,7 +64,9 @@ wc
 Keep out of the policy anything that can execute another program (`sh`, `env`,
 `sudo`, `xargs`, `find`, `awk`, `perl`, `python`, ...). The list only controls
 which program runs, not what that program may read or write; if `cat` is
-allowed, every file `cat` can open is readable.
+allowed, every file `cat` can open is readable, and a command such as
+`sort -o` can still write a file through its own options. The language itself
+offers no `>`, so it cannot be used to write one.
 
 ## Syntax
 
@@ -73,14 +75,17 @@ allowed, every file `cat` can open is readable.
 | `;` | sequence |
 | `&&` `\|\|` | conditional on previous status |
 | `\|` | pipeline via `pipe(2)` |
-| `<` `>` `>>` | redirection via `open(2)` |
-| `N>` `N>>` `N>&M` `N<&M` | numbered descriptors |
+| `<` | input redirection via `open(2)` |
+| `N<` `N>&M` `N<&M` | numbered descriptors |
 | `'...'` `"..."` `\` | quoting |
 | `$VAR` `${VAR}` `$?` `$$` | variable expansion |
 | `$(...)` `` `...` `` | command substitution, recursively checked |
 
 ## Deliberately not supported
 
+- **Output redirection.** `>`, `>>` and `N>` are rejected by the lexer. An
+  allow-listed command must not be able to write files behind the policy's
+  back. `<` and `2>&1` stay; neither creates or truncates a file.
 - **Word splitting and globbing.** A value can never silently turn into a
   different argument vector. `$X` is always one argument.
 - **Interactive / full-screen programs** (`less`, `vi`/`vim`, `top`, `ssh`, ...).
