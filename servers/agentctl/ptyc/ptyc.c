@@ -29,6 +29,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <glob.h>
+#include <limits.h>
 #include <signal.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -38,6 +39,7 @@
 #include <unistd.h>
 
 #include <sys/ioctl.h>
+#include <sys/stat.h>
 #include <sys/types.h>
 #include <sys/wait.h>
 
@@ -742,6 +744,281 @@ static int run_cd(char *const argv[], int argc)
 	return 0;
 }
 
+/* [ / test 由解释器直接求值，不进策略：它们只读文件元数据，不执行程序。
+ * 优先级按 POSIX：! 高于 -a，-a 高于 -o。
+ */
+
+struct test_parser {
+	char **av;
+	int n;
+	int i;
+	bool error;
+};
+
+static bool test_or(struct test_parser *p);
+
+static bool test_int(const char *s, long long *out)
+{
+	char *end;
+
+	errno = 0;
+	*out = strtoll(s, &end, 10);
+
+	return errno == 0 && end != s && *end == '\0';
+}
+
+static bool test_is_unary(const char *op)
+{
+	static const char *const ops[] = {
+		"-a", "-e", "-f", "-d", "-r", "-w", "-x", "-s", "-L", "-h",
+		"-p", "-S", "-b", "-c", "-t", "-n", "-z", "-u", "-g", "-k",
+	};
+
+	for (size_t i = 0; i < sizeof(ops) / sizeof(ops[0]); i++)
+		if (strcmp(op, ops[i]) == 0)
+			return true;
+
+	return false;
+}
+
+static bool test_is_binary(const char *op)
+{
+	static const char *const ops[] = {
+		"=", "==", "!=", "<", ">",
+		"-eq", "-ne", "-lt", "-le", "-gt", "-ge",
+	};
+
+	for (size_t i = 0; i < sizeof(ops) / sizeof(ops[0]); i++)
+		if (strcmp(op, ops[i]) == 0)
+			return true;
+
+	return false;
+}
+
+static bool test_unary(struct test_parser *p, const char *op, const char *arg)
+{
+	struct stat st;
+
+	if (strcmp(op, "-n") == 0)
+		return arg[0] != '\0';
+
+	if (strcmp(op, "-z") == 0)
+		return arg[0] == '\0';
+
+	if (strcmp(op, "-t") == 0) {
+		long long fd;
+
+		if (!test_int(arg, &fd) || fd < 0 || fd > INT_MAX) {
+			p->error = true;
+			return false;
+		}
+
+		return isatty((int)fd);
+	}
+
+	if (strcmp(op, "-L") == 0 || strcmp(op, "-h") == 0) {
+		if (lstat(arg, &st) != 0)
+			return false;
+
+		return S_ISLNK(st.st_mode);
+	}
+
+	if (stat(arg, &st) != 0)
+		return false;
+
+	if (strcmp(op, "-a") == 0 || strcmp(op, "-e") == 0)
+		return true;
+	if (strcmp(op, "-f") == 0)
+		return S_ISREG(st.st_mode);
+	if (strcmp(op, "-d") == 0)
+		return S_ISDIR(st.st_mode);
+	if (strcmp(op, "-p") == 0)
+		return S_ISFIFO(st.st_mode);
+	if (strcmp(op, "-S") == 0)
+		return S_ISSOCK(st.st_mode);
+	if (strcmp(op, "-b") == 0)
+		return S_ISBLK(st.st_mode);
+	if (strcmp(op, "-c") == 0)
+		return S_ISCHR(st.st_mode);
+	if (strcmp(op, "-s") == 0)
+		return st.st_size > 0;
+	if (strcmp(op, "-u") == 0)
+		return (st.st_mode & S_ISUID) != 0;
+	if (strcmp(op, "-g") == 0)
+		return (st.st_mode & S_ISGID) != 0;
+	if (strcmp(op, "-k") == 0)
+		return (st.st_mode & S_ISVTX) != 0;
+	if (strcmp(op, "-r") == 0)
+		return access(arg, R_OK) == 0;
+	if (strcmp(op, "-w") == 0)
+		return access(arg, W_OK) == 0;
+	if (strcmp(op, "-x") == 0)
+		return access(arg, X_OK) == 0;
+
+	p->error = true;
+	return false;
+}
+
+static bool test_binary(struct test_parser *p, const char *l, const char *op,
+			const char *r)
+{
+	long long a, b;
+
+	if (strcmp(op, "=") == 0 || strcmp(op, "==") == 0)
+		return strcmp(l, r) == 0;
+	if (strcmp(op, "!=") == 0)
+		return strcmp(l, r) != 0;
+	if (strcmp(op, "<") == 0)
+		return strcmp(l, r) < 0;
+	if (strcmp(op, ">") == 0)
+		return strcmp(l, r) > 0;
+
+	if (!test_int(l, &a) || !test_int(r, &b)) {
+		p->error = true;
+		return false;
+	}
+
+	if (strcmp(op, "-eq") == 0)
+		return a == b;
+	if (strcmp(op, "-ne") == 0)
+		return a != b;
+	if (strcmp(op, "-lt") == 0)
+		return a < b;
+	if (strcmp(op, "-le") == 0)
+		return a <= b;
+	if (strcmp(op, "-gt") == 0)
+		return a > b;
+	if (strcmp(op, "-ge") == 0)
+		return a >= b;
+
+	p->error = true;
+	return false;
+}
+
+static bool test_primary(struct test_parser *p)
+{
+	const char *tok;
+
+	if (p->i >= p->n) {
+		p->error = true;
+		return false;
+	}
+
+	tok = p->av[p->i];
+
+	if (strcmp(tok, ")") == 0) {
+		p->error = true;
+		return false;
+	}
+
+	if (strcmp(tok, "(") == 0) {
+		bool v;
+
+		p->i++;
+		v = test_or(p);
+
+		if (p->error || p->i >= p->n ||
+		    strcmp(p->av[p->i], ")") != 0) {
+			p->error = true;
+			return false;
+		}
+
+		p->i++;
+		return v;
+	}
+
+	if (p->i + 2 < p->n && test_is_binary(p->av[p->i + 1])) {
+		const char *l = p->av[p->i];
+		const char *op = p->av[p->i + 1];
+		const char *r = p->av[p->i + 2];
+
+		p->i += 3;
+		return test_binary(p, l, op, r);
+	}
+
+	if (test_is_unary(tok) && p->i + 1 < p->n) {
+		const char *arg = p->av[p->i + 1];
+
+		p->i += 2;
+		return test_unary(p, tok, arg);
+	}
+
+	p->i++;
+	return tok[0] != '\0';
+}
+
+static bool test_not(struct test_parser *p)
+{
+	if (p->i < p->n && strcmp(p->av[p->i], "!") == 0) {
+		p->i++;
+		return !test_not(p);
+	}
+
+	return test_primary(p);
+}
+
+static bool test_and(struct test_parser *p)
+{
+	bool v = test_not(p);
+
+	while (!p->error && p->i < p->n && strcmp(p->av[p->i], "-a") == 0) {
+		bool r;
+
+		p->i++;
+		r = test_not(p);
+		v = v && r;
+	}
+
+	return v;
+}
+
+static bool test_or(struct test_parser *p)
+{
+	bool v = test_and(p);
+
+	while (!p->error && p->i < p->n && strcmp(p->av[p->i], "-o") == 0) {
+		bool r;
+
+		p->i++;
+		r = test_and(p);
+		v = v || r;
+	}
+
+	return v;
+}
+
+static int run_test(char **argv, int argc)
+{
+	const char *name = argv[0];
+	char **av = argv + 1;
+	int n = argc - 1;
+
+	if (strcmp(name, "[") == 0) {
+		if (n == 0 || strcmp(av[n - 1], "]") != 0) {
+			warnx("%s: missing ']'", name);
+			return 2;
+		}
+
+		n--;
+	}
+
+	if (n == 0)
+		return 1;
+
+	if (n == 1)
+		return av[0][0] ? 0 : 1;
+
+	struct test_parser p = {.av = av, .n = n};
+	bool v = test_or(&p);
+
+	if (p.error || p.i != p.n) {
+		warnx("%s: invalid expression", name);
+		return 2;
+	}
+
+	return v ? 0 : 1;
+}
+
 static int exec_pipeline(struct pipeline *pl, bool child_mode)
 {
 	struct expanded *ex =
@@ -787,6 +1064,17 @@ static int exec_pipeline(struct pipeline *pl, bool child_mode)
 		}
 
 		const char *name = ex[i].argv[0];
+
+		/* [ / test 是内建，不查策略；带斜杠的路径仍按普通命令解析。 */
+		if (!strchr(name, '/') &&
+		    (strcmp(name, "[") == 0 || strcmp(name, "test") == 0)) {
+			if (pl->ncmds != 1 || ex[i].nredirs) {
+				warnx("denied: '%s' must stand alone", name);
+				return 126;
+			}
+
+			return run_test(ex[i].argv, ex[i].argc);
+		}
 
 		/* 带斜杠的命令按 realpath 解析成规范绝对路径，再与策略比对；
 		 * 只由路径决定的执行文件不会落到 cwd 或 PATH 里。

@@ -61,6 +61,9 @@ back via `OLDPWD`) and refuses redirection or a pipeline slot, since neither
 would leave the change in effect. Like every command it still has to be in the
 policy.
 
+`[` and `test` are builtins as well, but ptyc evaluates them itself: they stat
+paths and compare strings or integers, never exec, and are not policy entries.
+
 `exit` and `clear` work at the prompt only: `exit` leaves the REPL with the
 status of the last command, `clear` erases the screen. `-c` and piped input do
 not recognize them; there they are ordinary names and the policy decides.
@@ -176,6 +179,7 @@ The language itself offers no `>`, so it cannot be used to write one.
 | `'...'` `"..."` `\` | quoting |
 | `$VAR` `${VAR}` `$?` `$$` | variable expansion |
 | `$(...)` `` `...` `` | command substitution, recursively checked |
+| `[ ... ]` `test` | builtin expression; not a policy entry |
 
 ## Deliberately not supported
 
