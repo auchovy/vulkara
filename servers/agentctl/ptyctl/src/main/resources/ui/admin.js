@@ -86,6 +86,16 @@ async function api(path, options = {}) {
 		}
 	}
 
+	if (res.status === 401 && me) {
+		me = null;
+		renderLogin();
+
+		const error = new Error('登录已失效，请重新登录');
+
+		error.expired = true;
+		throw error;
+	}
+
 	if (!res.ok)
 		throw new Error((data && data.error) || res.status + ' ' + res.statusText);
 
@@ -189,6 +199,9 @@ async function render() {
 		else
 			await appsView();
 	} catch (error) {
+		if (error.expired)
+			return;
+
 		view.replaceChildren(el('h1', { text: '出错了' }),
 			el('div', { class: 'note err', text: error.message }));
 	}
@@ -274,17 +287,18 @@ async function appView(id) {
 	];
 
 	if (me.admin) {
-		const editor = appEditor(app, nodes, heading);
+		const run = runCard(app);
+		const editor = appEditor(app, nodes, heading, run.refresh);
 		parts.push(el('div', { class: 'section', text: '描述' }), editor.promptCard);
 		parts.push(el('div', { class: 'section', text: '服务' }), editor.serviceCard);
-		parts.push(el('div', { class: 'section', text: '执行' }), runCard(app));
+		parts.push(el('div', { class: 'section', text: '执行' }), run.card);
 		parts.push(el('div', { class: 'actions' }, editor.remove));
 	} else {
 		parts.push(el('div', { class: 'section', text: '描述' }),
 			el('pre', { text: app.prompt || '（没有 prompt）' }));
 		parts.push(el('div', { class: 'section', text: '服务' }),
 			...readonlyServices(app));
-		parts.push(el('div', { class: 'section', text: '执行' }), runCard(app));
+		parts.push(el('div', { class: 'section', text: '执行' }), runCard(app).card);
 	}
 
 	view.replaceChildren(...parts);
@@ -303,7 +317,7 @@ function readonlyServices(app) {
 			: el('div', { class: 'note', text: '没有节点。' })));
 }
 
-function appEditor(app, nodes, heading) {
+function appEditor(app, nodes, heading, refreshRun) {
 	const name = el('input', { value: app.name });
 	const prompt = el('textarea', { value: app.prompt });
 	const status = el('div', { class: 'note' });
@@ -353,6 +367,7 @@ function appEditor(app, nodes, heading) {
 			app.prompt = updated.prompt;
 			app.services = updated.services;
 			heading.textContent = updated.name;
+			refreshRun();
 			status.className = 'note ok';
 			status.textContent = '已保存。';
 		} catch (error) {
@@ -445,13 +460,23 @@ function nodePicker(service, keys, nodes) {
 /* --------------------------------------------------------------- 执行 */
 
 function runCard(app) {
-	const service = el('select', {},
-		el('option', { value: '' }, '全部服务'),
-		...(app.services || []).map((s) => el('option', { value: s.name }, s.name)));
+	const service = el('select');
 	const command = el('input', { class: 'grow', placeholder: 'cd /tmp && ls -l' });
 	const status = el('div', { class: 'note' });
 	const out = el('div', { class: 'run-out' });
 	const button = el('button', { type: 'button' }, '执行');
+
+	/* 保存应用后只换选项，命令和结果留在原地。 */
+	function refresh() {
+		const keep = service.value;
+
+		service.replaceChildren(
+			el('option', { value: '' }, '全部服务'),
+			...(app.services || []).map((s) => el('option', { value: s.name }, s.name)));
+		service.value = keep;
+	}
+
+	refresh();
 
 	button.addEventListener('click', async () => {
 		if (!command.value.trim()) {
@@ -491,10 +516,12 @@ function runCard(app) {
 			button.click();
 	});
 
-	return el('div', { class: 'card' },
+	const card = el('div', { class: 'card' },
 		el('div', { class: 'inline' }, service, command, button),
 		status,
 		out);
+
+	return { card, refresh };
 }
 
 function resultBlock(result) {
