@@ -106,6 +106,7 @@ static char *xstrndup(const char *s, size_t n)
 
 	memcpy(p, s, n);
 	p[n] = '\0';
+
 	return p;
 }
 
@@ -164,6 +165,7 @@ static char *str_take(struct strbuf *s)
 
 	s->buf = NULL;
 	s->len = s->cap = 0;
+
 	return out;
 }
 
@@ -204,15 +206,19 @@ static void load_policy(const char *path)
 
 		while (*p == ' ' || *p == '\t')
 			p++;
+
 		if (*p == '#' || *p == '\n' || *p == '\0')
 			continue;
+
 		char *end = p;
 
 		while (*end && *end != '\n' && *end != ' ' && *end != '\t')
 			end++;
+
 		g_policy = xrealloc(g_policy, sizeof(char *) * (n + 1));
 		g_policy[n++] = xstrndup(p, (size_t)(end - p));
 	}
+
 	free(line);
 	fclose(f);
 
@@ -227,6 +233,7 @@ static bool policy_allows(const char *name)
 	for (size_t i = 0; i < g_policy_n; i++)
 		if (strcmp(g_policy[i], name) == 0)
 			return true;
+
 	return false;
 }
 
@@ -315,22 +322,27 @@ static const char *skip_dquote(const char *p)
 			p += p[1] ? 2 : 1;
 			continue;
 		}
+
 		if (*p == '"')
 			return p + 1;
+
 		if (*p == '$' && p[1] == '(') {
 			p = skip_paren(p + 2);
 			if (!p)
 				return NULL;
 			continue;
 		}
+
 		if (*p == '`') {
 			p = skip_backtick(p + 1);
 			if (!p)
 				return NULL;
 			continue;
 		}
+
 		p++;
 	}
+
 	return NULL;
 }
 
@@ -343,32 +355,39 @@ static const char *skip_paren(const char *p)
 			p += p[1] ? 2 : 1;
 			continue;
 		}
+
 		if (*p == '\'') {
 			p = skip_squote(p + 1);
 			if (!p)
 				return NULL;
 			continue;
 		}
+
 		if (*p == '"') {
 			p = skip_dquote(p + 1);
 			if (!p)
 				return NULL;
 			continue;
 		}
+
 		if (*p == '`') {
 			p = skip_backtick(p + 1);
 			if (!p)
 				return NULL;
 			continue;
 		}
+
 		if (*p == '(')
 			depth++;
+
 		if (*p == ')') {
 			if (--depth == 0)
 				return p + 1;
 		}
+
 		p++;
 	}
+
 	return NULL;
 }
 
@@ -379,10 +398,13 @@ static const char *skip_backtick(const char *p)
 			p += p[1] ? 2 : 1;
 			continue;
 		}
+
 		if (*p == '`')
 			return p + 1;
+
 		p++;
 	}
+
 	return NULL;
 }
 
@@ -431,10 +453,12 @@ static void lex_next(struct lexer *l)
 	for (;;) {
 		while (*p == ' ' || *p == '\t' || *p == '\r')
 			p++;
+
 		if (*p == '\\' && p[1] == '\n') {
 			p += 2;
 			continue;
 		}
+
 		break;
 	}
 
@@ -448,6 +472,7 @@ static void lex_next(struct lexer *l)
 		l->p = p + 1;
 		return;
 	}
+
 	if (!*p) {
 		l->tok = (struct token){.kind = T_EOF, .fd = -1};
 		l->p = p;
@@ -461,6 +486,7 @@ static void lex_next(struct lexer *l)
 
 		while (isdigit((unsigned char)*q))
 			q++;
+
 		if (*q == '>' || *q == '<') {
 			fd = atoi(p);
 			p = q;
@@ -490,37 +516,44 @@ static void lex_next(struct lexer *l)
 
 		if (c == ' ' || c == '\t' || c == '\r' || c == '\n')
 			break;
+
 		if (c == ';' || c == '&' || c == '|' || c == '<' || c == '>' ||
 		    c == '(' || c == ')')
 			break;
+
 		if (c == '\\') {
 			p += p[1] ? 2 : 1;
 			continue;
 		}
+
 		if (c == '\'') {
 			p = skip_squote(p + 1);
 			if (!p)
 				die("unterminated single quote");
 			continue;
 		}
+
 		if (c == '"') {
 			p = skip_dquote(p + 1);
 			if (!p)
 				die("unterminated double quote");
 			continue;
 		}
+
 		if (c == '$' && p[1] == '(') {
 			p = skip_paren(p + 2);
 			if (!p)
 				die("unterminated command substitution");
 			continue;
 		}
+
 		if (c == '`') {
 			p = skip_backtick(p + 1);
 			if (!p)
 				die("unterminated backquote");
 			continue;
 		}
+
 		p++;
 	}
 
@@ -694,6 +727,7 @@ static const char *var_get(const char *name)
 	for (v = g_vars; v; v = v->next)
 		if (strcmp(v->name, name) == 0)
 			return v->value;
+
 	return getenv(name);
 }
 
@@ -761,6 +795,7 @@ static char *capture_command(const char *src)
 				continue;
 			break;
 		}
+
 		if (n == 0)
 			break;
 
@@ -778,6 +813,7 @@ static char *capture_command(const char *src)
 		out.buf[--out.len] = '\0';
 
 	g_depth--;
+
 	return str_take(&out);
 }
 
@@ -786,6 +822,7 @@ static char *unescape_backtick(const char *s)
 	struct strbuf out;
 
 	str_init(&out);
+
 	while (*s) {
 		if (*s == '\\' &&
 		    (s[1] == '`' || s[1] == '\\' || s[1] == '$')) {
@@ -793,8 +830,10 @@ static char *unescape_backtick(const char *s)
 			s += 2;
 			continue;
 		}
+
 		str_putc(&out, *s++);
 	}
+
 	return str_take(&out);
 }
 
@@ -815,6 +854,7 @@ static char *expand_word(const char *raw)
 				p++;
 				continue;
 			}
+
 			str_putc(&out, c);
 			p++;
 			continue;
@@ -831,15 +871,18 @@ static char *expand_word(const char *raw)
 					p += 2;
 					continue;
 				}
+
 				str_putc(&out, c);
 				p++;
 				continue;
 			}
+
 			if (p[1]) {
 				str_putc(&out, p[1]);
 				p += 2;
 				continue;
 			}
+
 			p++;
 			continue;
 		}
@@ -873,6 +916,7 @@ static char *expand_word(const char *raw)
 				p = end;
 				continue;
 			}
+
 			if (p[1] == '{') {
 				const char *end = strchr(p + 2, '}');
 
@@ -889,6 +933,7 @@ static char *expand_word(const char *raw)
 				p = end + 1;
 				continue;
 			}
+
 			if (p[1] == '?') {
 				char num[16];
 
@@ -897,6 +942,7 @@ static char *expand_word(const char *raw)
 				p += 2;
 				continue;
 			}
+
 			if (p[1] == '$') {
 				char num[16];
 
@@ -905,6 +951,7 @@ static char *expand_word(const char *raw)
 				p += 2;
 				continue;
 			}
+
 			if (isalpha((unsigned char)p[1]) || p[1] == '_') {
 				const char *q = p + 1;
 
@@ -921,6 +968,7 @@ static char *expand_word(const char *raw)
 				p = q;
 				continue;
 			}
+
 			str_putc(&out, '$');
 			p++;
 			continue;
@@ -951,6 +999,7 @@ static char *expand_word(const char *raw)
 
 	if (in_single || in_double)
 		die("unterminated quote");
+
 	return str_take(&out);
 }
 
@@ -960,11 +1009,14 @@ static bool is_assignment(const char *s)
 
 	if (!eq || eq == s)
 		return false;
+
 	if (isdigit((unsigned char)s[0]))
 		return false;
+
 	for (const char *p = s; p < eq; p++)
 		if (!(isalnum((unsigned char)*p) || *p == '_'))
 			return false;
+
 	return true;
 }
 
@@ -1013,6 +1065,7 @@ static bool has_redir(const struct expanded *ex, int fd)
 	for (int i = 0; i < ex->nredirs; i++)
 		if (ex->redirs[i].fd == fd)
 			return true;
+
 	return false;
 }
 
@@ -1024,6 +1077,7 @@ static void set_pty_termios(int slave)
 
 	if (tcgetattr(slave, &t) != 0)
 		return;
+
 	t.c_lflag &= ~(ECHO);
 	t.c_oflag &= ~(ONLCR);
 	tcsetattr(slave, TCSANOW, &t);
@@ -1048,6 +1102,7 @@ static pid_t open_pty(int *master_out)
 
 	set_pty_termios(slave);
 	*master_out = master;
+
 	return slave;
 }
 
@@ -1058,10 +1113,13 @@ static bool want_pty(bool child_mode)
 {
 	if (child_mode)
 		return false;
+
 	if (g_pty_mode == 2)
 		return false;
+
 	if (g_pty_mode == 1)
 		return true;
+
 	return isatty(STDOUT_FILENO);
 }
 
@@ -1230,6 +1288,7 @@ static int exec_pipeline(struct pipeline *pl, bool child_mode)
 			 */
 			if (use_pty && slave >= 0)
 				close(slave);
+
 			if (use_pty && master >= 0)
 				close(master);
 
@@ -1248,6 +1307,7 @@ static int exec_pipeline(struct pipeline *pl, bool child_mode)
 			 */
 			setenv("TERM", "dumb", 1);
 			setenv("NO_COLOR", "1", 1);
+
 			exec_command(
 				ex[i].argv[start], &ex[i].argv[start], environ);
 		}
@@ -1281,6 +1341,7 @@ static int exec_pipeline(struct pipeline *pl, bool child_mode)
 					continue;
 				break;
 			}
+
 			if (nr == 0)
 				break;
 
@@ -1308,6 +1369,7 @@ static int exec_pipeline(struct pipeline *pl, bool child_mode)
 	}
 
 	free(pids);
+
 	return status;
 }
 
@@ -1321,6 +1383,7 @@ static int run_source(const char *src, bool child_mode)
 
 		if (pl->conn == CONN_AND && status != 0)
 			continue;
+
 		if (pl->conn == CONN_OR && status == 0)
 			continue;
 
@@ -1373,14 +1436,19 @@ int main(int argc, char **argv)
 			const char *v = argv[i] + 6;
 
 			g_pty_mode = -1;
+
 			if (strcmp(v, "auto") == 0)
 				g_pty_mode = 0;
+
 			if (strcmp(v, "always") == 0)
 				g_pty_mode = 1;
+
 			if (strcmp(v, "never") == 0)
 				g_pty_mode = 2;
+
 			if (g_pty_mode < 0)
 				die("invalid --pty value: %s", v);
+
 			continue;
 		}
 
@@ -1392,6 +1460,7 @@ int main(int argc, char **argv)
 		policy = "policy.conf";
 
 	load_policy(policy);
+
 	signal(SIGPIPE, SIG_IGN);
 
 	if (command)
@@ -1410,6 +1479,7 @@ int main(int argc, char **argv)
 		int status = run_source(src.buf, false) & 0xff;
 
 		free(src.buf);
+
 		return status;
 	}
 
