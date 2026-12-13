@@ -1452,6 +1452,57 @@ static void show_help(FILE *out)
 		"and `...` are checked against the same policy.\n");
 }
 
+/* ---------------------------------------------------------------- repl */
+
+/*
+ * Match a whole line against a builtin name, ignoring surrounding blanks.
+ * Anything else is left to the parser.
+ */
+static bool line_equals(const char *line, const char *word)
+{
+	size_t n = strlen(word);
+
+	while (isspace((unsigned char)*line))
+		line++;
+
+	if (strncmp(line, word, n) != 0)
+		return false;
+
+	for (line += n; *line; line++)
+		if (!isspace((unsigned char)*line))
+			return false;
+
+	return true;
+}
+
+/*
+ * The two builtins exist at the prompt only.  -c and piped input go straight
+ * to run_source(), so an `exit` there is just another name for the policy to
+ * accept or deny.
+ *
+ * Returns true when the REPL should stop.
+ */
+static bool repl_line(char *line)
+{
+	if (!*line)
+		return false;
+
+	add_history(line);
+
+	if (line_equals(line, "exit"))
+		return true;
+
+	if (line_equals(line, "clear")) {
+		if (isatty(STDOUT_FILENO))
+			clear();
+
+		return false;
+	}
+
+	run_source(line, false);
+	return false;
+}
+
 int main(int argc, char **argv)
 {
 	struct argparse *ap;
@@ -1558,16 +1609,17 @@ int main(int argc, char **argv)
 
 	for (;;) {
 		char *line = readline("ptyc> ");
+		bool stop;
 
 		if (!line)
 			break;
 
-		if (*line) {
-			add_history(line);
-			run_source(line, false);
-		}
+		stop = repl_line(line);
 
 		free(line);
+
+		if (stop)
+			break;
 	}
 
 	return g_last_status & 0xff;

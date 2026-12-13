@@ -42,6 +42,10 @@ Without `-c`, it reads stdin. Interactive use prints a `ptyc>` prompt with
 line editing, Up/Down history and Tab completion: the first word of a command
 is completed from the policy, since that is the only thing this shell can run.
 
+Two builtins exist at the prompt only: `exit` leaves the REPL with the status
+of the last command, and `clear` erases the screen. `-c` and piped input do not
+recognize them; there they are ordinary names and the policy decides.
+
 ## Policy
 
 One bare command name per line. Missing or empty policy is a hard failure — it
