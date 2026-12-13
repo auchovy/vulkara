@@ -5,7 +5,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.GroupPrincipal;
+import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.UserPrincipal;
 import java.util.Set;
 
 /*
@@ -25,6 +28,24 @@ final class Store {
 	static void write(Path path, String text) throws IOException {
 		Path target = path.toAbsolutePath();
 		Path dir = target.getParent();
+
+		/*
+		 * CLI 可能以 root 运行，服务却用普通账号。改名会换掉属主，
+		 * 服务之后就读不到了；能保留就保留。
+		 */
+		UserPrincipal owner = null;
+		GroupPrincipal group = null;
+
+		if (Files.exists(target)) {
+			owner = Files.getOwner(target);
+
+			PosixFileAttributeView view = Files.getFileAttributeView(
+				target, PosixFileAttributeView.class);
+
+			if (view != null)
+				group = view.readAttributes().group();
+		}
+
 		Path tmp = Files.createTempFile(dir, target.getFileName() + ".",
 					       ".tmp");
 
@@ -37,10 +58,29 @@ final class Store {
 				// 不是 POSIX 文件系统，靠 umask
 			}
 
+			keepOwner(tmp, owner, group);
+
 			Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING,
 				   StandardCopyOption.ATOMIC_MOVE);
 		} finally {
 			Files.deleteIfExists(tmp);
+		}
+	}
+
+	private static void keepOwner(Path file, UserPrincipal owner,
+				      GroupPrincipal group) {
+		try {
+			if (owner != null && !owner.equals(Files.getOwner(file)))
+				Files.setOwner(file, owner);
+
+			PosixFileAttributeView view = Files.getFileAttributeView(
+				file, PosixFileAttributeView.class);
+
+			if (group != null && view != null &&
+			    !group.equals(view.readAttributes().group()))
+				view.setGroup(group);
+		} catch (IOException ignored) {
+			// 改不了属主就照常写，服务下次自己重读
 		}
 	}
 }
