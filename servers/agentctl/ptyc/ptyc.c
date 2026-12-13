@@ -41,6 +41,7 @@
 #endif
 
 #include "argparse.h"
+#include "agent.h"
 #include "complete.h"
 #include "policy.h"
 #include "readline.h"
@@ -132,6 +133,10 @@ static void var_set(const char *name, const char *value)
 
 static int g_last_status;
 static int g_depth;
+
+/* 节点模式下整行在独立子进程里跑，所有后代必须留在同一个进程组，
+ * agent.c 在 ptyctl 断开时才能一次杀掉整组。 */
+static bool g_group_whole;
 
 static int run_source(const char *src, bool child_mode);
 
@@ -725,7 +730,8 @@ static int exec_pipeline(struct pipeline *pl, bool child_mode)
 					   !has_redir(&ex[i], STDOUT_FILENO);
 			int start = 0;
 
-			setpgid(0, 0);
+			if (!g_group_whole)
+				setpgid(0, 0);
 
 			if (i > 0) {
 				if (dup2(prev_read, STDIN_FILENO) < 0)
@@ -785,7 +791,8 @@ static int exec_pipeline(struct pipeline *pl, bool child_mode)
 				     environ);
 		}
 
-		setpgid(pid, pid);
+		if (!g_group_whole)
+			setpgid(pid, pid);
 		pids[i] = pid;
 
 		if (prev_read >= 0)
@@ -867,17 +874,30 @@ static int run_source(const char *src, bool child_mode)
 	return status;
 }
 
+/* agent.c 在子进程里调用；child_mode 关掉 PTY，回传的必须是纯文本。 */
+/* agent.c 在子进程里调用；child_mode 关掉 PTY，回传的必须是纯文本。 */
+int ptyc_exec(const char *src)
+{
+	g_group_whole = true;
+
+	return run_source(src, true);
+}
+
 /* ------------------------------------------------------------------- 主程序 */
 
 static void show_help(FILE *out)
 {
 	fprintf(out,
 		"usage: ptyc [-c COMMAND] [--policy SOURCE] [--pty=auto|always|never]\n"
+		"            [--register]\n"
 		"\n"
 		"Runs COMMAND (or stdin) through a policy-gated mini-shell backed by a PTY.\n"
 		"Only commands named in the policy may run.  SOURCE is a policy file or\n"
 		"';'-separated rules, layered over policy.conf and PTYC_POLICY.  Commands\n"
-		"inside $(...) and `...` are checked against the same policy.\n");
+		"inside $(...) and `...` are checked against the same policy.\n"
+		"\n"
+		"--register turns ptyc into a ptyctl node: it reads register.conf for\n"
+		"the ptyctl address and serves remote commands instead of running one.\n");
 }
 
 /* ---------------------------------------------------------------- 交互 */
@@ -935,11 +955,13 @@ int main(int argc, char **argv)
 	struct option *opt_cmd = NULL;
 	struct option *opt_policy = NULL;
 	struct option *opt_pty = NULL;
+	struct option *opt_register = NULL;
 	struct option *opt_help = NULL;
 	const char *command;
 	const char *external;
 	const char *env_policy;
 	const char *pty;
+	bool reg;
 
 	ap = argparse_create("ptyc", "0.1");
 	if (!ap)
@@ -959,6 +981,9 @@ int main(int argc, char **argv)
 	    argparse_add1(ap, &opt_pty, NULL, "pty",
 			  "pty mode: auto, always, never", "MODE", NULL,
 			  O_REQUIRED) != 0 ||
+	    argparse_add0(ap, &opt_register, NULL, "register",
+			  "run as a ptyctl node; read register.conf", NULL,
+			  0) != 0 ||
 	    argparse_add0(ap, &opt_help, "h", "help", "show this help",
 			  NULL, 0) != 0)
 		die("cannot define options: %s", argparse_error(ap));
@@ -986,6 +1011,7 @@ int main(int argc, char **argv)
 	external = opt_policy ? opt_policy->sval : NULL;
 	env_policy = getenv("PTYC_POLICY");
 	pty = opt_pty ? opt_pty->sval : NULL;
+	reg = opt_register != NULL;
 
 	argparse_destroy(ap);
 
@@ -1021,6 +1047,13 @@ int main(int argc, char **argv)
 		die("no policy rules; refusing to run anything");
 
 	signal(SIGPIPE, SIG_IGN);
+
+	if (reg) {
+		if (command)
+			die("--register cannot be combined with -c");
+
+		agent_run("register.conf");
+	}
 
 	if (command)
 		return run_source(command, false) & 0xff;

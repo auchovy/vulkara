@@ -268,3 +268,17 @@ const char *policy_name(size_t i)
 {
 	return g_policy[i].name;
 }
+
+void policy_text(struct strbuf *out)
+{
+	for (size_t i = 0; i < g_policy_n; i++) {
+		str_puts(out, g_policy[i].name);
+
+		for (size_t j = 0; j < g_policy[i].ndeny; j++) {
+			str_putc(out, ' ');
+			str_puts(out, g_policy[i].deny[j]);
+		}
+
+		str_putc(out, '\n');
+	}
+}

@@ -28,9 +28,9 @@ make
 the interactive line editor have no external dependency.
 
 The sources are split by role: `policy.c` reads the policy, `syntax.c` lexes and
-parses, `complete.c` builds completion candidates, `util.c` holds the error
-helpers and small utilities, and `ptyc.c` keeps expansion, execution and the
-REPL.
+parses, `complete.c` builds completion candidates, `agent.c` implements the
+ptyctl node protocol, `util.c` holds the error helpers and small utilities, and
+`ptyc.c` keeps expansion, execution and the REPL.
 
 ## Use
 
@@ -59,6 +59,33 @@ policy.
 `exit` and `clear` work at the prompt only: `exit` leaves the REPL with the
 status of the last command, `clear` erases the screen. `-c` and piped input do
 not recognize them; there they are ordinary names and the policy decides.
+
+## ptyctl node
+
+`--register` makes ptyc a node of a [`ptyctl`](../ptyctl/README.md) hub instead
+of a runner:
+
+```sh
+./ptyc --register
+```
+
+It reads `register.conf` from the working directory: one line with the ptyctl
+`HOST[:PORT]` (port 7717 by default, IPv6 in brackets), blank lines and `#`
+comments allowed. ptyc connects out, reports its hostname and the effective
+policy, and reconnects a few seconds after the hub goes away. See
+`register.conf.example`.
+
+Each remote command runs in a fresh child, so `cd` and variables do not survive
+between commands. stdin is `/dev/null`, the PTY stays off, and output streams
+back as plain text. The policy, including path rules and denied flags, is the
+one loaded at startup; edit `policy.conf` and restart the node to change it.
+
+If the hub connection drops while a command is running, ptyc kills the whole
+process group before reconnecting, so a cancelled command does not keep running.
+
+`--register` cannot be combined with `-c`. The channel has no authentication:
+the policy is the only gate, and anyone who can reach the hub can run anything
+the policy allows on every registered node.
 
 ## Policy
 
