@@ -1,4 +1,4 @@
-const TOKEN_KEY = "vulkara.store.token";
+const TOKEN_KEY = "vulkara.distribution.token";
 
 const state = {
   kind: "plugin",

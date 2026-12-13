@@ -16,7 +16,7 @@ const TEMPLATES = {
 const TYPE_LABELS = { bug: "Bug", suggestion: "建议", other: "其他" };
 const STATUS_LABELS = { open: "开启", closed: "已关闭" };
 /** 和 /admin/ 共用同一个 token：管理员在这里就能关 issue，不用再登一次。 */
-const STORE_TOKEN_KEY = "vulkara.store.token";
+const DISTRIBUTION_TOKEN_KEY = "vulkara.distribution.token";
 
 const state = {
   identity: readIdentity(),
@@ -397,7 +397,7 @@ function renderDetail(issue) {
         { class: "issue-badges" },
         badge("type", issue.type, TYPE_LABELS[issue.type] ?? "其他"),
         badge("status", issue.status, STATUS_LABELS[issue.status] ?? "开启"),
-        storeToken()
+        distributionToken()
           ? el("button", {
               type: "button",
               class: "button",
@@ -416,13 +416,13 @@ function renderDetail(issue) {
   );
 }
 
-function storeToken() {
-  return localStorage.getItem(STORE_TOKEN_KEY) || "";
+function distributionToken() {
+  return localStorage.getItem(DISTRIBUTION_TOKEN_KEY) || "";
 }
 
 /** 关闭和重开是同一个 admin 写入口；token 无效时由服务端回 401。 */
 async function toggleStatus() {
-  const token = storeToken();
+  const token = distributionToken();
   if (!token || !state.detail) return;
   const target = state.detail.status === "open" ? "closed" : "open";
 

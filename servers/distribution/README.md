@@ -1,4 +1,4 @@
-# Vulkara Store
+# Vulkara Distribution
 
 一个独立的制品分发服务：插件（`.vix`）、技能（`SKILL.md`）和桌面安装包。单体 Spring Boot 应用，管理页面是内嵌的静态资源，不需要额外的前端构建。
 
@@ -9,23 +9,23 @@
 ```sh
 cd servers/distribution
 mvn package
-java -jar target/vulkara-store-0.1.0.jar
+java -jar target/vulkara-distribution-0.1.0.jar
 ```
 
 开发时可以直接 `mvn spring-boot:run`。管理页面在 `http://localhost:8080/admin/`，公开的问题页在 `http://localhost:8080/issues`。
 
 | 环境变量 | 默认值 | 说明 |
 | --- | --- | --- |
-| `STORE_PORT` | `8080` | HTTP 端口 |
-| `STORE_DATA_DIR` | `./data` | SQLite 数据库和制品文件的根目录 |
-| `STORE_ADMIN_TOKEN` | 未设置时随机生成 | 管理 API 的 Bearer token；随机生成时启动日志会打印一次 |
-| `STORE_PUBLIC_URL` | 空 | `catalog` 里下载 URL 的绝对前缀；空值时返回相对路径 |
+| `DISTRIBUTION_PORT` | `8080` | HTTP 端口 |
+| `DISTRIBUTION_DATA_DIR` | `./data` | SQLite 数据库和制品文件的根目录 |
+| `DISTRIBUTION_ADMIN_TOKEN` | 未设置时随机生成 | 管理 API 的 Bearer token；随机生成时启动日志会打印一次 |
+| `DISTRIBUTION_PUBLIC_URL` | 空 | `catalog` 里下载 URL 的绝对前缀；空值时返回相对路径 |
 
 ## 数据布局
 
 ```
 data/
-  store.db                              SQLite，只存索引
+  distribution.db                       SQLite，只存索引
   files/
     plugins/<id>/<version>/<id>-<version>.vix
     skills/<id>/<version>/SKILL.md
@@ -154,7 +154,7 @@ README 不在 `catalog` 里：它在详情页打开时才取，从已发布的 `
 除健康检查和只读目录外，管理接口都需要：
 
 ```
-Authorization: Bearer <STORE_ADMIN_TOKEN>
+Authorization: Bearer <DISTRIBUTION_ADMIN_TOKEN>
 ```
 
 也接受 `X-Admin-Token`。

@@ -1,9 +1,9 @@
 ---
 const base = import.meta.env.BASE_URL
-// The store publishes one row per platform. A platform it does not serve yet keeps the pending state,
+// The distribution service publishes one row per platform. A platform it does not serve yet keeps the pending state,
 // so the page never shows a download link that has nothing behind it.
 // 分发服务自己的子域；页面下方的内联脚本也用这个地址取安装包列表。
-const storeUrl = "https://store.tianhan.cc"
+const distributionUrl = "https://distribution.tianhan.cc"
 
 const platforms = [
   { id: "win-x64", platform: "Windows", arch: "x64" },
@@ -22,7 +22,7 @@ const chapters = [
   { n: "8", title: "能力边界与常见问题", anchor: "s8" },
 ]
 
-// The store answers with the builds it serves, so the version beside the wordmark is read from the same
+// The distribution service answers with the builds it serves, so the version beside the wordmark is read from the same
 // response the download buttons use: a number here can never disagree with what a click actually gets.
 const github = "https://github.com/auchovy/vulkara"
 ---
@@ -533,7 +533,7 @@ $ bun install && bun run dev:desktop`}</code></pre>
 
       <div class="foot">
         <a href="https://github.com/auchovy">Luo TianSheng</a>
-        <a href={storeUrl}>分发服务 →</a>
+        <a href={distributionUrl}>分发服务 →</a>
       </div>
     </div>
     <dialog class="chooser" id="history" aria-label="历史版本">
@@ -555,7 +555,7 @@ $ bun install && bun run dev:desktop`}</code></pre>
     <script is:inline>
       // The build is static, so the release list is read at runtime: a new upload shows up without a rebuild.
       // Anything missing or unreachable keeps the pending state the markup shipped with.
-      const store = "https://store.tianhan.cc"
+      const distribution = "https://distribution.tianhan.cc"
 
       const versionChip = document.getElementById("app-version")
       const historySection = document.getElementById("history-section")
@@ -590,7 +590,7 @@ $ bun install && bun run dev:desktop`}</code></pre>
         chooser.showModal()
       }
 
-      // 与 store 的版本比较一致：数字段按数值比，数字段排在非数字段之后。
+      // 与分发服务的版本比较一致：数字段按数值比，数字段排在非数字段之后。
       function compareVersions(left, right) {
         const a = left.split(/[.+-]/)
         const b = right.split(/[.+-]/)
@@ -675,7 +675,7 @@ $ bun install && bun run dev:desktop`}</code></pre>
         historyDialog.showModal()
       }
 
-      fetch(`${store}/api/v1/apps/latest`, { headers: { accept: "application/json" } })
+      fetch(`${distribution}/api/v1/apps/latest`, { headers: { accept: "application/json" } })
         .then((response) => (response.ok ? response.json() : []))
         .then((apps) => {
           const releases = Array.isArray(apps) ? apps : []
@@ -694,7 +694,7 @@ $ bun install && bun run dev:desktop`}</code></pre>
             const status = document.querySelector(`[data-platform="${app.platform}"] .status`)
             if (!status) continue
 
-            // A store without mirrors answers a single `url`; that one download needs no choice.
+            // A distribution service without mirrors answers a single `url`; that one download needs no choice.
             const nodes = Array.isArray(app.nodes) && app.nodes.length > 0 ? app.nodes : [{ name: "", url: app.url }]
 
             const link = document.createElement("a")
@@ -715,7 +715,7 @@ $ bun install && bun run dev:desktop`}</code></pre>
         .catch(() => undefined)
 
       // 本站同一个文件名只会保留最新一次上传，所以历史里的构建通常来自镜像节点。
-      fetch(`${store}/api/v1/apps/latest/history`, { headers: { accept: "application/json" } })
+      fetch(`${distribution}/api/v1/apps/latest/history`, { headers: { accept: "application/json" } })
         .then((response) => (response.ok ? response.json() : []))
         .then((builds) => {
           const older = Array.isArray(builds)

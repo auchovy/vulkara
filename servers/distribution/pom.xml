@@ -12,9 +12,9 @@
   </parent>
 
   <groupId>ai.vulkara</groupId>
-  <artifactId>vulkara-store</artifactId>
+  <artifactId>vulkara-distribution</artifactId>
   <version>0.1.0</version>
-  <name>Vulkara Store</name>
+  <name>Vulkara Distribution</name>
   <description>Plugin, skill and app distribution service for Vulkara.</description>
 
   <properties>
