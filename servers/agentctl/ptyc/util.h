@@ -5,12 +5,12 @@
 #include <stddef.h>
 
 struct strbuf {
-	char *buf;
-	size_t len, cap;
+        char *buf;
+        size_t len, cap;
 };
 
 void die(const char *fmt, ...)
-	__attribute__((noreturn, format(printf, 1, 2)));
+        __attribute__((noreturn, format(printf, 1, 2)));
 void warnx(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 
 void *xmalloc(size_t n);

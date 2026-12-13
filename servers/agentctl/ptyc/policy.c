@@ -20,9 +20,9 @@
 #include "util.h"
 
 struct policy_rule {
-	char *name;
-	char **deny;
-	size_t ndeny;
+        char *name;
+        char **deny;
+        size_t ndeny;
 };
 
 static struct policy_rule *g_policy;
@@ -30,22 +30,22 @@ static size_t g_policy_n;
 
 static struct policy_rule *policy_find(const char *name)
 {
-	for (size_t i = 0; i < g_policy_n; i++)
-		if (strcmp(g_policy[i].name, name) == 0)
-			return &g_policy[i];
+        for (size_t i = 0; i < g_policy_n; i++)
+                if (strcmp(g_policy[i].name, name) == 0)
+                        return &g_policy[i];
 
-	return NULL;
+        return NULL;
 }
 
 static struct policy_rule *policy_add(const char *name)
 {
-	struct policy_rule *rule;
+        struct policy_rule *rule;
 
-	g_policy = xrealloc(g_policy, sizeof(*g_policy) * (g_policy_n + 1));
-	rule = &g_policy[g_policy_n++];
-	*rule = (struct policy_rule){.name = xstrdup(name)};
+        g_policy = xrealloc(g_policy, sizeof(*g_policy) * (g_policy_n + 1));
+        rule = &g_policy[g_policy_n++];
+        *rule = (struct policy_rule){.name = xstrdup(name)};
 
-	return rule;
+        return rule;
 }
 
 /*
@@ -54,111 +54,111 @@ static struct policy_rule *policy_add(const char *name)
  */
 static void policy_parse_rule(char *p)
 {
-	struct policy_rule *rule;
-	char *end;
+        struct policy_rule *rule;
+        char *end;
 
-	while (*p == ' ' || *p == '\t')
-		p++;
+        while (*p == ' ' || *p == '\t')
+                p++;
 
-	if (*p == '#' || *p == '\n' || *p == '\0')
-		return;
+        if (*p == '#' || *p == '\n' || *p == '\0')
+                return;
 
-	end = p;
-	while (*end && *end != '\n' && *end != ' ' && *end != '\t')
-		end++;
+        end = p;
+        while (*end && *end != '\n' && *end != ' ' && *end != '\t')
+                end++;
 
-	char saved = *end;
-	char *name = NULL;
+        char saved = *end;
+        char *name = NULL;
 
-	*end = '\0';
+        *end = '\0';
 
-	if (*p != '/' && strchr(p, '/'))
-		die("policy: command paths must be absolute: %s", p);
+        if (*p != '/' && strchr(p, '/'))
+                die("policy: command paths must be absolute: %s", p);
 
-	/*
-	 * 路径命令按 realpath
-	 * 的结果登记，符号链接指向同一目标即同一条。
-	 */
-	if (*p == '/') {
-		name = realpath(p, NULL);
+        /*
+         * 路径命令按 realpath
+         * 的结果登记，符号链接指向同一目标即同一条。
+         */
+        if (*p == '/') {
+                name = realpath(p, NULL);
 
-		if (!name)
-			die("policy: %s: %s", p, strerror(errno));
-	}
+                if (!name)
+                        die("policy: %s: %s", p, strerror(errno));
+        }
 
-	if (!name)
-		name = xstrdup(p);
+        if (!name)
+                name = xstrdup(p);
 
-	rule = policy_find(name);
-	if (!rule)
-		rule = policy_add(name);
+        rule = policy_find(name);
+        if (!rule)
+                rule = policy_add(name);
 
-	free(name);
+        free(name);
 
-	*end = saved;
-	p = end;
+        *end = saved;
+        p = end;
 
-	/* 命令之后的 token 是该命令绝不能收到的 flag。 */
-	for (;;) {
-		while (*p == ' ' || *p == '\t')
-			p++;
+        /* 命令之后的 token 是该命令绝不能收到的 flag。 */
+        for (;;) {
+                while (*p == ' ' || *p == '\t')
+                        p++;
 
-		if (*p == '#' || *p == '\n' || *p == '\0')
-			break;
+                if (*p == '#' || *p == '\n' || *p == '\0')
+                        break;
 
-		end = p;
-		while (*end && *end != '\n' && *end != ' ' && *end != '\t')
-			end++;
+                end = p;
+                while (*end && *end != '\n' && *end != ' ' && *end != '\t')
+                        end++;
 
-		if (end - p < 2 || *p != '-')
-			die("policy: expected a flag, got '%.*s'",
-			    (int)(end - p),
-			    p);
+                if (end - p < 2 || *p != '-')
+                        die("policy: expected a flag, got '%.*s'",
+                            (int)(end - p),
+                            p);
 
-		rule->deny = xrealloc(rule->deny,
-				      sizeof(char *) * (rule->ndeny + 1));
-		rule->deny[rule->ndeny++] = xstrndup(p, (size_t)(end - p));
+                rule->deny = xrealloc(rule->deny,
+                                      sizeof(char *) * (rule->ndeny + 1));
+                rule->deny[rule->ndeny++] = xstrndup(p, (size_t)(end - p));
 
-		p = end;
-	}
+                p = end;
+        }
 }
 
 static void policy_read(FILE *f)
 {
-	char *line = NULL;
-	size_t cap = 0;
+        char *line = NULL;
+        size_t cap = 0;
 
-	while (getline(&line, &cap, f) != -1)
-		policy_parse_rule(line);
+        while (getline(&line, &cap, f) != -1)
+                policy_parse_rule(line);
 
-	free(line);
+        free(line);
 }
 
 static void policy_load(const char *path)
 {
-	FILE *f = fopen(path, "r");
+        FILE *f = fopen(path, "r");
 
-	if (!f)
-		die("cannot open policy %s: %s", path, strerror(errno));
+        if (!f)
+                die("cannot open policy %s: %s", path, strerror(errno));
 
-	policy_read(f);
-	fclose(f);
+        policy_read(f);
+        fclose(f);
 }
 
 /* 默认策略文件；不存在时静默跳过。 */
 void policy_load_default(const char *path)
 {
-	FILE *f = fopen(path, "r");
+        FILE *f = fopen(path, "r");
 
-	if (!f) {
-		if (errno == ENOENT)
-			return;
+        if (!f) {
+                if (errno == ENOENT)
+                        return;
 
-		die("cannot open policy %s: %s", path, strerror(errno));
-	}
+                die("cannot open policy %s: %s", path, strerror(errno));
+        }
 
-	policy_read(f);
-	fclose(f);
+        policy_read(f);
+        fclose(f);
 }
 
 /*
@@ -167,38 +167,38 @@ void policy_load_default(const char *path)
  */
 void policy_load_source(const char *value)
 {
-	struct stat st;
+        struct stat st;
 
-	if (stat(value, &st) == 0) {
-		if (!S_ISREG(st.st_mode))
-			die("policy %s is not a regular file", value);
+        if (stat(value, &st) == 0) {
+                if (!S_ISREG(st.st_mode))
+                        die("policy %s is not a regular file", value);
 
-		policy_load(value);
-		return;
-	}
+                policy_load(value);
+                return;
+        }
 
-	char *copy = xstrdup(value);
+        char *copy = xstrdup(value);
 
-	for (char *p = copy;;) {
-		char *end = strpbrk(p, ";\n");
+        for (char *p = copy;;) {
+                char *end = strpbrk(p, ";\n");
 
-		if (end)
-			*end = '\0';
+                if (end)
+                        *end = '\0';
 
-		policy_parse_rule(p);
+                policy_parse_rule(p);
 
-		if (!end)
-			break;
+                if (!end)
+                        break;
 
-		p = end + 1;
-	}
+                p = end + 1;
+        }
 
-	free(copy);
+        free(copy);
 }
 
 bool policy_empty(void)
 {
-	return g_policy_n == 0;
+        return g_policy_n == 0;
 }
 
 /*
@@ -208,77 +208,77 @@ bool policy_empty(void)
  */
 static bool flag_matches(const char *rule, const char *arg)
 {
-	size_t len = strlen(rule);
+        size_t len = strlen(rule);
 
-	if (rule[1] == '-') {
-		const char *eq = strchr(arg, '=');
-		size_t alen = eq ? (size_t)(eq - arg) : strlen(arg);
+        if (rule[1] == '-') {
+                const char *eq = strchr(arg, '=');
+                size_t alen = eq ? (size_t)(eq - arg) : strlen(arg);
 
-		/* getopt_long 接受长选项的唯一前缀。 */
-		return alen > 2 && alen <= len && strncmp(arg, rule, alen) == 0;
-	}
+                /* getopt_long 接受长选项的唯一前缀。 */
+                return alen > 2 && alen <= len && strncmp(arg, rule, alen) == 0;
+        }
 
-	if (rule[2] == '\0') {
-		if (strncmp(arg, rule, 2) == 0)
-			return true;
+        if (rule[2] == '\0') {
+                if (strncmp(arg, rule, 2) == 0)
+                        return true;
 
-		if (arg[0] == '-' && arg[1] != '-')
-			for (const char *p = arg + 1; *p; p++)
-				if (*p == rule[1])
-					return true;
+                if (arg[0] == '-' && arg[1] != '-')
+                        for (const char *p = arg + 1; *p; p++)
+                                if (*p == rule[1])
+                                        return true;
 
-		return false;
-	}
+                return false;
+        }
 
-	return strncmp(arg, rule, len) == 0 &&
-	       (arg[len] == '\0' || arg[len] == '=');
+        return strncmp(arg, rule, len) == 0 &&
+               (arg[len] == '\0' || arg[len] == '=');
 }
 
 bool policy_allows(const char *name)
 {
-	return policy_find(name) != NULL;
+        return policy_find(name) != NULL;
 }
 
 /* 返回命中的策略 flag；argv 可接受时返回 NULL。 */
 const char *policy_denied_flag(const char *name, char *const argv[], int start)
 {
-	struct policy_rule *rule = policy_find(name);
+        struct policy_rule *rule = policy_find(name);
 
-	if (!rule)
-		return NULL;
+        if (!rule)
+                return NULL;
 
-	for (int i = start + 1; argv[i]; i++) {
-		if (strcmp(argv[i], "--") == 0)
-			break;
+        for (int i = start + 1; argv[i]; i++) {
+                if (strcmp(argv[i], "--") == 0)
+                        break;
 
-		for (size_t j = 0; j < rule->ndeny; j++)
-			if (flag_matches(rule->deny[j], argv[i]))
-				return rule->deny[j];
-	}
+                for (size_t j = 0; j < rule->ndeny; j++)
+                        if (flag_matches(rule->deny[j], argv[i]))
+                                return rule->deny[j];
+        }
 
-	return NULL;
+        return NULL;
 }
 
 size_t policy_count(void)
 {
-	return g_policy_n;
+        return g_policy_n;
 }
 
 const char *policy_name(size_t i)
 {
-	return g_policy[i].name;
+        return g_policy[i].name;
 }
 
 void policy_text(struct strbuf *out)
 {
-	for (size_t i = 0; i < g_policy_n; i++) {
-		str_puts(out, g_policy[i].name);
+        for (size_t i = 0; i < g_policy_n; i++) {
+                str_puts(out, g_policy[i].name);
 
-		for (size_t j = 0; j < g_policy[i].ndeny; j++) {
-			str_putc(out, ' ');
-			str_puts(out, g_policy[i].deny[j]);
-		}
+                for (size_t j = 0; j < g_policy[i].ndeny; j++) {
+                        str_putc(out, ' ');
+                        str_puts(out, g_policy[i].deny[j]);
+                }
 
-		str_putc(out, '\n');
-	}
+                str_putc(out, '\n');
+        }
 }
