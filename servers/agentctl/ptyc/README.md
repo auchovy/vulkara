@@ -116,6 +116,7 @@ ls
 cat
 grep
 sort -o --output --compress-program
+find -exec -execdir -ok -okdir -delete -fprint -fprint0 -fprintf -fls
 ```
 
 `--policy` (and `PTYC_POLICY`) also takes an inline rule string, separated by
@@ -150,10 +151,14 @@ rejected. Bare names still go through the PATH search. The entry trusts the file
 at that path, so point it at a directory the agent cannot write.
 
 Keep out of the policy anything that can execute another program (`sh`, `env`,
-`sudo`, `xargs`, `find`, `awk`, `perl`, `python`, ...). The list only controls
-which program runs, not what that program may read or write; if `cat` is
-allowed, every file `cat` can open is readable. Commands can still write
-through their own options, so flags such as `sort -o` belong in the policy.
+`sudo`, `xargs`, `awk`, `perl`, `python`, ...). `find` is the exception: with
+`-exec`, `-execdir`, `-ok`, `-okdir`, `-delete` and the `-fprint*` family
+denied it can only walk and report. The list only controls which program runs,
+not what that program may read or write; if `cat` is allowed, every file `cat`
+can open is readable. Commands can still write through their own options, so
+flags such as `sort -o` or `file -C` belong in the policy. A program whose
+scripts act on their own cannot be made safe this way and stays out: `sed`
+writes with `w` and executes with `s///e`, neither of which is a flag.
 The language itself offers no `>`, so it cannot be used to write one.
 
 ## Syntax
