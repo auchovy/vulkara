@@ -5,7 +5,7 @@ import { openHeldStart } from "../utils/direction"
 import { expectAppVisible } from "../utils/waits"
 import { mockWorkspace } from "../utils/workspace"
 
-// The web app's version, which What's New compares with the version last seen.
+// The web app's version, whose release notes What's New asks for.
 const current = pkg.version
 
 const SEEN = "vulkara.global.dat:plugin.updater.seen"
@@ -14,96 +14,48 @@ const RELEASE_NOTES = "vulkara.global.dat:plugin.updater.releaseNotes"
 
 const cors = { "access-control-allow-origin": "*" }
 
-const splitPanes = {
-  title: "Split panes",
-  description: "Work side by side.",
-  media: { type: "image", src: "/split.png" },
-}
+// One file per version, so What's New only ever asks for its own.
+const NOTES_URL = `https://vlk.tianhan.cc/versions/v${current}/CHANGELOG.md`
 
-// Newest first. Since 1.9.1 the app shows five desktop highlights: the CLI group, the repeat and the sixth stay out.
-const changelog = {
-  releases: [
-    {
-      tag: `v${current}`,
-      highlights: [
-        {
-          source: "Desktop",
-          items: [
-            splitPanes,
-            {
-              title: "Voice input",
-              shortDescription: "Talk to the agent.",
-              media: { type: "VIDEO", url: "/voice.mp4" },
-            },
-          ],
-        },
-        { source: "cli", items: [{ title: "Terminal only", description: "Not in the desktop app." }] },
-      ],
-    },
-    {
-      tag: "1.9.2",
-      highlights: [
-        { source: "desktop", title: "Faster startup", description: "Opens in half the time." },
-        {
-          source: "desktop",
-          items: [
-            splitPanes,
-            { title: "Themes", description: "Pick a theme." },
-            { title: "Session tabs", description: "Keep sessions open." },
-            { title: "Sixth", description: "Past the limit." },
-          ],
-        },
-      ],
-    },
-    { tag: "1.9.1", highlights: [{ source: "desktop", title: "Seen before", description: "Shown at 1.9.1." }] },
-  ],
-}
+// The same file whatever version the app reports: the held fixture below is not built as a release.
+const NOTES_GLOB = "https://vlk.tianhan.cc/versions/*/CHANGELOG.md"
 
-// The list form, whose one release in range has no desktop highlights.
-const cliOnly = [{ tag: current, highlights: [{ source: "cli", title: "Terminal only", description: "Not here." }] }]
+// The file as the site serves it. Its opening heading is the version the dialog header carries, so a reader sees it once.
+const notes = `# v${current}
+
+## ⭐ 新增新能
+
+- 拆分窗格：并排查看两个视图。
+
+## 🐞 BUG 修复
+
+- 修复打包版加载插件失败。
+`
 
 // A user who last saw 1.9.1, stored where the app kept it before the updater plugin owned What's New.
 const upgraded = { storage: { "highlights.v1": { version: "1.9.1" } } }
 
-test("What's New shows the highlights since the version seen, pages to Get started, and is seen once shown", async ({
-  page,
-}) => {
+test("What's New renders the version's release notes and is seen once shown", async ({ page }) => {
   const requests = await startUpgraded(page)
   const dialog = page.getByRole("dialog")
-  const title = dialog.getByRole("heading", { level: 1 })
-  const next = dialog.getByRole("button", { name: "Next", exact: true })
-  await expect(title).toHaveText("Split panes")
-  await expect(dialog.getByText("Work side by side.", { exact: true })).toBeVisible()
-  await expect(dialog.getByRole("img", { name: "Split panes", exact: true })).toHaveAttribute("src", "/split.png")
+
+  await expect(dialog.getByRole("heading", { name: "Release notes", exact: true })).toBeVisible()
+  await expect(dialog.getByText(`v${current}`, { exact: true })).toBeVisible()
+  await expect(dialog.getByRole("heading", { level: 1 })).toHaveCount(0)
+  await expect(dialog.getByRole("heading", { name: "⭐ 新增新能", exact: true })).toBeVisible()
+  await expect(dialog.getByRole("listitem").filter({ hasText: "拆分窗格" })).toBeVisible()
   // Seen as soon as it shows, so however it closes, the next start shows nothing.
   await expect.poll(() => stored(page, SEEN)).toEqual({ version: current })
 
-  await next.click()
-  await expect(title).toHaveText("Voice input")
-  await expect(dialog.getByText("Talk to the agent.", { exact: true })).toBeVisible()
-  await expect(dialog.locator("video")).toHaveAttribute("src", "/voice.mp4")
-  await page.keyboard.press("ArrowLeft")
-  await expect(title).toHaveText("Split panes")
-  await page.keyboard.press("ArrowRight")
-  await expect(title).toHaveText("Voice input")
-
-  await next.click()
-  await expect(title).toHaveText("Faster startup")
-  await expect(dialog.locator("img, video")).toHaveCount(0)
-  await next.click()
-  await expect(title).toHaveText("Themes")
-  await next.click()
-  await expect(title).toHaveText("Session tabs")
-  await expect(next).toHaveCount(0)
   await dialog.getByRole("button", { name: "Get started", exact: true }).click()
   await expect(dialog).toBeHidden()
-  expect(requests).toHaveLength(1)
+  expect(requests).toEqual([NOTES_URL])
 })
 
 test("Don't show these in the future turns release notes off and closes What's New", async ({ page }) => {
   await startUpgraded(page)
   const dialog = page.getByRole("dialog")
-  await expect(dialog.getByRole("heading", { level: 1 })).toHaveText("Split panes")
+  await expect(dialog.getByRole("heading", { name: "Release notes", exact: true })).toBeVisible()
   await dialog.getByRole("button", { name: "Don't show these in the future", exact: true }).click()
   await expect(dialog).toBeHidden()
   await expect.poll(() => stored(page, RELEASE_NOTES)).toEqual({ enabled: false })
@@ -127,7 +79,7 @@ test("What's New opened after the attachment mounts waits for the routes, then k
   page,
 }) => {
   const held = Promise.withResolvers<void>()
-  await serveChangelog(page, changelog, held.promise)
+  await serveNotes(page, {}, held.promise)
   await mockWorkspace(page, { name: "Whats New", sessions: [], seed: upgraded })
   const app = await openHeldStart(page, "/settings")
   await app.start()
@@ -141,7 +93,7 @@ test("What's New opened after the attachment mounts waits for the routes, then k
   await expect(page.getByTestId("settings-screen")).toHaveCount(0)
   await app.finish()
   await expect(page.getByTestId("settings-screen")).toBeAttached()
-  await expect(dialog.getByRole("heading", { level: 1 })).toHaveText("Split panes")
+  await expect(dialog.getByRole("heading", { name: "Release notes", exact: true })).toBeVisible()
   await expect.poll(focused).toBe(true)
 
   for (const key of ["Tab", "Tab", "Tab", "Tab", "Shift+Tab"]) {
@@ -150,14 +102,14 @@ test("What's New opened after the attachment mounts waits for the routes, then k
   }
 })
 
-test("a failed changelog request leaves What's New for the next start", async ({ page }) => {
+test("a failed release notes request leaves What's New for the next start", async ({ page }) => {
   const failed = Promise.withResolvers<void>()
   const requests: string[] = []
 
-  await page.route("https://vlk.tianhan.cc/changelog.json", async (route) => {
+  await page.route(NOTES_GLOB, async (route) => {
     requests.push(route.request().url())
 
-    if (requests.length > 1) return route.fulfill({ headers: cors, json: changelog })
+    if (requests.length > 1) return route.fulfill({ headers: { ...cors, "content-type": "text/markdown" }, body: notes })
 
     await route.fulfill({ status: 503, headers: cors })
     failed.resolve()
@@ -167,10 +119,10 @@ test("a failed changelog request leaves What's New for the next start", async ({
   await failed.promise
   expect(await stored(page, SEEN)).toEqual({ version: "1.9.1" })
   await page.reload()
-  await expect(page.getByRole("dialog").getByRole("heading", { level: 1 })).toHaveText("Split panes")
+  await expect(page.getByRole("dialog").getByRole("heading", { name: "Release notes", exact: true })).toBeVisible()
 })
 
-// Each start ends with the current version seen and no dialog; only a release in range is worth a changelog request.
+// Each start ends with the current version seen and no dialog; only a release in range is worth a request.
 for (const row of [
   { name: "the first run only remembers the version", seed: {}, requests: 0 },
   {
@@ -184,14 +136,20 @@ for (const row of [
     requests: 0,
   },
   {
-    name: "a changelog without desktop highlights since the version seen only remembers the version",
+    name: "a version released without a release notes file only remembers the version",
     seed: upgraded,
-    changelog: cliOnly,
+    answer: { status: 404 },
+    requests: 1,
+  },
+  {
+    name: "an empty release notes file only remembers the version",
+    seed: upgraded,
+    answer: { body: "" },
     requests: 1,
   },
 ]) {
   test(`What's New: ${row.name}`, async ({ page }) => {
-    const requests = await serveChangelog(page, row.changelog)
+    const requests = await serveNotes(page, row.answer)
     await start(page, row.seed)
     await expect.poll(() => stored(page, SEEN)).toEqual({ version: current })
     expect(requests).toHaveLength(row.requests)
@@ -199,15 +157,19 @@ for (const row of [
   })
 }
 
-/** Serves this changelog and records each request for it. */
-async function serveChangelog(page: Page, body: typeof changelog | typeof cliOnly = changelog, held?: Promise<void>) {
+/** Answers the version's release notes, this file unless told otherwise, and records each request for them. */
+async function serveNotes(page: Page, answer: { body?: string; status?: number } = {}, held?: Promise<void>) {
   const requests: string[] = []
 
-  await page.route("https://vlk.tianhan.cc/changelog.json", async (route) => {
+  await page.route(NOTES_GLOB, async (route) => {
     requests.push(route.request().url())
     await held
 
-    return route.fulfill({ headers: cors, json: body })
+    return route.fulfill({
+      status: answer.status ?? 200,
+      headers: { ...cors, "content-type": "text/markdown" },
+      body: answer.body ?? notes,
+    })
   })
 
   return requests
@@ -221,12 +183,12 @@ async function start(page: Page, seed: SeedInput) {
 }
 
 /**
- * Starts as a user who last saw 1.9.1 and serves the changelog only once Home renders. What's New is a modal that hides
- * Home from assistive technology, so opening it first would hide the Settings button `start` waits for.
+ * Starts as a user who last saw 1.9.1 and serves the release notes only once Home renders. What's New is a modal that
+ * hides Home from assistive technology, so opening it first would hide the Settings button `start` waits for.
  */
 async function startUpgraded(page: Page) {
   const held = Promise.withResolvers<void>()
-  const requests = await serveChangelog(page, changelog, held.promise)
+  const requests = await serveNotes(page, {}, held.promise)
   await start(page, upgraded)
   held.resolve()
 

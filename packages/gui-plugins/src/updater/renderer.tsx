@@ -139,7 +139,7 @@ function whatsNew(ctx: SetupContext<typeof definition>) {
   void import("./whats-new").then((module) => {
     if (ctx.signal.aborted) return
 
-    module.showWhatsNew(ctx, { previous, current: version, markSeen })
+    module.showWhatsNew(ctx, { current: version, markSeen })
   })
 }
 
