@@ -577,3 +577,57 @@ struct node *syntax_parse(const char *src)
 
 	return parse_list(&l, NULL, 0);
 }
+
+/* 语法树独占每个 T_WORD 的文本，节点析构时一并释放。for/do/done 这类保留字
+ * 的文本在解析时就丢掉了引用，每次几个字节，不在这里处理。
+ */
+void syntax_free(struct node *n)
+{
+	if (!n)
+		return;
+
+	switch (n->kind) {
+	case NODE_LIST:
+		for (int i = 0; i < n->u.list.n; i++)
+			syntax_free(n->u.list.items[i].node);
+
+		free(n->u.list.items);
+		break;
+
+	case NODE_PIPELINE:
+		for (int i = 0; i < n->u.pipeline.ncmds; i++) {
+			struct command *cmd = &n->u.pipeline.cmds[i];
+
+			for (int j = 0; j < cmd->argc; j++)
+				free(cmd->argv[j]);
+
+			free(cmd->argv);
+
+			for (int j = 0; j < cmd->nredirs; j++)
+				free(cmd->redirs[j].target);
+
+			free(cmd->redirs);
+		}
+
+		free(n->u.pipeline.cmds);
+		break;
+
+	case NODE_FOR:
+		free(n->u.for_.var);
+
+		for (int i = 0; i < n->u.for_.nwords; i++)
+			free(n->u.for_.words[i]);
+
+		free(n->u.for_.words);
+		syntax_free(n->u.for_.body);
+		break;
+
+	case NODE_IF:
+		syntax_free(n->u.if_.cond);
+		syntax_free(n->u.if_.then_body);
+		syntax_free(n->u.if_.else_body);
+		break;
+	}
+
+	free(n);
+}

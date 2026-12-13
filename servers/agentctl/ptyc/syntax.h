@@ -75,6 +75,7 @@ struct node {
 };
 
 struct node *syntax_parse(const char *src);
+void syntax_free(struct node *n);
 
 /* 跳到括号或反引号包围的片段之后，展开代码用它取命令替换的边界。 */
 const char *syntax_skip_paren(const char *p);

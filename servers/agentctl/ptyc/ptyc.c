@@ -288,7 +288,7 @@ static bool qword_needs_glob(const struct qword *w)
 static void expand_glob(const struct qword *w, struct wordlist *out)
 {
 	struct strbuf pat;
-	glob_t g;
+	glob_t g = {0};
 
 	str_init(&pat);
 
@@ -303,15 +303,14 @@ static void expand_glob(const struct qword *w, struct wordlist *out)
 
 	int rc = glob(pat.buf, 0, NULL, &g);
 
-	if (rc == 0) {
+	if (rc == 0)
 		for (size_t i = 0; i < g.gl_pathc; i++)
 			wordlist_add(out, xstrdup(g.gl_pathv[i]));
-
-		globfree(&g);
-	} else {
+	else
 		wordlist_add(out, qword_plain(w));
-	}
 
+	/* 失败路径也可能分配过一部分内容，统一释放；gl_pathv 为空是合法的。 */
+	globfree(&g);
 	free(str_take(&pat));
 }
 
@@ -491,15 +490,22 @@ static void expand_word_into(struct wordlist *out, const char *raw,
 		expand_glob(&w, out);
 	else
 		wordlist_add(out, qword_plain(&w));
+
+	free(w.s);
+	free(w.quoted);
 }
 
 static char *expand_word_single(const char *raw)
 {
 	struct wordlist wl = {0};
+	char *word;
 
 	expand_word_into(&wl, raw, false);
 
-	return wl.items[0];
+	word = wl.items[0];
+	free(wl.items);
+
+	return word;
 }
 
 static bool is_assignment(const char *s)
@@ -541,11 +547,16 @@ struct expanded {
 static void expand_cmd(struct command *cmd, struct expanded *ex)
 {
 	struct wordlist wl = {0};
+	int start = 0;
 
-	/* 赋值的右值不参与通配，和 shell 一致：FOO=* 还是字面量的星号。 */
+	/* 只有命令前的赋值不参与通配，和 shell 一致：FOO=* 是字面量的星号，
+	 * 而 echo A=* 里的星号照常展开。
+	 */
+	while (start < cmd->argc && is_assignment(cmd->argv[start]))
+		start++;
+
 	for (int i = 0; i < cmd->argc; i++)
-		expand_word_into(&wl, cmd->argv[i],
-				 !is_assignment(cmd->argv[i]));
+		expand_word_into(&wl, cmd->argv[i], i >= start);
 
 	wl.items = xrealloc(wl.items, sizeof(char *) * (size_t)(wl.n + 1));
 	wl.items[wl.n] = NULL;
@@ -1019,16 +1030,31 @@ static int run_test(char **argv, int argc)
 	return v ? 0 : 1;
 }
 
+static void free_expanded(struct expanded *ex)
+{
+	for (int i = 0; i < ex->argc; i++)
+		free(ex->argv[i]);
+
+	free(ex->argv);
+
+	for (int i = 0; i < ex->nredirs; i++)
+		free(ex->redirs[i].target);
+
+	free(ex->redirs);
+}
+
 static int exec_pipeline(struct pipeline *pl, bool child_mode)
 {
 	struct expanded *ex =
 		xmalloc(sizeof(struct expanded) * (size_t)pl->ncmds);
 	char **direct = xmalloc(sizeof(char *) * (size_t)pl->ncmds);
+	int status;
 
+	memset(ex, 0, sizeof(struct expanded) * (size_t)pl->ncmds);
 	memset(direct, 0, sizeof(char *) * (size_t)pl->ncmds);
 
 	/* 启动任何进程之前先把整条管道展开并检查完，避免被拒绝的后半段
-	 * 留下半条正在运行的管道。
+	 * 留下半条正在运行的管道。提前返回一律走 out 释放展开结果。
 	 */
 	for (int i = 0; i < pl->ncmds; i++) {
 		expand_cmd(&pl->cmds[i], &ex[i]);
@@ -1040,19 +1066,22 @@ static int exec_pipeline(struct pipeline *pl, bool child_mode)
 
 		if (ex[i].argc == 0) {
 			warnx("denied: empty command");
-			return 126;
+			status = 126;
+			goto out;
 		}
 
 		if (start == ex[i].argc) {
 			if (pl->ncmds != 1) {
 				warnx("denied: assignments must stand alone");
-				return 126;
+				status = 126;
+				goto out;
 			}
 
 			for (int j = 0; j < start; j++)
 				run_assignment(ex[i].argv[j]);
 
-			return 0;
+			status = 0;
+			goto out;
 		}
 
 		/* 前缀赋值会把变量 setenv 进子进程，LD_PRELOAD、PTYC_PATH
@@ -1060,7 +1089,8 @@ static int exec_pipeline(struct pipeline *pl, bool child_mode)
 		 */
 		if (start > 0) {
 			warnx("denied: assignments cannot prefix a command");
-			return 126;
+			status = 126;
+			goto out;
 		}
 
 		const char *name = ex[i].argv[0];
@@ -1070,10 +1100,12 @@ static int exec_pipeline(struct pipeline *pl, bool child_mode)
 		    (strcmp(name, "[") == 0 || strcmp(name, "test") == 0)) {
 			if (pl->ncmds != 1 || ex[i].nredirs) {
 				warnx("denied: '%s' must stand alone", name);
-				return 126;
+				status = 126;
+				goto out;
 			}
 
-			return run_test(ex[i].argv, ex[i].argc);
+			status = run_test(ex[i].argv, ex[i].argc);
+			goto out;
 		}
 
 		/* 带斜杠的命令按 realpath 解析成规范绝对路径，再与策略比对；
@@ -1086,7 +1118,8 @@ static int exec_pipeline(struct pipeline *pl, bool child_mode)
 				warnx("denied: cannot resolve %s: %s",
 				      name,
 				      strerror(errno));
-				return 126;
+				status = 126;
+				goto out;
 			}
 
 			name = direct[i];
@@ -1094,7 +1127,8 @@ static int exec_pipeline(struct pipeline *pl, bool child_mode)
 
 		if (!policy_allows(name)) {
 			warnx("denied: '%s' is not in the policy", name);
-			return 126;
+			status = 126;
+			goto out;
 		}
 
 		const char *denied =
@@ -1102,16 +1136,19 @@ static int exec_pipeline(struct pipeline *pl, bool child_mode)
 
 		if (denied) {
 			warnx("denied: '%s' does not take %s", name, denied);
-			return 126;
+			status = 126;
+			goto out;
 		}
 
 		if (strcmp(name, "cd") == 0) {
 			if (pl->ncmds != 1 || ex[i].nredirs) {
 				warnx("denied: 'cd' must stand alone");
-				return 126;
+				status = 126;
+				goto out;
 			}
 
-			return run_cd(ex[i].argv, ex[i].argc);
+			status = run_cd(ex[i].argv, ex[i].argc);
+			goto out;
 		}
 	}
 
@@ -1122,7 +1159,8 @@ static int exec_pipeline(struct pipeline *pl, bool child_mode)
 	int master = -1;
 	int slave = -1;
 	int prev_read = -1;
-	int status = 0;
+
+	status = 0;
 
 	if (use_pty)
 		slave = open_pty(&master);
@@ -1254,6 +1292,15 @@ static int exec_pipeline(struct pipeline *pl, bool child_mode)
 
 	free(pids);
 
+out:
+	for (int i = 0; i < pl->ncmds; i++) {
+		free_expanded(&ex[i]);
+		free(direct[i]);
+	}
+
+	free(ex);
+	free(direct);
+
 	return status;
 }
 
@@ -1296,6 +1343,11 @@ static int run_node(struct node *n, bool child_mode)
 			g_last_status = status;
 		}
 
+		for (int i = 0; i < words.n; i++)
+			free(words.items[i]);
+
+		free(words.items);
+
 		return status;
 	}
 
@@ -1319,10 +1371,14 @@ static int run_node(struct node *n, bool child_mode)
 
 static int run_source(const char *src, bool child_mode)
 {
-	return run_node(syntax_parse(src), child_mode);
+	struct node *n = syntax_parse(src);
+	int status = run_node(n, child_mode);
+
+	syntax_free(n);
+
+	return status;
 }
 
-/* agent.c 在子进程里调用；child_mode 关掉 PTY，回传的必须是纯文本。 */
 /* agent.c 在子进程里调用；child_mode 关掉 PTY，回传的必须是纯文本。 */
 int ptyc_exec(const char *src)
 {
