@@ -627,22 +627,27 @@ static void print_candidates(const struct termline* line, char** cands, int coun
         redraw_prompt(line);
 }
 
-static void replace_word(struct termline* line, int start, const char* text)
+static void replace_word(struct termline* line, int start, const char* text,
+                         int complete)
 {
         int tlen = (int) strlen(text);
         int tail = line->len - line->index;
-        int newlen = start + tlen + 1 + tail;
+        int sep = complete && !(tlen > 0 && text[tlen - 1] == '/');
+        int newlen = start + tlen + sep + tail;
 
         if (newlen >= LINE_BUFF_MAX)
                 return;
 
-        memmove(line->buf + start + tlen + 1, line->buf + line->index,
+        memmove(line->buf + start + tlen + sep, line->buf + line->index,
                 (size_t) tail);
         memcpy(line->buf + start, text, (size_t) tlen);
-        line->buf[start + tlen] = ' ';
+
+        if (sep)
+                line->buf[start + tlen] = ' ';
+
         line->len = newlen;
         line->buf[newlen] = '\0';
-        line->index = start + tlen + 1;
+        line->index = start + tlen + sep;
         line->cursor = utf8_total(line->buf, line->index);
         line->maxcol = utf8_total(line->buf, line->len);
         redraw(line);
@@ -681,7 +686,7 @@ static void tab_complete(struct termline* line)
         }
 
         if (count == 1) {
-                replace_word(line, start, cands[0]);
+                replace_word(line, start, cands[0], 1);
                 free_candidates(cands);
                 return;
         }
@@ -694,7 +699,7 @@ static void tab_complete(struct termline* line)
 
         common_len = (int) strlen(prefix);
         if (common_len > prefix_len) {
-                replace_word(line, start, prefix);
+                replace_word(line, start, prefix, 0);
                 free(prefix);
                 free_candidates(cands);
                 return;

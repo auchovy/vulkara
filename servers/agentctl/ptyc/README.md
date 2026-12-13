@@ -39,8 +39,11 @@ EOF
 ```
 
 Without `-c`, it reads stdin. Interactive use prints a `ptyc>` prompt with
-line editing, Up/Down history and Tab completion: the first word of a command
-is completed from the policy, since that is the only thing this shell can run.
+line editing, Up/Down history and Tab completion. The command word is completed
+from the policy. Arguments are completed as paths: a directory gets a trailing
+`/` so another Tab descends into it, and `cd` offers directories only. Names
+the parser would split are backslash-escaped. Completion does not look inside
+quotes and does not expand `~`, because the runner does not expand `~` either.
 
 Two builtins exist at the prompt only: `exit` leaves the REPL with the status
 of the last command, and `clear` erases the screen. `-c` and piped input do not

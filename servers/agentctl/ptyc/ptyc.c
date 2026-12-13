@@ -22,6 +22,7 @@
 #endif
 
 #include <ctype.h>
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <signal.h>
@@ -241,39 +242,80 @@ static bool policy_allows(const char *name)
 }
 
 /*
- * Tab completion only ever offers command names.  Paths are rejected outright
- * and arguments are free-form, so the only word worth guessing is the command
- * word: the first one, or the one right after `;`, `|`, `&&`, `||` or `(`.
+ * Completion works on words, not on the parse tree.  The line is split on the
+ * same delimiters the lexer uses; the word under the cursor is either the
+ * command or an argument.  Command words come from the policy.  Arguments are
+ * paths, except for cd, which only takes directories.
+ *
+ * Path candidates are real directory entries; a directory ends in '/', so a
+ * second Tab descends into it.  Characters the lexer would treat specially are
+ * backslash-escaped.  `~` is not expanded here because the lexer does not
+ * expand it either, and completion never looks inside quotes.
  */
-static char **complete_command(const char *line, int cursor)
+static bool is_word_sep(char c)
 {
-	char **out;
+	if (!c)
+		return true;
+
+	return isspace((unsigned char)c) || strchr(";|&<>()", c) != NULL;
+}
+
+/* Copy a slice and drop backslashes, matching the lexer's escape rule. */
+static char *unescape(const char *s, size_t len)
+{
+	char *out = xmalloc(len + 1);
 	size_t n = 0;
-	int start = cursor;
-	int prev;
 
-	while (start > 0) {
-		char c = line[start - 1];
+	for (size_t i = 0; i < len; i++) {
+		if (s[i] == '\\' && i + 1 < len)
+			i++;
 
-		if (isspace((unsigned char)c) || strchr(";|&<>()", c))
-			break;
-
-		start--;
+		out[n++] = s[i];
 	}
 
-	/*
-	 * The word is a command only when the previous non-blank character
-	 * starts a new simple command, or there is none at all.
-	 */
-	prev = start;
+	out[n] = '\0';
 
-	while (prev > 0 && isspace((unsigned char)line[prev - 1]))
-		prev--;
+	return out;
+}
 
-	if (prev > 0 && !strchr(";|&(", line[prev - 1]))
-		return NULL;
+static bool needs_escape(char c)
+{
+	return c == ' ' || c == '\t' || c == '\\' || c == '\'' || c == '"' ||
+	       c == '$' || c == '`' || c == ';' || c == '&' || c == '|' ||
+	       c == '<' || c == '>' || c == '(' || c == ')' || c == '#';
+}
 
-	out = xmalloc(sizeof(*out) * (g_policy_n + 1));
+static void put_escaped(struct strbuf *s, const char *name)
+{
+	for (; *name; name++) {
+		if (needs_escape(*name))
+			str_putc(s, '\\');
+
+		str_putc(s, *name);
+	}
+}
+
+static bool printable_name(const char *name)
+{
+	for (; *name; name++) {
+		unsigned char c = (unsigned char)*name;
+
+		if (c < 0x20 || c == 0x7f)
+			return false;
+	}
+
+	return true;
+}
+
+static int cmp_str(const void *a, const void *b)
+{
+	return strcmp(*(char *const *)a, *(char *const *)b);
+}
+
+static char **complete_policy(void)
+{
+	char **out = xmalloc(sizeof(*out) * (g_policy_n + 1));
+	size_t n = 0;
 
 	for (size_t i = 0; i < g_policy_n; i++)
 		out[n++] = xstrdup(g_policy[i]);
@@ -281,6 +323,131 @@ static char **complete_command(const char *line, int cursor)
 	out[n] = NULL;
 
 	return out;
+}
+
+static char **complete_path(const char *word, bool dirs_only)
+{
+	const char *slash = strrchr(word, '/');
+	size_t dirlen = slash ? (size_t)(slash - word) + 1 : 0;
+	const char *base = word + dirlen;
+	char *dir = unescape(word, dirlen);
+	char *prefix = unescape(base, strlen(base));
+	size_t prefix_len = strlen(prefix);
+	size_t cap = 16;
+	char **out;
+	size_t n = 0;
+	DIR *d;
+	struct dirent *de;
+
+	if (!*dir) {
+		free(dir);
+		dir = xstrdup("./");
+	}
+
+	d = opendir(dir);
+	if (!d) {
+		free(dir);
+		free(prefix);
+		return NULL;
+	}
+
+	out = xmalloc(sizeof(*out) * cap);
+
+	while ((de = readdir(d)) != NULL) {
+		struct strbuf full;
+		struct strbuf cand;
+		struct stat st;
+		const char *name = de->d_name;
+		bool is_dir;
+
+		if (name[0] == '.' && prefix[0] != '.')
+			continue;
+
+		if (strncmp(name, prefix, prefix_len) != 0)
+			continue;
+
+		if (!printable_name(name))
+			continue;
+
+		str_init(&full);
+		str_puts(&full, dir);
+		str_puts(&full, name);
+		is_dir = stat(full.buf, &st) == 0 && S_ISDIR(st.st_mode);
+		free(full.buf);
+
+		if (dirs_only && !is_dir)
+			continue;
+
+		str_init(&cand);
+		str_putn(&cand, word, dirlen);
+		put_escaped(&cand, name);
+
+		if (is_dir)
+			str_putc(&cand, '/');
+
+		if (n + 1 >= cap) {
+			cap *= 2;
+			out = xrealloc(out, sizeof(*out) * cap);
+		}
+
+		out[n++] = cand.buf;
+	}
+
+	closedir(d);
+	free(dir);
+	free(prefix);
+
+	if (n == 0) {
+		free(out);
+		return NULL;
+	}
+
+	qsort(out, n, sizeof(*out), cmp_str);
+	out[n] = NULL;
+
+	return out;
+}
+
+static bool command_is(const char *line, int start, const char *name)
+{
+	size_t len = strlen(name);
+
+	if (strncmp(line + start, name, len) != 0)
+		return false;
+
+	return is_word_sep(line[start + len]);
+}
+
+static char **complete_command(const char *line, int cursor)
+{
+	char **cands;
+	char *word;
+	int start = cursor;
+	int cmd;
+	bool at_command;
+
+	while (start > 0 && !is_word_sep(line[start - 1]))
+		start--;
+
+	/* Start of the simple command the word belongs to. */
+	cmd = start;
+
+	while (cmd > 0 && !strchr(";|&(", line[cmd - 1]))
+		cmd--;
+
+	while (isspace((unsigned char)line[cmd]))
+		cmd++;
+
+	at_command = cmd == start;
+
+	if (at_command)
+		return complete_policy();
+
+	word = xstrndup(line + start, (size_t)(cursor - start));
+	cands = complete_path(word, command_is(line, cmd, "cd"));
+	free(word);
+
+	return cands;
 }
 
 /*
