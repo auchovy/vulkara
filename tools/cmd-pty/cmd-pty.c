@@ -45,6 +45,7 @@
 #endif
 
 extern char **environ;
+
 /* ------------------------------------------------------------------ utils */
 
 static void die(const char *fmt, ...)
@@ -55,9 +56,11 @@ static void die(const char *fmt, ...)
 	va_list ap;
 
 	va_start(ap, fmt);
+
 	fputs("cmd-pty: ", stderr);
 	vfprintf(stderr, fmt, ap);
 	fputc('\n', stderr);
+
 	va_end(ap);
 	exit(2);
 }
@@ -69,9 +72,11 @@ static void warnx(const char *fmt, ...)
 	va_list ap;
 
 	va_start(ap, fmt);
+
 	fputs("cmd-pty: ", stderr);
 	vfprintf(stderr, fmt, ap);
 	fputc('\n', stderr);
+
 	va_end(ap);
 }
 
@@ -81,6 +86,7 @@ static void *xmalloc(size_t n)
 
 	if (!p)
 		die("out of memory");
+
 	return p;
 }
 
@@ -90,6 +96,7 @@ static void *xrealloc(void *p, size_t n)
 
 	if (!q)
 		die("out of memory");
+
 	return q;
 }
 
@@ -124,8 +131,10 @@ static void str_reserve(struct strbuf *s, size_t extra)
 {
 	if (s->len + extra + 1 <= s->cap)
 		return;
+
 	while (s->cap < s->len + extra + 1)
 		s->cap *= 2;
+
 	s->buf = xrealloc(s->buf, s->cap);
 }
 
@@ -168,6 +177,7 @@ static void write_all(int fd, const char *p, size_t n)
 				continue;
 			return;
 		}
+
 		p += w;
 		n -= (size_t)w;
 	}
@@ -184,6 +194,7 @@ static void load_policy(const char *path)
 
 	if (!f)
 		die("cannot open policy %s: %s", path, strerror(errno));
+
 	char *line = NULL;
 	size_t cap = 0;
 	size_t n = 0;
@@ -204,7 +215,9 @@ static void load_policy(const char *path)
 	}
 	free(line);
 	fclose(f);
+
 	g_policy_n = n;
+
 	if (n == 0)
 		die("policy %s is empty; refusing to run anything", path);
 }
@@ -574,9 +587,12 @@ static void parse_pipeline(struct lexer *l, int conn, struct list *lst)
 				      op.kind == T_REDIR_DUP_IN)
 					     ? 0
 					     : 1;
+
 			lex_next(l);
+
 			if (l->tok.kind != T_WORD)
 				die("redirection is missing a target");
+
 			cmd.redirs =
 				xrealloc(cmd.redirs,
 					 sizeof(struct redir) *
@@ -589,12 +605,15 @@ static void parse_pipeline(struct lexer *l, int conn, struct list *lst)
 		cmd.argv = xrealloc(cmd.argv,
 				    sizeof(char *) * (size_t)(cmd.argc + 1));
 		cmd.argv[cmd.argc] = NULL;
+
 		pl.cmds = xrealloc(pl.cmds,
 				   sizeof(struct command) *
 					   (size_t)(pl.ncmds + 1));
 		pl.cmds[pl.ncmds++] = cmd;
+
 		if (l->tok.kind != T_PIPE)
 			break;
+
 		lex_next(l);
 		lex_skip_newlines(l);
 	}
@@ -608,9 +627,9 @@ static struct list parse(const char *src)
 {
 	struct list lst = {0};
 	struct lexer l = {.src = src, .p = src};
+	int conn = CONN_ALWAYS;
 
 	lex_next(&l);
-	int conn = CONN_ALWAYS;
 
 	while (l.tok.kind != T_EOF) {
 		if (l.tok.kind == T_NEWLINE || l.tok.kind == T_SEMI) {
@@ -621,8 +640,10 @@ static struct list parse(const char *src)
 
 		if (l.tok.kind == T_AND || l.tok.kind == T_OR)
 			die("unexpected operator");
+
 		parse_pipeline(&l, conn, &lst);
 		conn = CONN_ALWAYS;
+
 		if (l.tok.kind == T_AND) {
 			conn = CONN_AND;
 			lex_next(&l);
@@ -637,6 +658,7 @@ static struct list parse(const char *src)
 			die("unexpected token");
 		}
 	}
+
 	return lst;
 }
 
@@ -688,28 +710,33 @@ static char *capture_command(const char *src)
 {
 	if (++g_depth > 32)
 		die("command substitution nested too deeply");
+
 	int fds[2];
 
 	if (pipe(fds) != 0)
 		die("pipe: %s", strerror(errno));
+
 	pid_t pid = fork();
 
 	if (pid < 0)
 		die("fork: %s", strerror(errno));
+
 	if (pid == 0) {
 		close(fds[0]);
 		dup2(fds[1], STDOUT_FILENO);
 		close(fds[1]);
+
 		int rc = run_source(src, true);
 
 		_exit(rc);
 	}
 
 	close(fds[1]);
+
 	struct strbuf out;
+	char buf[4096];
 
 	str_init(&out);
-	char buf[4096];
 
 	for (;;) {
 		ssize_t n = read(fds[0], buf, sizeof(buf));
@@ -721,15 +748,20 @@ static char *capture_command(const char *src)
 		}
 		if (n == 0)
 			break;
+
 		str_putn(&out, buf, (size_t)n);
 	}
+
 	close(fds[0]);
+
 	int st;
 
 	while (waitpid(pid, &st, 0) < 0 && errno == EINTR)
 		continue;
+
 	while (out.len > 0 && out.buf[out.len - 1] == '\n')
 		out.buf[--out.len] = '\0';
+
 	g_depth--;
 	return str_take(&out);
 }
@@ -754,10 +786,10 @@ static char *unescape_backtick(const char *s)
 static char *expand_word(const char *raw)
 {
 	struct strbuf out;
-
-	str_init(&out);
 	bool in_single = false, in_double = false;
 	const char *p = raw;
+
+	str_init(&out);
 
 	while (*p) {
 		char c = *p;
@@ -815,6 +847,7 @@ static char *expand_word(const char *raw)
 
 				if (!end)
 					die("unterminated command substitution");
+
 				char *inner = xstrndup(
 					p + 2, (size_t)(end - 1 - (p + 2)));
 				char *repl = capture_command(inner);
@@ -830,6 +863,7 @@ static char *expand_word(const char *raw)
 
 				if (!end)
 					die("unterminated ${...}");
+
 				char *name = xstrndup(p + 2,
 						      (size_t)(end - (p + 2)));
 				const char *val = var_get(name);
@@ -861,6 +895,7 @@ static char *expand_word(const char *raw)
 
 				while (isalnum((unsigned char)*q) || *q == '_')
 					q++;
+
 				char *name =
 					xstrndup(p + 1, (size_t)(q - (p + 1)));
 				const char *val = var_get(name);
@@ -881,6 +916,7 @@ static char *expand_word(const char *raw)
 
 			if (!end)
 				die("unterminated backquote");
+
 			char *inner =
 				xstrndup(p + 1, (size_t)(end - 1 - (p + 1)));
 			char *unescaped = unescape_backtick(inner);
@@ -939,16 +975,21 @@ struct expanded {
 static void expand_cmd(struct command *cmd, struct expanded *ex)
 {
 	ex->argv = xmalloc(sizeof(char *) * (size_t)(cmd->argc + 1));
+
 	for (int i = 0; i < cmd->argc; i++)
 		ex->argv[i] = expand_word(cmd->argv[i]);
+
 	ex->argv[cmd->argc] = NULL;
 	ex->argc = cmd->argc;
+
 	ex->redirs = xmalloc(sizeof(struct redir) *
 			     (size_t)(cmd->nredirs ? cmd->nredirs : 1));
+
 	for (int i = 0; i < cmd->nredirs; i++) {
 		ex->redirs[i] = cmd->redirs[i];
 		ex->redirs[i].target = expand_word(cmd->redirs[i].target);
 	}
+
 	ex->nredirs = cmd->nredirs;
 }
 
@@ -977,17 +1018,19 @@ static pid_t open_pty(int *master_out)
 {
 	int master, slave;
 	struct winsize ws;
+	struct winsize cur;
 
 	memset(&ws, 0, sizeof(ws));
 	ws.ws_row = 24;
 	ws.ws_col = 80;
-	struct winsize cur;
 
 	if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &cur) == 0 && cur.ws_row &&
 	    cur.ws_col)
 		ws = cur;
+
 	if (openpty(&master, &slave, NULL, NULL, &ws) != 0)
 		die("openpty: %s", strerror(errno));
+
 	set_pty_termios(slave);
 	*master_out = master;
 	return slave;
@@ -1022,6 +1065,7 @@ static void apply_redirs(const struct expanded *ex)
 				flags = O_WRONLY | O_CREAT | O_TRUNC;
 			else
 				flags = O_WRONLY | O_CREAT | O_APPEND;
+
 			int fd = open(r->target, flags, 0666);
 
 			if (fd < 0) {
@@ -1030,8 +1074,10 @@ static void apply_redirs(const struct expanded *ex)
 				      strerror(errno));
 				_exit(1);
 			}
+
 			if (dup2(fd, r->fd) < 0)
 				_exit(1);
+
 			close(fd);
 			continue;
 		}
@@ -1040,6 +1086,7 @@ static void apply_redirs(const struct expanded *ex)
 			close(r->fd);
 			continue;
 		}
+
 		char *end = NULL;
 		long src = strtol(r->target, &end, 10);
 
@@ -1047,6 +1094,7 @@ static void apply_redirs(const struct expanded *ex)
 			warnx("invalid file descriptor: %s", r->target);
 			_exit(1);
 		}
+
 		if (dup2((int)src, r->fd) < 0)
 			_exit(1);
 	}
@@ -1062,21 +1110,26 @@ static int exec_pipeline(struct pipeline *pl, bool child_mode)
 	 */
 	for (int i = 0; i < pl->ncmds; i++) {
 		expand_cmd(&pl->cmds[i], &ex[i]);
+
 		int start = 0;
 
 		while (start < ex[i].argc && is_assignment(ex[i].argv[start]))
 			start++;
+
 		if (ex[i].argc == 0) {
 			warnx("denied: empty command");
 			return 126;
 		}
+
 		if (start == ex[i].argc) {
 			if (pl->ncmds != 1) {
 				warnx("denied: assignments must stand alone");
 				return 126;
 			}
+
 			for (int j = 0; j < start; j++)
 				run_assignment(ex[i].argv[j]);
+
 			return 0;
 		}
 
@@ -1087,6 +1140,7 @@ static int exec_pipeline(struct pipeline *pl, bool child_mode)
 			      name);
 			return 126;
 		}
+
 		if (!policy_allows(name)) {
 			warnx("denied: '%s' is not in the policy", name);
 			return 126;
@@ -1099,24 +1153,30 @@ static int exec_pipeline(struct pipeline *pl, bool child_mode)
 	bool use_pty = want_pty(child_mode);
 	int master = -1;
 	int slave = -1;
+	int prev_read = -1;
+	int status = 0;
 
 	if (use_pty)
 		slave = open_pty(&master);
-	int prev_read = -1;
 
 	for (int i = 0; i < n; i++) {
 		int pfd[2] = {-1, -1};
 
 		if (i < n - 1 && pipe(pfd) != 0)
 			die("pipe: %s", strerror(errno));
+
 		pid_t pid = fork();
 
 		if (pid < 0)
 			die("fork: %s", strerror(errno));
+
 		if (pid == 0) {
-			setpgid(0, 0);
 			bool binds_slave = use_pty && i == n - 1 &&
 					   !has_redir(&ex[i], STDOUT_FILENO);
+			int start = 0;
+
+			setpgid(0, 0);
+
 			if (i > 0) {
 				if (dup2(prev_read, STDIN_FILENO) < 0)
 					_exit(1);
@@ -1128,8 +1188,10 @@ static int exec_pipeline(struct pipeline *pl, bool child_mode)
 					close(devnull);
 				}
 			}
+
 			if (prev_read >= 0)
 				close(prev_read);
+
 			if (i < n - 1) {
 				if (dup2(pfd[1], STDOUT_FILENO) < 0)
 					_exit(1);
@@ -1148,8 +1210,8 @@ static int exec_pipeline(struct pipeline *pl, bool child_mode)
 				close(slave);
 			if (use_pty && master >= 0)
 				close(master);
+
 			apply_redirs(&ex[i]);
-			int start = 0;
 
 			while (start < ex[i].argc &&
 			       is_assignment(ex[i].argv[start])) {
@@ -1170,9 +1232,11 @@ static int exec_pipeline(struct pipeline *pl, bool child_mode)
 
 		setpgid(pid, pid);
 		pids[i] = pid;
+
 		if (prev_read >= 0)
 			close(prev_read);
 		prev_read = -1;
+
 		if (i < n - 1) {
 			close(pfd[1]);
 			prev_read = pfd[0];
@@ -1181,9 +1245,11 @@ static int exec_pipeline(struct pipeline *pl, bool child_mode)
 
 	if (prev_read >= 0)
 		close(prev_read);
+
 	if (use_pty) {
-		close(slave);
 		char buf[4096];
+
+		close(slave);
 
 		for (;;) {
 			ssize_t nr = read(master, buf, sizeof(buf));
@@ -1195,12 +1261,12 @@ static int exec_pipeline(struct pipeline *pl, bool child_mode)
 			}
 			if (nr == 0)
 				break;
+
 			write_all(STDOUT_FILENO, buf, (size_t)nr);
 		}
+
 		close(master);
 	}
-
-	int status = 0;
 
 	for (int i = 0; i < n; i++) {
 		int st;
@@ -1209,6 +1275,7 @@ static int exec_pipeline(struct pipeline *pl, bool child_mode)
 			if (errno != EINTR)
 				break;
 		}
+
 		if (i == n - 1) {
 			if (WIFEXITED(st))
 				status = WEXITSTATUS(st);
@@ -1224,7 +1291,6 @@ static int exec_pipeline(struct pipeline *pl, bool child_mode)
 static int run_source(const char *src, bool child_mode)
 {
 	struct list lst = parse(src);
-
 	int status = 0;
 
 	for (int i = 0; i < lst.n; i++) {
@@ -1234,9 +1300,11 @@ static int run_source(const char *src, bool child_mode)
 			continue;
 		if (pl->conn == CONN_OR && status == 0)
 			continue;
+
 		status = exec_pipeline(pl, child_mode);
 		g_last_status = status;
 	}
+
 	return status;
 }
 
@@ -1289,19 +1357,23 @@ int main(int argc, char **argv)
 
 	if (!policy)
 		policy = "policy.conf";
+
 	load_policy(policy);
 	signal(SIGPIPE, SIG_IGN);
+
 	if (command)
 		return run_source(command, false) & 0xff;
+
 	if (!isatty(STDIN_FILENO)) {
 		struct strbuf src;
-
-		str_init(&src);
 		char buf[4096];
 		ssize_t n;
 
+		str_init(&src);
+
 		while ((n = read(STDIN_FILENO, buf, sizeof(buf))) > 0)
 			str_putn(&src, buf, (size_t)n);
+
 		int status = run_source(src.buf, false) & 0xff;
 
 		free(src.buf);
@@ -1311,6 +1383,7 @@ int main(int argc, char **argv)
 	for (;;) {
 		fputs("cmd-pty> ", stderr);
 		fflush(stderr);
+
 		char *line = NULL;
 		size_t cap = 0;
 		ssize_t n = getline(&line, &cap, stdin);
@@ -1319,8 +1392,10 @@ int main(int argc, char **argv)
 			free(line);
 			break;
 		}
+
 		run_source(line, false);
 		free(line);
 	}
+
 	return g_last_status & 0xff;
 }
