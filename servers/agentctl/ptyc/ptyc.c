@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /*
- * cmd-pty — a policy-gated command runner that hands its children a real PTY.
+ * ptyc — a policy-gated command runner that hands its children a real PTY.
  *
  * The point of this program is NOT to forward a shell.  If you hand the whole
  * line to /bin/sh -c, the allow-list is decorative: `$(...)`, `env`, `sh -c`,
@@ -60,7 +60,7 @@ static void die(const char *fmt, ...)
 
 	va_start(ap, fmt);
 
-	fputs("cmd-pty: ", stderr);
+	fputs("ptyc: ", stderr);
 	vfprintf(stderr, fmt, ap);
 	fputc('\n', stderr);
 
@@ -76,7 +76,7 @@ static void warnx(const char *fmt, ...)
 
 	va_start(ap, fmt);
 
-	fputs("cmd-pty: ", stderr);
+	fputs("ptyc: ", stderr);
 	vfprintf(stderr, fmt, ap);
 	fputc('\n', stderr);
 
@@ -286,12 +286,12 @@ static char **complete_command(const char *line, int cursor)
 /*
  * Commands are looked up in a fixed PATH and argv[0] may not contain a slash.
  * Otherwise `./ls` or `/tmp/ls` would sail past a name-based allow-list with a
- * trojan binary.  CMDPTY_PATH may widen the search, but every directory in it
+ * trojan binary.  PTYC_PATH may widen the search, but every directory in it
  * must be unwritable by whoever supplies the command.
  */
 static const char *exec_path(void)
 {
-	const char *p = getenv("CMDPTY_PATH");
+	const char *p = getenv("PTYC_PATH");
 
 	return p && *p ? p : "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin";
 }
@@ -1445,7 +1445,7 @@ static int run_source(const char *src, bool child_mode)
 static void show_help(FILE *out)
 {
 	fprintf(out,
-		"usage: cmd-pty [-c COMMAND] [--policy FILE] [--pty=auto|always|never]\n"
+		"usage: ptyc [-c COMMAND] [--policy FILE] [--pty=auto|always|never]\n"
 		"\n"
 		"Runs COMMAND (or stdin) through a policy-gated mini-shell backed by a PTY.\n"
 		"Only commands named in the policy file may run.  Commands inside $(...)\n"
@@ -1463,7 +1463,7 @@ int main(int argc, char **argv)
 	const char *policy;
 	const char *pty;
 
-	ap = argparse_create("cmd-pty", "0.1");
+	ap = argparse_create("ptyc", "0.1");
 	if (!ap)
 		die("out of memory");
 
@@ -1505,7 +1505,7 @@ int main(int argc, char **argv)
 
 	/* Option values point into argv and stay valid after the destroy. */
 	command = opt_cmd ? opt_cmd->sval : NULL;
-	policy = opt_policy ? opt_policy->sval : getenv("CMDPTY_POLICY");
+	policy = opt_policy ? opt_policy->sval : getenv("PTYC_POLICY");
 	pty = opt_pty ? opt_pty->sval : NULL;
 
 	argparse_destroy(ap);
@@ -1557,7 +1557,7 @@ int main(int argc, char **argv)
 	readline_set_completer(complete_command);
 
 	for (;;) {
-		char *line = readline("cmd-pty> ");
+		char *line = readline("ptyc> ");
 
 		if (!line)
 			break;

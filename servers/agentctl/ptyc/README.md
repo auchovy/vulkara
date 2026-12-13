@@ -1,4 +1,4 @@
-# cmd-pty
+# ptyc
 
 A small C program that runs a command line through a **name allow-list** and
 hands each child a real PTY. It parses and executes the line itself; it never
@@ -8,13 +8,13 @@ passes anything to `/bin/sh`.
 
 If you parse the line, check it, then hand the string to a shell, the allow-list
 is decorative: `$(...)`, `env`, `sh -c`, `xargs`, `find -exec` all get through.
-`cmd-pty` owns the language instead:
+`ptyc` owns the language instead:
 
 - every simple command's `argv[0]` is checked, including commands produced by
   `$(...)` and `` `...` ``, which are parsed and executed recursively through
   the same checker;
 - `argv[0]` may not contain `/` (`./ls` and `/tmp/ls` are rejected);
-- lookup uses a fixed PATH (`CMDPTY_PATH` overrides it), not the caller's PATH;
+- lookup uses a fixed PATH (`PTYC_PATH` overrides it), not the caller's PATH;
 - expansion happens first, so `"r"m`, `\rm` and `$VAR` are all checked after
   they resolve to a name.
 
@@ -30,15 +30,15 @@ the interactive line editor have no external dependency.
 ## Use
 
 ```sh
-./cmd-pty -h
-./cmd-pty --policy policy.conf -c 'ls | wc -l'
-./cmd-pty --policy policy.conf <<'EOF'
+./ptyc -h
+./ptyc --policy policy.conf -c 'ls | wc -l'
+./ptyc --policy policy.conf <<'EOF'
 echo a; echo b
 cat /etc/hosts | head -5
 EOF
 ```
 
-Without `-c`, it reads stdin. Interactive use prints a `cmd-pty>` prompt with
+Without `-c`, it reads stdin. Interactive use prints a `ptyc>` prompt with
 line editing, Up/Down history and Tab completion: the first word of a command
 is completed from the policy, since that is the only thing this shell can run.
 
