@@ -14,9 +14,14 @@ is decorative: `$(...)`, `env`, `sh -c`, `xargs`, `find -exec` all get through.
   `$(...)` and `` `...` ``, which are parsed and executed recursively through
   the same checker;
 - `argv[0]` may not contain `/` (`./ls` and `/tmp/ls` are rejected);
-- lookup uses a fixed PATH (`PTYC_PATH` overrides it), not the caller's PATH;
+- lookup uses a fixed PATH (`PTYC_PATH` from the startup environment overrides
+  it), not the caller's PATH;
 - expansion happens first, so `"r"m`, `\rm` and `$VAR` are all checked after
-  they resolve to a name.
+  they resolve to a name;
+- an assignment prefix (`FOO=bar cmd`) is rejected: it would `setenv` into the
+  child, and variables such as `LD_PRELOAD` or `PTYC_PATH` would bypass the
+  allow-list. A statement that is only assignments (`PIDS=$(...)`) still sets a
+  variable for the rest of the line.
 
 ## Build
 

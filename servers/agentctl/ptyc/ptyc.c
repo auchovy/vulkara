@@ -13,6 +13,10 @@
  * 刻意不支持：输出重定向（`>`、`>>`、`N>`）、单词拆分、通配、作业控制和
  * heredoc。禁止写文件，是因为白名单里的命令不能绕过策略落盘；不做单词拆分
  * 和通配，是为了让一个值永远不会悄悄变成另一个参数向量。
+ *
+ * 命令前的赋值（`FOO=bar cmd`）同样不支持：它会把变量 setenv 进子进程，
+ * `LD_PRELOAD`、`PTYC_PATH` 这类变量能直接绕过白名单。单独成句的赋值
+ * （`PIDS=$(...)`）仍然可用，它只写 ptyc 自己的变量表，不碰子进程环境。
  */
 
 #if !defined(__APPLE__)
@@ -53,8 +57,8 @@ extern char **environ;
 /*
  * 裸名字在固定 PATH 中查找。带斜杠的名字不查 PATH，直接执行父进程解析好的
  * 绝对路径，所以 `./ls`、`/tmp/ls` 里的木马换不来放行：那条路径本身必须
- * 出现在策略里。PTYC_PATH 可以扩大搜索范围，但其中每个目录都必须对提供
- * 命令的人不可写。
+ * 出现在策略里。PTYC_PATH 只能由启动环境设置，命令语言不能修改它；其中
+ * 每个目录都必须对提供命令的人不可写。
  */
 static const char *exec_path(void)
 {
@@ -568,7 +572,7 @@ static char *g_oldpwd;
  * 里的 ls 看到的还是原目录。它因此只在父进程里跑：不参与管道，也不接受
  * 重定向——那两者都没有一条命令可用的语义。
  *
- * 前面的 FOO=bar 前缀被忽略。cd 是普通内建，赋值本就只作用于这一次调用。
+ * 赋值前缀在 exec_pipeline 里已经被拒绝，这里不会再遇到。
  */
 static int run_cd(char *const argv[], int argc)
 {
@@ -661,7 +665,15 @@ static int exec_pipeline(struct pipeline *pl, bool child_mode)
 			return 0;
 		}
 
-		const char *name = ex[i].argv[start];
+		/* 前缀赋值会把变量 setenv 进子进程，LD_PRELOAD、PTYC_PATH
+		 * 这类变量能直接绕过白名单。只保留单独成句的赋值。
+		 */
+		if (start > 0) {
+			warnx("denied: assignments cannot prefix a command");
+			return 126;
+		}
+
+		const char *name = ex[i].argv[0];
 
 		/* 带斜杠的命令按 realpath 解析成规范绝对路径，再与策略比对；
 		 * 只由路径决定的执行文件不会落到 cwd 或 PATH 里。
@@ -685,7 +697,7 @@ static int exec_pipeline(struct pipeline *pl, bool child_mode)
 		}
 
 		const char *denied =
-			policy_denied_flag(name, ex[i].argv, start);
+			policy_denied_flag(name, ex[i].argv, 0);
 
 		if (denied) {
 			warnx("denied: '%s' does not take %s", name, denied);
@@ -698,7 +710,7 @@ static int exec_pipeline(struct pipeline *pl, bool child_mode)
 				return 126;
 			}
 
-			return run_cd(&ex[i].argv[start], ex[i].argc - start);
+			return run_cd(ex[i].argv, ex[i].argc);
 		}
 	}
 
@@ -728,7 +740,6 @@ static int exec_pipeline(struct pipeline *pl, bool child_mode)
 		if (pid == 0) {
 			bool binds_slave = use_pty && i == n - 1 &&
 					   !has_redir(&ex[i], STDOUT_FILENO);
-			int start = 0;
 
 			if (!g_group_whole)
 				setpgid(0, 0);
@@ -773,21 +784,13 @@ static int exec_pipeline(struct pipeline *pl, bool child_mode)
 
 			apply_redirs(&ex[i]);
 
-			while (start < ex[i].argc &&
-			       is_assignment(ex[i].argv[start])) {
-				char *eq = strchr(ex[i].argv[start], '=');
-				*eq = '\0';
-				setenv(ex[i].argv[start], eq + 1, 1);
-				start++;
-			}
-
 			/* 是 tty，但不支持颜色：纯文本输出，不带转义序列。
 			 */
 			setenv("TERM", "dumb", 1);
 			setenv("NO_COLOR", "1", 1);
 
-			exec_command(direct[i] ? direct[i] : ex[i].argv[start],
-				     &ex[i].argv[start],
+			exec_command(direct[i] ? direct[i] : ex[i].argv[0],
+				     ex[i].argv,
 				     environ);
 		}
 
