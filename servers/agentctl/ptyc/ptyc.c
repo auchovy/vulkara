@@ -218,39 +218,9 @@ static struct policy_rule *policy_add(const char *name)
 	return rule;
 }
 
-/* 读一行里的 flag，到行尾或注释为止。 */
-static void parse_flags(struct policy_rule *rule, char *p)
-{
-	char *end;
-
-	for (;;) {
-		while (*p == ' ' || *p == '\t')
-			p++;
-
-		if (*p == '#' || *p == '\n' || *p == '\0')
-			break;
-
-		end = p;
-		while (*end && *end != '\n' && *end != ' ' && *end != '\t')
-			end++;
-
-		if (end - p < 2 || *p != '-')
-			die("policy: expected a flag, got '%.*s'",
-			    (int)(end - p),
-			    p);
-
-		rule->deny = xrealloc(rule->deny,
-				      sizeof(char *) * (rule->ndeny + 1));
-		rule->deny[rule->ndeny++] = xstrndup(p, (size_t)(end - p));
-
-		p = end;
-	}
-}
-
 static void load_policy(const char *path)
 {
 	FILE *f = fopen(path, "r");
-	struct policy_rule *rule = NULL;
 
 	if (!f)
 		die("cannot open policy %s: %s", path, strerror(errno));
@@ -260,6 +230,7 @@ static void load_policy(const char *path)
 
 	while (getline(&line, &cap, f) != -1) {
 		char *p = line;
+		struct policy_rule *rule;
 		char *end;
 
 		while (*p == ' ' || *p == '\t')
@@ -267,17 +238,6 @@ static void load_policy(const char *path)
 
 		if (*p == '#' || *p == '\n' || *p == '\0')
 			continue;
-
-		/* 以 - 开头的行是上一条命令的 flag 续行。 */
-		if (*p == '-') {
-			if (!rule)
-				die("policy: flag before any command: %.*s",
-				    (int)strcspn(p, "\n"),
-				    p);
-
-			parse_flags(rule, p);
-			continue;
-		}
 
 		end = p;
 		while (*end && *end != '\n' && *end != ' ' && *end != '\t')
@@ -292,7 +252,33 @@ static void load_policy(const char *path)
 			rule = policy_add(p);
 
 		*end = saved;
-		parse_flags(rule, end);
+		p = end;
+
+		/* 命令之后的 token 是该命令绝不能收到的 flag。 */
+		for (;;) {
+			while (*p == ' ' || *p == '\t')
+				p++;
+
+			if (*p == '#' || *p == '\n' || *p == '\0')
+				break;
+
+			end = p;
+			while (*end && *end != '\n' && *end != ' ' &&
+			       *end != '\t')
+				end++;
+
+			if (end - p < 2 || *p != '-')
+				die("policy: expected a flag, got '%.*s'",
+				    (int)(end - p),
+				    p);
+
+			rule->deny = xrealloc(
+				rule->deny, sizeof(char *) * (rule->ndeny + 1));
+			rule->deny[rule->ndeny++] =
+				xstrndup(p, (size_t)(end - p));
+
+			p = end;
+		}
 	}
 
 	free(line);
