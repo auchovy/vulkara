@@ -24,9 +24,13 @@ is decorative: `$(...)`, `env`, `sh -c`, `xargs`, `find -exec` all get through.
 make
 ```
 
+`argparse.c` and `readline.c` are vendored from gminix (MIT): option parsing and
+the interactive line editor have no external dependency.
+
 ## Use
 
 ```sh
+./cmd-pty -h
 ./cmd-pty --policy policy.conf -c 'ls | wc -l'
 ./cmd-pty --policy policy.conf <<'EOF'
 echo a; echo b
@@ -34,7 +38,9 @@ cat /etc/hosts | head -5
 EOF
 ```
 
-Without `-c`, it reads stdin. Interactive use prints a `cmd-pty>` prompt.
+Without `-c`, it reads stdin. Interactive use prints a `cmd-pty>` prompt with
+line editing, Up/Down history and Tab completion: the first word of a command
+is completed from the policy, since that is the only thing this shell can run.
 
 ## Policy
 

@@ -1,8 +1,11 @@
 CC ?= cc
 CFLAGS ?= -O2 -g -Wall -Wextra
 
-cmd-pty: cmd-pty.c
-	$(CC) $(CFLAGS) -o $@ $< -lutil
+SRCS := cmd-pty.c argparse.c readline.c
+HDRS := argparse.h readline.h
+
+cmd-pty: $(SRCS) $(HDRS)
+	$(CC) $(CFLAGS) -o $@ $(SRCS) -lutil
 
 clean:
 	rm -f cmd-pty

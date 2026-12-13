@@ -44,6 +44,9 @@
 #include <pty.h>
 #endif
 
+#include "argparse.h"
+#include "readline.h"
+
 extern char **environ;
 
 /* ------------------------------------------------------------------ utils */
@@ -235,6 +238,49 @@ static bool policy_allows(const char *name)
 			return true;
 
 	return false;
+}
+
+/*
+ * Tab completion only ever offers command names.  Paths are rejected outright
+ * and arguments are free-form, so the only word worth guessing is the command
+ * word: the first one, or the one right after `;`, `|`, `&&`, `||` or `(`.
+ */
+static char **complete_command(const char *line, int cursor)
+{
+	char **out;
+	size_t n = 0;
+	int start = cursor;
+	int prev;
+
+	while (start > 0) {
+		char c = line[start - 1];
+
+		if (isspace((unsigned char)c) || strchr(";|&<>()", c))
+			break;
+
+		start--;
+	}
+
+	/*
+	 * The word is a command only when the previous non-blank character
+	 * starts a new simple command, or there is none at all.
+	 */
+	prev = start;
+
+	while (prev > 0 && isspace((unsigned char)line[prev - 1]))
+		prev--;
+
+	if (prev > 0 && !strchr(";|&(", line[prev - 1]))
+		return NULL;
+
+	out = xmalloc(sizeof(*out) * (g_policy_n + 1));
+
+	for (size_t i = 0; i < g_policy_n; i++)
+		out[n++] = xstrdup(g_policy[i]);
+
+	out[n] = NULL;
+
+	return out;
 }
 
 /*
@@ -1408,56 +1454,80 @@ static void show_help(FILE *out)
 
 int main(int argc, char **argv)
 {
-	const char *command = NULL;
-	const char *policy = getenv("CMDPTY_POLICY");
+	struct argparse *ap;
+	struct option *opt_cmd = NULL;
+	struct option *opt_policy = NULL;
+	struct option *opt_pty = NULL;
+	struct option *opt_help = NULL;
+	const char *command;
+	const char *policy;
+	const char *pty;
 
-	for (int i = 1; i < argc; i++) {
-		if (strcmp(argv[i], "-h") == 0 ||
-		    strcmp(argv[i], "--help") == 0) {
-			show_help(stdout);
-			return 0;
-		}
+	ap = argparse_create("cmd-pty", "0.1");
+	if (!ap)
+		die("out of memory");
 
-		if (strcmp(argv[i], "-c") == 0) {
-			if (++i >= argc)
-				die("-c needs an argument");
-			command = argv[i];
-			continue;
-		}
+	/*
+	 * One option per line reads better than the one-argument-per-line
+	 * layout clang-format forces with BinPackArguments disabled.
+	 */
+	/* clang-format off */
+	if (argparse_add1(ap, &opt_cmd, "c", NULL,
+			  "run COMMAND instead of reading stdin",
+			  "COMMAND", NULL, O_REQUIRED) != 0 ||
+	    argparse_add1(ap, &opt_policy, NULL, "policy",
+			  "command allow-list", "FILE", NULL,
+			  O_REQUIRED) != 0 ||
+	    argparse_add1(ap, &opt_pty, NULL, "pty",
+			  "pty mode: auto, always, never", "MODE", NULL,
+			  O_REQUIRED) != 0 ||
+	    argparse_add0(ap, &opt_help, "h", "help", "show this help",
+			  NULL, 0) != 0)
+		die("cannot define options: %s", argparse_error(ap));
+	/* clang-format on */
 
-		if (strcmp(argv[i], "--policy") == 0) {
-			if (++i >= argc)
-				die("--policy needs an argument");
-			policy = argv[i];
-			continue;
-		}
-
-		if (strncmp(argv[i], "--pty=", 6) == 0) {
-			const char *v = argv[i] + 6;
-
-			g_pty_mode = -1;
-
-			if (strcmp(v, "auto") == 0)
-				g_pty_mode = 0;
-
-			if (strcmp(v, "always") == 0)
-				g_pty_mode = 1;
-
-			if (strcmp(v, "never") == 0)
-				g_pty_mode = 2;
-
-			if (g_pty_mode < 0)
-				die("invalid --pty value: %s", v);
-
-			continue;
-		}
-
+	if (argparse_run(ap, argc, argv) != 0) {
+		warnx("%s", argparse_error(ap));
 		show_help(stderr);
 		return 2;
 	}
 
+	if (opt_help) {
+		show_help(stdout);
+		return 0;
+	}
+
+	if (argparse_count(ap) > 0) {
+		warnx("unexpected argument: %s", argparse_val(ap, 0));
+		show_help(stderr);
+		return 2;
+	}
+
+	/* Option values point into argv and stay valid after the destroy. */
+	command = opt_cmd ? opt_cmd->sval : NULL;
+	policy = opt_policy ? opt_policy->sval : getenv("CMDPTY_POLICY");
+	pty = opt_pty ? opt_pty->sval : NULL;
+
+	argparse_destroy(ap);
+
 	if (!policy)
 		policy = "policy.conf";
+
+	if (pty) {
+		g_pty_mode = -1;
+
+		if (strcmp(pty, "auto") == 0)
+			g_pty_mode = 0;
+
+		if (strcmp(pty, "always") == 0)
+			g_pty_mode = 1;
+
+		if (strcmp(pty, "never") == 0)
+			g_pty_mode = 2;
+
+		if (g_pty_mode < 0)
+			die("invalid --pty value: %s", pty);
+	}
 
 	load_policy(policy);
 
@@ -1470,33 +1540,33 @@ int main(int argc, char **argv)
 		struct strbuf src;
 		char buf[4096];
 		ssize_t n;
+		int status;
 
 		str_init(&src);
 
 		while ((n = read(STDIN_FILENO, buf, sizeof(buf))) > 0)
 			str_putn(&src, buf, (size_t)n);
 
-		int status = run_source(src.buf, false) & 0xff;
+		status = run_source(src.buf, false) & 0xff;
 
 		free(src.buf);
 
 		return status;
 	}
 
+	readline_set_completer(complete_command);
+
 	for (;;) {
-		fputs("cmd-pty> ", stderr);
-		fflush(stderr);
+		char *line = readline("cmd-pty> ");
 
-		char *line = NULL;
-		size_t cap = 0;
-		ssize_t n = getline(&line, &cap, stdin);
-
-		if (n < 0) {
-			free(line);
+		if (!line)
 			break;
+
+		if (*line) {
+			add_history(line);
+			run_source(line, false);
 		}
 
-		run_source(line, false);
 		free(line);
 	}
 
