@@ -56,7 +56,7 @@ export function SessionPanelHead(props: {
   return (
     <Show when={platform.platform === "desktop" && platform.os === "windows"}>
       <div data-slot="session-panel-head" class="flex shrink-0 flex-col border-b border-v2-border-border-base">
-        <div class="flex h-10 items-center gap-1 ps-2 pe-3">
+        <div class="flex h-10 shrink-0 items-center gap-1">
           <button
             type="button"
             class={BUTTON}
@@ -93,7 +93,7 @@ export function SessionPanelHead(props: {
         </div>
         {/* The caption strip belongs to the window buttons, so the answer page's views sit in the panel's own head,
             under the title and above the rule that closes it off. */}
-        <div data-slot="session-panel-views" class="flex shrink-0 items-center ps-2 empty:hidden">
+        <div data-slot="session-panel-views" class="flex shrink-0 items-center empty:hidden">
           <SessionViewTabs />
         </div>
       </div>

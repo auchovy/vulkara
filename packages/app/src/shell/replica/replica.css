@@ -1804,14 +1804,17 @@ html[data-os="windows"] [data-replica] #review-panel .session-review-v2-tabs-bar
   pointer-events: none;
 }
 
-/* The workspace head and the side panel's tab bar are one row, so they share one height: 50px gives the conversation
-   title room under the caption strip. */
+/* The workspace head and the side panel's tab bar are one row, so they share one height: the conversation's title band
+   under the caption strip, and the answer page's views strip under it. The title band is exactly the caption row, so the
+   two rows add up to what the head needs; pinning it to the title row alone left the strip hanging past the head's rule. */
 html[data-os="windows"] [data-replica] {
-  --panel-head-height: 50px;
+  --panel-head-height: calc(2 * var(--titlebar-axis) + var(--titlebar-views-height));
 }
 
+/* The head's controls and its views strip share the macOS bar's 20px inset, so both start on one edge. */
 html[data-os="windows"] [data-slot="session-panel-head"] {
   height: var(--panel-head-height);
+  padding-inline: 20px;
 }
 
 html[data-os="windows"]
@@ -1822,11 +1825,20 @@ html[data-os="windows"]
   --tabs-bar-height: var(--panel-head-height);
 }
 
+/* The panel's tabs and actions keep the caption band's line while the head grows by the strip beside them: the strip's
+   height is gutter under them, the way it sits under the conversation's title in the workspace head. */
 html[data-os="windows"]
   [data-replica]
   #review-panel
   [data-slot="session-side-pane"]:first-child
   [data-component="tabs"]
-  [data-slot="tabs-list"] {
+  [data-slot="tabs-list"],
+html[data-os="windows"]
+  [data-replica]
+  #review-panel
+  [data-slot="session-side-pane"]:first-child
+  [data-component="tabs"]
+  [data-slot="session-side-panel-actions"] {
   height: var(--panel-head-height);
+  padding-block-end: var(--titlebar-views-height);
 }
