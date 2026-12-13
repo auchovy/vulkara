@@ -84,7 +84,7 @@ const getBase = (appId: string): Configuration => {
   const desktopName = `${appId}.desktop`
 
   return {
-    artifactName: "vulkara-desktop-${os}-${arch}.${ext}",
+    artifactName: "vulkara-desktop-${version}-${os}-${arch}.${ext}",
     directories: {
       output: "dist",
       buildResources: "resources",
