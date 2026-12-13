@@ -57,15 +57,19 @@ not recognize them; there they are ordinary names and the policy decides.
 
 ## Policy
 
-One command per line. The first token is the name; every token after it is a
-flag that command must never receive. Missing or empty policy is a hard failure
-— it refuses to run anything rather than defaulting to allow.
+One command per line. The first token is the name; the flags it must never
+receive follow the name, either on the same line or on the lines after it, each
+starting with `-`. Missing or empty policy is a hard failure — it refuses to run
+anything rather than defaulting to allow.
 
 ```conf
 ls
 cat
 grep
-sort -o --output --compress-program
+sort
+	-o
+	--output
+	--compress-program
 ```
 
 Flags are matched against the command's arguments:
