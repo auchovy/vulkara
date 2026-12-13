@@ -20,6 +20,7 @@
 	--term-ink: #f4f4f4;
 	--term-muted: #8f8f8f;
 	--term-rule: #333333;
+	--term-frame: transparent;
 
 	--font:
 		"SFMono-Regular", "SF Mono", ui-monospace, Menlo, Consolas,
@@ -39,11 +40,12 @@
 		--field-line: #3c3c3c;
 		--wash: #171717;
 
-		/* 深色下执行面板反成白纸，输出仍是黑字。 */
-		--term-bg: #f2f2f2;
-		--term-ink: #111111;
-		--term-muted: #6b6b6b;
-		--term-rule: #d0d0d0;
+		/* 终端始终黑底白字；深色页面靠一圈细线把它和背景分开。 */
+		--term-bg: #000000;
+		--term-ink: #f0f0f0;
+		--term-muted: #8a8a8a;
+		--term-rule: #2f2f2f;
+		--term-frame: #4a4a4a;
 	}
 }
 
@@ -293,7 +295,6 @@ pre {
 }
 
 .view {
-	max-width: 1240px;
 	margin-left: 208px;
 	padding: 28px 40px 96px;
 }
@@ -630,6 +631,7 @@ pre {
 .terminal {
 	background: var(--term-bg);
 	color: var(--term-ink);
+	box-shadow: inset 0 0 0 1px var(--term-frame);
 	color-scheme: light;
 }
 
@@ -896,21 +898,7 @@ pre {
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 8px;
-	margin-top: 8px;
-}
-
-.key-add .select-wrap {
-	display: inline-flex;
-	flex: 0 1 auto;
-	width: auto;
-}
-
-.key-add .select {
-	width: auto;
-	min-width: 160px;
-	max-width: 220px;
-	height: 28px;
-	font-size: 12px;
+	margin-top: 10px;
 }
 
 .key-add .input {
@@ -923,6 +911,75 @@ pre {
 
 .key-add .btn {
 	height: 28px;
+}
+
+/* 节点选择 */
+
+.picker-search {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	margin-bottom: 10px;
+}
+
+.picker-search .input {
+	flex: 1;
+	height: 30px;
+}
+
+.picker-list {
+	max-height: 264px;
+	overflow-y: auto;
+	border-top: 1px solid var(--rule);
+	border-bottom: 1px solid var(--rule);
+}
+
+.picker-row {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 34px;
+	padding: 0 4px;
+	cursor: pointer;
+}
+
+.picker-row:hover {
+	background: var(--wash);
+}
+
+.picker-row input {
+	width: 14px;
+	height: 14px;
+	margin: 0;
+	accent-color: var(--ink);
+	flex: none;
+}
+
+.picker-key {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 12px;
+}
+
+.picker-meta {
+	flex: none;
+	max-width: 45%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--muted);
+	font-size: 11px;
+}
+
+.picker-empty {
+	margin: 0;
+	padding: 16px 4px;
+	color: var(--muted);
+	font-size: 12px;
+	line-height: 18px;
 }
 
 .prompt-view {
@@ -1091,6 +1148,13 @@ pre {
 	margin: 0;
 }
 
+.dlg-count {
+	margin-right: auto;
+	color: var(--muted);
+	font-size: 11px;
+	line-height: 16px;
+}
+
 .token-value {
 	display: block;
 	padding: 12px;
@@ -1135,85 +1199,181 @@ pre {
 /* ------------------------------------------------------------ 登录 */
 
 .login {
-	display: grid;
-	grid-template-columns: 1fr 1fr;
+	display: flex;
+	align-items: center;
+	justify-content: center;
 	min-height: 100vh;
+	padding: 24px;
 }
 
-.login-left {
+/* 登录面板就是一块终端：黑底、等宽、方角。 */
+.login-panel {
+	width: min(560px, 100%);
+	padding: 22px 24px 0;
+	background: var(--term-bg);
+	color: var(--term-ink);
+	box-shadow: inset 0 0 0 1px var(--term-frame);
+	color-scheme: light;
+}
+
+.login-top {
 	display: flex;
-	flex-direction: column;
+	align-items: baseline;
 	justify-content: space-between;
-	gap: 32px;
-	padding: 40px;
-	border-right: 1px solid var(--rule);
+	gap: 16px;
+	padding-bottom: 14px;
+	border-bottom: 1px solid var(--term-rule);
 }
 
 .login-mark {
-	display: inline-flex;
-	align-items: center;
-	font-size: 28px;
-	line-height: 36px;
+	font-size: 15px;
+	line-height: 22px;
 	font-weight: 600;
-	letter-spacing: -0.02em;
+	letter-spacing: -0.01em;
 }
 
 .login-mark::after {
 	content: "";
-	width: 12px;
-	height: 26px;
-	margin-left: 4px;
-	background: var(--ink);
-}
-
-.login-note {
-	margin: 8px 0 0;
-	color: var(--muted);
-	font-size: 12px;
-	line-height: 18px;
+	display: inline-block;
+	width: 7px;
+	height: 14px;
+	margin-left: 3px;
+	background: currentColor;
+	vertical-align: -2px;
 }
 
 .login-host {
-	color: var(--muted);
+	color: var(--term-muted);
 	font-size: 11px;
 	line-height: 16px;
 }
 
-.login-right {
+.login-form {
+	padding: 20px 0 22px;
+}
+
+.login-line {
 	display: flex;
 	align-items: center;
-	justify-content: center;
-	padding: 40px;
+	margin: 0 0 4px;
+	color: var(--term-muted);
+	font-size: 12px;
+	line-height: 20px;
 }
 
-.login-form {
-	width: min(300px, 100%);
+.login-cmd {
+	display: inline-block;
+	overflow: hidden;
+	white-space: nowrap;
+	width: 0;
+	animation: login-type 700ms steps(12, end) 150ms forwards;
 }
 
-.login-title {
-	margin: 0 0 24px;
-	font-size: 16px;
-	line-height: 24px;
-	font-weight: 600;
+.login-caret {
+	display: inline-block;
+	width: 7px;
+	height: 14px;
+	margin-left: 6px;
+	background: var(--term-ink);
+	animation: login-blink 1.1s steps(1) infinite;
 }
 
-.login-actions {
-	margin-top: 24px;
+@keyframes login-type {
+	to {
+		width: 12ch;
+	}
 }
 
-.login-actions .btn {
-	width: 100%;
-	height: 34px;
+@keyframes login-blink {
+	50% {
+		opacity: 0;
+	}
+}
+
+.login-field {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	margin-top: 14px;
+}
+
+.login-field > span {
+	flex: none;
+	width: 44px;
+	color: var(--term-muted);
+	font-size: 12px;
+	line-height: 16px;
+}
+
+.login-field input {
+	flex: 1;
+	min-width: 0;
+	height: 30px;
+	padding: 0 2px;
+	border: 0;
+	border-bottom: 1px solid var(--term-rule);
+	background: transparent;
+	color: inherit;
+	font-size: 13px;
+}
+
+.login-field input::placeholder {
+	color: var(--term-muted);
+	opacity: 1;
+}
+
+.login-field input:focus,
+.login-field input:focus-visible {
+	outline: none;
+	border-bottom-color: var(--term-ink);
 }
 
 .login-error {
 	min-height: 18px;
-	margin: 12px 0 0;
-	color: var(--ink);
+	margin: 14px 0 0;
+	color: var(--term-ink);
 	font-size: 12px;
 	line-height: 18px;
 	font-weight: 600;
 	overflow-wrap: anywhere;
+}
+
+.login-error:not(:empty)::before {
+	content: "! ";
+}
+
+.login-submit {
+	width: 100%;
+	height: 34px;
+	margin-top: 18px;
+	border: 0;
+	background: var(--term-ink);
+	color: var(--term-bg);
+	font-size: 12px;
+	font-weight: 600;
+}
+
+.login-submit:hover:not(:disabled) {
+	opacity: 0.86;
+}
+
+.login-submit:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+
+.login-submit:focus-visible {
+	outline: 1px solid var(--term-ink);
+	outline-offset: 2px;
+}
+
+.login-foot {
+	margin: 0;
+	padding: 12px 0 16px;
+	border-top: 1px solid var(--term-rule);
+	color: var(--term-muted);
+	font-size: 11px;
+	line-height: 16px;
 }
 
 .sr-only {
@@ -1331,25 +1491,11 @@ pre {
 	}
 
 	.login {
-		grid-template-columns: 1fr;
-		align-content: start;
+		padding: 16px;
 	}
 
-	.login-left {
-		display: block;
-		padding: 28px 24px;
-		border-right: 0;
-		border-bottom: 1px solid var(--rule);
-	}
-
-	.login-host {
-		display: block;
-		margin-top: 10px;
-	}
-
-	.login-right {
-		align-items: flex-start;
-		padding: 32px 24px;
+	.login-panel {
+		padding: 18px 18px 0;
 	}
 }
 
@@ -1401,7 +1547,6 @@ pre {
 		flex: 0 0 auto;
 	}
 
-	.key-add .select,
 	.key-add .input {
 		flex: 1 1 100%;
 		width: 100%;

@@ -3,7 +3,7 @@
 /*
  * ptyctl 控制台。
  *
- * 没有框架：每个视图从接口拿数据后重建自己的 DOM。应用名、prompt 和命令
+ * 没有框架：每个视图从接口拿数据后重建自己的 DOM。项目名、prompt 和命令
  * 输出一律走 textContent，当纯文本处理。
  */
 
@@ -306,16 +306,18 @@ function showLogin() {
 	for (const dlg of document.querySelectorAll('dialog[open]'))
 		dlg.close();
 
-	const user = h('input', { class: 'input', autocomplete: 'username', placeholder: 'admin' });
-	const password = h('input', { class: 'input', type: 'password', autocomplete: 'current-password' });
+	const user = h('input', { autocomplete: 'username', placeholder: 'admin' });
+	const password = h('input', { type: 'password', autocomplete: 'current-password' });
 	const error = h('p', { class: 'login-error', role: 'alert' });
-	const submit = h('button', { type: 'submit', class: 'btn', dataset: { solid: '' } }, '登录');
+	const submit = h('button', { type: 'submit', class: 'login-submit' }, '登录');
 	const form = h('form', { class: 'login-form' },
-		h('h1', { class: 'login-title', text: '登录' }),
-		field('账号', user),
-		field('口令', password),
+		h('p', { class: 'login-line' },
+			h('span', { class: 'login-cmd', text: 'ptyctl login' }),
+			h('span', { class: 'login-caret', 'aria-hidden': 'true' })),
+		h('label', { class: 'login-field' }, h('span', { text: '账号' }), user),
+		h('label', { class: 'login-field' }, h('span', { text: '口令' }), password),
 		error,
-		h('div', { class: 'login-actions' }, submit));
+		submit);
 
 	form.addEventListener('submit', async (event) => {
 		event.preventDefault();
@@ -357,12 +359,12 @@ function showLogin() {
 	});
 
 	login.replaceChildren(
-		h('div', { class: 'login-left' },
-			h('div', {},
+		h('div', { class: 'login-panel' },
+			h('div', { class: 'login-top' },
 				h('span', { class: 'login-mark', text: 'ptyctl' }),
-				h('p', { class: 'login-note', text: '节点控制台' })),
-			h('span', { class: 'login-host', text: location.host })),
-		h('div', { class: 'login-right' }, form));
+				h('span', { class: 'login-host', text: location.host })),
+			form,
+			h('p', { class: 'login-foot', text: '节点控制台' })));
 	user.focus();
 }
 
@@ -429,7 +431,7 @@ function drawNav() {
 			h('span', { class: 'count', text: String((app.services || []).length) })))));
 
 	if (!state.apps.length)
-		appsNav.replaceChildren(h('p', { class: 'nav-empty', text: '没有应用' }));
+		appsNav.replaceChildren(h('p', { class: 'nav-empty', text: '没有项目' }));
 
 	for (const link of nav.querySelectorAll('[data-nav]')) {
 		if (current && current.kind === link.dataset.nav)
@@ -529,13 +531,13 @@ async function renderAppsHome(ticket) {
 	view.replaceChildren(
 		h('header', { class: 'page-head' },
 			h('div', {},
-				h('h1', { text: '应用' }),
-				h('p', { class: 'page-meta', text: '0 个应用' }))),
+				h('h1', { text: '项目' }),
+				h('p', { class: 'page-meta', text: '0 个项目' }))),
 		h('section', { class: 'section' },
 			h('div', { class: 'empty' },
-				h('p', { text: state.me.admin ? '还没有应用。' : '没有可用的应用。' }),
+				h('p', { text: state.me.admin ? '还没有项目。' : '没有可用的项目。' }),
 				state.me.admin
-					? h('button', { type: 'button', class: 'btn', dataset: { solid: '' }, onclick: newAppDialog }, '新建应用')
+					? h('button', { type: 'button', class: 'btn', dataset: { solid: '' }, onclick: newAppDialog }, '新建项目')
 					: null)));
 }
 
@@ -559,7 +561,7 @@ async function renderApp(id, ticket) {
 	view.replaceChildren(...appView(app));
 }
 
-/* --------------------------------------------------------------- 应用 */
+/* --------------------------------------------------------------- 项目 */
 
 function newAppDialog() {
 	const name = h('input', { class: 'input', placeholder: '订单系统', autocomplete: 'off' });
@@ -574,7 +576,7 @@ function newAppDialog() {
 	});
 
 	formDialog({
-		title: '新建应用',
+		title: '新建项目',
 		fields: [nameField, field('Prompt', prompt)],
 		submitText: '创建',
 		validate: () => {
@@ -604,7 +606,7 @@ function newAppDialog() {
 function metaText(app, services) {
 	const nodes = new Set(services.flatMap((service) => service.keys)).size;
 
-	return '应用 #' + app.id + ' / ' + services.length + ' 个服务 / ' +
+	return '项目 #' + app.id + ' / ' + services.length + ' 个服务 / ' +
 		nodes + ' 个节点';
 }
 
@@ -642,8 +644,8 @@ function deleteAppButton(app) {
 		class: 'link',
 		onclick: async () => {
 			const confirmed = await confirmDialog({
-				title: '删除应用「' + app.name + '」？',
-				description: '应用的服务和账号授权一并删除，不能撤销。',
+				title: '删除项目「' + app.name + '」？',
+				description: '项目的服务和账号授权一并删除，不能撤销。',
 				confirmText: '删除',
 			});
 
@@ -666,7 +668,7 @@ function deleteAppButton(app) {
 			else
 				await render();
 		},
-	}, '删除应用');
+	}, '删除项目');
 }
 
 /* --------------------------------------------------------------- 执行 */
@@ -834,6 +836,15 @@ function servicesSection(app, refreshTerminal, updateMeta) {
 			sync();
 		});
 
+		const pick = h('button', { type: 'button', class: 'link' }, '选择节点');
+
+		pick.addEventListener('click', () => {
+			pickNodesDialog(service, () => {
+				draw();
+				sync();
+			});
+		});
+
 		const keys = h('div', { class: 'keys' },
 			...(service.keys.length
 				? service.keys.map((key) => {
@@ -854,63 +865,9 @@ function servicesSection(app, refreshTerminal, updateMeta) {
 				})
 				: [h('span', { class: 'muted', text: '无节点' })]));
 
-		const available = state.nodes.filter((node) => !service.keys.includes(node.key));
-		const picker = available.length
-			? selectBox(h('select', { class: 'select', 'aria-label': '从在线节点添加' },
-				h('option', { value: '', text: '从在线节点添加' }),
-				...available.map((node) => h('option', { value: node.key, text: node.key }))))
-			: null;
-
-		if (picker) {
-			const select = picker.querySelector('select');
-
-			select.addEventListener('change', () => {
-				if (!select.value)
-					return;
-
-				service.keys.push(select.value);
-				draw();
-				sync();
-			});
-		}
-
-		const manual = h('input', {
-			class: 'input',
-			placeholder: '节点键',
-			'aria-label': '节点键',
-			spellcheck: 'false',
-			autocomplete: 'off',
-		});
-		const addKey = h('button', { type: 'button', class: 'btn' }, '添加');
-		const submitKey = () => {
-			const value = manual.value.trim();
-
-			if (!value) {
-				manual.focus();
-				return;
-			}
-
-			if (!service.keys.includes(value))
-				service.keys.push(value);
-
-			manual.value = '';
-			draw();
-			sync();
-		};
-
-		addKey.addEventListener('click', submitKey);
-		manual.addEventListener('keydown', (event) => {
-			if (event.key !== 'Enter')
-				return;
-
-			event.preventDefault();
-			submitKey();
-		});
-
 		return h('div', { class: 'service' },
-			h('div', { class: 'service-name' }, name, remove),
-			keys,
-			h('div', { class: 'key-add' }, picker, manual, addKey));
+			h('div', { class: 'service-name' }, name, pick, remove),
+			keys);
 	}
 
 	add.addEventListener('click', () => {
@@ -981,6 +938,158 @@ function servicesSection(app, refreshTerminal, updateMeta) {
 	sync();
 
 	return form;
+}
+
+/*
+ * 一个服务可以部署到多个节点。对话框按节点键列出在线节点和已绑定但不在线
+ * 的键，搜索只过滤列表，已选的项不会因为过滤而丢失。
+ */
+function pickNodesDialog(service, onChange) {
+	const selected = new Set(service.keys);
+	const known = new Map();
+
+	for (const node of state.nodes)
+		known.set(node.key, {
+			key: node.key,
+			hint: node.hostname + ' ' + node.ip,
+			meta: '',
+		});
+
+	for (const key of service.keys)
+		if (!known.has(key))
+			known.set(key, { key, hint: '', meta: '不在线' });
+
+	const search = h('input', {
+		class: 'input',
+		type: 'search',
+		placeholder: '搜索节点',
+		'aria-label': '搜索节点',
+	});
+	const toggle = h('button', { type: 'button', class: 'link' }, '全选');
+	const list = h('div', { class: 'picker-list' });
+	const count = h('span', { class: 'dlg-count' });
+	const manual = h('input', {
+		class: 'input',
+		placeholder: '节点键',
+		'aria-label': '节点键',
+		spellcheck: 'false',
+		autocomplete: 'off',
+	});
+	const addManual = h('button', { type: 'button', class: 'btn' }, '添加');
+
+	const visible = () => {
+		const query = search.value.trim().toLowerCase();
+
+		return [...known.values()].filter((node) =>
+			!query ||
+			(node.key + ' ' + node.hint).toLowerCase().includes(query));
+	};
+
+	const syncFooter = () => {
+		const shown = visible();
+		const allOn = shown.length > 0 && shown.every((node) => selected.has(node.key));
+
+		toggle.textContent = allOn ? '清空' : '全选';
+		toggle.disabled = shown.length === 0;
+		count.textContent = '已选 ' + selected.size + ' 个';
+	};
+
+	const draw = () => {
+		const shown = visible();
+
+		list.replaceChildren(...(shown.length
+			? shown.map((node) => {
+				const box = h('input', { type: 'checkbox', checked: selected.has(node.key) });
+
+				box.addEventListener('change', () => {
+					if (box.checked)
+						selected.add(node.key);
+					else
+						selected.delete(node.key);
+
+					syncFooter();
+				});
+
+				return h('label', { class: 'picker-row' },
+					box,
+					h('span', { class: 'picker-key', text: node.key }),
+					node.meta ? h('span', { class: 'picker-meta', text: node.meta }) : null);
+			})
+			: [h('p', {
+				class: 'picker-empty',
+				text: known.size ? '没有匹配的节点。' : '没有在线节点，可以直接输入节点键。',
+			})]));
+
+		syncFooter();
+	};
+
+	toggle.addEventListener('click', () => {
+		const shown = visible();
+		const allOn = shown.length > 0 && shown.every((node) => selected.has(node.key));
+
+		for (const node of shown) {
+			if (allOn)
+				selected.delete(node.key);
+			else
+				selected.add(node.key);
+		}
+
+		draw();
+	});
+
+	const submitManual = () => {
+		const value = manual.value.trim();
+
+		if (!value) {
+			manual.focus();
+			return;
+		}
+
+		if (!known.has(value))
+			known.set(value, { key: value, meta: '不在线' });
+
+		selected.add(value);
+		manual.value = '';
+		draw();
+	};
+
+	addManual.addEventListener('click', submitManual);
+	manual.addEventListener('keydown', (event) => {
+		if (event.key !== 'Enter')
+			return;
+
+		event.preventDefault();
+		submitManual();
+	});
+
+	const cancel = h('button', { type: 'button', class: 'btn' }, '取消');
+	const apply = h('button', { type: 'button', class: 'btn', dataset: { solid: '' } }, '确定');
+	const dlg = openDialog({
+		title: service.name.trim() ? service.name + ' 的节点' : '服务的节点',
+		description: '勾选这个服务部署的节点。',
+		body: [
+			h('div', { class: 'picker-search' }, search, toggle),
+			list,
+			h('div', { class: 'key-add' }, manual, addManual),
+		],
+		footer: [count, cancel, apply],
+	});
+
+	search.addEventListener('input', draw);
+	cancel.addEventListener('click', () => dlg.close());
+	apply.addEventListener('click', () => {
+		const kept = service.keys.filter((key) => selected.has(key));
+		const added = [...selected].filter((key) => !service.keys.includes(key));
+
+		service.keys = [...kept, ...added];
+		dlg.close();
+		onChange();
+	});
+
+	draw();
+	search.focus();
+
+	return dlg;
 }
 
 function descriptionSection(app, heading) {
@@ -1157,7 +1266,7 @@ function nodesTable(nodes) {
 					h('th', { text: '主机名' }),
 					h('th', { text: 'IP' }),
 					h('th', { text: '别名' }),
-					h('th', { text: '应用' }))),
+					h('th', { text: '项目' }))),
 			h('tbody', {}, ...nodes.map(nodeRow))));
 }
 
@@ -1234,7 +1343,7 @@ function usersTable(users) {
 				h('tr', {},
 					h('th', { text: '账号' }),
 					h('th', { text: '角色' }),
-					h('th', { text: '授权应用' }),
+					h('th', { text: '授权项目' }),
 					h('th', {}, h('span', { class: 'sr-only', text: '操作' })))),
 			h('tbody', {}, ...users.map(userRow))));
 }
@@ -1284,11 +1393,11 @@ function newUserDialog() {
 
 			return h('label', { class: 'check' }, box, h('span', { text: app.name }));
 		}))
-		: h('p', { class: 'field-hint' }, '没有应用。');
-	const note = h('p', { class: 'field-hint', hidden: true }, '管理员可使用全部应用。');
+		: h('p', { class: 'field-hint' }, '没有项目。');
+	const note = h('p', { class: 'field-hint', hidden: true }, '管理员可使用全部项目。');
 	const nameField = field('账号', name);
 	const passwordField = field('口令', password);
-	const grantsField = groupField('授权应用', checks);
+	const grantsField = groupField('授权项目', checks);
 
 	nameField.append(nameError);
 	passwordField.append(passwordError);
@@ -1404,7 +1513,7 @@ function changePasswordDialog(user) {
 async function deleteUser(user) {
 	const confirmed = await confirmDialog({
 		title: '删除账号「' + user.name + '」？',
-		description: '账号的令牌会同时失效，应用授权一并删除。',
+		description: '账号的令牌会同时失效，项目授权一并删除。',
 		confirmText: '删除',
 	});
 
