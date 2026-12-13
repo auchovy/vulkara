@@ -1509,6 +1509,70 @@ static void apply_redirs(const struct expanded *ex)
 	}
 }
 
+static char *g_oldpwd;
+
+/*
+ * cd 必须改 ptyc 自己的目录。交给子进程执行只会改子进程，`cd / && ls -l`
+ * 里的 ls 看到的还是原目录。它因此只在父进程里跑：不参与管道，也不接受
+ * 重定向——那两者都没有一条命令可用的语义。
+ *
+ * 前面的 FOO=bar 前缀被忽略。cd 是普通内建，赋值本就只作用于这一次调用。
+ */
+static int run_cd(char *const argv[], int argc)
+{
+	const char *dir = argc > 1 ? argv[1] : getenv("HOME");
+	char *prev;
+	char *now;
+	bool echo = false;
+
+	if (argc > 2) {
+		warnx("cd: too many arguments");
+		return 1;
+	}
+
+	if (argc == 1 && (!dir || !*dir)) {
+		warnx("cd: HOME is not set");
+		return 1;
+	}
+
+	if (strcmp(dir, "-") == 0) {
+		if (!g_oldpwd) {
+			warnx("cd: OLDPWD is not set");
+			return 1;
+		}
+
+		dir = g_oldpwd;
+		echo = true;
+	}
+
+	prev = getcwd(NULL, 0);
+
+	if (chdir(dir) != 0) {
+		warnx("cd: %s: %s", dir, strerror(errno));
+		free(prev);
+		return 1;
+	}
+
+	now = getcwd(NULL, 0);
+
+	if (now)
+		setenv("PWD", now, 1);
+
+	if (prev)
+		setenv("OLDPWD", prev, 1);
+
+	if (echo) {
+		printf("%s\n", now ? now : dir);
+		fflush(stdout);
+	}
+
+	free(g_oldpwd);
+	g_oldpwd = prev;
+	free(now);
+
+	return 0;
+}
+
 static int exec_pipeline(struct pipeline *pl, bool child_mode)
 {
 	struct expanded *ex =
@@ -1561,6 +1625,15 @@ static int exec_pipeline(struct pipeline *pl, bool child_mode)
 		if (denied) {
 			warnx("denied: '%s' does not take %s", name, denied);
 			return 126;
+		}
+
+		if (strcmp(name, "cd") == 0) {
+			if (pl->ncmds != 1 || ex[i].nredirs) {
+				warnx("denied: 'cd' must stand alone");
+				return 126;
+			}
+
+			return run_cd(&ex[i].argv[start], ex[i].argc - start);
 		}
 	}
 

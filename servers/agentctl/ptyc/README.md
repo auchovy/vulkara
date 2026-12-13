@@ -45,9 +45,15 @@ from the policy. Arguments are completed as paths: a directory gets a trailing
 the parser would split are backslash-escaped. Completion does not look inside
 quotes and does not expand `~`, because the runner does not expand `~` either.
 
-Two builtins exist at the prompt only: `exit` leaves the REPL with the status
-of the last command, and `clear` erases the screen. `-c` and piped input do not
-recognize them; there they are ordinary names and the policy decides.
+`cd` is a builtin and changes the runner's own directory, so
+`cd / && ls -l` really lists `/`. It takes at most one argument (`cd -` goes
+back via `OLDPWD`) and refuses redirection or a pipeline slot, since neither
+would leave the change in effect. Like every command it still has to be in the
+policy.
+
+`exit` and `clear` work at the prompt only: `exit` leaves the REPL with the
+status of the last command, `clear` erases the screen. `-c` and piped input do
+not recognize them; there they are ordinary names and the policy decides.
 
 ## Policy
 
