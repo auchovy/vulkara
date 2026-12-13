@@ -293,9 +293,49 @@ static void lex_skip_newlines(struct lexer *l)
 
 /* ------------------------------------------------------------------ 语法树 */
 
-static void parse_pipeline(struct lexer *l, int conn, struct list *lst)
+static struct node *parse_list(struct lexer *l, const char *const *stops,
+			       int nstops);
+
+static bool tok_is(const struct lexer *l, const char *word)
 {
-	struct pipeline pl = {.conn = conn};
+	return l->tok.kind == T_WORD && strcmp(l->tok.text, word) == 0;
+}
+
+static bool at_stop(const struct lexer *l, const char *const *stops, int nstops)
+{
+	if (l->tok.kind != T_WORD)
+		return false;
+
+	for (int i = 0; i < nstops; i++)
+		if (strcmp(l->tok.text, stops[i]) == 0)
+			return true;
+
+	return false;
+}
+
+static struct node *node_new(enum node_kind kind)
+{
+	struct node *n = xmalloc(sizeof(*n));
+
+	memset(n, 0, sizeof(*n));
+	n->kind = kind;
+
+	return n;
+}
+
+static void list_append(struct node *list, struct node *item, int conn)
+{
+	list->u.list.items =
+		xrealloc(list->u.list.items,
+			 sizeof(struct node_item) * (size_t)(list->u.list.n + 1));
+	list->u.list.items[list->u.list.n++] =
+		(struct node_item){.node = item, .conn = conn};
+}
+
+static struct node *parse_pipeline_node(struct lexer *l)
+{
+	struct node *node = node_new(NODE_PIPELINE);
+	struct pipeline pl = {0};
 
 	for (;;) {
 		struct command cmd = {0};
@@ -354,54 +394,186 @@ static void parse_pipeline(struct lexer *l, int conn, struct list *lst)
 		lex_skip_newlines(l);
 	}
 
-	lst->items = xrealloc(lst->items,
-			      sizeof(struct pipeline) * (size_t)(lst->n + 1));
-	lst->items[lst->n++] = pl;
+	node->u.pipeline = pl;
+
+	return node;
 }
 
-struct list syntax_parse(const char *src)
+static bool is_name(const char *s)
 {
-	struct list lst = {0};
-	struct lexer l = {.src = src, .p = src};
+	if (!(isalpha((unsigned char)*s) || *s == '_'))
+		return false;
+
+	for (s++; *s; s++)
+		if (!(isalnum((unsigned char)*s) || *s == '_'))
+			return false;
+
+	return true;
+}
+
+static struct node *parse_for(struct lexer *l)
+{
+	static const char *const stops[] = {"done"};
+	struct node *node = node_new(NODE_FOR);
+
+	lex_next(l); /* 吃掉 for */
+
+	if (l->tok.kind != T_WORD)
+		die("for: missing loop variable");
+
+	if (!is_name(l->tok.text))
+		die("for: invalid loop variable '%s'", l->tok.text);
+
+	node->u.for_.var = l->tok.text;
+	lex_next(l);
+
+	if (tok_is(l, "in")) {
+		lex_next(l);
+
+		while (l->tok.kind == T_WORD) {
+			node->u.for_.words =
+				xrealloc(node->u.for_.words,
+					 sizeof(char *) *
+						 (size_t)(node->u.for_.nwords + 1));
+			node->u.for_.words[node->u.for_.nwords++] = l->tok.text;
+			lex_next(l);
+		}
+	}
+
+	if (l->tok.kind != T_SEMI && l->tok.kind != T_NEWLINE)
+		die("for: expected ';' or newline before 'do'");
+
+	while (l->tok.kind == T_SEMI || l->tok.kind == T_NEWLINE)
+		lex_next(l);
+
+	if (!tok_is(l, "do"))
+		die("for: expected 'do'");
+
+	lex_next(l);
+	node->u.for_.body = parse_list(l, stops, 1);
+
+	if (!tok_is(l, "done"))
+		die("for: missing 'done'");
+
+	lex_next(l);
+
+	return node;
+}
+
+static struct node *parse_else_chain(struct lexer *l)
+{
+	if (tok_is(l, "elif")) {
+		static const char *const then_stops[] = {"then"};
+		static const char *const body_stops[] = {"elif", "else", "fi"};
+		struct node *node = node_new(NODE_IF);
+
+		lex_next(l);
+		node->u.if_.cond = parse_list(l, then_stops, 1);
+
+		if (!tok_is(l, "then"))
+			die("elif: expected 'then'");
+
+		lex_next(l);
+		node->u.if_.then_body = parse_list(l, body_stops, 3);
+		node->u.if_.else_body = parse_else_chain(l);
+
+		return node;
+	}
+
+	if (tok_is(l, "else")) {
+		static const char *const fi_stops[] = {"fi"};
+
+		lex_next(l);
+
+		return parse_list(l, fi_stops, 1);
+	}
+
+	return NULL;
+}
+
+static struct node *parse_if(struct lexer *l)
+{
+	static const char *const then_stops[] = {"then"};
+	static const char *const body_stops[] = {"elif", "else", "fi"};
+	struct node *node = node_new(NODE_IF);
+
+	lex_next(l); /* 吃掉 if */
+
+	node->u.if_.cond = parse_list(l, then_stops, 1);
+
+	if (!tok_is(l, "then"))
+		die("if: expected 'then'");
+
+	lex_next(l);
+	node->u.if_.then_body = parse_list(l, body_stops, 3);
+	node->u.if_.else_body = parse_else_chain(l);
+
+	if (!tok_is(l, "fi"))
+		die("if: missing 'fi'");
+
+	lex_next(l);
+
+	return node;
+}
+
+static struct node *parse_statement(struct lexer *l)
+{
+	if (tok_is(l, "for"))
+		return parse_for(l);
+
+	if (tok_is(l, "if"))
+		return parse_if(l);
+
+	return parse_pipeline_node(l);
+}
+
+static struct node *parse_list(struct lexer *l, const char *const *stops,
+			       int nstops)
+{
+	struct node *list = node_new(NODE_LIST);
 	int conn = CONN_ALWAYS;
+
+	for (;;) {
+		while (l->tok.kind == T_NEWLINE || l->tok.kind == T_SEMI) {
+			conn = CONN_ALWAYS;
+			lex_next(l);
+		}
+
+		if (l->tok.kind == T_EOF || at_stop(l, stops, nstops))
+			break;
+
+		if (l->tok.kind == T_AND || l->tok.kind == T_OR)
+			die("unexpected operator");
+
+		list_append(list, parse_statement(l), conn);
+		conn = CONN_ALWAYS;
+
+		if (l->tok.kind == T_AND || l->tok.kind == T_OR) {
+			conn = l->tok.kind == T_AND ? CONN_AND : CONN_OR;
+			lex_next(l);
+			lex_skip_newlines(l);
+			continue;
+		}
+
+		if (l->tok.kind == T_SEMI || l->tok.kind == T_NEWLINE) {
+			lex_next(l);
+			continue;
+		}
+
+		if (l->tok.kind == T_EOF || at_stop(l, stops, nstops))
+			break;
+
+		die("unexpected token");
+	}
+
+	return list;
+}
+
+struct node *syntax_parse(const char *src)
+{
+	struct lexer l = {.src = src, .p = src};
 
 	lex_next(&l);
 
-	while (l.tok.kind != T_EOF) {
-		if (l.tok.kind == T_NEWLINE || l.tok.kind == T_SEMI) {
-			conn = CONN_ALWAYS;
-			lex_next(&l);
-			continue;
-		}
-
-		if (l.tok.kind == T_AND || l.tok.kind == T_OR)
-			die("unexpected operator");
-
-		parse_pipeline(&l, conn, &lst);
-		conn = CONN_ALWAYS;
-
-		if (l.tok.kind == T_AND) {
-			conn = CONN_AND;
-			lex_next(&l);
-			lex_skip_newlines(&l);
-			continue;
-		}
-
-		if (l.tok.kind == T_OR) {
-			conn = CONN_OR;
-			lex_next(&l);
-			lex_skip_newlines(&l);
-			continue;
-		}
-
-		if (l.tok.kind == T_SEMI || l.tok.kind == T_NEWLINE) {
-			lex_next(&l);
-			continue;
-		}
-
-		if (l.tok.kind != T_EOF)
-			die("unexpected token");
-	}
-
-	return lst;
+	return parse_list(&l, NULL, 0);
 }

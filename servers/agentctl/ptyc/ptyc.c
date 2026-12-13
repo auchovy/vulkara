@@ -8,11 +8,13 @@
  * 的 argv[0]——包括命令替换里出现的命令。
  *
  * 支持的语法：单词、'...' "..." \转义、$VAR、${VAR}、$?、$(...)、
- * `...`、; && || | < 2>&1，以及换行分隔。
+ * `...`、; && || | < 2>&1、for VAR in WORDS; do ...; done、
+ * if LIST; then LIST; [elif ...] [else ...] fi，以及换行分隔。
+ * 未加引号的 * ? [ 按 glob(3) 展开。
  *
- * 刻意不支持：输出重定向（`>`、`>>`、`N>`）、单词拆分、通配、作业控制和
- * heredoc。禁止写文件，是因为白名单里的命令不能绕过策略落盘；不做单词拆分
- * 和通配，是为了让一个值永远不会悄悄变成另一个参数向量。
+ * 刻意不支持：输出重定向（`>`、`>>`、`N>`）、单词拆分、while/until、
+ * 作业控制和 heredoc。禁止写文件，是因为白名单里的命令不能绕过策略落盘；
+ * 不做单词拆分，是为了让一个值永远不会悄悄变成另一个参数向量。
  *
  * 命令前的赋值（`FOO=bar cmd`）同样不支持：它会把变量 setenv 进子进程，
  * `LD_PRELOAD`、`PTYC_PATH` 这类变量能直接绕过白名单。单独成句的赋值
@@ -26,6 +28,7 @@
 #include <ctype.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <glob.h>
 #include <signal.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -226,13 +229,96 @@ static char *unescape_backtick(const char *s)
 	return str_take(&out);
 }
 
-static char *expand_word(const char *raw)
+struct wordlist {
+	char **items;
+	int n;
+};
+
+/* 展开后的一个词。quoted[i] 为 1 表示这个字符来自引号或转义，
+ * 通配展开时不能再被当作元字符。
+ */
+struct qword {
+	char *s;
+	unsigned char *quoted;
+	size_t len;
+	size_t cap;
+};
+
+static void qword_putc(struct qword *w, char c, bool quoted)
 {
-	struct strbuf out;
+	if (w->len + 1 > w->cap) {
+		w->cap = w->cap ? w->cap * 2 : 32;
+		w->s = xrealloc(w->s, w->cap);
+		w->quoted = xrealloc(w->quoted, w->cap);
+	}
+
+	w->s[w->len] = c;
+	w->quoted[w->len] = (unsigned char)quoted;
+	w->len++;
+}
+
+static void wordlist_add(struct wordlist *wl, char *s)
+{
+	wl->items = xrealloc(wl->items, sizeof(char *) * (size_t)(wl->n + 1));
+	wl->items[wl->n++] = s;
+}
+
+static char *qword_plain(const struct qword *w)
+{
+	char *s = xmalloc(w->len + 1);
+
+	memcpy(s, w->s, w->len);
+	s[w->len] = '\0';
+
+	return s;
+}
+
+static bool qword_needs_glob(const struct qword *w)
+{
+	for (size_t i = 0; i < w->len; i++)
+		if (!w->quoted[i] &&
+		    (w->s[i] == '*' || w->s[i] == '?' || w->s[i] == '['))
+			return true;
+
+	return false;
+}
+
+static void expand_glob(const struct qword *w, struct wordlist *out)
+{
+	struct strbuf pat;
+	glob_t g;
+
+	str_init(&pat);
+
+	/* 引号里的字符逐个转义，其余原样交给 glob(3)。没有匹配时保留
+	 * 未转义的原文，和 shell 的默认行为一致。
+	 */
+	for (size_t i = 0; i < w->len; i++) {
+		if (w->quoted[i])
+			str_putc(&pat, '\\');
+		str_putc(&pat, w->s[i]);
+	}
+
+	int rc = glob(pat.buf, 0, NULL, &g);
+
+	if (rc == 0) {
+		for (size_t i = 0; i < g.gl_pathc; i++)
+			wordlist_add(out, xstrdup(g.gl_pathv[i]));
+
+		globfree(&g);
+	} else {
+		wordlist_add(out, qword_plain(w));
+	}
+
+	free(str_take(&pat));
+}
+
+static void expand_word_into(struct wordlist *out, const char *raw,
+			     bool allow_glob)
+{
+	struct qword w = {0};
 	bool in_single = false, in_double = false;
 	const char *p = raw;
-
-	str_init(&out);
 
 	while (*p) {
 		char c = *p;
@@ -244,7 +330,7 @@ static char *expand_word(const char *raw)
 				continue;
 			}
 
-			str_putc(&out, c);
+			qword_putc(&w, c, true);
 			p++;
 			continue;
 		}
@@ -256,18 +342,18 @@ static char *expand_word(const char *raw)
 				if (n == '$' || n == '"' || n == '\\' ||
 				    n == '`' || n == '\n') {
 					if (n != '\n')
-						str_putc(&out, n);
+						qword_putc(&w, n, true);
 					p += 2;
 					continue;
 				}
 
-				str_putc(&out, c);
+				qword_putc(&w, c, true);
 				p++;
 				continue;
 			}
 
 			if (p[1]) {
-				str_putc(&out, p[1]);
+				qword_putc(&w, p[1], true);
 				p += 2;
 				continue;
 			}
@@ -299,7 +385,9 @@ static char *expand_word(const char *raw)
 					p + 2, (size_t)(end - 1 - (p + 2)));
 				char *repl = capture_command(inner);
 
-				str_puts(&out, repl);
+				for (const char *q = repl; *q; q++)
+					qword_putc(&w, *q, in_double);
+
 				free(repl);
 				free(inner);
 				p = end;
@@ -317,7 +405,9 @@ static char *expand_word(const char *raw)
 				const char *val = var_get(name);
 
 				if (val)
-					str_puts(&out, val);
+					for (const char *q = val; *q; q++)
+						qword_putc(&w, *q, in_double);
+
 				free(name);
 				p = end + 1;
 				continue;
@@ -327,7 +417,8 @@ static char *expand_word(const char *raw)
 				char num[16];
 
 				snprintf(num, sizeof(num), "%d", g_last_status);
-				str_puts(&out, num);
+				for (const char *q = num; *q; q++)
+					qword_putc(&w, *q, in_double);
 				p += 2;
 				continue;
 			}
@@ -336,7 +427,8 @@ static char *expand_word(const char *raw)
 				char num[16];
 
 				snprintf(num, sizeof(num), "%d", (int)getpid());
-				str_puts(&out, num);
+				for (const char *q = num; *q; q++)
+					qword_putc(&w, *q, in_double);
 				p += 2;
 				continue;
 			}
@@ -352,13 +444,15 @@ static char *expand_word(const char *raw)
 				const char *val = var_get(name);
 
 				if (val)
-					str_puts(&out, val);
+					for (const char *r = val; *r; r++)
+						qword_putc(&w, *r, in_double);
+
 				free(name);
 				p = q;
 				continue;
 			}
 
-			str_putc(&out, '$');
+			qword_putc(&w, '$', in_double);
 			p++;
 			continue;
 		}
@@ -374,7 +468,9 @@ static char *expand_word(const char *raw)
 			char *unescaped = unescape_backtick(inner);
 			char *repl = capture_command(unescaped);
 
-			str_puts(&out, repl);
+			for (const char *q = repl; *q; q++)
+				qword_putc(&w, *q, in_double);
+
 			free(repl);
 			free(unescaped);
 			free(inner);
@@ -382,14 +478,26 @@ static char *expand_word(const char *raw)
 			continue;
 		}
 
-		str_putc(&out, c);
+		qword_putc(&w, c, in_double);
 		p++;
 	}
 
 	if (in_single || in_double)
 		die("unterminated quote");
 
-	return str_take(&out);
+	if (allow_glob && qword_needs_glob(&w))
+		expand_glob(&w, out);
+	else
+		wordlist_add(out, qword_plain(&w));
+}
+
+static char *expand_word_single(const char *raw)
+{
+	struct wordlist wl = {0};
+
+	expand_word_into(&wl, raw, false);
+
+	return wl.items[0];
 }
 
 static bool is_assignment(const char *s)
@@ -430,20 +538,25 @@ struct expanded {
 
 static void expand_cmd(struct command *cmd, struct expanded *ex)
 {
-	ex->argv = xmalloc(sizeof(char *) * (size_t)(cmd->argc + 1));
+	struct wordlist wl = {0};
 
+	/* 赋值的右值不参与通配，和 shell 一致：FOO=* 还是字面量的星号。 */
 	for (int i = 0; i < cmd->argc; i++)
-		ex->argv[i] = expand_word(cmd->argv[i]);
+		expand_word_into(&wl, cmd->argv[i],
+				 !is_assignment(cmd->argv[i]));
 
-	ex->argv[cmd->argc] = NULL;
-	ex->argc = cmd->argc;
+	wl.items = xrealloc(wl.items, sizeof(char *) * (size_t)(wl.n + 1));
+	wl.items[wl.n] = NULL;
+
+	ex->argv = wl.items;
+	ex->argc = wl.n;
 
 	ex->redirs = xmalloc(sizeof(struct redir) *
 			     (size_t)(cmd->nredirs ? cmd->nredirs : 1));
 
 	for (int i = 0; i < cmd->nredirs; i++) {
 		ex->redirs[i] = cmd->redirs[i];
-		ex->redirs[i].target = expand_word(cmd->redirs[i].target);
+		ex->redirs[i].target = expand_word_single(cmd->redirs[i].target);
 	}
 
 	ex->nredirs = cmd->nredirs;
@@ -856,25 +969,69 @@ static int exec_pipeline(struct pipeline *pl, bool child_mode)
 	return status;
 }
 
-static int run_source(const char *src, bool child_mode)
+static int run_node(struct node *n, bool child_mode)
 {
-	struct list lst = syntax_parse(src);
-	int status = 0;
+	switch (n->kind) {
+	case NODE_LIST: {
+		int status = 0;
 
-	for (int i = 0; i < lst.n; i++) {
-		struct pipeline *pl = &lst.items[i];
+		for (int i = 0; i < n->u.list.n; i++) {
+			struct node_item *item = &n->u.list.items[i];
 
-		if (pl->conn == CONN_AND && status != 0)
-			continue;
+			if (item->conn == CONN_AND && status != 0)
+				continue;
 
-		if (pl->conn == CONN_OR && status == 0)
-			continue;
+			if (item->conn == CONN_OR && status == 0)
+				continue;
 
-		status = exec_pipeline(pl, child_mode);
-		g_last_status = status;
+			status = run_node(item->node, child_mode);
+			g_last_status = status;
+		}
+
+		return status;
 	}
 
-	return status;
+	case NODE_PIPELINE:
+		return exec_pipeline(&n->u.pipeline, child_mode);
+
+	case NODE_FOR: {
+		struct wordlist words = {0};
+		int status = 0;
+
+		/* 词表在循环开始前一次性展开，循环体内改不了它。 */
+		for (int i = 0; i < n->u.for_.nwords; i++)
+			expand_word_into(&words, n->u.for_.words[i], true);
+
+		for (int i = 0; i < words.n; i++) {
+			var_set(n->u.for_.var, words.items[i]);
+			status = run_node(n->u.for_.body, child_mode);
+			g_last_status = status;
+		}
+
+		return status;
+	}
+
+	case NODE_IF: {
+		int status = run_node(n->u.if_.cond, child_mode);
+
+		g_last_status = status;
+
+		if (status == 0)
+			return run_node(n->u.if_.then_body, child_mode);
+
+		if (n->u.if_.else_body)
+			return run_node(n->u.if_.else_body, child_mode);
+
+		return 0;
+	}
+	}
+
+	return 0;
+}
+
+static int run_source(const char *src, bool child_mode)
+{
+	return run_node(syntax_parse(src), child_mode);
 }
 
 /* agent.c 在子进程里调用；child_mode 关掉 PTY，回传的必须是纯文本。 */

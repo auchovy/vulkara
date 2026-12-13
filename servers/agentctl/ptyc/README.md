@@ -168,6 +168,9 @@ The language itself offers no `>`, so it cannot be used to write one.
 | `;` | sequence |
 | `&&` `\|\|` | conditional on previous status |
 | `\|` | pipeline via `pipe(2)` |
+| `for VAR in WORDS; do ...; done` | loop over the expanded word list |
+| `if LIST; then ...; [elif ...] [else ...] fi` | conditional |
+| `*` `?` `[` | `glob(3)` for unquoted words; no match keeps the literal |
 | `<` | input redirection via `open(2)` |
 | `N<` `N>&M` `N<&M` | numbered descriptors |
 | `'...'` `"..."` `\` | quoting |
@@ -179,8 +182,14 @@ The language itself offers no `>`, so it cannot be used to write one.
 - **Output redirection.** `>`, `>>` and `N>` are rejected by the lexer. An
   allow-listed command must not be able to write files behind the policy's
   back. `<` and `2>&1` stay; neither creates or truncates a file.
-- **Word splitting and globbing.** A value can never silently turn into a
-  different argument vector. `$X` is always one argument.
+- **Word splitting.** `$X` is still one argument. Glob is explicit and only
+  applies to unquoted `*`, `?` and `[`; `"$X"` and `\*` stay literal. Because
+  `$(...)` is not split, `for x in $(...)` runs once with the whole output;
+  use a glob to iterate over files.
+- **`while` / `until`.** Only `for` over a finite word list. A runaway loop
+  would occupy the node's single execution slot, and `tail -f` already can.
+- **Compound commands in a pipeline.** A pipeline element is a simple command;
+  `for ... | cat` does not parse. Run the pipeline inside the loop body.
 - **Interactive / full-screen programs** (`less`, `vi`/`vim`, `top`, `ssh`, ...).
   stdin is `/dev/null` and no key input is forwarded; the PTY exists so ordinary
   commands see a terminal (colors, line buffering), not to run a TUI.

@@ -36,15 +36,45 @@ enum connector { CONN_ALWAYS, CONN_AND, CONN_OR };
 struct pipeline {
 	struct command *cmds;
 	int ncmds;
-	int conn;
 };
 
-struct list {
-	struct pipeline *items;
-	int n;
+enum node_kind {
+	NODE_LIST,
+	NODE_PIPELINE,
+	NODE_FOR,
+	NODE_IF,
 };
 
-struct list syntax_parse(const char *src);
+struct node;
+
+struct node_item {
+	struct node *node;
+	int conn; /* 与前一个节点的连接符；第一个恒为 CONN_ALWAYS */
+};
+
+struct node {
+	enum node_kind kind;
+	union {
+		struct {
+			struct node_item *items;
+			int n;
+		} list;
+		struct pipeline pipeline;
+		struct {
+			char *var;
+			char **words; /* 未展开的原词，执行时才展开 */
+			int nwords;
+			struct node *body;
+		} for_;
+		struct {
+			struct node *cond;
+			struct node *then_body;
+			struct node *else_body; /* 没有 else 时为 NULL */
+		} if_;
+	} u;
+};
+
+struct node *syntax_parse(const char *src);
 
 /* 跳到括号或反引号包围的片段之后，展开代码用它取命令替换的边界。 */
 const char *syntax_skip_paren(const char *p);
