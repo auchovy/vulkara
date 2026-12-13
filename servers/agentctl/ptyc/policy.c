@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT
 /*
- * 策略文件的读取与查询。
+ * 策略的读取、合并与查询。
  *
- * 每行一个命令名，命令行之后或缩进的续行里是该命令绝不能收到的 flag。
- * 空策略是硬失败：宁可什么都跑不了，也不默认放行。
+ * 策略文件里一行一条规则：第一个 token 是命令名，其后的 token 是该命令
+ * 绝不能收到的 flag。内联规则串用分号或换行分隔，每段与文件里的一行同义。
+ * 多个来源叠加而不覆盖，同名命令的 flag 禁令只增不减。全部来源合起来仍为
+ * 空是硬失败：宁可什么都跑不了，也不默认放行。
  */
 
 #include <errno.h>
@@ -11,6 +13,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#include <sys/stat.h>
 
 #include "policy.h"
 #include "util.h"
@@ -44,94 +48,157 @@ static struct policy_rule *policy_add(const char *name)
 	return rule;
 }
 
-void policy_load(const char *path)
+/*
+ * 解析一条规则：第一个 token 是命令名，其后的 token 是它绝不能收到的
+ * flag。策略文件的一行和内联规则串的一段走同一条路径。
+ */
+static void policy_parse_rule(char *p)
+{
+	struct policy_rule *rule;
+	char *end;
+
+	while (*p == ' ' || *p == '\t')
+		p++;
+
+	if (*p == '#' || *p == '\n' || *p == '\0')
+		return;
+
+	end = p;
+	while (*end && *end != '\n' && *end != ' ' && *end != '\t')
+		end++;
+
+	char saved = *end;
+	char *name = NULL;
+
+	*end = '\0';
+
+	if (*p != '/' && strchr(p, '/'))
+		die("policy: command paths must be absolute: %s", p);
+
+	/*
+	 * 路径命令按 realpath
+	 * 的结果登记，符号链接指向同一目标即同一条。
+	 */
+	if (*p == '/') {
+		name = realpath(p, NULL);
+
+		if (!name)
+			die("policy: %s: %s", p, strerror(errno));
+	}
+
+	if (!name)
+		name = xstrdup(p);
+
+	rule = policy_find(name);
+	if (!rule)
+		rule = policy_add(name);
+
+	free(name);
+
+	*end = saved;
+	p = end;
+
+	/* 命令之后的 token 是该命令绝不能收到的 flag。 */
+	for (;;) {
+		while (*p == ' ' || *p == '\t')
+			p++;
+
+		if (*p == '#' || *p == '\n' || *p == '\0')
+			break;
+
+		end = p;
+		while (*end && *end != '\n' && *end != ' ' && *end != '\t')
+			end++;
+
+		if (end - p < 2 || *p != '-')
+			die("policy: expected a flag, got '%.*s'",
+			    (int)(end - p),
+			    p);
+
+		rule->deny = xrealloc(rule->deny,
+				      sizeof(char *) * (rule->ndeny + 1));
+		rule->deny[rule->ndeny++] = xstrndup(p, (size_t)(end - p));
+
+		p = end;
+	}
+}
+
+static void policy_read(FILE *f)
+{
+	char *line = NULL;
+	size_t cap = 0;
+
+	while (getline(&line, &cap, f) != -1)
+		policy_parse_rule(line);
+
+	free(line);
+}
+
+static void policy_load(const char *path)
 {
 	FILE *f = fopen(path, "r");
 
 	if (!f)
 		die("cannot open policy %s: %s", path, strerror(errno));
 
-	char *line = NULL;
-	size_t cap = 0;
+	policy_read(f);
+	fclose(f);
+}
 
-	while (getline(&line, &cap, f) != -1) {
-		char *p = line;
-		struct policy_rule *rule;
-		char *end;
+/* 默认策略文件；不存在时静默跳过。 */
+void policy_load_default(const char *path)
+{
+	FILE *f = fopen(path, "r");
 
-		while (*p == ' ' || *p == '\t')
-			p++;
+	if (!f) {
+		if (errno == ENOENT)
+			return;
 
-		if (*p == '#' || *p == '\n' || *p == '\0')
-			continue;
-
-		end = p;
-		while (*end && *end != '\n' && *end != ' ' && *end != '\t')
-			end++;
-
-		char saved = *end;
-		char *name = NULL;
-
-		*end = '\0';
-
-		if (*p != '/' && strchr(p, '/'))
-			die("policy: command paths must be absolute: %s", p);
-
-		/*
-		 * 路径命令按 realpath
-		 * 的结果登记，符号链接指向同一目标即同一条。
-		 */
-		if (*p == '/') {
-			name = realpath(p, NULL);
-
-			if (!name)
-				die("policy: %s: %s", p, strerror(errno));
-		}
-
-		if (!name)
-			name = xstrdup(p);
-
-		rule = policy_find(name);
-		if (!rule)
-			rule = policy_add(name);
-
-		free(name);
-
-		*end = saved;
-		p = end;
-
-		/* 命令之后的 token 是该命令绝不能收到的 flag。 */
-		for (;;) {
-			while (*p == ' ' || *p == '\t')
-				p++;
-
-			if (*p == '#' || *p == '\n' || *p == '\0')
-				break;
-
-			end = p;
-			while (*end && *end != '\n' && *end != ' ' &&
-			       *end != '\t')
-				end++;
-
-			if (end - p < 2 || *p != '-')
-				die("policy: expected a flag, got '%.*s'",
-				    (int)(end - p),
-				    p);
-
-			rule->deny = xrealloc(
-				rule->deny, sizeof(char *) * (rule->ndeny + 1));
-			rule->deny[rule->ndeny++] =
-				xstrndup(p, (size_t)(end - p));
-
-			p = end;
-		}
+		die("cannot open policy %s: %s", path, strerror(errno));
 	}
 
-	free(line);
+	policy_read(f);
 	fclose(f);
+}
 
-	if (g_policy_n == 0)
-		die("policy %s is empty; refusing to run anything", path);
+/*
+ * 外部策略来源：值是已存在的普通文件时读文件，否则按内联规则解析。
+ * 分号因此不能出现在内联的路径或 flag 里。
+ */
+void policy_load_source(const char *value)
+{
+	struct stat st;
+
+	if (stat(value, &st) == 0) {
+		if (!S_ISREG(st.st_mode))
+			die("policy %s is not a regular file", value);
+
+		policy_load(value);
+		return;
+	}
+
+	char *copy = xstrdup(value);
+
+	for (char *p = copy;;) {
+		char *end = strpbrk(p, ";\n");
+
+		if (end)
+			*end = '\0';
+
+		policy_parse_rule(p);
+
+		if (!end)
+			break;
+
+		p = end + 1;
+	}
+
+	free(copy);
+}
+
+bool policy_empty(void)
+{
+	return g_policy_n == 0;
 }
 
 /*

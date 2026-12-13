@@ -5,7 +5,9 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-void policy_load(const char *path);
+void policy_load_default(const char *path);
+void policy_load_source(const char *value);
+bool policy_empty(void);
 bool policy_allows(const char *name);
 const char *policy_denied_flag(const char *name, char *const argv[], int start);
 size_t policy_count(void);

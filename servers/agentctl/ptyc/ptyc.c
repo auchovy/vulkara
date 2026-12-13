@@ -872,11 +872,12 @@ static int run_source(const char *src, bool child_mode)
 static void show_help(FILE *out)
 {
 	fprintf(out,
-		"usage: ptyc [-c COMMAND] [--policy FILE] [--pty=auto|always|never]\n"
+		"usage: ptyc [-c COMMAND] [--policy SOURCE] [--pty=auto|always|never]\n"
 		"\n"
 		"Runs COMMAND (or stdin) through a policy-gated mini-shell backed by a PTY.\n"
-		"Only commands named in the policy file may run.  Commands inside $(...)\n"
-		"and `...` are checked against the same policy.\n");
+		"Only commands named in the policy may run.  SOURCE is a policy file or\n"
+		"';'-separated rules, layered over policy.conf and PTYC_POLICY.  Commands\n"
+		"inside $(...) and `...` are checked against the same policy.\n");
 }
 
 /* ---------------------------------------------------------------- 交互 */
@@ -936,7 +937,8 @@ int main(int argc, char **argv)
 	struct option *opt_pty = NULL;
 	struct option *opt_help = NULL;
 	const char *command;
-	const char *policy;
+	const char *external;
+	const char *env_policy;
 	const char *pty;
 
 	ap = argparse_create("ptyc", "0.1");
@@ -952,8 +954,8 @@ int main(int argc, char **argv)
 			  "run COMMAND instead of reading stdin",
 			  "COMMAND", NULL, O_REQUIRED) != 0 ||
 	    argparse_add1(ap, &opt_policy, NULL, "policy",
-			  "command allow-list", "FILE", NULL,
-			  O_REQUIRED) != 0 ||
+			  "policy file, or ';'-separated rules", "SOURCE",
+			  NULL, O_REQUIRED) != 0 ||
 	    argparse_add1(ap, &opt_pty, NULL, "pty",
 			  "pty mode: auto, always, never", "MODE", NULL,
 			  O_REQUIRED) != 0 ||
@@ -981,13 +983,11 @@ int main(int argc, char **argv)
 
 	/* 选项值指向 argv，destroy 之后仍然有效。 */
 	command = opt_cmd ? opt_cmd->sval : NULL;
-	policy = opt_policy ? opt_policy->sval : getenv("PTYC_POLICY");
+	external = opt_policy ? opt_policy->sval : NULL;
+	env_policy = getenv("PTYC_POLICY");
 	pty = opt_pty ? opt_pty->sval : NULL;
 
 	argparse_destroy(ap);
-
-	if (!policy)
-		policy = "policy.conf";
 
 	if (pty) {
 		g_pty_mode = -1;
@@ -1005,7 +1005,20 @@ int main(int argc, char **argv)
 			die("invalid --pty value: %s", pty);
 	}
 
-	policy_load(policy);
+	/*
+	 * policy.conf 是默认基础；外部来源叠加在上面，同名命令的 flag 禁令
+	 * 只增不减。外部值是已存在的普通文件时读文件，否则按内联规则解析。
+	 */
+	policy_load_default("policy.conf");
+
+	if (env_policy)
+		policy_load_source(env_policy);
+
+	if (external)
+		policy_load_source(external);
+
+	if (policy_empty())
+		die("no policy rules; refusing to run anything");
 
 	signal(SIGPIPE, SIG_IGN);
 

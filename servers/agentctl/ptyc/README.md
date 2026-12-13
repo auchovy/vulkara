@@ -62,9 +62,13 @@ not recognize them; there they are ordinary names and the policy decides.
 
 ## Policy
 
-One command per line. The first token is the name; every token after it is a
-flag that command must never receive. Missing or empty policy is a hard failure
-— it refuses to run anything rather than defaulting to allow.
+Sources are loaded in order: `policy.conf` in the working directory if it
+exists, then `PTYC_POLICY` if set, then `--policy`. Rules from later sources are
+added to the earlier ones, and a command's denied flags are the union of every
+rule for that name, so an external rule can add bans but never remove one.
+
+A policy file holds one rule per line. The first token is the name; every token
+after it is a flag that command must never receive.
 
 ```conf
 ls
@@ -72,6 +76,20 @@ cat
 grep
 sort -o --output --compress-program
 ```
+
+`--policy` (and `PTYC_POLICY`) also takes an inline rule string, separated by
+`;` (newlines work too), when the value is not an existing regular file:
+
+```sh
+./ptyc --policy 'ls;cat;grep -o' -c 'ls | wc -l'
+```
+
+An existing file wins over inline parsing, so a single inline rule that is a
+path to an existing file needs a trailing `;` or another rule. A `;` in a path
+or flag cannot be expressed inline; put such rules in a file.
+
+An empty rule set after all sources is a hard failure — it refuses to run
+anything rather than defaulting to allow.
 
 Flags are matched against the command's arguments:
 
