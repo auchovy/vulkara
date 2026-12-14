@@ -1,35 +1,142 @@
-/* Issues 页只加自己的排版；配色、导航、按钮、表格、表单控件来自 /frame.css 与 /store.css。 */
+/* Issues 页的正文与编辑器排版；颜色、按钮、表格骨架来自 /frame.css 与 /store.css。 */
 
-/* 这是阅读页，整页收窄到适合正文的宽度，
-   标题、表单、正文、讨论共用同一条左右边线，不再各自设上限。 */
-.frame {
-  max-width: 1080px;
+.shell {
+  max-width: 1060px;
 }
+
+.list-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.list-tools input {
+  width: 220px;
+}
+
+.list-tools input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.issue-list .title {
+  width: 100%;
+  max-width: 0;
+}
+
+.issue-list .title a {
+  display: block;
+  overflow: hidden;
+  color: var(--ink);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color 0.2s var(--ease);
+}
+
+.issue-list .title a:hover {
+  color: var(--red);
+}
+
+.issue-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 2px;
+  background: var(--white);
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 10px;
+  line-height: 19px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.badge.status-open {
+  border-color: rgba(47, 125, 79, 0.4);
+  background: rgba(47, 125, 79, 0.07);
+  color: var(--ok);
+}
+
+.badge.status-closed {
+  border-color: rgba(178, 53, 31, 0.4);
+  background: rgba(178, 53, 31, 0.07);
+  color: var(--bad);
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.pager-status {
+  color: var(--faint);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- composer ---------- */
 
 .issue-form {
   display: grid;
   gap: 14px;
-  margin-top: 16px;
-  padding: clamp(18px, 3vw, 26px);
-  border: 1px solid var(--line);
+  padding: clamp(18px, 3vw, 28px);
+  border: 1px solid var(--line-strong);
   border-radius: var(--radius);
-  background: linear-gradient(165deg, rgba(255, 243, 232, 0.035), rgba(255, 243, 232, 0.008));
+  background: var(--white);
+  box-shadow: 6px 6px 0 rgba(20, 18, 16, 0.05);
 }
 
 .issue-form .field {
   gap: 7px;
 }
 
-/* Milkdown 会在容器和 ProseMirror 之间插一层 .milkdown 壳。
+.type-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.type-picker .button[aria-pressed="true"] {
+  border-color: var(--red);
+  background: var(--red);
+  color: #fff;
+}
+
+.composer-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.composer-bar .spacer {
+  flex: 1;
+}
+
+/* Milkdown 在容器与 ProseMirror 之间插一层 .milkdown 壳。
    高度和内边距必须落在 ProseMirror 自己身上：它才是 contenteditable，
-   点击落在它之外（哪怕只是容器内边距）焦点就会掉到 body，光标进不去。
-   也不要指望 flex 撑开——容器只有 min-height 时没有可分配的自由空间。 */
+   点在外面焦点会掉到 body，光标进不去。 */
 .md-editor {
   position: relative;
   border: 1px solid var(--line-strong);
-  border-radius: 12px;
-  background: rgba(11, 10, 9, 0.65);
-  color: var(--text);
+  border-radius: 3px;
+  background: #fff;
+  color: var(--ink);
   font-size: 14px;
   line-height: 1.75;
   cursor: text;
@@ -40,7 +147,6 @@
   min-height: 200px;
   padding: 13px 15px;
   outline: none;
-  /* ProseMirror 自己的基础样式，缺了它光标定位和空白折叠会出问题。 */
   white-space: pre-wrap;
   white-space: break-spaces;
   word-wrap: break-word;
@@ -52,17 +158,16 @@
 }
 
 .md-editor:focus-within {
-  border-color: rgba(210, 68, 43, 0.55);
-  box-shadow: 0 0 0 3px var(--accent-soft);
+  border-color: var(--red);
+  box-shadow: 0 0 0 3px var(--red-soft);
 }
 
 .md-editor .upload-widget {
   padding: 0 4px;
-  color: var(--muted-dim);
   border: 1px dashed var(--line-strong);
+  color: var(--faint);
 }
 
-/* 浏览器给 blockquote / pre / 列表的默认外边距各不相同，统一清零后只靠相邻间距分隔。 */
 .md-editor .ProseMirror > * {
   margin: 0;
 }
@@ -75,7 +180,7 @@
   content: attr(data-placeholder);
   float: left;
   height: 0;
-  color: var(--muted-dim);
+  color: var(--faint);
   pointer-events: none;
 }
 
@@ -123,37 +228,38 @@ input:focus::placeholder {
 }
 
 .md-editor a {
-  color: var(--accent-bright);
+  color: var(--red);
   text-decoration: underline;
-  text-decoration-color: rgba(238, 90, 60, 0.4);
   text-underline-offset: 2px;
 }
 
 .md-editor code {
   padding: 1px 5px;
-  border-radius: 5px;
-  background: rgba(255, 243, 232, 0.07);
-  font-family: var(--font-mono);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: var(--paper-2);
+  font-family: var(--mono);
   font-size: 0.88em;
 }
 
 .md-editor pre {
   padding: 10px 12px;
   overflow-x: auto;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--surface);
+  border-radius: 2px;
+  background: var(--ink);
+  color: #e8e2d8;
 }
 
 .md-editor pre code {
   padding: 0;
+  border: 0;
   background: none;
 }
 
 .md-editor blockquote {
   padding-left: 12px;
+  border-left: 3px solid var(--red);
   color: var(--muted);
-  border-left: 2px solid var(--accent);
 }
 
 .md-editor ul,
@@ -162,7 +268,7 @@ input:focus::placeholder {
 }
 
 .md-editor li::marker {
-  color: var(--muted-dim);
+  color: var(--faint);
 }
 
 .md-editor hr {
@@ -175,165 +281,135 @@ input:focus::placeholder {
   max-width: 100%;
   max-height: 320px;
   margin: 4px 0;
-  object-fit: contain;
   border: 1px solid var(--line-strong);
-  border-radius: 8px;
+  border-radius: 2px;
+  object-fit: contain;
 }
 
 .md-editor .ProseMirror-selectednode {
-  outline: 2px solid var(--accent-bright);
+  outline: 2px solid var(--red);
   outline-offset: 2px;
 }
 
-.composer-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
-
-.composer-bar .spacer {
-  flex: 1;
-}
+/* ---------- detail ---------- */
 
 .back {
+  justify-self: start;
   display: inline-block;
-  margin-bottom: 20px;
   font-size: 12.5px;
 }
 
-.issue-list .title {
-  width: 100%;
-  max-width: 0;
+.issue-head {
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--line);
 }
 
-.issue-list .title a {
-  display: block;
-  overflow: hidden;
-  color: var(--text);
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  transition: color 0.2s var(--ease);
+.issue-title {
+  font-size: clamp(1.5rem, 3.6vw, 2rem);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
 }
 
-.issue-list .title a:hover {
-  color: var(--accent-bright);
+.issue-meta {
+  margin-top: 9px;
+  color: var(--faint);
+  font-family: var(--mono);
+  font-size: 11px;
 }
 
-/* 搜索框和「新建 issue」同一组，靠右对齐，窄屏下换成两行。 */
-.list-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
+.issue-head .issue-badges {
+  margin-top: 12px;
 }
 
-.list-tools input {
-  width: 220px;
+.issue-head .issue-badges .button {
+  height: 26px;
+  padding: 0 10px;
+  font-size: 11.5px;
 }
 
-/* 分页条：问题列表和讨论共用，只有页码和按钮，没有跳页控件。 */
-.pager {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: 18px;
+.comment {
+  padding: 18px 0;
+  border-top: 1px solid var(--line);
+}
+
+/* 楼中楼：每条子楼层缩进一条竖线，深度由嵌套自己累积。 */
+.comment > .thread {
+  margin: 14px 0 0 8px;
+  padding-left: 18px;
+  border-left: 1px solid var(--line-strong);
+}
+
+.comment > .thread > .comment {
+  padding: 14px 0 0;
+  border-top: 0;
+}
+
+.comment > .thread > .comment + .comment {
   padding-top: 14px;
   border-top: 1px solid var(--line);
 }
 
-.pager-status {
-  color: var(--muted-dim);
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  font-variant-numeric: tabular-nums;
+/* 刚发出去的评论闪一下：楼中楼常在视野外，滚过去还不够。 */
+.comment[data-fresh] {
+  animation: comment-fresh 2.4s ease-out;
 }
 
-@media (max-width: 520px) {
-  .pager-status {
-    order: 3;
-    width: 100%;
-    text-align: center;
+@keyframes comment-fresh {
+  from {
+    background: rgba(210, 68, 43, 0.15);
+  }
+
+  to {
+    background: transparent;
   }
 }
 
-.issue-head {
-  margin-bottom: 24px;
-}
-
-.issue-title {
-  margin: 0;
-  font-size: 26px;
-  line-height: 1.25;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-}
-
-.issue-meta {
-  margin-top: 8px;
-}
-
-/* 类型和状态徽章：类型保持中性，只有状态用颜色区分。 */
-.issue-badges {
+.comment-head {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-top: 12px;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 8px;
+  color: var(--faint);
+  font-family: var(--mono);
+  font-size: 11px;
 }
 
-.issue-badges .button {
-  height: 26px;
-  padding: 0 10px;
-  border-radius: 999px;
-  font-size: 12px;
+.comment-head .who {
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 600;
 }
 
-.badge {
+.comment-actions {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 0 9px;
-  border: 1px solid var(--line-strong);
-  border-radius: 999px;
-  background: rgba(255, 243, 232, 0.02);
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  line-height: 20px;
-  letter-spacing: 0.04em;
-  white-space: nowrap;
+  gap: 12px;
 }
 
-.badge.status-open {
-  color: var(--ok);
-  border-color: rgba(127, 191, 143, 0.35);
-  background: rgba(127, 191, 143, 0.07);
-}
-
-.badge.status-closed {
-  color: var(--bad);
-  border-color: rgba(238, 90, 60, 0.35);
-  background: rgba(238, 90, 60, 0.07);
-}
-
-.type-picker {
+.reply-bar {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--red);
+  border-radius: 2px;
+  background: var(--paper-2);
+  color: var(--muted);
+  font-size: 12.5px;
 }
 
-.type-picker .button[aria-pressed="true"] {
-  color: #fff;
-  background: var(--accent);
-  border-color: transparent;
-  box-shadow: 0 8px 20px -12px rgba(210, 68, 43, 0.9);
+.comment-form {
+  margin-top: 10px;
 }
+
+/* ---------- markdown ---------- */
 
 .markdown {
-  color: var(--text);
+  color: var(--ink-soft);
   font-size: 15px;
   line-height: 1.8;
 }
@@ -347,9 +423,8 @@ input:focus::placeholder {
 }
 
 .markdown a {
-  color: var(--accent-bright);
+  color: var(--red);
   text-decoration: underline;
-  text-decoration-color: rgba(238, 90, 60, 0.4);
   text-underline-offset: 3px;
 }
 
@@ -360,8 +435,9 @@ input:focus::placeholder {
 .markdown h5,
 .markdown h6 {
   margin: 1.5em 0 0.5em;
-  line-height: 1.3;
+  color: var(--ink);
   font-weight: 600;
+  line-height: 1.3;
   letter-spacing: -0.02em;
 }
 
@@ -386,9 +462,9 @@ input:focus::placeholder {
 .markdown code {
   padding: 1px 5px;
   border: 1px solid var(--line);
-  border-radius: 5px;
-  background: rgba(255, 243, 232, 0.06);
-  font-family: var(--font-mono);
+  border-radius: 2px;
+  background: var(--paper-2);
+  font-family: var(--mono);
   font-size: 0.86em;
 }
 
@@ -396,15 +472,14 @@ input:focus::placeholder {
   margin: 0.9em 0;
   padding: 14px 16px;
   overflow-x: auto;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: #0a0908;
+  border-radius: 2px;
+  background: var(--ink);
+  color: #e8e2d8;
 }
 
 .markdown pre code {
   padding: 0;
   border: 0;
-  border-radius: 0;
   background: none;
   font-size: 12.5px;
   line-height: 1.75;
@@ -413,10 +488,9 @@ input:focus::placeholder {
 .markdown blockquote {
   margin: 0.9em 0;
   padding: 2px 14px;
+  border-left: 3px solid var(--red);
+  background: rgba(210, 68, 43, 0.05);
   color: var(--muted);
-  border-left: 2px solid var(--accent);
-  border-radius: 0 8px 8px 0;
-  background: rgba(255, 243, 232, 0.02);
 }
 
 .markdown ul,
@@ -426,7 +500,7 @@ input:focus::placeholder {
 }
 
 .markdown li::marker {
-  color: var(--muted-dim);
+  color: var(--faint);
 }
 
 .markdown table {
@@ -439,18 +513,17 @@ input:focus::placeholder {
 .markdown th,
 .markdown td {
   padding: 8px 12px 8px 0;
-  text-align: left;
   border-bottom: 1px solid var(--line);
+  text-align: left;
 }
 
 .markdown th {
   border-bottom-color: var(--line-strong);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  font-weight: 500;
-  letter-spacing: 0.14em;
+  color: var(--muted);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--muted-dim);
 }
 
 .markdown img {
@@ -458,7 +531,7 @@ input:focus::placeholder {
   max-width: 100%;
   margin: 1em 0;
   border: 1px solid var(--line-strong);
-  border-radius: 10px;
+  border-radius: 2px;
 }
 
 .markdown hr {
@@ -471,102 +544,20 @@ input:focus::placeholder {
   color: var(--muted);
 }
 
-.comment {
-  padding: 18px 0;
-  border-top: 1px solid var(--line);
-}
-
-/* 楼中楼：每条子楼层缩进一条竖线，深度由嵌套自己累积。 */
-.comment > .thread {
-  margin: 14px 0 0 8px;
-  padding-left: 18px;
-  border-left: 1px solid var(--line);
-}
-
-.comment > .thread > .comment {
-  padding: 14px 0 0;
-  border-top: 0;
-}
-
-.comment > .thread > .comment + .comment {
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
-}
-
-/* 刚发出去的评论闪一下：楼中楼常常落在视野外，滚过去还不够，得让人一眼认出来。 */
-.comment[data-fresh] {
-  animation: comment-fresh 2.4s ease-out;
-}
-
-@keyframes comment-fresh {
-  from {
-    background: color-mix(in srgb, var(--accent) 20%, transparent);
-  }
-  to {
-    background: transparent;
-  }
-}
-
-/* 关掉 input[type=search] 自带的清除按钮：方框里多一个叉和这个界面不搭，
-   清空用 Esc 或者自己删。 */
-.list-tools input::-webkit-search-cancel-button {
-  display: none;
-}
-
-.comment-head {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 8px;
-  color: var(--muted-dim);
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-}
-
-.comment-head .who {
-  color: var(--text);
-  font-family: var(--font-sans);
-  font-size: 13px;
-  font-weight: 500;
-}
-
-.comment-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.reply-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 12px;
-  border: 1px solid var(--line);
-  border-left: 2px solid var(--accent);
-  border-radius: 8px;
-  background: var(--surface-2);
-  color: var(--muted);
-  font-size: 12.5px;
-}
-
-.comment-form {
-  margin-top: 28px;
-}
+/* ---------- dialog ---------- */
 
 .dialog {
-  width: min(420px, calc(100vw - 40px));
-  padding: 22px;
-  color: var(--text);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: 0 40px 80px -20px rgba(0, 0, 0, 0.85);
+  width: min(430px, calc(100vw - 40px));
+  padding: 24px;
+  border: 2px solid var(--ink);
+  border-radius: 3px;
+  background: var(--white);
+  color: var(--ink);
+  box-shadow: 12px 12px 0 rgba(20, 18, 16, 0.16);
 }
 
 .dialog::backdrop {
-  background: rgba(5, 4, 4, 0.66);
-  backdrop-filter: blur(6px);
+  background: rgba(20, 18, 16, 0.55);
 }
 
 .dialog .note {
@@ -585,17 +576,22 @@ input:focus::placeholder {
 .dialog-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 10px;
+  gap: 8px;
   margin-top: 22px;
 }
 
 @media (max-width: 860px) {
-  .issue-title {
-    font-size: 21px;
+  .issue-list th:nth-child(1),
+  .issue-list td:nth-child(1),
+  .issue-list th:nth-child(4),
+  .issue-list td:nth-child(4),
+  .issue-list th:nth-child(5),
+  .issue-list td:nth-child(5) {
+    display: none;
   }
 
   .panel-head {
-    flex-wrap: wrap;
+    align-items: flex-start;
   }
 
   .list-tools {
@@ -607,13 +603,16 @@ input:focus::placeholder {
     width: auto;
     min-width: 0;
   }
+}
 
-  .issue-list th:nth-child(1),
-  .issue-list td:nth-child(1),
-  .issue-list th:nth-child(4),
-  .issue-list td:nth-child(4),
-  .issue-list th:nth-child(5),
-  .issue-list td:nth-child(5) {
-    display: none;
+@media (max-width: 520px) {
+  .pager {
+    flex-wrap: wrap;
+  }
+
+  .pager-status {
+    order: 3;
+    width: 100%;
+    text-align: center;
   }
 }

@@ -1,9 +1,8 @@
 ---
 const base = import.meta.env.BASE_URL
-// The store publishes one row per platform. A platform it does not serve yet keeps the pending state,
-// so the page never shows a download link that has nothing behind it.
-// 分发服务自己的子域；页面下方的内联脚本也用这个地址取安装包列表。
+// 分发服务自己的子域；页面底部的内联脚本也用这个地址取安装包列表。
 const storeUrl = "https://store.tianhan.cc"
+const github = "https://github.com/auchovy/vulkara"
 
 const platforms = [
   { id: "win-x64", platform: "Windows", arch: "x64" },
@@ -21,10 +20,6 @@ const chapters = [
   { n: "7", title: "路径速查", anchor: "s7" },
   { n: "8", title: "能力边界与常见问题", anchor: "s8" },
 ]
-
-// The store answers with the builds it serves, so the version beside the wordmark is read from the same
-// response the download buttons use: a number here can never disagree with what a click actually gets.
-const github = "https://github.com/auchovy/vulkara"
 ---
 
 <!doctype html>
@@ -33,167 +28,176 @@ const github = "https://github.com/auchovy/vulkara"
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content="Vulkara 桌面客户端下载。" />
-    <meta name="theme-color" content="#0b0a09" />
+    <meta name="theme-color" content="#f4f1ea" />
     <link rel="icon" type="image/svg+xml" href={`${base}favicon.svg`} />
-    <link rel="stylesheet" href={`${base}frame.css`} />
+    <link rel="stylesheet" href={`${base}frame.css?v=5`} />
     <title>Vulkara — 开源 AI agent 桌面客户端</title>
-    <style>
-      /* ---------- hero ---------- */
-
+    <style is:global>
       .hero {
-        padding: clamp(72px, 12vh, 128px) 0 clamp(56px, 9vw, 96px);
+        padding: clamp(64px, 11vh, 116px) 0 0;
       }
 
-      .hero-title {
-        margin-top: 18px;
-        font-size: clamp(3.4rem, 11vw, 7.4rem);
+      .hero h1 {
+        margin-top: 20px;
+        font-size: clamp(4rem, 14vw, 10rem);
         font-weight: 600;
-        line-height: 0.92;
-        letter-spacing: -0.045em;
+        line-height: 0.82;
+        letter-spacing: -0.07em;
       }
 
       .hero-alias {
         display: block;
-        margin-top: clamp(14px, 2.2vw, 22px);
-        font-family: var(--font-mono);
-        font-size: clamp(0.8rem, 1.5vw, 1rem);
-        font-weight: 400;
-        letter-spacing: 0.44em;
+        margin-top: clamp(18px, 2.8vw, 30px);
+        color: var(--muted);
+        font-size: clamp(0.74rem, 1.3vw, 0.9rem);
+        font-weight: 600;
+        letter-spacing: 0.34em;
         text-transform: uppercase;
-        color: var(--accent);
       }
 
-      .lead {
-        max-width: 34em;
-        margin-top: clamp(28px, 4vw, 40px);
-        font-size: clamp(16px, 2.1vw, 19px);
-        line-height: 1.75;
-        color: var(--muted);
+      .hero-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.45fr) minmax(0, 0.55fr);
+        gap: clamp(32px, 7vw, 88px);
+        align-items: end;
+        margin-top: clamp(34px, 5vw, 54px);
+      }
+
+      .hero-copy .lead {
+        max-width: 31em;
+        font-size: clamp(16.5px, 2.1vw, 19.5px);
       }
 
       .hero-actions {
         display: flex;
         flex-wrap: wrap;
-        gap: 12px;
-        margin-top: clamp(28px, 4vw, 38px);
+        gap: 8px;
+        margin-top: clamp(26px, 4vw, 38px);
       }
 
-      .hero-stats {
-        display: flex;
-        flex-wrap: wrap;
-        gap: clamp(28px, 6vw, 64px);
-        margin-top: clamp(48px, 8vw, 80px);
-        padding-top: 24px;
-        border-top: 1px solid var(--line);
+      .spec {
+        display: grid;
+        border-top: 2px solid var(--ink);
       }
 
-      .hero-stats dt {
-        font-family: var(--font-mono);
-        font-size: 10.5px;
-        letter-spacing: 0.2em;
+      .spec div {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 16px;
+        align-items: baseline;
+        padding: 13px 0;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .spec dt {
+        color: var(--muted);
+        font-size: 10px;
+        font-weight: 600;
+        letter-spacing: 0.16em;
         text-transform: uppercase;
-        color: var(--muted-dim);
       }
 
-      .hero-stats dd {
-        margin-top: 6px;
-        font-size: 15px;
-        color: var(--text);
+      .spec dd {
+        font-size: 14px;
+        font-weight: 500;
+        text-align: right;
       }
 
-      .hero-shot {
+      .shot {
         position: relative;
-        margin-top: clamp(44px, 7vw, 76px);
+        margin-top: clamp(46px, 7vw, 82px);
+        padding: 6px;
+        border: 1px solid var(--ink);
+        background: var(--white);
+        box-shadow: 14px 14px 0 rgba(20, 18, 16, 0.08);
       }
 
-      .hero-shot::before {
+      .shot::before {
         content: "";
         position: absolute;
-        inset: 14% 6% -8%;
-        background: radial-gradient(60% 60% at 50% 45%, rgba(210, 68, 43, 0.22), transparent 70%);
-        filter: blur(44px);
-        pointer-events: none;
+        inset: 6px 6px auto;
+        z-index: 1;
+        height: 3px;
+        background: var(--red);
       }
 
-      .hero-shot img {
-        position: relative;
+      .shot img {
         display: block;
         width: 100%;
         height: auto;
-        border: 1px solid var(--line-strong);
-        border-radius: var(--radius);
-        box-shadow: 0 44px 90px -42px rgba(0, 0, 0, 0.95);
+        border: 1px solid var(--line);
       }
 
-      /* ---------- downloads ---------- */
-
-      .downloads-block {
-        padding-top: clamp(24px, 4vw, 40px);
-      }
-
-      .platforms {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 14px;
+      .downloads {
         margin: 0;
         padding: 0;
         list-style: none;
+        border-top: 1px solid var(--line-strong);
       }
 
-      .platforms li {
-        display: flex;
-        flex-direction: column;
-        gap: 20px;
-        padding: 22px;
-        border: 1px solid var(--line);
-        border-radius: var(--radius);
-        background: linear-gradient(165deg, rgba(255, 243, 232, 0.035), rgba(255, 243, 232, 0.008));
-        transition: border-color 0.3s var(--ease), transform 0.3s var(--ease),
-          background 0.3s var(--ease);
-      }
-
-      .platforms li:hover {
-        border-color: var(--line-strong);
-        background: linear-gradient(165deg, rgba(255, 243, 232, 0.05), rgba(255, 243, 232, 0.012));
-        transform: translateY(-2px);
-      }
-
-      .platform-top {
+      .downloads li {
         display: grid;
-        gap: 4px;
+        grid-template-columns: 52px minmax(0, 1fr) auto;
+        gap: 16px;
+        align-items: center;
+        margin: 0 -16px;
+        padding: 20px 16px;
+        border-bottom: 1px solid var(--line);
+        transition: background 0.22s var(--ease), color 0.22s var(--ease);
       }
 
-      .platform {
-        font-size: 16px;
-        font-weight: 600;
-        letter-spacing: -0.01em;
+      .downloads li:hover {
+        background: var(--ink);
+        color: var(--paper);
       }
 
-      .arch {
-        font-family: var(--font-mono);
-        font-size: 11.5px;
+      .downloads .no {
+        color: var(--red);
+        font-family: var(--mono);
+        font-size: 11px;
         letter-spacing: 0.08em;
-        color: var(--muted-dim);
+      }
+
+      .downloads li:hover .no {
+        color: #ff8a70;
+      }
+
+      .downloads .platform {
+        font-size: clamp(1.2rem, 2.4vw, 1.6rem);
+        font-weight: 600;
+        letter-spacing: -0.025em;
+        line-height: 1.2;
+      }
+
+      .downloads .arch {
+        margin-top: 2px;
+        color: var(--muted);
+        font-family: var(--mono);
+        font-size: 11.5px;
+        letter-spacing: 0.04em;
+      }
+
+      .downloads li:hover .arch {
+        color: rgba(244, 241, 234, 0.68);
       }
 
       .status {
         display: flex;
         align-items: center;
-        gap: 8px;
-        margin-top: auto;
-        font-family: var(--font-mono);
-        font-size: 12px;
-        letter-spacing: 0.06em;
-        color: var(--muted-dim);
+        gap: 10px;
+        color: var(--faint);
+        font-family: var(--mono);
+        font-size: 11.5px;
+        letter-spacing: 0.04em;
+        white-space: nowrap;
       }
 
       .status::before {
         content: "";
-        flex: none;
         width: 6px;
         height: 6px;
+        border: 1px solid currentColor;
         border-radius: 50%;
-        background: var(--muted-dim);
       }
 
       .status:has(a)::before {
@@ -203,17 +207,12 @@ const github = "https://github.com/auchovy/vulkara"
       .status a {
         display: inline-flex;
         align-items: center;
-        gap: 8px;
-        padding: 8px 14px;
-        border-radius: 9px;
-        background: var(--accent);
-        color: #fff;
-        font-family: var(--font-sans);
-        font-size: 13.5px;
-        font-weight: 500;
-        letter-spacing: 0;
-        box-shadow: 0 8px 22px -12px rgba(210, 68, 43, 0.9);
-        transition: background 0.2s var(--ease), transform 0.2s var(--ease);
+        gap: 7px;
+        color: var(--red);
+        font-family: var(--sans);
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: 0.02em;
       }
 
       .status a::after {
@@ -221,142 +220,157 @@ const github = "https://github.com/auchovy/vulkara"
       }
 
       .status a:hover {
-        background: var(--accent-bright);
-        transform: translateY(-1px);
+        text-decoration: underline;
+        text-underline-offset: 4px;
+      }
+
+      .downloads li:hover .status a {
+        color: #ff8a70;
       }
 
       .history {
         display: flex;
-        justify-content: flex-start;
-        margin-top: 18px;
+        margin-top: 16px;
       }
 
-      /* ---------- lower panels ---------- */
-
-      .lower {
+      .split {
         display: grid;
         grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
         gap: 14px;
-        margin-top: clamp(56px, 9vw, 96px);
+        margin-top: clamp(48px, 7vw, 80px);
       }
 
-      .lower section {
-        padding: clamp(20px, 3vw, 28px);
-        border: 1px solid var(--line);
-        border-radius: var(--radius);
-        background: linear-gradient(165deg, rgba(255, 243, 232, 0.035), rgba(255, 243, 232, 0.008));
+      .split .card {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
       }
 
-      pre {
-        margin: 18px 0 0;
+      .card-head {
+        display: flex;
+        align-items: baseline;
+        gap: 12px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .card-no {
+        color: var(--red);
+        font-family: var(--mono);
+        font-size: 11px;
+        font-weight: 500;
+      }
+
+      .card-head h2 {
+        font-size: clamp(1.15rem, 2vw, 1.4rem);
+        font-weight: 600;
+        letter-spacing: -0.025em;
+      }
+
+      .split pre {
+        margin: 0;
         padding: 16px 18px;
         overflow-x: auto;
-        border: 1px solid var(--line);
-        border-radius: 12px;
-        background: #0a0908;
-        color: var(--muted);
-        font-family: var(--font-mono);
+        border-radius: 2px;
+        background: var(--ink);
+        color: #e8e2d8;
+        font-family: var(--mono);
         font-size: 12.5px;
-        line-height: 1.8;
+        line-height: 1.85;
       }
 
-      pre code {
+      .split pre code {
         font-family: inherit;
       }
 
-      .note {
-        max-width: 34em;
-        margin: 16px 0 0;
-        color: var(--muted);
-        font-size: 14px;
+      .split .note {
+        margin: 0;
       }
 
-      .note code {
-        padding: 1px 6px;
-        border: 1px solid rgba(210, 68, 43, 0.2);
-        border-radius: 5px;
-        background: var(--accent-soft);
-        color: var(--accent-bright);
-        font-family: var(--font-mono);
+      .split .note code {
+        padding: 1px 5px;
+        border: 1px solid rgba(210, 68, 43, 0.35);
+        border-radius: 2px;
+        background: var(--red-soft);
+        color: var(--red-deep);
+        font-family: var(--mono);
         font-size: 0.86em;
       }
 
-      .manual {
+      .text-link {
         display: inline-flex;
         align-items: center;
         gap: 8px;
-        margin-top: 18px;
+        align-self: flex-start;
+        margin-top: auto;
         padding-bottom: 2px;
-        border-bottom: 1px solid var(--line-strong);
-        color: var(--text);
-        font-size: 13.5px;
+        border-bottom: 1px solid var(--red);
+        color: var(--red);
+        font-size: 13px;
+        font-weight: 600;
         transition: color 0.2s var(--ease), border-color 0.2s var(--ease);
       }
 
-      .manual:hover {
-        border-color: rgba(210, 68, 43, 0.5);
-        color: var(--accent-bright);
-      }
-
-      /* ---------- chapters ---------- */
-
-      .chapters-block {
-        margin-top: clamp(56px, 9vw, 96px);
+      .text-link:hover {
+        border-color: var(--ink);
+        color: var(--ink);
       }
 
       .chapters {
         display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-        gap: 10px 14px;
-        margin: 18px 0 0;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0 32px;
+        margin: 0;
         padding: 0;
         list-style: none;
       }
 
       .chapters a {
-        display: flex;
+        display: grid;
+        grid-template-columns: 34px minmax(0, 1fr) auto;
         gap: 12px;
-        padding: 12px 14px;
-        border: 1px solid var(--line);
-        border-radius: 10px;
-        background: rgba(255, 243, 232, 0.015);
-        color: var(--muted);
-        font-size: 13.5px;
-        transition: border-color 0.2s var(--ease), background 0.2s var(--ease),
-          color 0.2s var(--ease);
+        align-items: center;
+        padding: 13px 0;
+        border-bottom: 1px solid var(--line);
+        font-size: 14px;
+        transition: color 0.2s var(--ease);
+      }
+
+      .chapters a::after {
+        content: "↗";
+        color: var(--faint);
+        font-size: 12px;
       }
 
       .chapters a:hover {
-        border-color: var(--line-strong);
-        background: rgba(255, 243, 232, 0.04);
-        color: var(--text);
+        color: var(--red);
+      }
+
+      .chapters a:hover::after {
+        color: var(--red);
       }
 
       .chapters b {
-        padding-top: 1px;
-        font-family: var(--font-mono);
+        color: var(--red);
+        font-family: var(--mono);
         font-size: 11.5px;
         font-weight: 500;
-        color: var(--accent);
       }
 
-      /* ---------- dialogs ---------- */
-
       .chooser {
-        width: min(460px, calc(100vw - 40px));
+        width: min(480px, calc(100vw - 40px));
         padding: 0;
-        border: 1px solid var(--line-strong);
-        border-radius: var(--radius);
-        background: var(--surface);
-        color: var(--text);
-        font-family: var(--font-sans);
+        border: 2px solid var(--ink);
+        border-radius: 3px;
+        background: var(--white);
+        color: var(--ink);
+        font-family: var(--sans);
         font-size: 14px;
-        box-shadow: 0 40px 80px -20px rgba(0, 0, 0, 0.85);
+        box-shadow: 12px 12px 0 rgba(20, 18, 16, 0.16);
       }
 
       .chooser::backdrop {
-        background: rgba(5, 4, 4, 0.66);
-        backdrop-filter: blur(6px);
+        background: rgba(20, 18, 16, 0.55);
       }
 
       .chooser-head {
@@ -364,33 +378,33 @@ const github = "https://github.com/auchovy/vulkara"
         align-items: center;
         justify-content: space-between;
         gap: 16px;
-        padding: 14px 18px;
-        border-bottom: 1px solid var(--line);
-        font-family: var(--font-mono);
-        font-size: 11px;
+        padding: 13px 18px;
+        border-bottom: 2px solid var(--ink);
+        background: var(--paper-2);
+        font-size: 10px;
+        font-weight: 600;
         letter-spacing: 0.16em;
         text-transform: uppercase;
-        color: var(--muted);
       }
 
       .chooser-close {
         padding: 0;
         border: 0;
         background: none;
-        color: var(--muted-dim);
+        color: var(--muted);
         font: inherit;
-        font-size: 11px;
-        letter-spacing: 0.08em;
+        font-size: 10px;
+        letter-spacing: 0.1em;
         cursor: pointer;
       }
 
       .chooser-close:hover {
-        color: var(--accent-bright);
+        color: var(--red);
       }
 
       .chooser-list {
         margin: 0;
-        padding: 8px 0 12px;
+        padding: 0;
         list-style: none;
       }
 
@@ -400,26 +414,26 @@ const github = "https://github.com/auchovy/vulkara"
 
       .chooser-list a {
         display: block;
-        padding: 10px 18px;
+        padding: 11px 18px;
         color: var(--muted);
         transition: background 0.2s var(--ease), color 0.2s var(--ease);
       }
 
       .chooser-list a:hover {
-        background: var(--surface-2);
-        color: var(--text);
+        background: var(--ink);
+        color: var(--paper);
       }
 
       .history-group + .history-group {
-        border-top: 1px solid var(--line-strong);
+        border-top: 2px solid var(--line-strong);
       }
 
       .history-version {
-        padding: 12px 18px 4px;
-        font-family: var(--font-mono);
+        padding: 13px 18px 4px;
+        color: var(--red);
+        font-family: var(--mono);
         font-size: 11px;
-        letter-spacing: 0.1em;
-        color: var(--accent-bright);
+        font-weight: 500;
       }
 
       .history-links {
@@ -442,57 +456,77 @@ const github = "https://github.com/auchovy/vulkara"
       }
 
       .history-links a:hover {
-        background: var(--surface-2);
-        color: var(--text);
+        background: var(--ink);
+        color: var(--paper);
       }
 
       .history-links span {
-        font-family: var(--font-mono);
-        font-size: 11.5px;
-        color: var(--muted-dim);
+        color: var(--faint);
+        font-family: var(--mono);
+        font-size: 10.5px;
       }
 
-      @media (max-width: 860px) {
-        .platforms {
+      .history-links a:hover span {
+        color: rgba(244, 241, 234, 0.68);
+      }
+
+      @media (max-width: 900px) {
+        .hero-grid {
           grid-template-columns: minmax(0, 1fr);
         }
 
-        .lower {
+        .spec {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 0 20px;
+        }
+
+        .spec div {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 4px;
+        }
+
+        .spec dd {
+          text-align: left;
+        }
+
+        .split {
           grid-template-columns: minmax(0, 1fr);
         }
 
         .chapters {
-          grid-template-columns: repeat(2, minmax(0, 1fr));
+          grid-template-columns: minmax(0, 1fr);
         }
       }
 
       @media (max-width: 560px) {
         .hero {
-          padding-top: 56px;
+          padding-top: 52px;
         }
 
-        .hero-stats {
-          gap: 22px 32px;
-        }
-
-        .chapters {
+        .spec {
           grid-template-columns: minmax(0, 1fr);
+        }
+
+        .downloads li {
+          grid-template-columns: 34px minmax(0, 1fr);
+        }
+
+        .downloads .status {
+          grid-column: 2;
         }
       }
     </style>
   </head>
   <body>
-    <div class="backdrop" aria-hidden="true"></div>
-
-    <div class="frame">
-      <header class="manhead">
+    <div class="shell">
+      <header class="topbar">
         <span class="brand">
           <img src={`${base}wordmark.svg`} alt="Vulkara" width="76" height="17" />
-          <span class="ver" id="app-version" hidden></span>
+          <span class="brand-tag is-version" id="app-version" hidden></span>
         </span>
-        <nav class="site-nav" aria-label="页面导航">
+        <nav class="topbar-nav" aria-label="页面导航">
           <a href="#download">下载</a>
-          <a href={`${base}vix/`}>开发手册</a>
+          <a href={`${base}vix/`}>手册</a>
           <a href={github} target="_blank" rel="noopener">GitHub ↗</a>
           <a href={storeUrl}>分发服务 ↗</a>
         </nav>
@@ -500,57 +534,66 @@ const github = "https://github.com/auchovy/vulkara"
 
       <main>
         <section class="hero">
-          <p class="kicker">Open Source · Desktop</p>
-          <h1 class="hero-title">
+          <p class="eyebrow">Open source · Desktop agent</p>
+          <h1>
             Vulkara<span class="accent">.</span>
-            <span class="hero-alias">AI Agent Desktop</span>
+            <span class="hero-alias">AI agent desktop</span>
           </h1>
-          <p class="lead">
-            开源的 AI agent 桌面客户端。模型、工具与项目放进同一个工作区，改代码的时候不用来回切窗口。
-          </p>
-          <div class="hero-actions">
-            <a class="btn btn-accent" href="#download">下载客户端</a>
-            <a class="btn btn-ghost" href={github} target="_blank" rel="noopener">查看源码 ↗</a>
+
+          <div class="hero-grid">
+            <div class="hero-copy">
+              <p class="lead">
+                开源的 AI agent 桌面客户端。模型、工具与项目放进同一个工作区，改代码的时候不用来回切窗口。
+              </p>
+              <div class="hero-actions">
+                <a class="btn btn-accent" href="#download">下载客户端</a>
+                <a class="btn btn-ghost" href={github} target="_blank" rel="noopener">查看源码 ↗</a>
+              </div>
+            </div>
+
+            <dl class="spec">
+              <div>
+                <dt>平台</dt>
+                <dd>Windows · macOS</dd>
+              </div>
+              <div>
+                <dt>形态</dt>
+                <dd>桌面客户端</dd>
+              </div>
+              <div>
+                <dt>源码</dt>
+                <dd>公开</dd>
+              </div>
+            </dl>
           </div>
-          <dl class="hero-stats">
-            <div>
-              <dt>平台</dt>
-              <dd>Windows · macOS</dd>
-            </div>
-            <div>
-              <dt>形态</dt>
-              <dd>桌面客户端</dd>
-            </div>
-            <div>
-              <dt>源码</dt>
-              <dd>公开</dd>
-            </div>
-          </dl>
-          <div class="hero-shot">
+
+          <figure class="shot">
             <img
               src={`${base}product.webp`}
               srcset={`${base}product-1200.webp 1200w, ${base}product.webp 2064w`}
-              sizes="(max-width: 1160px) calc(100vw - 40px), 1032px"
+              sizes="(max-width: 1200px) calc(100vw - 40px), 1068px"
               width="2064"
               height="1317"
               alt="Vulkara 桌面客户端：左侧工作区列表与右侧对话面板"
               fetchpriority="high"
               decoding="async"
             />
-          </div>
+          </figure>
         </section>
 
-        <section class="downloads-block" id="download">
-          <div class="section-head">
-            <p class="kicker">Download</p>
+        <section class="section" id="download">
+          <header class="section-head">
+            <p class="eyebrow">01 / Download</p>
             <h2>下载 Vulkara</h2>
-          </div>
+            <p class="lead">安装包由分发服务发布，列表随上传更新。</p>
+          </header>
 
-          <ul class="platforms">
+          <ul class="downloads">
             {
-              platforms.map((item) => (
+              platforms.map((item, index) => (
                 <li data-platform={item.id}>
-                  <div class="platform-top">
+                  <span class="no">{String(index + 1).padStart(2, "0")}</span>
+                  <div>
                     <div class="platform">{item.platform}</div>
                     <div class="arch">{item.arch}</div>
                   </div>
@@ -567,32 +610,41 @@ const github = "https://github.com/auchovy/vulkara"
           </div>
         </section>
 
-        <div class="lower">
-          <section>
-            <div class="section">从源码构建</div>
+        <div class="split">
+          <section class="card">
+            <div class="card-head">
+              <span class="card-no">02</span>
+              <h2>从源码构建</h2>
+            </div>
             <pre><code>{`$ git clone https://github.com/auchovy/vulkara.git
 $ cd vulkara
 $ bun install && bun run dev:desktop`}</code></pre>
           </section>
 
-          <section>
-            <div class="section">插件开发</div>
+          <section class="card">
+            <div class="card-head">
+              <span class="card-no">03</span>
+              <h2>插件开发</h2>
+            </div>
             <p class="note">
               <code>.vix</code> 单文件插件：服务端工具、界面和技能打在一个包里，放进插件目录即被加载。
             </p>
-            <a class="manual" href={`${base}vix/`}>插件开发手册 →</a>
+            <a class="text-link" href={`${base}vix/`}>插件开发手册 →</a>
           </section>
         </div>
 
-        <section class="chapters-block">
-          <div class="section">手册目录</div>
+        <section class="section">
+          <header class="section-head">
+            <p class="eyebrow">04 / Manual</p>
+            <h2>手册目录</h2>
+          </header>
           <ul class="chapters">
             {
               chapters.map((item) => (
                 <li>
                   <a href={`${base}vix/#${item.anchor}`}>
                     <b>{item.n}</b>
-                    {item.title}
+                    <span>{item.title}</span>
                   </a>
                 </li>
               ))
@@ -624,8 +676,8 @@ $ bun install && bun run dev:desktop`}</code></pre>
     </dialog>
 
     <script is:inline>
-      // The build is static, so the release list is read at runtime: a new upload shows up without a rebuild.
-      // Anything missing or unreachable keeps the pending state the markup shipped with.
+      // 页面是静态构建的，版本列表在运行时取：上传后不用重新构建。
+      // 接口不可用时保持标记里写的「待发布」。
       const store = "https://store.tianhan.cc"
 
       const versionChip = document.getElementById("app-version")
@@ -639,7 +691,7 @@ $ bun install && bun run dev:desktop`}</code></pre>
       for (const dialog of [historyDialog, chooser]) {
         dialog.querySelector("[data-close]").addEventListener("click", () => dialog.close())
         dialog.addEventListener("click", (event) => {
-          // 点遮罩关闭：命中 dialog 本身说明点在边框外的背景上。
+          // 命中 dialog 本身说明点在边框外的背景上。
           if (event.target === dialog) dialog.close()
         })
       }
@@ -678,7 +730,7 @@ $ bun install && bun run dev:desktop`}</code></pre>
         return 0
       }
 
-      // 平台标签直接取自页面上已有的格子，免得再维护一份中英文名。
+      // 平台名直接取页面里的格子，免得再维护一份中英文名。
       function platformLabel(id) {
         const cell = document.querySelector(`[data-platform="${id}"]`)
         const name = cell?.querySelector(".platform")?.textContent
@@ -746,7 +798,7 @@ $ bun install && bun run dev:desktop`}</code></pre>
         historyDialog.showModal()
       }
 
-      // 分发服务前面有 CDN，版本列表不能因为缓存而落后于一次上传；时间戳让每次请求都落到源站。
+      // 分发服务前面有 CDN，时间戳让每次请求都落到源站。
       fetch(`${store}/api/v1/apps/latest?t=${Date.now()}`, { headers: { accept: "application/json" } })
         .then((response) => (response.ok ? response.json() : []))
         .then((apps) => {
@@ -766,7 +818,7 @@ $ bun install && bun run dev:desktop`}</code></pre>
             const status = document.querySelector(`[data-platform="${app.platform}"] .status`)
             if (!status) continue
 
-            // A store without mirrors answers a single `url`; that one download needs no choice.
+            // 没有镜像的 store 只回一个 url，那一个下载不需要选择。
             const nodes = Array.isArray(app.nodes) && app.nodes.length > 0 ? app.nodes : [{ name: "", url: app.url }]
 
             const link = document.createElement("a")
@@ -786,7 +838,7 @@ $ bun install && bun run dev:desktop`}</code></pre>
         })
         .catch(() => undefined)
 
-      // 同名文件会被新上传覆盖，所以历史里只有文件名不同的旧构建。
+      // 同名文件会被新上传覆盖，历史里只有文件名不同的旧构建。
       fetch(`${store}/api/v1/apps/latest/history?t=${Date.now()}`, { headers: { accept: "application/json" } })
         .then((response) => (response.ok ? response.json() : []))
         .then((builds) => {
