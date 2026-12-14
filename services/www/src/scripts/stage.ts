@@ -29,18 +29,41 @@ import {
 const canvas = document.querySelector<HTMLCanvasElement>("[data-stage]")
 
 // WebGL 是增强项：拿不到上下文就留 CSS 的静态光晕，别让页面其余部分跟着失败。
-if (canvas) {
-  try {
-    start(canvas)
-  } catch {
-    canvas.hidden = true
-  }
+if (canvas) lazyStart(canvas)
+
+// 首屏之外不提前创建 WebGL 上下文；首次接近视口再初始化，并且只初始化一次。
+function lazyStart(canvas: HTMLCanvasElement) {
+  let controller: { setVisible(visible: boolean): void } | null = null
+  let started = false
+  const observer = new IntersectionObserver(
+    (entries) => {
+      const near = entries.some((entry) => entry.isIntersecting)
+      if (!started && near) {
+        started = true
+        try {
+          controller = start(canvas)
+        } catch {
+          observer.disconnect()
+          canvas.hidden = true
+          return
+        }
+      }
+      controller?.setVisible(near)
+    },
+    { rootMargin: "200px 0px", threshold: 0 },
+  )
+  observer.observe(canvas)
 }
 
 function start(canvas: HTMLCanvasElement) {
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches
-  const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "high-performance" })
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6))
+  const renderer = new WebGLRenderer({
+    canvas,
+    alpha: true,
+    antialias: false,
+    powerPreference: "default",
+  })
+  renderer.setPixelRatio(Math.min(Math.max(devicePixelRatio, 1), 1.25))
   renderer.toneMapping = ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.15
   renderer.setClearColor(0x000000, 0)
@@ -157,12 +180,30 @@ function start(canvas: HTMLCanvasElement) {
   const started = performance.now()
   const pointer = { x: 0, y: 0 }
   const drift = { x: 0, y: 0 }
+  // 视口尺寸和滚动量只在事件里读，逐帧循环不触发布局计算。
+  const viewport = { width: innerWidth, height: innerHeight, scrollY: 0 }
+  const readViewport = () => {
+    viewport.width = innerWidth
+    viewport.height = innerHeight
+    viewport.scrollY = window.scrollY
+  }
+  readViewport()
+  addEventListener("scroll", readViewport, { passive: true })
+  addEventListener("resize", readViewport, { passive: true })
+
   let baseY = 0
   let running = false
+  let inView = false
+  let lastDraw = 0
 
   const frame = () => {
-    const time = (performance.now() - started) / 1000
-    const scroll = Math.min(window.scrollY / innerHeight, 1.2)
+    const now = performance.now()
+    // 30fps 足够这段慢速漂浮，减少一半 WebGL 绘制。
+    if (now - lastDraw < 32) return
+    lastDraw = now
+
+    const time = (now - started) / 1000
+    const scroll = Math.min(viewport.scrollY / viewport.height, 1.2)
 
     drift.x += (pointer.x - drift.x) * 0.045
     drift.y += (pointer.y - drift.y) * 0.045
@@ -180,7 +221,7 @@ function start(canvas: HTMLCanvasElement) {
     dust.rotation.x = drift.y * 0.25
 
     stage.position.y = baseY + Math.sin(time * 0.55) * 0.05 - scroll * 0.28
-    camera.position.z = (innerWidth < 860 ? 7.4 : 6.6) + scroll * 1.1
+    camera.position.z = (viewport.width < 860 ? 7.4 : 6.6) + scroll * 1.1
     renderer.render(scene, camera)
   }
 
@@ -199,6 +240,7 @@ function start(canvas: HTMLCanvasElement) {
     const width = canvas.clientWidth
     const height = canvas.clientHeight
     if (width === 0 || height === 0) return
+    readViewport()
 
     const portrait = width < 860
     camera.aspect = width / height
@@ -217,29 +259,26 @@ function start(canvas: HTMLCanvasElement) {
   addEventListener(
     "pointermove",
     (event: PointerEvent) => {
-      pointer.x = (event.clientX / innerWidth) * 2 - 1
-      pointer.y = (event.clientY / innerHeight) * 2 - 1
+      pointer.x = (event.clientX / viewport.width) * 2 - 1
+      pointer.y = (event.clientY / viewport.height) * 2 - 1
     },
     { passive: true },
   )
 
   new ResizeObserver(layout).observe(canvas)
 
-  new IntersectionObserver(
-    (entries) => {
-      const visible = entries.some((entry) => entry.isIntersecting)
-      setRunning(visible && !document.hidden && !reduce)
-    },
-    { threshold: 0 },
-  ).observe(canvas)
-
-  document.addEventListener("visibilitychange", () => {
-    const bounds = canvas.getBoundingClientRect()
-    setRunning(bounds.bottom > 0 && bounds.top < innerHeight && !document.hidden && !reduce)
-  })
+  const applyRunning = () => setRunning(inView && !document.hidden && !reduce)
+  document.addEventListener("visibilitychange", applyRunning)
 
   layout()
-  if (!reduce) setRunning(true)
+  if (reduce) renderOnce()
+
+  return {
+    setVisible(visible: boolean) {
+      inView = visible
+      applyRunning()
+    },
+  }
 }
 
 function glowTexture() {

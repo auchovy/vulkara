@@ -57,12 +57,30 @@ const iconHalf = 0.35
 const canvas = document.querySelector<HTMLCanvasElement>("[data-unpack]")
 
 // 拆包只是增强项：拿不到 WebGL 就留 CSS 的红色光晕。
-if (canvas) {
-  try {
-    start(canvas)
-  } catch {
-    canvas.hidden = true
-  }
+if (canvas) lazyStart(canvas)
+
+// 首次接近视口再创建 WebGL 上下文，且只初始化一次。
+function lazyStart(canvas: HTMLCanvasElement) {
+  let controller: { setVisible(visible: boolean): void } | null = null
+  let started = false
+  const observer = new IntersectionObserver(
+    (entries) => {
+      const near = entries.some((entry) => entry.isIntersecting)
+      if (!started && near) {
+        started = true
+        try {
+          controller = start(canvas)
+        } catch {
+          observer.disconnect()
+          canvas.hidden = true
+          return
+        }
+      }
+      controller?.setVisible(near)
+    },
+    { rootMargin: "200px 0px", threshold: 0 },
+  )
+  observer.observe(canvas)
 }
 
 function start(canvas: HTMLCanvasElement) {
@@ -75,23 +93,36 @@ function start(canvas: HTMLCanvasElement) {
     ]),
   )
   const widths = new Map<HTMLElement, number>()
+  // 画布尺寸和标注宽度只在 resize / 字体就绪时量一次，逐帧只读缓存。
+  const size = { width: 0, height: 0 }
   const measure = () => {
+    size.width = canvas.clientWidth
+    size.height = canvas.clientHeight
     for (const element of marks.values()) widths.set(element, element.offsetWidth)
   }
 
-  const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "high-performance" })
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6))
+  const renderer = new WebGLRenderer({
+    canvas,
+    alpha: true,
+    antialias: false,
+    powerPreference: "default",
+  })
+  renderer.setPixelRatio(Math.min(Math.max(devicePixelRatio, 1), 1.25))
   renderer.toneMapping = ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.08
   renderer.setClearColor(0x000000, 0)
 
   const scene = new Scene()
-  const room = new RoomEnvironment()
-  const pmrem = new PMREMGenerator(renderer)
-  const environment = pmrem.fromScene(room, 0.04)
-  scene.environment = environment.texture
-  scene.environmentIntensity = 0.36
-  pmrem.dispose()
+  // 环境贴图等首次真正进视口再生成，省掉页面加载时的 PMREM 开销。
+  const ensureEnvironment = () => {
+    if (scene.environment) return
+    const room = new RoomEnvironment()
+    const pmrem = new PMREMGenerator(renderer)
+    scene.environment = pmrem.fromScene(room, 0.04).texture
+    scene.environmentIntensity = 0.36
+    pmrem.dispose()
+    room.dispose()
+  }
 
   const camera = new PerspectiveCamera(32, 1, 0.1, 80)
   camera.position.set(0, 0.35, 7)
@@ -384,8 +415,8 @@ function start(canvas: HTMLCanvasElement) {
     }
     if (open < 0.05) return
 
-    const width = canvas.clientWidth
-    const height = canvas.clientHeight
+    const width = size.width
+    const height = size.height
     if (!width || !height) return
 
     const toScreen = (point: Vector3) => {
@@ -400,7 +431,7 @@ function start(canvas: HTMLCanvasElement) {
       edgePoint.x += iconHalf
       const [ex] = toScreen(edgePoint)
       const half = Math.abs(ex - cx)
-      const boxWidth = widths.get(item.element) ?? item.element.offsetWidth
+      const boxWidth = widths.get(item.element) ?? 0
 
       if (item.part.side === "left") {
         const x = cx - half - 12 - boxWidth
@@ -414,17 +445,23 @@ function start(canvas: HTMLCanvasElement) {
     if (coreMark) {
       const [cx] = toScreen(temp.set(0, 0, 0))
       const [, bottom] = toScreen(edgePoint.set(0, -0.66, 0))
-      const boxWidth = widths.get(coreMark) ?? coreMark.offsetWidth
+      const boxWidth = widths.get(coreMark) ?? 0
       coreMark.style.transform = `translate3d(${(cx - boxWidth / 2).toFixed(1)}px, ${(bottom + 15).toFixed(1)}px, 0)`
     }
   }
 
   let began = performance.now()
   let running = false
+  let inView = false
   let last = 0
+  let lastTick = 0
 
   const frame = () => {
-    const time = (performance.now() - began) / 1000
+    const now = performance.now()
+    // 30fps 节流：慢速轨道动画不需要每帧重绘。
+    if (now - lastTick < 32) return
+    lastTick = now
+    const time = (now - began) / 1000
     const phase = time % period
 
     drift.x += (target.x - drift.x) * 0.05
@@ -442,15 +479,15 @@ function start(canvas: HTMLCanvasElement) {
   }
 
   const layout = () => {
-    const width = canvas.clientWidth
-    const height = canvas.clientHeight
+    measure()
+    const width = size.width
+    const height = size.height
     if (width === 0 || height === 0) return
 
     camera.aspect = width / height
     camera.updateProjectionMatrix()
     renderer.setSize(width, height, false)
-    measure()
-    draw(reduce ? 1 : last, 0)
+    if (reduce && scene.environment) draw(1, 0)
   }
 
   addEventListener(
@@ -464,22 +501,27 @@ function start(canvas: HTMLCanvasElement) {
 
   new ResizeObserver(layout).observe(canvas)
 
-  new IntersectionObserver(
-    (entries) => {
-      const visible = entries.some((entry) => entry.isIntersecting)
-      setRunning(visible && !document.hidden && !reduce)
-    },
-    { threshold: 0.15 },
-  ).observe(canvas)
-
-  document.addEventListener("visibilitychange", () => {
-    const bounds = canvas.getBoundingClientRect()
-    setRunning(bounds.bottom > 0 && bounds.top < innerHeight && !document.hidden && !reduce)
+  // 字体就绪只会改变标注宽度，量一次即可，不用重启渲染循环。
+  document.fonts?.ready.then(() => {
+    measure()
+    if (reduce && scene.environment) draw(1, 0)
   })
 
+  const applyRunning = () => setRunning(inView && !document.hidden && !reduce)
+  document.addEventListener("visibilitychange", applyRunning)
+
   layout()
-  document.fonts?.ready.then(measure)
-  if (!reduce) setRunning(true)
+
+  return {
+    setVisible(visible: boolean) {
+      inView = visible
+      if (visible) {
+        ensureEnvironment()
+        if (reduce) draw(1, 0)
+      }
+      applyRunning()
+    },
+  }
 }
 
 // 拆与合都走同一段缓动，中间保持展开，合上后留一段静止。

@@ -29,13 +29,16 @@ function query() {
     scroll: find<HTMLElement>(root, "[data-scroll]"),
     chat: find<HTMLElement>(root, '[data-screen="chat"]'),
     knowledge: find<HTMLElement>(root, '[data-screen="knowledge"]'),
-    turns: [1, 2, 3].map((n) => find<HTMLElement>(root, `[data-turn="${n}"]`)),
-    answers: [2, 3].map((n) => find<HTMLElement>(root, `[data-turn="${n}"] .answer`)),
-    streams: [2, 3].map((n) => find<HTMLElement>(root, `[data-stream="${n}"]`)),
+    turns: [1, 2].map((n) => find<HTMLElement>(root, `[data-turn="${n}"]`)),
+    answers: [2].map((n) => find<HTMLElement>(root, `[data-turn="${n}"] .answer`)),
+    streams: [2].map((n) => find<HTMLElement>(root, `[data-stream="${n}"]`)),
     statusMain: find<HTMLElement>(root, "[data-status-main]"),
     statusUsage: find<HTMLElement>(root, "[data-status-usage]"),
     usageTokens: find<HTMLElement>(root, "[data-usage-tokens]"),
     usageCost: find<HTMLElement>(root, "[data-usage-cost]"),
+    toggles: [...root.querySelectorAll<HTMLElement>("[data-sidebar-toggle]")],
+    back: find<HTMLButtonElement>(root, '[data-hit="back"]'),
+    title: find<HTMLElement>(root, ".tb-title"),
     navLibrary: find<HTMLElement>(root, '[data-nav="library"]'),
     navChat: find<HTMLElement>(root, '[data-hit="nav-chat"]'),
     shelfNote: find<HTMLElement>(root, "[data-shelf-note]"),
@@ -58,6 +61,9 @@ function query() {
     docEmpty: find<HTMLElement>(root, "[data-doc-empty]"),
     doc: find<HTMLElement>(root, "[data-doc]"),
     docSpec: find<HTMLElement>(root, "[data-doc-spec]"),
+    docFile: find<HTMLElement>(root, "[data-doc-file]"),
+    docFolio: find<HTMLElement>(root, "[data-doc-folio]"),
+    docFolioFoot: find<HTMLElement>(root, "[data-doc-folio-foot]"),
     layer: find<HTMLElement>(root, "[data-dialog-layer]"),
     newDialog: find<HTMLElement>(root, '[data-dialog="new-library"]'),
     accessDialog: find<HTMLElement>(root, '[data-dialog="access"]'),
@@ -66,10 +72,6 @@ function query() {
     accessSwitch: find<HTMLElement>(root, '[data-hit="access-switch"]'),
     closeAccess: find<HTMLElement>(root, '[data-hit="close-access"]'),
     toast: find<HTMLElement>(root, "[data-toast]"),
-    addressText: find<HTMLElement>(root, "[data-address]"),
-    browserEmpty: find<HTMLElement>(root, "[data-browser-empty]"),
-    browserPage: find<HTMLElement>(root, "[data-browser-page]"),
-    review: find<HTMLElement>(root, "[data-review]"),
   }
 }
 
@@ -98,27 +100,38 @@ function setRow(row: HTMLElement, label: string, tone: string, state: string) {
   status.dataset.tone = tone
 }
 
-const addressFinal =
-  '<span class="scheme">https://</span><span class="host">docs.vulkara.dev</span><span class="rest">/upload</span>'
+function setSidebar(demo: Demo, collapsed: boolean) {
+  demo.root.dataset.sidebar = collapsed ? "collapsed" : "expanded"
+  for (const toggle of demo.toggles) toggle.setAttribute("aria-expanded", String(!collapsed))
+}
+
+function setBack(demo: Demo, enabled: boolean) {
+  demo.back.disabled = !enabled
+  demo.back.toggleAttribute("data-disabled", !enabled)
+}
+
+function setView(demo: Demo, view: "chat" | "knowledge") {
+  const knowledge = view === "knowledge"
+  demo.root.dataset.view = view
+  demo.chat.hidden = knowledge
+  demo.knowledge.hidden = !knowledge
+  demo.navLibrary.classList.toggle("is-active", knowledge)
+  demo.navChat.classList.toggle("is-active", !knowledge)
+  demo.title.textContent = knowledge ? "知识库" : "流式上传改造"
+  setBack(demo, knowledge)
+}
 
 function reset(demo: Demo, tocRows: HTMLElement[]) {
   const { root } = demo
   root.classList.remove("is-live")
   root.classList.remove("is-finished")
-  root.dataset.panel = "closed"
-  demo.review.setAttribute("aria-hidden", "true")
+  setSidebar(demo, false)
+  setView(demo, "chat")
 
-  demo.chat.hidden = false
-  demo.knowledge.hidden = true
-  demo.navLibrary.classList.remove("is-active")
-  demo.navChat.classList.add("is-active")
-
+  demo.turns[0].hidden = false
   demo.turns[1].hidden = true
-  demo.turns[2].hidden = true
   demo.answers[0].hidden = true
-  demo.answers[1].hidden = true
   demo.streams[0].innerHTML = ""
-  demo.streams[1].innerHTML = ""
   setComposer(demo, "")
   demo.statusMain.textContent = "1 轮 1 步 · 84.5 tok/s"
   demo.statusUsage.textContent = "1.1万 tok · 缓存命中 30%"
@@ -145,6 +158,9 @@ function reset(demo: Demo, tocRows: HTMLElement[]) {
   demo.docEmpty.hidden = false
   demo.doc.hidden = true
   demo.docSpec.hidden = true
+  demo.docFile.textContent = "接口约定"
+  demo.docFolio.textContent = ""
+  demo.docFolioFoot.textContent = ""
   for (const row of tocRows) {
     row.removeAttribute("aria-current")
     setRow(row, "已就绪", "ready", "ready")
@@ -160,10 +176,6 @@ function reset(demo: Demo, tocRows: HTMLElement[]) {
   demo.toast.hidden = true
   demo.toast.dataset.show = "false"
   demo.toast.textContent = ""
-
-  demo.addressText.textContent = "搜索或输入 URL"
-  demo.browserEmpty.hidden = false
-  demo.browserPage.hidden = true
 }
 
 function start() {
@@ -201,16 +213,31 @@ async function play(demo: Demo, tocRows: HTMLElement[]) {
     }, ms)
   }
 
+  // 布局切换后手动失效缓存；同一阶段里多个目标复用已测的 rect，避免逐帧触发布局计算。
+  let appBox = demo.root.getBoundingClientRect()
+  let boxes = new WeakMap<HTMLElement, DOMRect>()
+  const invalidate = () => {
+    appBox = demo.root.getBoundingClientRect()
+    boxes = new WeakMap()
+  }
+  const boxOf = (target: HTMLElement) => {
+    let box = boxes.get(target)
+    if (!box) {
+      box = target.getBoundingClientRect()
+      boxes.set(target, box)
+    }
+    return box
+  }
+
   const toBottom = () => {
     demo.scroll.scrollTop = demo.scroll.scrollHeight
   }
 
   const moveTo = async (target: HTMLElement, duration = 420) => {
-    const app = demo.root.getBoundingClientRect()
-    const box = target.getBoundingClientRect()
+    const box = boxOf(target)
     const to = {
-      x: box.left - app.left + box.width / 2,
-      y: box.top - app.top + box.height / 2,
+      x: box.left - appBox.left + box.width / 2,
+      y: box.top - appBox.top + box.height / 2,
     }
     const from = { x: to.x - 58, y: to.y + 34 }
     demo.root.classList.add("is-live")
@@ -253,33 +280,38 @@ async function play(demo: Demo, tocRows: HTMLElement[]) {
     const paragraph = document.createElement("p")
     container.replaceChildren(paragraph)
     let active: HTMLElement | null = null
+    let pending = 0
     for (const segment of segments) {
       const piece = "code" in segment ? document.createElement("code") : paragraph
       if (piece !== paragraph) paragraph.append(piece)
       active = piece
       for (const char of segmentText(segment)) {
         active.textContent = (active.textContent ?? "") + char
-        if (paragraph.textContent && paragraph.textContent.length % 6 === 0) toBottom()
+        pending++
+        if (pending >= 14) {
+          pending = 0
+          toBottom()
+        }
         await wait(15)
       }
+      toBottom()
     }
     toBottom()
   }
 
   await wait(620)
 
-  // 1. 点击侧栏「知识库」进入书架。
+  // 1. 点击侧栏「知识库」进入书架；知识库页面铺满窗口，隐藏侧栏与会话视图条。
   await click(demo.navLibrary)
-  demo.navLibrary.classList.add("is-active")
-  demo.navChat.classList.remove("is-active")
-  demo.chat.hidden = true
-  demo.knowledge.hidden = false
+  setView(demo, "knowledge")
+  invalidate()
   await wait(480)
 
   // 2. 新建知识库。
   await click(find<HTMLElement>(demo.knowledge, '[data-hit="new-library"]'))
   demo.layer.hidden = false
   demo.newDialog.hidden = false
+  invalidate()
   await wait(420)
 
   await click(demo.nameInput)
@@ -308,9 +340,11 @@ async function play(demo: Demo, tocRows: HTMLElement[]) {
   demo.docEmpty.hidden = false
   demo.doc.hidden = true
   demo.docSpec.hidden = true
+  invalidate()
   await wait(220)
   demo.layer.hidden = false
   demo.accessDialog.hidden = false
+  invalidate()
   await wait(420)
 
   await click(demo.accessSwitch)
@@ -320,6 +354,7 @@ async function play(demo: Demo, tocRows: HTMLElement[]) {
   await click(demo.closeAccess)
   demo.accessDialog.hidden = true
   demo.layer.hidden = true
+  invalidate()
   await wait(360)
 
   // 3. 添加资料：读取进度和文档状态。
@@ -362,15 +397,19 @@ async function play(demo: Demo, tocRows: HTMLElement[]) {
   demo.docEmpty.hidden = true
   demo.doc.hidden = false
   demo.docSpec.hidden = true
+  demo.docFile.textContent = "upload-api.md"
+  demo.docFolio.textContent = "1"
+  demo.docFolioFoot.textContent = "1"
   await wait(620)
 
-  // 4. 回到对话，提问并得到知识库检索回答。
-  await click(demo.navChat)
-  demo.knowledge.hidden = true
-  demo.chat.hidden = false
-  demo.navLibrary.classList.remove("is-active")
-  demo.navChat.classList.add("is-active")
-  await wait(360)
+  // 4. 回到对话：侧栏展开后自动折叠到 0，标题栏按钮同步，对话区占满全宽。
+  await click(demo.back)
+  setView(demo, "chat")
+  invalidate()
+  await wait(520)
+  setSidebar(demo, true)
+  invalidate()
+  await wait(340)
 
   const question2 = "上传接口对请求体大小和冲突状态码有什么约定？"
   await click(demo.wrap)
@@ -403,58 +442,7 @@ async function play(demo: Demo, tocRows: HTMLElement[]) {
     { code: "409" },
     { text: "。两处约定在《接口约定》里都有记录。" },
   ])
-  await wait(520)
-
-  // 5. 打开右侧面板，在内置浏览器输入网址并加载页面。
-  await click(find<HTMLElement>(demo.root, '[data-hit="layout-right"]'))
-  demo.root.dataset.panel = "open"
-  demo.review.setAttribute("aria-hidden", "false")
   await wait(560)
-
-  await click(find<HTMLElement>(demo.root, '[data-hit="address"]'))
-  demo.addressText.textContent = ""
-  const url = "https://docs.vulkara.dev/upload"
-  for (const char of url) {
-    demo.addressText.textContent += char
-    await wait(34)
-  }
-  await wait(280)
-  demo.addressText.innerHTML = addressFinal
-  demo.browserEmpty.hidden = true
-  demo.browserPage.hidden = false
-  await wait(760)
-
-  // 6. 再次提问，助手访问网页后回答。
-  const question3 = "浏览器里的上传文档和知识库里的约定一致吗？"
-  await click(demo.wrap)
-  for (const char of question3) {
-    setComposer(demo, (demo.typed.textContent ?? "") + char)
-    await wait(char === " " ? 22 : 42)
-  }
-  await wait(220)
-  await click(demo.send)
-  setComposer(demo, "")
-
-  demo.turns[2].hidden = false
-  demo.answers[1].hidden = true
-  demo.statusMain.textContent = "3 轮 3 步 · 84.5 tok/s"
-  demo.statusUsage.textContent = "3.4万 tok · 缓存命中 38%"
-  demo.usageTokens.textContent = "3.4万"
-  demo.usageCost.textContent = "CNY ¥0.0512"
-  toBottom()
-  await wait(340)
-  demo.answers[1].hidden = false
-  toBottom()
-  await streamRich(demo.streams[1], [
-    { text: "一致。浏览器页面和知识库文档都写明请求体上限 " },
-    { code: "20 MB" },
-    { text: "、分片上传使用 " },
-    { code: "x-upload-id" },
-    { text: "、冲突返回 " },
-    { code: "409" },
-    { text: "。" },
-  ])
-  await wait(700)
   demo.root.classList.add("is-finished")
   demo.root.classList.remove("is-live")
 }

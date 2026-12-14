@@ -108,49 +108,70 @@ const chapters = [
             class="window"
             data-reveal
             role="img"
-            aria-label="Vulkara 客户端演示：新建知识库并导入文档，回到对话检索知识库内容，再打开右侧浏览器查阅文档并提问"
+            aria-label="Vulkara 客户端演示：打开知识库、新建知识库并授权、导入文档，回到对话提问并展示知识库检索回答"
           >
-            <div class="app is-finished" data-demo data-panel="open" aria-hidden="true" inert>
+            <div class="app is-finished" data-demo data-view="chat" data-sidebar="collapsed" aria-hidden="true" inert>
               <div class="app-tb">
+                <span class="app-lights" aria-hidden="true"><i></i><i></i><i></i></span>
                 <div class="app-tb-left">
-                  <span class="app-lights"><i></i><i></i><i></i></span>
-                  <span class="tb-toggle" aria-hidden="true">
-                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2">
-                      <rect x="1.5" y="2.5" width="13" height="11" rx="2" />
-                      <path d="M6.5 2.5V13.5" stroke-linecap="round" />
+                  <button
+                    class="tb-toggle tb-toggle-open"
+                    type="button"
+                    data-sidebar-toggle
+                    aria-expanded="false"
+                    aria-label="折叠侧边栏"
+                  >
+                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.33" aria-hidden="true">
                       <path
-                        d="M3.2 2.5h2.6v11H3.2c-.9 0-1.4-.5-1.4-1.4V3.9c0-.9.5-1.4 1.4-1.4Z"
+                        d="M3.5 1.835H6.5V14.165H3.5C2.03 14.165 0.835 12.97 0.835 11.5V4.5C0.835 3.03 2.03 1.835 3.5 1.835Z"
                         fill="currentColor"
                       />
+                      <rect x="1.5" y="2.5" width="13" height="11" rx="2" />
+                      <path d="M6.5 2.5V13.5" stroke-linecap="round" />
                     </svg>
-                  </span>
+                  </button>
                 </div>
                 <div class="app-tb-main">
                   <div class="tb-row">
-                    <span class="tb-icon" data-disabled aria-hidden="true">
-                      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2">
-                        <g transform="rotate(270 8 8)">
-                          <path d="M8 12.5V3.5M11.5 7L8 3.5L4.5 7" stroke-linecap="round" stroke-linejoin="round" />
-                        </g>
+                    <button
+                      class="tb-toggle tb-toggle-collapsed"
+                      type="button"
+                      data-sidebar-toggle
+                      aria-expanded="false"
+                      aria-label="展开侧边栏"
+                    >
+                      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.33" aria-hidden="true">
+                        <rect x="1.5" y="2.5" width="13" height="11" rx="2" />
+                        <path d="M6.5 2.5V13.5" stroke-linecap="round" />
+                      </svg>
+                    </button>
+                    <button
+                      class="tb-icon tb-session"
+                      type="button"
+                      data-hit="back"
+                      data-disabled
+                      disabled
+                      aria-label="后退"
+                    >
+                      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.33">
+                        <path d="M13 8H3M3 8L7.5 3.5M3 8L7.5 12.5" stroke-linecap="round" stroke-linejoin="round" />
+                      </svg>
+                    </button>
+                    <span class="tb-icon tb-session" data-disabled aria-hidden="true">
+                      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.33">
+                        <path d="M3 8H13M13 8L8.5 3.5M13 8L8.5 12.5" stroke-linecap="round" stroke-linejoin="round" />
                       </svg>
                     </span>
-                    <span class="tb-icon" data-disabled aria-hidden="true">
-                      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2">
-                        <g transform="rotate(90 8 8)">
-                          <path d="M8 12.5V3.5M11.5 7L8 3.5L4.5 7" stroke-linecap="round" stroke-linejoin="round" />
-                        </g>
-                      </svg>
-                    </span>
-                    <span class="tb-title">流式上传改造</span>
-                    <span class="workspace-badge">
-                      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2">
+                    <span class="tb-title tb-session">流式上传改造</span>
+                    <span class="workspace-badge tb-session">
+                      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.33">
                         <path d="M4.5 14H11.5" stroke-linecap="round" />
                         <path d="M8 11.5V13.5" stroke-linecap="square" />
                         <path d="M1.5 11V2H14.5V11H1.5Z" stroke-linecap="round" stroke-linejoin="round" />
                       </svg>
                       <span>vulkara</span>
                       <i class="sep"></i>
-                      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2">
+                      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.33">
                         <path
                           d="M5.118 5.686V10.314M5.118 5.686C5.97 5.686 6.661 4.995 6.661 4.143C6.661 3.291 5.97 2.6 5.118 2.6C4.266 2.6 3.575 3.291 3.575 4.143C3.575 4.995 4.266 5.686 5.118 5.686ZM5.118 10.314C4.266 10.314 3.575 11.005 3.575 11.857C3.575 12.709 4.266 13.4 5.118 13.4C5.97 13.4 6.661 12.709 6.661 11.857M5.118 10.314C5.97 10.314 6.661 11.005 6.661 11.857M10.882 5.686C11.734 5.686 12.425 4.995 12.425 4.143C12.425 3.291 11.734 2.6 10.882 2.6C10.03 2.6 9.339 3.291 9.339 4.143C9.339 4.995 10.03 5.686 10.882 5.686ZM10.882 5.686V9.457C10.882 10.783 9.807 11.857 8.482 11.857H6.661"
                           stroke-linecap="round"
@@ -160,17 +181,17 @@ const chapters = [
                       <span>master</span>
                     </span>
                     <span class="tb-spacer"></span>
-                    <span class="tb-usage">
+                    <span class="tb-usage tb-session">
                       <svg class="usage-ring" viewBox="0 0 16 16">
                         <circle cx="8" cy="8" r="7"></circle>
                         <circle class="usage-arc" cx="8" cy="8" r="7"></circle>
                       </svg>
-                      <span data-usage-tokens>3.4万</span>
+                      <span data-usage-tokens>2.2万</span>
                       <span>·</span>
-                      <span data-usage-cost>CNY ¥0.0512</span>
+                      <span data-usage-cost>CNY ¥0.0328</span>
                     </span>
-                    <button class="tb-icon" type="button" data-hit="layout-right" aria-label="切换侧边栏">
-                      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2">
+                    <button class="tb-icon tb-session" type="button" data-hit="layout-right" aria-label="切换侧边栏">
+                      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.33">
                         <g transform="matrix(-1 0 0 1 16 0)">
                           <rect x="1.5" y="2.5" width="13" height="11" rx="2" />
                           <path d="M6.5 2.5V13.5" stroke-linecap="round" />
@@ -381,43 +402,6 @@ const chapters = [
                           </div>
                         </article>
 
-                        <article class="turn" data-turn="3">
-                          <div class="msg-user">浏览器里的上传文档和知识库里的约定一致吗？</div>
-                          <div class="msg-meta">
-                            <span class="meta-more" aria-hidden="true">
-                              <svg viewBox="0 0 16 16"><path d="M5 8C5 8.55228 4.55228 9 4 9C3.44772 9 3 8.55228 3 8C3 7.44772 3.44772 7 4 7C4.55228 7 5 7.44772 5 8Z" fill="currentColor" /><path d="M9 8C9 8.55228 8.55228 9 8 9C7.44772 9 7 8.55228 7 8C7 7.44772 7.44772 7 8 7C8.55228 7 9 7.44772 9 8Z" fill="currentColor" /><path d="M13 8C13 8.55228 12.5523 9 12 9C11.4477 9 11 8.55228 11 8C11 7.44772 11.4477 7 12 7C12.5523 7 13 7.44772 13 8Z" fill="currentColor" /></svg>
-                            </span>
-<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2">
-                              <path d="M2.5 6.5H12.5C13.0523 6.5 13.5 6.94772 13.5 7.5V10.5C13.5 11.0523 13.0523 11.5 12.5 11.5H8.5M5.5 9.5L2.5 6.5L5.5 3.5" stroke-linecap="round" stroke-linejoin="round" />
-                            </svg>
-                            <span>2026年12月14日 17:40</span>
-                          </div>
-                          <div class="answer">
-                            <div class="run-header">
-                              <span>已完成，用时 <span class="run-time">4 秒</span></span>
-                              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2">
-                                <g transform="rotate(180 8 8)">
-                                  <path d="M4.5 9.5L8 6.5L11.5 9.5" stroke-linecap="round" stroke-linejoin="round" />
-                                </g>
-                              </svg>
-                            </div>
-                            <div class="run-tree">
-                              <div class="run-row">
-                                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2">
-                                  <path d="M1.5 8C2.5 6.5 4.5 4 8 4C11.5 4 13.5 6.5 14.5 8C13.5 9.5 11.5 12 8 12C4.5 12 2.5 9.5 1.5 8Z" stroke-linecap="round" stroke-linejoin="round" />
-                                  <circle cx="8" cy="8" r="1.5" fill="currentColor" />
-                                </svg>
-                                <span>已访问网页</span><span class="sep">·</span><span class="arg">docs.vulkara.dev/upload</span>
-                              </div>
-                            </div>
-                            <div class="answer-body">
-                              <p data-stream="3">
-                                一致。浏览器页面和知识库文档都写明请求体上限 <code>20 MB</code>、分片上传使用
-                                <code>x-upload-id</code>、冲突返回 <code>409</code>。
-                              </p>
-                            </div>
-                          </div>
-                        </article>
                       </div>
                     </div>
 
@@ -450,9 +434,9 @@ const chapters = [
                         </div>
                       </div>
                       <div class="status-line">
-                        <span data-status-main>3 轮 3 步 · 84.5 tok/s</span>
+                        <span data-status-main>2 轮 2 步 · 84.5 tok/s</span>
                         <span class="dot">·</span>
-                        <span data-status-usage>3.4万 tok · 缓存命中 38%</span>
+                        <span data-status-usage>2.2万 tok · 缓存命中 34%</span>
                         <span class="dot">·</span>
                         <span>5%</span>
                       </div>
@@ -508,6 +492,7 @@ const chapters = [
                             <article class="kb-card" data-tone="0">
                               <button class="kb-card-open" type="button" aria-label="产品文档">
                                 <span class="kb-cover">
+                                  <span class="kb-cover-grain" aria-hidden="true"></span>
                                   <span class="kb-cover-inner">
                                     <span class="kb-cover-tag">01 · docs</span>
                                     <span class="kb-cover-name">产品文档</span>
@@ -532,6 +517,7 @@ const chapters = [
                             <article class="kb-card" data-tone="1" data-new-card>
                               <button class="kb-card-open" type="button" data-hit="open-library" aria-label="接口约定">
                                 <span class="kb-cover">
+                                  <span class="kb-cover-grain" aria-hidden="true"></span>
                                   <span class="kb-cover-inner">
                                     <span class="kb-cover-tag" data-new-tag>02 · 接口约定</span>
                                     <span class="kb-cover-name">接口约定</span>
@@ -558,12 +544,12 @@ const chapters = [
                       </div>
                     </div>
 
-                    <div class="kb-reader" data-kb="reader" data-state="open" hidden>
-                      <div class="kb-scrim"></div>
+                    <div class="kb-reader" data-kb="reader" data-state="open" data-tone="1" hidden>
+                      <div class="kb-scrim" aria-hidden="true"></div>
                       <div class="kb-reader-bar">
                         <div class="kb-reader-bar-left">
                           <button class="kb-back" type="button" data-hit="kb-back">
-                            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2">
+                            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.33">
                               <g transform="rotate(270 8 8)">
                                 <path d="M8 12.5V3.5M11.5 7L8 3.5L4.5 7" stroke-linecap="round" stroke-linejoin="round" />
                               </g>
@@ -573,229 +559,198 @@ const chapters = [
                           <span class="kb-reader-name">接口约定</span>
                         </div>
                         <div class="kb-reader-bar-right">
-                          <button class="kb-btn" type="button" data-hit="add-files">
-                            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3">
+                          <button class="kb-pill" type="button" data-hit="add-files">
+                            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.33">
                               <path d="M8 2.5V8M8 8V13.5M8 8H2.5M8 8H13.5" stroke-linecap="round" stroke-linejoin="round" />
                             </svg>
                             添加资料
                           </button>
                         </div>
                       </div>
-                      <div class="kb-book">
-                        <div class="kb-page kb-page-left">
-                          <h2>目录</h2>
-                          <p class="kb-toc-stats" data-toc-stats>2 个文件 · 10 个片段 · 10 条向量</p>
-                          <div class="kb-import" data-import hidden>
-                            <svg viewBox="0 0 16 16" pathLength="100">
-                              <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-opacity="0.25" stroke-width="1.5" />
-                              <circle
-                                cx="8"
-                                cy="8"
-                                r="6"
-                                fill="none"
-                                stroke="currentColor"
-                                stroke-width="1.5"
-                                pathLength="100"
-                                stroke-dasharray="33 67"
-                                stroke-linecap="round"
-                              />
-                            </svg>
-                            <span>正在读取文档…</span>
-                            <span class="kb-import-count" data-import-count>0 / 2</span>
-                          </div>
-                          <div class="kb-importing" data-importing hidden>导入中…</div>
-                          <label class="kb-line-search">
-                            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2">
-                              <path d="M11.5 7C11.5 9.48528 9.48528 11.5 7 11.5C4.51472 11.5 2.5 9.48528 2.5 7C2.5 4.51472 4.51472 2.5 7 2.5C9.48528 2.5 11.5 4.51472 11.5 7Z" />
-                              <path d="M13.5 13.5L10.5 10.5" stroke-linecap="round" />
-                            </svg>
-                            <input type="search" placeholder="搜索资料" aria-label="搜索资料" autocomplete="off" />
-                          </label>
-                          <div class="kb-toc-filter">
-                            <button type="button" aria-pressed="true">全部 <span class="kb-num" data-count-all>2</span></button>
-                            <button type="button" aria-pressed="false">已就绪 <span class="kb-num" data-count-ready>2</span></button>
-                            <button type="button" aria-pressed="false">处理失败 <span class="kb-num" data-count-failed>0</span></button>
-                          </div>
-                          <div class="kb-toc-list" data-toc>
-                            <button class="kb-toc-item" type="button" aria-current="true" data-hit="toc-1" data-state="ready">
-                              <span class="kb-toc-no">01</span>
-                              <span class="kb-toc-name">upload-api.md</span>
-                              <span class="kb-toc-leader"></span>
-                              <span class="kb-toc-state" data-state="ready"></span>
-                              <span class="kb-toc-status" data-toc-status data-tone="ready">已就绪</span>
-                            </button>
-                            <button class="kb-toc-item" type="button" data-hit="toc-2" data-state="ready">
-                              <span class="kb-toc-no">02</span>
-                              <span class="kb-toc-name">upload-spec.md</span>
-                              <span class="kb-toc-leader"></span>
-                              <span class="kb-toc-state" data-state="ready"></span>
-                              <span class="kb-toc-status" data-toc-status data-tone="ready">已就绪</span>
-                            </button>
-                          </div>
-                          <div class="kb-toc-empty" data-toc-empty hidden>
-                            <h3>这个知识库还是空的</h3>
-                            <p>添加资料，或拖入文件夹为其中的文档建立索引。</p>
-                          </div>
-                          <div class="kb-toc-foot">
-                            <span data-toc-foot>显示 1–2 / 2</span>
-                            <span>本地索引</span>
-                          </div>
-                        </div>
-                        <div class="kb-page kb-page-right">
-                          <h2>正文</h2>
-                          <div class="kb-reader-empty" data-doc-empty hidden>
-                            <h3>尚未打开章节</h3>
-                            <p>从左侧目录选一章，或为这本书添加文档。</p>
-                          </div>
-                          <div class="kb-doc" data-doc>
-                            <p class="kb-doc-kicker">接口约定</p>
-                            <h3 class="kb-doc-title" data-doc-title>upload-api.md</h3>
-                            <p class="kb-doc-meta" data-doc-meta>Markdown · 2.4 KB · 6 个片段 · 6 条向量</p>
-                            <div class="kb-doc-tools">
-                              <span>重新处理</span>
-                              <span>下载</span>
-                              <span>更多操作</span>
+                      <div class="kb-book" role="dialog" aria-modal="true" aria-label="接口约定" tabindex="-1">
+                        <div class="kb-spread" style="--kb-split: 30%">
+                          <div
+                            class="kb-gutter"
+                            role="separator"
+                            aria-orientation="vertical"
+                            aria-label="目录"
+                            aria-valuenow="30"
+                            aria-valuemin="20"
+                            aria-valuemax="46"
+                            tabindex="0"
+                          ></div>
+                          <section class="kb-page kb-page-left" aria-label="目录">
+                            <div class="kb-page-head">
+                              <span>接口约定</span>
+                              <span class="kb-folio">i</span>
+                            </div>
+                            <h2 class="kb-toc-title">目录</h2>
+                            <p class="kb-toc-sub" data-toc-stats>2 个文件 · 10 个片段 · 10 条向量</p>
+                            <div class="kb-import" role="status" data-import hidden>
+                              <svg class="kb-import-spin" viewBox="0 0 16 16" pathLength="100" aria-hidden="true">
+                                <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-opacity="0.25" stroke-width="1.5" />
+                                <circle
+                                  cx="8"
+                                  cy="8"
+                                  r="6"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  stroke-width="1.5"
+                                  pathLength="100"
+                                  stroke-dasharray="33 67"
+                                  stroke-linecap="round"
+                                />
+                              </svg>
+                              <span>正在读取文档…</span>
+                              <span class="kb-import-count" data-import-count>0 / 2</span>
+                            </div>
+                            <p class="kb-importing" data-importing hidden>导入中…</p>
+                            <label class="kb-line-search">
+                              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2">
+                                <path d="M11.5 7C11.5 9.48528 9.48528 11.5 7 11.5C4.51472 11.5 2.5 9.48528 2.5 7C2.5 4.51472 4.51472 2.5 7 2.5C9.48528 2.5 11.5 4.51472 11.5 7Z" />
+                                <path d="M13.5 13.5L10.5 10.5" stroke-linecap="round" />
+                              </svg>
+                              <input type="search" placeholder="搜索资料" aria-label="搜索资料" autocomplete="off" />
+                            </label>
+                            <div class="kb-toc-filter" role="group" aria-label="状态筛选">
+                              <button type="button" aria-pressed="true">全部 <span class="kb-num" data-count-all>2</span></button>
+                              <button type="button" aria-pressed="false">已就绪 <span class="kb-num" data-count-ready>2</span></button>
+                              <button type="button" aria-pressed="false">处理失败 <span class="kb-num" data-count-failed>0</span></button>
+                            </div>
+                            <div class="kb-toc-list" data-toc>
+                              <button class="kb-toc-item" type="button" aria-current="true" data-hit="toc-1" data-state="ready">
+                                <span class="kb-toc-no">01</span>
+                                <span class="kb-toc-name">upload-api.md</span>
+                                <span class="kb-toc-state" data-state="ready"></span>
+                                <span class="kb-toc-status" data-toc-status data-tone="ready">已就绪</span>
+                                <span class="kb-toc-leader" aria-hidden="true"></span>
+                                <span class="kb-toc-page">1</span>
+                              </button>
+                              <button class="kb-toc-item" type="button" data-hit="toc-2" data-state="ready">
+                                <span class="kb-toc-no">02</span>
+                                <span class="kb-toc-name">upload-spec.md</span>
+                                <span class="kb-toc-state" data-state="ready"></span>
+                                <span class="kb-toc-status" data-toc-status data-tone="ready">已就绪</span>
+                                <span class="kb-toc-leader" aria-hidden="true"></span>
+                                <span class="kb-toc-page">2</span>
+                              </button>
+                            </div>
+                            <div class="kb-toc-empty" data-toc-empty hidden>
+                              <p>这个知识库还是空的。添加资料，或拖入文件夹为其中的文档建立索引。</p>
+                            </div>
+                            <div class="kb-toc-foot">
+                              <span data-toc-foot>显示 1–2 / 2</span>
+                              <span>本地索引</span>
+                            </div>
+                          </section>
+                          <section class="kb-page kb-page-right" aria-label="正文">
+                            <div class="kb-page-head">
+                              <span data-doc-file>upload-api.md</span>
+                              <span class="kb-folio" data-doc-folio>1</span>
                             </div>
                             <div class="kb-doc-body" data-doc-body>
-                              <p><code>POST /api/upload</code> 接收分片或整文件，请求体上限 20 MB，超出返回 413。</p>
-                              <h4>分片上传</h4>
-                              <p>每个分片携带 <code>x-upload-id</code> 关联同一次上传；同一编号重复提交时返回 409。</p>
-                              <h4>错误码</h4>
-                              <p>411 缺少长度，413 请求体过大，409 分片编号冲突，422 校验失败。</p>
+                              <div class="kb-title-page" data-doc-empty hidden>
+                                <p class="kb-doc-kicker">接口约定</p>
+                                <h2 class="kb-doc-title">尚未打开章节</h2>
+                                <p class="kb-doc-meta">从左侧目录选一章，或为这本书添加文档。</p>
+                              </div>
+                              <article class="kb-doc" data-doc>
+                                <header class="kb-doc-head">
+                                  <div>
+                                    <p class="kb-doc-kicker">接口约定</p>
+                                    <h2 class="kb-doc-title" data-doc-title>upload-api.md</h2>
+                                    <p class="kb-doc-meta" data-doc-meta>
+                                      <span>Markdown</span>
+                                      <span class="kb-bar" aria-hidden="true"></span>
+                                      <span>2.4 KB</span>
+                                      <span class="kb-bar" aria-hidden="true"></span>
+                                      <span>6 个片段</span>
+                                      <span class="kb-bar" aria-hidden="true"></span>
+                                      <span>6 条向量</span>
+                                    </p>
+                                  </div>
+                                  <div class="kb-doc-tools">
+                                    <button class="kb-icon-only" type="button" aria-label="重新处理">
+                                      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.33">
+                                        <path d="M13 6A5.2 5.2 0 1 0 13.2 8.8M13 2.8v3.2h-3.2" stroke-linecap="round" stroke-linejoin="round" />
+                                      </svg>
+                                    </button>
+                                    <button class="kb-icon-only" type="button" aria-label="下载">
+                                      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.33">
+                                        <path d="M5.5 2.5H2.5V13.5H13.5V10.5M8.5 7.5L13.5 2.5M13.5 7.5V2.5H8.5" stroke-linecap="round" stroke-linejoin="round" />
+                                      </svg>
+                                    </button>
+                                    <button class="kb-icon-only" type="button" aria-label="更多操作">
+                                      <svg viewBox="0 0 16 16">
+                                        <path d="M5 8C5 8.55228 4.55228 9 4 9C3.44772 9 3 8.55228 3 8C3 7.44772 3.44772 7 4 7C4.55228 7 5 7.44772 5 8Z" fill="currentColor" />
+                                        <path d="M9 8C9 8.55228 8.55228 9 8 9C7.44772 9 7 8.55228 7 8C7 7.44772 7.44772 7 8 7C8.55228 7 9 7.44772 9 8Z" fill="currentColor" />
+                                        <path d="M13 8C13 8.55228 12.5523 9 12 9C11.4477 9 11 8.55228 11 8C11 7.44772 11.4477 7 12 7C12.5523 7 13 7.44772 13 8Z" fill="currentColor" />
+                                      </svg>
+                                    </button>
+                                  </div>
+                                </header>
+                                <div class="kb-prose">
+                                  <p>上传接口面向客户端分片上传，接收分片或整文件，请求体上限 <code>20 MB</code>，超出返回 <code>413</code>。</p>
+                                  <h2>分片上传</h2>
+                                  <p>每个分片携带 <code>x-upload-id</code> 关联同一次上传；同一编号重复提交时返回 <code>409</code>。</p>
+                                  <blockquote>分片失败时按序号重试，服务端按 <code>x-upload-id</code> 合并已到达的分片。</blockquote>
+                                  <h2>错误码</h2>
+                                  <p>411 缺少长度，413 请求体过大，409 分片编号冲突，422 校验失败。</p>
+                                </div>
+                              </article>
+                              <article class="kb-doc" data-doc-spec hidden>
+                                <header class="kb-doc-head">
+                                  <div>
+                                    <p class="kb-doc-kicker">接口约定</p>
+                                    <h2 class="kb-doc-title">upload-spec.md</h2>
+                                    <p class="kb-doc-meta">
+                                      <span>Markdown</span>
+                                      <span class="kb-bar" aria-hidden="true"></span>
+                                      <span>1.1 KB</span>
+                                      <span class="kb-bar" aria-hidden="true"></span>
+                                      <span>4 个片段</span>
+                                      <span class="kb-bar" aria-hidden="true"></span>
+                                      <span>4 条向量</span>
+                                    </p>
+                                  </div>
+                                  <div class="kb-doc-tools">
+                                    <button class="kb-icon-only" type="button" aria-label="重新处理">
+                                      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.33">
+                                        <path d="M13 6A5.2 5.2 0 1 0 13.2 8.8M13 2.8v3.2h-3.2" stroke-linecap="round" stroke-linejoin="round" />
+                                      </svg>
+                                    </button>
+                                    <button class="kb-icon-only" type="button" aria-label="下载">
+                                      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.33">
+                                        <path d="M5.5 2.5H2.5V13.5H13.5V10.5M8.5 7.5L13.5 2.5M13.5 7.5V2.5H8.5" stroke-linecap="round" stroke-linejoin="round" />
+                                      </svg>
+                                    </button>
+                                    <button class="kb-icon-only" type="button" aria-label="更多操作">
+                                      <svg viewBox="0 0 16 16">
+                                        <path d="M5 8C5 8.55228 4.55228 9 4 9C3.44772 9 3 8.55228 3 8C3 7.44772 3.44772 7 4 7C4.55228 7 5 7.44772 5 8Z" fill="currentColor" />
+                                        <path d="M9 8C9 8.55228 8.55228 9 8 9C7.44772 9 7 8.55228 7 8C7 7.44772 7.44772 7 8 7C8.55228 7 9 7.44772 9 8Z" fill="currentColor" />
+                                        <path d="M13 8C13 8.55228 12.5523 9 12 9C11.4477 9 11 8.55228 11 8C11 7.44772 11.4477 7 12 7C12.5523 7 13 7.44772 13 8Z" fill="currentColor" />
+                                      </svg>
+                                    </button>
+                                  </div>
+                                </header>
+                                <div class="kb-prose">
+                                  <p>客户端按 4 MB 切片上传，每片携带 <code>x-upload-id</code> 与序号，失败时按序号重试。</p>
+                                  <h2>响应</h2>
+                                  <p>成功返回 201 与 <code>x-upload-id</code>；冲突返回 409；超过 20 MB 返回 413。</p>
+                                </div>
+                              </article>
                             </div>
-                          </div>
-                          <div class="kb-doc" data-doc-spec hidden>
-                            <p class="kb-doc-kicker">接口约定</p>
-                            <h3 class="kb-doc-title">upload-spec.md</h3>
-                            <p class="kb-doc-meta">Markdown · 1.1 KB · 4 个片段 · 4 条向量</p>
-                            <div class="kb-doc-tools">
-                              <span>重新处理</span>
-                              <span>下载</span>
-                              <span>更多操作</span>
+                            <div class="kb-doc-foot">
+                              <span>接口约定</span>
+                              <span class="kb-folio" data-doc-folio-foot>1</span>
                             </div>
-                            <div class="kb-doc-body">
-                              <p>客户端按 4 MB 切片上传，每片携带 <code>x-upload-id</code> 与序号，失败时按序号重试。</p>
-                              <h4>响应</h4>
-                              <p>成功返回 201 与 <code>x-upload-id</code>；冲突返回 409；超过 20 MB 返回 413。</p>
-                            </div>
-                          </div>
+                          </section>
                         </div>
                       </div>
                     </div>
                   </section>
                 </main>
               </div>
-
-              <aside class="review" data-review aria-hidden="true">
-                <div class="review-inner">
-                  <div class="review-tabs">
-                    <span class="review-tab">上下文</span>
-                    <span class="review-tab is-active">浏览器</span>
-                    <button class="review-close" type="button" data-hit="close-panel" aria-label="切换侧边栏">
-                      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2">
-                        <g transform="matrix(-1 0 0 1 16 0)">
-                          <path
-                            d="M3.5 1.835H6.5V14.165H3.5C2.03 14.165 0.835 12.97 0.835 11.5V4.5C0.835 3.03 2.03 1.835 3.5 1.835Z"
-                            fill="currentColor"
-                          />
-                          <rect x="1.5" y="2.5" width="13" height="11" rx="2" />
-                          <path d="M6.5 2.5V13.5" stroke-linecap="round" />
-                        </g>
-                      </svg>
-                    </button>
-                  </div>
-                  <div class="review-body">
-                    <div class="browser-bar">
-                      <div class="browser-nav">
-                        <span class="browser-icon" data-disabled>
-                          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2">
-                            <g transform="rotate(270 8 8)">
-                              <path d="M8 12.5V3.5M11.5 7L8 3.5L4.5 7" stroke-linecap="round" stroke-linejoin="round" />
-                            </g>
-                          </svg>
-                        </span>
-                        <span class="browser-icon" data-disabled>
-                          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2">
-                            <g transform="rotate(90 8 8)">
-                              <path d="M8 12.5V3.5M11.5 7L8 3.5L4.5 7" stroke-linecap="round" stroke-linejoin="round" />
-                            </g>
-                          </svg>
-                        </span>
-                      </div>
-                      <div class="browser-form">
-                        <div class="browser-address" data-hit="address" aria-label="浏览器地址">
-                          <span class="browser-address-text" data-address>
-                            <span class="scheme">https://</span><span class="host">docs.vulkara.dev</span><span class="rest">/upload</span>
-                          </span>
-                          <span class="browser-actions" aria-hidden="true">
-                            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2">
-                              <path d="M7 12.6667C5.71133 12.6667 4.66667 10.1296 4.66667 7C4.66667 3.87039 5.71133 1.33333 7 1.33333C8.2426 1.33333 9.25833 3.69221 9.32933 6.66667M12.6667 6.66667H1.33333M12.6667 7.72825V7C12.6667 3.87039 10.1296 1.33333 7 1.33333C3.8704 1.33333 1.33333 3.87039 1.33333 7C1.33333 10.1296 3.8704 12.6667 7 12.6667H7.58694M9.5 11.5H13.5M11.5 9.5V13.5" stroke-linecap="square" />
-                            </svg>
-                            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2">
-                              <path d="M5.5 2.5H2.5V13.5H13.5V10.5M8.5 7.5L13.5 2.5M13.5 7.5V2.5H8.5" stroke-linecap="round" stroke-linejoin="round" />
-                            </svg>
-                          </span>
-                        </div>
-                      </div>
-                      <div class="browser-tools">
-                        <span class="browser-icon">
-                          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2">
-                            <path d="M8.5 14.5V5.5L14.5 11.5H11L8.5 14.5Z" stroke-linecap="round" stroke-linejoin="round" />
-                            <path d="M5.5 13.5H1.5V2.5H14.5V7.5" stroke-linecap="round" stroke-linejoin="round" />
-                          </svg>
-                        </span>
-                        <span class="browser-icon">
-                          <svg viewBox="0 0 16 16">
-                            <path d="M5 8C5 8.55228 4.55228 9 4 9C3.44772 9 3 8.55228 3 8C3 7.44772 3.44772 7 4 7C4.55228 7 5 7.44772 5 8Z" fill="currentColor" />
-                            <path d="M9 8C9 8.55228 8.55228 9 8 9C7.44772 9 7 8.55228 7 8C7 7.44772 7.44772 7 8 7C8.55228 7 9 7.44772 9 8Z" fill="currentColor" />
-                            <path d="M13 8C13 8.55228 12.5523 9 12 9C11.4477 9 11 8.55228 11 8C11 7.44772 11.4477 7 12 7C12.5523 7 13 7.44772 13 8Z" fill="currentColor" />
-                          </svg>
-                        </span>
-                      </div>
-                    </div>
-                    <div class="browser-view">
-                      <div class="browser-empty" data-browser-empty hidden>
-                        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1">
-                          <path d="M14.5 8C14.5 11.5899 11.5899 14.5 8 14.5C4.41015 14.5 1.5 11.5899 1.5 8C1.5 4.41015 4.41015 1.5 8 1.5C11.5899 1.5 14.5 4.41015 14.5 8Z" />
-                          <path d="M1.5 8H14.5" stroke-linecap="round" stroke-linejoin="round" />
-                          <path d="M8 1.5C6.5 3 5.5 5.5 5.5 8C5.5 10.5 6.5 13 8 14.5C9.5 13 10.5 10.5 10.5 8C10.5 5.5 9.5 3 8 1.5Z" stroke-linecap="round" stroke-linejoin="round" />
-                        </svg>
-                        <h3>打开页面</h3>
-                        <p>预览你的应用、查阅文档，或浏览网页。</p>
-                        <div class="browser-recent">
-                          <h4>最近打开</h4>
-                          <div class="browser-page-row">
-                            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2">
-                              <path d="M14.5 8C14.5 11.5899 11.5899 14.5 8 14.5C4.41015 14.5 1.5 11.5899 1.5 8C1.5 4.41015 4.41015 1.5 8 1.5C11.5899 1.5 14.5 4.41015 14.5 8Z" />
-                              <path d="M1.5 8H14.5M8 1.5C6.5 3 5.5 5.5 5.5 8C5.5 10.5 6.5 13 8 14.5C9.5 13 10.5 10.5 10.5 8C10.5 5.5 9.5 3 8 1.5Z" stroke-linecap="round" stroke-linejoin="round" />
-                            </svg>
-                            <span>docs.vulkara.dev/upload</span>
-                            <span class="url">/upload</span>
-                          </div>
-                        </div>
-                      </div>
-                      <div class="bpage" data-browser-page>
-                        <div class="bpage-top">
-                          <span>docs.vulkara.dev/upload</span>
-                          <span>已加载</span>
-                        </div>
-                        <h1>上传接口约定</h1>
-                        <p class="meta">接口文档 · 更新于 2026年12月14日 17:28</p>
-                        <h2>请求体</h2>
-                        <p>请求体上限 <code>20 MB</code>，超出时返回 <code>413</code>，并在响应体中给出现有限额。</p>
-                        <h2>分片上传</h2>
-                        <ul>
-                          <li>客户端按 4 MB 切片，每片携带 <code>x-upload-id</code> 与序号。</li>
-                          <li>同一编号重复提交返回 <code>409</code>，客户端应按序号重试。</li>
-                          <li>成功返回 <code>201</code> 与 <code>x-upload-id</code>。</li>
-                        </ul>
-                        <h2>错误码</h2>
-                        <p>411 缺少长度，413 请求体过大，409 分片编号冲突，422 校验失败。</p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </aside>
 
               <div class="kb-layer" data-dialog-layer hidden>
                 <div class="kb-dialog" data-dialog="new-library" hidden>
