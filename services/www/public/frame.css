@@ -1,36 +1,35 @@
-/* Vulkara 三个页面共用的框架：下载页、分发服务、Issues。配色跟随系统，深浅两套只换变量。 */
+/* Vulkara 各页面共用的框架：产品页、分发服务、Issues。
+   配色与排版沿用 auchovy：暖黑底、一根朱红，正文无衬线，标签等宽。 */
+
 :root {
-  color-scheme: light dark;
-  --paper: #ffffff;
-  --ink: #000000;
-  --ink-soft: #333333;
-  --muted: #555555;
-  --faint: #888888;
-  --hairline: #bbbbbb;
-  --edge: #e5e5e5;
-  --shade: #f5f5f5;
-  --link: #0033aa;
-  --ok: #006600;
-  --bad: #990000;
+  color-scheme: dark;
+  --bg: #0b0a09;
+  --surface: #131110;
+  --surface-2: #181513;
+  --line: rgba(255, 243, 232, 0.09);
+  --line-strong: rgba(255, 243, 232, 0.16);
+  --text: #f3ede5;
+  --muted: #a49b91;
+  --muted-dim: #756d65;
+  --accent: #d2442b;
+  --accent-bright: #ee5a3c;
+  --accent-soft: rgba(210, 68, 43, 0.13);
+  --ok: #7fbf8f;
+  --bad: #ee5a3c;
+
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
+    "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", "Cascadia Code", "JetBrains Mono", Consolas,
+    "Liberation Mono", monospace;
+
+  --shell: 1120px;
+  --radius: 18px;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --paper: #0e0e10;
-    --ink: #e8e8ea;
-    --ink-soft: #cfcfd3;
-    --muted: #a2a2a8;
-    --faint: #7c7c84;
-    --hairline: #3d3d43;
-    --edge: #2a2a30;
-    --shade: #17171a;
-    --link: #8fa9ff;
-    --ok: #7fd39b;
-    --bad: #ff8f8f;
-  }
-}
-
-* {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
@@ -40,162 +39,456 @@
 }
 
 html {
-  background: var(--paper);
+  scroll-behavior: smooth;
+  scroll-padding-top: 28px;
+  background: var(--bg);
 }
 
 body {
   margin: 0;
-  background: var(--paper);
-  color: var(--ink);
-  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "PingFang SC", "Microsoft YaHei", monospace;
-  font-size: 14px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 15px;
   line-height: 1.7;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overflow-x: hidden;
 }
 
-::selection {
-  background: var(--ink);
-  color: var(--paper);
+h1,
+h2,
+h3,
+h4,
+p {
+  margin: 0;
 }
 
 a {
-  color: var(--link);
+  color: inherit;
   text-decoration: none;
 }
 
-a:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+::selection {
+  background: var(--accent);
+  color: #fff;
 }
+
+:focus-visible {
+  outline: 2px solid var(--accent-bright);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+/* ---------- backdrop ---------- */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(900px 520px at 82% -8%, rgba(210, 68, 43, 0.16), transparent 62%),
+    radial-gradient(760px 480px at 4% 6%, rgba(255, 236, 220, 0.045), transparent 60%);
+}
+
+.backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, var(--line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--line) 1px, transparent 1px);
+  background-size: 80px 80px;
+  mask-image: radial-gradient(60% 45% at 50% 0%, #000 0%, transparent 100%);
+  opacity: 0.55;
+}
+
+/* ---------- frame & header ---------- */
 
 .frame {
   width: 100%;
-  max-width: 1400px;
+  max-width: var(--shell);
   margin: 0 auto;
-  padding: 28px 32px 40px;
+  padding: 0 clamp(20px, 4vw, 44px) clamp(56px, 8vw, 88px);
 }
 
-/* 顶栏：左上角是字标，后面跟页面名。 */
 .manhead {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: 16px;
-  border-top: 2px solid var(--ink);
-  border-bottom: 2px solid var(--ink);
-  padding: 4px 0;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-}
-
-.manhead-actions {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.manhead a {
-  color: var(--ink);
+  gap: 20px;
+  padding: 24px 0 18px;
+  border-bottom: 1px solid var(--line);
 }
 
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
 
 .brand img {
   display: block;
   width: auto;
-  height: 14px;
+  height: 16px;
 }
 
 .brand .ver {
-  color: var(--faint);
-  font-weight: 400;
-}
-
-.nav-link {
-  color: var(--faint);
-  font-weight: 400;
-}
-
-.nav-link:hover {
-  color: var(--ink);
-  text-decoration: none;
-}
-
-/* 页面大标题。 */
-h1 {
-  margin: 48px 0 0;
-  font-size: 44px;
-  line-height: 1.1;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-}
-
-/* 标题后面那个闪的方块，三个页面一致。 */
-h1::after {
-  content: "";
-  display: inline-block;
-  width: 3px;
-  height: 0.72em;
-  margin-left: 8px;
-  background: var(--link);
-  vertical-align: -0.02em;
-  animation: blink 1.2s step-end infinite;
-}
-
-@keyframes blink {
-  50% {
-    opacity: 0;
-  }
-}
-
-/* 区块小标题：// 名字，一条下划线。 */
-.section {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  padding-bottom: 6px;
-  border-bottom: 2px solid var(--ink);
-  font-size: 13px;
-  font-weight: 700;
+  padding: 2px 9px;
+  border: 1px solid rgba(210, 68, 43, 0.28);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-bright);
+  font-family: var(--font-mono);
+  font-size: 11px;
   letter-spacing: 0.06em;
+  white-space: nowrap;
 }
 
-.section::before {
-  content: "//";
-  color: var(--faint);
-  font-weight: 400;
-}
-
-.manual {
-  display: inline-block;
-  margin-top: 12px;
-  font-weight: 700;
-}
-
-/* 页脚：左回来处，右去下载。两边都是蓝色超链接。 */
-.foot {
+.manhead-actions {
   display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  margin-top: 56px;
-  border-top: 1px dashed var(--hairline);
-  padding-top: 6px;
-  font-size: 12.5px;
+  align-items: center;
+  gap: 18px;
+  margin-left: auto;
+}
+
+.site-nav {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin-left: auto;
+  font-size: 13.5px;
   color: var(--muted);
 }
 
+.site-nav a,
+.nav-link {
+  color: var(--muted);
+  transition: color 0.2s var(--ease);
+}
+
+.site-nav a:hover,
+.nav-link:hover {
+  color: var(--text);
+}
+
+.auth {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---------- page heading ---------- */
+
+.page-head {
+  padding: clamp(48px, 8vw, 76px) 0 0;
+}
+
+.page-head .kicker {
+  margin-bottom: 16px;
+}
+
+.page-head h1 {
+  font-size: clamp(2.2rem, 5vw, 3.2rem);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+}
+
+.page-head .lead {
+  max-width: 40em;
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.accent {
+  color: var(--accent);
+}
+
+/* ---------- labels ---------- */
+
+.kicker {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--muted-dim);
+}
+
+.kicker::before {
+  content: "";
+  flex: none;
+  width: 18px;
+  height: 1px;
+  background: var(--accent);
+}
+
+.section {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--muted-dim);
+}
+
+.section::before {
+  content: "";
+  flex: none;
+  width: 18px;
+  height: 1px;
+  background: var(--accent);
+}
+
+.section-head {
+  display: grid;
+  gap: 12px;
+  margin-bottom: clamp(22px, 3vw, 34px);
+}
+
+.section-head h2 {
+  font-size: clamp(1.6rem, 3.2vw, 2.3rem);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+}
+
+.muted {
+  color: var(--muted-dim);
+  font-size: 12.5px;
+}
+
+/* ---------- buttons ---------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 20px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.2s var(--ease), background 0.2s var(--ease),
+    border-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+.btn-small {
+  height: 36px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+
+.btn-accent {
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 0 8px 26px -12px rgba(210, 68, 43, 0.9);
+}
+
+.btn-accent:hover {
+  background: var(--accent-bright);
+  box-shadow: 0 12px 30px -12px rgba(238, 90, 60, 0.95);
+  transform: translateY(-1px);
+}
+
+.btn-ghost {
+  border-color: var(--line-strong);
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.btn-ghost:hover {
+  background: rgba(255, 255, 255, 0.055);
+  transform: translateY(-1px);
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  padding: 0 14px;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.2s var(--ease), border-color 0.2s var(--ease);
+}
+
+.button:hover {
+  background: rgba(255, 255, 255, 0.055);
+  border-color: rgba(255, 243, 232, 0.24);
+}
+
+.button.primary {
+  border-color: transparent;
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 0 8px 22px -12px rgba(210, 68, 43, 0.9);
+}
+
+.button.primary:hover {
+  background: var(--accent-bright);
+}
+
+.button:disabled {
+  opacity: 0.4;
+  cursor: default;
+  box-shadow: none;
+}
+
+/* ---------- forms ---------- */
+
+.field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.field > span {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted-dim);
+}
+
+input[type="password"],
+input[type="search"],
+input[type="text"],
+select,
+textarea {
+  height: 38px;
+  padding: 0 12px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  font: inherit;
+  font-size: 13.5px;
+  outline: none;
+  transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease),
+    background 0.2s var(--ease);
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: rgba(210, 68, 43, 0.55);
+  background: var(--surface-2);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+input::placeholder {
+  color: var(--muted-dim);
+}
+
+input[type="file"] {
+  width: 100%;
+  height: 38px;
+  padding: 5px 8px;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px dashed var(--line-strong);
+  border-radius: 9px;
+  font: inherit;
+  font-size: 12.5px;
+}
+
+input[type="file"]::file-selector-button {
+  margin-right: 10px;
+  padding: 4px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+input[type="file"]::file-selector-button:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+/* ---------- footer ---------- */
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  margin-top: clamp(48px, 8vw, 80px);
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  font-size: 12.5px;
+  color: var(--muted-dim);
+}
+
 .foot a {
-  color: var(--link);
-  font-weight: 700;
-  text-decoration: none;
+  color: var(--muted);
+  transition: color 0.2s var(--ease);
 }
 
 .foot a:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  color: var(--accent-bright);
+}
+
+@media (max-width: 720px) {
+  .manhead {
+    flex-wrap: wrap;
+    row-gap: 12px;
+    padding-top: 18px;
+  }
+
+  .site-nav {
+    gap: 16px;
+    font-size: 12.5px;
+  }
+
+  .manhead:has(.manhead-actions) .manhead-actions {
+    width: 100%;
+    margin-left: 0;
+    justify-content: space-between;
+  }
+
+  .manhead-actions .auth {
+    flex: 1;
+    justify-content: flex-end;
+  }
+
+  .manhead-actions .auth input {
+    min-width: 0;
+    width: 100%;
+    max-width: 190px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
 }

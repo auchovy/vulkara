@@ -4,34 +4,42 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content="Vulkara 插件、技能与安装包分发。" />
+    <meta name="theme-color" content="#0b0a09" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <title>分发服务</title>
-    <link rel="stylesheet" href="https://vlk.tianhan.cc/frame.css" />
-    <link rel="stylesheet" href="/store.css?v=13" />
+    <title>分发服务 · Vulkara</title>
+    <link rel="stylesheet" href="https://www.auchovy.com/frame.css" />
+    <link rel="stylesheet" href="/store.css?v=17" />
   </head>
   <body>
+    <div class="backdrop" aria-hidden="true"></div>
+
     <div class="frame">
-      <div class="manhead">
+      <header class="manhead">
         <a class="brand" href="/">
-          <img src="https://vlk.tianhan.cc/wordmark.svg" alt="Vulkara" width="62" height="14" />
+          <img src="https://www.auchovy.com/wordmark.svg" alt="Vulkara" width="76" height="17" />
           <span class="ver">分发服务</span>
         </a>
         <div class="manhead-actions">
-          <a class="nav-link" href="/issues">Issues</a>
+          <a class="nav-link" href="/issues">Issues ↗</a>
           <div class="auth">
-          <input
-            id="token"
-            type="password"
-            placeholder="管理令牌"
-            autocomplete="off"
-            spellcheck="false"
-          />
-          <button id="save-token" type="button" class="button">保存</button>
+            <input
+              id="token"
+              type="password"
+              placeholder="管理令牌"
+              aria-label="管理令牌"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <button id="save-token" type="button" class="button">保存</button>
           </div>
         </div>
-      </div>
+      </header>
 
-      <h1>Distribution</h1>
+      <section class="page-head">
+        <p class="kicker">Vulkara Store</p>
+        <h1>分发服务<span class="accent">.</span></h1>
+        <p class="lead">Vulkara 插件、技能与安装包的分发入口。</p>
+      </section>
 
       <nav class="tabs" role="tablist" aria-label="制品类型">
         <button type="button" class="tab" data-kind="plugin" role="tab" aria-selected="true">插件</button>
@@ -40,13 +48,13 @@
       </nav>
 
       <main class="page">
-        <section id="upload-section">
+        <section id="upload-section" class="card">
           <div class="section">上传</div>
           <p id="upload-hint" class="note"></p>
           <div id="upload-panel"></div>
         </section>
 
-        <section>
+        <section class="card">
           <div class="section">已发布</div>
           <div class="panel-head">
             <span class="muted">当前分类的全部记录，含已下架。</span>
@@ -56,13 +64,13 @@
         </section>
       </main>
 
-      <div class="foot">
-        <a href="https://vlk.tianhan.cc">← 下载 Vulkara</a>
+      <footer class="foot">
+        <a href="https://www.auchovy.com/">← 下载 Vulkara</a>
         <a href="/issues">Issues →</a>
-      </div>
+      </footer>
     </div>
 
     <div id="toast" class="toast" role="status" hidden></div>
-    <script src="/admin/app.js?v=12"></script>
+    <script src="/admin/app.js?v=13"></script>
   </body>
 </html>

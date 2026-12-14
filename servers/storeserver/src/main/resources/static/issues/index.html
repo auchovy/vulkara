@@ -4,25 +4,34 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content="Vulkara 分发服务的公开问题与讨论。" />
+    <meta name="theme-color" content="#0b0a09" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <title>Issues · 分发服务</title>
-    <link rel="stylesheet" href="https://vulk.auchovy.com/frame.css" />
-    <link rel="stylesheet" href="/store.css?v=16" />
-    <link rel="stylesheet" href="/issues/style.css?v=22" />
+    <title>Issues · Vulkara</title>
+    <link rel="stylesheet" href="https://www.auchovy.com/frame.css" />
+    <link rel="stylesheet" href="/store.css?v=18" />
+    <link rel="stylesheet" href="/issues/style.css?v=23" />
   </head>
   <body>
+    <div class="backdrop" aria-hidden="true"></div>
+
     <div class="frame">
-      <div class="manhead">
+      <header class="manhead">
         <a class="brand" href="/">
-          <img src="https://vulk.auchovy.com/wordmark.svg" alt="Vulkara" width="62" height="14" />
+          <img src="https://www.auchovy.com/wordmark.svg" alt="Vulkara" width="76" height="17" />
           <span class="ver">Issues</span>
         </a>
-        <div class="auth">
-          <button type="button" class="button" id="identity-button">署名</button>
+        <div class="manhead-actions">
+          <div class="auth">
+            <button type="button" class="button" id="identity-button">署名</button>
+          </div>
         </div>
-      </div>
+      </header>
 
-      <h1>Issues</h1>
+      <section class="page-head">
+        <p class="kicker">Vulkara Issues</p>
+        <h1>Issues<span class="accent">.</span></h1>
+        <p class="lead">分发服务的公开问题与讨论。</p>
+      </section>
 
       <main class="page">
         <section id="list-view">
@@ -105,10 +114,10 @@
         </section>
       </main>
 
-      <div class="foot">
+      <footer class="foot">
         <a href="/">← 分发服务</a>
-        <a href="https://vulk.auchovy.com">下载 Vulkara →</a>
-      </div>
+        <a href="https://www.auchovy.com/">下载 Vulkara →</a>
+      </footer>
     </div>
 
     <dialog id="identity-dialog" class="dialog">
@@ -139,6 +148,6 @@
     </dialog>
 
     <div id="toast" class="toast" role="status" hidden></div>
-    <script type="module" src="/issues/app.js?v=20"></script>
+    <script type="module" src="/issues/app.js?v=21"></script>
   </body>
 </html>

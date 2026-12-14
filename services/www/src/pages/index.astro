@@ -33,509 +33,580 @@ const github = "https://github.com/auchovy/vulkara"
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content="Vulkara 桌面客户端下载。" />
+    <meta name="theme-color" content="#0b0a09" />
     <link rel="icon" type="image/svg+xml" href={`${base}favicon.svg`} />
     <link rel="stylesheet" href={`${base}frame.css`} />
-    <title>下载 Vulkara</title>
+    <title>Vulkara — 开源 AI agent 桌面客户端</title>
     <style>
-/* 浅色是原来的配色；深色跟随系统，只换这一组变量。 */
-:root {
-  color-scheme: light dark;
-  --paper: #ffffff;
-  --ink: #000000;
-  --ink-soft: #333333;
-  --muted: #555555;
-  --faint: #888888;
-  --hairline: #bbbbbb;
-  --edge: #e5e5e5;
-  --shade: #f5f5f5;
-  --link: #0033aa;
-}
+      /* ---------- hero ---------- */
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --paper: #0e0e10;
-    --ink: #e8e8ea;
-    --ink-soft: #cfcfd3;
-    --muted: #a2a2a8;
-    --faint: #7c7c84;
-    --hairline: #3d3d43;
-    --edge: #2a2a30;
-    --shade: #17171a;
-    --link: #8fa9ff;
-  }
-}
-
-      * {
-        box-sizing: border-box;
+      .hero {
+        padding: clamp(72px, 12vh, 128px) 0 clamp(56px, 9vw, 96px);
       }
 
-      html {
-        background: var(--paper);
+      .hero-title {
+        margin-top: 18px;
+        font-size: clamp(3.4rem, 11vw, 7.4rem);
+        font-weight: 600;
+        line-height: 0.92;
+        letter-spacing: -0.045em;
       }
 
-      body {
-        margin: 0;
-        background: var(--paper);
-        color: var(--ink);
-        font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "PingFang SC", "Microsoft YaHei", monospace;
-        font-size: 14px;
-        line-height: 1.7;
-        -webkit-font-smoothing: antialiased;
-      }
-
-      ::selection {
-        background: var(--ink);
-        color: var(--paper);
-      }
-
-      a {
-        color: var(--link);
-        text-decoration: none;
-      }
-
-      a:hover {
-        text-decoration: underline;
-        text-underline-offset: 3px;
-      }
-
-      .frame {
-        width: 100%;
-        max-width: 1400px;
-        margin: 0 auto;
-        padding: 28px 32px 40px;
-      }
-
-      .manhead {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 16px;
-        border-top: 2px solid var(--ink);
-        border-bottom: 2px solid var(--ink);
-        padding: 4px 0;
-        font-size: 13px;
-        font-weight: 700;
-        letter-spacing: 0.02em;
-      }
-
-      .manhead a {
-        color: var(--ink);
-      }
-
-      .brand {
-        display: inline-flex;
-        align-items: center;
-        gap: 10px;
-      }
-
-      .brand img {
+      .hero-alias {
         display: block;
-        width: auto;
-        height: 14px;
-      }
-
-      .manhead .ver {
-        color: var(--faint);
+        margin-top: clamp(14px, 2.2vw, 22px);
+        font-family: var(--font-mono);
+        font-size: clamp(0.8rem, 1.5vw, 1rem);
         font-weight: 400;
+        letter-spacing: 0.44em;
+        text-transform: uppercase;
+        color: var(--accent);
       }
 
-      h1 {
-        margin: 56px 0 0;
-        font-size: 44px;
-        line-height: 1.1;
-        font-weight: 800;
-        letter-spacing: -0.03em;
+      .lead {
+        max-width: 34em;
+        margin-top: clamp(28px, 4vw, 40px);
+        font-size: clamp(16px, 2.1vw, 19px);
+        line-height: 1.75;
+        color: var(--muted);
+      }
+
+      .hero-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: clamp(28px, 4vw, 38px);
+      }
+
+      .hero-stats {
+        display: flex;
+        flex-wrap: wrap;
+        gap: clamp(28px, 6vw, 64px);
+        margin-top: clamp(48px, 8vw, 80px);
+        padding-top: 24px;
+        border-top: 1px solid var(--line);
+      }
+
+      .hero-stats dt {
+        font-family: var(--font-mono);
+        font-size: 10.5px;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        color: var(--muted-dim);
+      }
+
+      .hero-stats dd {
+        margin-top: 6px;
+        font-size: 15px;
+        color: var(--text);
+      }
+
+      .hero-shot {
+        position: relative;
+        margin-top: clamp(44px, 7vw, 76px);
+      }
+
+      .hero-shot::before {
+        content: "";
+        position: absolute;
+        inset: 14% 6% -8%;
+        background: radial-gradient(60% 60% at 50% 45%, rgba(210, 68, 43, 0.22), transparent 70%);
+        filter: blur(44px);
+        pointer-events: none;
+      }
+
+      .hero-shot img {
+        position: relative;
+        display: block;
+        width: 100%;
+        height: auto;
+        border: 1px solid var(--line-strong);
+        border-radius: var(--radius);
+        box-shadow: 0 44px 90px -42px rgba(0, 0, 0, 0.95);
+      }
+
+      /* ---------- downloads ---------- */
+
+      .downloads-block {
+        padding-top: clamp(24px, 4vw, 40px);
       }
 
       .platforms {
         display: grid;
-        margin: 28px 0 0;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 14px;
+        margin: 0;
         padding: 0;
         list-style: none;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        border-top: 2px solid var(--ink);
-        border-bottom: 2px solid var(--ink);
       }
 
       .platforms li {
         display: flex;
-        padding: 18px 24px 20px;
         flex-direction: column;
-        border-left: 1px dashed var(--hairline);
+        gap: 20px;
+        padding: 22px;
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        background: linear-gradient(165deg, rgba(255, 243, 232, 0.035), rgba(255, 243, 232, 0.008));
+        transition: border-color 0.3s var(--ease), transform 0.3s var(--ease),
+          background 0.3s var(--ease);
       }
 
-      .platforms li:first-child {
-        padding-left: 0;
-        border-left: 0;
+      .platforms li:hover {
+        border-color: var(--line-strong);
+        background: linear-gradient(165deg, rgba(255, 243, 232, 0.05), rgba(255, 243, 232, 0.012));
+        transform: translateY(-2px);
+      }
+
+      .platform-top {
+        display: grid;
+        gap: 4px;
       }
 
       .platform {
         font-size: 16px;
-        font-weight: 800;
-        letter-spacing: 0.06em;
+        font-weight: 600;
+        letter-spacing: -0.01em;
       }
 
       .arch {
-        margin-top: 2px;
-        font-size: 12.5px;
-        color: var(--muted);
+        font-family: var(--font-mono);
+        font-size: 11.5px;
+        letter-spacing: 0.08em;
+        color: var(--muted-dim);
       }
 
       .status {
-        margin: auto 0 0;
-        padding-top: 24px;
-        font-size: 13px;
-        color: var(--faint);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: auto;
+        font-family: var(--font-mono);
+        font-size: 12px;
+        letter-spacing: 0.06em;
+        color: var(--muted-dim);
       }
 
       .status::before {
-        content: "[";
+        content: "";
+        flex: none;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--muted-dim);
       }
 
-      .status::after {
-        content: "]";
+      .status:has(a)::before {
+        display: none;
+      }
+
+      .status a {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 14px;
+        border-radius: 9px;
+        background: var(--accent);
+        color: #fff;
+        font-family: var(--font-sans);
+        font-size: 13.5px;
+        font-weight: 500;
+        letter-spacing: 0;
+        box-shadow: 0 8px 22px -12px rgba(210, 68, 43, 0.9);
+        transition: background 0.2s var(--ease), transform 0.2s var(--ease);
+      }
+
+      .status a::after {
+        content: "→";
+      }
+
+      .status a:hover {
+        background: var(--accent-bright);
+        transform: translateY(-1px);
       }
 
       .history {
         display: flex;
-        justify-content: flex-end;
-        margin-top: 14px;
+        justify-content: flex-start;
+        margin-top: 18px;
       }
 
-      /* 只有确实存在旧版本时才出现，所以这里必须让 hidden 压过 display: flex。 */
-      .history[hidden] {
-        display: none;
-      }
-
-      .history-open {
-        padding: 7px 14px;
-        border: 2px solid var(--ink);
-        background: transparent;
-        color: var(--ink);
-        font: inherit;
-        font-size: 13px;
-        font-weight: 700;
-        cursor: pointer;
-      }
-
-      .history-open:hover {
-        background: var(--ink);
-        color: var(--paper);
-      }
+      /* ---------- lower panels ---------- */
 
       .lower {
         display: grid;
-        margin-top: 56px;
-        gap: 64px;
-        grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-        align-items: start;
+        grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+        gap: 14px;
+        margin-top: clamp(56px, 9vw, 96px);
       }
 
-      .section {
-        display: flex;
-        align-items: baseline;
-        gap: 10px;
-        padding-bottom: 6px;
-        border-bottom: 2px solid var(--ink);
-        font-size: 13px;
-        font-weight: 700;
-        letter-spacing: 0.06em;
-      }
-
-      .section::before {
-        content: "//";
-        color: var(--faint);
-        font-weight: 400;
+      .lower section {
+        padding: clamp(20px, 3vw, 28px);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        background: linear-gradient(165deg, rgba(255, 243, 232, 0.035), rgba(255, 243, 232, 0.008));
       }
 
       pre {
-        margin: 16px 0 0;
-        padding: 14px 16px;
+        margin: 18px 0 0;
+        padding: 16px 18px;
         overflow-x: auto;
-        border: 1px solid var(--ink);
-        background: var(--shade);
-        font-size: 13px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: #0a0908;
+        color: var(--muted);
+        font-family: var(--font-mono);
+        font-size: 12.5px;
         line-height: 1.8;
       }
 
+      pre code {
+        font-family: inherit;
+      }
+
       .note {
-        margin: 16px 0 0;
         max-width: 34em;
-        color: var(--ink-soft);
+        margin: 16px 0 0;
+        color: var(--muted);
+        font-size: 14px;
+      }
+
+      .note code {
+        padding: 1px 6px;
+        border: 1px solid rgba(210, 68, 43, 0.2);
+        border-radius: 5px;
+        background: var(--accent-soft);
+        color: var(--accent-bright);
+        font-family: var(--font-mono);
+        font-size: 0.86em;
       }
 
       .manual {
-        display: inline-block;
-        margin-top: 12px;
-        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 18px;
+        padding-bottom: 2px;
+        border-bottom: 1px solid var(--line-strong);
+        color: var(--text);
+        font-size: 13.5px;
+        transition: color 0.2s var(--ease), border-color 0.2s var(--ease);
       }
 
-      .block {
-        margin-top: 40px;
+      .manual:hover {
+        border-color: rgba(210, 68, 43, 0.5);
+        color: var(--accent-bright);
+      }
+
+      /* ---------- chapters ---------- */
+
+      .chapters-block {
+        margin-top: clamp(56px, 9vw, 96px);
       }
 
       .chapters {
         display: grid;
-        margin: 16px 0 0;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 10px 14px;
+        margin: 18px 0 0;
         padding: 0;
         list-style: none;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-        gap: 6px 32px;
       }
 
       .chapters a {
         display: flex;
-        gap: 10px;
-        color: var(--ink);
+        gap: 12px;
+        padding: 12px 14px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: rgba(255, 243, 232, 0.015);
+        color: var(--muted);
+        font-size: 13.5px;
+        transition: border-color 0.2s var(--ease), background 0.2s var(--ease),
+          color 0.2s var(--ease);
       }
 
       .chapters a:hover {
-        color: var(--link);
+        border-color: var(--line-strong);
+        background: rgba(255, 243, 232, 0.04);
+        color: var(--text);
       }
 
       .chapters b {
-        color: var(--faint);
-        font-weight: 400;
+        padding-top: 1px;
+        font-family: var(--font-mono);
+        font-size: 11.5px;
+        font-weight: 500;
+        color: var(--accent);
       }
 
-      .foot {
-        display: flex;
-        justify-content: space-between;
-        gap: 16px;
-        margin-top: 56px;
-        border-top: 1px dashed var(--hairline);
-        padding-top: 6px;
-        font-size: 12.5px;
-        color: var(--muted);
-      }
+      /* ---------- dialogs ---------- */
 
       .chooser {
-        width: min(440px, calc(100vw - 48px));
+        width: min(460px, calc(100vw - 40px));
         padding: 0;
-        border: 2px solid #000000;
-        background: #ffffff;
-        color: #000000;
-        font-family: inherit;
+        border: 1px solid var(--line-strong);
+        border-radius: var(--radius);
+        background: var(--surface);
+        color: var(--text);
+        font-family: var(--font-sans);
         font-size: 14px;
+        box-shadow: 0 40px 80px -20px rgba(0, 0, 0, 0.85);
       }
 
       .chooser::backdrop {
-        background: color-mix(in srgb, #000000 40%, transparent);
+        background: rgba(5, 4, 4, 0.66);
+        backdrop-filter: blur(6px);
       }
 
       .chooser-head {
         display: flex;
-        align-items: baseline;
+        align-items: center;
         justify-content: space-between;
         gap: 16px;
-        padding: 6px 12px;
-        border-bottom: 2px solid #000000;
-        font-size: 13px;
-        font-weight: 700;
+        padding: 14px 18px;
+        border-bottom: 1px solid var(--line);
+        font-family: var(--font-mono);
+        font-size: 11px;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--muted);
       }
 
       .chooser-close {
         padding: 0;
         border: 0;
         background: none;
-        color: #333333;
+        color: var(--muted-dim);
         font: inherit;
-        font-size: 12.5px;
-        font-weight: 400;
+        font-size: 11px;
+        letter-spacing: 0.08em;
         cursor: pointer;
       }
 
       .chooser-close:hover {
-        color: #000000;
-        text-decoration: underline;
+        color: var(--accent-bright);
       }
 
       .chooser-list {
         margin: 0;
-        padding: 0;
+        padding: 8px 0 12px;
         list-style: none;
       }
 
       .chooser-list li + li {
-        border-top: 1px solid #bbbbbb;
+        border-top: 1px solid var(--line);
       }
 
       .chooser-list a {
         display: block;
-        padding: 10px 12px;
-        color: #000000;
-        text-decoration: none;
+        padding: 10px 18px;
+        color: var(--muted);
+        transition: background 0.2s var(--ease), color 0.2s var(--ease);
       }
 
       .chooser-list a:hover {
-        background: #f5f5f5;
+        background: var(--surface-2);
+        color: var(--text);
       }
 
       .history-group + .history-group {
-        border-top: 2px solid #000000;
+        border-top: 1px solid var(--line-strong);
       }
 
       .history-version {
-        padding: 8px 12px 0;
-        color: #555555;
-        font-size: 12.5px;
-        font-weight: 700;
+        padding: 12px 18px 4px;
+        font-family: var(--font-mono);
+        font-size: 11px;
+        letter-spacing: 0.1em;
+        color: var(--accent-bright);
       }
 
       .history-links {
         margin: 0;
-        padding: 0;
+        padding: 0 0 8px;
         list-style: none;
       }
 
       .history-links li + li {
-        border-top: 1px solid #bbbbbb;
+        border-top: 1px solid var(--line);
       }
 
       .history-links a {
         display: flex;
         justify-content: space-between;
         gap: 16px;
-        padding: 10px 12px;
-        color: #000000;
-        text-decoration: none;
+        padding: 10px 18px;
+        color: var(--muted);
+        transition: background 0.2s var(--ease), color 0.2s var(--ease);
       }
 
       .history-links a:hover {
-        background: #f5f5f5;
+        background: var(--surface-2);
+        color: var(--text);
       }
 
       .history-links span {
-        color: #555555;
-        font-size: 12.5px;
+        font-family: var(--font-mono);
+        font-size: 11.5px;
+        color: var(--muted-dim);
       }
 
       @media (max-width: 860px) {
-        .frame {
-          padding: 20px 20px 20px;
-        }
-
-        .manhead {
-          font-size: 12px;
-        }
-
-        .manhead a {
-          white-space: nowrap;
-        }
-
-        h1 {
-          margin-top: 36px;
-          font-size: 30px;
-        }
-
         .platforms {
           grid-template-columns: minmax(0, 1fr);
         }
 
-        .platforms li {
-          padding-inline: 0;
-          border-left: 0;
-          border-top: 1px dashed var(--hairline);
-        }
-
-        .platforms li:first-child {
-          border-top: 0;
-        }
-
-        .status {
-          padding-top: 12px;
-        }
-
-        pre {
-          font-size: 12px;
-        }
-
         .lower {
-          margin-top: 40px;
-          gap: 40px;
           grid-template-columns: minmax(0, 1fr);
         }
 
         .chapters {
           grid-template-columns: repeat(2, minmax(0, 1fr));
-          gap: 4px 16px;
         }
       }
 
-      @media (prefers-reduced-motion: reduce) {
-        h1::after {
-          animation: none;
+      @media (max-width: 560px) {
+        .hero {
+          padding-top: 56px;
+        }
+
+        .hero-stats {
+          gap: 22px 32px;
+        }
+
+        .chapters {
+          grid-template-columns: minmax(0, 1fr);
         }
       }
     </style>
   </head>
   <body>
+    <div class="backdrop" aria-hidden="true"></div>
+
     <div class="frame">
-      <div class="manhead">
+      <header class="manhead">
         <span class="brand">
-          <img src={`${base}wordmark.svg`} alt="Vulkara" width="62" height="14" />
+          <img src={`${base}wordmark.svg`} alt="Vulkara" width="76" height="17" />
           <span class="ver" id="app-version" hidden></span>
         </span>
-        <a href={github}>github.com/auchovy/vulkara ↗</a>
-      </div>
+        <nav class="site-nav" aria-label="页面导航">
+          <a href="#download">下载</a>
+          <a href={`${base}vix/`}>开发手册</a>
+          <a href={github} target="_blank" rel="noopener">GitHub ↗</a>
+          <a href={storeUrl}>分发服务 ↗</a>
+        </nav>
+      </header>
 
-      <h1>下载 Vulkara</h1>
+      <main>
+        <section class="hero">
+          <p class="kicker">Open Source · Desktop</p>
+          <h1 class="hero-title">
+            Vulkara<span class="accent">.</span>
+            <span class="hero-alias">AI Agent Desktop</span>
+          </h1>
+          <p class="lead">
+            开源的 AI agent 桌面客户端。模型、工具与项目放进同一个工作区，改代码的时候不用来回切窗口。
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-accent" href="#download">下载客户端</a>
+            <a class="btn btn-ghost" href={github} target="_blank" rel="noopener">查看源码 ↗</a>
+          </div>
+          <dl class="hero-stats">
+            <div>
+              <dt>平台</dt>
+              <dd>Windows · macOS</dd>
+            </div>
+            <div>
+              <dt>形态</dt>
+              <dd>桌面客户端</dd>
+            </div>
+            <div>
+              <dt>源码</dt>
+              <dd>公开</dd>
+            </div>
+          </dl>
+          <div class="hero-shot">
+            <img
+              src={`${base}product.webp`}
+              srcset={`${base}product-1200.webp 1200w, ${base}product.webp 2064w`}
+              sizes="(max-width: 1160px) calc(100vw - 40px), 1032px"
+              width="2064"
+              height="1317"
+              alt="Vulkara 桌面客户端：左侧工作区列表与右侧对话面板"
+              fetchpriority="high"
+              decoding="async"
+            />
+          </div>
+        </section>
 
-      <ul class="platforms">
-        {
-          platforms.map((item) => (
-            <li data-platform={item.id}>
-              <div class="platform">{item.platform}</div>
-              <div class="arch">{item.arch}</div>
-              <p class="status">待发布</p>
-            </li>
-          ))
-        }
-      </ul>
+        <section class="downloads-block" id="download">
+          <div class="section-head">
+            <p class="kicker">Download</p>
+            <h2>下载 Vulkara</h2>
+          </div>
 
-      <div class="history" id="history-section" hidden>
-        <button type="button" class="history-open" id="history-open" aria-haspopup="dialog">
-          历史版本
-        </button>
-      </div>
+          <ul class="platforms">
+            {
+              platforms.map((item) => (
+                <li data-platform={item.id}>
+                  <div class="platform-top">
+                    <div class="platform">{item.platform}</div>
+                    <div class="arch">{item.arch}</div>
+                  </div>
+                  <p class="status">待发布</p>
+                </li>
+              ))
+            }
+          </ul>
 
-      <div class="lower">
-        <section>
-          <div class="section">从源码构建</div>
-          <pre><code>{`$ git clone https://github.com/auchovy/vulkara.git
+          <div class="history" id="history-section" hidden>
+            <button type="button" class="btn btn-ghost btn-small" id="history-open" aria-haspopup="dialog">
+              历史版本
+            </button>
+          </div>
+        </section>
+
+        <div class="lower">
+          <section>
+            <div class="section">从源码构建</div>
+            <pre><code>{`$ git clone https://github.com/auchovy/vulkara.git
 $ cd vulkara
 $ bun install && bun run dev:desktop`}</code></pre>
+          </section>
+
+          <section>
+            <div class="section">插件开发</div>
+            <p class="note">
+              <code>.vix</code> 单文件插件：服务端工具、界面和技能打在一个包里，放进插件目录即被加载。
+            </p>
+            <a class="manual" href={`${base}vix/`}>插件开发手册 →</a>
+          </section>
+        </div>
+
+        <section class="chapters-block">
+          <div class="section">手册目录</div>
+          <ul class="chapters">
+            {
+              chapters.map((item) => (
+                <li>
+                  <a href={`${base}vix/#${item.anchor}`}>
+                    <b>{item.n}</b>
+                    {item.title}
+                  </a>
+                </li>
+              ))
+            }
+          </ul>
         </section>
+      </main>
 
-        <section>
-          <div class="section">插件开发</div>
-          <p class="note">
-            <code>.vix</code> 单文件插件：服务端工具、界面和技能打在一个包里，放进插件目录即被加载。
-          </p>
-          <a class="manual" href={`${base}vix/`}>插件开发手册 →</a>
-        </section>
-      </div>
-
-      <div class="section block">手册目录</div>
-
-      <ul class="chapters">
-        {
-          chapters.map((item) => (
-            <li>
-              <a href={`${base}vix/#${item.anchor}`}>
-                <b>{item.n}</b>
-                {item.title}
-              </a>
-            </li>
-          ))
-        }
-      </ul>
-
-      <div class="foot">
-        <a href="https://github.com/auchovy">Luo TianSheng</a>
+      <footer class="foot">
+        <a href="https://github.com/auchovy" target="_blank" rel="noopener">Luo TianSheng</a>
         <a href={storeUrl}>分发服务 →</a>
-      </div>
+      </footer>
     </div>
+
     <dialog class="chooser" id="history" aria-label="历史版本">
       <div class="chooser-head">
         <span>历史版本</span>

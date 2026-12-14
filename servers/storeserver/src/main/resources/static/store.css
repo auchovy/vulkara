@@ -1,79 +1,58 @@
-
-::selection {
-  background: var(--ink);
-  color: var(--paper);
-}
-
-.auth {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-
-@keyframes blink {
-  50% {
-    opacity: 0;
-  }
-}
+/* 分发服务后台与 Issues 共用的组件；配色、排版和按钮在 /frame.css。 */
 
 .tabs {
-  display: grid;
-  margin: 28px 0 0;
-  padding: 0;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  border-top: 2px solid var(--ink);
-  border-bottom: 2px solid var(--ink);
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 30px 0 0;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
 }
 
 .tab {
   appearance: none;
-  padding: 12px 24px 13px;
-  color: var(--faint);
+  padding: 8px 18px;
+  color: var(--muted);
   background: transparent;
   border: 0;
-  border-left: 1px dashed var(--hairline);
+  border-radius: 8px;
   font: inherit;
-  font-size: 16px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-align: left;
+  font-size: 13.5px;
+  font-weight: 500;
   cursor: pointer;
-}
-
-.tab:first-child {
-  padding-left: 0;
-  border-left: 0;
+  transition: color 0.2s var(--ease), background 0.2s var(--ease);
 }
 
 .tab:hover {
-  color: var(--ink);
+  color: var(--text);
 }
 
 .tab[aria-selected="true"] {
-  color: var(--ink);
-}
-
-.tab[aria-selected="true"]::before {
-  content: "> ";
-  color: var(--link);
-  font-weight: 400;
+  color: var(--accent-bright);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px rgba(210, 68, 43, 0.3);
 }
 
 .page {
   display: grid;
-  gap: 48px;
-  margin-top: 48px;
+  gap: 18px;
+  margin-top: clamp(28px, 4vw, 40px);
+}
+
+.card {
+  padding: clamp(20px, 3vw, 28px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: linear-gradient(165deg, rgba(255, 243, 232, 0.035), rgba(255, 243, 232, 0.008));
 }
 
 .note {
-  margin: 12px 0 0;
   max-width: 52em;
-  color: var(--ink-soft);
-}
-
-.muted {
+  margin: 10px 0 0;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 13.5px;
 }
 
 .panel-head {
@@ -81,7 +60,7 @@
   justify-content: space-between;
   align-items: center;
   gap: 16px;
-  margin: 12px 0 4px;
+  margin: 14px 0 14px;
 }
 
 .upload-form {
@@ -89,54 +68,7 @@
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 14px;
   align-items: end;
-  margin-top: 14px;
-}
-
-.field {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-}
-
-.field > span {
-  color: var(--muted);
-  font-size: 12.5px;
-}
-
-.field input[type="file"] {
-  width: 100%;
-  height: 32px;
-  padding: 4px 6px;
-  color: var(--ink-soft);
-  background: var(--paper);
-  border: 1px solid var(--ink);
-  font: inherit;
-  font-size: 12.5px;
-}
-
-input[type="password"],
-input[type="search"],
-input[type="text"],
-select {
-  height: 32px;
-  padding: 0 8px;
-  color: var(--ink);
-  background: var(--paper);
-  border: 1px solid var(--ink);
-  font: inherit;
-  font-size: 13px;
-  outline: none;
-}
-
-input:focus-visible,
-select:focus-visible,
-button:focus-visible {
-  outline: 2px solid var(--link);
-  outline-offset: 1px;
-}
-
-input::placeholder {
-  color: var(--faint);
+  margin-top: 18px;
 }
 
 .actions {
@@ -145,64 +77,28 @@ input::placeholder {
   gap: 8px;
 }
 
-.button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 32px;
-  padding: 0 12px;
-  color: var(--ink);
-  background: var(--paper);
-  border: 1px solid var(--ink);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.button:hover {
-  background: var(--ink);
-  color: var(--paper);
-}
-
-.button.primary {
-  color: var(--paper);
-  background: var(--ink);
-}
-
-.button.primary:hover {
-  color: var(--ink);
-  background: var(--paper);
-}
-
-.button:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-
 .form-error {
   grid-column: 1 / -1;
-  margin: 2px 0 0;
-  color: var(--ink);
+  margin: 4px 0 0;
+  color: var(--accent-bright);
   font-size: 12.5px;
-  font-weight: 700;
 }
 
 .form-error::before {
   content: "! ";
+  font-family: var(--font-mono);
 }
 
 .table {
   width: 100%;
   border-collapse: collapse;
+  font-size: 13.5px;
   font-variant-numeric: tabular-nums;
 }
 
 .table th,
 .table td {
-  padding: 8px 16px 8px 0;
+  padding: 11px 16px 11px 0;
   text-align: left;
   white-space: nowrap;
 }
@@ -213,23 +109,28 @@ input::placeholder {
 }
 
 .table th {
-  border-top: 2px solid var(--ink);
-  border-bottom: 2px solid var(--ink);
-  font-size: 12.5px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
+  border-bottom: 1px solid var(--line-strong);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted-dim);
 }
 
 .table td {
-  border-bottom: 1px dashed var(--hairline);
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  transition: background 0.15s var(--ease), color 0.15s var(--ease);
 }
 
-.table tr:last-child td {
-  border-bottom: 1px solid var(--ink);
+.table tbody tr:last-child td {
+  border-bottom: 1px solid var(--line-strong);
 }
 
-.table tr:hover td {
-  background: var(--shade);
+.table tbody tr:hover td {
+  background: rgba(255, 243, 232, 0.025);
+  color: var(--text);
 }
 
 .table .name {
@@ -237,29 +138,35 @@ input::placeholder {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  color: var(--text);
 }
 
 .table .mono {
-  color: var(--muted);
-  font-size: 12.5px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--muted-dim);
 }
 
 .pill {
-  color: var(--faint);
-  font-size: 12.5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--muted-dim);
 }
 
 .pill::before {
-  content: "[";
-}
-
-.pill::after {
-  content: "]";
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
 }
 
 .pill[data-state="published"] {
-  color: var(--ink);
-  font-weight: 700;
+  color: var(--ok);
 }
 
 .row-actions {
@@ -269,7 +176,7 @@ input::placeholder {
 
 .link {
   padding: 0;
-  color: var(--link);
+  color: var(--accent-bright);
   background: none;
   border: 0;
   font: inherit;
@@ -283,28 +190,21 @@ input::placeholder {
 }
 
 .link.danger {
-  color: var(--link);
+  color: var(--bad);
 }
 
 .empty {
   padding: 28px 0;
-  color: var(--faint);
+  color: var(--muted-dim);
   text-align: center;
-}
-
-.empty::before {
-  content: "[ ";
-}
-
-.empty::after {
-  content: " ]";
+  font-size: 13px;
 }
 
 /* Upload feedback: the bar tracks bytes leaving the browser, then sweeps while the server hashes and unpacks. */
 .upload-progress {
   grid-column: 1 / -1;
   display: grid;
-  gap: 6px;
+  gap: 7px;
   margin-top: 2px;
 }
 
@@ -312,7 +212,7 @@ input::placeholder {
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  color: var(--ink-soft);
+  color: var(--muted);
   font-size: 12.5px;
 }
 
@@ -325,19 +225,23 @@ input::placeholder {
 
 .upload-progress-percent {
   flex: none;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--muted-dim);
   font-variant-numeric: tabular-nums;
 }
 
 .upload-progress-track {
   position: relative;
   height: 2px;
-  background: var(--edge);
+  background: var(--line);
+  border-radius: 999px;
   overflow: hidden;
 }
 
 .upload-progress-fill {
   height: 100%;
-  background: var(--ink);
+  background: var(--accent);
   transition: width 120ms linear;
 }
 
@@ -358,7 +262,7 @@ input::placeholder {
 }
 
 .upload-progress[data-state="failed"] .upload-progress-fill {
-  background: var(--ink-soft);
+  background: var(--bad);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -371,7 +275,8 @@ input::placeholder {
   position: relative;
   height: 2px;
   margin-top: 16px;
-  background: var(--edge);
+  background: var(--line);
+  border-radius: 999px;
   overflow: hidden;
 }
 
@@ -382,64 +287,77 @@ input::placeholder {
   bottom: 0;
   left: 0;
   width: 30%;
-  background: var(--ink);
+  background: var(--accent);
   animation: sweep 0.9s linear infinite;
 }
 
 @keyframes sweep {
-  from { transform: translateX(-100%); }
-  to { transform: translateX(360%); }
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(360%);
+  }
 }
 
 .toast {
   position: fixed;
-  right: 32px;
-  bottom: 32px;
+  right: 28px;
+  bottom: 28px;
   max-width: 360px;
-  padding: 8px 12px;
-  color: var(--paper);
-  background: var(--ink);
+  padding: 12px 16px;
+  border: 1px solid var(--line-strong);
+  border-left: 2px solid var(--accent);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--text);
   font-size: 13px;
+  box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.85);
 }
 
 @media (max-width: 860px) {
-  .frame {
-    padding: 20px 20px 28px;
-  }
-
-  .manhead {
-    font-size: 12px;
-  }
-
-  h1 {
-    margin-top: 32px;
-    font-size: 28px;
-  }
-
   .tabs {
-    grid-template-columns: minmax(0, 1fr);
-    border-bottom: 0;
+    display: flex;
+    width: 100%;
   }
 
   .tab {
-    padding: 10px 0;
-    border-left: 0;
-    border-bottom: 1px dashed var(--hairline);
-  }
-
-  .tab:first-child {
-    padding-left: 0;
+    flex: 1;
+    padding: 8px 12px;
   }
 
   .page {
-    gap: 36px;
-    margin-top: 36px;
+    gap: 14px;
   }
 
   /* 窄屏先去掉最不重要的两列；按列名裁，两张表列数不同也各自正确。 */
   .table [data-col="size"],
   .table [data-col="time"] {
     display: none;
+  }
+
+  .manhead {
+    flex-wrap: wrap;
+    row-gap: 10px;
+  }
+
+  .manhead-actions {
+    width: 100%;
+    margin-left: 0;
+    justify-content: space-between;
+  }
+
+  .manhead-actions .auth {
+    flex: 1;
+    justify-content: flex-end;
+  }
+
+  .toast {
+    right: 16px;
+    bottom: 16px;
+    left: 16px;
+    max-width: none;
   }
 }
 
@@ -451,7 +369,7 @@ input::placeholder {
 
   .table th,
   .table td {
-    padding: 8px 8px 8px 0;
+    padding: 10px 8px 10px 0;
     font-size: 12.5px;
   }
 
@@ -488,18 +406,14 @@ input::placeholder {
     gap: 8px;
   }
 
-  .manhead {
-    flex-wrap: wrap;
-    row-gap: 8px;
-  }
-
-  .manhead .auth {
+  .manhead-actions .auth input {
     width: 100%;
+    max-width: none;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .loader::after {
+  .loader::after {
     animation: none;
     width: 100%;
   }
