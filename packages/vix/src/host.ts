@@ -53,7 +53,7 @@ export interface Deprecation {
  * 2. `docs/aix-dev/index.html` no longer shows a legacy path (`entry.server: "server/index.js"`, `"src/index"`,
  *    ...) and the 2.0 "current behavior" and migration tables are gone;
  * 3. at least one minor release has passed with the deprecation recorded in a release note under
- *    `services/www/public/versions/*/CHANGELOG.md`;
+ *    `services/www/public/versions/<version>/CHANGELOG.md`;
  * 4. no plugin triggers a fallback warning on a real load path.
  *
  * @deprecated Removed once the four conditions above hold, when every plugin declares `main` entries.
