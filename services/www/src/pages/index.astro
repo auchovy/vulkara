@@ -3,8 +3,6 @@ import "../styles/site.css"
 import "../styles/window.css"
 
 const base = import.meta.env.BASE_URL
-// 下载服务自己的子域；页面底部的内联脚本也用这个地址取安装包列表。
-const storeUrl = "https://store.tianhan.cc"
 const github = "https://github.com/auchovy/vulkara"
 
 const platforms = [
@@ -68,12 +66,10 @@ const chapters = [
         <nav class="head-nav" aria-label="主导航">
           <a href="#product">工作区</a>
           <a href="#plugin">插件</a>
-          <a href="#download">下载</a>
           <a href={`${base}vix/`}>手册</a>
         </nav>
         <div class="head-actions">
           <a class="head-link" href={github} target="_blank" rel="noopener">GitHub ↗</a>
-          <a class="btn btn-small btn-primary" href="#download">下载</a>
         </div>
       </div>
     </header>
@@ -210,8 +206,17 @@ const chapters = [
             class="window"
             data-reveal
             role="img"
-            aria-label="Vulkara 客户端演示：打开知识库、新建知识库并授权、导入文档建立索引，回到对话提问并展示知识库检索回答"
+            aria-label="Vulkara 客户端演示：顶部按钮切换知识库对话、记忆、Git 变更和浏览器与终端四种场景"
           >
+            <div class="demo-switch" role="group" aria-label="演示场景">
+              <span class="demo-switch-label" aria-hidden="true">演示</span>
+              <button class="demo-tab is-active" type="button" data-scene="knowledge" aria-pressed="true">
+                知识库对话
+              </button>
+              <button class="demo-tab" type="button" data-scene="memory" aria-pressed="false">记忆</button>
+              <button class="demo-tab" type="button" data-scene="diff" aria-pressed="false">Git diff</button>
+              <button class="demo-tab" type="button" data-scene="terminal" aria-pressed="false">浏览器与终端</button>
+            </div>
             <div class="app is-finished" data-demo data-view="chat" data-sidebar="collapsed" aria-hidden="true" inert>
               <div class="app-tb">
                 <span class="app-lights" aria-hidden="true"><i></i><i></i><i></i></span>
@@ -851,6 +856,354 @@ const chapters = [
                       </div>
                     </div>
                   </section>
+
+                  <section class="screen mem" data-screen="memory" hidden>
+                    <div class="mem-scroll">
+                      <div class="mem-inner">
+                        <header class="mem-head">
+                          <div>
+                            <h1>记忆</h1>
+                            <p>跨会话记住你的习惯和项目约定。全局记忆在所有项目中生效，项目记忆只在所选项目中生效。</p>
+                          </div>
+                          <span class="mem-summary" data-mem-summary>5 条记忆 · 上次更新：2 分钟前</span>
+                        </header>
+
+                        <label class="mem-search">
+                          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2">
+                            <path d="M11.5 7C11.5 9.48528 9.48528 11.5 7 11.5C4.51472 11.5 2.5 9.48528 2.5 7C2.5 4.51472 4.51472 2.5 7 2.5C9.48528 2.5 11.5 4.51472 11.5 7Z" />
+                            <path d="M13.5 13.5L10.5 10.5" stroke-linecap="round" />
+                          </svg>
+                          <input type="search" placeholder="搜索记忆" aria-label="搜索记忆" autocomplete="off" />
+                        </label>
+
+                        <section class="mem-section" aria-label="全局记忆">
+                          <div class="mem-sec-head">
+                            <h2>全局记忆 <span data-mem-global-count>3</span></h2>
+                            <button class="mem-add" type="button" data-hit="mem-add">
+                              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">
+                                <path d="M8 2.5V13.5M2.5 8H13.5" stroke-linecap="round" />
+                              </svg>
+                              添加
+                            </button>
+                          </div>
+                          <div class="mem-list" data-mem-list="global">
+                            <article class="mem-row" data-mem-new hidden>
+                              <div class="mem-row-main">
+                                <p class="mem-row-text" data-mem-new-text>回复先给结论，需要时再展开细节。</p>
+                                <div class="mem-row-meta">
+                                  <span class="mem-tag">偏好</span>
+                                  <span class="mem-tag">表达</span>
+                                  <span class="mem-time">刚刚</span>
+                                </div>
+                              </div>
+                              <div class="mem-actions">
+                                <span class="mem-icon" aria-hidden="true">
+                                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2">
+                                    <path d="M8.5 2.5H2.5V13.5H13.5V7.5M7.5 8.5V6.5L12.5 1.5L14.5 3.5L9.5 8.5H7.5Z" stroke-linecap="round" stroke-linejoin="round" />
+                                  </svg>
+                                </span>
+                              </div>
+                            </article>
+                            <article class="mem-row">
+                              <div class="mem-row-main">
+                                <p class="mem-row-text">回答默认用中文，代码、命令和路径保持原文。</p>
+                                <div class="mem-row-meta">
+                                  <span class="mem-tag">语言</span>
+                                  <span class="mem-tag">偏好</span>
+                                  <span class="mem-time">更新于 3 天前</span>
+                                </div>
+                              </div>
+                              <div class="mem-actions">
+                                <span class="mem-icon" aria-hidden="true">
+                                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2">
+                                    <path d="M8.5 2.5H2.5V13.5H13.5V7.5M7.5 8.5V6.5L12.5 1.5L14.5 3.5L9.5 8.5H7.5Z" stroke-linecap="round" stroke-linejoin="round" />
+                                  </svg>
+                                </span>
+                                <span class="mem-icon" aria-hidden="true">
+                                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2">
+                                    <path d="M2.5 4.5H13.5M5.5 4.5V2.5H10.5V4.5M3.5 4.5L4.2 13.5H11.8L12.5 4.5" stroke-linecap="round" stroke-linejoin="round" />
+                                  </svg>
+                                </span>
+                              </div>
+                            </article>
+                            <article class="mem-row">
+                              <div class="mem-row-main">
+                                <p class="mem-row-text">提交信息写成 type(scope): summary，不加 changeset。</p>
+                                <div class="mem-row-meta">
+                                  <span class="mem-tag">git</span>
+                                  <span class="mem-tag">约定</span>
+                                  <span class="mem-time">更新于 1 周前</span>
+                                </div>
+                              </div>
+                              <div class="mem-actions">
+                                <span class="mem-icon" aria-hidden="true">
+                                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2">
+                                    <path d="M8.5 2.5H2.5V13.5H13.5V7.5M7.5 8.5V6.5L12.5 1.5L14.5 3.5L9.5 8.5H7.5Z" stroke-linecap="round" stroke-linejoin="round" />
+                                  </svg>
+                                </span>
+                                <span class="mem-icon" aria-hidden="true">
+                                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2">
+                                    <path d="M2.5 4.5H13.5M5.5 4.5V2.5H10.5V4.5M3.5 4.5L4.2 13.5H11.8L12.5 4.5" stroke-linecap="round" stroke-linejoin="round" />
+                                  </svg>
+                                </span>
+                              </div>
+                            </article>
+                            <article class="mem-row">
+                              <div class="mem-row-main">
+                                <p class="mem-row-text">性能改动先用 strobe 对比启动基准，再合并。</p>
+                                <div class="mem-row-meta">
+                                  <span class="mem-tag">性能</span>
+                                  <span class="mem-tag">约定</span>
+                                  <span class="mem-time">更新于 2 周前</span>
+                                </div>
+                              </div>
+                              <div class="mem-actions">
+                                <span class="mem-icon" aria-hidden="true">
+                                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2">
+                                    <path d="M8.5 2.5H2.5V13.5H13.5V7.5M7.5 8.5V6.5L12.5 1.5L14.5 3.5L9.5 8.5H7.5Z" stroke-linecap="round" stroke-linejoin="round" />
+                                  </svg>
+                                </span>
+                                <span class="mem-icon" aria-hidden="true">
+                                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2">
+                                    <path d="M2.5 4.5H13.5M5.5 4.5V2.5H10.5V4.5M3.5 4.5L4.2 13.5H11.8L12.5 4.5" stroke-linecap="round" stroke-linejoin="round" />
+                                  </svg>
+                                </span>
+                              </div>
+                            </article>
+                          </div>
+                        </section>
+
+                        <section class="mem-section" aria-label="项目记忆">
+                          <div class="mem-sec-head">
+                            <h2>项目记忆 <span data-mem-project-count>2</span></h2>
+                            <span class="mem-project">vulkara</span>
+                          </div>
+                          <div class="mem-list" data-mem-list="project">
+                            <article class="mem-row">
+                              <div class="mem-row-main">
+                                <p class="mem-row-text">这个项目用 bun，不用 npm。</p>
+                                <div class="mem-row-meta">
+                                  <span class="mem-tag">工具链</span>
+                                  <span class="mem-time">更新于 5 天前</span>
+                                </div>
+                              </div>
+                              <div class="mem-actions">
+                                <span class="mem-icon" aria-hidden="true">
+                                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2">
+                                    <path d="M8.5 2.5H2.5V13.5H13.5V7.5M7.5 8.5V6.5L12.5 1.5L14.5 3.5L9.5 8.5H7.5Z" stroke-linecap="round" stroke-linejoin="round" />
+                                  </svg>
+                                </span>
+                                <span class="mem-icon" aria-hidden="true">
+                                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2">
+                                    <path d="M2.5 4.5H13.5M5.5 4.5V2.5H10.5V4.5M3.5 4.5L4.2 13.5H11.8L12.5 4.5" stroke-linecap="round" stroke-linejoin="round" />
+                                  </svg>
+                                </span>
+                              </div>
+                            </article>
+                            <article class="mem-row">
+                              <div class="mem-row-main">
+                                <p class="mem-row-text">知识库文档放在 services/www/public/vix/。</p>
+                                <div class="mem-row-meta">
+                                  <span class="mem-tag">文档</span>
+                                  <span class="mem-time">更新于 2 周前</span>
+                                </div>
+                              </div>
+                              <div class="mem-actions">
+                                <span class="mem-icon" aria-hidden="true">
+                                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2">
+                                    <path d="M8.5 2.5H2.5V13.5H13.5V7.5M7.5 8.5V6.5L12.5 1.5L14.5 3.5L9.5 8.5H7.5Z" stroke-linecap="round" stroke-linejoin="round" />
+                                  </svg>
+                                </span>
+                                <span class="mem-icon" aria-hidden="true">
+                                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2">
+                                    <path d="M2.5 4.5H13.5M5.5 4.5V2.5H10.5V4.5M3.5 4.5L4.2 13.5H11.8L12.5 4.5" stroke-linecap="round" stroke-linejoin="round" />
+                                  </svg>
+                                </span>
+                              </div>
+                            </article>
+                          </div>
+                        </section>
+                      </div>
+                    </div>
+                  </section>
+
+                  <aside class="pane" data-screen="panel" hidden>
+                    <div class="pane-tabs">
+                      <div class="pane-tab-group">
+                        <span class="pane-tab is-active" data-pane-tab="review">审查 <i class="pane-count">2</i></span>
+                        <span class="pane-tab" data-pane-tab="browser">浏览器</span>
+                        <span class="pane-tab" data-pane-tab="terminal">终端</span>
+                      </div>
+                      <span class="pane-tools" aria-hidden="true">
+                        <span>
+                          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2">
+                            <path d="M3 8H13M13 8L8.5 3.5M13 8L8.5 12.5" stroke-linecap="round" stroke-linejoin="round" />
+                          </svg>
+                        </span>
+                        <span>
+                          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2">
+                            <path d="M4.5 11.5L8 8M8 8L11.5 4.5M8 8L4.5 4.5M8 8L11.5 11.5" stroke-linecap="round" />
+                          </svg>
+                        </span>
+                      </span>
+                    </div>
+
+                    <div class="pane-body">
+                      <section class="review" data-pane="review">
+                        <div class="review-files">
+                          <label class="review-filter">
+                            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2">
+                              <path d="M11.5 7C11.5 9.48528 9.48528 11.5 7 11.5C4.51472 11.5 2.5 9.48528 2.5 7C2.5 4.51472 4.51472 2.5 7 2.5C9.48528 2.5 11.5 4.51472 11.5 7Z" />
+                              <path d="M13.5 13.5L10.5 10.5" stroke-linecap="round" />
+                            </svg>
+                            <input type="search" placeholder="筛选文件" aria-label="筛选文件" autocomplete="off" />
+                          </label>
+                          <div class="review-treehead">
+                            <span>未提交的更改</span>
+                            <span>2 个文件</span>
+                          </div>
+                          <button class="review-file is-active" type="button" data-file="upload">
+                            <span class="review-kind">M</span>
+                            <span class="review-path">src/upload.ts</span>
+                            <span class="review-stat"><b>+12</b><i>−4</i></span>
+                          </button>
+                          <button class="review-file" type="button" data-file="test">
+                            <span class="review-kind">M</span>
+                            <span class="review-path">src/upload.test.ts</span>
+                            <span class="review-stat"><b>+18</b><i>−2</i></span>
+                          </button>
+                        </div>
+                        <div class="review-diff">
+                          <header class="review-diff-head">
+                            <div class="review-diff-file">
+                              <span data-diff-name>src/upload.ts</span>
+                              <span class="review-diff-meta" data-diff-meta>+12 −4</span>
+                            </div>
+                            <span class="review-style">统一视图</span>
+                          </header>
+                          <div class="review-code" data-diff-file="upload">
+                            <div class="diff-hunk">@@ -1,8 +1,14 @@</div>
+                            <div class="diff-line"><span class="diff-ln">1</span><span class="diff-sign"></span><span class="diff-tx"> import { request } from "./client"</span></div>
+                            <div class="diff-line"><span class="diff-ln">2</span><span class="diff-sign"></span><span class="diff-tx"> </span></div>
+                            <div class="diff-line"><span class="diff-ln">3</span><span class="diff-sign"></span><span class="diff-tx"> export async function upload(file: File) {</span></div>
+                            <div class="diff-line" data-kind="del"><span class="diff-ln">4</span><span class="diff-sign">−</span><span class="diff-tx">-  const body = await file.arrayBuffer()</span></div>
+                            <div class="diff-line" data-kind="del"><span class="diff-ln">5</span><span class="diff-sign">−</span><span class="diff-tx">-  return request("/api/upload", { method: "POST", body })</span></div>
+                            <div class="diff-line" data-kind="add"><span class="diff-ln">4</span><span class="diff-sign">+</span><span class="diff-tx">+  const body = file.stream()</span></div>
+                            <div class="diff-line" data-kind="add"><span class="diff-ln">5</span><span class="diff-sign">+</span><span class="diff-tx">+  const length = file.size</span></div>
+                            <div class="diff-line" data-kind="add"><span class="diff-ln">6</span><span class="diff-sign">+</span><span class="diff-tx">+  return request("/api/upload", {</span></div>
+                            <div class="diff-line" data-kind="add"><span class="diff-ln">7</span><span class="diff-sign">+</span><span class="diff-tx">+    method: "POST",</span></div>
+                            <div class="diff-line" data-kind="add"><span class="diff-ln">8</span><span class="diff-sign">+</span><span class="diff-tx">+    body,</span></div>
+                            <div class="diff-line" data-kind="add"><span class="diff-ln">9</span><span class="diff-sign">+</span><span class="diff-tx">+    headers: { "content-length": String(length) },</span></div>
+                            <div class="diff-line"><span class="diff-ln">10</span><span class="diff-sign"></span><span class="diff-tx"> }</span></div>
+                            <div class="diff-hunk">@@ -18,3 +24,5 @@ export function abort(id: string) {</div>
+                            <div class="diff-line"><span class="diff-ln">18</span><span class="diff-sign"></span><span class="diff-tx"> }</span></div>
+                            <div class="diff-line" data-kind="add"><span class="diff-ln">24</span><span class="diff-sign">+</span><span class="diff-tx">+export const limit = 20 * 1024 * 1024</span></div>
+                            <div class="diff-line" data-kind="add"><span class="diff-ln">25</span><span class="diff-sign">+</span><span class="diff-tx">+export const conflict = 409</span></div>
+                          </div>
+                          <div class="review-code" data-diff-file="test" hidden>
+                            <div class="diff-hunk">@@ -1,6 +1,12 @@</div>
+                            <div class="diff-line"><span class="diff-ln">1</span><span class="diff-sign"></span><span class="diff-tx"> import { expect, test } from "bun:test"</span></div>
+                            <div class="diff-line"><span class="diff-ln">2</span><span class="diff-sign"></span><span class="diff-tx"> import { upload } from "../src/upload"</span></div>
+                            <div class="diff-line"><span class="diff-ln">3</span><span class="diff-sign"></span><span class="diff-tx"> </span></div>
+                            <div class="diff-line"><span class="diff-ln">4</span><span class="diff-sign"></span><span class="diff-tx"> test("streams the request body", async () => {</span></div>
+                            <div class="diff-line"><span class="diff-ln">5</span><span class="diff-sign"></span><span class="diff-tx">   const res = await upload(file)</span></div>
+                            <div class="diff-line"><span class="diff-ln">6</span><span class="diff-sign"></span><span class="diff-tx">   expect(res.status).toBe(200)</span></div>
+                            <div class="diff-line" data-kind="add"><span class="diff-ln">7</span><span class="diff-sign">+</span><span class="diff-tx">+  expect(file.stream).toHaveBeenCalled()</span></div>
+                            <div class="diff-line"><span class="diff-ln">8</span><span class="diff-sign"></span><span class="diff-tx"> })</span></div>
+                            <div class="diff-line" data-kind="add"><span class="diff-ln">9</span><span class="diff-sign">+</span><span class="diff-tx">+</span></div>
+                            <div class="diff-line" data-kind="add"><span class="diff-ln">10</span><span class="diff-sign">+</span><span class="diff-tx">+test("rejects bodies over 20 MB", async () => {</span></div>
+                            <div class="diff-line" data-kind="add"><span class="diff-ln">11</span><span class="diff-sign">+</span><span class="diff-tx">+  expect(await upload(bigFile)).toBe(413)</span></div>
+                            <div class="diff-line" data-kind="add"><span class="diff-ln">12</span><span class="diff-sign">+</span><span class="diff-tx">+})</span></div>
+                          </div>
+                        </div>
+                      </section>
+
+                      <section class="web" data-pane="browser" hidden>
+                        <div class="web-bar">
+                          <span class="web-nav" aria-hidden="true">
+                            <span>
+                              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2">
+                                <path d="M13 8H3M3 8L7.5 3.5M3 8L7.5 12.5" stroke-linecap="round" stroke-linejoin="round" />
+                              </svg>
+                            </span>
+                            <span>
+                              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2">
+                                <path d="M3 8H13M13 8L8.5 3.5M13 8L8.5 12.5" stroke-linecap="round" stroke-linejoin="round" />
+                              </svg>
+                            </span>
+                            <span>
+                              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2">
+                                <path d="M13 6A5.2 5.2 0 1 0 13.2 8.8M13 2.8v3.2h-3.2" stroke-linecap="round" stroke-linejoin="round" />
+                              </svg>
+                            </span>
+                          </span>
+                          <span class="web-address">
+                            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3">
+                              <rect x="3.5" y="7" width="9" height="6.5" rx="1.5" />
+                              <path d="M5.5 7V5C5.5 3.6 6.6 2.5 8 2.5C9.4 2.5 10.5 3.6 10.5 5V7" stroke-linecap="round" />
+                            </svg>
+                            <span>localhost:4173</span>
+                          </span>
+                          <span class="web-actions" aria-hidden="true">
+                            <span>
+                              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2">
+                                <path d="M5 8C5 8.55228 4.55228 9 4 9C3.44772 9 3 8.55228 3 8C3 7.44772 3.44772 7 4 7C4.55228 7 5 7.44772 5 8Z" fill="currentColor" />
+                                <path d="M9 8C9 8.55228 8.55228 9 8 9C7.44772 9 7 8.55228 7 8C7 7.44772 7.44772 7 8 7C8.55228 7 9 7.44772 9 8Z" fill="currentColor" />
+                                <path d="M13 8C13 8.55228 12.5523 9 12 9C11.4477 9 11 8.55228 11 8C11 7.44772 11.4477 7 12 7C12.5523 7 13 7.44772 13 8Z" fill="currentColor" />
+                              </svg>
+                            </span>
+                          </span>
+                        </div>
+                        <div class="web-view">
+                          <div class="web-page">
+                            <header class="web-page-head">
+                              <span class="web-dot"></span>
+                              <b>流式上传 · 调试台</b>
+                              <span class="web-badge">本地预览</span>
+                            </header>
+                            <div class="web-page-body">
+                              <p class="web-kicker">UPLOAD / STREAM</p>
+                              <h2>分片上传，边读边传</h2>
+                              <p class="web-copy">请求体上限 20 MB，超出返回 413；分片用 x-upload-id 关联同一次上传。</p>
+                              <div class="web-drop">
+                                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3">
+                                  <path d="M8 10.5V2.5M11.5 6L8 2.5L4.5 6" stroke-linecap="round" stroke-linejoin="round" />
+                                  <path d="M2.5 10.5V13.5H13.5V10.5" stroke-linecap="round" stroke-linejoin="round" />
+                                </svg>
+                                <span>把文件拖到这里</span>
+                                <small>或点击选择文件</small>
+                              </div>
+                              <div class="web-upload">
+                                <div class="web-upload-head"><span>upload-api.md</span><span>8.0 / 20 MB</span></div>
+                                <div class="web-progress"><i></i></div>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </section>
+
+                      <section class="term" data-pane="terminal" hidden>
+                        <div class="term-session">
+                          <div class="term-line term-dim">vulkara ~/Projects/vulkara · master</div>
+                          <div class="term-line term-cmd"><span>$</span><span data-term-cmd>bun test src/upload</span><span class="term-caret"></span></div>
+                          <div class="term-out" data-term-out>
+                            <div class="term-line term-dim">bun test v1.2.15</div>
+                            <div class="term-line term-file">src/upload.test.ts:</div>
+                            <div class="term-line term-pass">✓ 分片上传保留编号与序号 [1.20ms]</div>
+                            <div class="term-line term-pass">✓ 超过 20 MB 返回 413 [0.55ms]</div>
+                            <div class="term-line term-pass">✓ 编号冲突返回 409 [0.48ms]</div>
+                            <div class="term-line term-pass">✓ 流式读取请求体 [0.91ms]</div>
+                            <div class="term-line term-pass">✓ 失败分片按序号重试 [1.03ms]</div>
+                            <div class="term-line term-pass">✓ 合并已到达的分片 [0.62ms]</div>
+                            <div class="term-line"> </div>
+                            <div class="term-line term-pass">12 pass</div>
+                            <div class="term-line term-fail">0 fail</div>
+                            <div class="term-line term-metrics">18 expect() calls · Ran 12 tests across 1 file. [42.00ms]</div>
+                          </div>
+                        </div>
+                      </section>
+                    </div>
+                  </aside>
                 </main>
               </div>
 
@@ -903,6 +1256,38 @@ const chapters = [
                   </div>
                   <div class="kb-dialog-foot">
                     <button class="kb-ghost" type="button" data-hit="close-access">关闭</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="kb-layer mem-layer" data-mem-layer hidden>
+                <div class="kb-dialog mem-dialog" role="dialog" aria-modal="true" aria-label="新建记忆">
+                  <div class="kb-dialog-head">
+                    <h2>新建记忆</h2>
+                    <span class="kb-dialog-close" data-hit="mem-close">
+                      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3">
+                        <path d="M4.5 11.5L8 8M8 8L11.5 4.5M8 8L4.5 4.5M8 8L11.5 11.5" stroke-linecap="round" />
+                      </svg>
+                    </span>
+                  </div>
+                  <div class="kb-dialog-body">
+                    <div class="mem-scope" role="group" aria-label="作用域">
+                      <span class="is-active">全局</span>
+                      <span>项目</span>
+                    </div>
+                    <label class="kb-field">
+                      <span>记忆内容</span>
+                      <textarea data-hit="mem-input" placeholder="一句独立、可复述的事实或偏好"></textarea>
+                      <small>助手在每轮对话中都会看到这句话。</small>
+                    </label>
+                    <label class="kb-field">
+                      <span>标签</span>
+                      <input type="text" placeholder="每个标签一两个词" autocomplete="off" />
+                    </label>
+                  </div>
+                  <div class="kb-dialog-foot">
+                    <button class="kb-ghost" type="button" data-hit="mem-close">取消</button>
+                    <button class="kb-primary" type="button" data-hit="mem-save" disabled>保存</button>
                   </div>
                 </div>
               </div>
@@ -1215,7 +1600,6 @@ const chapters = [
           </div>
           <nav class="foot-nav" aria-label="页脚导航">
             <a href={github} target="_blank" rel="noopener">GitHub ↗</a>
-            <a href={storeUrl}>下载服务 ↗</a>
             <a href={`${base}vix/`}>插件手册</a>
           </nav>
         </div>
