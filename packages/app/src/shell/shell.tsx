@@ -288,6 +288,9 @@ function ReplicaLayer(props: ParentProps) {
   // A new chat keeps the window bar as a draggable strip only: no history controls, title or usage readout above the
   // welcome, so the empty state starts at the brand mark instead of under a toolbar.
   const empty = () => welcome() || layout.route().type === "draft"
+  // The starfield only takes over the window once every sidebar is out of the way; with a column open the welcome
+  // keeps its ordinary surfaces.
+  const starfield = () => empty() && !showSidebar()
   const settingsOpen = () => layout.route().type === "settings"
   // A plugin page can take the window's top edge on the workspace side. The navigation column's head stays, so the
   // window is still draggable from it and the traffic lights keep their room. An immersive page takes that edge too:
@@ -397,8 +400,9 @@ function ReplicaLayer(props: ParentProps) {
       </Show>
       */}
 
-      {/* The home field spans the window's top edge, so the titlebar and the page below sit on one backdrop. */}
-      <Show when={empty()}>
+      {/* The home field spans the window's top edge once the sidebar is collapsed, so the titlebar and the page
+          below sit on one backdrop. */}
+      <Show when={starfield()}>
         <HomeStarfield />
       </Show>
 
