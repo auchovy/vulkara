@@ -8,7 +8,7 @@ import { Model } from "@vulkara/core/model"
 import { Plugin } from "@vulkara/core/plugin"
 import { Provider } from "@vulkara/core/provider"
 import { State } from "@vulkara/core/state"
-import { fromPromise } from "@vulkara/vix/promise/adapter"
+import { fromPromise } from "@vulkara/vkx/promise/adapter"
 import { testEffect } from "./lib/effect"
 import { PluginTestLayer } from "./plugin/fixture"
 

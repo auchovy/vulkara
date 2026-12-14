@@ -1,7 +1,7 @@
 export * as EmbeddedHost from "./host"
 
 import { SdkPlugins } from "@vulkara/core/plugin/sdk"
-import type { Plugin } from "@vulkara/vix/effect/plugin"
+import type { Plugin } from "@vulkara/vkx/effect/plugin"
 import { SessionRestart } from "@vulkara/core/session/execution/restart"
 import { Session } from "@vulkara/core/session"
 import { Workspace } from "@vulkara/core/workspace"

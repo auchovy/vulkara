@@ -8,8 +8,8 @@ import {
   type Context,
   type Persisted,
   type SessionRef,
-} from "@vulkara/vix/gui"
-import { liveAccessor, PluginContext } from "@vulkara/vix/gui/host"
+} from "@vulkara/vkx/gui"
+import { liveAccessor, PluginContext } from "@vulkara/vkx/gui/host"
 import type { Platform } from "@/runtime/platform/platform"
 import { flushPersisted } from "@/runtime/persistence/persist"
 import { Persist, persisted, removePersisted } from "@/runtime/persistence/storage"

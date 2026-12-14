@@ -1,6 +1,6 @@
 export * as HytimTools from "./tools.js"
 
-import type { ToolEditor } from "@vulkara/vix/promise/tool"
+import type { ToolEditor } from "@vulkara/vkx/promise/tool"
 import { optional } from "@vulkara/schema/schema"
 import { Tool } from "@vulkara/schema/tool"
 import { Schema } from "effect"

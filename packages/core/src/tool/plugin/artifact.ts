@@ -1,7 +1,7 @@
 export * as ArtifactTools from "./artifact.js"
 
 import { ToolFailure } from "@vulkara/ai/effect"
-import type { Context } from "@vulkara/vix/effect/plugin"
+import type { Context } from "@vulkara/vkx/effect/plugin"
 import { optional } from "@vulkara/schema/schema"
 import { Effect, Schema, Stream } from "effect"
 import { Artifact } from "../../artifact.js"

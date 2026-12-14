@@ -1,4 +1,4 @@
-import type { Plugin } from "@vulkara/vix/tui"
+import type { Plugin } from "@vulkara/vkx/tui"
 import { useTerminalDimensions } from "@opentui/solid"
 import { TextAttributes } from "@opentui/core"
 import { createSignal } from "solid-js"

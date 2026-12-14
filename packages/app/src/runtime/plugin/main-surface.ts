@@ -1,4 +1,4 @@
-import type { MainSurface } from "@vulkara/vix/gui"
+import type { MainSurface } from "@vulkara/vkx/gui"
 
 /** One contributed main surface, with the plugin that contributed it. */
 export type MainSurfaceEntry = {

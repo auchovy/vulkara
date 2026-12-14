@@ -1,5 +1,5 @@
 import type { PluginInfo } from "@vulkara/client"
-import { Plugin } from "@vulkara/vix/tui"
+import { Plugin } from "@vulkara/vkx/tui"
 import path from "path"
 import { createEffect, createMemo, createResource, createSignal, onCleanup, onMount, Show } from "solid-js"
 import { DialogErrorDetails } from "../../component/dialog-error-details"

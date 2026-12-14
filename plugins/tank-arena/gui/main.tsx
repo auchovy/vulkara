@@ -1,4 +1,4 @@
-import { MainSurface, Plugin, Style } from "@vulkara/vix/gui"
+import { MainSurface, Plugin, Style } from "@vulkara/vkx/gui"
 import { catalog } from "./i18n.js"
 import { Page } from "./page.js"
 import { css } from "./styles.js"

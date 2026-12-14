@@ -1,7 +1,7 @@
 export * as BrowserConnection from "./connection.js"
 
-import type { Context } from "@vulkara/vix/effect/plugin"
-import type { RpcRegistration } from "@vulkara/vix/effect/rpc"
+import type { Context } from "@vulkara/vkx/effect/plugin"
+import type { RpcRegistration } from "@vulkara/vkx/effect/rpc"
 import type { Session } from "@vulkara/schema/session"
 import { Tool } from "@vulkara/schema/tool"
 import { Deferred, Effect, Schema, Stream } from "effect"

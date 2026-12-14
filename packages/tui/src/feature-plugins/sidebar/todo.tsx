@@ -1,4 +1,4 @@
-import { Plugin } from "@vulkara/vix/tui"
+import { Plugin } from "@vulkara/vkx/tui"
 import { createMemo, For, Show } from "solid-js"
 import { TodoItem } from "../../component/todo-item"
 import { sessionTodos } from "../../util/todo"

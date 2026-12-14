@@ -1,5 +1,5 @@
 import { batch, createMemo, createSignal, lazy, onCleanup, Show, Suspense, type ParentProps } from "solid-js"
-import { runsOn, type Bridge, type Entry } from "@vulkara/vix/gui/host"
+import { runsOn, type Bridge, type Entry } from "@vulkara/vkx/gui/host"
 import { builtins } from "./builtins"
 import { PluginGuiLoader, type PluginGui } from "./plugins"
 import { createMenubarItems, MenubarItemsProvider } from "./menubar-items"

@@ -1,9 +1,9 @@
 import { createMemo } from "solid-js"
 import { turnReferences } from "@vulkara/session-ui/references"
 import { ReferencesPanel } from "@vulkara/session-ui/references/panel"
-import { usePlugin, type MountedSession } from "@vulkara/vix/gui"
+import { usePlugin, type MountedSession } from "@vulkara/vkx/gui"
 import type References from "./index"
-import { Browser } from "@vulkara/vix/gui/browser"
+import { Browser } from "@vulkara/vkx/gui/browser"
 
 export default function ReferencesTab(props: { session: MountedSession; from: () => string | undefined }) {
   const ctx = usePlugin<typeof References>()

@@ -1,6 +1,6 @@
 export * as ConfigCompatibilityPlugin from "./compatibility.js"
 
-import { define } from "@vulkara/vix/effect/plugin"
+import { define } from "@vulkara/vkx/effect/plugin"
 import { FSUtil } from "@vulkara/util/fs-util"
 import path from "path"
 import { Effect, FiberMap, PubSub, Semaphore, Stream } from "effect"

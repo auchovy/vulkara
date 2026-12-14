@@ -1,6 +1,6 @@
 export * as ConfigFormatterPlugin from "./formatter.js"
 
-import { define } from "@vulkara/vix/effect/plugin"
+import { define } from "@vulkara/vkx/effect/plugin"
 import type { Entry } from "@vulkara/schema/config"
 import type { ConfigFormatter } from "@vulkara/schema/config/formatter"
 import { FSUtil } from "@vulkara/util/fs-util"

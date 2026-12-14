@@ -20,8 +20,8 @@ import type {
   SessionReviewFocus,
   SessionReviewLineComment,
 } from "@vulkara/session-ui/session-review"
-import { usePlugin, usePanel, type MountedSession, type PanelSidebar, type SessionScreen } from "@vulkara/vix/gui"
-import { FileTree, OpenInApp } from "@vulkara/vix/gui/file"
+import { usePlugin, usePanel, type MountedSession, type PanelSidebar, type SessionScreen } from "@vulkara/vkx/gui"
+import { FileTree, OpenInApp } from "@vulkara/vkx/gui/file"
 import type Review from "./index"
 import {
   applyFileListKeyDown,

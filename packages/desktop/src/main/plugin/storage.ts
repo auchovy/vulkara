@@ -1,5 +1,5 @@
-import type { BuiltinMainStorage, MainStoreFrom } from "@vulkara/vix/gui/builtin"
-import type { Mutable } from "@vulkara/vix/gui/main"
+import type { BuiltinMainStorage, MainStoreFrom } from "@vulkara/vkx/gui/builtin"
+import type { Mutable } from "@vulkara/vkx/gui/main"
 import { Option, Schema } from "effect"
 import type { StateStore } from "../storage/state"
 import type { SettingsStore } from "../storage/store"

@@ -8,7 +8,7 @@ import { TextShimmer } from "@vulkara/ui/text-shimmer"
 import { Tooltip } from "@vulkara/ui/tooltip"
 import { showToast } from "@vulkara/ui/toast"
 import { Markdown } from "@vulkara/session-ui/markdown"
-import { usePlugin, type MountedSession } from "@vulkara/vix/gui"
+import { usePlugin, type MountedSession } from "@vulkara/vkx/gui"
 import type { BtwModel } from "./model"
 
 export default function SessionBtwPanel(props: { btw: BtwModel; session: MountedSession; id: string }) {

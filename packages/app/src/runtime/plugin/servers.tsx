@@ -12,7 +12,7 @@ import {
 } from "solid-js"
 import { reconcile } from "solid-js/store"
 import { Schema } from "effect"
-import { MenuItem, Server, type ServerEntry } from "@vulkara/vix/gui"
+import { MenuItem, Server, type ServerEntry } from "@vulkara/vkx/gui"
 import { Persistence } from "@/runtime/persistence/schema"
 import { Persist, persisted } from "@/runtime/persistence/storage"
 import {

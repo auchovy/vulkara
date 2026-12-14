@@ -1,6 +1,6 @@
 import { Effect } from "effect"
 import { HttpClient } from "effect/http"
-import { define } from "@vulkara/vix/effect/plugin"
+import { define } from "@vulkara/vkx/effect/plugin"
 import { IntegrationConnection } from "../../integration/connection.js"
 import { ModalModels } from "../../modal/models.js"
 import { Provider } from "../../provider.js"

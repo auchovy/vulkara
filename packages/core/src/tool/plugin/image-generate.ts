@@ -2,7 +2,7 @@ export * as ImageGenerateTool from "./image-generate.js"
 
 import path from "path"
 import { ToolFailure } from "@vulkara/ai/effect"
-import type { Context } from "@vulkara/vix/effect/plugin"
+import type { Context } from "@vulkara/vkx/effect/plugin"
 import type { Document, Entry } from "@vulkara/schema/config"
 import { Identifier } from "@vulkara/schema/identifier"
 import { Global } from "@vulkara/util/global"

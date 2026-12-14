@@ -1,6 +1,6 @@
 export * as ConfigReferencePlugin from "./reference.js"
 
-import { define } from "@vulkara/vix/effect/plugin"
+import { define } from "@vulkara/vkx/effect/plugin"
 import { Document } from "@vulkara/schema/config"
 import { ConfigReference } from "@vulkara/schema/config/reference"
 import path from "path"

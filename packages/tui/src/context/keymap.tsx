@@ -1,4 +1,4 @@
-import type { KeymapActive, KeymapCommand, KeymapLayer, KeymapPending } from "@vulkara/vix/tui/context"
+import type { KeymapActive, KeymapCommand, KeymapLayer, KeymapPending } from "@vulkara/vkx/tui/context"
 import { InputRenderable, TextareaRenderable, type KeyEvent, type Renderable } from "@opentui/core"
 import { stringifyKeyStroke, type Binding, type CommandContext } from "@opentui/keymap"
 import {
@@ -165,7 +165,7 @@ function Provider(props: ParentProps<{ config?: KeymapConfig }>) {
   )
 }
 
-export type { KeymapCommand, KeymapLayer } from "@vulkara/vix/tui/context"
+export type { KeymapCommand, KeymapLayer } from "@vulkara/vkx/tui/context"
 
 export interface Keymap {
   /** Dispatches a reachable command by ID. */

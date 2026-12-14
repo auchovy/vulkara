@@ -62,7 +62,7 @@
     "@vulkara/client": "workspace:*",
     "@vulkara/schema": "workspace:*",
     "@vulkara/gui-plugins": "workspace:*",
-    "@vulkara/vix": "workspace:*",
+    "@vulkara/vkx": "workspace:*",
     "@vulkara/session-ui": "workspace:*",
     "@vulkara/ui": "workspace:*",
     "@vulkara/util": "workspace:*",

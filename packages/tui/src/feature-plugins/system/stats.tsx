@@ -1,5 +1,5 @@
 import type { SessionStatsInfo } from "@vulkara/client"
-import { Plugin } from "@vulkara/vix/tui"
+import { Plugin } from "@vulkara/vkx/tui"
 import { activityCalendar } from "@vulkara/util/activity-calendar"
 import { TextAttributes } from "@opentui/core"
 import { useTerminalDimensions } from "@opentui/solid"

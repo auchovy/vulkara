@@ -1,6 +1,6 @@
 export * as McpCodeModeDefaultsPlugin from "./mcp-codemode-defaults.js"
 
-import { define } from "@vulkara/vix/effect/plugin"
+import { define } from "@vulkara/vkx/effect/plugin"
 import { Effect } from "effect"
 
 // Defaults that make known MCP servers work well with Vulkara Code Mode, so a server's own Code Mode never ends up

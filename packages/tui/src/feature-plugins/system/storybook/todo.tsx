@@ -1,4 +1,4 @@
-import type { Plugin } from "@vulkara/vix/tui"
+import type { Plugin } from "@vulkara/vkx/tui"
 import type { SessionMessageInfo } from "@vulkara/client"
 import { useTerminalDimensions } from "@opentui/solid"
 import { createMemo, createSignal, For } from "solid-js"

@@ -11,8 +11,8 @@ import {
 } from "solid-js"
 import { produce, reconcile, type SetStoreFunction } from "solid-js/store"
 import { Predicate } from "effect"
-import type { Mutable, Persisted, SessionRef } from "@vulkara/vix/gui"
-import type { BuiltinStoreFrom } from "@vulkara/vix/gui/builtin"
+import type { Mutable, Persisted, SessionRef } from "@vulkara/vkx/gui"
+import type { BuiltinStoreFrom } from "@vulkara/vkx/gui/builtin"
 import { Persist, type persisted } from "@/runtime/persistence/storage"
 import type { SessionStateKey } from "@/runtime/server/scope"
 

@@ -1,5 +1,5 @@
 import type { PluginInfo } from "@vulkara/client"
-import type { Plugin } from "@vulkara/vix/tui"
+import type { Plugin } from "@vulkara/vkx/tui"
 import type { MarkdownCodeBlockRenderer, MarkdownOptions } from "@opentui/core"
 import {
   batch,
@@ -16,8 +16,8 @@ import {
 import path from "path"
 import { stat } from "fs/promises"
 import { fileURLToPath } from "url"
-import type { Page } from "@vulkara/vix/tui/context"
-import { Host } from "@vulkara/vix/host"
+import type { Page } from "@vulkara/vkx/tui/context"
+import { Host } from "@vulkara/vkx/host"
 import { resolveSlots, type Claim } from "./structure"
 import { createStore, produce, reconcile as reconcileStore, unwrap } from "solid-js/store"
 import { isDeepEqual } from "remeda"

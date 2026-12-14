@@ -15,7 +15,7 @@ import {
   type SessionRef,
   type Storage,
   type Toasts,
-} from "@vulkara/vix/gui"
+} from "@vulkara/vkx/gui"
 import { defaultTitle, titleNumber } from "./title"
 import {
   initialState,

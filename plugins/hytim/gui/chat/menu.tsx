@@ -1,4 +1,4 @@
-import type { Context } from "@vulkara/vix/gui"
+import type { Context } from "@vulkara/vkx/gui"
 import { For, Show, createSignal, onCleanup, onMount } from "solid-js"
 import { text } from "./i18n.js"
 

@@ -1,7 +1,7 @@
 import { Browser } from "@vulkara/plugin-browser/rpc"
 import { uuid } from "@vulkara/util/uuid"
 import { Schema } from "effect"
-import type { ComposerNote } from "@vulkara/vix/gui"
+import type { ComposerNote } from "@vulkara/vkx/gui"
 import type { PaneElement } from "./ipc"
 
 /** A comment on a picked element. The ref is absent once the page navigated. */

@@ -1,4 +1,4 @@
-import type { IpcImpl, IpcProvider, MainContext } from "@vulkara/vix/gui/main"
+import type { IpcImpl, IpcProvider, MainContext } from "@vulkara/vkx/gui/main"
 import { Schema } from "effect"
 import { createHash } from "node:crypto"
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
@@ -142,7 +142,7 @@ export function provideChatIpc(ctx: MainContext): IpcProvider<typeof ChatIpc.spe
     return next
   }
   // 插件自带的桥接安装在 exc 下；打包布局与版本无关，路径固定。
-  const pluginRoot = join(homedir(), ".vulkara", "vix", "changhong.hytim")
+  const pluginRoot = join(homedir(), ".vulkara", "vkx", "changhong.hytim")
 
   let current = emptyState("loading")
   let selected = ""

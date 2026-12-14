@@ -2,9 +2,9 @@ import { DiffChanges } from "@vulkara/ui/diff-changes"
 import { Icon } from "@vulkara/ui/icon"
 import { Menu } from "@vulkara/ui/menu"
 import { createMemo, onCleanup, Show } from "solid-js"
-import { createKeyed, usePlugin, type MountedSession, type SessionScreen } from "@vulkara/vix/gui"
+import { createKeyed, usePlugin, type MountedSession, type SessionScreen } from "@vulkara/vkx/gui"
 import type Details from "./index"
-import { Changes } from "@vulkara/vix/gui/review"
+import { Changes } from "@vulkara/vkx/gui/review"
 
 export default function SessionLocationMenu(props: { session: MountedSession; screen: SessionScreen; shown: boolean }) {
   const ctx = usePlugin<typeof Details>()

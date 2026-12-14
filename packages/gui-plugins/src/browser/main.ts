@@ -1,5 +1,5 @@
-import { builtinMainContext } from "@vulkara/vix/gui/builtin"
-import type { Plugin } from "@vulkara/vix/gui/main"
+import { builtinMainContext } from "@vulkara/vkx/gui/builtin"
+import type { Plugin } from "@vulkara/vkx/gui/main"
 import type { Pane } from "./pane"
 import { RefsStore } from "./refs"
 import { BrowserPane } from "./ipc"

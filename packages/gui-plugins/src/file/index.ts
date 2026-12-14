@@ -1,5 +1,5 @@
-import { builtinCatalog } from "@vulkara/vix/gui/builtin"
-import { Plugin, Store } from "@vulkara/vix/gui"
+import { builtinCatalog } from "@vulkara/vkx/gui/builtin"
+import { Plugin, Store } from "@vulkara/vkx/gui"
 import { Schema } from "effect"
 import { OpenAppPreferences } from "./apps"
 import en from "./i18n/en"

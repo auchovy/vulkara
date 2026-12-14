@@ -1,15 +1,15 @@
-# `@vulkara/vix`
+# `@vulkara/vkx`
 
 Authoring interfaces and runtime loader support for Vulkara V2 plugins:
 
-- `@vulkara/vix` — [Promise plugin API](./src/README.md)
-- `@vulkara/vix/effect` — [Effect plugin API](./src/effect/README.md)
-- `@vulkara/vix/rpc` — portable RPC contract definitions
-- `@vulkara/vix/tui` — terminal UI plugin API
+- `@vulkara/vkx` — [Promise plugin API](./src/README.md)
+- `@vulkara/vkx/effect` — [Effect plugin API](./src/effect/README.md)
+- `@vulkara/vkx/rpc` — portable RPC contract definitions
+- `@vulkara/vkx/tui` — terminal UI plugin API
 
 ## Packaging And Runtime `effect`
 
-When the Vulkara CLI loads server or TUI plugins, it resolves imports of `effect`, exported `effect/*` subpaths, and `@vulkara/vix` entrypoints (including imports from dependencies inside a plugin's `node_modules`) to the host's runtime module instances so fibers, loggers, and `Schema` parsers share one copy.
+When the Vulkara CLI loads server or TUI plugins, it resolves imports of `effect`, exported `effect/*` subpaths, and `@vulkara/vkx` entrypoints (including imports from dependencies inside a plugin's `node_modules`) to the host's runtime module instances so fibers, loggers, and `Schema` parsers share one copy.
 
 - Declare `"effect": "^4.0.0"` as a `peerDependency` (and `devDependency` for local type-checking and testing) rather than a bundled runtime dependency.
 - Do not bundle `effect` into published plugin files; if you build with a bundler, keep `effect` and `effect/*` external. Two copies of `effect` do not share fiber, logger, or `Schema` internals.

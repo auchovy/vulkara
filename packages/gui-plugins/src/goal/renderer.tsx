@@ -1,6 +1,6 @@
 import { onCleanup, Show } from "solid-js"
 import { createStore } from "solid-js/store"
-import { ComposerPill, createKeyed, type ComposerPillProps, type Plugin } from "@vulkara/vix/gui"
+import { ComposerPill, createKeyed, type ComposerPillProps, type Plugin } from "@vulkara/vkx/gui"
 import { Goal } from "@vulkara/schema/goal"
 import { Button } from "@vulkara/ui/button"
 import { showToast } from "@vulkara/ui/toast"

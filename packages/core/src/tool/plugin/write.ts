@@ -6,7 +6,7 @@
  */
 export * as WriteTool from "./write.js"
 
-import type { Context } from "@vulkara/vix/effect/plugin"
+import type { Context } from "@vulkara/vkx/effect/plugin"
 import { ToolFailure } from "@vulkara/ai/effect"
 import { Effect, Schema } from "effect"
 import { FileWrite } from "../../file-write.js"

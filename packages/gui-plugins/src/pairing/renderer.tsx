@@ -1,6 +1,6 @@
 import { lazy, onCleanup, Suspense } from "solid-js"
-import { Command, SettingsPage, type Plugin } from "@vulkara/vix/gui"
-import { onIdle } from "@vulkara/vix/gui/builtin"
+import { Command, SettingsPage, type Plugin } from "@vulkara/vkx/gui"
+import { onIdle } from "@vulkara/vkx/gui/builtin"
 import { Pairing } from "./contract"
 import type definition from "./index"
 

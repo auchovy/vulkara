@@ -5,7 +5,7 @@ import { showToast } from "@vulkara/ui/toast"
 import { comparablePath, containsDirectory, getFilename, sameDirectory } from "@vulkara/util/path"
 import { createStore } from "solid-js/store"
 import { For, onCleanup, Show, type ComponentProps, type JSX } from "solid-js"
-import { createKeyed, usePlugin, type Project, type MountedSession } from "@vulkara/vix/gui"
+import { createKeyed, usePlugin, type Project, type MountedSession } from "@vulkara/vkx/gui"
 import { workspaceDirectories } from "./paths"
 
 export function SessionWorkspaceMenu(props: {

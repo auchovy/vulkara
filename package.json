@@ -134,7 +134,7 @@
     "turbo": "2.10.2"
   },
   "dependencies": {
-    "@vulkara/vix": "workspace:*",
+    "@vulkara/vkx": "workspace:*",
     "@vulkara/script": "workspace:*",
     "typescript": "catalog:"
   },

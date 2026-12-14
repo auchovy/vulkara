@@ -1,5 +1,5 @@
 import { artifactKind, artifactMime, type ArtifactKind } from "@vulkara/util/artifact"
-import type { FileContent } from "@vulkara/vix/gui"
+import type { FileContent } from "@vulkara/vkx/gui"
 
 /** Kinds whose raw bytes are kept so media elements and binary viewers can read them without a text round trip. */
 const binaryKinds = new Set<ArtifactKind>([

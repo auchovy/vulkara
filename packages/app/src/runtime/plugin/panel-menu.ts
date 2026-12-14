@@ -1,5 +1,5 @@
 import { createMemo } from "solid-js"
-import { MenuItem, type SessionPanelMenuItem } from "@vulkara/vix/gui"
+import { MenuItem, type SessionPanelMenuItem } from "@vulkara/vkx/gui"
 import { usePluginHost } from "./host"
 
 export type SessionPanelMenuEntry = {

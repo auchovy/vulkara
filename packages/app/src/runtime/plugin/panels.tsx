@@ -18,9 +18,9 @@ import {
   SESSION_REVIEW_V2_SIDEBAR_WIDTH_MAX,
   SESSION_REVIEW_V2_SIDEBAR_WIDTH_MIN,
 } from "@vulkara/session-ui/v2/session-review-v2"
-import type { PanelFrame, PanelSidebar, MountedSession, SessionScreen } from "@vulkara/vix/gui"
-import { BuiltinPanel, type BuiltinPanelTab } from "@vulkara/vix/gui/builtin"
-import { PanelContext } from "@vulkara/vix/gui/host"
+import type { PanelFrame, PanelSidebar, MountedSession, SessionScreen } from "@vulkara/vkx/gui"
+import { BuiltinPanel, type BuiltinPanelTab } from "@vulkara/vkx/gui/builtin"
+import { PanelContext } from "@vulkara/vkx/gui/host"
 import { same } from "@/runtime/persistence/equality"
 import { sessionTabPane, type SessionPane, type SessionTabs } from "@/shell/state/session-tabs"
 import { Persist, persisted } from "@/runtime/persistence/storage"

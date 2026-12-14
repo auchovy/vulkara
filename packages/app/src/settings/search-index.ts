@@ -1,4 +1,4 @@
-import type { SettingsPage } from "@vulkara/vix/gui"
+import type { SettingsPage } from "@vulkara/vkx/gui"
 import type { useLanguage } from "@/runtime/i18n/language"
 import type { LocalProject } from "@/shell/state/layout"
 import { displayName } from "@vulkara/ui/project-avatar"

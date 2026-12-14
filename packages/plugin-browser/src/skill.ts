@@ -1,6 +1,6 @@
 export * as BrowserSkill from "./skill.js"
 
-import { SkillPackage } from "@vulkara/vix/skill-package"
+import { SkillPackage } from "@vulkara/vkx/skill-package"
 import { Skill } from "@vulkara/schema/skill"
 
 export const id = Skill.ID.make("browser")

@@ -1,5 +1,5 @@
 import { builtins } from "@vulkara/gui-plugins/renderer"
-import type { Entry } from "@vulkara/vix/gui/host"
+import type { Entry } from "@vulkara/vkx/gui/host"
 
 export { builtins }
 

@@ -1,6 +1,6 @@
 import { createMemo, createSignal, For, Show } from "solid-js"
 import type { JSX } from "solid-js"
-import { createKeyed, createLatest, SearchProvider, SettingsPage, Style, type Plugin } from "@vulkara/vix/gui"
+import { createKeyed, createLatest, SearchProvider, SettingsPage, Style, type Plugin } from "@vulkara/vkx/gui"
 import { SegmentedControl, SegmentedControlItem } from "@vulkara/ui/segmented-control"
 import { Memory } from "@vulkara/schema/memory"
 import type definition from "./index"

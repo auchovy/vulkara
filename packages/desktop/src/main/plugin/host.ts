@@ -8,7 +8,7 @@ import {
   type BridgeMenubarItem,
   type Entry,
   type Scope,
-} from "@vulkara/vix/gui/host"
+} from "@vulkara/vkx/gui/host"
 import {
   MenubarItem,
   type Plugin,
@@ -32,8 +32,8 @@ import {
   type ServerEndpoint,
   type ServerEndpoints,
   type Windows,
-} from "@vulkara/vix/gui/main"
-import type { BuiltinCatalog, BuiltinMainContext, Lifecycle } from "@vulkara/vix/gui/builtin"
+} from "@vulkara/vkx/gui/main"
+import type { BuiltinCatalog, BuiltinMainContext, Lifecycle } from "@vulkara/vkx/gui/builtin"
 import type { VulkaraClient, PluginGuiBundle } from "@vulkara/client"
 import { Exit, Match, Predicate, Schema } from "effect"
 import type { PluginEndpoint, PluginInstalled } from "../../shared/ipc-rpc/plugins"

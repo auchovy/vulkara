@@ -1,4 +1,4 @@
-import { Plugin } from "@vulkara/vix/tui"
+import { Plugin } from "@vulkara/vkx/tui"
 import { createMemo, Show } from "solid-js"
 import { useTerminalDimensions } from "@opentui/solid"
 import { FilePath } from "../../ui/file-path"

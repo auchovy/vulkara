@@ -5,18 +5,18 @@ import {
   mainOnlyModule,
   type PluginModule,
   type Entry,
-} from "@vulkara/vix/gui/host"
+} from "@vulkara/vkx/gui/host"
 
 // Plugin bundles share the host's module instances, so tokens, contexts and schemas they import are the same objects
 // the host checks against. In a window, the main SDK's name resolves to the window SDK.
 const modules = {
   effect: () => import("effect"),
-  "@vulkara/vix/gui": () => import("@vulkara/vix/gui"),
-  "@vulkara/vix/gui/main": () => import("@vulkara/vix/gui"),
-  "@vulkara/vix/gui/file": () => import("@vulkara/vix/gui/file"),
-  "@vulkara/vix/gui/review": () => import("@vulkara/vix/gui/review"),
-  "@vulkara/vix/gui/browser": () => import("@vulkara/vix/gui/browser"),
-  "@vulkara/vix/rpc": () => import("@vulkara/vix/rpc"),
+  "@vulkara/vkx/gui": () => import("@vulkara/vkx/gui"),
+  "@vulkara/vkx/gui/main": () => import("@vulkara/vkx/gui"),
+  "@vulkara/vkx/gui/file": () => import("@vulkara/vkx/gui/file"),
+  "@vulkara/vkx/gui/review": () => import("@vulkara/vkx/gui/review"),
+  "@vulkara/vkx/gui/browser": () => import("@vulkara/vkx/gui/browser"),
+  "@vulkara/vkx/rpc": () => import("@vulkara/vkx/rpc"),
   "@vulkara/schema/rpc": () => import("@vulkara/schema/rpc"),
   "@vulkara/client": () => import("@vulkara/client"),
   "@vulkara/client/effect": () => import("@vulkara/client/effect"),

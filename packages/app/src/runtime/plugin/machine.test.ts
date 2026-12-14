@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import type { Installed } from "@vulkara/vix/gui/host"
+import type { Installed } from "@vulkara/vkx/gui/host"
 import {
   createStartupGateState,
   selectDisabled,

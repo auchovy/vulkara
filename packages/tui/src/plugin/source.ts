@@ -1,1 +1,1 @@
-export { createPluginSources } from "@vulkara/vix/source"
+export { createPluginSources } from "@vulkara/vkx/source"

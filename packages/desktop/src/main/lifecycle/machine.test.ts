@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { Scope } from "@vulkara/vix/gui/host"
+import { Scope } from "@vulkara/vkx/gui/host"
 import {
   initialState,
   hidesWindowOnClose,

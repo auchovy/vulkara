@@ -1,4 +1,4 @@
-import type { ServerRef } from "@vulkara/vix/gui"
+import type { ServerRef } from "@vulkara/vkx/gui"
 import type { TerminalModel } from "./model"
 import type { TerminalQuoteTarget } from "./quote"
 

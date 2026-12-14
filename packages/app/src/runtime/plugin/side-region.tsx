@@ -15,7 +15,7 @@ import {
   type SessionScreen,
   type PanelSidebar,
   type SessionPanelMenuItem,
-} from "@vulkara/vix/gui"
+} from "@vulkara/vkx/gui"
 import { useCommand } from "@/shell/commands/command"
 import { guardClosingFocus, setPanelResizing } from "@/shell/panel-motion"
 import { useLanguage } from "@/runtime/i18n/language"

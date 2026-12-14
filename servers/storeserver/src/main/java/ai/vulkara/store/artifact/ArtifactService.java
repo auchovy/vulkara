@@ -4,7 +4,7 @@ import ai.vulkara.store.StoreProperties;
 import ai.vulkara.store.bundle.Digests;
 import ai.vulkara.store.bundle.PackageException;
 import ai.vulkara.store.bundle.ParsedSkill;
-import ai.vulkara.store.bundle.VixPackage;
+import ai.vulkara.store.bundle.VkxPackage;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.PostConstruct;
@@ -57,7 +57,7 @@ public class ArtifactService {
   @Transactional
   public Artifact storePlugin(MultipartFile upload) {
     var fileName = safeFileName(upload.getOriginalFilename());
-    var staged = stage(upload, ".vix");
+    var staged = stage(upload, ".vkx");
     try {
       return storePlugin(staged, fileName);
     } finally {
@@ -73,12 +73,12 @@ public class ArtifactService {
    */
   @Transactional
   public Artifact storePlugin(Path source, String fileName) {
-    if (!fileName.endsWith(".vix")) {
-      throw new PackageException("plugin bundles must end with .vix");
+    if (!fileName.endsWith(".vkx")) {
+      throw new PackageException("plugin bundles must end with .vkx");
     }
 
-    var pkg = VixPackage.read(source);
-    VixPackage.verify(source, pkg);
+    var pkg = VkxPackage.read(source);
+    VkxPackage.verify(source, pkg);
 
     var id = segment(pkg.id(), "plugin id");
     var version = segment(pkg.version(), "plugin version");
@@ -93,7 +93,7 @@ public class ArtifactService {
             });
 
     var target =
-        files.resolve("plugins").resolve(id).resolve(version).resolve(id + "-" + version + ".vix");
+        files.resolve("plugins").resolve(id).resolve(version).resolve(id + "-" + version + ".vkx");
     try {
       Files.createDirectories(target.getParent());
       Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
@@ -262,7 +262,7 @@ public class ArtifactService {
     return base;
   }
 
-  /** Keeps ids and versions inside one path segment; `.vix` never carries a slash in either. */
+  /** Keeps ids and versions inside one path segment; `.vkx` never carries a slash in either. */
   static String segment(String value, String label) {
     if (value == null || !value.matches("[A-Za-z0-9][A-Za-z0-9._+-]*")) {
       throw new PackageException(label + " may only contain letters, digits, dot, underscore, plus and hyphen");

@@ -1,8 +1,8 @@
 import { Plugin } from "@vulkara/core/plugin"
 import { App } from "@vulkara/core/app"
-import { PluginBundle } from "@vulkara/vix/bundle"
+import { PluginBundle } from "@vulkara/vkx/bundle"
 import { PluginInbox } from "@vulkara/core/plugin/inbox"
-import { PluginLocal } from "@vulkara/vix/local"
+import { PluginLocal } from "@vulkara/vkx/local"
 import { PluginSupervisor } from "@vulkara/core/plugin/supervisor"
 import { PluginUpdate } from "@vulkara/core/plugin/update"
 import { Global } from "@vulkara/util/global"
@@ -308,7 +308,7 @@ async function download(bundle: { url: string; sha256?: string; size?: number })
     throw new Error(`Could not download the bundle: ${response.status} ${response.statusText} (${url}).`)
 
   const directory = await mkdtemp(path.join(tmpdir(), "vulkara-bundle-"))
-  const file = path.join(directory, "bundle.vix")
+  const file = path.join(directory, "bundle.vkx")
   const remove = () => rm(directory, { recursive: true, force: true })
   const digest = createHash("sha256")
   const writer = Bun.file(file).writer()

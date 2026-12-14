@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { createStore, produce } from "solid-js/store"
 import { ClientError, type PersistentPtyInfo } from "@vulkara/client"
-import type { Layout, ServerRef, SessionRef, Storage, ToastOptions } from "@vulkara/vix/gui"
+import type { Layout, ServerRef, SessionRef, Storage, ToastOptions } from "@vulkara/vkx/gui"
 import { PtyFeatureUnsupportedError, ServiceUnavailableError } from "@vulkara/protocol/errors"
 import { createTerminalModel } from "./model"
 

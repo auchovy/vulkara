@@ -1,5 +1,5 @@
 import { Effect } from "effect"
-import { define } from "@vulkara/vix/effect/plugin"
+import { define } from "@vulkara/vkx/effect/plugin"
 
 export const CerebrasPlugin = define({
   id: "vulkara.provider.cerebras",

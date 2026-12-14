@@ -42,7 +42,7 @@
     "@vulkara/server": "workspace:*",
     "@vulkara/tui": "workspace:*",
     "@vulkara/util": "workspace:*",
-    "@vulkara/vix": "workspace:*",
+    "@vulkara/vkx": "workspace:*",
     "diff": "catalog:",
     "effect": "catalog:",
     "immer": "11.1.4",

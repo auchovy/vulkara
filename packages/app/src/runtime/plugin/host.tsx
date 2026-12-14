@@ -22,8 +22,8 @@ import {
   type ParentProps,
 } from "solid-js"
 import { createStore } from "solid-js/store"
-import { LifetimeContext, liveAccessor, PluginContext, type Bridge, type Entry } from "@vulkara/vix/gui/host"
-import type { BuiltinCatalog, BuiltinContext } from "@vulkara/vix/gui/builtin"
+import { LifetimeContext, liveAccessor, PluginContext, type Bridge, type Entry } from "@vulkara/vkx/gui/host"
+import type { BuiltinCatalog, BuiltinContext } from "@vulkara/vkx/gui/builtin"
 import { Predicate } from "effect"
 import { useDialog } from "@vulkara/ui/context/dialog"
 import { pluralCategory, resolveTemplate } from "@vulkara/ui/context/i18n"
@@ -49,7 +49,7 @@ import {
   type SessionRef,
   type SetupContext,
   type Token,
-} from "@vulkara/vix/gui"
+} from "@vulkara/vkx/gui"
 import { Vulkara, type VulkaraClient } from "@vulkara/client/promise"
 import { useLanguage } from "@/runtime/i18n/language"
 import {

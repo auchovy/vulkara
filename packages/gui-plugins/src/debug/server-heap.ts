@@ -1,7 +1,7 @@
 import { ClientError, Vulkara } from "@vulkara/client/promise"
 import { Predicate } from "effect"
 import path from "node:path"
-import type { ServerEndpoint } from "@vulkara/vix/gui/main"
+import type { ServerEndpoint } from "@vulkara/vkx/gui/main"
 
 type Memory = Readonly<Record<"rss" | "heapTotal" | "heapUsed" | "external" | "arrayBuffers", number>>
 

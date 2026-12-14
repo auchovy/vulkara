@@ -3,8 +3,8 @@ import { existsSync } from "node:fs"
 import { mkdir, readdir, readFile, symlink, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { Effect } from "effect"
-import { PluginBundle, reconcileInstalled } from "@vulkara/vix/bundle"
-import { ensurePluginRuntime } from "@vulkara/vix/runtime"
+import { PluginBundle, reconcileInstalled } from "@vulkara/vkx/bundle"
+import { ensurePluginRuntime } from "@vulkara/vkx/runtime"
 import { testEffect } from "../lib/effect"
 import { tmpdirScoped } from "../fixture/tmpdir"
 import { PluginTestLayer } from "./fixture"
@@ -40,7 +40,7 @@ async function publish(input: {
     [input.entryFile ?? "server/main.js"]: "export default { id: 'test.bundle', effect: () => {} }",
     ...input.files,
   })
-  await writeFile(path.join(directory, "bundle.vix"), await archive.bytes())
+  await writeFile(path.join(directory, "bundle.vkx"), await archive.bytes())
 }
 
 const install = (input: {
@@ -101,8 +101,8 @@ it.effect("stages the unpack outside the watched install root", () =>
 
     // Discovery watches the install root, so the unpack happens elsewhere: on Windows the handles a load opens
     // inside a half-unpacked staging directory make the install's final rename fail with EPERM.
-    expect(yield* Effect.promise(() => readdir(path.join(temp.path, ".vulkara", "vix")))).toEqual(["test.bundle"])
-    expect(yield* Effect.promise(() => readdir(path.join(temp.path, ".vulkara", "vix-staging")))).toEqual([])
+    expect(yield* Effect.promise(() => readdir(path.join(temp.path, ".vulkara", "vkx")))).toEqual(["test.bundle"])
+    expect(yield* Effect.promise(() => readdir(path.join(temp.path, ".vulkara", "vkx-staging")))).toEqual([])
   }),
 )
 
@@ -374,7 +374,7 @@ it.effect("installs a bundle that declares a Python runtime", () =>
 it.effect("ignores a bundle file named with the pre-rename .exc extension", () =>
   Effect.gen(function* () {
     const temp = yield* tmpdirScoped()
-    // The hard switch: a `.exc` file is no longer discovered, so its author has to repack it as `.vix`.
+    // The hard switch: a `.exc` file is no longer discovered, so its author has to repack it as `.vkx`.
     yield* Effect.promise(async () => {
       const directory = path.join(temp.path, ".distribution", "plugins", "test.bundle", "1.0.0")
       await mkdir(directory, { recursive: true })
@@ -441,7 +441,7 @@ it.effect("leaves host modules to the runtime instead of linking them into the p
   Effect.gen(function* () {
     const temp = yield* tmpdirScoped()
     yield* Effect.promise(() =>
-      publish({ home: temp.path, manifest: { ...base, externals: ["effect", "@vulkara/vix", "@vulkara/schema"] } }),
+      publish({ home: temp.path, manifest: { ...base, externals: ["effect", "@vulkara/vkx", "@vulkara/schema"] } }),
     )
 
     const installed = yield* Effect.promise(() => install({ home: temp.path, version: "1.0.0" }))
@@ -475,7 +475,7 @@ it.effect("drops a host link an earlier install left and a staging directory an 
     yield* Effect.promise(async () => {
       await mkdir(path.join(installed.path, "node_modules"), { recursive: true })
       await symlink(hostEffect, path.join(installed.path, "node_modules", "effect"), "junction")
-      await mkdir(path.join(temp.path, ".vulkara", "vix-staging", "leftover"), { recursive: true })
+      await mkdir(path.join(temp.path, ".vulkara", "vkx-staging", "leftover"), { recursive: true })
     })
 
     yield* Effect.promise(() => reconcileInstalled(temp.path))
@@ -483,6 +483,6 @@ it.effect("drops a host link an earlier install left and a staging directory an 
     expect(existsSync(path.join(installed.path, "node_modules", "effect"))).toBe(false)
     // Removing the link must not touch the host it pointed at.
     expect(existsSync(path.join(hostEffect, "package.json"))).toBe(true)
-    expect(existsSync(path.join(temp.path, ".vulkara", "vix-staging"))).toBe(false)
+    expect(existsSync(path.join(temp.path, ".vulkara", "vkx-staging"))).toBe(false)
   }),
 )

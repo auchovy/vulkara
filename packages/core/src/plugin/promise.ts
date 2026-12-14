@@ -1,3 +1,3 @@
 export * as PluginPromise from "./promise.js"
 
-export { fromPromise } from "@vulkara/vix/promise/adapter"
+export { fromPromise } from "@vulkara/vkx/promise/adapter"

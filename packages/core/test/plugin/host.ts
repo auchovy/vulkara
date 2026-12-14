@@ -1,5 +1,5 @@
-import { Plugin } from "@vulkara/vix/effect"
-import type { IntegrationMethod } from "@vulkara/vix/effect/integration"
+import { Plugin } from "@vulkara/vkx/effect"
+import type { IntegrationMethod } from "@vulkara/vkx/effect/integration"
 import { Agent } from "@vulkara/core/agent"
 import { Credential } from "@vulkara/core/credential"
 import { Integration } from "@vulkara/core/integration"

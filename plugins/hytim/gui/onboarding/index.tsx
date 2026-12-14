@@ -1,5 +1,5 @@
-import { Slot, Style } from "@vulkara/vix/gui"
-import type { Context } from "@vulkara/vix/gui"
+import { Slot, Style } from "@vulkara/vkx/gui"
+import type { Context } from "@vulkara/vkx/gui"
 import { optional } from "@vulkara/schema/schema"
 import { Schema } from "effect"
 import { For, Show, createSignal } from "solid-js"

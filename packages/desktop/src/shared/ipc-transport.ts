@@ -1,4 +1,4 @@
-import type { EnableState } from "@vulkara/vix/gui/host"
+import type { EnableState } from "@vulkara/vkx/gui/host"
 
 export const IpcTransportPort = "desktop-rpc-port"
 

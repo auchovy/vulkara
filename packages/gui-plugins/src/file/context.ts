@@ -1,7 +1,7 @@
 import { createContext, useContext, type Accessor } from "solid-js"
-import type { Browser } from "@vulkara/vix/gui/browser"
-import type { Changes } from "@vulkara/vix/gui/review"
-import type { LineRange, Live, MountedSession, OpenOptions } from "@vulkara/vix/gui"
+import type { Browser } from "@vulkara/vkx/gui/browser"
+import type { Changes } from "@vulkara/vkx/gui/review"
+import type { LineRange, Live, MountedSession, OpenOptions } from "@vulkara/vkx/gui"
 import type { OpenApp } from "./apps"
 import type { PickerView } from "./picker-machine"
 

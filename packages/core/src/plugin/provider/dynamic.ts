@@ -1,5 +1,5 @@
 import { Effect } from "effect"
-import { define } from "@vulkara/vix/effect/plugin"
+import { define } from "@vulkara/vkx/effect/plugin"
 import { Npm } from "@vulkara/util/npm"
 import { loadSDKFactory } from "./sdk-factory.js"
 

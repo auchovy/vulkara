@@ -1,7 +1,7 @@
 export * as WebrightTool from "./webright.js"
 
-import type { Context } from "@vulkara/vix/effect/plugin"
-import { SkillPackage } from "@vulkara/vix/skill-package"
+import type { Context } from "@vulkara/vkx/effect/plugin"
+import { SkillPackage } from "@vulkara/vkx/skill-package"
 import { Tool } from "@vulkara/schema/tool"
 import { Effect, Result, Schema } from "effect"
 import { BrowserRuntime } from "./webright/browser.js"

@@ -3,8 +3,8 @@ import { createStore } from "solid-js/store"
 import { createEventListener } from "@solid-primitives/event-listener"
 import { createResizeObserver } from "@solid-primitives/resize-observer"
 import { prefersReducedMotion } from "@vulkara/ui/motion"
-import type { EmbedProps, Embeds } from "@vulkara/vix/gui"
-import type { Bridge } from "@vulkara/vix/gui/host"
+import type { EmbedProps, Embeds } from "@vulkara/vkx/gui"
+import type { Bridge } from "@vulkara/vkx/gui/host"
 
 const geometry =
   /^(inset|left|right|top|bottom|translate|transform|scale|rotate|margin|padding|flex|grid|gap|row-gap|column-gap)|(^|-)(width|height)$/

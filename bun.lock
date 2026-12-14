@@ -6,7 +6,7 @@
       "name": "opencode",
       "dependencies": {
         "@vulkara/script": "workspace:*",
-        "@vulkara/vix": "workspace:*",
+        "@vulkara/vkx": "workspace:*",
         "typescript": "catalog:",
       },
       "devDependencies": {
@@ -78,7 +78,7 @@
         "@vulkara/session-ui": "workspace:*",
         "@vulkara/ui": "workspace:*",
         "@vulkara/util": "workspace:*",
-        "@vulkara/vix": "workspace:*",
+        "@vulkara/vkx": "workspace:*",
         "effect": "catalog:",
         "fuzzysort": "catalog:",
         "qr-scanner": "1.4.2",
@@ -137,7 +137,7 @@
         "@vulkara/server": "workspace:*",
         "@vulkara/tui": "workspace:*",
         "@vulkara/util": "workspace:*",
-        "@vulkara/vix": "workspace:*",
+        "@vulkara/vkx": "workspace:*",
         "diff": "catalog:",
         "effect": "catalog:",
         "immer": "11.1.4",
@@ -258,7 +258,7 @@
         "@vulkara/plugin-browser": "workspace:*",
         "@vulkara/schema": "workspace:*",
         "@vulkara/util": "workspace:*",
-        "@vulkara/vix": "workspace:*",
+        "@vulkara/vkx": "workspace:*",
         "bun-pty": "0.4.11",
         "diff": "catalog:",
         "drizzle-orm": "catalog:",
@@ -332,7 +332,7 @@
         "@vulkara/gui-plugins": "workspace:*",
         "@vulkara/schema": "workspace:*",
         "@vulkara/ui": "workspace:*",
-        "@vulkara/vix": "workspace:*",
+        "@vulkara/vkx": "workspace:*",
         "app-builder-lib": "26.15.7",
         "drizzle-kit": "catalog:",
         "drizzle-orm": "catalog:",
@@ -378,7 +378,7 @@
         "@vulkara/session-ui": "workspace:*",
         "@vulkara/ui": "workspace:*",
         "@vulkara/util": "workspace:*",
-        "@vulkara/vix": "workspace:*",
+        "@vulkara/vkx": "workspace:*",
         "effect": "catalog:",
         "fuzzysort": "catalog:",
         "ghostty-web": "github:anomalyco/ghostty-web#e91e38a9ceb13c566ddfa15185a9393849f712a9",
@@ -437,7 +437,7 @@
       "version": "3.6.1",
       "dependencies": {
         "@opentui/core": "catalog:",
-        "@vulkara/vix": "workspace:*",
+        "@vulkara/vkx": "workspace:*",
         "string-width": "catalog:",
       },
       "devDependencies": {
@@ -461,7 +461,7 @@
       "version": "3.6.1",
       "dependencies": {
         "@opentui/core": "catalog:",
-        "@vulkara/vix": "workspace:*",
+        "@vulkara/vkx": "workspace:*",
         "entities": "7.0.1",
         "string-width": "catalog:",
       },
@@ -489,7 +489,7 @@
       "version": "3.6.1",
       "dependencies": {
         "@vulkara/schema": "workspace:*",
-        "@vulkara/vix": "workspace:*",
+        "@vulkara/vkx": "workspace:*",
         "effect": "catalog:",
       },
       "devDependencies": {
@@ -547,7 +547,7 @@
         "@vulkara/schema": "workspace:*",
         "@vulkara/server": "workspace:*",
         "@vulkara/util": "workspace:*",
-        "@vulkara/vix": "workspace:*",
+        "@vulkara/vkx": "workspace:*",
         "effect": "catalog:",
       },
       "devDependencies": {
@@ -578,7 +578,7 @@
         "@types/bun": "catalog:",
         "@typescript/native": "catalog:",
         "@vulkara/client": "workspace:*",
-        "@vulkara/vix": "workspace:*",
+        "@vulkara/vkx": "workspace:*",
         "fast-check": "catalog:",
       },
     },
@@ -623,7 +623,7 @@
         "@vulkara/core": "workspace:*",
         "@vulkara/protocol": "workspace:*",
         "@vulkara/util": "workspace:*",
-        "@vulkara/vix": "workspace:*",
+        "@vulkara/vkx": "workspace:*",
         "effect": "catalog:",
         "ws": "8.21.0",
       },
@@ -683,7 +683,7 @@
         "@vulkara/theme": "workspace:*",
         "@vulkara/ui": "workspace:*",
         "@vulkara/util": "workspace:*",
-        "@vulkara/vix": "workspace:*",
+        "@vulkara/vkx": "workspace:*",
         "effect": "catalog:",
         "fuzzysort": "catalog:",
         "get-east-asian-width": "catalog:",
@@ -772,8 +772,8 @@
         "jsqr": "1.4.0",
       },
     },
-    "packages/vix": {
-      "name": "@vulkara/vix",
+    "packages/vkx": {
+      "name": "@vulkara/vkx",
       "version": "3.6.1",
       "dependencies": {
         "@ai-sdk/provider": "3.0.8",
@@ -823,7 +823,7 @@
       "version": "0.3.0",
       "dependencies": {
         "@vulkara/schema": "workspace:*",
-        "@vulkara/vix": "workspace:*",
+        "@vulkara/vkx": "workspace:*",
         "dmdb": "catalog:",
         "effect": "catalog:",
         "ioredis": "catalog:",
@@ -845,7 +845,7 @@
       "version": "0.6.7",
       "dependencies": {
         "@vulkara/schema": "workspace:*",
-        "@vulkara/vix": "workspace:*",
+        "@vulkara/vkx": "workspace:*",
         "effect": "catalog:",
       },
       "devDependencies": {
@@ -866,7 +866,7 @@
         "@vulkara/client": "workspace:*",
         "@vulkara/core": "workspace:*",
         "@vulkara/schema": "workspace:*",
-        "@vulkara/vix": "workspace:*",
+        "@vulkara/vkx": "workspace:*",
         "effect": "catalog:",
         "playwright-core": "1.60.0",
       },
@@ -886,7 +886,7 @@
       "version": "0.1.25",
       "dependencies": {
         "@vulkara/schema": "workspace:*",
-        "@vulkara/vix": "workspace:*",
+        "@vulkara/vkx": "workspace:*",
         "effect": "catalog:",
       },
       "devDependencies": {
@@ -2450,7 +2450,7 @@
 
     "@vulkara/util": ["@vulkara/util@workspace:packages/util"],
 
-    "@vulkara/vix": ["@vulkara/vix@workspace:packages/vix"],
+    "@vulkara/vkx": ["@vulkara/vkx@workspace:packages/vkx"],
 
     "@vulkara/www": ["@vulkara/www@workspace:services/www"],
 
@@ -4582,11 +4582,11 @@
 
     "@vulkara/ui/vite-plugin-solid": ["vite-plugin-solid@2.11.10", "https://registry.npmmirror.com/vite-plugin-solid/-/vite-plugin-solid-2.11.10.tgz", { "dependencies": { "@babel/core": "^7.23.3", "@types/babel__core": "^7.20.4", "babel-preset-solid": "^1.8.4", "merge-anything": "^5.1.7", "solid-refresh": "^0.6.3", "vitefu": "^1.0.4" }, "peerDependencies": { "@testing-library/jest-dom": "^5.16.6 || ^5.17.0 || ^6.*", "solid-js": "^1.7.2", "vite": "^3.0.0 || ^4.0.0 || ^5.0.0 || ^6.0.0 || ^7.0.0" }, "optionalPeers": ["@testing-library/jest-dom"] }, "sha512-Yr1dQybmtDtDAHkii6hXuc1oVH9CPcS/Zb2jN/P36qqcrkNnVPsMTzQ06jyzFPFjj3U1IYKMVt/9ZqcwGCEbjw=="],
 
-    "@vulkara/vix/@ai-sdk/provider": ["@ai-sdk/provider@3.0.8", "https://registry.npmmirror.com/@ai-sdk/provider/-/provider-3.0.8.tgz", { "dependencies": { "json-schema": "^0.4.0" } }, "sha512-oGMAgGoQdBXbZqNG0Ze56CHjDZ1IDYOwGYxYjO5KLSlz5HiNQ9udIXsPZ61VWaHGZ5XW/jyjmr6t2xz2jGVwbQ=="],
+    "@vulkara/vkx/@ai-sdk/provider": ["@ai-sdk/provider@3.0.8", "https://registry.npmmirror.com/@ai-sdk/provider/-/provider-3.0.8.tgz", { "dependencies": { "json-schema": "^0.4.0" } }, "sha512-oGMAgGoQdBXbZqNG0Ze56CHjDZ1IDYOwGYxYjO5KLSlz5HiNQ9udIXsPZ61VWaHGZ5XW/jyjmr6t2xz2jGVwbQ=="],
 
-    "@vulkara/vix/vite": ["vite@7.3.7", "https://registry.npmmirror.com/vite/-/vite-7.3.7.tgz", { "dependencies": { "esbuild": "^0.27.0 || ^0.28.0", "fdir": "^6.5.0", "picomatch": "^4.0.3", "postcss": "^8.5.6", "rollup": "^4.43.0", "tinyglobby": "^0.2.15" }, "optionalDependencies": { "fsevents": "~2.3.3" }, "peerDependencies": { "@types/node": "^20.19.0 || >=22.12.0", "jiti": ">=1.21.0", "less": "^4.0.0", "lightningcss": "^1.21.0", "sass": "^1.70.0", "sass-embedded": "^1.70.0", "stylus": ">=0.54.8", "sugarss": "^5.0.0", "terser": "^5.16.0", "tsx": "^4.8.1", "yaml": "^2.4.2" }, "optionalPeers": ["@types/node", "jiti", "less", "lightningcss", "sass", "sass-embedded", "stylus", "sugarss", "terser", "tsx", "yaml"], "bin": { "vite": "bin/vite.js" } }, "sha512-AHEzTORMbi7/7aXp7w7KZ5+DCUdSeLsJz0grY8xHpc9DHdYb0vQu6DqJfm2tOw3gDExNgPgnJTXxM6syYFHaCA=="],
+    "@vulkara/vkx/vite": ["vite@7.3.7", "https://registry.npmmirror.com/vite/-/vite-7.3.7.tgz", { "dependencies": { "esbuild": "^0.27.0 || ^0.28.0", "fdir": "^6.5.0", "picomatch": "^4.0.3", "postcss": "^8.5.6", "rollup": "^4.43.0", "tinyglobby": "^0.2.15" }, "optionalDependencies": { "fsevents": "~2.3.3" }, "peerDependencies": { "@types/node": "^20.19.0 || >=22.12.0", "jiti": ">=1.21.0", "less": "^4.0.0", "lightningcss": "^1.21.0", "sass": "^1.70.0", "sass-embedded": "^1.70.0", "stylus": ">=0.54.8", "sugarss": "^5.0.0", "terser": "^5.16.0", "tsx": "^4.8.1", "yaml": "^2.4.2" }, "optionalPeers": ["@types/node", "jiti", "less", "lightningcss", "sass", "sass-embedded", "stylus", "sugarss", "terser", "tsx", "yaml"], "bin": { "vite": "bin/vite.js" } }, "sha512-AHEzTORMbi7/7aXp7w7KZ5+DCUdSeLsJz0grY8xHpc9DHdYb0vQu6DqJfm2tOw3gDExNgPgnJTXxM6syYFHaCA=="],
 
-    "@vulkara/vix/vite-plugin-solid": ["vite-plugin-solid@2.11.10", "https://registry.npmmirror.com/vite-plugin-solid/-/vite-plugin-solid-2.11.10.tgz", { "dependencies": { "@babel/core": "^7.23.3", "@types/babel__core": "^7.20.4", "babel-preset-solid": "^1.8.4", "merge-anything": "^5.1.7", "solid-refresh": "^0.6.3", "vitefu": "^1.0.4" }, "peerDependencies": { "@testing-library/jest-dom": "^5.16.6 || ^5.17.0 || ^6.*", "solid-js": "^1.7.2", "vite": "^3.0.0 || ^4.0.0 || ^5.0.0 || ^6.0.0 || ^7.0.0" }, "optionalPeers": ["@testing-library/jest-dom"] }, "sha512-Yr1dQybmtDtDAHkii6hXuc1oVH9CPcS/Zb2jN/P36qqcrkNnVPsMTzQ06jyzFPFjj3U1IYKMVt/9ZqcwGCEbjw=="],
+    "@vulkara/vkx/vite-plugin-solid": ["vite-plugin-solid@2.11.10", "https://registry.npmmirror.com/vite-plugin-solid/-/vite-plugin-solid-2.11.10.tgz", { "dependencies": { "@babel/core": "^7.23.3", "@types/babel__core": "^7.20.4", "babel-preset-solid": "^1.8.4", "merge-anything": "^5.1.7", "solid-refresh": "^0.6.3", "vitefu": "^1.0.4" }, "peerDependencies": { "@testing-library/jest-dom": "^5.16.6 || ^5.17.0 || ^6.*", "solid-js": "^1.7.2", "vite": "^3.0.0 || ^4.0.0 || ^5.0.0 || ^6.0.0 || ^7.0.0" }, "optionalPeers": ["@testing-library/jest-dom"] }, "sha512-Yr1dQybmtDtDAHkii6hXuc1oVH9CPcS/Zb2jN/P36qqcrkNnVPsMTzQ06jyzFPFjj3U1IYKMVt/9ZqcwGCEbjw=="],
 
     "anymatch/picomatch": ["picomatch@2.3.2", "https://registry.npmmirror.com/picomatch/-/picomatch-2.3.2.tgz", {}, "sha512-V7+vQEJ06Z+c5tSye8S+nHUfI51xoXIXjHQ99cQtKUkQqqO1kO/KCJUfZXuB47h/YBlDhah2H3hdUGXn8ie0oA=="],
 

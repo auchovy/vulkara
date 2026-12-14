@@ -1,6 +1,6 @@
 import { createMemo, createResource, createSignal, For, onMount, Show } from "solid-js"
 import type { JSX } from "solid-js"
-import { usePlugin, type MountedSession } from "@vulkara/vix/gui"
+import { usePlugin, type MountedSession } from "@vulkara/vkx/gui"
 import { useI18n } from "@vulkara/ui/context/i18n"
 import { Icon } from "@vulkara/ui/icon"
 import { SegmentedControl, SegmentedControlItem } from "@vulkara/ui/segmented-control"

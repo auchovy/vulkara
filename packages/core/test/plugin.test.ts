@@ -16,7 +16,7 @@ import { PluginModule } from "@vulkara/core/plugin/module"
 import { Session } from "@vulkara/core/session"
 import { SessionSchema } from "@vulkara/core/session/schema"
 import { Watcher } from "@vulkara/core/filesystem/watcher"
-import { fromPromise } from "@vulkara/vix/promise/adapter"
+import { fromPromise } from "@vulkara/vkx/promise/adapter"
 import { testEffect } from "./lib/effect"
 import { PluginTestLayer } from "./plugin/fixture"
 

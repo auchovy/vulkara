@@ -1,7 +1,7 @@
 export * as ScheduleTools from "./schedule.js"
 
 import { ToolFailure } from "@vulkara/ai/effect"
-import type { Context } from "@vulkara/vix/effect/plugin"
+import type { Context } from "@vulkara/vkx/effect/plugin"
 import { optional } from "@vulkara/schema/schema"
 import type { Session } from "@vulkara/schema/session"
 import { DateTime, Effect, Option, Schema } from "effect"

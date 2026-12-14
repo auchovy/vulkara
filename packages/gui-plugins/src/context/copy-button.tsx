@@ -2,7 +2,7 @@ import { createSignal, onCleanup } from "solid-js"
 import { Icon } from "@vulkara/ui/icon"
 import { IconButton } from "@vulkara/ui/icon-button"
 import { Tooltip } from "@vulkara/ui/tooltip"
-import { usePlugin } from "@vulkara/vix/gui"
+import { usePlugin } from "@vulkara/vkx/gui"
 
 /**
  * Copies whatever the getter returns, and says so on the button for a moment instead of raising a toast:

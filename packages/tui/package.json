@@ -53,7 +53,7 @@
     "@vulkara/core": "workspace:*",
     "@vulkara/latex": "workspace:*",
     "@vulkara/merman": "workspace:*",
-    "@vulkara/vix": "workspace:*",
+    "@vulkara/vkx": "workspace:*",
     "@vulkara/schema": "workspace:*",
     "@vulkara/simulation": "workspace:*",
     "@vulkara/theme": "workspace:*",

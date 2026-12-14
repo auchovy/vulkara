@@ -1,4 +1,4 @@
-import { Plugin } from "@vulkara/vix/effect"
+import { Plugin } from "@vulkara/vkx/effect"
 import { Effect } from "effect"
 import { BrowserConnection } from "./connection.js"
 import { BrowserTools } from "./tools.js"

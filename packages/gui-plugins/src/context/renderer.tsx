@@ -1,6 +1,6 @@
 import { lazy, onCleanup, Show, Suspense } from "solid-js"
-import { Slot, usePanel, type Plugin } from "@vulkara/vix/gui"
-import { BuiltinPanel, onIdle, type BuiltinPanelTab } from "@vulkara/vix/gui/builtin"
+import { Slot, usePanel, type Plugin } from "@vulkara/vkx/gui"
+import { BuiltinPanel, onIdle, type BuiltinPanelTab } from "@vulkara/vkx/gui/builtin"
 import type definition from "./index"
 import { SessionContextUsage } from "./indicator"
 

@@ -6,7 +6,7 @@ export type RuntimeModuleLoader = () => Record<string, unknown> | Promise<Record
 
 // The packages a plugin imports from the host instead of bundling. Schema is here because every server bundle
 // externalizes it and a compiled host has no package directory an installer could link onto disk.
-export const runtimePackages = ["effect", "@vulkara/vix", "@vulkara/schema"] as const
+export const runtimePackages = ["effect", "@vulkara/vkx", "@vulkara/schema"] as const
 
 export function resolveHostPackageRoots(from = import.meta.dir, packages: readonly string[] = runtimePackages) {
   return packages.flatMap((pkgName) => {
@@ -35,7 +35,7 @@ export function discoverPluginRuntimeSpecifiers(
   for (const pkgName of packages) {
     const manifestPath = Bun.resolveSync(`${pkgName}/package.json`, from)
     const realDir = path.dirname(manifestPath)
-    // Resolve workspace @vulkara/vix paths via node_modules so OpenTUI does not wrap host files in async rewrite loaders.
+    // Resolve workspace @vulkara/vkx paths via node_modules so OpenTUI does not wrap host files in async rewrite loaders.
     const loadDir = findNodeModulesDir(pkgName, from, realDir)
     const toLoadPath = (resolved: string) =>
       loadDir === realDir ? resolved : path.join(loadDir, path.relative(realDir, resolved))
@@ -76,9 +76,9 @@ export function discoverPluginRuntimeSpecifiers(
     }
     // Bundles published before the rename import `@vulkara/plugin`. Serving the same modules under that name keeps
     // them loading without a link into a package directory a compiled install does not have.
-    if (pkgName === "@vulkara/vix")
+    if (pkgName === "@vulkara/vkx")
       for (const specifier of owned) {
-        const alias = specifier.replace(/^@vulkara\/vix/, "@vulkara/plugin")
+        const alias = specifier.replace(/^@vulkara\/vkx/, "@vulkara/plugin")
         const resolved = entries.get(specifier)
         if (resolved !== undefined && !entries.has(alias)) entries.set(alias, resolved)
       }
@@ -89,7 +89,7 @@ export function discoverPluginRuntimeSpecifiers(
 export function pluginRuntimeLoaderCode(specifier: string, entries: ReadonlyMap<string, string>) {
   // The deprecated package name is served from the renamed package's files, and loading it by its own name at build
   // time would find no such package on disk.
-  const canonical = specifier.replace(/^@vulkara\/plugin(?=\/|$)/, "@vulkara/vix")
+  const canonical = specifier.replace(/^@vulkara\/plugin(?=\/|$)/, "@vulkara/vkx")
   const manifestPath = entries.get(canonical)
   // The compiled host reads nothing from disk, so the manifest is embedded as its text and parsed once here. Both
   // `require("<package>/package.json").version` and `import pkg from "<package>/package.json"` answer it.

@@ -57,7 +57,7 @@ bun run dev:www
 - `packages/tui`: terminal interface
 - `packages/app`: shared web interface
 - `packages/desktop`: Electron desktop application
-- `packages/vix`: plugin API
+- `packages/vkx`: plugin API
 
 ### Verification
 

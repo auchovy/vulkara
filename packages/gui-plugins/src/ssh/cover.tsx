@@ -3,7 +3,7 @@ import { useDialog } from "@vulkara/ui/context/dialog"
 import { Icon } from "@vulkara/ui/icon"
 import { Loader } from "@vulkara/ui/loader"
 import { Show } from "solid-js"
-import { createKeyed, usePlugin } from "@vulkara/vix/gui"
+import { createKeyed, usePlugin } from "@vulkara/vkx/gui"
 import { sshName } from "./name"
 import type { SshController } from "./state"
 

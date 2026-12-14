@@ -9,20 +9,20 @@ import path from "node:path"
 
 /**
  * The local discover directory mirrors what a registry would publish: one folder per plugin id, one folder per
- * version inside it, and the `.vix` bundle in that version folder. The app lists it as the catalog, so this
+ * version inside it, and the `.vkx` bundle in that version folder. The app lists it as the catalog, so this
  * machine can try the full install flow before a registry exists. Plugins and skills share one distribution root.
  */
 export const root = (home: string) => path.join(home, ".distribution", "plugins")
 
 /** Where installed bundles are unpacked, one directory per plugin id. */
-export const installRoot = (home: string) => path.join(home, ".vulkara", "vix")
+export const installRoot = (home: string) => path.join(home, ".vulkara", "vkx")
 
 /**
  * Where an unpack stays until it is complete enough to move into the install root. It must stay outside that root:
  * discovery watches the root, and on Windows a watcher or loader that opens a file inside a half-unpacked staging
  * holds a handle that makes the final rename fail with EPERM. Same volume as the install root, so the rename holds.
  */
-export const stagingRoot = (home: string) => path.join(home, ".vulkara", "vix-staging")
+export const stagingRoot = (home: string) => path.join(home, ".vulkara", "vkx-staging")
 
 type Manifest = {
   id?: unknown
@@ -37,7 +37,7 @@ type Found = { version: string; file: string; manifest?: Manifest; details?: str
 /**
  * Reading a bundle means opening the archive for its manifest and its README, which costs more the larger the plugin
  * is. The answer only changes when a bundle appears, disappears or is rewritten, so it is kept until the directory
- * says otherwise: a snapshot of every `.vix` file's path, mtime and size is cheap to take and exact enough.
+ * says otherwise: a snapshot of every `.vkx` file's path, mtime and size is cheap to take and exact enough.
  */
 const listings = new Map<string, { snapshot: string; entries: Plugin.LocalEntry[] }>()
 
@@ -70,7 +70,7 @@ async function fingerprint(directory: string, folders: readonly { name: string }
           .filter((version) => version.isDirectory())
           .map(async (version) => {
             const names = await readdir(path.join(directory, folder.name, version.name)).catch(() => [])
-            const bundle = names.find((name) => name.endsWith(".vix"))
+            const bundle = names.find((name) => name.endsWith(".vkx"))
             if (bundle === undefined) return `${version.name}:none`
             const info = await stat(path.join(directory, folder.name, version.name, bundle)).catch(() => undefined)
             return `${version.name}/${bundle}:${info?.mtimeMs ?? 0}:${info?.size ?? 0}`
@@ -122,7 +122,7 @@ async function read(directory: string, id: string): Promise<Plugin.LocalEntry | 
 async function readVersion(directory: string, version: string): Promise<Found | undefined> {
   const folder = path.join(directory, version)
   const files = await readdir(folder).catch(() => [])
-  const file = files.find((name) => name.endsWith(".vix"))
+  const file = files.find((name) => name.endsWith(".vkx"))
   if (!file) return undefined
   const { manifest, details } = await readBundle(path.join(folder, file))
   // A bundle naming a category the client does not ship has no shelf to land on, so it is not discoverable either.
@@ -138,7 +138,7 @@ function hasKnownCategory(manifest: Manifest | undefined) {
 
 /**
  * The manifest travels inside the archive, so listing a version opens it. A bundle is self-contained on purpose:
- * the version directory holds one `.vix` and nothing else. Opening a large bundle (a plugin that ships a browser
+ * the version directory holds one `.vkx` and nothing else. Opening a large bundle (a plugin that ships a browser
  * driver) is the accepted cost of keeping the distribution directory clean.
  *
  * The same open reads the bundle's README, which every generated plugin project writes and packs: that is the

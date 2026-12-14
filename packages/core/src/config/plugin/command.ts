@@ -1,6 +1,6 @@
 export * as ConfigCommandPlugin from "./command.js"
 
-import { define } from "@vulkara/vix/effect/plugin"
+import { define } from "@vulkara/vkx/effect/plugin"
 import type { Entry } from "@vulkara/schema/config"
 import { ConfigCommand } from "@vulkara/schema/config/command"
 import { AppProcess } from "@vulkara/util/process"

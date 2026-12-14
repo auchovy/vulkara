@@ -1,5 +1,5 @@
 import { createMemo, type Accessor } from "solid-js"
-import { createKeyed, type MountedSession } from "@vulkara/vix/gui"
+import { createKeyed, type MountedSession } from "@vulkara/vkx/gui"
 
 const location = (session: MountedSession) => (session.directory ? { directory: session.directory } : undefined)
 

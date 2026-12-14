@@ -1,5 +1,5 @@
 import { createRoot, createSignal, onCleanup, untrack, type Accessor } from "solid-js"
-import { createKeyed, type IpcClient } from "@vulkara/vix/gui"
+import { createKeyed, type IpcClient } from "@vulkara/vkx/gui"
 import type { Ssh, SshConfig, SshHttp, SshItem } from "./contract"
 import {
   createSshWindowState,

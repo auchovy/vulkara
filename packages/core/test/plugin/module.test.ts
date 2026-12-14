@@ -29,13 +29,13 @@ import { Tool } from "@vulkara/core/tool"
 import { execute } from "@vulkara/core/tool/runtime"
 import { Global } from "@vulkara/util/global"
 import { Npm } from "@vulkara/util/npm"
-import { createForeignPackageFilter, ensurePluginRuntime } from "@vulkara/vix/runtime"
+import { createForeignPackageFilter, ensurePluginRuntime } from "@vulkara/vkx/runtime"
 import {
   createLoader,
   discoverPluginRuntimeSpecifiers,
   loadRuntimeModules,
   pluginRuntimeLoaderCode,
-} from "@vulkara/vix/runtime-modules"
+} from "@vulkara/vkx/runtime-modules"
 import { tempGlobalLayer } from "../fixture/global"
 import { setOrganizationPolicy } from "../fixture/policy"
 import { tmpdirScoped } from "../fixture/tmpdir"
@@ -173,7 +173,7 @@ it.live("interrupts pending watcher setup when the loader scope closes during mo
 )
 
 it.live(
-  "loads plugins and their transitive dependencies against the host's Effect and @vulkara/vix instances",
+  "loads plugins and their transitive dependencies against the host's Effect and @vulkara/vkx instances",
   () =>
     Effect.gen(function* () {
       const directory = yield* tmpdirScoped()
@@ -222,12 +222,12 @@ export const depToolInput = Schema.Struct({
   code: Schema.Trim.check(Schema.isPattern(/^v[0-9]+$/)),
 })
 export const depCaptured = { Effect, Schema, some }`,
-          "node_modules/@vulkara/vix/package.json":
-            '{"name":"@vulkara/vix","type":"module","exports":{"./effect":"./effect.js","./rpc":"./rpc.js"}}',
-          "node_modules/@vulkara/vix/effect.js": "export const Plugin = { define: (p) => p }",
-          "node_modules/@vulkara/vix/rpc.js": "export const Rpc = { define: (d) => d }",
-          "index.ts": `import { Plugin } from "@vulkara/vix/effect"
-import { Rpc } from "@vulkara/vix/rpc"
+          "node_modules/@vulkara/vkx/package.json":
+            '{"name":"@vulkara/vkx","type":"module","exports":{"./effect":"./effect.js","./rpc":"./rpc.js"}}',
+          "node_modules/@vulkara/vkx/effect.js": "export const Plugin = { define: (p) => p }",
+          "node_modules/@vulkara/vkx/rpc.js": "export const Rpc = { define: (d) => d }",
+          "index.ts": `import { Plugin } from "@vulkara/vkx/effect"
+import { Rpc } from "@vulkara/vkx/rpc"
 import { Effect, Schema } from "effect"
 import { some } from "effect/Option"
 import { nominal } from "effect/Brand"
@@ -401,8 +401,8 @@ it.live(
 
       yield* Effect.promise(() =>
         writeFiles(directory.path, {
-          "consumer/node_modules/@vulkara/vix/package.json": JSON.stringify({
-            name: "@vulkara/vix",
+          "consumer/node_modules/@vulkara/vkx/package.json": JSON.stringify({
+            name: "@vulkara/vkx",
             type: "module",
             exports: {
               ".": "./src/promise/index.ts",
@@ -411,25 +411,25 @@ it.live(
               "./gui/*": "./src/gui/*.ts",
             },
           }),
-          "consumer/node_modules/@vulkara/vix/src/promise/index.ts": "export const root = 'src'",
-          "consumer/node_modules/@vulkara/vix/src/effect/index.ts": "export * as plugin from './plugin.ts'",
-          "consumer/node_modules/@vulkara/vix/src/effect/plugin.ts": "export const leaf = 'src'",
-          "consumer/node_modules/@vulkara/vix/src/unexported.ts": "export const secret = true",
-          "consumer/node_modules/@vulkara/vix/src/gui/sdk/index.ts": "export const window = true",
-          "consumer/node_modules/@vulkara/vix/dist/promise/index.js": "export const root = 'dist'",
-          "consumer/node_modules/@vulkara/vix/dist/effect/index.js": "export const index = 'dist'",
-          "consumer/node_modules/@vulkara/vix/dist/effect/plugin.js": "export const leaf = 'dist'",
+          "consumer/node_modules/@vulkara/vkx/src/promise/index.ts": "export const root = 'src'",
+          "consumer/node_modules/@vulkara/vkx/src/effect/index.ts": "export * as plugin from './plugin.ts'",
+          "consumer/node_modules/@vulkara/vkx/src/effect/plugin.ts": "export const leaf = 'src'",
+          "consumer/node_modules/@vulkara/vkx/src/unexported.ts": "export const secret = true",
+          "consumer/node_modules/@vulkara/vkx/src/gui/sdk/index.ts": "export const window = true",
+          "consumer/node_modules/@vulkara/vkx/dist/promise/index.js": "export const root = 'dist'",
+          "consumer/node_modules/@vulkara/vkx/dist/effect/index.js": "export const index = 'dist'",
+          "consumer/node_modules/@vulkara/vkx/dist/effect/plugin.js": "export const leaf = 'dist'",
           "async-mod.ts": "await new Promise((r) => setTimeout(r, 20)); export const nonce = Math.random()",
         }),
       )
 
-      const discovered = discoverPluginRuntimeSpecifiers(consumerDir, ["@vulkara/vix"])
-      expect(discovered.get("@vulkara/vix")?.replaceAll("\\", "/")).toEndWith("src/promise/index.ts")
-      expect(discovered.get("@vulkara/vix/effect")?.replaceAll("\\", "/")).toEndWith("src/effect/index.ts")
-      expect(discovered.get("@vulkara/vix/effect/plugin")?.replaceAll("\\", "/")).toEndWith("src/effect/plugin.ts")
-      expect(discovered.has("@vulkara/vix/unexported")).toBe(false)
+      const discovered = discoverPluginRuntimeSpecifiers(consumerDir, ["@vulkara/vkx"])
+      expect(discovered.get("@vulkara/vkx")?.replaceAll("\\", "/")).toEndWith("src/promise/index.ts")
+      expect(discovered.get("@vulkara/vkx/effect")?.replaceAll("\\", "/")).toEndWith("src/effect/index.ts")
+      expect(discovered.get("@vulkara/vkx/effect/plugin")?.replaceAll("\\", "/")).toEndWith("src/effect/plugin.ts")
+      expect(discovered.has("@vulkara/vkx/unexported")).toBe(false)
       // The GUI SDK runs in the app; the server and TUI runtime never load it.
-      expect([...discovered.keys()].filter((specifier) => specifier.startsWith("@vulkara/vix/gui"))).toEqual([])
+      expect([...discovered.keys()].filter((specifier) => specifier.startsWith("@vulkara/vkx/gui"))).toEqual([])
 
       const hostDiscovered = discoverPluginRuntimeSpecifiers()
       expect(hostDiscovered.has("effect/schema/SchemaJITCompiler")).toBe(true)
@@ -440,7 +440,7 @@ it.live(
       // A library that reads the host's version requires the manifest itself, and a compiled host has no package
       // directory to answer from: the table carries it as a module whose fields and default export both answer it.
       expect(hostDiscovered.has("effect/package.json")).toBe(true)
-      expect(hostDiscovered.has("@vulkara/vix/package.json")).toBe(true)
+      expect(hostDiscovered.has("@vulkara/vkx/package.json")).toBe(true)
       expect(hostDiscovered.has("@vulkara/schema/package.json")).toBe(true)
       const embedded = new Function(
         `return (${pluginRuntimeLoaderCode("effect/package.json", hostDiscovered)})()`,

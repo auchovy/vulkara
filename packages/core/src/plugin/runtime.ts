@@ -8,8 +8,8 @@ import { inflateRawSync } from "node:zlib"
 import type { Plugin } from "@vulkara/schema/plugin"
 import type { PluginManifest } from "@vulkara/schema/plugin-manifest"
 import { Effect } from "effect"
-import { compareVersions } from "@vulkara/vix/local"
-import { PluginPaths } from "@vulkara/vix/paths"
+import { compareVersions } from "@vulkara/vkx/local"
+import { PluginPaths } from "@vulkara/vkx/paths"
 
 /**
  * The uv release the host downloads when the machine has none. Pinned so one code revision prepares one environment;

@@ -4,9 +4,9 @@ export * as Plugin from "./service.js"
 // importing the plugin host, which itself depends on Session.
 import { Plugin } from "@vulkara/schema/plugin"
 import type { PluginManifest } from "@vulkara/schema/plugin-manifest"
-import type { Plugin as PluginDefinition } from "@vulkara/vix/effect/plugin"
+import type { Plugin as PluginDefinition } from "@vulkara/vkx/effect/plugin"
 import { Context, type Effect, type Exit } from "effect"
-import type { Configuration } from "@vulkara/vix/configuration"
+import type { Configuration } from "@vulkara/vkx/configuration"
 
 export interface Interface {
   readonly activate: (plugins: readonly Generation[], failures?: readonly Failure[]) => Effect.Effect<void>

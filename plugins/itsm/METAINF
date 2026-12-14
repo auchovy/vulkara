@@ -9,7 +9,7 @@
     "server": "server/main",
     "gui": "gui/main"
   },
-  "externals": ["effect", "@vulkara/vix", "@vulkara/schema"],
+  "externals": ["effect", "@vulkara/vkx", "@vulkara/schema"],
   "display": {
     "name": "ITSM 工单",
     "description": "按流程模板自动填报长虹 ITSM 工单：填资源、选账号、删掉没有可用账号的行，补充信息停在提交前。",

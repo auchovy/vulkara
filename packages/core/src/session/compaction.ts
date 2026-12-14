@@ -15,7 +15,7 @@ import {
   type Usage,
 } from "@vulkara/ai/effect"
 import type { StreamOptions } from "@vulkara/ai/route"
-import type { SessionCompactionResult } from "@vulkara/vix/effect/session"
+import type { SessionCompactionResult } from "@vulkara/vkx/effect/session"
 import type { SessionError } from "@vulkara/schema/session-error"
 import { makeLocationNode } from "@vulkara/util/effect/app-node"
 import { Clock, Context, DateTime, Effect, Exit, Fiber, Layer, Result, Scope, Stream } from "effect"

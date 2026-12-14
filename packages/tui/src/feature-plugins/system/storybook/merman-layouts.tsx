@@ -1,4 +1,4 @@
-import type { Plugin } from "@vulkara/vix/tui"
+import type { Plugin } from "@vulkara/vkx/tui"
 import { useTerminalDimensions } from "@opentui/solid"
 import { createMemo, createSignal, Show } from "solid-js"
 import { useTheme, useThemes } from "../../../context/theme"

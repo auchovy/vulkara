@@ -18,7 +18,7 @@ const build = await Bun.build({
   outdir: join(dist, "server"),
   naming: "main.js",
   // Host modules stay external so the plugin shares the host's module instances. The webright runtime is bundled:
-  // the host only provides `effect` and `@vulkara/vix`, and a plugin cannot import a plugin that is not installed.
+  // the host only provides `effect` and `@vulkara/vkx`, and a plugin cannot import a plugin that is not installed.
   external: [...manifest.externals, "node:*"],
 })
 if (!build.success) {
@@ -31,7 +31,7 @@ if (!build.success) {
 const playwright = dirname(Bun.resolveSync("playwright-core/package.json", root))
 await cp(playwright, join(dist, "assets", "playwright-core"), { recursive: true })
 
-// The GUI bundle runs in the desktop app's main process and in every window; the host resolves `@vulkara/vix/gui`
+// The GUI bundle runs in the desktop app's main process and in every window; the host resolves `@vulkara/vkx/gui`
 // to the main SDK in one and to the window SDK in the other. A CommonJS file is what a manifest's gui entry accepts.
 await mkdir(join(dist, "gui"), { recursive: true })
 const gui = await Bun.build({
@@ -40,7 +40,7 @@ const gui = await Bun.build({
   format: "cjs",
   outdir: join(dist, "gui"),
   naming: "main.js",
-  external: ["effect", "@vulkara/vix/gui", "@vulkara/vix/gui/main", "@vulkara/vix", "@vulkara/client", "solid-js", "solid-js/web", "solid-js/store", "node:*"],
+  external: ["effect", "@vulkara/vkx/gui", "@vulkara/vkx/gui/main", "@vulkara/vkx", "@vulkara/client", "solid-js", "solid-js/web", "solid-js/store", "node:*"],
   plugins: [
     {
       name: "solid-jsx",

@@ -25,7 +25,7 @@ import { Markdown } from "@vulkara/session-ui/markdown"
 import { MarkdownProvider, useMarkdown } from "@vulkara/session-ui/context/markdown"
 import { artifactKind, type ArtifactKind } from "@vulkara/util/artifact"
 import { getDirectory, getFilename } from "@vulkara/util/path"
-import { createKeyed, usePlugin, type FileContent, type MountedSession, type SessionScreen } from "@vulkara/vix/gui"
+import { createKeyed, usePlugin, type FileContent, type MountedSession, type SessionScreen } from "@vulkara/vkx/gui"
 import {
   blobUrlFromContent,
   bytesFromContent,
@@ -35,7 +35,7 @@ import {
   splitFrontmatter,
   type FrontmatterProperty,
 } from "./artifact"
-import { FileViewer } from "@vulkara/vix/gui/file"
+import { FileViewer } from "@vulkara/vkx/gui/file"
 import { ArtifactToolbar } from "./artifact-toolbar"
 
 type ArtifactMode = "preview" | "source"

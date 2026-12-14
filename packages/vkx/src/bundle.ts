@@ -4,7 +4,7 @@ import { createHash } from "node:crypto"
 import { createRequire } from "node:module"
 import { mkdir, readdir, readFile, rename, rm, stat, symlink, utimes } from "node:fs/promises"
 import path from "node:path"
-import { Host } from "@vulkara/vix/host"
+import { Host } from "@vulkara/vkx/host"
 import { Catalog } from "@vulkara/schema/catalog"
 import { PluginManifest } from "@vulkara/schema/plugin-manifest"
 import { Option, Schema } from "effect"
@@ -37,9 +37,9 @@ type Manifest = {
 }
 
 /**
- * Installs an `.vix` bundle that already exists on this machine, so the app can offer one button instead of
+ * Installs an `.vkx` bundle that already exists on this machine, so the app can offer one button instead of
  * explaining the container format. Versions live under the local discover directory, and the chosen one is verified
- * and unpacked into `~/.vulkara/vix/<id>/`, where plugin discovery picks it up.
+ * and unpacked into `~/.vulkara/vkx/<id>/`, where plugin discovery picks it up.
  */
 export async function install(input: {
   readonly id: string
@@ -137,7 +137,7 @@ async function find(input: { id: string; version?: string; config: string; cwd: 
   for (const folder of folders) {
     const names = await readdir(folder).catch(() => [])
     for (const name of names) {
-      if (!name.startsWith(input.id) || !name.endsWith(".vix")) continue
+      if (!name.startsWith(input.id) || !name.endsWith(".vkx")) continue
       const info = await stat(path.join(folder, name)).catch(() => undefined)
       if (info?.isFile()) candidates.push({ file: path.join(folder, name), mtime: info.mtimeMs })
     }
@@ -160,7 +160,7 @@ async function findLocal(input: { id: string; version?: string; home: string }) 
   const version = input.version ?? names.at(-1)
   if (!version) return undefined
   const files = await readdir(path.join(directory, version)).catch(() => [])
-  const file = files.find((name) => name.endsWith(".vix"))
+  const file = files.find((name) => name.endsWith(".vkx"))
   return file ? path.join(directory, version, file) : undefined
 }
 
@@ -324,7 +324,7 @@ function requireVersion(input: unknown, vulkaraVersion: string | undefined) {
 
 /**
  * The bundle's entry imports the host's own `effect`, `@vulkara/*` modules and, for its GUI, the desktop's modules.
- * The plugin runtime serves `effect`, `@vulkara/vix` and `@vulkara/schema` on every host, so they get no copy here: a
+ * The plugin runtime serves `effect`, `@vulkara/vkx` and `@vulkara/schema` on every host, so they get no copy here: a
  * link would be refused at load, and one written by an earlier version dangles after an upgrade. Each other host
  * module this install owns as files is linked into the plugin, and a GUI-only name that resolves nowhere is only
  * warned about.
@@ -334,10 +334,10 @@ async function linkExternals(directory: string, externals: readonly string[]) {
   const require = createRequire(import.meta.url)
   for (const name of externals) {
     // Bundles published before the plugin SDK took its current name declare `@vulkara/plugin`; the runtime serves the
-    // renamed package under that name too. Drop the alias once no shipped bundle uses it (docs/vix/spec.md §7).
-    const resolved = name === "@vulkara/plugin" ? "@vulkara/vix" : name
+    // renamed package under that name too. Drop the alias once no shipped bundle uses it (docs/vkx/spec.md §7).
+    const resolved = name === "@vulkara/plugin" ? "@vulkara/vkx" : name
     if (resolved !== name)
-      console.warn(`[vix] METAINF externals name "${name}" is deprecated; repack the bundle with "@vulkara/vix".`)
+      console.warn(`[vkx] METAINF externals name "${name}" is deprecated; repack the bundle with "@vulkara/vkx".`)
     // The runtime serves this module, and it refuses a plugin's own copy. A link an earlier install left either pins
     // that host version or dangles once an upgrade removes its files, so no copy is made here.
     if (provides(name)) continue
@@ -345,7 +345,7 @@ async function linkExternals(directory: string, externals: readonly string[]) {
     if (!manifest) {
       // A GUI-only module never resolves here, and an install must not fail for it. A genuinely missing module still
       // fails loudly when the plugin imports it.
-      console.warn(`[vix] externals "${name}" is not linked: this install has no copy of ${resolved}.`)
+      console.warn(`[vkx] externals "${name}" is not linked: this install has no copy of ${resolved}.`)
       continue
     }
     const target = path.join(directory, "node_modules", ...name.split("/"))

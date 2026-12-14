@@ -1,6 +1,6 @@
 import { expect } from "bun:test"
-import { Plugin } from "@vulkara/vix"
-import type { VcsDefinition } from "@vulkara/vix/effect/vcs"
+import { Plugin } from "@vulkara/vkx"
+import type { VcsDefinition } from "@vulkara/vkx/effect/vcs"
 import { PluginPromise } from "@vulkara/core/plugin/promise"
 import { State } from "@vulkara/core/state"
 import { Effect } from "effect"

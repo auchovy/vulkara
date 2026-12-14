@@ -7,7 +7,7 @@ import type {
   LanguageModelV3StreamPart,
   LanguageModelV3ToolResultPart,
 } from "@ai-sdk/provider"
-import type { SessionRequestKind } from "@vulkara/vix/effect/session"
+import type { SessionRequestKind } from "@vulkara/vkx/effect/session"
 import { Effect } from "effect"
 import type { ClaudeAgentLanguageModel } from "@vulkara/core/plugin/provider/claude-agent/language-model/claude-agent-language-model"
 import { RequestKind } from "@vulkara/core/plugin/provider/claude-agent/language-model/request-kind"

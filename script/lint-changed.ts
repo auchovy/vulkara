@@ -25,7 +25,7 @@ const packages = [
   "packages/app/",
   "packages/desktop/",
   "packages/gui-plugins/",
-  "packages/vix/src/gui/",
+  "packages/vkx/src/gui/",
   "packages/ui/",
   "packages/session-ui/",
 ]

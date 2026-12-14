@@ -3,7 +3,7 @@
 The Astro site served at the root of `vlk.tianhan.cc`. `base` in `astro.config.ts` is `/`; application code uses `import.meta.env.BASE_URL`.
 
 - `src/pages/` owns website routes.
-- `public/vix/index.html` is the hand-written plugin manual.
+- `public/vkx/index.html` is the hand-written plugin manual.
 - `/openapi.json` serves `packages/protocol/openapi.json`, copied into `public/` by `bun run generate` before `dev` and `build`.
 
 ## Development

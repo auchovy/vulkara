@@ -9,7 +9,7 @@ import {
   Provider,
   Reference,
   Skill,
-} from "@vulkara/vix"
+} from "@vulkara/vkx"
 
 const key = Symbol.for("vulkara.plugin.v2.promise")
 ;(globalThis as typeof globalThis & { [key]?: unknown })[key] = {

@@ -1,7 +1,7 @@
 export * as VerbosityPlugin from "./verbosity.js"
 
-import { define } from "@vulkara/vix/effect/plugin"
-import type { SessionRequest } from "@vulkara/vix/effect/session"
+import { define } from "@vulkara/vkx/effect/plugin"
+import type { SessionRequest } from "@vulkara/vkx/effect/session"
 import { Effect } from "effect"
 import { Model } from "../model.js"
 import { Provider } from "../provider.js"

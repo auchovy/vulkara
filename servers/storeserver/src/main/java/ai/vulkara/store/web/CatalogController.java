@@ -2,7 +2,7 @@ package ai.vulkara.store.web;
 
 import ai.vulkara.store.artifact.ArtifactRepository;
 import ai.vulkara.store.bundle.Digests;
-import ai.vulkara.store.bundle.VixPackage;
+import ai.vulkara.store.bundle.VkxPackage;
 import ai.vulkara.store.catalog.Catalog;
 import ai.vulkara.store.catalog.CatalogService;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -114,7 +114,7 @@ public class CatalogController {
                         "plugin not found: " + id + (version == null || version.isBlank() ? "" : "@" + version)));
 
     var readme =
-        VixPackage.readEntry(Path.of(artifact.storagePath()), "README.md")
+        VkxPackage.readEntry(Path.of(artifact.storagePath()), "README.md")
             .orElseThrow(
                 () ->
                     new NoSuchElementException(

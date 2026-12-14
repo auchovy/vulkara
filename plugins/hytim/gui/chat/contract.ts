@@ -1,4 +1,4 @@
-import { Ipc } from "@vulkara/vix/gui"
+import { Ipc } from "@vulkara/vkx/gui"
 import { Schema } from "effect"
 
 /**

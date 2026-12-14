@@ -1,6 +1,6 @@
 import { createEffect, createMemo, createResource, createSignal, onCleanup } from "solid-js"
-import type { PluginOptions } from "@vulkara/vix/gui"
-import type { Bridge, BridgePluginGui, BridgePluginGuis, Entry } from "@vulkara/vix/gui/host"
+import type { PluginOptions } from "@vulkara/vkx/gui"
+import type { Bridge, BridgePluginGui, BridgePluginGuis, Entry } from "@vulkara/vkx/gui/host"
 import type { VulkaraClient } from "@vulkara/client/promise"
 import { useGlobal } from "@/runtime/server/runtime"
 import { ServerConnection } from "@/runtime/server/registry"

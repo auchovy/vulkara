@@ -1,4 +1,4 @@
-import type { Catalog } from "@vulkara/vix/gui"
+import type { Catalog } from "@vulkara/vkx/gui"
 
 /**
  * 插件的中文文案。

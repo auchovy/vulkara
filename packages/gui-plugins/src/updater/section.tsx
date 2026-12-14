@@ -1,7 +1,7 @@
 import { createMemo } from "solid-js"
-import { usePlugin } from "@vulkara/vix/gui"
+import { usePlugin } from "@vulkara/vkx/gui"
 import { updaterAction } from "./action"
-import type { UpdaterState } from "@vulkara/vix/gui/updater"
+import type { UpdaterState } from "@vulkara/vkx/gui/updater"
 import type definition from "./index"
 
 export default function UpdatesSection(props: { state: () => UpdaterState | undefined; run: () => void }) {

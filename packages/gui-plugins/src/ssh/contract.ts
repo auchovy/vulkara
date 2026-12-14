@@ -1,5 +1,5 @@
 import { Schema } from "effect"
-import { Ipc } from "@vulkara/vix/gui"
+import { Ipc } from "@vulkara/vkx/gui"
 
 export const SshConfig = Schema.Struct({ id: Schema.String, target: Schema.String, name: Schema.String })
 

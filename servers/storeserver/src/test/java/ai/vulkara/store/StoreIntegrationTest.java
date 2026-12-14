@@ -61,13 +61,13 @@ class StoreIntegrationTest {
 
   @Test
   void publishesAPluginAndServesItsBundle() throws Exception {
-    var bytes = vix("test.plugin", "1.0.0");
+    var bytes = vkx("test.plugin", "1.0.0");
 
     mvc.perform(
             multipart("/api/admin/artifacts")
                 .file(
                     new MockMultipartFile(
-                        "file", "test.plugin-1.0.0.vix", "application/octet-stream", bytes))
+                        "file", "test.plugin-1.0.0.vkx", "application/octet-stream", bytes))
                 .param("kind", "plugin")
                 .header(HttpHeaders.AUTHORIZATION, AUTH))
         .andExpect(status().isOk())
@@ -179,7 +179,7 @@ class StoreIntegrationTest {
                 multipart("/api/admin/artifacts")
                     .file(
                         new MockMultipartFile(
-                            "file", "quiet.plugin-1.0.0.vix", "application/octet-stream", vix("quiet.plugin", "1.0.0")))
+                            "file", "quiet.plugin-1.0.0.vkx", "application/octet-stream", vkx("quiet.plugin", "1.0.0")))
                     .param("kind", "plugin")
                     .header(HttpHeaders.AUTHORIZATION, AUTH))
             .andExpect(status().isOk())
@@ -218,12 +218,12 @@ class StoreIntegrationTest {
 
   @Test
   void refusesToPublishTheSamePluginVersionTwice() throws Exception {
-    var bytes = vix("test.duplicate", "1.0.0");
+    var bytes = vkx("test.duplicate", "1.0.0");
     var upload =
         multipart("/api/admin/artifacts")
             .file(
                 new MockMultipartFile(
-                    "file", "test.duplicate-1.0.0.vix", "application/octet-stream", bytes))
+                    "file", "test.duplicate-1.0.0.vkx", "application/octet-stream", bytes))
             .param("kind", "plugin")
             .header(HttpHeaders.AUTHORIZATION, AUTH);
 
@@ -233,7 +233,7 @@ class StoreIntegrationTest {
             multipart("/api/admin/artifacts")
                 .file(
                     new MockMultipartFile(
-                        "file", "test.duplicate-1.0.0.vix", "application/octet-stream", bytes))
+                        "file", "test.duplicate-1.0.0.vkx", "application/octet-stream", bytes))
                 .param("kind", "plugin")
                 .header(HttpHeaders.AUTHORIZATION, AUTH))
         .andExpect(status().isConflict())
@@ -285,8 +285,8 @@ class StoreIntegrationTest {
 
   @Test
   void servesAByteRangeAndRevalidatesAgainstItsHash() throws Exception {
-    var bytes = vix("range.plugin", "1.0.0");
-    publishPlugin("range.plugin-1.0.0.vix", bytes);
+    var bytes = vkx("range.plugin", "1.0.0");
+    publishPlugin("range.plugin-1.0.0.vkx", bytes);
 
     var full =
         mvc.perform(get("/api/v1/plugins/range.plugin/1.0.0/bundle").param("token", "test-token"))
@@ -388,7 +388,7 @@ class StoreIntegrationTest {
 
   @Test
   void publishesAPluginFromAChunkedUpload() throws Exception {
-    var bytes = vix("chunked.plugin", "2.0.0");
+    var bytes = vkx("chunked.plugin", "2.0.0");
 
     var created =
         mvc.perform(
@@ -396,7 +396,7 @@ class StoreIntegrationTest {
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(
                         """
-                        {"kind":"plugin","fileName":"chunked.plugin-2.0.0.vix","size":%d,"chunkSize":%d}
+                        {"kind":"plugin","fileName":"chunked.plugin-2.0.0.vkx","size":%d,"chunkSize":%d}
                         """
                             .formatted(bytes.length, 1024 * 1024))
                     .header(HttpHeaders.AUTHORIZATION, AUTH))
@@ -476,7 +476,7 @@ class StoreIntegrationTest {
         .andExpect(status().isOk());
   }
 
-  private static byte[] vix(String id, String version) throws IOException {
+  private static byte[] vkx(String id, String version) throws IOException {
     var script = ("console.log('" + id + "')").getBytes(StandardCharsets.UTF_8);
     var manifest =
         """

@@ -1,5 +1,5 @@
 import { base64ToBytes } from "@vulkara/util/base64"
-import type { FileContent } from "@vulkara/vix/gui"
+import type { FileContent } from "@vulkara/vkx/gui"
 
 /** Approximate on-disk size of loaded content. */
 export function contentBytes(content: FileContent) {

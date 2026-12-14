@@ -1,5 +1,5 @@
 import { makeEventListener } from "@solid-primitives/event-listener"
-import type { Entry } from "@vulkara/vix/gui/host"
+import type { Entry } from "@vulkara/vkx/gui/host"
 import { BUILTINS_UPDATED } from "./builtins"
 import { usePluginHost } from "./host"
 

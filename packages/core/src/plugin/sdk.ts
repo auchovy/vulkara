@@ -1,6 +1,6 @@
 export * as SdkPlugins from "./sdk.js"
 
-import type { Plugin } from "@vulkara/vix/effect/plugin"
+import type { Plugin } from "@vulkara/vkx/effect/plugin"
 import { Context, Effect, Layer } from "effect"
 import { makeGlobalNode } from "@vulkara/util/effect/app-node"
 import { Bus } from "../bus.js"

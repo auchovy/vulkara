@@ -1,7 +1,7 @@
 ---
 name: Plugin Creator
 category: developer-tools
-description: "Use when the user wants to create, change, or package a Vulkara plugin (.vix) or a skill that ships inside one. Covers finding the bundled SDK, the project skeleton, METAINF, server and GUI entries, builds, packing, and icons."
+description: "Use when the user wants to create, change, or package a Vulkara plugin (.vkx) or a skill that ships inside one. Covers finding the bundled SDK, the project skeleton, METAINF, server and GUI entries, builds, packing, and icons."
 icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="7" fill="#6d4fd6"/><rect x="7.8" y="5.8" width="3.6" height="3.4" rx="1.5" fill="#e6dcff" stroke="#3d2790" stroke-width="1.2" stroke-linejoin="round"/><rect x="12.6" y="5.8" width="3.6" height="3.4" rx="1.5" fill="#e6dcff" stroke="#3d2790" stroke-width="1.2" stroke-linejoin="round"/><rect x="5.6" y="9.2" width="12.8" height="9" rx="2.2" fill="#f4efff" stroke="#3d2790" stroke-width="1.3" stroke-linejoin="round"/><path d="M8.2 11.8c1-.6 2.3-.8 3.4-.5" stroke="#c9b8ff" stroke-width="1.1" stroke-linecap="round" fill="none"/></svg>'
 ---
 
@@ -15,7 +15,7 @@ icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="
 A plugin extends Vulkara with tools, skills, commands, hooks, agents, configuration, or a desktop GUI. Deliver a
 project that installs, builds and runs — not a sketch of one.
 
-The authoritative reference is the online manual: **https://vlk.tianhan.cc/vix/**. Read it whenever this skill does
+The authoritative reference is the online manual: **https://vlk.tianhan.cc/vkx/**. Read it whenever this skill does
 not cover a field or a behavior, and never invent manifest keys.
 
 ## The SDK
@@ -33,11 +33,11 @@ directory sits beside the app's own resources — `/Applications/Vulkara.app/Con
 variable is the source of truth. If neither exists, this build has no SDK: tell the user and stop. Do not pull
 `@vulkara/*` from the network.
 
-The tree holds tarballs for `@vulkara/vix`, `@vulkara/schema`, `@vulkara/protocol`, `@vulkara/client`,
+The tree holds tarballs for `@vulkara/vkx`, `@vulkara/schema`, `@vulkara/protocol`, `@vulkara/client`,
 `@vulkara/ai` and `@vulkara/util`. `$VULKARA_SDK_ROOT/README.md` lists their exact versions; they match the running
 app, so never substitute a version of your own.
 
-`effect`, `@vulkara/vix` and `@vulkara/schema` are host modules: the app runs them and the plugin shares those
+`effect`, `@vulkara/vkx` and `@vulkara/schema` are host modules: the app runs them and the plugin shares those
 instances. They belong in `METAINF.externals` and must never be bundled — a second copy breaks fibers, schemas and
 layers.
 
@@ -70,7 +70,7 @@ Write the project from the templates below. `package.json` depends on every work
     "pack": "bun run script/pack.ts"
   },
   "dependencies": {
-    "@vulkara/vix": "file:<SDK>/npm/vulkara-vix-<version>.tgz",
+    "@vulkara/vkx": "file:<SDK>/npm/vulkara-vkx-<version>.tgz",
     "@vulkara/schema": "file:<SDK>/npm/vulkara-schema-<version>.tgz",
     "@vulkara/protocol": "file:<SDK>/npm/vulkara-protocol-<version>.tgz",
     "@vulkara/client": "file:<SDK>/npm/vulkara-client-<version>.tgz",
@@ -79,7 +79,7 @@ Write the project from the templates below. `package.json` depends on every work
     "effect": "<effect version>"
   },
   "overrides": {
-    "@vulkara/vix": "file:<SDK>/npm/vulkara-vix-<version>.tgz",
+    "@vulkara/vkx": "file:<SDK>/npm/vulkara-vkx-<version>.tgz",
     "@vulkara/schema": "file:<SDK>/npm/vulkara-schema-<version>.tgz",
     "@vulkara/protocol": "file:<SDK>/npm/vulkara-protocol-<version>.tgz",
     "@vulkara/client": "file:<SDK>/npm/vulkara-client-<version>.tgz",
@@ -116,7 +116,7 @@ Put that in the workspace `vulkara.json`; the path resolves relative to that fil
 recursively, so editing `server/main.ts` or adding a skill takes effect without an install. `bun install` must have
 run at least once, because direct `@vulkara/schema/*` imports resolve from the project's `node_modules`.
 
-The same plugin can later be packed and installed as a `.vix`; nothing about the source changes.
+The same plugin can later be packed and installed as a `.vkx`; nothing about the source changes.
 
 ## Project layout
 
@@ -161,7 +161,7 @@ One rule decides every entry, and `METAINF.entry` is its only authority:
     "server": "server/main",
     "gui": "gui/main"
   },
-  "externals": ["effect", "@vulkara/vix", "@vulkara/schema"],
+  "externals": ["effect", "@vulkara/vkx", "@vulkara/schema"],
   "display": {
     "name": "Acme Notes",
     "description": "Collects project notes into a searchable panel.",
@@ -189,7 +189,7 @@ Field rules:
 - `entry.server` is required. The GUI loads only when `entry.gui` is declared.
 - `externals` are provided by the host and stay out of the build; the runtime serves them to the plugin, and the
   installer links an on-disk copy into the plugin's `node_modules` when this install has one. A server entry lists at
-  least `effect`, `@vulkara/vix` and `@vulkara/schema`. Each entry must be a package name, never a subpath: a link
+  least `effect`, `@vulkara/vkx` and `@vulkara/schema`. Each entry must be a package name, never a subpath: a link
   names the package root, and a subpath such as `@vulkara/schema/plugin-manifest` has no directory to link.
 - `display.name` and `display.description` are required and validated on install.
 - `display.tools` is display-only, e.g. `acme.notes.*`.
@@ -208,7 +208,7 @@ A Python runtime is declared with `runtime` (the templates here do not generate 
 The default export is `Plugin.define`; its `id` must equal the manifest's. `activate` runs on every load.
 
 ```ts
-import { Plugin } from "@vulkara/vix"
+import { Plugin } from "@vulkara/vkx"
 import { PluginManifest } from "@vulkara/schema/plugin-manifest"
 import { Schema } from "effect"
 
@@ -314,7 +314,7 @@ await ctx.skill.transform((skills) =>
 `gui/main.tsx` default-exports a GUI `Plugin.define`, and `setup` must be synchronous.
 
 ```tsx
-import { Command, Plugin, Slot } from "@vulkara/vix/gui"
+import { Command, Plugin, Slot } from "@vulkara/vkx/gui"
 
 export default Plugin.define({
   setup(ctx) {
@@ -335,7 +335,7 @@ export default Plugin.define({
 
 ```ts
 import { defineConfig } from "vite"
-import { gui } from "@vulkara/vix/gui/vite"
+import { gui } from "@vulkara/vkx/gui/vite"
 
 export default defineConfig({ plugins: [gui()] })
 ```
@@ -347,8 +347,8 @@ bun add -d vite vite-plugin-solid solid-js
 ```
 
 The preset rejects anything outside its module allowlist, so a GUI bundle may only import `effect`,
-`@vulkara/vix/gui`, `@vulkara/vix/gui/main`, `@vulkara/vix/rpc`, `@vulkara/schema/rpc`, `@vulkara/client`,
-`@vulkara/client/effect`, the `solid-js` family, `@vulkara/client/solid`, and `@vulkara/vix/gui/{file,review,browser}`.
+`@vulkara/vkx/gui`, `@vulkara/vkx/gui/main`, `@vulkara/vkx/rpc`, `@vulkara/schema/rpc`, `@vulkara/client`,
+`@vulkara/client/effect`, the `solid-js` family, `@vulkara/client/solid`, and `@vulkara/vkx/gui/{file,review,browser}`.
 Everything else fails the build.
 
 GUI constraints:
@@ -462,7 +462,7 @@ files["METAINF"] = new TextEncoder().encode(
 const out = join(homedir(), ".distribution", "plugins", manifest.id, manifest.version)
 await mkdir(out, { recursive: true })
 
-const archive = join(out, `${manifest.id}-${manifest.version}.vix`)
+const archive = join(out, `${manifest.id}-${manifest.version}.vkx`)
 await Bun.Archive.write(archive, files, { compress: "gzip", level: 9 })
 
 console.log(`packed ${archive}`)
@@ -470,12 +470,12 @@ console.log(`packed ${archive}`)
 
 Packing rules:
 
-- A `.vix` is a gzip-compressed tar whose root must contain `METAINF`.
+- A `.vkx` is a gzip-compressed tar whose root must contain `METAINF`.
 - The pack script rewrites `files` with the sha256 of every file; `METAINF` lists itself only in the archive.
 - The root must contain `README.md`: it is the plugin introduction, shown on the detail page, so write it for the
   user and keep build commands and directory trees out of it.
-- One version directory holds exactly one `.vix`.
-- Output: `~/.distribution/plugins/<id>/<version>/<id>-<version>.vix`.
+- One version directory holds exactly one `.vkx`.
+- Output: `~/.distribution/plugins/<id>/<version>/<id>-<version>.vkx`.
 - The installer verifies sha256 for integrity only; there is no signature and no origin check.
 
 ## Icons
@@ -526,7 +526,7 @@ Icon self-check:
 
 - [ ] `METAINF.id` equals the `id` in `server/main.ts`.
 - [ ] `entry.server` is `server/main`; `entry.gui`, if present, is `gui/main`.
-- [ ] `externals` contains `effect`, `@vulkara/vix` and `@vulkara/schema`.
+- [ ] `externals` contains `effect`, `@vulkara/vkx` and `@vulkara/schema`.
 - [ ] `package.json` points every `@vulkara/*` dependency at `$VULKARA_SDK_ROOT/npm` with absolute `file:` paths,
       repeats them under `overrides`, and uses the app's `effect` version.
 - [ ] `bun install` succeeds without reaching npm for `@vulkara/*`.
@@ -534,7 +534,7 @@ Icon self-check:
 - [ ] `skills[].path` points at a real file and the skill is registered in `activate`.
 - [ ] `bun run build` produces `dist/server/main.js`.
 - [ ] With a GUI, `dist/gui/main.cjs` is CommonJS and contains no `import` / `export`.
-- [ ] `bun run pack` produces `~/.distribution/plugins/<id>/<version>/<id>-<version>.vix`.
+- [ ] `bun run pack` produces `~/.distribution/plugins/<id>/<version>/<id>-<version>.vkx`.
 - [ ] The archive's `METAINF` lists every file under `files`, with matching sha256 values.
 - [ ] The icon passes its self-check.
 
@@ -560,14 +560,14 @@ Icon self-check:
 | Path | Purpose |
 | --- | --- |
 | `$VULKARA_SDK_ROOT` | The plugin SDK; `npm/*.tgz` are the `@vulkara/*` packages |
-| `~/.vulkara/vix/<id>/` | Installed plugins; dropping a directory here loads it |
+| `~/.vulkara/vkx/<id>/` | Installed plugins; dropping a directory here loads it |
 | `~/.vulkara/plugin-data/<id>/` | `ctx.paths.data`; kept after uninstall |
 | `~/.vulkara/plugin-cache/<id>/` | `ctx.paths.cache`; removed on uninstall |
 | `~/.vulkara/logs/plugin/<id>.log` | `ctx.paths.log`; kept after uninstall |
 | `~/.distribution/plugins/<id>/<version>/` | Local discovery directory; Explore lists installable versions here |
 | `vulkara.json` → `plugins` | Explicit plugin packages or local directories, including projects under development |
 
-When a hot update does not apply, confirm you replaced `~/.vulkara/vix/<id>/` and not the project's `dist/`, then
+When a hot update does not apply, confirm you replaced `~/.vulkara/vkx/<id>/` and not the project's `dist/`, then
 touch the directory to trigger a reload. A plugin that entered load-failure backoff can be retried immediately with
 `POST /api/experimental/plugin/reload` or the "Retry" action on its page.
 

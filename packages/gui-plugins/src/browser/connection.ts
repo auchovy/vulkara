@@ -1,5 +1,5 @@
 import type { Browser } from "@vulkara/plugin-browser/rpc"
-import type { IpcClient } from "@vulkara/vix/gui"
+import type { IpcClient } from "@vulkara/vkx/gui"
 import { uuid } from "@vulkara/util/uuid"
 import type { BrowserPane, PaneEvent } from "./ipc"
 

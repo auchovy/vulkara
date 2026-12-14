@@ -1,7 +1,7 @@
 import { Show, type JSX } from "solid-js"
 import { Icon } from "@vulkara/ui/icon"
 import { Menu } from "@vulkara/ui/menu"
-import { usePlugin } from "@vulkara/vix/gui"
+import { usePlugin } from "@vulkara/vkx/gui"
 import { createInlineRename } from "./inline-rename"
 
 /**

@@ -1,4 +1,4 @@
-import { Plugin } from "@vulkara/vix/tui"
+import { Plugin } from "@vulkara/vkx/tui"
 import { createMemo, Show } from "solid-js"
 import { contextUsage } from "../../util/session"
 

@@ -1,7 +1,7 @@
 import { createMemo, Show } from "solid-js"
 import { createStore } from "solid-js/store"
 import fuzzysort from "fuzzysort"
-import type { AlertOptions, ConfirmOptions, PromptOptions, SelectOptions } from "@vulkara/vix/gui"
+import type { AlertOptions, ConfirmOptions, PromptOptions, SelectOptions } from "@vulkara/vkx/gui"
 import { Button } from "@vulkara/ui/button"
 import { ConfirmDialog } from "@vulkara/ui/confirm-dialog"
 import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitle, DialogTitleGroup } from "@vulkara/ui/dialog"

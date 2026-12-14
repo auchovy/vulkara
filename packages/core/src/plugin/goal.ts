@@ -1,8 +1,8 @@
 export * as GoalPlugin from "./goal.js"
 
 import { isContextOverflowFailure, Message } from "@vulkara/ai/effect"
-import { define } from "@vulkara/vix/effect/plugin"
-import type { SessionIdleBackground } from "@vulkara/vix/effect/session"
+import { define } from "@vulkara/vkx/effect/plugin"
+import type { SessionIdleBackground } from "@vulkara/vkx/effect/session"
 import { Goal } from "@vulkara/schema/goal"
 import { Session } from "@vulkara/schema/session"
 import { isExactRootFallback } from "@vulkara/util/session-title-fallback"

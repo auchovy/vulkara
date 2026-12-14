@@ -1,4 +1,4 @@
-import type { FileContent } from "@vulkara/vix/gui"
+import type { FileContent } from "@vulkara/vkx/gui"
 import { getFilename } from "@vulkara/util/path"
 import type { FileState } from "./types"
 

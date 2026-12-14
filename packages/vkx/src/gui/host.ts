@@ -258,7 +258,7 @@ export function evaluatePluginBundle(code: string, host: PluginBundleHost): Plug
     const problem = Exit.isFailure(decoded) ? Cause.pretty(decoded.cause) : "it does not match"
 
     throw new Error(
-      `A plugin's ./gui-experimental bundle must default-export a \`Plugin.define\` from \`@vulkara/vix/gui\`: ${problem}`,
+      `A plugin's ./gui-experimental bundle must default-export a \`Plugin.define\` from \`@vulkara/vkx/gui\`: ${problem}`,
     )
   }
 

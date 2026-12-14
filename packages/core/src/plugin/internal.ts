@@ -1,7 +1,7 @@
 export * as PluginInternal from "./internal.js"
 
 import { LLMClient } from "@vulkara/ai/effect"
-import type { Plugin } from "@vulkara/vix/effect/plugin"
+import type { Plugin } from "@vulkara/vkx/effect/plugin"
 import { LayerNode } from "@vulkara/util/effect/layer-node"
 import type { Generation } from "./service.js"
 import { httpClient, httpFetch } from "@vulkara/util/effect/app-node-platform"

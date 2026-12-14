@@ -1,8 +1,8 @@
 import { showToast } from "@vulkara/ui/toast"
 import { lazy, onCleanup, Suspense } from "solid-js"
-import { Command, SettingsPage, TitlebarItem, type SetupContext, type Plugin } from "@vulkara/vix/gui"
-import { onIdle } from "@vulkara/vix/gui/builtin"
-import { Updater } from "@vulkara/vix/gui/updater"
+import { Command, SettingsPage, TitlebarItem, type SetupContext, type Plugin } from "@vulkara/vkx/gui"
+import { onIdle } from "@vulkara/vkx/gui/builtin"
+import { Updater } from "@vulkara/vkx/gui/updater"
 import { updaterAction } from "./action"
 import type definition from "./index"
 

@@ -150,7 +150,7 @@ export const LocalEntry = Schema.Struct({
   versions: Schema.Array(
     Schema.Struct({
       version: Schema.String,
-      /** The `.vix` file name inside the version's directory. */
+      /** The `.vkx` file name inside the version's directory. */
       file: Schema.String,
       /** Where a catalog serves this bundle for download. Absent for a bundle only this machine has. */
       url: Schema.String.pipe(optional),

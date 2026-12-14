@@ -1,4 +1,4 @@
-import { Plugin, Worktree } from "@vulkara/vix"
+import { Plugin, Worktree } from "@vulkara/vkx"
 
 export default Plugin.define({
   id: "test.worktree",

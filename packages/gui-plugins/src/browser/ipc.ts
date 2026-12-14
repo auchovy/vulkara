@@ -1,6 +1,6 @@
 import { Browser } from "@vulkara/plugin-browser/rpc"
 import { Schema } from "effect"
-import { Ipc } from "@vulkara/vix/gui"
+import { Ipc } from "@vulkara/vkx/gui"
 
 const text = (maximum: number) => Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(maximum))
 

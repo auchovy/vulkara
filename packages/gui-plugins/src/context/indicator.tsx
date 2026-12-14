@@ -5,7 +5,7 @@ import { Menu } from "@vulkara/ui/menu"
 import { Tooltip } from "@vulkara/ui/tooltip"
 import { useI18n } from "@vulkara/ui/context/i18n"
 import { contextUsage } from "@vulkara/client/solid"
-import { usePlugin, type MountedSession } from "@vulkara/vix/gui"
+import { usePlugin, type MountedSession } from "@vulkara/vkx/gui"
 import { syncCatalog } from "./catalog"
 import { createCNY, flashCostBreakdown } from "./cost"
 

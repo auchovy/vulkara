@@ -28,7 +28,7 @@
         "packages/app/**",
         "packages/desktop/**",
         "packages/gui-plugins/**",
-        "packages/vix/src/gui/**",
+        "packages/vkx/src/gui/**",
         "packages/ui/**",
         "packages/session-ui/**"
       ],
@@ -59,7 +59,7 @@
         "packages/app/**",
         "packages/desktop/**",
         "packages/gui-plugins/**",
-        "packages/vix/src/gui/**",
+        "packages/vkx/src/gui/**",
         "packages/session-ui/**"
       ],
       "rules": {
@@ -123,7 +123,7 @@
       }
     },
     {
-      "files": ["packages/vix/src/gui/**"],
+      "files": ["packages/vkx/src/gui/**"],
       "rules": {
         "no-restricted-imports": [
           "error",

@@ -1,8 +1,8 @@
 import { dialog } from "electron"
 import { Effect, Exit, Schema, Scope } from "effect"
-import { builtinMainContext } from "@vulkara/vix/gui/builtin"
-import { MenubarItem, type Plugin } from "@vulkara/vix/gui/main"
-import { Updater } from "@vulkara/vix/gui/updater"
+import { builtinMainContext } from "@vulkara/vkx/gui/builtin"
+import { MenubarItem, type Plugin } from "@vulkara/vkx/gui/main"
+import { Updater } from "@vulkara/vkx/gui/updater"
 import { logContext } from "./log"
 import { make } from "./machine"
 

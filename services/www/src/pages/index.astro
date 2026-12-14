@@ -31,7 +31,7 @@ const chapters = [
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="Vulkara 是一个开源的 AI agent 桌面客户端，支持读写项目文件、执行命令、检索本地知识库、接入模型提供商和安装 .vix 插件。"
+      content="Vulkara 是一个开源的 AI agent 桌面客户端，支持读写项目文件、执行命令、检索本地知识库、接入模型提供商和安装 .vkx 插件。"
     />
     <meta name="theme-color" content="#08080a" />
     <meta property="og:title" content="Vulkara — 开源的 AI agent 桌面客户端" />
@@ -61,7 +61,7 @@ const chapters = [
           <a href="#product">演示</a>
           <a href="#features">功能</a>
           <a href="#plugin">插件</a>
-          <a href={`${base}vix/`}>手册</a>
+          <a href={`${base}vkx/`}>手册</a>
         </nav>
         <div class="head-actions">
           <a class="head-link" href={github} target="_blank" rel="noopener">GitHub ↗</a>
@@ -182,7 +182,7 @@ const chapters = [
             </div>
           </div>
           <p class="hero-meta" data-reveal style="--delay: 240ms">
-            Windows · macOS<span>/</span>开源<span>/</span>支持 .vix 插件
+            Windows · macOS<span>/</span>开源<span>/</span>支持 .vkx 插件
           </p>
         </div>
       </section>
@@ -997,7 +997,7 @@ const chapters = [
                             </article>
                             <article class="mem-row">
                               <div class="mem-row-main">
-                                <p class="mem-row-text">知识库文档放在 services/www/public/vix/。</p>
+                                <p class="mem-row-text">知识库文档放在 services/www/public/vkx/。</p>
                                 <div class="mem-row-meta">
                                   <span class="mem-tag">文档</span>
                                   <span class="mem-time">更新于 2 周前</span>
@@ -1413,7 +1413,7 @@ const chapters = [
             <p class="kicker">03 / 插件</p>
             <h2>VKX 插件系统</h2>
             <p class="section-lead">
-              .vix 是 gzip 压缩的 tar 包，安装后解包到 ~/.vulkara/vix/&lt;id&gt;/，宿主监听该目录，自动发现、加载和热更新。
+              .vkx 是 gzip 压缩的 tar 包，安装后解包到 ~/.vulkara/vkx/&lt;id&gt;/，宿主监听该目录，自动发现、加载和热更新。
             </p>
           </div>
 
@@ -1475,14 +1475,14 @@ const chapters = [
           <div class="section-head" data-reveal>
             <p class="kicker">04 / 手册</p>
             <h2>插件开发手册</h2>
-            <p class="section-lead">.vix 包结构、入口规范、打包脚本、API 与调试方法。</p>
+            <p class="section-lead">.vkx 包结构、入口规范、打包脚本、API 与调试方法。</p>
           </div>
 
           <ol class="chapters">
             {
               chapters.map((item, index) => (
                 <li data-reveal style={`--delay: ${Math.min(index * 45, 180)}ms`}>
-                  <a href={`${base}vix/#${item.anchor}`} aria-label={`${item.n} ${item.title}：${item.summary}`}>
+                  <a href={`${base}vkx/#${item.anchor}`} aria-label={`${item.n} ${item.title}：${item.summary}`}>
                     <span class="chapter-top">
                       <b>{item.n}</b>
                       <i aria-hidden="true">↗</i>
@@ -1507,7 +1507,7 @@ const chapters = [
           </div>
           <nav class="foot-nav" aria-label="页脚导航">
             <a href={github} target="_blank" rel="noopener">GitHub ↗</a>
-            <a href={`${base}vix/`}>插件手册</a>
+            <a href={`${base}vkx/`}>插件手册</a>
           </nav>
         </div>
         <div class="foot-base">

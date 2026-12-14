@@ -1,7 +1,7 @@
 import { Icon } from "@vulkara/ui/icon"
 import { Menu } from "@vulkara/ui/menu"
 import { Show } from "solid-js"
-import type { BuiltinSlotMap } from "@vulkara/vix/gui/builtin"
+import type { BuiltinSlotMap } from "@vulkara/vkx/gui/builtin"
 import { SessionWorkspaceMenu } from "./workspace-menu"
 
 export default function SessionLocationWorkspace(props: BuiltinSlotMap["session.location.workspace"]) {

@@ -1,5 +1,5 @@
 import { For } from "solid-js"
-import type { TitlebarItem } from "@vulkara/vix/gui"
+import type { TitlebarItem } from "@vulkara/vkx/gui"
 import { TitlebarItems } from "./titlebar-items"
 
 const catalogs = import.meta.glob<{ default: Record<string, string> }>(

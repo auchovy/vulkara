@@ -1,7 +1,7 @@
 export * as WebSearchTool from "./websearch.js"
 
-import type { Context } from "@vulkara/vix/effect/plugin"
-import type { SessionHooks } from "@vulkara/vix/effect/session"
+import type { Context } from "@vulkara/vkx/effect/plugin"
+import type { SessionHooks } from "@vulkara/vkx/effect/session"
 import { ToolFailure } from "@vulkara/ai/effect"
 import { Effect, Schema, Semaphore } from "effect"
 import { HttpClientError } from "effect/http"

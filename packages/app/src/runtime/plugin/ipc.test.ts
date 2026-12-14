@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
-import { Ipc } from "@vulkara/vix/gui"
+import { Ipc } from "@vulkara/vkx/gui"
 import { Schema } from "effect"
-import type { Bridge, BridgeMessage } from "@vulkara/vix/gui/host"
+import type { Bridge, BridgeMessage } from "@vulkara/vkx/gui/host"
 import { createIpcClients } from "./ipc"
 
 const token: Ipc = { kind: "ipc", id: "fixture", spec: { id: "fixture", methods: {} } }

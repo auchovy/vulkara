@@ -1,8 +1,8 @@
 /** @jsxImportSource @opentui/solid */
 import type { FileDiffInfo, LocationRef } from "@vulkara/client"
 import type { Vcs } from "@vulkara/schema/vcs"
-import { Plugin } from "@vulkara/vix/tui"
-import type { KeymapCommand, PanelInput, Route } from "@vulkara/vix/tui/context"
+import { Plugin } from "@vulkara/vkx/tui"
+import type { KeymapCommand, PanelInput, Route } from "@vulkara/vkx/tui/context"
 import {
   MouseButton,
   TextAttributes,

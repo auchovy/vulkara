@@ -1,5 +1,5 @@
 import { Schema } from "effect"
-import { Ipc } from "@vulkara/vix/gui"
+import { Ipc } from "@vulkara/vkx/gui"
 
 export const WslServerConfig = Schema.Struct({ id: Schema.String, distro: Schema.String })
 

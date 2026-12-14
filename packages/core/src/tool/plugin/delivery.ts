@@ -1,7 +1,7 @@
 export * as Delivery from "./delivery.js"
 
 import { ToolFailure } from "@vulkara/ai/effect"
-import type { Context } from "@vulkara/vix/effect/plugin"
+import type { Context } from "@vulkara/vkx/effect/plugin"
 import { SessionMessage } from "@vulkara/schema/session-message"
 import type { Tool } from "@vulkara/schema/tool"
 import { FSUtil } from "@vulkara/util/fs-util"

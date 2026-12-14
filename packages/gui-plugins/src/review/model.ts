@@ -16,7 +16,7 @@ import {
   type MountedSession,
   type SessionScreen,
   type SetupContext,
-} from "@vulkara/vix/gui"
+} from "@vulkara/vkx/gui"
 import type Review from "./index"
 import {
   expandReviewFolders,

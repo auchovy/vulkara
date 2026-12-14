@@ -1,7 +1,7 @@
 export * as TestSessions from "./sessions"
 
 import type { LanguageModelV3Prompt, LanguageModelV3StreamPart } from "@ai-sdk/provider"
-import type { SessionRequestKind } from "@vulkara/vix/effect/session"
+import type { SessionRequestKind } from "@vulkara/vkx/effect/session"
 import { Effect } from "effect"
 import { ClaudeSessions } from "@vulkara/core/plugin/provider/claude-agent/claude/sessions"
 import { ClaudeStatus } from "@vulkara/core/plugin/provider/claude-agent/claude/status"

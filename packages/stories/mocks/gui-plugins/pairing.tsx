@@ -1,8 +1,8 @@
 import { useDialog } from "@vulkara/ui/context/dialog"
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query"
 import type { JSX } from "solid-js"
-import { usePlugin, type IpcClient } from "../../../vix/src/gui/index"
-import { PluginContext } from "../../../vix/src/gui/internal"
+import { usePlugin, type IpcClient } from "../../../vkx/src/gui/index"
+import { PluginContext } from "../../../vkx/src/gui/internal"
 import type { Pairing } from "../../../gui-plugins/src/pairing/contract"
 import type { PairingServer } from "../../../gui-plugins/src/pairing/page"
 // The pairing page renders inside the app's settings page, which brings these styles.

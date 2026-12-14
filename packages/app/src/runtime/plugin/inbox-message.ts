@@ -1,5 +1,5 @@
 import type { JsonValue } from "@vulkara/client/promise"
-import type { InboxPublishMessage, Json } from "@vulkara/vix/gui"
+import type { InboxPublishMessage, Json } from "@vulkara/vkx/gui"
 import { uuid } from "@vulkara/util/uuid"
 
 const STATUSES = ["pending", "done", "failed"] as const

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { measureEditText } from "@opentui/core"
 import path from "path"
-import type { KeymapCommand } from "@vulkara/vix/tui/context"
+import type { KeymapCommand } from "@vulkara/vkx/tui/context"
 import {
   directoryAutocomplete,
   directoryAutocompleteExactValue,

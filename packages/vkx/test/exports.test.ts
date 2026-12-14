@@ -28,10 +28,10 @@ const baselineSubpaths = [
   "./*",
 ]
 
-test("the vix package exports exactly the subpaths the old plugin SDK did", () => {
+test("the vkx package exports exactly the subpaths the old plugin SDK did", () => {
   expect(Object.keys(packageJson.exports).sort()).toEqual([...baselineSubpaths].sort())
 })
 
 test("the package publishes under the renamed name", () => {
-  expect(packageJson.name).toBe("@vulkara/vix")
+  expect(packageJson.name).toBe("@vulkara/vkx")
 })

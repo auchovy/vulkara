@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import Notifications from "../../../../src/feature-plugins/system/notifications"
 import type { VulkaraEvent, PermissionAsked } from "@vulkara/client"
-import type { AttentionNotifyOptions, Context, Route, ToastOptions } from "@vulkara/vix/tui/context"
+import type { AttentionNotifyOptions, Context, Route, ToastOptions } from "@vulkara/vkx/tui/context"
 
 type Session = { id: string; title: string; parentID?: string }
 

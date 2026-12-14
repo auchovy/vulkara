@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import type { FileContent } from "@vulkara/vix/gui"
+import type { FileContent } from "@vulkara/vkx/gui"
 import {
   createFileContentState,
   selectFileLoading,

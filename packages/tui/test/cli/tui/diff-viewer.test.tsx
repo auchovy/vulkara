@@ -22,7 +22,7 @@ import type {
   Page,
   SlotClaim,
   Route,
-} from "@vulkara/vix/tui/context"
+} from "@vulkara/vkx/tui/context"
 import { ThemeProvider, useThemes } from "../../../src/context/theme"
 import { emptyThemeSource, tmpdir } from "../../fixture/fixture"
 import { StorageProvider, useStorage } from "../../../src/context/storage"

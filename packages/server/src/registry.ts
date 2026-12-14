@@ -1,6 +1,6 @@
 import { Plugin } from "@vulkara/schema/plugin"
 import { PluginManifest } from "@vulkara/schema/plugin-manifest"
-import { PluginLocal } from "@vulkara/vix/local"
+import { PluginLocal } from "@vulkara/vkx/local"
 import { Schema } from "effect"
 import path from "node:path"
 import { readFile } from "node:fs/promises"

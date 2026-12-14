@@ -1,5 +1,5 @@
-import type { IntegrationOAuthMethodRegistration } from "@vulkara/vix/effect/integration"
-import { define } from "@vulkara/vix/effect/plugin"
+import type { IntegrationOAuthMethodRegistration } from "@vulkara/vkx/effect/integration"
+import { define } from "@vulkara/vkx/effect/plugin"
 import { Clock, Deferred, Effect, Option, Schema } from "effect"
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http"
 import type { Server } from "node:http"

@@ -41,7 +41,7 @@ const sample: CatalogPlugin[] = [
   },
 ]
 
-/** A discoverable bundle: it ships as one `.vix` file, so the row offers the bundle instead of a package. */
+/** A discoverable bundle: it ships as one `.vkx` file, so the row offers the bundle instead of a package. */
 export const webrightCatalog: CatalogPlugin[] = [
   {
     id: "changhong.vulkara.webright",
@@ -51,7 +51,7 @@ export const webrightCatalog: CatalogPlugin[] = [
     description: "让 AI 直接操作浏览器：打开网页、点击、填表、抓取内容。",
     package: "changhong.vulkara.webright",
     repository: "https://github.com/auchovy/vulkara/tree/dev/plugins/webright",
-    bundle: { file: "changhong.vulkara.webright-2.3.1.vix", format: "vix" },
+    bundle: { file: "changhong.vulkara.webright-2.3.1.vkx", format: "vkx" },
     skills: [{ name: "Webright", description: "用 webright.* 工具操作专用浏览器。" }],
   },
 ]

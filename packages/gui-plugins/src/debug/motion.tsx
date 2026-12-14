@@ -18,7 +18,7 @@ import {
   type MotionFeature,
 } from "@vulkara/ui/motion-tuning-features"
 import { applyMotion } from "@vulkara/ui/motion-tuning-fields"
-import { usePlugin } from "@vulkara/vix/gui"
+import { usePlugin } from "@vulkara/vkx/gui"
 
 // Where the panel was dragged to, as an offset from its bottom-right home, its width, and the feature it last showed;
 // kept per device.

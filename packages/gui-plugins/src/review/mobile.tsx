@@ -1,7 +1,7 @@
 import { onCleanup, Show } from "solid-js"
 import { makeEventListener } from "@solid-primitives/event-listener"
 import { SessionReview } from "@vulkara/session-ui/session-review"
-import { createKeyed, usePlugin, type MountedSession } from "@vulkara/vix/gui"
+import { createKeyed, usePlugin, type MountedSession } from "@vulkara/vkx/gui"
 import type Review from "./index"
 import type { ReviewModel } from "./model"
 import { ReviewEmpty, ReviewTitle } from "./parts"

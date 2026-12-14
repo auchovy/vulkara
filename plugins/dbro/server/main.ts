@@ -1,4 +1,4 @@
-import { Plugin } from "@vulkara/vix"
+import { Plugin } from "@vulkara/vkx"
 import { description, load } from "../src/skill.js"
 import { register } from "../src/tools.js"
 

@@ -166,7 +166,7 @@ export const PluginGroup = HttpApiGroup.make("server.plugin")
           identifier: "experimental.plugin.uninstall",
           summary: "Uninstall a plugin bundle",
           description:
-            "Experimental: may change without compatibility guarantees. Remove an installed .vix bundle's directory so the host unloads it.",
+            "Experimental: may change without compatibility guarantees. Remove an installed .vkx bundle's directory so the host unloads it.",
         }),
       ),
   )

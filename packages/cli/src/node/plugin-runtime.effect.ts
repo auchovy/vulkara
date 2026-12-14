@@ -9,7 +9,7 @@ import {
   Provider,
   Reference,
   Skill,
-} from "@vulkara/vix/effect"
+} from "@vulkara/vkx/effect"
 import { Tool } from "@vulkara/schema/tool"
 
 const key = Symbol.for("vulkara.plugin.v2.effect")

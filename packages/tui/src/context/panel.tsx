@@ -1,4 +1,4 @@
-import type { PanelPresentation } from "@vulkara/vix/tui/context"
+import type { PanelPresentation } from "@vulkara/vkx/tui/context"
 import { batch, createContext, createMemo, createSignal, useContext, type ParentProps } from "solid-js"
 import { SESSION_PANEL_SPLIT_MIN_WIDTH } from "../ui/layout"
 

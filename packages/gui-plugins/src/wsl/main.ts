@@ -1,6 +1,6 @@
 import { Option, Schema } from "effect"
-import { builtinMainContext } from "@vulkara/vix/gui/builtin"
-import type { Plugin } from "@vulkara/vix/gui/main"
+import { builtinMainContext } from "@vulkara/vkx/gui/builtin"
+import type { Plugin } from "@vulkara/vkx/gui/main"
 import { Wsl } from "./contract"
 import { createWslRuntime } from "./runtime"
 import { createWslServersController, wslServerIdForDistro } from "./servers"

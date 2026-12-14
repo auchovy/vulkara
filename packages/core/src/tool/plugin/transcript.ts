@@ -1,7 +1,7 @@
 export * as TranscriptTool from "./transcript.js"
 
 import { ToolFailure } from "@vulkara/ai/effect"
-import type { Context } from "@vulkara/vix/effect/plugin"
+import type { Context } from "@vulkara/vkx/effect/plugin"
 import { SessionMessage } from "@vulkara/schema/session-message"
 import { DateTime, Effect, Schema } from "effect"
 import { Session } from "../../session.js"

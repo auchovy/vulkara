@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import type { BuiltinCommand } from "@vulkara/vix/gui/builtin"
+import type { BuiltinCommand } from "@vulkara/vkx/gui/builtin"
 import { pluginCommandItems } from "./commands"
 import type { Item } from "./host"
 

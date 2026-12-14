@@ -6,7 +6,7 @@
  */
 export * as EditTool from "./edit.js"
 
-import type { Context } from "@vulkara/vix/effect/plugin"
+import type { Context } from "@vulkara/vkx/effect/plugin"
 import { ToolFailure } from "@vulkara/ai/effect"
 import { FileDiff } from "@vulkara/schema/file-diff"
 import { Effect, Schema } from "effect"

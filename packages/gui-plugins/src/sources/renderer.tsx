@@ -2,9 +2,9 @@ import { createMemo, lazy, onCleanup, Show, Suspense } from "solid-js"
 import { turnMessages, turnSources } from "@vulkara/session-ui/sources"
 import { sourcesExperiment } from "@vulkara/session-ui/sources/experiment"
 import { SourcesTitle } from "@vulkara/session-ui/sources/title"
-import { createKeyed, LinkHandler, Panel, type MountedSession, type PanelTab, type Plugin } from "@vulkara/vix/gui"
+import { createKeyed, LinkHandler, Panel, type MountedSession, type PanelTab, type Plugin } from "@vulkara/vkx/gui"
 import type Sources from "./index"
-import { onIdle } from "@vulkara/vix/gui/builtin"
+import { onIdle } from "@vulkara/vkx/gui/builtin"
 
 /**
  * The Sources experiment's side panel: one transient tab per turn, keyed by the user message that opened it. The

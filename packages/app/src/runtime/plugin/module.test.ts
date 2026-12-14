@@ -1,12 +1,12 @@
 import { describe, expect, test } from "bun:test"
-import { Command, type Registry } from "@vulkara/vix/gui"
+import { Command, type Registry } from "@vulkara/vkx/gui"
 import { pluginDefinition } from "./module"
 
 // One `./gui-experimental` bundle for both processes, as a bundler emits it: requires hoisted to module scope,
 // including Electron and Node built-ins that only the main setup uses.
 const bundle = `
-const sdk = require("@vulkara/vix/gui")
-const mainSdk = require("@vulkara/vix/gui/main")
+const sdk = require("@vulkara/vkx/gui")
+const mainSdk = require("@vulkara/vkx/gui/main")
 const solid = require("solid-js")
 const electron = require("electron")
 const fs = require("node:fs")

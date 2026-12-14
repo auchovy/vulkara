@@ -1,4 +1,4 @@
-import { Plugin } from "@vulkara/vix/gui"
+import { Plugin } from "@vulkara/vkx/gui"
 import en from "./i18n/en"
 import zh from "./i18n/zh"
 

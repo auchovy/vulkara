@@ -2,9 +2,9 @@ import { createMemo } from "solid-js"
 import { turnMessages, turnSources } from "@vulkara/session-ui/sources"
 import { sourcesExperiment } from "@vulkara/session-ui/sources/experiment"
 import { SourcesPanel } from "@vulkara/session-ui/sources/panel"
-import { usePlugin, type MountedSession } from "@vulkara/vix/gui"
+import { usePlugin, type MountedSession } from "@vulkara/vkx/gui"
 import type Sources from "./index"
-import { Browser } from "@vulkara/vix/gui/browser"
+import { Browser } from "@vulkara/vkx/gui/browser"
 
 export default function SourcesTab(props: { session: MountedSession; from: string }) {
   const ctx = usePlugin<typeof Sources>()

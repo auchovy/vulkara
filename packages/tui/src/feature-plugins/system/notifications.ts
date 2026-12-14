@@ -1,5 +1,5 @@
-import { Plugin } from "@vulkara/vix/tui"
-import type { AttentionSoundName } from "@vulkara/vix/tui/context"
+import { Plugin } from "@vulkara/vkx/tui"
+import type { AttentionSoundName } from "@vulkara/vkx/tui/context"
 
 function notify(
   context: Plugin.Context,

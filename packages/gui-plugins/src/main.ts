@@ -1,4 +1,4 @@
-import { compose } from "@vulkara/vix/gui/host"
+import { compose } from "@vulkara/vkx/gui/host"
 import context from "./context"
 import btw from "./btw"
 import debug from "./debug"

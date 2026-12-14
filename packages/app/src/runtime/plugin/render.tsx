@@ -32,9 +32,9 @@ import {
   Theme,
   type CodeBlockProps,
   type MountedSession,
-} from "@vulkara/vix/gui"
-import { BuiltinSlot, type BuiltinSlotMap } from "@vulkara/vix/gui/builtin"
-import { PluginContext } from "@vulkara/vix/gui/host"
+} from "@vulkara/vkx/gui"
+import { BuiltinSlot, type BuiltinSlotMap } from "@vulkara/vkx/gui/builtin"
+import { PluginContext } from "@vulkara/vkx/gui/host"
 import { usePluginHost, type Item } from "./host"
 import { createLinkCheck } from "./link-check"
 

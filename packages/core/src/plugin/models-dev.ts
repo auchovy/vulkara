@@ -1,4 +1,4 @@
-import { define } from "@vulkara/vix/effect/plugin"
+import { define } from "@vulkara/vkx/effect/plugin"
 import { Integration } from "@vulkara/schema/integration"
 import { Provider } from "@vulkara/schema/provider"
 import { Effect, Stream } from "effect"

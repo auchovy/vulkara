@@ -1,5 +1,5 @@
-import type { Cleanup, Messages } from "@vulkara/vix/gui"
-import type { Entry } from "@vulkara/vix/gui/host"
+import type { Cleanup, Messages } from "@vulkara/vkx/gui"
+import type { Entry } from "@vulkara/vkx/gui/host"
 
 export type PluginStatus = "loading" | "active" | "failed" | "disabled"
 

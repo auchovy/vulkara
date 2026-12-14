@@ -1,4 +1,4 @@
-import { compose, type Entry } from "@vulkara/vix/gui/host"
+import { compose, type Entry } from "@vulkara/vkx/gui/host"
 import context from "./context"
 import contextRenderer from "./context/renderer"
 import btw from "./btw"

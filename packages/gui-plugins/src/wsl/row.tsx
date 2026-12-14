@@ -3,7 +3,7 @@ import { Icon } from "@vulkara/ui/icon"
 import { IconButton } from "@vulkara/ui/icon-button"
 import { Menu } from "@vulkara/ui/menu"
 import { createMemo, Show } from "solid-js"
-import { usePlugin, type IpcClient, type ServerRow } from "@vulkara/vix/gui"
+import { usePlugin, type IpcClient, type ServerRow } from "@vulkara/vkx/gui"
 import type { Wsl, WslServersState } from "./contract"
 import { wslRowView } from "./row-view"
 

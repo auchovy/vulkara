@@ -1,5 +1,5 @@
 /// <reference path="../env.d.ts" />
-import { tool } from "@vulkara/vix"
+import { tool } from "@vulkara/vkx"
 async function githubFetch(endpoint: string, options: RequestInit = {}) {
   const response = await fetch(`https://api.github.com${endpoint}`, {
     ...options,

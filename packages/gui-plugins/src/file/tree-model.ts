@@ -1,5 +1,5 @@
-import type { ChangeKind } from "@vulkara/vix/gui/review"
-import type { FileNode } from "@vulkara/vix/gui"
+import type { ChangeKind } from "@vulkara/vkx/gui/review"
+import type { FileNode } from "@vulkara/vkx/gui"
 
 export type TreeGitStatus = "added" | "deleted" | "modified" | "ignored"
 

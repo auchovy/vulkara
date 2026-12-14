@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 import { Schema } from "effect"
-import { Store } from "@vulkara/vix/gui"
-import type { Entry } from "@vulkara/vix/gui/host"
+import { Store } from "@vulkara/vkx/gui"
+import type { Entry } from "@vulkara/vkx/gui/host"
 import {
   createPluginHostState,
   selectPluginDefinitions,

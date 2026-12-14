@@ -5,9 +5,9 @@
  * 会话成功后空闲时验收一次，所以即使模型忘了调用 tank-arena_publish，有效脚本也会发布。
  * 会话失败或被中断时 idle 钩子不会跑，所以另外盯着执行终态，免得角色永远停在「正在创建」。
  */
-import { Plugin } from "@vulkara/vix"
-import type { Context } from "@vulkara/vix/promise/plugin"
-import type { RpcRegistration } from "@vulkara/vix/promise/rpc"
+import { Plugin } from "@vulkara/vkx"
+import type { Context } from "@vulkara/vkx/promise/plugin"
+import type { RpcRegistration } from "@vulkara/vkx/promise/rpc"
 import type { Manifest } from "@vulkara/schema/plugin-manifest"
 import type { Permission } from "@vulkara/schema"
 import { AbsolutePath } from "@vulkara/schema/schema"

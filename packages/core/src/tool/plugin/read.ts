@@ -1,6 +1,6 @@
 export * as ReadTool from "./read.js"
 
-import type { Context } from "@vulkara/vix/effect/plugin"
+import type { Context } from "@vulkara/vkx/effect/plugin"
 import { basename, dirname, join } from "path"
 import { ToolFailure } from "@vulkara/ai/effect"
 import { Effect, Schema } from "effect"

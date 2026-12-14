@@ -1,4 +1,4 @@
-import { Plugin } from "@vulkara/vix"
+import { Plugin } from "@vulkara/vkx"
 import type { Manifest } from "@vulkara/schema/plugin-manifest"
 import { join } from "node:path"
 import { Itsm } from "../src/rpc.js"

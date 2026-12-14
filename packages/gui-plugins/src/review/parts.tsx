@@ -3,7 +3,7 @@ import { SessionReviewEmptyChangesV2 } from "@vulkara/session-ui/v2/session-revi
 import { SessionReviewEmptyNoGitV2 } from "@vulkara/session-ui/v2/session-review-empty-no-git-v2"
 import { Button } from "@vulkara/ui/button"
 import { Select } from "@vulkara/ui/select"
-import { usePlugin } from "@vulkara/vix/gui"
+import { usePlugin } from "@vulkara/vkx/gui"
 import type Review from "./index"
 import type { ChangeMode, ReviewModel } from "./model"
 

@@ -1,4 +1,4 @@
-import type { FileContent } from "@vulkara/vix/gui"
+import type { FileContent } from "@vulkara/vkx/gui"
 
 const MAX_FILE_CONTENT_ENTRIES = 40
 

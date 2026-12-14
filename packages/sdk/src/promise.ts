@@ -1,7 +1,7 @@
 export * as PromiseSdk from "./promise"
 
 import { Vulkara, type VulkaraClient } from "@vulkara/client"
-import type { Plugin } from "@vulkara/vix"
+import type { Plugin } from "@vulkara/vkx"
 import { Session } from "@vulkara/schema/session"
 import { Effect, Schema } from "effect"
 import { EmbeddedHost } from "./internal/host"

@@ -41,7 +41,7 @@
     "@vulkara/app": "workspace:*",
     "@vulkara/bge": "workspace:*",
     "@vulkara/gui-plugins": "workspace:*",
-    "@vulkara/vix": "workspace:*",
+    "@vulkara/vkx": "workspace:*",
     "@vulkara/client": "workspace:*",
     "@vulkara/schema": "workspace:*",
     "@vulkara/ui": "workspace:*",

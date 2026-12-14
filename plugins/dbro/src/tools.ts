@@ -1,6 +1,6 @@
 import { optional } from "@vulkara/schema/schema"
 import { Tool } from "@vulkara/schema/tool"
-import type { ToolEditor } from "@vulkara/vix/promise/tool"
+import type { ToolEditor } from "@vulkara/vkx/promise/tool"
 import { Schema } from "effect"
 import {
   DEFAULT_PASSWORD,

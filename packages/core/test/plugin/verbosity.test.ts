@@ -8,7 +8,7 @@ import { PluginHost } from "@vulkara/core/plugin/host"
 import { VerbosityPlugin } from "@vulkara/core/plugin/verbosity"
 import { Provider } from "@vulkara/core/provider"
 import { Session } from "@vulkara/core/session"
-import type { SessionHooks } from "@vulkara/vix/effect/session"
+import type { SessionHooks } from "@vulkara/vkx/effect/session"
 import { testEffect } from "../lib/effect"
 import { PluginTestLayer } from "./fixture"
 

@@ -1,5 +1,5 @@
 import { createMemo, type Accessor, type JSX } from "solid-js"
-import { SessionView, type MountedSession, type SessionScreen } from "@vulkara/vix/gui"
+import { SessionView, type MountedSession, type SessionScreen } from "@vulkara/vkx/gui"
 import { usePluginHost } from "./host"
 import { Contribution } from "./render"
 

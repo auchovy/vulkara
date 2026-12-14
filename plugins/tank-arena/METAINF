@@ -9,7 +9,7 @@
     "server": "server/main",
     "gui": "gui/main"
   },
-  "externals": ["effect", "@vulkara/vix", "@vulkara/schema"],
+  "externals": ["effect", "@vulkara/vkx", "@vulkara/schema"],
   "display": {
     "name": "模型竞技",
     "description": "给每个角色开一个 Agent 会话，由它写好坦克脚本，然后在淘汰赛里看它们互殴。",

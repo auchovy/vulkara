@@ -30,7 +30,7 @@ import {
   type SessionScreen,
   type ServerRef,
   type Plugin,
-} from "@vulkara/vix/gui"
+} from "@vulkara/vkx/gui"
 import { artifactKind } from "@vulkara/util/artifact"
 import { uuid } from "@vulkara/util/uuid"
 import { resolveArtifactPath } from "./artifact"
@@ -42,7 +42,7 @@ import {
   type FileListProps,
   type FileTreeProps,
   type OpenInAppProps,
-} from "@vulkara/vix/gui/file"
+} from "@vulkara/vkx/gui/file"
 import type File from "./index"
 import { FileVisual } from "./label"
 import {
@@ -71,9 +71,9 @@ import {
   type PickerEvent,
 } from "./picker-machine"
 import tabStyles from "./tabs.css?inline"
-import { onIdle, BuiltinPanel, BuiltinSlot, type BuiltinPanelTab } from "@vulkara/vix/gui/builtin"
-import { Browser } from "@vulkara/vix/gui/browser"
-import { Changes } from "@vulkara/vix/gui/review"
+import { onIdle, BuiltinPanel, BuiltinSlot, type BuiltinPanelTab } from "@vulkara/vkx/gui/builtin"
+import { Browser } from "@vulkara/vkx/gui/browser"
+import { Changes } from "@vulkara/vkx/gui/review"
 
 const OPEN = "open"
 

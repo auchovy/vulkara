@@ -20,7 +20,7 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@vulkara/vix": "workspace:*",
+    "@vulkara/vkx": "workspace:*",
     "@vulkara/schema": "workspace:*",
     "dmdb": "catalog:",
     "effect": "catalog:",

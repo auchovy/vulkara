@@ -35,7 +35,7 @@
       <artifactId>sqlite-jdbc</artifactId>
       <version>3.47.1.0</version>
     </dependency>
-    <!-- `.vix` is a gzipped ustar tar, not a zip. -->
+    <!-- `.vkx` is a gzipped ustar tar, not a zip. -->
     <dependency>
       <groupId>org.apache.commons</groupId>
       <artifactId>commons-compress</artifactId>

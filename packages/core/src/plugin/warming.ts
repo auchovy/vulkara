@@ -1,8 +1,8 @@
 export * as WarmingPlugin from "./warming.js"
 
-import { define } from "@vulkara/vix/effect/plugin"
-import type { Context } from "@vulkara/vix/effect/plugin"
-import type { SessionHooks } from "@vulkara/vix/effect/session"
+import { define } from "@vulkara/vkx/effect/plugin"
+import type { Context } from "@vulkara/vkx/effect/plugin"
+import type { SessionHooks } from "@vulkara/vkx/effect/session"
 import type { Provider } from "@vulkara/schema/provider"
 import type { Session } from "@vulkara/schema/session"
 import { Model } from "@vulkara/schema/model"

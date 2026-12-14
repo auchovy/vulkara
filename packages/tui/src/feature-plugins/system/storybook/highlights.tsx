@@ -1,4 +1,4 @@
-import type { Plugin } from "@vulkara/vix/tui"
+import type { Plugin } from "@vulkara/vkx/tui"
 import { useTerminalDimensions } from "@opentui/solid"
 import { onMount } from "solid-js"
 import { DialogHighlights } from "../../../component/dialog-highlights"

@@ -1,6 +1,6 @@
 export * as ConfigEntryObserver from "./entry-observer.js"
 
-import type { EventDomain } from "@vulkara/vix/effect/event"
+import type { EventDomain } from "@vulkara/vkx/effect/event"
 import type { Entry } from "@vulkara/schema/config"
 import { FSUtil } from "@vulkara/util/fs-util"
 import { Effect, PubSub, Stream } from "effect"

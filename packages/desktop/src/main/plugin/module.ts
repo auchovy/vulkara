@@ -5,8 +5,8 @@ import {
   legacyPluginModule,
   pluginWindowModules,
   type pluginSharedModules,
-} from "@vulkara/vix/gui/host"
-import type { Plugin } from "@vulkara/vix/gui/main"
+} from "@vulkara/vkx/gui/host"
+import type { Plugin } from "@vulkara/vkx/gui/main"
 
 const native = createRequire(import.meta.url)
 
@@ -14,9 +14,9 @@ const native = createRequire(import.meta.url)
 // checks against. In main, the window SDK's name resolves to the main SDK.
 const shared = {
   effect: () => import("effect"),
-  "@vulkara/vix/gui": () => import("@vulkara/vix/gui/main"),
-  "@vulkara/vix/gui/main": () => import("@vulkara/vix/gui/main"),
-  "@vulkara/vix/rpc": () => import("@vulkara/vix/rpc"),
+  "@vulkara/vkx/gui": () => import("@vulkara/vkx/gui/main"),
+  "@vulkara/vkx/gui/main": () => import("@vulkara/vkx/gui/main"),
+  "@vulkara/vkx/rpc": () => import("@vulkara/vkx/rpc"),
   "@vulkara/schema/rpc": () => import("@vulkara/schema/rpc"),
   "@vulkara/client": () => import("@vulkara/client"),
   "@vulkara/client/effect": () => import("@vulkara/client/effect"),

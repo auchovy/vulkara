@@ -1,7 +1,7 @@
 export * as RecallTool from "./recall.js"
 
 import { ToolFailure } from "@vulkara/ai/effect"
-import type { Context } from "@vulkara/vix/effect/plugin"
+import type { Context } from "@vulkara/vkx/effect/plugin"
 import { SessionMessage } from "@vulkara/schema/session-message"
 import type { SessionInbox } from "@vulkara/schema/session-inbox"
 import { Effect, Schema } from "effect"

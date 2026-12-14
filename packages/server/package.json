@@ -39,7 +39,7 @@
   "devDependencies": {
     "@opencode/pty": "0.4.0",
     "@vulkara/client": "workspace:*",
-    "@vulkara/vix": "workspace:*",
+    "@vulkara/vkx": "workspace:*",
     "@tsconfig/bun": "catalog:",
     "@types/bun": "catalog:",
     "@typescript/native": "catalog:",

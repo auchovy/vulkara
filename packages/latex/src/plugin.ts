@@ -1,4 +1,4 @@
-import { Plugin } from "@vulkara/vix/tui"
+import { Plugin } from "@vulkara/vkx/tui"
 import { createLatexCodeBlockRenderer } from "./markdown"
 
 export default Plugin.define({

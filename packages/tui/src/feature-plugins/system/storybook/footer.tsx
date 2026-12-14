@@ -1,4 +1,4 @@
-import type { Plugin } from "@vulkara/vix/tui"
+import type { Plugin } from "@vulkara/vkx/tui"
 import { For, Show } from "solid-js"
 
 export type StoryFooterControl = {

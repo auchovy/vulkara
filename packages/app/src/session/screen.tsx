@@ -15,7 +15,7 @@ import {
 } from "solid-js"
 import { createStore } from "solid-js/store"
 import { ResizeHandle } from "@vulkara/ui/resize-handle"
-import type { BackgroundTask, MountedSession, SessionScreen } from "@vulkara/vix/gui"
+import type { BackgroundTask, MountedSession, SessionScreen } from "@vulkara/vkx/gui"
 import { MessageTimeline } from "@/session/timeline/message-timeline"
 import { ComposerDropzone } from "@/composer/dropzone"
 import { useSettings } from "@/settings/model"

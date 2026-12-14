@@ -9,7 +9,7 @@ const entry = (...versions: string[]): CatalogPlugin => ({
   description: "",
   package: "acme.notes",
   repository: "",
-  versions: versions.map((version) => ({ version, file: `acme.notes-${version}.vix` })),
+  versions: versions.map((version) => ({ version, file: `acme.notes-${version}.vkx` })),
 })
 
 test("only a newer catalog release turns an installed plugin into an update", () => {

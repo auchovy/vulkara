@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import { Browser } from "@vulkara/plugin-browser/rpc"
-import type { IpcClient } from "@vulkara/vix/gui"
+import type { IpcClient } from "@vulkara/vkx/gui"
 import { openBinding } from "./connection"
 import type { BrowserPane, PaneEvent } from "./ipc"
 

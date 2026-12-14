@@ -29,7 +29,7 @@ Engineering conventions live in AGENTS.md. The essentials:
 Documentation
 -------------
 
-* Plugin development manual: services/www/public/vix/index.html
+* Plugin development manual: services/www/public/vkx/index.html
 * Plugins: plugins/*/METAINF
 * Contributing: CONTRIBUTING.md
 

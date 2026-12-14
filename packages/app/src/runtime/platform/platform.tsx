@@ -3,7 +3,7 @@ import type { AsyncStorage, SyncStorage } from "@solid-primitives/storage"
 import type { Accessor } from "solid-js"
 import type { DesktopMenuAction, DesktopMenuToggle, DesktopZoomLevel } from "@/shell/commands/desktop-menu"
 import type { DraftStore } from "@/runtime/persistence/drafts"
-import type { Bridge } from "@vulkara/vix/gui/host"
+import type { Bridge } from "@vulkara/vkx/gui/host"
 
 type PickerPaths = string | string[] | null
 

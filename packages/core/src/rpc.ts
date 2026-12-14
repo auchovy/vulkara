@@ -2,7 +2,7 @@ export * as Rpc from "./rpc.js"
 export { define } from "@vulkara/schema/rpc"
 export type { Definition, EventPayload, Failure } from "@vulkara/schema/rpc"
 
-import type { RpcClient, RpcDomain, RpcHandlers } from "@vulkara/vix/effect/rpc"
+import type { RpcClient, RpcDomain, RpcHandlers } from "@vulkara/vkx/effect/rpc"
 import type { Rpc } from "@vulkara/schema/rpc"
 import { Event } from "@vulkara/schema/event"
 import type { Tool } from "@vulkara/schema/tool"

@@ -1,8 +1,8 @@
 export * as SubagentTool from "./subagent.js"
 
 import { ToolFailure } from "@vulkara/ai/effect"
-import type { Context } from "@vulkara/vix/effect/plugin"
-import type { SessionHooks } from "@vulkara/vix/effect/session"
+import type { Context } from "@vulkara/vkx/effect/plugin"
+import type { SessionHooks } from "@vulkara/vkx/effect/session"
 import { Effect, Predicate, Schema } from "effect"
 import { Agent } from "../../agent.js"
 import { Config } from "../../config.js"

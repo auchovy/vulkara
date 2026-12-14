@@ -1,8 +1,8 @@
 import { untrack } from "solid-js"
 import { createStore, reconcile } from "solid-js/store"
 import { Exit, Schema } from "effect"
-import type { Ipc, IpcCallOptions, IpcClient, IpcSpec } from "@vulkara/vix/gui"
-import type { Bridge } from "@vulkara/vix/gui/host"
+import type { Ipc, IpcCallOptions, IpcClient, IpcSpec } from "@vulkara/vkx/gui"
+import type { Bridge } from "@vulkara/vkx/gui/host"
 import {
   createIpcState,
   selectIpcAvailable,

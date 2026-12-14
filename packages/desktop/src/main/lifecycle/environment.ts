@@ -50,7 +50,7 @@ export const preferApplicationEnvironment = Effect.gen(function* () {
 
     if (app.isPackaged && existsSync(builtin)) Object.assign(environment, { VULKARA_BUILTIN_ASSETS: builtin })
 
-    // The plugin SDK ships beside the app because `@vulkara/vix` is not on npm. The sidecar inherits this, so a
+    // The plugin SDK ships beside the app because `@vulkara/vkx` is not on npm. The sidecar inherits this, so a
     // plugin author's shell finds the tarballs the same way the creator skill describes.
     const sdk = path.join(resources, "sdk")
 

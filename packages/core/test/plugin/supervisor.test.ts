@@ -5,7 +5,7 @@ import path from "node:path"
 import { Deferred, Duration, Effect, Layer, LayerMap, Stream } from "effect"
 import { TestClock } from "effect/testing"
 import type { LanguageModelV3 } from "@ai-sdk/provider"
-import { define } from "@vulkara/vix/effect/plugin"
+import { define } from "@vulkara/vkx/effect/plugin"
 import { AppNodeBuilder } from "@vulkara/core/effect/app-node-builder"
 import { LayerNode } from "@vulkara/util/effect/layer-node"
 import { Global } from "@vulkara/util/global"
@@ -494,7 +494,7 @@ describe("PluginSupervisor", () => {
       const home = process.env.VULKARA_TEST_HOME
       if (!home) return
       const directory = yield* tmpdirScoped()
-      const root = path.join(home, ".vulkara", "vix", "changhong.webright")
+      const root = path.join(home, ".vulkara", "vkx", "changhong.webright")
       yield* Effect.promise(() => Bun.write(path.join(root, "METAINF"), JSON.stringify({ id: "changhong.webright" })))
       source.operations = [{ type: "add", target: root, options: {} }]
       yield* Effect.addFinalizer(() => Effect.promise(() => rm(root, { recursive: true, force: true })))

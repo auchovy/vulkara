@@ -11,7 +11,7 @@ import {
   type PanelTab,
   type Plugin,
   type SessionRef,
-} from "@vulkara/vix/gui"
+} from "@vulkara/vkx/gui"
 import type Terminal from "./index"
 import { terminalToggleCommand } from "./index"
 import { createTerminalModel, type TerminalSession } from "./model"
@@ -20,7 +20,7 @@ import { terminalTabLabel } from "./title"
 import { TerminalTabLabel } from "./label"
 import quoteStyles from "./quote.css?inline"
 import { mark } from "../mark"
-import { onIdle, BuiltinCommand, BuiltinSlot } from "@vulkara/vix/gui/builtin"
+import { onIdle, BuiltinCommand, BuiltinSlot } from "@vulkara/vkx/gui/builtin"
 
 const setup: Plugin.Setup<typeof Terminal> = (ctx) => {
   const sessions = ctx.sessions

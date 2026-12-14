@@ -1,8 +1,8 @@
 import { execFile } from "node:child_process"
 import { powerSaveBlocker } from "electron"
 import { Schema } from "effect"
-import { builtinMainContext } from "@vulkara/vix/gui/builtin"
-import type { Plugin } from "@vulkara/vix/gui/main"
+import { builtinMainContext } from "@vulkara/vkx/gui/builtin"
+import type { Plugin } from "@vulkara/vkx/gui/main"
 import { Pairing } from "./contract"
 
 /** The display sleep blocker this instance holds, if any. */

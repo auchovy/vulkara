@@ -1,4 +1,4 @@
-import type { LineRange } from "@vulkara/vix/gui"
+import type { LineRange } from "@vulkara/vkx/gui"
 
 /** How long one link click may resolve and load before it gives up with an error. */
 export const LINK_OPEN_TIMEOUT_MS = 30_000

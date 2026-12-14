@@ -1,5 +1,5 @@
 import type { SessionInfo } from "@vulkara/client/promise"
-import type { MountedSession, SessionScreen } from "@vulkara/vix/gui"
+import type { MountedSession, SessionScreen } from "@vulkara/vkx/gui"
 import { Icon } from "@vulkara/ui/icon"
 import { Menu } from "@vulkara/ui/menu"
 import { Tooltip } from "@vulkara/ui/tooltip"

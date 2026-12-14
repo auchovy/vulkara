@@ -1,9 +1,9 @@
 import { lazy, onCleanup, Suspense } from "solid-js"
 import { createStore } from "solid-js/store"
 import { ReferencesTitle } from "@vulkara/session-ui/references/panel"
-import { createKeyed, LinkHandler, Panel, type MountedSession, type PanelTab, type Plugin } from "@vulkara/vix/gui"
+import { createKeyed, LinkHandler, Panel, type MountedSession, type PanelTab, type Plugin } from "@vulkara/vkx/gui"
 import type References from "./index"
-import { onIdle } from "@vulkara/vix/gui/builtin"
+import { onIdle } from "@vulkara/vkx/gui/builtin"
 
 /**
  * The References panel: one tab per session. A book mark in a reply's footer opens it and retargets it at that

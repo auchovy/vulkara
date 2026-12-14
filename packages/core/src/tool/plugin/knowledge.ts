@@ -1,6 +1,6 @@
 export * as KnowledgeTools from "./knowledge.js"
 
-import type { Context } from "@vulkara/vix/effect/plugin"
+import type { Context } from "@vulkara/vkx/effect/plugin"
 import { ToolFailure } from "@vulkara/ai/effect"
 import { Knowledge } from "@vulkara/schema/knowledge"
 import { Effect, Schema } from "effect"

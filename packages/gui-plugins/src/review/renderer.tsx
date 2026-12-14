@@ -24,9 +24,9 @@ import {
   type MountedSession,
   type Plugin,
   type ClosedPanelTab,
-} from "@vulkara/vix/gui"
-import { BuiltinPanel, onIdle, type BuiltinPanelTab } from "@vulkara/vix/gui/builtin"
-import { Changes, type ChangeKind } from "@vulkara/vix/gui/review"
+} from "@vulkara/vkx/gui"
+import { BuiltinPanel, onIdle, type BuiltinPanelTab } from "@vulkara/vkx/gui/builtin"
+import { Changes, type ChangeKind } from "@vulkara/vkx/gui/review"
 import type Review from "./index"
 import { mark } from "../mark"
 import { createReviewModel, type Demand, type ReviewModel } from "./model"

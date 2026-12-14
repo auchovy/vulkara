@@ -1,5 +1,5 @@
 import { Deferred, Effect, Exit, Fiber, Match } from "effect"
-import type { UpdaterState } from "@vulkara/vix/gui/updater"
+import type { UpdaterState } from "@vulkara/vkx/gui/updater"
 
 type UpdateTarget =
   | { readonly mode: "restart"; readonly version: string }

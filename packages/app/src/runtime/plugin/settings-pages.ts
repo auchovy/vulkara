@@ -1,5 +1,5 @@
 import { createMemo } from "solid-js"
-import { SettingsPage } from "@vulkara/vix/gui"
+import { SettingsPage } from "@vulkara/vkx/gui"
 import { isRootTab } from "@/settings/route"
 import { usePluginHost } from "./host"
 

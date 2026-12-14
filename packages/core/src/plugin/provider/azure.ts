@@ -1,7 +1,7 @@
 import { Clock, Effect, Equal, FiberHandle, Option, Schema, Semaphore, Stream } from "effect"
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http"
 import { ChildProcess } from "effect/process"
-import { define } from "@vulkara/vix/effect/plugin"
+import { define } from "@vulkara/vkx/effect/plugin"
 import { Form } from "@vulkara/schema/form"
 import { AppProcess } from "@vulkara/util/process"
 import { App } from "../../app.js"

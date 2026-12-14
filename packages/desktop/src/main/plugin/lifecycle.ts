@@ -1,5 +1,5 @@
-import { Scope } from "@vulkara/vix/gui/host"
-import type { Cleanup } from "@vulkara/vix/gui/main"
+import { Scope } from "@vulkara/vkx/gui/host"
+import type { Cleanup } from "@vulkara/vkx/gui/main"
 import { isQuitting, keptScope, type Handoff, type State } from "../lifecycle/machine"
 
 /** How long disposal waits for an instance's finalizers and a setup still running. */

@@ -1,6 +1,6 @@
 export * as GrepTool from "./grep.js"
 
-import type { Context } from "@vulkara/vix/effect/plugin"
+import type { Context } from "@vulkara/vkx/effect/plugin"
 import { ToolFailure } from "@vulkara/ai/effect"
 import { Effect, Schema } from "effect"
 import path from "path"

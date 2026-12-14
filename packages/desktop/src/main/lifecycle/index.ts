@@ -11,7 +11,7 @@ import { safeWebContentsURL } from "../windows/state"
 import { iconPath } from "../windows/appearance"
 import { createTray } from "../windows/tray"
 import { getLastFocusedWindow, mainWindows, onMainWindow, setAppQuitting, setRelaunchHandler } from "../windows"
-import type { Scope } from "@vulkara/vix/gui/host"
+import type { Scope } from "@vulkara/vkx/gui/host"
 import { marks } from "./marks"
 import {
   createDriver,

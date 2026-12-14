@@ -1,4 +1,4 @@
-import { PluginContextProvider } from "@vulkara/vix/tui"
+import { PluginContextProvider } from "@vulkara/vkx/tui"
 import { createRoot, createUniqueId, getOwner, onCleanup, runWithOwner, untrack, type JSX } from "solid-js"
 import type {
   Context,
@@ -9,7 +9,7 @@ import type {
   SlotMap,
   SlotPath,
   Toast,
-} from "@vulkara/vix/tui/context"
+} from "@vulkara/vkx/tui/context"
 import type { Placement, PlacementKind } from "./structure"
 import { infoStringToFiletype, type MarkdownCodeBlockRenderer } from "@opentui/core"
 import { useRenderer } from "@opentui/solid"

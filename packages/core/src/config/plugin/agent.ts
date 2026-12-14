@@ -1,6 +1,6 @@
 export * as ConfigAgentPlugin from "./agent.js"
 
-import { define } from "@vulkara/vix/effect/plugin"
+import { define } from "@vulkara/vkx/effect/plugin"
 import { Document, Info, type Entry } from "@vulkara/schema/config"
 import { ConfigAgent } from "@vulkara/schema/config/agent"
 import path from "path"

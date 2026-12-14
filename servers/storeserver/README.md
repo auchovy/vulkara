@@ -1,6 +1,6 @@
 # Vulkara Store
 
-一个独立的制品分发服务：插件（`.vix`）、技能（`SKILL.md`）和桌面安装包。单体 Spring Boot 应用，管理页面是内嵌的静态资源，不需要额外的前端构建。
+一个独立的制品分发服务：插件（`.vkx`）、技能（`SKILL.md`）和桌面安装包。单体 Spring Boot 应用，管理页面是内嵌的静态资源，不需要额外的前端构建。
 
 这个目录是一个独立的 Maven 项目，和仓库里的 TypeScript 包没有构建关系。
 
@@ -27,7 +27,7 @@ java -jar target/vulkara-store-0.1.0.jar
 data/
   store.db                              SQLite，只存索引
   files/
-    plugins/<id>/<version>/<id>-<version>.vix
+    plugins/<id>/<version>/<id>-<version>.vkx
     skills/<id>/<version>/SKILL.md
     skills/<id>/<version>/icon.svg      可选
     apps/<channel>/<file>               安装包、blockmap、latest*.yml
@@ -45,7 +45,7 @@ SQLite 只保存元数据，文件原样落在磁盘上。删除一条记录会�
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | `GET` | `/api/v1/catalog` | 插件和技能的目录；带 `ETag`，可 `If-None-Match` 换 304 |
-| `GET` | `/api/v1/plugins/{id}/{version}/bundle` | 下载指定版本的 `.vix` |
+| `GET` | `/api/v1/plugins/{id}/{version}/bundle` | 下载指定版本的 `.vkx` |
 | `GET` | `/api/v1/plugins/{id}/latest/bundle` | 下载最新发布版本 |
 | `GET` | `/api/v1/plugins/{id}/readme?version=` | 该版本里的 `README.md`，`text/markdown`；不带 `version` 取最新发布版本 |
 | `GET` | `/api/v1/apps/{channel}` | 下载页清单：每个平台一条最新发布包 |
@@ -58,7 +58,7 @@ SQLite 只保存元数据，文件原样落在磁盘上。删除一条记录会�
 
 ### 下载、Range 与断点续传
 
-所有文件下载（`.vix`、安装包、更新 feed 里的文件）都支持标准 HTTP Range：
+所有文件下载（`.vkx`、安装包、更新 feed 里的文件）都支持标准 HTTP Range：
 
 - 响应带强 ETag（制品的 sha256）、`Last-Modified` 和 `Accept-Ranges: bytes`；`If-None-Match` 命中回 304。
 - 单段 `Range: bytes=…` 回 206 和 `Content-Range`；越界的范围回 416，并带 `Content-Range: bytes */<size>`。
@@ -67,7 +67,7 @@ SQLite 只保存元数据，文件原样落在磁盘上。删除一条记录会�
 
 下载和分片上传都是阻塞 IO，并发上限是 `server.tomcat.threads.max`（现为 400）。
 
-README 不在 `catalog` 里：它在详情页打开时才取，从已发布的 `.vix` 里现读那一个条目，不另存副本。缺 README、版本未发布、版本不存在，一律 404，不用 403 确认存在性。
+README 不在 `catalog` 里：它在详情页打开时才取，从已发布的 `.vkx` 里现读那一个条目，不另存副本。缺 README、版本未发布、版本不存在，一律 404，不用 403 确认存在性。
 
 `/api/v1/apps/{channel}` 返回：
 
@@ -104,7 +104,7 @@ README 不在 `catalog` 里：它在详情页打开时才取，从已发布的 `
       "versions": [
         {
           "version": "0.3.0",
-          "file": "vulkara.dbro-0.3.0.vix",
+          "file": "vulkara.dbro-0.3.0.vkx",
           "url": "/api/v1/plugins/vulkara.dbro/0.3.0/bundle",
           "sha256": "…",
           "size": 123456
@@ -127,7 +127,7 @@ README 不在 `catalog` 里：它在详情页打开时才取，从已发布的 `
 }
 ```
 
-`display` 和 `runtime` 原样来自 `.vix` 的 `METAINF`；技能的 `content` 是 `SKILL.md` 去掉 frontmatter 后的正文。
+`display` 和 `runtime` 原样来自 `.vkx` 的 `METAINF`；技能的 `content` 是 `SKILL.md` 去掉 frontmatter 后的正文。
 
 ## Issue 与讨论
 
@@ -169,7 +169,7 @@ Authorization: Bearer <STORE_ADMIN_TOKEN>
 
 上传参数：
 
-- `plugin`：`file`（`.vix`）。`id` 和 `version` 从包内 `METAINF` 读取，表单值被忽略。
+- `plugin`：`file`（`.vkx`）。`id` 和 `version` 从包内 `METAINF` 读取，表单值被忽略。
 - `skill`：`file`（`SKILL.md`）、`id`、`version`，可选 `icon`（`icon.svg`，优先于 frontmatter 里的 `icon`）。
 - `app`：`file`、`channel`、可选 `platform`/`version`。同名文件按 channel 覆盖，逐个文件上传。
 
@@ -187,13 +187,13 @@ Authorization: Bearer <STORE_ADMIN_TOKEN>
 | `DELETE` | `/api/admin/uploads/{id}` | 放弃会话，连同已上传的分片一起删掉 |
 
 - `chunkSize` 取 1MiB–64MiB，`size` 上限 1024MB（和 multipart 一致）；每片长度都核对，最后一片是余数。
-- 创建时就校验 kind 专属字段（技能 `id`/`version`、app 的 `channel`/`platform`、`.vix` 后缀），不会等一个 G 落盘才报错。
+- 创建时就校验 kind 专属字段（技能 `id`/`version`、app 的 `channel`/`platform`、`.vkx` 后缀），不会等一个 G 落盘才报错。
 - 会话是 `files/.tmp/uploads/<id>/` 下的一组 `<index>.part` 加 `session.json`；12 小时没动静会被清理。
-- 发布走和 multipart 上传同一条校验路径，`.vix` 仍然要逐项对哈希。
+- 发布走和 multipart 上传同一条校验路径，`.vkx` 仍然要逐项对哈希。
 
 ## 上传校验
 
-- `.vix` 是 gzip 压缩的 ustar tar。服务端读取 `METAINF`，再逐项核对其中 `files[].sha256`；任何一项不匹配都拒绝发布。
+- `.vkx` 是 gzip 压缩的 ustar tar。服务端读取 `METAINF`，再逐项核对其中 `files[].sha256`；任何一项不匹配都拒绝发布。
 - 技能的 `category` 只接受 `automation`、`productivity`、`design`、`developer-tools`、`data`。客户端不认识的 shelf 会直接丢弃条目，所以这里提前拒绝。
 - id、version、channel 只能是单个路径段：字母、数字、点、下划线、加号、连字符。
 
@@ -209,4 +209,4 @@ Authorization: Bearer <STORE_ADMIN_TOKEN>
 
 - 技能目前只支持单个 `SKILL.md`。带脚本的多文件技能需要另定打包格式，不要在这个接口上加隐式约定。
 - SQLite 只适合单实例。需要多副本时先换数据库，再考虑文件存储。
-- 服务端不校验 `.vix` 以外的签名；`.vix` 自身的文件哈希是完整性校验，不是发布者身份认证。
+- 服务端不校验 `.vkx` 以外的签名；`.vkx` 自身的文件哈希是完整性校验，不是发布者身份认证。

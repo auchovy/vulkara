@@ -15,10 +15,10 @@ import org.apache.commons.compress.archivers.tar.TarArchiveInputStream;
 import org.apache.commons.compress.compressors.gzip.GzipCompressorInputStream;
 
 /**
- * Reads the manifest of a `.vix` bundle. The format is a gzipped ustar tar whose entries are sorted and carry a zero
+ * Reads the manifest of a `.vkx` bundle. The format is a gzipped ustar tar whose entries are sorted and carry a zero
  * mtime, so the same build always produces the same bytes; the installer relies on that when it verifies checksums.
  */
-public record VixPackage(
+public record VkxPackage(
     String id, String version, String name, String raw, Map<String, String> checksums) {
 
   private static final ObjectMapper JSON = new ObjectMapper();
@@ -26,7 +26,7 @@ public record VixPackage(
   /** A README above this size is treated as absent; it is read into memory to be served as text. */
   private static final long MAX_ENTRY_BYTES = 1024L * 1024L;
 
-  public static VixPackage read(Path file) {
+  public static VkxPackage read(Path file) {
     try (var input = new GzipCompressorInputStream(new BufferedInputStream(Files.newInputStream(file)));
         var tar = new TarArchiveInputStream(input)) {
       ArchiveEntry entry;
@@ -37,13 +37,13 @@ public record VixPackage(
         return parse(tar.readAllBytes());
       }
     } catch (IOException e) {
-      throw new PackageException("cannot read .vix: " + e.getMessage());
+      throw new PackageException("cannot read .vkx: " + e.getMessage());
     }
-    throw new PackageException(".vix has no METAINF");
+    throw new PackageException(".vkx has no METAINF");
   }
 
   /** Every file the manifest lists must match its checksum before the bundle is published. */
-  public static void verify(Path file, VixPackage pkg) {
+  public static void verify(Path file, VkxPackage pkg) {
     if (pkg.checksums().isEmpty()) {
       return;
     }
@@ -59,11 +59,11 @@ public record VixPackage(
           continue;
         }
         if (!Digests.sha256(tar).equals(expected)) {
-          throw new PackageException(".vix is damaged: " + entry.getName() + " does not match its checksum");
+          throw new PackageException(".vkx is damaged: " + entry.getName() + " does not match its checksum");
         }
       }
     } catch (IOException e) {
-      throw new PackageException("cannot verify .vix: " + e.getMessage());
+      throw new PackageException("cannot verify .vkx: " + e.getMessage());
     }
   }
 
@@ -86,24 +86,24 @@ public record VixPackage(
         return Optional.of(tar.readAllBytes());
       }
     } catch (IOException e) {
-      throw new PackageException("cannot read .vix: " + e.getMessage());
+      throw new PackageException("cannot read .vkx: " + e.getMessage());
     }
     return Optional.empty();
   }
 
-  private static VixPackage parse(byte[] bytes) {
+  private static VkxPackage parse(byte[] bytes) {
     JsonNode root;
     try {
       root = JSON.readTree(bytes);
     } catch (IOException e) {
-      throw new PackageException(".vix METAINF is not valid JSON");
+      throw new PackageException(".vkx METAINF is not valid JSON");
     }
 
     var id = text(root, "id");
     var version = text(root, "version");
 
     if (id == null || version == null) {
-      throw new PackageException(".vix METAINF must declare id and version");
+      throw new PackageException(".vkx METAINF must declare id and version");
     }
 
     var display = root.path("display");
@@ -118,7 +118,7 @@ public record VixPackage(
       }
     }
 
-    return new VixPackage(id, version, name, new String(bytes, StandardCharsets.UTF_8), checksums);
+    return new VkxPackage(id, version, name, new String(bytes, StandardCharsets.UTF_8), checksums);
   }
 
   private static String text(JsonNode root, String field) {

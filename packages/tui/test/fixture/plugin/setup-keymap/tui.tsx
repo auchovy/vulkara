@@ -1,4 +1,4 @@
-import { Plugin } from "@vulkara/vix/tui"
+import { Plugin } from "@vulkara/vkx/tui"
 import { batch, createSignal } from "solid-js"
 
 const generation = "generation 1"

@@ -1,8 +1,8 @@
 export * as ConfigProviderPlugin from "./provider.js"
 
-import type { ModelEditor } from "@vulkara/vix/effect/model"
-import type { ProviderEditor } from "@vulkara/vix/effect/provider"
-import { define } from "@vulkara/vix/effect/plugin"
+import type { ModelEditor } from "@vulkara/vkx/effect/model"
+import type { ProviderEditor } from "@vulkara/vkx/effect/provider"
+import { define } from "@vulkara/vkx/effect/plugin"
 import { Document, type Entry } from "@vulkara/schema/config"
 import { ConfigProvider } from "@vulkara/schema/config/provider"
 import { Money } from "@vulkara/schema/money"

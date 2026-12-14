@@ -5,7 +5,7 @@ import { SessionMessage } from "@vulkara/core/session/message"
 import { toSessionError } from "@vulkara/core/session/to-session-error"
 import type { SessionError } from "@vulkara/schema/session-error"
 import { Tool } from "@vulkara/core/tool"
-import type { Context } from "@vulkara/vix/effect/plugin"
+import type { Context } from "@vulkara/vkx/effect/plugin"
 import { Effect, type Scope } from "effect"
 import { host } from "../plugin/host"
 

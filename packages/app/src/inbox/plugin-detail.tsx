@@ -1,4 +1,4 @@
-import { InboxContent, type InboxRecord } from "@vulkara/vix/gui"
+import { InboxContent, type InboxRecord } from "@vulkara/vkx/gui"
 import { Button } from "@vulkara/ui/button"
 import { createMemo, Show } from "solid-js"
 import { Icon } from "@vulkara/ui/icon"

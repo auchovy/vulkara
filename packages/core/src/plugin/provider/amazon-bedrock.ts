@@ -1,6 +1,6 @@
 import { Effect } from "effect"
 import path from "node:path"
-import { define } from "@vulkara/vix/effect/plugin"
+import { define } from "@vulkara/vkx/effect/plugin"
 import { FSUtil } from "@vulkara/util/fs-util"
 import { Global } from "@vulkara/util/global"
 import { Provider } from "../../provider.js"

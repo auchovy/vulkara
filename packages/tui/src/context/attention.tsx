@@ -1,4 +1,4 @@
-import type { Attention } from "@vulkara/vix/tui/context"
+import type { Attention } from "@vulkara/vkx/tui/context"
 import { useRenderer } from "@opentui/solid"
 import { createContext, onCleanup, useContext, type ParentProps } from "solid-js"
 import { createTuiAttention } from "../attention"

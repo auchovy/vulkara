@@ -6,7 +6,7 @@ import { createResizeObserver } from "@solid-primitives/resize-observer"
 import { LineCommentEditor } from "@vulkara/ui/line-comment"
 import { MenuScroll } from "@vulkara/ui/menu-scroll"
 import { useLanguage } from "@/runtime/i18n/language"
-import type { ComposerQuoteAnchor } from "@vulkara/vix/gui"
+import type { ComposerQuoteAnchor } from "@vulkara/vkx/gui"
 import type { ComposerDelivery } from "../adapter"
 
 const IS_MAC = /(Mac|iPod|iPhone|iPad)/.test(navigator.platform)

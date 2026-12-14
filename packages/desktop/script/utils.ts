@@ -140,7 +140,7 @@ const cliSources = [
 /**
  * The newest source newer than the built artifact, or undefined when the artifact is current.
  *
- * The desktop build reuses `packages/cli/dist` as it finds it, so a sidecar compiled before a fix to core, vix or the
+ * The desktop build reuses `packages/cli/dist` as it finds it, so a sidecar compiled before a fix to core, vkx or the
  * app ships that fix missing and nothing shows it until a user hits the bug. Compare the artifact with its sources and
  * let the caller rebuild the stale one instead.
  */

@@ -1,7 +1,7 @@
 import { ImagePreview } from "@vulkara/ui/image-preview"
 import { useDialog } from "@vulkara/ui/context/dialog"
 import type { ReferenceInfo } from "@vulkara/client/promise"
-import type { Links, MountedSession } from "@vulkara/vix/gui"
+import type { Links, MountedSession } from "@vulkara/vkx/gui"
 import { createComponent, createEffect, createMemo, createSignal, on, onCleanup } from "solid-js"
 import { Predicate } from "effect"
 import type { ComposerSuggestion } from "./types"

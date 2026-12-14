@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto"
 import { ImageView, screen, type BrowserWindow, type WebContentsView } from "electron"
-import type { BridgeLayout } from "@vulkara/vix/gui/host"
-import type { Embed } from "@vulkara/vix/gui/main"
+import type { BridgeLayout } from "@vulkara/vkx/gui/host"
+import type { Embed } from "@vulkara/vkx/gui/main"
 import { createCornerImages } from "../native/corners"
 import type { Instance } from "./lifecycle"
 

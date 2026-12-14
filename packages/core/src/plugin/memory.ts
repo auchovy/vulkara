@@ -1,7 +1,7 @@
 export * as MemoryPlugin from "./memory.js"
 
 import { scopeKey, type MemoryRecord } from "@vulkara/memory"
-import { define } from "@vulkara/vix/effect/plugin"
+import { define } from "@vulkara/vkx/effect/plugin"
 import { Memory as MemorySchema } from "@vulkara/schema/memory"
 import { Session } from "@vulkara/schema/session"
 import { optional } from "@vulkara/schema/schema"

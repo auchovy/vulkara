@@ -1,5 +1,5 @@
 import { Effect } from "effect"
-import { define } from "@vulkara/vix/effect/plugin"
+import { define } from "@vulkara/vkx/effect/plugin"
 
 export const NeonPlugin = define({
   id: "vulkara.provider.neon",

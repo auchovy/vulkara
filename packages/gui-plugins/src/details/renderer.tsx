@@ -1,8 +1,8 @@
 import { lazy, onCleanup, Show, Suspense } from "solid-js"
-import { Panel, Slot, Style, usePanel, type Plugin } from "@vulkara/vix/gui"
+import { Panel, Slot, Style, usePanel, type Plugin } from "@vulkara/vkx/gui"
 import type Details from "./index"
 import { DetailsHeader, type DetailsMenus } from "./popover"
-import { BuiltinSlot, onIdle } from "@vulkara/vix/gui/builtin"
+import { BuiltinSlot, onIdle } from "@vulkara/vkx/gui/builtin"
 
 const setup: Plugin.Setup<typeof Details> = (ctx) => {
   const sessions = ctx.sessions

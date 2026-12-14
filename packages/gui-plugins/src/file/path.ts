@@ -1,5 +1,5 @@
 import { encodeFilePath } from "@vulkara/util/path"
-import type { Files } from "@vulkara/vix/gui"
+import type { Files } from "@vulkara/vkx/gui"
 
 export function pathToFileUrl(filepath: string): string {
   return `file://${encodeFilePath(filepath)}`

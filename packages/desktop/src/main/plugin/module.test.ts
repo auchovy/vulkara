@@ -7,7 +7,7 @@ import { evaluateMain } from "./module"
 const bundle = `
 const web = require("solid-js/web")
 const path = require("node:path")
-const sdk = require("@vulkara/vix/gui")
+const sdk = require("@vulkara/vkx/gui")
 const tmpl = web.template("<p>Notes</p>")
 web.delegateEvents(["click"])
 exports.default = sdk.Plugin.define({

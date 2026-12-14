@@ -287,8 +287,8 @@ public class ChunkedUploads {
   private void checkTarget(Artifact.Kind kind, String fileName, Request body) {
     switch (kind) {
       case plugin -> {
-        if (!fileName.endsWith(".vix")) {
-          throw new PackageException("plugin bundles must end with .vix");
+        if (!fileName.endsWith(".vkx")) {
+          throw new PackageException("plugin bundles must end with .vkx");
         }
       }
       case skill -> {

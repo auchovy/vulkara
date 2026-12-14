@@ -1,4 +1,4 @@
-import { Plugin } from "@vulkara/vix"
+import { Plugin } from "@vulkara/vkx"
 import type { Manifest } from "@vulkara/schema/plugin-manifest"
 import { AbsolutePath } from "@vulkara/schema/schema"
 import { Skill } from "@vulkara/schema/skill"

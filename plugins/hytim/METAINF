@@ -11,7 +11,7 @@
   },
   "externals": [
     "effect",
-    "@vulkara/vix",
+    "@vulkara/vkx",
     "@vulkara/schema",
     "electron"
   ],

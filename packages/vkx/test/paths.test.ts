@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test"
-import { PluginPaths } from "@vulkara/vix/paths"
+import { PluginPaths } from "@vulkara/vkx/paths"
 
 const windows = "C:\\Users\\me"
 const posix = "/home/me"

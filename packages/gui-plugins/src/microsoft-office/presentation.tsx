@@ -1,7 +1,7 @@
 import { onCleanup, Show } from "solid-js"
 import { createStore } from "solid-js/store"
 import { Loader } from "@vulkara/ui/loader"
-import { createKeyed, usePlugin } from "@vulkara/vix/gui"
+import { createKeyed, usePlugin } from "@vulkara/vkx/gui"
 import { OfficePages, type PaintPage } from "./pages"
 import { paper } from "./paper"
 import {
@@ -13,7 +13,7 @@ import {
   type VectorRequest,
 } from "./slide-protocol"
 import { createWorkerClient, movableBuffer, SupersededError, WorkerClosedError } from "./worker-rpc"
-import type { FileViewerProps } from "@vulkara/vix/gui/file"
+import type { FileViewerProps } from "@vulkara/vkx/gui/file"
 
 type Opened = { readonly slides: readonly SlideSummary[]; readonly paint: PaintPage }
 

@@ -4,7 +4,7 @@ export { Event, GuiBundle, ID, Info, Source, State } from "@vulkara/schema/plugi
 import { mkdir, readFile, rm } from "node:fs/promises"
 import path from "node:path"
 import { Global } from "@vulkara/util/global"
-import { PluginPaths } from "@vulkara/vix/paths"
+import { PluginPaths } from "@vulkara/vkx/paths"
 import { fileURLToPath } from "node:url"
 import { Plugin } from "@vulkara/schema/plugin"
 import { Node } from "@vulkara/util/effect/app-node"

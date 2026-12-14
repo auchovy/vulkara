@@ -1,5 +1,5 @@
 import { parsePathLineSuffix } from "@vulkara/util/path"
-import type { Files, LineRange } from "@vulkara/vix/gui"
+import type { Files, LineRange } from "@vulkara/vkx/gui"
 
 export type ParsedFileLink = {
   /** The normalized path: absolute, or relative with any leading `../` kept. */

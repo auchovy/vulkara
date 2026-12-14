@@ -9,7 +9,7 @@ import { embed } from "@vulkara/script/highlights"
 import { createSolidTransformPlugin } from "@opentui/solid/bun-plugin"
 import type { BunPlugin } from "bun"
 import pkg from "../package.json"
-import { discoverPluginRuntimeSpecifiers, pluginRuntimeLoaderCode, runtimePackages } from "@vulkara/vix/runtime-modules"
+import { discoverPluginRuntimeSpecifiers, pluginRuntimeLoaderCode, runtimePackages } from "@vulkara/vkx/runtime-modules"
 import { buildAppArchive } from "./app-assets"
 import { verifyArtifact, verifySimulationGraph } from "./verify-artifact"
 import { resolveVulkaraPty } from "./vulkara-pty"
@@ -104,10 +104,10 @@ const pluginRuntimeModulesSource = [
 const pluginRuntimePlugin: BunPlugin = {
   name: "vulkara-plugin-runtime",
   setup(build) {
-    // `@vulkara/vix` exports its sources, so the file below is the one the bundle actually reads. Renaming the
+    // `@vulkara/vkx` exports its sources, so the file below is the one the bundle actually reads. Renaming the
     // package without updating this filter left the compiled CLI resolving `effect/package.json` from the working
     // directory at startup, which fails wherever no node_modules sits beside the launched app.
-    build.onLoad({ filter: /vix[/\\]src[/\\]runtime-modules\.ts$/ }, () => ({
+    build.onLoad({ filter: /vkx[/\\]src[/\\]runtime-modules\.ts$/ }, () => ({
       contents: pluginRuntimeModulesSource,
       loader: "ts",
     }))

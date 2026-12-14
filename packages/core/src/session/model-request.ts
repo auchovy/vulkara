@@ -25,7 +25,7 @@ import type {
   SessionRequest,
   SessionRequestKind,
   SessionTitle,
-} from "@vulkara/vix/effect/session"
+} from "@vulkara/vkx/effect/session"
 import type { Agent } from "@vulkara/schema/agent"
 import { Model } from "@vulkara/schema/model"
 import type { Content } from "@vulkara/schema/tool"

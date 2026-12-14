@@ -1,6 +1,6 @@
 export * as InstancePlugins from "./instance.js"
 
-import type { Plugin } from "@vulkara/vix/effect/plugin"
+import type { Plugin } from "@vulkara/vkx/effect/plugin"
 import { Context, Layer } from "effect"
 import { makeLocationNode } from "@vulkara/util/effect/app-node"
 import type { Generation } from "../plugin.js"

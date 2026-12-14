@@ -1,4 +1,4 @@
-import type { Catalog } from "@vulkara/vix/gui"
+import type { Catalog } from "@vulkara/vkx/gui"
 
 /** 页面文案。英文是源语言，也是缺键时的兜底；中文必须齐全。 */
 export const catalog: Catalog = {

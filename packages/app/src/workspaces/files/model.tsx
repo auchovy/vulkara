@@ -1,6 +1,6 @@
 import { batch, createComputed, createEffect, createMemo, on, onCleanup, untrack } from "solid-js"
 import { createStore, produce, reconcile, unwrap } from "solid-js/store"
-import type { FileContent } from "@vulkara/vix/gui"
+import type { FileContent } from "@vulkara/vkx/gui"
 import { abort } from "@vulkara/util/abort"
 import { isFileNotFoundError } from "@vulkara/client/promise"
 import { createSimpleContext } from "@vulkara/ui/context"

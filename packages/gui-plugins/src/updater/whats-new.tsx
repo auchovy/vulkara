@@ -1,7 +1,7 @@
 import { Button } from "@vulkara/ui/button"
 import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitleGroup } from "@vulkara/ui/dialog"
 import { Markdown } from "@vulkara/session-ui/markdown"
-import { usePlugin, type DialogHandle, type SetupContext } from "@vulkara/vix/gui"
+import { usePlugin, type DialogHandle, type SetupContext } from "@vulkara/vkx/gui"
 import type definition from "./index"
 
 /** What a version changed, one Markdown file per version, written from that version's commits. */

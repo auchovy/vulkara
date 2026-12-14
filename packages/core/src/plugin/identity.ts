@@ -1,6 +1,6 @@
 export * as IdentityPlugin from "./identity.js"
 
-import { define } from "@vulkara/vix/effect/plugin"
+import { define } from "@vulkara/vkx/effect/plugin"
 import { Effect } from "effect"
 import { ModelIdentity } from "../instructions/model-identity.js"
 

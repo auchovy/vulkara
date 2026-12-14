@@ -12,7 +12,7 @@ import {
   type IconName,
   type MountedSession,
   type SessionScreen,
-} from "@vulkara/vix/gui"
+} from "@vulkara/vkx/gui"
 import { usePluginHost } from "@/runtime/plugin/host"
 import { Contribution } from "@/runtime/plugin/render"
 import { composerLanePlacement, type useComposerLaneAlignment } from "./composer-lane"

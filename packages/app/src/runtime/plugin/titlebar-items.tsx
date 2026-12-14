@@ -1,7 +1,7 @@
 import { createMemo, For, Show } from "solid-js"
 import { syncSpinPhase } from "@vulkara/ui/hooks"
 import { Icon } from "@vulkara/ui/icon"
-import { TitlebarItem } from "@vulkara/vix/gui"
+import { TitlebarItem } from "@vulkara/vkx/gui"
 import { usePluginHost } from "./host"
 import "./titlebar-items.css"
 

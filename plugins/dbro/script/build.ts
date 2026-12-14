@@ -15,7 +15,7 @@ const build = await Bun.build({
   outdir: join(dist, "server"),
   naming: "main.js",
   // Host modules stay external so the plugin shares the host's module instances. The database drivers are bundled: they
-  // are pure JavaScript, and a `.vix` must run without a package install beside it. `pg-native` is an optional native
+  // are pure JavaScript, and a `.vkx` must run without a package install beside it. `pg-native` is an optional native
   // binding that `pg` only requires when asked for it, so it stays out of the bundle.
   external: [...manifest.externals, "node:*", "pg-native"],
 })

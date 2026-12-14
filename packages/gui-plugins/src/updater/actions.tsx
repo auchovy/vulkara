@@ -2,8 +2,8 @@ import { Button } from "@vulkara/ui/button"
 import { Dialog, DialogFooter, DialogHeader, DialogTitleGroup } from "@vulkara/ui/dialog"
 import { Icon } from "@vulkara/ui/icon"
 import { showToast, toaster } from "@vulkara/ui/toast"
-import type { DialogHandle, IpcClient, SetupContext } from "@vulkara/vix/gui"
-import type { Updater } from "@vulkara/vix/gui/updater"
+import type { DialogHandle, IpcClient, SetupContext } from "@vulkara/vkx/gui"
+import type { Updater } from "@vulkara/vkx/gui/updater"
 import type definition from "./index"
 
 type Client = IpcClient<typeof Updater.spec>

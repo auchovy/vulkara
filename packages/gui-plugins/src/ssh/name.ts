@@ -1,4 +1,4 @@
-import type { ServerState } from "@vulkara/vix/gui"
+import type { ServerState } from "@vulkara/vkx/gui"
 import type { SshConfig, SshItem } from "./contract"
 
 export function sshHostname(target: string) {

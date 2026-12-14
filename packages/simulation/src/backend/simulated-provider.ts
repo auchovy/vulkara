@@ -1,6 +1,6 @@
 import { SdkPlugins } from "@vulkara/core/plugin/sdk"
 import { Tool } from "@vulkara/core/tool"
-import { Plugin } from "@vulkara/vix/effect"
+import { Plugin } from "@vulkara/vkx/effect"
 import { createHash } from "node:crypto"
 import {
   Cause,

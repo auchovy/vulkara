@@ -1,4 +1,4 @@
-import { Command, MainSurface, Plugin, Style } from "@vulkara/vix/gui"
+import { Command, MainSurface, Plugin, Style } from "@vulkara/vkx/gui"
 import { Vulkara } from "@vulkara/client"
 import { Itsm } from "../src/rpc.js"
 import { catalog } from "./i18n.js"

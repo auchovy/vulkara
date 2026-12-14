@@ -1,6 +1,6 @@
-import { builtinCatalog } from "@vulkara/vix/gui/builtin"
+import { builtinCatalog } from "@vulkara/vkx/gui/builtin"
 import { Schema } from "effect"
-import { Plugin, Store } from "@vulkara/vix/gui"
+import { Plugin, Store } from "@vulkara/vkx/gui"
 import en from "./i18n/en"
 
 export default Plugin.define({

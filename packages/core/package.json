@@ -121,7 +121,7 @@
     "@vulkara/bge": "workspace:*",
     "@vulkara/codemode": "workspace:*",
     "@vulkara/context": "workspace:*",
-    "@vulkara/vix": "workspace:*",
+    "@vulkara/vkx": "workspace:*",
     "@vulkara/memory": "workspace:*",
     "@vulkara/plugin-browser": "workspace:*",
     "@vulkara/schema": "workspace:*",

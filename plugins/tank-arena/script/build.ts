@@ -35,9 +35,9 @@ const gui = await Bun.build({
   naming: "main.js",
   external: [
     "effect",
-    "@vulkara/vix/gui",
-    "@vulkara/vix/gui/main",
-    "@vulkara/vix",
+    "@vulkara/vkx/gui",
+    "@vulkara/vkx/gui/main",
+    "@vulkara/vkx",
     "@vulkara/client",
     "solid-js",
     "solid-js/web",

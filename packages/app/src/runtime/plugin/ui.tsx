@@ -1,5 +1,5 @@
 import { children, For, Show } from "solid-js"
-import type { Ui, UiMenuItem } from "@vulkara/vix/gui"
+import type { Ui, UiMenuItem } from "@vulkara/vkx/gui"
 import { Markdown } from "@vulkara/session-ui/markdown"
 import { MarkdownProvider } from "@vulkara/session-ui/context/markdown"
 import { Button } from "@vulkara/ui/button"

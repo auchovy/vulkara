@@ -9,7 +9,7 @@ import { createLineCommentControllerV2 } from "@vulkara/session-ui/v2/line-comme
 import { sampledChecksum } from "@vulkara/util/encode"
 import { LineCommentOverflowIcon } from "@vulkara/ui/line-comment"
 import { Menu } from "@vulkara/ui/menu"
-import { createKeyed, usePlugin, type LineRange, type MountedSession, type SessionScreen } from "@vulkara/vix/gui"
+import { createKeyed, usePlugin, type LineRange, type MountedSession, type SessionScreen } from "@vulkara/vkx/gui"
 import { artifactKind } from "@vulkara/util/artifact"
 import ArtifactView from "./artifact-view"
 import { ArtifactToolbar } from "./artifact-toolbar"

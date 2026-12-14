@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto"
-import type { MainContext } from "@vulkara/vix/gui/main"
+import type { MainContext } from "@vulkara/vkx/gui/main"
 import type { WslVulkaraCheck, WslServerConfig } from "./contract"
 import {
   createWslMachineState,

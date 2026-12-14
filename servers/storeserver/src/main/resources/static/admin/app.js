@@ -60,7 +60,7 @@ function upload(path, body, handlers = {}) {
     request.upload.addEventListener("progress", (event) => {
       if (event.lengthComputable) handlers.onProgress?.(event.loaded / event.total);
     });
-    // The body is out; the server still writes it to disk, hashes it and unpacks a .vix before it answers.
+    // The body is out; the server still writes it to disk, hashes it and unpacks a .vkx before it answers.
     request.upload.addEventListener("load", () => handlers.onSent?.());
 
     request.addEventListener("load", () => {
@@ -256,8 +256,8 @@ function renderUpload() {
   const form = el("form", { class: "upload-form" });
 
   if (state.kind === "plugin") {
-    hint.textContent = "只接受 .vix。id 和版本从包内 METAINF 读取，上传时会校验包内每个文件的哈希。";
-    form.append(field("插件包（.vix）", fileInput("file", ".vix")));
+    hint.textContent = "只接受 .vkx。id 和版本从包内 METAINF 读取，上传时会校验包内每个文件的哈希。";
+    form.append(field("插件包（.vkx）", fileInput("file", ".vkx")));
     form.append(submitButton("上传插件"));
   } else if (state.kind === "skill") {
     hint.textContent = "技能是一个 SKILL.md；图标写在文件头部的 frontmatter 里（icon 字段）。";

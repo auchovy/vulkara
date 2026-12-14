@@ -1,7 +1,7 @@
 export * as VulkaraTools from "./vulkara.js"
 
 import { ToolFailure } from "@vulkara/ai/effect"
-import type { Context } from "@vulkara/vix/effect/plugin"
+import type { Context } from "@vulkara/vkx/effect/plugin"
 import { Model } from "@vulkara/schema/model"
 import { AbsolutePath } from "@vulkara/schema/schema"
 import { Session } from "@vulkara/schema/session"

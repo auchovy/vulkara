@@ -22,8 +22,8 @@ export function PluginInstallDialog(props: {
   package?: string
   name?: string
   integrated?: boolean
-  /** A `.vix` bundle: the host unpacks the file itself, so there is no package to write into the config. */
-  bundle?: { file: string; format: "vix" }
+  /** A `.vkx` bundle: the host unpacks the file itself, so there is no package to write into the config. */
+  bundle?: { file: string; format: "vkx" }
   /** Plugin id a bundle install targets. */
   id?: string
   /** The catalog entry a bundle install renders. */

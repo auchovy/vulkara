@@ -4,7 +4,7 @@ import { Option } from "effect"
 import { Button } from "@vulkara/ui/button"
 import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitleGroup } from "@vulkara/ui/dialog"
 import { prefersReducedMotion } from "@vulkara/ui/motion"
-import { usePlugin, type DialogHandle, type SetupContext } from "@vulkara/vix/gui"
+import { usePlugin, type DialogHandle, type SetupContext } from "@vulkara/vkx/gui"
 import {
   betaBuild,
   decodeEmbeddedNotes,

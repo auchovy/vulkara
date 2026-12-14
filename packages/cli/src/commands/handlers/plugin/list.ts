@@ -9,7 +9,7 @@ import { ServerConnection } from "../../../services/server-connection"
 import { Config } from "../../../config"
 import { Global } from "@vulkara/util/global"
 import { Npm } from "@vulkara/util/npm"
-import { Host } from "@vulkara/vix/host"
+import { Host } from "@vulkara/vkx/host"
 import { fileURLToPath } from "node:url"
 import { discoverPluginTargets, localPluginDirectories, localSource } from "@vulkara/tui/plugin/discovery"
 

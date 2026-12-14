@@ -1,8 +1,8 @@
 import { lazy, Suspense, type Component } from "solid-js"
 import { Loader } from "@vulkara/ui/loader"
 import type { ArtifactKind } from "@vulkara/util/artifact"
-import { FileViewer, type FileViewerProps } from "@vulkara/vix/gui/file"
-import { bindPlugin, type Plugin } from "@vulkara/vix/gui"
+import { FileViewer, type FileViewerProps } from "@vulkara/vkx/gui/file"
+import { bindPlugin, type Plugin } from "@vulkara/vkx/gui"
 import type MicrosoftOffice from "./index"
 
 /** Every Office Open XML file is a zip archive. */

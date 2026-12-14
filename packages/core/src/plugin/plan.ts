@@ -1,7 +1,7 @@
 export * as PlanPlugin from "./plan.js"
 
 import { Message, ToolFailure } from "@vulkara/ai/effect"
-import { define } from "@vulkara/vix/effect/plugin"
+import { define } from "@vulkara/vkx/effect/plugin"
 import { Agent } from "@vulkara/schema/agent"
 import type { SessionEvent } from "@vulkara/schema/session-event"
 import { Global } from "@vulkara/util/global"

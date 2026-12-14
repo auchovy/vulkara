@@ -1,7 +1,7 @@
 export * as PluginInbox from "./inbox.js"
 
 import { randomUUID } from "node:crypto"
-import type { InboxDomain, InboxMessage, InboxPatch } from "@vulkara/vix/effect/inbox"
+import type { InboxDomain, InboxMessage, InboxPatch } from "@vulkara/vkx/effect/inbox"
 import { Plugin } from "@vulkara/schema/plugin"
 import { Effect, Scope } from "effect"
 import { KV } from "../kv.js"

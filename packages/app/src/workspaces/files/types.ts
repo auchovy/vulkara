@@ -1,4 +1,4 @@
-import type { FileContent } from "@vulkara/vix/gui"
+import type { FileContent } from "@vulkara/vkx/gui"
 import { Schema } from "effect"
 import { Persistence } from "@/runtime/persistence/schema"
 

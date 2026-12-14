@@ -1,6 +1,6 @@
 import { createData } from "@vulkara/client/solid"
 import { withMediaRefs, type LocationRef } from "@vulkara/client"
-import type { Plugin } from "@vulkara/vix/tui"
+import type { Plugin } from "@vulkara/vkx/tui"
 import { createStore } from "solid-js/store"
 import { createSimpleContext } from "./helper"
 import { useClient } from "./client"

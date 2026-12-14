@@ -1,7 +1,7 @@
 import { createEffect, on, Show, type JSX, type ParentProps } from "solid-js"
 import { createStore } from "solid-js/store"
 import { Button } from "@vulkara/ui/button"
-import { DrawerContext } from "@vulkara/vix/gui/host"
+import { DrawerContext } from "@vulkara/vkx/gui/host"
 import { useLanguage } from "@/runtime/i18n/language"
 import { MobileDrawer, MobileDrawerClose, MobileDrawerContent, MobileDrawerLabel } from "./mobile-drawer"
 import "./mobile-panel-drawer.css"

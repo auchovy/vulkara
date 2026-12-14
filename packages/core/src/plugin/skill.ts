@@ -2,8 +2,8 @@
 
 export * as SkillPlugin from "./skill.js"
 
-import { SkillPackage } from "@vulkara/vix/skill-package"
-import { define } from "@vulkara/vix/effect/plugin"
+import { SkillPackage } from "@vulkara/vkx/skill-package"
+import { define } from "@vulkara/vkx/effect/plugin"
 import { Effect } from "effect"
 import creatorContent from "./skill/creator.md" with { type: "text" }
 

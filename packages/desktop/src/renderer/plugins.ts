@@ -1,5 +1,5 @@
 import { Predicate } from "effect"
-import type { Bridge, BridgeMessage } from "@vulkara/vix/gui/host"
+import type { Bridge, BridgeMessage } from "@vulkara/vkx/gui/host"
 import type { PluginFailure } from "../shared/ipc-rpc/plugins"
 import { api } from "./api"
 import { cancellable, invoke, listen, send } from "./ipc-client"

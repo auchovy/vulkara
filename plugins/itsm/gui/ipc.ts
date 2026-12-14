@@ -1,4 +1,4 @@
-import { Ipc } from "@vulkara/vix/gui/main"
+import { Ipc } from "@vulkara/vkx/gui/main"
 import { Itsm } from "../src/rpc.js"
 
 /**

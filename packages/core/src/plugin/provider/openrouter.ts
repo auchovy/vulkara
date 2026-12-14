@@ -1,6 +1,6 @@
 import { Effect } from "effect"
 import { Model } from "../../model.js"
-import { define } from "@vulkara/vix/effect/plugin"
+import { define } from "@vulkara/vkx/effect/plugin"
 
 export const OpenRouterPlugin = define({
   id: "vulkara.provider.openrouter",

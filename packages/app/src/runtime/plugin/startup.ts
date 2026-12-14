@@ -1,5 +1,5 @@
 import { createSignal, onCleanup, untrack } from "solid-js"
-import type { Bridge } from "@vulkara/vix/gui/host"
+import type { Bridge } from "@vulkara/vkx/gui/host"
 import {
   createStartupGateState,
   transitionStartupGate,

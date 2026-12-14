@@ -1,4 +1,4 @@
-import type { Context } from "@vulkara/vix/gui"
+import type { Context } from "@vulkara/vkx/gui"
 import { For, Show, createEffect, createMemo, createSignal, onMount } from "solid-js"
 import { Face, avatarOf } from "./avatar.js"
 import type { DraftRow, MemberRow, PendingFile, SendState } from "./contract.js"

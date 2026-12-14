@@ -54,5 +54,5 @@
 
 ## 改完图标之后
 
-- `METAINF` 是源文件；`dist/` 不入版本库，由 `bun run build` / `bun run pack` 生成。Explore 读的是 `~/.distribution/` 下的 `.vix`，改完源文件要重新打包才看得到变化。
+- `METAINF` 是源文件；`dist/` 不入版本库，由 `bun run build` / `bun run pack` 生成。Explore 读的是 `~/.distribution/` 下的 `.vkx`，改完源文件要重新打包才看得到变化。
 - 完整画法与取舍见 `skills/icon-design/SKILL.md`；`packages/core/src/plugin/skill/creator.md` 的图标一节以本文件为准。改这里的规则时，同步那两处，别让它们再各写一套。

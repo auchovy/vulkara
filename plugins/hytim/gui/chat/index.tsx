@@ -1,5 +1,5 @@
-import { MainSurface, MenuItem, Panel, Style } from "@vulkara/vix/gui"
-import type { Context, PanelTab } from "@vulkara/vix/gui"
+import { MainSurface, MenuItem, Panel, Style } from "@vulkara/vkx/gui"
+import type { Context, PanelTab } from "@vulkara/vkx/gui"
 import { Schema } from "effect"
 import { createSignal } from "solid-js"
 import { ChatIpc } from "./contract.js"

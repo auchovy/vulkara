@@ -1,6 +1,6 @@
 export * as ConfigMcpPlugin from "./mcp.js"
 
-import { define } from "@vulkara/vix/effect/plugin"
+import { define } from "@vulkara/vkx/effect/plugin"
 import { Document } from "@vulkara/schema/config"
 import type { ServerConfig } from "@vulkara/schema/mcp"
 import { Effect, Stream } from "effect"

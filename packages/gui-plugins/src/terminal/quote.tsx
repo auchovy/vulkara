@@ -7,7 +7,7 @@ import { Button } from "@vulkara/ui/button"
 import { Keybind } from "@vulkara/ui/keybind"
 import { Tooltip } from "@vulkara/ui/tooltip"
 import type { Terminal as Term } from "ghostty-web"
-import { usePlugin, type ComposerQuoteAnchor } from "@vulkara/vix/gui"
+import { usePlugin, type ComposerQuoteAnchor } from "@vulkara/vkx/gui"
 
 const SETTLE_MS = 150
 

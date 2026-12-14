@@ -1,4 +1,4 @@
-import { Plugin } from "@vulkara/vix/tui"
+import { Plugin } from "@vulkara/vkx/tui"
 import { createMermaidCodeBlockRenderer } from "./markdown.js"
 import { resolveVulkaraDiagramPalette } from "./palette.js"
 

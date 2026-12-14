@@ -1,7 +1,7 @@
 import { batch, createMemo, createSignal, Index, onCleanup, onMount, Show, type JSX } from "solid-js"
 import { createResizeObserver } from "@solid-primitives/resize-observer"
 import { createStore } from "solid-js/store"
-import { createKeyed } from "@vulkara/vix/gui"
+import { createKeyed } from "@vulkara/vkx/gui"
 import { PreviewControls } from "@vulkara/ui/preview-controls"
 import { DocumentSurface } from "@vulkara/ui/document-surface"
 import { paper } from "./paper"

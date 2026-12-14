@@ -25,7 +25,7 @@
     "@effect/platform-node": "catalog:",
     "@kobalte/core": "catalog:",
     "@vulkara/client": "workspace:*",
-    "@vulkara/vix": "workspace:*",
+    "@vulkara/vkx": "workspace:*",
     "@vulkara/plugin-browser": "workspace:*",
     "@vulkara/schema": "workspace:*",
     "@vulkara/session-ui": "workspace:*",

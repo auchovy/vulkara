@@ -1,4 +1,4 @@
-import type { KeymapCommand } from "@vulkara/vix/tui/context"
+import type { KeymapCommand } from "@vulkara/vkx/tui/context"
 import type { VulkaraClient } from "@vulkara/client"
 import { measureEditText, type WidthMethod } from "@opentui/core"
 import path from "path"

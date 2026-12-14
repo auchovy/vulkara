@@ -38,10 +38,10 @@ export type CatalogPlugin = {
    */
   integrated?: boolean
   /**
-   * A single-file `.vix` bundle. There is no package to fetch and no config entry to write: the host unpacks the
-   * file into `~/.vulkara/vix/<id>/`, so the card shows the bundle instead of offering a package install.
+   * A single-file `.vkx` bundle. There is no package to fetch and no config entry to write: the host unpacks the
+   * file into `~/.vulkara/vkx/<id>/`, so the card shows the bundle instead of offering a package install.
    */
-  bundle?: { file: string; format: "vix" }
+  bundle?: { file: string; format: "vkx" }
   /** The version shown on the install card. */
   version?: string
   /** Every version available in the local discover directory, newest first. */
@@ -136,7 +136,7 @@ export function loadPluginCatalog(server: {
         description: display?.description ?? "",
         package: entry.id,
         repository: display?.repository ?? "",
-        bundle: { file: newest?.file ?? `${entry.id}.vix`, format: "vix" },
+        bundle: { file: newest?.file ?? `${entry.id}.vkx`, format: "vkx" },
         versions: entry.versions,
       }
 

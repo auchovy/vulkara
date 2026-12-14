@@ -25,7 +25,7 @@ async function artifact() {
 
 test("the newest CLI source that outran the artifact makes it stale", async () => {
   const { root, cli } = await artifact()
-  await write(path.join(root, "packages", "vix", "src", "runtime-modules.ts"), later)
+  await write(path.join(root, "packages", "vkx", "src", "runtime-modules.ts"), later)
   await write(path.join(root, "packages", "core", "src", "session.ts"), later + 60_000)
 
   expect(await staleCliSource(cli, root)).toBe(path.normalize("packages/core/src/session.ts"))
@@ -33,7 +33,7 @@ test("the newest CLI source that outran the artifact makes it stale", async () =
 
 test("an artifact newer than every source is current", async () => {
   const { root, cli } = await artifact()
-  await write(path.join(root, "packages", "vix", "src", "runtime-modules.ts"), built - 60_000)
+  await write(path.join(root, "packages", "vkx", "src", "runtime-modules.ts"), built - 60_000)
   await write(path.join(root, "packages", "cli", "script", "build.ts"), built - 60_000)
   await write(path.join(root, "bun.lock"), built - 60_000)
 
@@ -42,9 +42,9 @@ test("an artifact newer than every source is current", async () => {
 
 test("files a compiled CLI does not read leave it current", async () => {
   const { root, cli } = await artifact()
-  await write(path.join(root, "packages", "vix", "test", "plugin.test.ts"), later)
+  await write(path.join(root, "packages", "vkx", "test", "plugin.test.ts"), later)
   await write(path.join(root, "packages", "cli", "script", "build.test.ts"), later)
-  await write(path.join(root, "packages", "vix", "src", "node_modules", "dependency", "index.ts"), later)
+  await write(path.join(root, "packages", "vkx", "src", "node_modules", "dependency", "index.ts"), later)
   await write(path.join(root, "packages", "desktop", "src", "main", "index.ts"), later)
   await write(path.join(root, "packages", "desktop", "package.json"), later)
 
@@ -57,9 +57,9 @@ test.each([
   { built: true, stale: undefined, channel: "dev" as const, plan: "reuse" },
   { built: true, stale: undefined, channel: "beta" as const, plan: "reuse" },
   { built: true, stale: undefined, channel: "prod" as const, plan: "reuse" },
-  { built: true, stale: "packages/vix/src/bundle.ts", channel: "dev" as const, plan: "build" },
-  { built: true, stale: "packages/vix/src/bundle.ts", channel: "beta" as const, plan: "build" },
-  { built: true, stale: "packages/vix/src/bundle.ts", channel: "prod" as const, plan: "build" },
+  { built: true, stale: "packages/vkx/src/bundle.ts", channel: "dev" as const, plan: "build" },
+  { built: true, stale: "packages/vkx/src/bundle.ts", channel: "beta" as const, plan: "build" },
+  { built: true, stale: "packages/vkx/src/bundle.ts", channel: "prod" as const, plan: "build" },
   { built: false, stale: undefined, channel: "dev" as const, plan: "download" },
   { built: false, stale: undefined, channel: "beta" as const, plan: "download" },
   { built: false, stale: undefined, channel: "prod" as const, plan: "build" },

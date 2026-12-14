@@ -1,6 +1,6 @@
 export * as ConfigSkillPlugin from "./skill.js"
 
-import { define } from "@vulkara/vix/effect/plugin"
+import { define } from "@vulkara/vkx/effect/plugin"
 import type { Entry } from "@vulkara/schema/config"
 import { FSUtil } from "@vulkara/util/fs-util"
 import { Global } from "@vulkara/util/global"

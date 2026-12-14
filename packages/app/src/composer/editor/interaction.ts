@@ -26,7 +26,7 @@ import {
 import { clonePrompt, isAttachment, promptLength } from "../prompt-parts"
 import type { ComposerDelivery, ComposerQueue } from "../adapter"
 import { isCommentItem } from "../state"
-import type { ComposerQuoteAnchor } from "@vulkara/vix/gui"
+import type { ComposerQuoteAnchor } from "@vulkara/vkx/gui"
 
 export type ComposerSelectControl = {
   options: Accessor<ComposerOption[]>

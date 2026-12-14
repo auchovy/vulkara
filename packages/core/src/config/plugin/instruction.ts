@@ -1,6 +1,6 @@
 export * as ConfigInstructionPlugin from "./instruction.js"
 
-import { define } from "@vulkara/vix/effect/plugin"
+import { define } from "@vulkara/vkx/effect/plugin"
 import { FSUtil } from "@vulkara/util/fs-util"
 import { Global } from "@vulkara/util/global"
 import { sameDirectory } from "@vulkara/util/path"

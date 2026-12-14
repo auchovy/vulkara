@@ -14,7 +14,7 @@ import {
   type ParentProps,
 } from "solid-js"
 import { isShallowEqual } from "remeda"
-import type { SlotMap, SlotPath } from "@vulkara/vix/tui/context"
+import type { SlotMap, SlotPath } from "@vulkara/vkx/tui/context"
 import type { SlotRender } from "./api"
 import { contains, emptySlotted, type Claim } from "./structure"
 import { useRoute } from "../context/route"

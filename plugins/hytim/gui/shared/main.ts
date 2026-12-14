@@ -1,5 +1,5 @@
-import type { IpcProvider } from "@vulkara/vix/gui"
-import type { MainContext } from "@vulkara/vix/gui/main"
+import type { IpcProvider } from "@vulkara/vkx/gui"
+import type { MainContext } from "@vulkara/vkx/gui/main"
 import { Schema } from "effect"
 import { createSupervisor } from "../../src/bridge/supervisor.js"
 import type { BridgeSupervisor, SupervisorStatus } from "../../src/bridge/supervisor.js"

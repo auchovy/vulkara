@@ -1,9 +1,9 @@
 export * as ShellTool from "./shell.js"
 
 import { ToolFailure } from "@vulkara/ai/effect"
-import type { Context } from "@vulkara/vix/effect/plugin"
-import type { SessionHooks } from "@vulkara/vix/effect/session"
-import type { ShellCreateBefore } from "@vulkara/vix/effect/shell"
+import type { Context } from "@vulkara/vkx/effect/plugin"
+import type { SessionHooks } from "@vulkara/vkx/effect/session"
+import type { ShellCreateBefore } from "@vulkara/vkx/effect/shell"
 import type { Tool } from "@vulkara/schema/tool"
 import { Deferred, Effect, Schema, Scope } from "effect"
 import { Environment } from "../../environment/index.js"

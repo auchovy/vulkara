@@ -1,6 +1,6 @@
 import { Effect } from "effect"
 import { isArrayNonEmpty } from "effect/Array"
-import { define } from "@vulkara/vix/effect/plugin"
+import { define } from "@vulkara/vkx/effect/plugin"
 import { Form } from "@vulkara/schema/form"
 import { Provider } from "../../provider.js"
 import { configuredSettings } from "./configured.js"

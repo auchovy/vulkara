@@ -1,7 +1,7 @@
 export * as SessionTarget from "./session-target.js"
 
 import { ToolFailure } from "@vulkara/ai/effect"
-import type { Context } from "@vulkara/vix/effect/plugin"
+import type { Context } from "@vulkara/vkx/effect/plugin"
 import type { SessionInbox } from "@vulkara/schema/session-inbox"
 import { parseSessionMention } from "@vulkara/util/session-mention"
 import { Effect } from "effect"

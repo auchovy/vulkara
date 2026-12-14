@@ -2,7 +2,7 @@ import { batch, onCleanup } from "solid-js"
 import { createStore } from "solid-js/store"
 import { showToast } from "@vulkara/ui/toast"
 import { uuid } from "@vulkara/util/uuid"
-import type { MountedSession, SetupContext } from "@vulkara/vix/gui"
+import type { MountedSession, SetupContext } from "@vulkara/vkx/gui"
 import type Btw from "./index"
 
 const instructions = [

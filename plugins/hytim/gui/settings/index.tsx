@@ -1,5 +1,5 @@
-import { SettingsPage, Style } from "@vulkara/vix/gui"
-import type { Context } from "@vulkara/vix/gui"
+import { SettingsPage, Style } from "@vulkara/vkx/gui"
+import type { Context } from "@vulkara/vkx/gui"
 import { For, Show, createSignal } from "solid-js"
 import { Status, useHytim } from "../shared/components.js"
 import type { Hytim } from "../shared/components.js"

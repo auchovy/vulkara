@@ -2,7 +2,7 @@ export * as Vcs from "./vcs.js"
 
 import path from "path"
 import { Cause, Context, Effect, FiberSet, Layer, Schema, Semaphore, Stream } from "effect"
-import type { VcsDefinition, VcsEditor } from "@vulkara/vix/effect/vcs"
+import type { VcsDefinition, VcsEditor } from "@vulkara/vkx/effect/vcs"
 import { FileDiff } from "@vulkara/schema/file-diff"
 import { FileSystem } from "@vulkara/schema/filesystem"
 import { Base, BranchList, FileStatus, Info, Mode, Untracked } from "@vulkara/schema/vcs"

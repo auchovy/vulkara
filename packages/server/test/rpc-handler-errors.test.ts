@@ -1,6 +1,6 @@
 import { expect } from "bun:test"
 import { SdkPlugins } from "@vulkara/core/plugin/sdk"
-import { define } from "@vulkara/vix/effect/plugin"
+import { define } from "@vulkara/vkx/effect/plugin"
 import { Rpc } from "@vulkara/schema/rpc"
 import { Context, Effect, Layer, Schema } from "effect"
 import { HttpEffect, HttpRouter, HttpServer } from "effect/http"

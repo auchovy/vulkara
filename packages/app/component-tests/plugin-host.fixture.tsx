@@ -18,8 +18,8 @@ import {
   type Storage,
   type StoreOptions,
   type Workspaces,
-} from "@vulkara/vix/gui"
-import type { BuiltinLayout, BuiltinLocale } from "@vulkara/vix/gui/builtin"
+} from "@vulkara/vkx/gui"
+import type { BuiltinLayout, BuiltinLocale } from "@vulkara/vkx/gui/builtin"
 import {
   createComponent,
   createMemo,
@@ -40,7 +40,7 @@ import { Persist, persisted } from "@/runtime/persistence/storage"
 import { ServerScope } from "@/runtime/server/scope"
 import { PluginHostProvider, usePluginHost, type HostApiFactories, type PluginInput } from "../src/runtime/plugin/host"
 import { createHostApis } from "../src/runtime/plugin/host-apis"
-import type { Bridge, Entry } from "@vulkara/vix/gui/host"
+import type { Bridge, Entry } from "@vulkara/vkx/gui/host"
 import { createRegion, RegionContent } from "../src/runtime/plugin/panels"
 import { createSessionScreenLayout } from "../src/session/screen-layout"
 import type { SessionModel } from "../src/session/model"
@@ -67,7 +67,7 @@ export {
   Slot,
   Store,
   Theme,
-} from "@vulkara/vix/gui"
+} from "@vulkara/vkx/gui"
 
 export { Schema }
 

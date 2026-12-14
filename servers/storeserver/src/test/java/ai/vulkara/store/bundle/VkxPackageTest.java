@@ -15,7 +15,7 @@ import org.apache.commons.compress.compressors.gzip.GzipCompressorOutputStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-class VixPackageTest {
+class VkxPackageTest {
 
   @TempDir Path directory;
 
@@ -23,25 +23,25 @@ class VixPackageTest {
   void readsTheManifestAndVerifiesEveryListedFile() throws IOException {
     var script = "console.log(1)".getBytes(StandardCharsets.UTF_8);
     var manifest = manifest("test.plugin", "1.0.0", "server/main.js", Digests.sha256(script));
-    var vix = write(manifest, script);
+    var vkx = write(manifest, script);
 
-    var pkg = VixPackage.read(vix);
+    var pkg = VkxPackage.read(vkx);
 
     assertEquals("test.plugin", pkg.id());
     assertEquals("1.0.0", pkg.version());
     assertEquals("Test plugin", pkg.name());
-    VixPackage.verify(vix, pkg);
+    VkxPackage.verify(vkx, pkg);
   }
 
   @Test
   void rejectsABundleWhoseFileDoesNotMatchItsChecksum() throws IOException {
     var script = "console.log(1)".getBytes(StandardCharsets.UTF_8);
     var manifest = manifest("test.plugin", "1.0.0", "server/main.js", "0".repeat(64));
-    var vix = write(manifest, script);
+    var vkx = write(manifest, script);
 
-    var pkg = VixPackage.read(vix);
+    var pkg = VkxPackage.read(vkx);
 
-    assertThrows(PackageException.class, () -> VixPackage.verify(vix, pkg));
+    assertThrows(PackageException.class, () -> VkxPackage.verify(vkx, pkg));
   }
 
   private Path write(byte[] manifest, byte[] script) throws IOException {
@@ -49,8 +49,8 @@ class VixPackageTest {
     entries.put("METAINF", manifest);
     entries.put("server/main.js", script);
 
-    var vix = directory.resolve("test.plugin-1.0.0.vix");
-    try (var output = new GzipCompressorOutputStream(Files.newOutputStream(vix));
+    var vkx = directory.resolve("test.plugin-1.0.0.vkx");
+    try (var output = new GzipCompressorOutputStream(Files.newOutputStream(vkx));
         var tar = new TarArchiveOutputStream(output)) {
       for (var entry : entries.entrySet()) {
         var header = new TarArchiveEntry(entry.getKey());
@@ -61,7 +61,7 @@ class VixPackageTest {
       }
       tar.finish();
     }
-    return vix;
+    return vkx;
   }
 
   private static byte[] manifest(String id, String version, String path, String sha256) {

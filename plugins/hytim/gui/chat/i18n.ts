@@ -1,4 +1,4 @@
-import type { Catalog } from "@vulkara/vix/gui"
+import type { Catalog } from "@vulkara/vkx/gui"
 
 /**
  * 聊天主界面的中文文案。

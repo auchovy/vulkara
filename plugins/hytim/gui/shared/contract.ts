@@ -1,4 +1,4 @@
-import { Ipc } from "@vulkara/vix/gui"
+import { Ipc } from "@vulkara/vkx/gui"
 import { Schema } from "effect"
 import { AUTOPILOT_SCOPES, HytimProfile, PRESET_NAMES, ROLES, SCENES } from "../../src/profile/schema.js"
 

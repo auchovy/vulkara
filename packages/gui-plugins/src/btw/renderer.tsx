@@ -1,7 +1,7 @@
 import { createMemo, lazy, onCleanup, Suspense } from "solid-js"
 import { Icon } from "@vulkara/ui/icon"
-import { Command, createKeyed, type PanelTab, type Plugin } from "@vulkara/vix/gui"
-import { BuiltinPanel, onIdle } from "@vulkara/vix/gui/builtin"
+import { Command, createKeyed, type PanelTab, type Plugin } from "@vulkara/vkx/gui"
+import { BuiltinPanel, onIdle } from "@vulkara/vkx/gui/builtin"
 import type Btw from "./index"
 import { createBtw } from "./model"
 

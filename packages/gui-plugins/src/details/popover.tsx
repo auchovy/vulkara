@@ -4,7 +4,7 @@ import { IconButton } from "@vulkara/ui/icon-button"
 import { Keybind } from "@vulkara/ui/keybind"
 import { Tooltip } from "@vulkara/ui/tooltip"
 import { onCleanup, Show, Suspense, type Component, type ParentProps } from "solid-js"
-import { Command, createVisitState, usePlugin, type MountedSession } from "@vulkara/vix/gui"
+import { Command, createVisitState, usePlugin, type MountedSession } from "@vulkara/vkx/gui"
 import type { DetailsPanelProps } from "./panel"
 
 /** Every mounted details popover, so a shortcut finds the one on screen. */

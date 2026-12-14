@@ -4,7 +4,7 @@
  * 工具对所有会话可见（默认 Agent 权限是 `*`），所以先按 sessionID 反查角色目录；
  * 不是角色会话的调用直接拒绝，免得用户在别的会话里误改角色。
  */
-import type { ToolEditor } from "@vulkara/vix/promise/tool"
+import type { ToolEditor } from "@vulkara/vkx/promise/tool"
 import type { Verdict } from "./validate.js"
 import { optional } from "@vulkara/schema/schema"
 import { Tool } from "@vulkara/schema/tool"

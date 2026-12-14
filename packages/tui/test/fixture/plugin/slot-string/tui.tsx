@@ -1,4 +1,4 @@
-import { Plugin } from "@vulkara/vix/tui"
+import { Plugin } from "@vulkara/vkx/tui"
 
 // A slot that returns bare text next to a well-formed one (auchovy/vulkara#58112).
 export default Plugin.define({

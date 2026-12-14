@@ -2,11 +2,11 @@ import { createMemo, createSignal, onCleanup, Show } from "solid-js"
 import { Icon } from "@vulkara/ui/icon"
 import { IconButton } from "@vulkara/ui/icon-button"
 import { Tooltip } from "@vulkara/ui/tooltip"
-import { usePlugin } from "@vulkara/vix/gui"
+import { usePlugin } from "@vulkara/vkx/gui"
 import { motionGlobals, motionTuning } from "@vulkara/ui/motion-tuning"
 import { duration } from "@vulkara/util/duration"
 import { SessionTurn } from "@vulkara/util/session-turn"
-import { builtinContext } from "@vulkara/vix/gui/builtin"
+import { builtinContext } from "@vulkara/vkx/gui/builtin"
 
 const fixed = (n?: number, digits = 0) => {
   if (n === undefined || Number.isNaN(n)) return

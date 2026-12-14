@@ -21,7 +21,7 @@
     "typecheck:tsc": "tsc --noEmit -p tsconfig.test.json"
   },
   "dependencies": {
-    "@vulkara/vix": "workspace:*",
+    "@vulkara/vkx": "workspace:*",
     "@vulkara/client": "workspace:*",
     "@vulkara/core": "workspace:*",
     "@vulkara/schema": "workspace:*",

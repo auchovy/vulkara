@@ -1,4 +1,4 @@
-import type { Context } from "@vulkara/vix/gui"
+import type { Context } from "@vulkara/vkx/gui"
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js"
 import arena from "../arena/tank-arena.html" with { type: "text" }
 import { TankArena } from "../src/rpc.js"

@@ -169,12 +169,12 @@ const __filename = import.meta.filename
 const __dirname = import.meta.dirname
 const require = __cjs_mod__.createRequire(import.meta.url)
 const __ocPluginModules = ${JSON.stringify({
-    "@vulkara/vix": "vulkara:plugin-v2",
-    "@vulkara/vix/promise/plugin": "vulkara:plugin-promise-plugin",
-    "@vulkara/vix/promise/tool": "vulkara:plugin-promise-tool",
-    "@vulkara/vix/effect": "vulkara:plugin-v2-effect",
-    "@vulkara/vix/effect/plugin": "vulkara:plugin-v2-effect-plugin",
-    "@vulkara/vix/effect/tool": "vulkara:plugin-v2-effect-tool",
+    "@vulkara/vkx": "vulkara:plugin-v2",
+    "@vulkara/vkx/promise/plugin": "vulkara:plugin-promise-plugin",
+    "@vulkara/vkx/promise/tool": "vulkara:plugin-promise-tool",
+    "@vulkara/vkx/effect": "vulkara:plugin-v2-effect",
+    "@vulkara/vkx/effect/plugin": "vulkara:plugin-v2-effect-plugin",
+    "@vulkara/vkx/effect/tool": "vulkara:plugin-v2-effect-tool",
   })}
 const __ocPluginSources = ${JSON.stringify({
     "vulkara:plugin-v2": promiseModule,

@@ -1,5 +1,5 @@
 import type { FileDiffInfo } from "@vulkara/client/promise"
-import type { ChangeKind } from "@vulkara/vix/gui/review"
+import type { ChangeKind } from "@vulkara/vkx/gui/review"
 import { Match, Predicate } from "effect"
 
 export type RenderDiff = FileDiffInfo

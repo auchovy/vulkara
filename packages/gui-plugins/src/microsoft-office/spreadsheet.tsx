@@ -20,8 +20,8 @@ import {
   type Selection,
   type SelectionLimits,
 } from "@betteroffice/xlsx/headless"
-import { createKeyed, createLatest, usePlugin } from "@vulkara/vix/gui"
-import type { FileViewerProps } from "@vulkara/vix/gui/file"
+import { createKeyed, createLatest, usePlugin } from "@vulkara/vkx/gui"
+import type { FileViewerProps } from "@vulkara/vkx/gui/file"
 import { externalUrl } from "./links"
 import { paper } from "./paper"
 import { columnName, contains, coverMerges, hiddenAt, lastCell, settleMerges, skipHidden } from "./sheet-cells"

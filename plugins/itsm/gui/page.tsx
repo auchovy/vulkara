@@ -1,4 +1,4 @@
-import type { Context, IpcClient } from "@vulkara/vix/gui"
+import type { Context, IpcClient } from "@vulkara/vkx/gui"
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js"
 import type { Itsm } from "../src/rpc.js"
 import { ItsmPage } from "./ipc.js"

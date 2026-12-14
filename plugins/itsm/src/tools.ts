@@ -4,7 +4,7 @@
  */
 export * as ItsmTools from "./tools.js"
 
-import type { ToolEditor } from "@vulkara/vix/promise/tool"
+import type { ToolEditor } from "@vulkara/vkx/promise/tool"
 import { Schema } from "effect"
 import { Itsm } from "./rpc.js"
 import type { Service } from "./service.js"

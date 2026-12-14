@@ -1,6 +1,6 @@
 import { showToast, toaster } from "@vulkara/ui/toast"
 import { lazy, Show, Suspense } from "solid-js"
-import { createKeyed, Command, Slot, type Plugin } from "@vulkara/vix/gui"
+import { createKeyed, Command, Slot, type Plugin } from "@vulkara/vkx/gui"
 import type Debug from "./index"
 import { HeapSnapshots, MemoryDiagnostics } from "./contract"
 

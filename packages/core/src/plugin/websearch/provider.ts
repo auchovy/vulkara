@@ -1,6 +1,6 @@
 export * as WebSearchProvider from "./provider.js"
 
-import type { Context } from "@vulkara/vix/effect/plugin"
+import type { Context } from "@vulkara/vkx/effect/plugin"
 import type { Credential } from "@vulkara/schema/credential"
 import type { WebSearch } from "@vulkara/schema/websearch"
 import { Effect } from "effect"

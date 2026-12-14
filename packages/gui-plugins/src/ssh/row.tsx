@@ -4,7 +4,7 @@ import { IconButton } from "@vulkara/ui/icon-button"
 import { Menu } from "@vulkara/ui/menu"
 import { Loader } from "@vulkara/ui/loader"
 import { Show } from "solid-js"
-import { usePlugin, type ServerRow } from "@vulkara/vix/gui"
+import { usePlugin, type ServerRow } from "@vulkara/vkx/gui"
 import { sshName } from "./name"
 import type { SshController } from "./state"
 

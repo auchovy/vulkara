@@ -4,7 +4,7 @@ import { mkdir, readdir, readFile, rm, stat } from "node:fs/promises"
 import { homedir } from "node:os"
 import { join, posix, resolve } from "node:path"
 
-// `.vix` is a gzipped tar with sorted paths and a zero mtime, so the same build produces the same file and
+// `.vkx` is a gzipped tar with sorted paths and a zero mtime, so the same build produces the same file and
 // sha256. Bun.Archive stamps entry mtimes from the moment it writes, which breaks that guarantee on the write path;
 // it stays the read path for the installer.
 //
@@ -21,9 +21,9 @@ if (!(await Bun.file(readme).exists())) {
 }
 
 // Packs land in the local discover directory, under the plugin id and version, one single-file bundle per version.
-// The manifest travels inside the archive, so listing a version opens it; `VIX_OUT` keeps release builds elsewhere.
-const out = process.env.VIX_OUT
-  ? resolve(process.env.VIX_OUT)
+// The manifest travels inside the archive, so listing a version opens it; `VKX_OUT` keeps release builds elsewhere.
+const out = process.env.VKX_OUT
+  ? resolve(process.env.VKX_OUT)
   : join(homedir(), ".distribution", "plugins", manifest.id, manifest.version)
 
 await mkdir(out, { recursive: true })
@@ -56,7 +56,7 @@ const tar = concat([
   zeroBlock(),
   zeroBlock(),
 ])
-const archive = join(out, `${manifest.id}-${manifest.version}.vix`)
+const archive = join(out, `${manifest.id}-${manifest.version}.vkx`)
 await rm(archive, { force: true })
 await Bun.write(archive, Bun.gzipSync(tar, { level: 9 }))
 
@@ -73,7 +73,7 @@ async function walk(directory: string, prefix = ""): Promise<string[]> {
       const path = posix.join(prefix, child.name)
       if (child.isDirectory()) return walk(join(directory, child.name), path)
       const info = await stat(join(directory, child.name))
-      if (!info.isFile()) throw new Error(`.vix cannot contain ${path}: only regular files are allowed`)
+      if (!info.isFile()) throw new Error(`.vkx cannot contain ${path}: only regular files are allowed`)
       return [path]
     }),
   )
@@ -134,5 +134,5 @@ function split(path: string) {
     if (encoder.encode(prefix).byteLength <= 155 && encoder.encode(name).byteLength <= 100)
       return [name, prefix] as const
   }
-  throw new Error(`.vix path is too long for tar: ${path}`)
+  throw new Error(`.vkx path is too long for tar: ${path}`)
 }

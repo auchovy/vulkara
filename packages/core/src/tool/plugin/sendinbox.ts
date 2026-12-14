@@ -1,7 +1,7 @@
 export * as SendInboxTool from "./sendinbox.js"
 
 import { ToolFailure } from "@vulkara/ai/effect"
-import type { Context } from "@vulkara/vix/effect/plugin"
+import type { Context } from "@vulkara/vkx/effect/plugin"
 import { SessionMessage } from "@vulkara/schema/session-message"
 import { FSUtil } from "@vulkara/util/fs-util"
 import { Effect, Schema } from "effect"

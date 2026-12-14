@@ -1,4 +1,4 @@
-import type { MountedSession } from "@vulkara/vix/gui"
+import type { MountedSession } from "@vulkara/vkx/gui"
 import { SessionServerPanel } from "./server-panel"
 
 export type DetailsPanelProps = {

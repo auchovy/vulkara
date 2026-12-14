@@ -1,13 +1,13 @@
 import { createResource, onCleanup, type JSX } from "solid-js"
-import type { Entry } from "@vulkara/vix/gui/host"
+import type { Entry } from "@vulkara/vkx/gui/host"
 import { pluralCategory } from "@vulkara/ui/context/i18n"
 import { useTheme } from "@vulkara/ui/theme/context"
 import { toaster } from "@vulkara/ui/toast"
 import { useLanguage } from "@/runtime/i18n/language"
 import { ui } from "@/runtime/plugin/ui"
 import { showToast } from "@/shell/notifications/toast"
-import type { BuiltinLocale } from "../../vix/src/gui/builtin"
-import { PluginContext } from "../../vix/src/gui/internal"
+import type { BuiltinLocale } from "../../vkx/src/gui/builtin"
+import { PluginContext } from "../../vkx/src/gui/internal"
 import {
   type App,
   type Appearance,
@@ -22,7 +22,7 @@ import {
   type Servers,
   type Toasts,
   type Workspaces,
-} from "../../vix/src/gui/index"
+} from "../../vkx/src/gui/index"
 
 const definitions = import.meta.glob<Entry>("../../gui-plugins/src/*/index.ts", { eager: true, import: "default" })
 const styles = import.meta.glob<string>("../../gui-plugins/src/*/*.css", {

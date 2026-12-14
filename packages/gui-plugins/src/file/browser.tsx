@@ -8,7 +8,7 @@ import { SessionFilePanelV2, SessionFilePanelV2Empty } from "@vulkara/session-ui
 import { SessionReviewV2Sidebar, SessionReviewV2SidebarToggle } from "@vulkara/session-ui/v2/session-review-v2"
 import { getFilename } from "@vulkara/util/path"
 import { artifactKind } from "@vulkara/util/artifact"
-import type { ChangeKind } from "@vulkara/vix/gui/review"
+import type { ChangeKind } from "@vulkara/vkx/gui/review"
 import {
   createKeyed,
   usePlugin,
@@ -17,7 +17,7 @@ import {
   type PanelSidebar,
   type PanelTab,
   type SessionScreen,
-} from "@vulkara/vix/gui"
+} from "@vulkara/vkx/gui"
 import { current, useShared } from "./context"
 import SessionFileList, { applyFileListKeyDown } from "./list"
 import { fileTabPath, isFileTab } from "./path"

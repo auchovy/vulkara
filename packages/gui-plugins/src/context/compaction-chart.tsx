@@ -1,7 +1,7 @@
 import { createSignal, For, Show, createMemo, onCleanup, onMount } from "solid-js"
 import { createResizeObserver } from "@solid-primitives/resize-observer"
 import { lastAssistantWithUsage } from "@vulkara/client/solid"
-import { usePlugin, type MountedSession } from "@vulkara/vix/gui"
+import { usePlugin, type MountedSession } from "@vulkara/vkx/gui"
 import { catalogModel } from "./catalog"
 
 /**

@@ -9,9 +9,9 @@ import type {
   Live,
   SessionRef,
   SessionScreen,
-} from "@vulkara/vix/gui"
-import type { BuiltinPanelTab } from "@vulkara/vix/gui/builtin"
-import type { Bridge, BridgeMessage, EnableState, Installed } from "@vulkara/vix/gui/host"
+} from "@vulkara/vkx/gui"
+import type { BuiltinPanelTab } from "@vulkara/vkx/gui/builtin"
+import type { Bridge, BridgeMessage, EnableState, Installed } from "@vulkara/vkx/gui/host"
 import type { mountCodeBlocks } from "./plugin-host.fixture"
 import { expect, sourceURL, story } from "../../stories/playwright/story"
 

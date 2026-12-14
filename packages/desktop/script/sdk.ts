@@ -17,7 +17,7 @@ const out = path.resolve(import.meta.dir, "../resources/sdk")
 const npm = path.join(out, "npm")
 
 // Dependency order matters: every package's declarations resolve their workspace imports from this tree.
-const packages = ["schema", "protocol", "util", "ai", "client", "vix"] as const
+const packages = ["schema", "protocol", "util", "ai", "client", "vkx"] as const
 
 await rm(out, { recursive: true, force: true })
 
@@ -69,7 +69,7 @@ ls "$SDK/npm"
 
 \`\`\`json
 "dependencies": {
-  "@vulkara/vix": "file:<sdk>/npm/vulkara-vix-${version}.tgz",
+  "@vulkara/vkx": "file:<sdk>/npm/vulkara-vkx-${version}.tgz",
   "@vulkara/schema": "file:<sdk>/npm/vulkara-schema-${version}.tgz",
   "@vulkara/protocol": "file:<sdk>/npm/vulkara-protocol-${version}.tgz",
   "@vulkara/client": "file:<sdk>/npm/vulkara-client-${version}.tgz",
@@ -78,7 +78,7 @@ ls "$SDK/npm"
   "effect": "${effect}"
 },
 "overrides": {
-  "@vulkara/vix": "file:<sdk>/npm/vulkara-vix-${version}.tgz",
+  "@vulkara/vkx": "file:<sdk>/npm/vulkara-vkx-${version}.tgz",
   "@vulkara/schema": "file:<sdk>/npm/vulkara-schema-${version}.tgz",
   "@vulkara/protocol": "file:<sdk>/npm/vulkara-protocol-${version}.tgz",
   "@vulkara/client": "file:<sdk>/npm/vulkara-client-${version}.tgz",
@@ -95,13 +95,13 @@ whole tree, taking only third-party packages (\`effect\`, \`@ai-sdk/*\`, \`gray-
 
 ## Host-provided modules
 
-The app already runs \`effect\` and \`@vulkara/vix\`. A plugin lists them in \`METAINF.externals\` and never bundles
+The app already runs \`effect\` and \`@vulkara/vkx\`. A plugin lists them in \`METAINF.externals\` and never bundles
 them; the plugin shares the app's instances, and a second copy breaks fibers, schemas and layers. \`effect\` must stay
 at the exact version above for the same reason.
 
 ## Manual
 
-https://vlk.tianhan.cc/vix/
+https://vlk.tianhan.cc/vkx/
 `,
 )
 
