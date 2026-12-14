@@ -430,7 +430,7 @@ export const deploymentArchitectureSource = `flowchart LR
     Client[Vulkara client]
 
     subgraph CF[Cloudflare]
-      DNS[vlk.tianhan.cc]
+      DNS[vulk.auchovy.com]
       Web[Console frontend Worker]
       Proxy[Console API proxy Worker]
       Infer[inference-next Worker]

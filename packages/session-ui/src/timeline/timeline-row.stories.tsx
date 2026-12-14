@@ -858,7 +858,7 @@ const UserMessageLinks = {
           {
             id: "msg_story_user_links",
             type: "user",
-            text: "set it up on this pc https://github.com/Hona/mesh, then compare @src/a.ts with (https://vlk.tianhan.cc/docs).",
+            text: "set it up on this pc https://github.com/Hona/mesh, then compare @src/a.ts with (https://vulk.auchovy.com/docs).",
             agents: [],
             files: [
               {

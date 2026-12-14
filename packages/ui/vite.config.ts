@@ -41,7 +41,7 @@ function providerIconsPlugin() {
 }
 
 async function fetchProviderIcons() {
-  const url = process.env.VULKARA_MODELS_URL || "https://vlk.tianhan.cc/models"
+  const url = process.env.VULKARA_MODELS_URL || "https://vulk.auchovy.com/models"
 
   const providers = await fetch(`${url}/api.json`)
     .then((res) => (res.ok ? res.json() : undefined))

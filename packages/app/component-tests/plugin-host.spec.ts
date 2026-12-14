@@ -1637,7 +1637,7 @@ story(
             windowEntry: async () => ({
               default: (ctx: Context) =>
                 void ctx.add(Theme, {
-                  $schema: "https://vlk.tianhan.cc/desktop-theme.json",
+                  $schema: "https://vulk.auchovy.com/desktop-theme.json",
                   name: "Midnight",
                   id: "midnight",
                   light: variant,

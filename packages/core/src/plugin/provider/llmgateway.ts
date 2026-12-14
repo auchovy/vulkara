@@ -16,7 +16,7 @@ export const LLMGatewayPlugin = define({
         evt.update(item.provider.id, (provider) => {
           provider.headers = {
             ...provider.headers,
-            "HTTP-Referer": "https://vlk.tianhan.cc/",
+            "HTTP-Referer": "https://vulk.auchovy.com/",
             "X-Title": "vulkara",
             "X-Source": "vulkara",
           }

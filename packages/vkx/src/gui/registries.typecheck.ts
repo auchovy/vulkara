@@ -78,7 +78,7 @@ const seeds = { ...palette, interactive: "#88c0d0", diffAdd: "#a3be8c", diffDele
 
 // Typed like an imported theme file: JSON modules widen every color to `string`.
 const file = {
-  $schema: "https://vlk.tianhan.cc/desktop-theme.json",
+  $schema: "https://vulk.auchovy.com/desktop-theme.json",
   name: "Nord",
   id: "nord",
   light: { palette, overrides: { "syntax-keyword": "var(--text-strong)" } },

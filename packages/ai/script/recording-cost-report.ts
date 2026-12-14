@@ -2,7 +2,7 @@ import * as fs from "node:fs/promises"
 import * as path from "node:path"
 
 const RECORDINGS_DIR = path.resolve(import.meta.dir, "..", "test", "fixtures", "recordings")
-const MODELS_DEV_URL = "https://vlk.tianhan.cc/models/api.json"
+const MODELS_DEV_URL = "https://vulk.auchovy.com/models/api.json"
 
 type JsonRecord = Record<string, unknown>
 

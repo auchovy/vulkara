@@ -320,7 +320,7 @@ export function getConfig() {
         productName: "Vulkara Dev",
         publish: {
           provider: "generic",
-          url: "https://vlk.tianhan.cc/update/api/dev/desktop/vulkara/",
+          url: "https://vulk.auchovy.com/update/api/dev/desktop/vulkara/",
           channel: "latest",
         },
         deb: { fpm: [...previewCompressionFpm("deb"), metainfoFpm(appId)] },
@@ -340,7 +340,7 @@ export function getConfig() {
         nsis: nsisOptions(false),
         publish: {
           provider: "generic",
-          url: "https://vlk.tianhan.cc/update/api/beta/desktop/vulkara/",
+          url: "https://vulk.auchovy.com/update/api/beta/desktop/vulkara/",
           channel: "latest",
         },
         deb: { fpm: [...previewCompressionFpm("deb"), metainfoFpm(appId)] },
@@ -365,7 +365,7 @@ export function getConfig() {
         dmg: { icon: "resources/icons/icon.icns" },
         publish: {
           provider: "generic",
-          url: "https://vlk.tianhan.cc/update/api/latest/desktop/vulkara/",
+          url: "https://vulk.auchovy.com/update/api/latest/desktop/vulkara/",
           channel: "latest",
         },
         deb: { fpm: [metainfoFpm(appId), legacyDesktopEntryFpm] },

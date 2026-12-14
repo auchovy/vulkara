@@ -41,7 +41,7 @@ describe("LLMGatewayPlugin", () => {
       yield* addPlugin()
       expect((yield* catalog.get(Provider.ID.make("llmgateway")))?.headers).toEqual({
         Existing: "value",
-        "HTTP-Referer": "https://vlk.tianhan.cc/",
+        "HTTP-Referer": "https://vulk.auchovy.com/",
         "X-Title": "vulkara",
         "X-Source": "vulkara",
       })

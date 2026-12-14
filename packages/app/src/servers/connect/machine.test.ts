@@ -377,7 +377,7 @@ describe("server connect form", () => {
     expect(
       formatServerConnectError(
         { type: "connection-failed", url: input.url },
-        { surface: input.surface, pageHref: "https://vlk.tianhan.cc/", t: (key) => key },
+        { surface: input.surface, pageHref: "https://vulk.auchovy.com/", t: (key) => key },
       ),
     ).toBe(input.key)
   })

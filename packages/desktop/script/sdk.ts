@@ -101,7 +101,7 @@ at the exact version above for the same reason.
 
 ## Manual
 
-https://vlk.tianhan.cc/vkx/
+https://vulk.auchovy.com/vkx/
 `,
 )
 

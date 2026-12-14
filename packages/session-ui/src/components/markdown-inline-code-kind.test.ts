@@ -36,6 +36,6 @@ describe("inlineCodeKind", () => {
   })
 
   test("detects http urls", () => {
-    expect(inlineCodeKind("https://vlk.tianhan.cc/docs")).toBe("url")
+    expect(inlineCodeKind("https://vulk.auchovy.com/docs")).toBe("url")
   })
 })

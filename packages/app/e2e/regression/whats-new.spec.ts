@@ -15,10 +15,10 @@ const RELEASE_NOTES = "vulkara.global.dat:plugin.updater.releaseNotes"
 const cors = { "access-control-allow-origin": "*" }
 
 // One file per version, so What's New only ever asks for its own.
-const NOTES_URL = `https://vlk.tianhan.cc/versions/v${current}/CHANGELOG.md`
+const NOTES_URL = `https://vulk.auchovy.com/versions/v${current}/CHANGELOG.md`
 
 // The same file whatever version the app reports: the held fixture below is not built as a release.
-const NOTES_GLOB = "https://vlk.tianhan.cc/versions/*/CHANGELOG.md"
+const NOTES_GLOB = "https://vulk.auchovy.com/versions/*/CHANGELOG.md"
 
 // The file as the site serves it. Its opening heading is the version the dialog header carries, so a reader sees it once.
 const notes = `# v${current}

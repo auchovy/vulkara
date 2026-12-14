@@ -5,7 +5,7 @@ import { usePlugin, type DialogHandle, type SetupContext } from "@vulkara/vkx/gu
 import type definition from "./index"
 
 /** What a version changed, one Markdown file per version, written from that version's commits. */
-const changelogUrl = (version: string) => `https://vlk.tianhan.cc/versions/v${version}/CHANGELOG.md`
+const changelogUrl = (version: string) => `https://vulk.auchovy.com/versions/v${version}/CHANGELOG.md`
 
 /**
  * Shows the release notes of `current` once they load, and remembers the version as seen. A version without a file

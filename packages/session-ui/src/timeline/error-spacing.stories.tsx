@@ -42,7 +42,7 @@ const document = {
           time: { created: STORY_TIME + 100, ran: STORY_TIME + 150, completed: STORY_TIME + 300 },
         },
       ],
-      error: { type: "ProviderError", message: "getaddrinfo ENOTFOUND vlk.tianhan.cc" },
+      error: { type: "ProviderError", message: "getaddrinfo ENOTFOUND vulk.auchovy.com" },
       time: { created: STORY_TIME + 50, completed: STORY_TIME + 400 },
     },
     {

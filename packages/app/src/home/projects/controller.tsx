@@ -101,7 +101,7 @@ export function createHomeProjectsController(home: HomeController) {
     },
     utility: {
       settings: openSettings,
-      help: () => platform.openExternal("https://vlk.tianhan.cc/desktop-feedback"),
+      help: () => platform.openExternal("https://vulk.auchovy.com/desktop-feedback"),
     },
   }
 }

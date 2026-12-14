@@ -35,7 +35,7 @@ const xml = `<?xml version="1.0" encoding="UTF-8"?>
   <content_rating type="oars-1.1" />
 
   <url type="bugtracker">https://github.com/auchovy/vulkara/issues</url>
-  <url type="homepage">https://vlk.tianhan.cc</url>
+  <url type="homepage">https://vulk.auchovy.com</url>
   <url type="vcs-browser">https://github.com/auchovy/vulkara</url>
 
 </component>

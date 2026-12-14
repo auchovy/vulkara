@@ -4,7 +4,7 @@ import { VULKARA_VERSION } from "../src/version"
 import type { FormFields } from "@vulkara/client"
 
 const consoleForm = [
-  { type: "string", key: "server", hidden: true, format: "uri", default: "https://vlk.tianhan.cc/console" },
+  { type: "string", key: "server", hidden: true, format: "uri", default: "https://vulk.auchovy.com/console" },
 ] satisfies FormFields
 
 describe("auth command", () => {
@@ -148,7 +148,7 @@ describe("auth command", () => {
       method: "device",
       form: consoleForm,
       args: [],
-      answer: { server: "https://vlk.tianhan.cc/console" },
+      answer: { server: "https://vulk.auchovy.com/console" },
     },
     {
       id: "vulkara",

@@ -11,7 +11,7 @@ export const NvidiaPlugin = define({
         evt.update(item.provider.id, (provider) => {
           provider.headers = {
             ...provider.headers,
-            "HTTP-Referer": "https://vlk.tianhan.cc/",
+            "HTTP-Referer": "https://vulk.auchovy.com/",
             "X-Title": "vulkara",
             "X-BILLING-INVOKE-ORIGIN": provider.headers?.["X-BILLING-INVOKE-ORIGIN"] ?? "Vulkara",
           }
