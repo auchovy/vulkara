@@ -104,6 +104,7 @@ const addressFinal =
 function reset(demo: Demo, tocRows: HTMLElement[]) {
   const { root } = demo
   root.classList.remove("is-live")
+  root.classList.remove("is-finished")
   root.dataset.panel = "closed"
   demo.review.setAttribute("aria-hidden", "true")
 
@@ -454,6 +455,7 @@ async function play(demo: Demo, tocRows: HTMLElement[]) {
     { text: "。" },
   ])
   await wait(700)
+  demo.root.classList.add("is-finished")
   demo.root.classList.remove("is-live")
 }
 

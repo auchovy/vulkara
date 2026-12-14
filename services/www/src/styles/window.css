@@ -2392,4 +2392,20 @@
   .status-line {
     font-size: 10.5px;
   }
+
+  /* 窄屏一屏放不下最后两轮，终态只保留最后一轮，避免顶部出现被裁掉半行的文字。 */
+  .app.is-finished [data-turn="1"],
+  .app.is-finished [data-turn="2"] {
+    display: none;
+  }
+
+  .run-row > span:not(.arg) {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  .run-row .arg {
+    flex: 1;
+    min-width: 0;
+  }
 }
