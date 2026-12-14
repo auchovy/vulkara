@@ -31,6 +31,7 @@
         <nav class="nav-links" aria-label="页面导航">
           <a href="#vulkara">Vulkara</a>
           <a href="#projects">项目</a>
+          <a href="#timeline">时间线</a>
           <a href="#about">关于</a>
         </nav>
 
@@ -93,26 +94,8 @@
               <li><span class="dot" aria-hidden="true"></span>源码与更新日志公开</li>
             </ul>
 
-            <div class="downloads" id="downloads" hidden>
-              <a class="dl" hidden data-download="darwin-arm64" href="https://store.auchovy.com/">
-                <span class="dl-os">macOS</span>
-                <span class="dl-arch">Apple 芯片</span>
-                <span class="dl-size"></span>
-              </a>
-              <a class="dl" hidden data-download="darwin-x64" href="https://store.auchovy.com/">
-                <span class="dl-os">macOS</span>
-                <span class="dl-arch">Intel 芯片</span>
-                <span class="dl-size"></span>
-              </a>
-              <a class="dl" hidden data-download="win-x64" href="https://store.auchovy.com/">
-                <span class="dl-os">Windows</span>
-                <span class="dl-arch">x64</span>
-                <span class="dl-size"></span>
-              </a>
-            </div>
-            <p class="dl-note" id="dl-note" hidden></p>
-
             <div class="feature-actions">
+              <a class="btn btn-accent" href="https://www.auchovy.com/">下载客户端</a>
               <a class="btn btn-ghost" href="https://github.com/auchovy/vulkara" target="_blank" rel="noopener">查看源码</a>
             </div>
 
@@ -221,6 +204,72 @@
             <span class="more-arrow" aria-hidden="true">→</span>
           </a>
         </div>
+      </section>
+
+      <section class="section shell" id="timeline">
+        <div class="section-head" data-reveal>
+          <p class="kicker">时间线</p>
+          <h2>GitHub 这些年</h2>
+        </div>
+
+        <ol class="timeline">
+          <li class="tl-item" data-reveal>
+            <span class="tl-year">2019</span>
+            <div class="tl-body">
+              <p>公开第一个仓库 <a href="https://github.com/auchovy/minipika" target="_blank" rel="noopener">minipika</a>：轻量级半自动 ORM 框架（Java），★ 8。</p>
+              <span class="tl-meta">4 次提交</span>
+            </div>
+          </li>
+          <li class="tl-item" data-reveal>
+            <span class="tl-year">2020</span>
+            <div class="tl-body">
+              <p>没有新建公开仓库。</p>
+              <span class="tl-meta">305 次提交</span>
+            </div>
+          </li>
+          <li class="tl-item" data-reveal>
+            <span class="tl-year">2021</span>
+            <div class="tl-body">
+              <p><a href="https://github.com/auchovy/MCU51" target="_blank" rel="noopener">MCU51</a>：51 单片机裸机实验（C），一切从这里开始。</p>
+              <span class="tl-meta">122 次提交</span>
+            </div>
+          </li>
+          <li class="tl-item" data-reveal>
+            <span class="tl-year">2022</span>
+            <div class="tl-body">
+              <p><a href="https://github.com/auchovy/VMarchTools" target="_blank" rel="noopener">VMarchTools</a>（C++）。</p>
+              <span class="tl-meta">127 次提交</span>
+            </div>
+          </li>
+          <li class="tl-item" data-reveal>
+            <span class="tl-year">2023</span>
+            <div class="tl-body">
+              <p><a href="https://github.com/auchovy/kaiheiloft-bak" target="_blank" rel="noopener">kaiheiloft-bak</a>：开黑聊天软件后台（Java）。<a href="https://github.com/auchovy/VectrafluxEngine" target="_blank" rel="noopener">VectrafluxEngine</a>、<a href="https://github.com/auchovy/SportsEngine" target="_blank" rel="noopener">SportsEngine</a> 两个游戏引擎项目起步（C++）。</p>
+              <span class="tl-meta">305 次提交</span>
+            </div>
+          </li>
+          <li class="tl-item" data-reveal>
+            <span class="tl-year">2024</span>
+            <div class="tl-body">
+              <p><a href="https://github.com/auchovy/TurbineEngine" target="_blank" rel="noopener">TurbineEngine</a>：基于 Vulkan 的 3D 游戏引擎（C++），★ 1。<a href="https://github.com/auchovy/coreutils" target="_blank" rel="noopener">coreutils</a>（Java）。</p>
+              <span class="tl-meta">476 次提交</span>
+            </div>
+          </li>
+          <li class="tl-item" data-reveal>
+            <span class="tl-year">2025</span>
+            <div class="tl-body">
+              <p><a href="https://github.com/auchovy/vrt" target="_blank" rel="noopener">vrt</a>：高性能图形计算数学库（C++）。<a href="https://github.com/auchovy/ashlands" target="_blank" rel="noopener">ashlands</a>（C）、<a href="https://github.com/auchovy/Quokka" target="_blank" rel="noopener">Quokka</a>（C++）、<a href="https://github.com/auchovy/gminix" target="_blank" rel="noopener">gminix</a>（C）。</p>
+              <span class="tl-meta">518 次提交</span>
+            </div>
+          </li>
+          <li class="tl-item" data-reveal>
+            <span class="tl-year">2026</span>
+            <div class="tl-body">
+              <p><a href="https://github.com/auchovy/valkyrie" target="_blank" rel="noopener">valkyrie</a>：跨平台数据库可视化工具（Java），★ 8。<a href="https://github.com/auchovy/sqlstudio" target="_blank" rel="noopener">sqlstudio</a>（Java）。<a href="https://github.com/auchovy/vulkara" target="_blank" rel="noopener">Vulkara</a>：开源 AI agent 桌面客户端（TypeScript）。</p>
+              <span class="tl-meta">523 次提交</span>
+            </div>
+          </li>
+        </ol>
       </section>
 
       <section class="section shell" id="details">

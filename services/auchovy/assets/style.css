@@ -398,59 +398,6 @@ ul {
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
-.downloads {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  margin-top: 26px;
-  max-width: 30em;
-}
-
-.downloads[hidden],
-.dl[hidden] {
-  display: none;
-}
-
-.dl {
-  display: grid;
-  gap: 2px;
-  padding: 13px 15px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: rgba(255, 243, 232, 0.02);
-  transition: transform 0.2s var(--ease), background 0.2s var(--ease), border-color 0.2s var(--ease);
-}
-
-.dl:hover {
-  border-color: var(--line-strong);
-  background: rgba(255, 243, 232, 0.055);
-  transform: translateY(-1px);
-}
-
-.dl-os {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text);
-}
-
-.dl-arch {
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.dl-size {
-  font-size: 11.5px;
-  color: var(--muted-dim);
-  font-variant-numeric: tabular-nums;
-}
-
-.dl-note {
-  margin: 12px 0 0;
-  font-size: 12px;
-  color: var(--muted-dim);
-  font-variant-numeric: tabular-nums;
-}
-
 .feature-actions {
   display: flex;
   flex-wrap: wrap;
@@ -717,6 +664,63 @@ ul {
 }
 
 /* ---------- details ---------- */
+
+/* ---------- timeline ---------- */
+
+.timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tl-item {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: clamp(16px, 3vw, 36px);
+  padding: 22px 0;
+  border-top: 1px solid var(--line);
+}
+
+.tl-item:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+.tl-year {
+  padding-top: 2px;
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--accent-bright);
+}
+
+.tl-body p {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.75;
+  color: var(--muted);
+}
+
+.tl-body a {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 3px;
+  transition: color 0.2s var(--ease);
+}
+
+.tl-body a:hover {
+  color: var(--accent-bright);
+}
+
+.tl-meta {
+  display: block;
+  margin-top: 8px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+  color: var(--muted-dim);
+}
 
 .details {
   display: grid;
@@ -1004,8 +1008,9 @@ ul {
     grid-template-columns: 1fr;
   }
 
-  .downloads {
-    grid-template-columns: 1fr;
+  .tl-item {
+    grid-template-columns: 48px minmax(0, 1fr);
+    gap: 14px;
   }
 
   .card-more {
