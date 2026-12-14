@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /*
- * ptyc —— 受策略约束的命令执行器，为每个子进程分配真实 PTY。
+ * pty —— 受策略约束的命令执行器，为每个子进程分配真实 PTY。
  *
  * 这个程序的重点不是转发 shell。若把整行交给 /bin/sh -c，白名单就是摆设：
  * `$(...)`、`env`、`sh -c`、`xargs` 之类都能直接穿透。所以语言由本程序自己
@@ -18,8 +18,8 @@
  * 不做单词拆分，是为了让一个值永远不会悄悄变成另一个参数向量。
  *
  * 命令前的赋值（`FOO=bar cmd`）同样不支持：它会把变量 setenv 进子进程，
- * `LD_PRELOAD`、`PTYC_PATH` 这类变量能直接绕过白名单。单独成句的赋值
- * （`PIDS=$(...)`）仍然可用，它只写 ptyc 自己的变量表，不碰子进程环境。
+ * `LD_PRELOAD`、`PTY_PATH` 这类变量能直接绕过白名单。单独成句的赋值
+ * （`PIDS=$(...)`）仍然可用，它只写 pty 自己的变量表，不碰子进程环境。
  */
 
 #if !defined(__APPLE__)
@@ -63,12 +63,12 @@ extern char **environ;
 /*
  * 裸名字在固定 PATH 中查找。带斜杠的名字不查 PATH，直接执行父进程解析好的
  * 绝对路径，所以 `./ls`、`/tmp/ls` 里的木马换不来放行：那条路径本身必须
- * 出现在策略里。PTYC_PATH 只能由启动环境设置，命令语言不能修改它；其中
+ * 出现在策略里。PTY_PATH 只能由启动环境设置，命令语言不能修改它；其中
  * 每个目录都必须对提供命令的人不可写。
  */
 static const char *exec_path(void)
 {
-        const char *p = getenv("PTYC_PATH");
+        const char *p = getenv("PTY_PATH");
 
         return p && *p ? p : "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin";
 }
@@ -709,7 +709,7 @@ static void apply_redirs(const struct expanded *ex)
 static char *g_oldpwd;
 
 /*
- * cd 必须改 ptyc 自己的目录。交给子进程执行只会改子进程，`cd / && ls -l`
+ * cd 必须改 pty 自己的目录。交给子进程执行只会改子进程，`cd / && ls -l`
  * 里的 ls 看到的还是原目录。它因此只在父进程里跑：不参与管道，也不接受
  * 重定向——那两者都没有一条命令可用的语义。
  *
@@ -1099,7 +1099,7 @@ static int exec_pipeline(struct pipeline *pl, bool child_mode)
                         goto out;
                 }
 
-                /* 前缀赋值会把变量 setenv 进子进程，LD_PRELOAD、PTYC_PATH
+                /* 前缀赋值会把变量 setenv 进子进程，LD_PRELOAD、PTY_PATH
                  * 这类变量能直接绕过白名单。只保留单独成句的赋值。
                  */
                 if (start > 0) {
@@ -1395,7 +1395,7 @@ static int run_source(const char *src, bool child_mode)
 }
 
 /* agent.c 在子进程里调用；child_mode 关掉 PTY，回传的必须是纯文本。 */
-int ptyc_exec(const char *src)
+int pty_exec(const char *src)
 {
         g_group_whole = true;
 
@@ -1407,15 +1407,15 @@ int ptyc_exec(const char *src)
 static void show_help(FILE *out)
 {
         fprintf(out,
-                "usage: ptyc [-c COMMAND] [--policy SOURCE] [--pty=auto|always|never]\n"
+                "usage: pty [-c COMMAND] [--policy SOURCE] [--pty=auto|always|never]\n"
                 "            [--register | --gettok]\n"
                 "\n"
                 "Runs COMMAND (or stdin) through a policy-gated mini-shell backed by a PTY.\n"
                 "Only commands named in the policy may run.  SOURCE is a policy file or\n"
-                "';'-separated rules, layered over policy.conf and PTYC_POLICY.  Commands\n"
+                "';'-separated rules, layered over policy.conf and PTY_POLICY.  Commands\n"
                 "inside $(...) and `...` are checked against the same policy.\n"
                 "\n"
-                "--register turns ptyc into a ptyctl node: it reads register.conf for\n"
+                "--register turns pty into a ptyctl node: it reads register.conf for\n"
                 "the ptyctl address and node token, then serves remote commands.\n"
                 "--gettok writes a fresh node token to register.conf and prints it.\n");
 }
@@ -1485,7 +1485,7 @@ int main(int argc, char **argv)
         bool reg;
         bool gettok;
 
-        ap = argparse_create("ptyc", "0.1");
+        ap = argparse_create("pty", "0.1");
         if (!ap)
                 die("out of memory");
 
@@ -1534,7 +1534,7 @@ int main(int argc, char **argv)
         /* 选项值指向 argv，destroy 之后仍然有效。 */
         command = opt_cmd ? opt_cmd->sval : NULL;
         external = opt_policy ? opt_policy->sval : NULL;
-        env_policy = getenv("PTYC_POLICY");
+        env_policy = getenv("PTY_POLICY");
         pty = opt_pty ? opt_pty->sval : NULL;
         reg = opt_register != NULL;
         gettok = opt_gettok != NULL;
@@ -1613,7 +1613,7 @@ int main(int argc, char **argv)
         readline_set_completer(complete_command);
 
         for (;;) {
-                char *line = readline("ptyc> ");
+                char *line = readline("pty> ");
                 bool stop;
 
                 if (!line)

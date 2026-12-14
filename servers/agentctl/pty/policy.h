@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-#ifndef PTYC_POLICY_H
-#define PTYC_POLICY_H
+#ifndef PTY_POLICY_H
+#define PTY_POLICY_H
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -18,4 +18,4 @@ const char *policy_name(size_t i);
 /* 按策略文件的写法输出全部规则，供节点注册时上报。 */
 void policy_text(struct strbuf *out);
 
-#endif /* PTYC_POLICY_H */
+#endif /* PTY_POLICY_H */

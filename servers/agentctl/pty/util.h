@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-#ifndef PTYC_UTIL_H
-#define PTYC_UTIL_H
+#ifndef PTY_UTIL_H
+#define PTY_UTIL_H
 
 #include <stddef.h>
 
@@ -26,4 +26,4 @@ char *str_take(struct strbuf *s);
 
 void write_all(int fd, const char *p, size_t n);
 
-#endif /* PTYC_UTIL_H */
+#endif /* PTY_UTIL_H */

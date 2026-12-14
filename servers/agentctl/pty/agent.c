@@ -2,9 +2,9 @@
 /*
  * ptyctl 节点模式。
  *
- * ptyc 读取 register.conf（一行 ptyctl 地址），主动连上去，把主机名和已加载
+ * pty 读取 register.conf（一行 ptyctl 地址），主动连上去，把主机名和已加载
  * 的策略报给 ptyctl，然后等待命令。每条命令在独立子进程里执行，输出按 OUT
- * 帧回传，结束时回 DONE；策略检查、语法、管道都复用 ptyc 自己的执行器。
+ * 帧回传，结束时回 DONE；策略检查、语法、管道都复用 pty 自己的执行器。
  *
  * 协议是行文本加 base64 负载：控制字段用空格分隔，负载不会引入空格。
  * 这是内网管理通道，不做认证。
@@ -44,7 +44,7 @@ struct lines {
 static volatile sig_atomic_t g_active_pid;
 
 /*
- * ptyctl 断开或 ptyc 被终止时，子进程活在自己的进程组里，不会跟着死。
+ * ptyctl 断开或 pty 被终止时，子进程活在自己的进程组里，不会跟着死。
  * 这里先杀掉整组再退出，避免留下还在往管道里写的孤儿。
  */
 static void on_signal(int sig)
@@ -538,7 +538,7 @@ static int run_remote(int fd, struct lines *in, const char *id, const char *src)
                 }
 
                 setpgid(0, 0);
-                _exit(ptyc_exec(src) & 0xff);
+                _exit(pty_exec(src) & 0xff);
         }
 
         close(fds[1]);

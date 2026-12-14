@@ -11,11 +11,11 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.ReentrantLock;
 
 /*
- * 一条已注册的 ptyc 连接。
+ * 一条已注册的 pty 连接。
  *
  * 读线程把 OUT/DONE 放进队列，调用者在 execLock 下逐条发命令并消费队列。
  * ptyctl 同一时刻只给一个节点发一条命令；队列有界，客户端读得慢时会把
- * 背压传回 ptyc，而不是在内存里堆输出。
+ * 背压传回 pty，而不是在内存里堆输出。
  */
 final class Node {
 	private static final int OUT = 1;

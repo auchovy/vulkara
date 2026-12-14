@@ -29,7 +29,7 @@ import java.util.concurrent.Future;
  *   /projects/list  /info  /exec  给 agent 用的公共接口，Bearer 令牌
  *   /api/...                    给控制台用的管理接口，会话 Cookie
  *
- * 两类接口共用一套账号和授权；命令最终仍由 ptyc 按自己的策略放行，
+ * 两类接口共用一套账号和授权；命令最终仍由 pty 按自己的策略放行，
  * ptyctl 不替节点做决定。
  */
 final class Admin {

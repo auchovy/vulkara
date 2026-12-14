@@ -1,9 +1,9 @@
 # ptyctl
 
-Registration hub for [`ptyc`](../ptyc/README.md) nodes, with a web console and a
+Registration hub for [`pty`](../pty/README.md) nodes, with a web console and a
 small HTTP API for agents.
 
-A ptyc started with `--register` connects out, reports its hostname and the
+A pty started with `--register` connects out, reports its hostname and the
 policy it loaded, and waits for commands. ptyctl keeps that connection open,
 groups nodes into projects, and executes commands either from the CLI or
 over HTTP.
@@ -44,7 +44,7 @@ Change it in the console, or reset it on the hub host with
 
 ### Nodes
 
-`ptyc --gettok` writes a 32-character node token to `register.conf`. Put the same
+`pty --gettok` writes a 32-character node token to `register.conf`. Put the same
 value in `--node-token`, and every node must present it in `HELLO` or the hub
 refuses the connection. Without `--node-token` any host that can reach the port
 may register, which is only safe when the port is private.
@@ -54,7 +54,7 @@ may register, which is only safe when the port is private.
 token 0123456789abcdef0123456789abcdef
 ```
 
-Start ptyc there with `--register`. Nodes appear as `hostname@source-ip`; the IP
+Start pty there with `--register`. Nodes appear as `hostname@source-ip`; the IP
 comes from the connection, not from the node, so a DHCP change makes it a new
 node.
 
@@ -136,7 +136,7 @@ service prompt are embedded as written; every service lists its node keys.
 
 `service` may be omitted to run on every node in the project. `keys` may be
 given instead, but only with keys that belong to the project. The command is
-one line, passed to ptyc as-is; it is not split by the hub. `timeout` is in
+one line, passed to pty as-is; it is not split by the hub. `timeout` is in
 seconds (default 300, maximum 3600).
 
 All nodes run in parallel and the response keeps their order:
@@ -158,7 +158,7 @@ All nodes run in parallel and the response keeps their order:
 
 `error` is set instead of a result when the node is offline, not authorized, or
 timed out. `truncated` means the output hit the 1 MiB cap. A timeout aborts the
-node connection, so ptyc kills the command's process group and reconnects.
+node connection, so pty kills the command's process group and reconnects.
 
 A node runs one command at a time; concurrent requests for the same key wait.
 
@@ -215,12 +215,12 @@ which one it is.
 A client that sends anything before `AUTH` is rejected. A node that sends
 nothing for 90 seconds is dropped. While a command runs the node keeps answering
 `PING`; if a client disappears mid-command, the hub closes the node connection,
-and ptyc kills the command's process group and reconnects.
+and pty kills the command's process group and reconnects.
 
 ## Security
 
 - The node policy is still the last gate. ptyctl never widens it, and a refused
-  command comes back as ptyc's exit status with the reason in `output`.
+  command comes back as pty's exit status with the reason in `output`.
 - A node becomes reachable only when a project lists its key. A non-admin
   can execute only keys from projects it was granted; an admin can execute
   any connected node.
@@ -229,6 +229,6 @@ and ptyc kills the command's process group and reconnects.
 - The console speaks plain HTTP. Put it behind TLS, or keep the ports on a
   management network. Bearer tokens travel in a header and are readable by
   anyone on the path.
-- Commands run as the ptyc user. Do not run ptyc as root, and keep its policy as
+- Commands run as the pty user. Do not run pty as root, and keep its policy as
   narrow as the job allows: an entry for `cat` means every file that user can
   read.

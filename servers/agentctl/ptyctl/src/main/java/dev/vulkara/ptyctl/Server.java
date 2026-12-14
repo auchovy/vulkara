@@ -24,7 +24,7 @@ import java.util.concurrent.TimeUnit;
 /*
  * 注册中心。
  *
- * 一条连接上来先看首行：HELLO 是 ptyc 注册，其余必须先是 AUTH <token>，
+ * 一条连接上来先看首行：HELLO 是 pty 注册，其余必须先是 AUTH <token>，
  * 然后才是请求。节点和客户端共用一个端口，靠首行区分。
  *
  * 执行权限只有两档：管理员哪台都能跑；普通账号只能跑自己获授权项目里
@@ -406,7 +406,7 @@ final class Server {
 		Wire.writeLine(out, "DONE " + code);
 	}
 
-	/* 供管理面调用：一次一条命令，超时就断开节点（ptyc 会杀掉进程组）。 */
+	/* 供管理面调用：一次一条命令，超时就断开节点（pty 会杀掉进程组）。 */
 	record Result(int code, String error) {
 	}
 

@@ -1,4 +1,4 @@
-# ptyc
+# pty
 
 A small C program that runs a command line through a **name allow-list** and
 hands each child a real PTY. It parses and executes the line itself; it never
@@ -8,18 +8,18 @@ passes anything to `/bin/sh`.
 
 If you parse the line, check it, then hand the string to a shell, the allow-list
 is decorative: `$(...)`, `env`, `sh -c`, `xargs`, `find -exec` all get through.
-`ptyc` owns the language instead:
+`pty` owns the language instead:
 
 - every simple command's `argv[0]` is checked, including commands produced by
   `$(...)` and `` `...` ``, which are parsed and executed recursively through
   the same checker;
 - `argv[0]` may not contain `/` (`./ls` and `/tmp/ls` are rejected);
-- lookup uses a fixed PATH (`PTYC_PATH` from the startup environment overrides
+- lookup uses a fixed PATH (`PTY_PATH` from the startup environment overrides
   it), not the caller's PATH;
 - expansion happens first, so `"r"m`, `\rm` and `$VAR` are all checked after
   they resolve to a name;
 - an assignment prefix (`FOO=bar cmd`) is rejected: it would `setenv` into the
-  child, and variables such as `LD_PRELOAD` or `PTYC_PATH` would bypass the
+  child, and variables such as `LD_PRELOAD` or `PTY_PATH` would bypass the
   allow-list. A statement that is only assignments (`PIDS=$(...)`) still sets a
   variable for the rest of the line.
 
@@ -35,20 +35,20 @@ the interactive line editor have no external dependency.
 The sources are split by role: `policy.c` reads the policy, `syntax.c` lexes and
 parses, `complete.c` builds completion candidates, `agent.c` implements the
 ptyctl node protocol, `util.c` holds the error helpers and small utilities, and
-`ptyc.c` keeps expansion, execution and the REPL.
+`pty.c` keeps expansion, execution and the REPL.
 
 ## Use
 
 ```sh
-./ptyc -h
-./ptyc --policy policy.conf -c 'ls | wc -l'
-./ptyc --policy policy.conf <<'EOF'
+./pty -h
+./pty --policy policy.conf -c 'ls | wc -l'
+./pty --policy policy.conf <<'EOF'
 echo a; echo b
 cat /etc/hosts | head -5
 EOF
 ```
 
-Without `-c`, it reads stdin. Interactive use prints a `ptyc>` prompt with
+Without `-c`, it reads stdin. Interactive use prints a `pty>` prompt with
 line editing, Up/Down history and Tab completion. The command word is completed
 from the policy. Arguments are completed as paths: a directory gets a trailing
 `/` so another Tab descends into it, and `cd` offers directories only. Names
@@ -62,7 +62,7 @@ back via `OLDPWD`) and refuses redirection or a pipeline slot, since neither
 would leave the change in effect. Like every command it still has to be in the
 policy.
 
-`[` and `test` are builtins as well, but ptyc evaluates them itself: they stat
+`[` and `test` are builtins as well, but pty evaluates them itself: they stat
 paths and compare strings or integers, never exec, and are not policy entries.
 
 `exit` and `clear` work at the prompt only: `exit` leaves the REPL with the
@@ -71,23 +71,23 @@ not recognize them; there they are ordinary names and the policy decides.
 
 ## ptyctl node
 
-`--register` makes ptyc a node of a [`ptyctl`](../ptyctl/README.md) hub instead
+`--register` makes pty a node of a [`ptyctl`](../ptyctl/README.md) hub instead
 of a runner:
 
 ```sh
-./ptyc --register
+./pty --register
 ```
 
 It reads `register.conf` from the working directory: a line with the ptyctl
 `HOST[:PORT]` (port 7717 by default, IPv6 in brackets), then an optional
-`token <node-token>` line. Blank lines and `#` comments are allowed. ptyc
+`token <node-token>` line. Blank lines and `#` comments are allowed. pty
 connects out, reports its hostname, the effective policy and the token, then
 reconnects a few seconds after the hub goes away. See `register.conf.example`.
 
 `--gettok` writes a fresh 32-character token into `register.conf` and prints it:
 
 ```sh
-./ptyc --gettok
+./pty --gettok
 ```
 
 The file is replaced atomically with mode 0600. The same value goes into the
@@ -98,7 +98,7 @@ between commands. stdin is `/dev/null`, the PTY stays off, and output streams
 back as plain text. The policy, including path rules and denied flags, is the
 one loaded at startup; edit `policy.conf` and restart the node to change it.
 
-If the hub connection drops while a command is running, ptyc kills the whole
+If the hub connection drops while a command is running, pty kills the whole
 process group before reconnecting, so a cancelled command does not keep running.
 
 `--register` cannot be combined with `-c` or `--gettok`. The node token only
@@ -108,7 +108,7 @@ the hub decides which account may reach which node.
 ## Policy
 
 Sources are loaded in order: `policy.conf` in the working directory if it
-exists, then `PTYC_POLICY` if set, then `--policy`. Rules from later sources are
+exists, then `PTY_POLICY` if set, then `--policy`. Rules from later sources are
 added to the earlier ones, and a command's denied flags are the union of every
 rule for that name, so an external rule can add bans but never remove one.
 
@@ -123,11 +123,11 @@ sort -o --output --compress-program
 find -exec -execdir -ok -okdir -delete -fprint -fprint0 -fprintf -fls
 ```
 
-`--policy` (and `PTYC_POLICY`) also takes an inline rule string, separated by
+`--policy` (and `PTY_POLICY`) also takes an inline rule string, separated by
 `;` (newlines work too), when the value is not an existing regular file:
 
 ```sh
-./ptyc --policy 'ls;cat;grep -o' -c 'ls | wc -l'
+./pty --policy 'ls;cat;grep -o' -c 'ls | wc -l'
 ```
 
 An existing file wins over inline parsing, so a single inline rule that is a

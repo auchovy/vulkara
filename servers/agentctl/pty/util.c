@@ -18,7 +18,7 @@ void die(const char *fmt, ...)
 
         va_start(ap, fmt);
 
-        fputs("ptyc: ", stderr);
+        fputs("pty: ", stderr);
         vfprintf(stderr, fmt, ap);
         fputc('\n', stderr);
 
@@ -32,7 +32,7 @@ void warnx(const char *fmt, ...)
 
         va_start(ap, fmt);
 
-        fputs("ptyc: ", stderr);
+        fputs("pty: ", stderr);
         vfprintf(stderr, fmt, ap);
         fputc('\n', stderr);
 

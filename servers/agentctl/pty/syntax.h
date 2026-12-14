@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-#ifndef PTYC_SYNTAX_H
-#define PTYC_SYNTAX_H
+#ifndef PTY_SYNTAX_H
+#define PTY_SYNTAX_H
 
 /* 词法分析产生的 token 类型，解析完成后仍用于表示重定向操作。 */
 enum token_kind {
@@ -81,4 +81,4 @@ void syntax_free(struct node *n);
 const char *syntax_skip_paren(const char *p);
 const char *syntax_skip_backtick(const char *p);
 
-#endif /* PTYC_SYNTAX_H */
+#endif /* PTY_SYNTAX_H */

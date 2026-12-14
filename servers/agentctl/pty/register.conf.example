@@ -1,6 +1,6 @@
 # ptyctl 地址；只写一行，端口默认 7717。
 # 主机名或 IP，IPv6 写成 [::1]:7717。
 10.0.0.5:7717
-# 在服务器上运行 ptyc --gettok 生成下面这行，并把它打印出的
+# 在服务器上运行 pty --gettok 生成下面这行，并把它打印出的
 # token 配到 ptyctl 的 --node-token。
 token 0123456789abcdef0123456789abcdef
