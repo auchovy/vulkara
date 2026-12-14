@@ -44,6 +44,7 @@ const chapters = [
       import "../scripts/demo"
       // three 单独成块延后加载，别拖住首屏；失败也只是没有 3D。
       import("../scripts/stage").catch(() => undefined)
+      import("../scripts/plugin").catch(() => undefined)
     </script>
   </head>
   <body>
@@ -55,6 +56,7 @@ const chapters = [
         </a>
         <nav class="head-nav" aria-label="主导航">
           <a href="#product">工作区</a>
+          <a href="#plugin">插件</a>
           <a href="#download">下载</a>
           <a href={`${base}vix/`}>手册</a>
         </nav>
@@ -112,7 +114,7 @@ const chapters = [
             <div class="app" data-demo aria-hidden="true">
               <div class="app-bar">
                 <span class="app-lights"><i></i><i></i><i></i></span>
-                <span class="app-tab">询问助手身份<span class="app-repo">vulkara · master</span></span>
+                <span class="app-tab">流式上传改造<span class="app-repo">vulkara · master</span></span>
                 <span class="app-env">1 轮 · CNY ¥0.0163</span>
               </div>
 
@@ -128,7 +130,7 @@ const chapters = [
                   </ul>
                   <p class="side-label">工作区</p>
                   <div class="side-ws">vulkara<span>⌄</span></div>
-                  <div class="side-item">询问助手身份</div>
+                  <div class="side-item">流式上传改造</div>
                   <div class="side-foot">
                     <span class="side-avatar">VK</span><span>已连接</span><i></i>
                   </div>
@@ -225,10 +227,73 @@ const chapters = [
         </div>
       </section>
 
+      <section class="section" id="plugin">
+        <div class="shell">
+          <div class="section-head" data-reveal>
+            <p class="kicker">02 / Plugins</p>
+            <h2>插件是一个文件</h2>
+            <p class="section-lead">
+              .vix 是打包后的插件目录：一份清单、一份依赖声明，加上 server、gui、tui、rpc、skills。放进插件目录就会被加载。
+            </p>
+          </div>
+
+          <div class="plugin">
+            <dl class="parts" data-reveal>
+              <div>
+                <dt>METAINF</dt>
+                <dd>清单：id、版本、入口、技能与配置</dd>
+              </div>
+              <div>
+                <dt>package.json</dt>
+                <dd>依赖声明，解包后解析外部模块</dd>
+              </div>
+              <div>
+                <dt>server</dt>
+                <dd>服务端入口，注册工具、技能、hooks</dd>
+              </div>
+              <div>
+                <dt>gui</dt>
+                <dd>界面入口，CommonJS 产物</dd>
+              </div>
+              <div>
+                <dt>tui</dt>
+                <dd>终端界面入口</dd>
+              </div>
+              <div>
+                <dt>rpc</dt>
+                <dd>RPC 契约入口，供界面跨进程调用</dd>
+              </div>
+              <div>
+                <dt>skills</dt>
+                <dd>技能正文，每个技能一份 SKILL.md</dd>
+              </div>
+            </dl>
+
+            <figure
+              class="unpack"
+              data-reveal
+              role="img"
+              aria-label="一个 .vix 插件是一颗原子：核是清单 METAINF，六颗电子是 package.json、server、gui、tui、rpc、skills；拆开后展开成全部结构，再合并回原子"
+            >
+              <canvas data-unpack aria-hidden="true"></canvas>
+              <div class="unpack-marks" aria-hidden="true">
+                <span data-mark="METAINF"><i></i>METAINF</span>
+                <span data-mark="package.json"><i></i>package.json</span>
+                <span data-mark="server"><i></i>server</span>
+                <span data-mark="gui" data-side="left"><i></i>gui</span>
+                <span data-mark="tui" data-side="left"><i></i>tui</span>
+                <span data-mark="rpc"><i></i>rpc</span>
+                <span data-mark="skills"><i></i>skills</span>
+              </div>
+            </figure>
+          </div>
+        </div>
+      </section>
+
       <section class="section" id="features">
         <div class="shell">
           <div class="section-head" data-reveal>
-            <p class="kicker">02 / Capability</p>
+            <p class="kicker">03 / Capability</p>
             <h2>不是聊天窗口，是干活的地方</h2>
             <p class="section-lead">模型可以调用工具，工具可以留在会话里继续用。</p>
           </div>
@@ -263,21 +328,6 @@ const chapters = [
                 </div>
               </div>
             </article>
-
-            <article class="feature" data-reveal style="--delay: 160ms">
-              <div class="feature-top">
-                <span class="feature-no">03</span>
-                <span>Plugins</span>
-              </div>
-              <h3>插件补能力</h3>
-              <p>一个 .vix 文件打包服务端工具、界面与技能，放进目录就被加载。</p>
-              <div class="feature-art" aria-hidden="true">
-                <div class="art-plugins">
-                  <span class="pkg">.vix</span>
-                  <span class="lines"><b>tools</b> · <b>ui</b> · <b>skills</b><br />single file</span>
-                </div>
-              </div>
-            </article>
           </div>
         </div>
       </section>
@@ -286,7 +336,7 @@ const chapters = [
         <div class="shell">
           <div class="section-head download-head" data-reveal>
             <div>
-              <p class="kicker">03 / Download</p>
+              <p class="kicker">04 / Download</p>
               <h2>下载 Vulkara</h2>
               <p class="section-lead">安装包由分发服务发布，列表随上传更新。</p>
             </div>
@@ -318,7 +368,7 @@ const chapters = [
       <section class="section" id="manual">
         <div class="shell">
           <div class="section-head" data-reveal>
-            <p class="kicker">04 / Manual</p>
+            <p class="kicker">05 / Manual</p>
             <h2>插件开发手册</h2>
             <p class="section-lead">.vix 的结构、打包、API 与调试。</p>
           </div>
