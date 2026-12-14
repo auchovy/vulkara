@@ -7,9 +7,9 @@
     <meta name="theme-color" content="#08080a" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>分发服务 · Vulkara</title>
-    <link rel="stylesheet" href="/store.css?v=21" />
+    <link rel="stylesheet" href="/store.css?v=22" />
   </head>
-  <body>
+  <body class="console">
     <div class="shell">
       <header class="topbar">
         <a class="brand" href="/">
@@ -36,9 +36,9 @@
 
       <main>
         <section class="intro">
-          <p class="eyebrow">Vulkara Store</p>
-          <h1>分发服务<span class="accent">.</span></h1>
-          <p class="lead">Vulkara 插件、技能与安装包的分发入口。</p>
+          <p class="eyebrow">管理后台</p>
+          <h1>分发服务</h1>
+          <p class="lead">管理插件、技能与安装包的分发。</p>
         </section>
 
         <nav class="tabs" role="tablist" aria-label="制品类型">
@@ -49,14 +49,14 @@
 
         <div class="store">
           <section id="upload-section" class="card">
-            <p class="eyebrow">Upload</p>
+            <p class="eyebrow">上传</p>
             <p id="upload-hint" class="note"></p>
             <div id="upload-panel"></div>
           </section>
 
           <section class="card">
             <div class="panel-head">
-              <p class="eyebrow">Published</p>
+              <p class="eyebrow">制品列表</p>
               <button id="refresh" type="button" class="button">刷新</button>
             </div>
             <div id="list-panel"></div>

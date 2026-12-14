@@ -3,14 +3,14 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="Vulkara 分发服务的公开问题与讨论。" />
+    <meta name="description" content="Vulkara 社区的问题、建议与讨论。" />
     <meta name="theme-color" content="#08080a" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Issues · Vulkara</title>
-    <link rel="stylesheet" href="/store.css?v=21" />
-    <link rel="stylesheet" href="/issues/style.css?v=26" />
+    <link rel="stylesheet" href="/store.css?v=22" />
+    <link rel="stylesheet" href="/issues/style.css?v=27" />
   </head>
-  <body>
+  <body class="community">
     <div class="shell">
       <header class="topbar">
         <a class="brand" href="/">
@@ -24,16 +24,16 @@
 
       <main>
         <section class="intro">
-          <p class="eyebrow">Vulkara Issues</p>
+          <p class="eyebrow">Vulkara 社区</p>
           <h1>Issues<span class="accent">.</span></h1>
-          <p class="lead">分发服务的公开问题与讨论。</p>
+          <p class="lead">公开的问题、建议与讨论。</p>
         </section>
 
         <section id="list-view" class="store">
           <div class="panel-head">
             <div>
-              <p class="eyebrow">Open</p>
-              <p class="muted" id="list-summary">公开的问题列表。发言请署名工号和姓名。</p>
+              <p class="eyebrow">讨论区</p>
+              <p class="muted" id="list-summary">公开的问题、建议与讨论。</p>
             </div>
             <div class="list-tools">
               <input
@@ -41,9 +41,9 @@
                 id="issue-search"
                 placeholder="搜索标题或正文"
                 autocomplete="off"
-                aria-label="搜索问题"
+                aria-label="搜索帖子"
               />
-              <button type="button" class="button primary" id="new-issue">新建 issue</button>
+              <button type="button" class="button primary" id="new-issue">发帖</button>
             </div>
           </div>
           <div id="list-panel"></div>
@@ -51,14 +51,14 @@
 
         <section id="composer-view" class="store" hidden>
           <div class="panel-head">
-            <p class="eyebrow">Compose</p>
+            <p class="eyebrow">发帖</p>
             <button type="button" class="button" id="cancel-issue">取消</button>
           </div>
 
           <form class="issue-form" id="issue-form">
             <div class="field">
               <span>类型</span>
-              <div class="type-picker" id="issue-type" role="group" aria-label="问题类型">
+              <div class="type-picker" id="issue-type" role="group" aria-label="帖子类型">
                 <button type="button" class="button" data-type="bug" aria-pressed="true">Bug</button>
                 <button type="button" class="button" data-type="suggestion" aria-pressed="false">建议</button>
                 <button type="button" class="button" data-type="other" aria-pressed="false">其他</button>
@@ -91,11 +91,11 @@
         </section>
 
         <section id="detail-view" class="store" hidden>
-          <button type="button" class="link back" id="back">← 全部问题</button>
+          <button type="button" class="link back" id="back">← 返回讨论区</button>
           <article id="detail"></article>
 
           <div class="panel-head">
-            <p class="eyebrow">Discussion</p>
+            <p class="eyebrow">讨论</p>
           </div>
           <div id="comments"></div>
 
@@ -125,7 +125,7 @@
 
     <dialog id="identity-dialog" class="dialog">
       <form id="identity-form">
-        <p class="eyebrow">Signature</p>
+        <p class="eyebrow">署名</p>
         <p class="note">发言需要工号和姓名，只保存在这台浏览器里。</p>
         <label class="field">
           <span>工号</span>
@@ -144,6 +144,6 @@
     </dialog>
 
     <div id="toast" class="toast" role="status" hidden></div>
-    <script type="module" src="/issues/app.js?v=22"></script>
+    <script type="module" src="/issues/app.js?v=23"></script>
   </body>
 </html>

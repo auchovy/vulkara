@@ -241,23 +241,23 @@ async function loadList(page = 1) {
 function renderSummary() {
   const summary = $("#list-summary");
   if (state.error) {
-    summary.textContent = "公开的问题列表。发言请署名工号和姓名。";
+    summary.textContent = "公开的问题、建议与讨论。";
     return;
   }
   if (state.query) {
     summary.textContent = state.page.total
-      ? `搜索「${state.query}」· ${state.page.total} 个问题`
-      : `没有匹配「${state.query}」的问题`;
+      ? `搜索「${state.query}」· ${state.page.total} 条帖子`
+      : `没有匹配「${state.query}」的帖子`;
     return;
   }
   summary.textContent = state.page.total
-    ? `公开发布 · ${state.page.total} 个问题`
-    : "公开发布的问题列表。发言请署名工号和姓名。";
+    ? `公开讨论 · ${state.page.total} 条帖子`
+    : "公开的问题、建议与讨论。";
 }
 
 function showList() {
   showView("list");
-  document.title = "Issues · 分发服务";
+  document.title = "Issues · Vulkara 社区";
   renderSummary();
   renderList();
 }
@@ -265,7 +265,7 @@ function showList() {
 function renderList() {
   const panel = $("#list-panel");
 
-  // 翻页时先留着旧表格，等新数据回来再换，不要每翻一页都闪一下空白。
+  // 翻页时先留着旧列表，等新数据回来再换，不要每翻一页都闪一下空白。
   if (state.loading && state.issues.length === 0) {
     panel.replaceChildren(el("div", { class: "loader" }));
     return;
@@ -282,42 +282,70 @@ function renderList() {
     panel.append(
       el("p", {
         class: "empty",
-        text: state.query ? `没有匹配「${state.query}」的问题，换个关键词。` : "还没有问题，写第一个",
+        text: state.query ? `没有匹配「${state.query}」的帖子，换个关键词。` : "还没有帖子",
       }),
     );
     return;
   }
 
-  const columns = ["编号", "类型", "标题", "作者", "回复", "状态", "时间"];
-  panel.append(
-    el(
-      "table",
-      { class: "table issue-list" },
-      el("thead", {}, el("tr", {}, ...columns.map((column) => el("th", { text: column })))),
-      el(
-        "tbody",
-        {},
-        ...state.issues.map((issue) =>
-          el(
-            "tr",
-            {},
-            cell(String(issue.id).slice(0, 8), "mono"),
-            el("td", {}, badge("type", issue.type, TYPE_LABELS[issue.type] ?? "其他")),
-            el("td", { class: "title" }, el("a", { href: `#${encodeURIComponent(issue.id)}` }, issue.title)),
-            cell(`${issue.authorId} · ${issue.authorName}`),
-            cell(issue.commentCount),
-            el("td", {}, badge("status", issue.status, STATUS_LABELS[issue.status] ?? "开启")),
-            cell(formatDate(issue.createdAt)),
-          ),
-        ),
-      ),
-    ),
-  );
+  panel.append(el("div", { class: "feed" }, ...state.issues.map(postNode)));
 
-  const pager = pagerNode(state.page, "个问题", (target) => {
+  const pager = pagerNode(state.page, "条帖子", (target) => {
     void loadList(target).then(() => $("#list-view").scrollIntoView({ block: "start" }));
   });
   if (pager) panel.append(pager);
+}
+
+function initialOf(value) {
+  const text = String(value || "").trim();
+  return text ? text.slice(0, 1).toUpperCase() : "?";
+}
+
+function avatarNode(name) {
+  return el("span", { class: "avatar", "aria-hidden": "true", text: initialOf(name) });
+}
+
+function commentIcon() {
+  const icon = el("span", { class: "post-comment-icon", "aria-hidden": "true" });
+  icon.innerHTML =
+    '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2.5 8.4C2.5 7.3 3.4 6.4 4.5 6.4H11.5C12.6 6.4 13.5 7.3 13.5 8.4V11.4C13.5 12.5 12.6 13.4 11.5 13.4H8.4L5.4 15.2C5.1 15.45 4.6 15.25 4.6 14.85V13.4H4.5C3.4 13.4 2.5 12.5 2.5 11.4V8.4Z" stroke-linejoin="round"/></svg>';
+  return icon;
+}
+
+function postNode(issue) {
+  return el(
+    "article",
+    { class: "post", "data-status": issue.status },
+    avatarNode(issue.authorName || issue.authorId),
+    el(
+      "div",
+      { class: "post-main" },
+      el("a", { class: "post-title", href: `#${encodeURIComponent(issue.id)}` }, issue.title),
+      el(
+        "div",
+        { class: "post-meta" },
+        badge("type", issue.type, TYPE_LABELS[issue.type] ?? "其他"),
+        badge("status", issue.status, STATUS_LABELS[issue.status] ?? "开启"),
+        el("span", { class: "post-author", text: `${issue.authorId} · ${issue.authorName}` }),
+        el("span", { class: "post-time", text: formatDate(issue.createdAt) }),
+      ),
+    ),
+    el(
+      "div",
+      { class: "post-side" },
+      el(
+        "span",
+        {
+          class: "post-comments",
+          title: `${issue.commentCount} 条回复`,
+          ...(issue.commentCount > 0 ? { "data-active": "" } : {}),
+        },
+        commentIcon(),
+        String(issue.commentCount),
+      ),
+      el("span", { class: "post-id", text: `#${String(issue.id).slice(0, 8)}` }),
+    ),
+  );
 }
 
 function badge(kind, value, label) {
@@ -349,12 +377,6 @@ function pagerNode(info, unit, go) {
       onclick: () => go(info.page + 1),
     }),
   );
-}
-
-function cell(value, className) {
-  const node = el("td", { text: value === undefined || value === null ? "" : String(value) });
-  if (className) node.className = className;
-  return node;
 }
 
 /* ---------------------------------------------------------------- 详情 */
@@ -389,8 +411,22 @@ async function showDetail(id) {
 function renderDetail(issue) {
   $("#detail").replaceChildren(
     el(
-      "div",
-      { class: "issue-head" },
+      "article",
+      { class: "issue-card" },
+      el(
+        "div",
+        { class: "issue-author" },
+        avatarNode(issue.authorName || issue.authorId),
+        el(
+          "div",
+          { class: "issue-author-text" },
+          el("span", { class: "issue-author-name", text: issue.authorName }),
+          el("span", {
+            class: "issue-author-meta",
+            text: `#${String(issue.id).slice(0, 8)} · ${issue.authorId} · ${formatDate(issue.createdAt)}`,
+          }),
+        ),
+      ),
       el("h2", { class: "issue-title", text: issue.title }),
       el(
         "div",
@@ -406,13 +442,8 @@ function renderDetail(issue) {
             })
           : null,
       ),
-      el(
-        "div",
-        { class: "issue-meta muted" },
-        `#${String(issue.id).slice(0, 8)} · ${issue.authorId} · ${issue.authorName} · ${formatDate(issue.createdAt)}`,
-      ),
+      el("div", { class: "issue-content" }, markdownNode(issue.description)),
     ),
-    markdownNode(issue.description),
   );
 }
 
@@ -487,7 +518,7 @@ function renderComments() {
   for (const comment of children.get("") || []) root.append(commentNode(comment, children));
   comments.append(root);
 
-  const pager = pagerNode(state.commentPage, "楼", (target) => {
+  const pager = pagerNode(state.commentPage, "条讨论", (target) => {
     if (!state.detail) return;
     void loadComments(state.detail.id, target).then(() =>
       $("#comments").scrollIntoView({ block: "start" }),
@@ -511,16 +542,25 @@ function commentNode(comment, children) {
     { class: "comment", "data-id": comment.id },
     el(
       "div",
-      { class: "comment-head" },
-      el("span", { class: "who", text: `${comment.authorId} · ${comment.authorName}` }),
+      { class: "comment-main" },
+      avatarNode(comment.authorName || comment.authorId),
       el(
-        "span",
-        { class: "comment-actions" },
-        el("span", { text: formatDate(comment.createdAt) }),
-        el("button", { type: "button", class: "link", text: "回复", onclick: () => startReply(comment) }),
+        "div",
+        { class: "comment-body" },
+        el(
+          "div",
+          { class: "comment-head" },
+          el("span", { class: "who", text: `${comment.authorId} · ${comment.authorName}` }),
+          el(
+            "span",
+            { class: "comment-actions" },
+            el("span", { text: formatDate(comment.createdAt) }),
+            el("button", { type: "button", class: "link", text: "回复", onclick: () => startReply(comment) }),
+          ),
+        ),
+        markdownNode(comment.body),
       ),
     ),
-    markdownNode(comment.body),
   );
 
   const replies = children.get(comment.id);

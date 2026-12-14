@@ -52,15 +52,20 @@ body {
   margin: 0;
   min-height: 100vh;
   overflow-x: hidden;
-  background: radial-gradient(60% 38% at 78% -6%, rgba(226, 69, 43, 0.14), transparent 68%),
-    var(--bg);
-  background-repeat: no-repeat;
+  background: var(--bg);
   color: var(--text);
   font-family: var(--sans);
   font-size: 15.5px;
   line-height: 1.75;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+}
+
+/* 社区页只留一层很淡的顶部红光，管理后台保持纯色画布。 */
+body.community {
+  background: radial-gradient(55% 32% at 82% -8%, rgba(226, 69, 43, 0.1), transparent 70%),
+    var(--bg);
+  background-repeat: no-repeat;
 }
 
 h1,
@@ -225,19 +230,52 @@ textarea {
 
 .intro {
   display: grid;
-  gap: 14px;
-  padding: clamp(52px, 8vw, 96px) 0 0;
+  gap: 8px;
+  padding: clamp(28px, 5vw, 48px) 0 0;
 }
 
 .intro h1 {
-  font-size: clamp(3.2rem, 9vw, 6.2rem);
+  font-size: clamp(2rem, 4vw, 2.8rem);
   font-weight: 600;
-  line-height: 0.9;
-  letter-spacing: -0.06em;
+  line-height: 1.05;
+  letter-spacing: -0.045em;
 }
 
 .intro .lead {
-  margin-top: 4px;
+  margin-top: 2px;
+}
+
+/* 管理后台：紧凑的标题栏，不做官网式的大首屏。 */
+.console .intro {
+  gap: 4px;
+  padding: 24px 0 0;
+}
+
+.console .intro h1 {
+  font-size: clamp(1.35rem, 2.1vw, 1.65rem);
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+}
+
+.console .intro .lead {
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+/* 社区：比后台多一点呼吸感，但仍是板块页头的尺度。 */
+.community .intro {
+  gap: 10px;
+  padding: clamp(30px, 4.5vw, 48px) 0 0;
+}
+
+.community .intro h1 {
+  font-size: clamp(2.1rem, 4.5vw, 3rem);
+  line-height: 1;
+  letter-spacing: -0.05em;
+}
+
+.community .intro .lead {
+  font-size: 14.5px;
 }
 
 /* ---------- tabs ---------- */
@@ -272,6 +310,18 @@ textarea {
 .tab[aria-selected="true"] {
   background: var(--text);
   color: #0a0a0c;
+}
+
+/* 后台用更方的分段控件，和社区页的胶囊按钮拉开差别。 */
+.console .tabs {
+  margin-top: 16px;
+  padding: 3px;
+  border-radius: 8px;
+}
+
+.console .tab {
+  padding: 6px 16px;
+  border-radius: 6px;
 }
 
 /* ---------- layout ---------- */
@@ -405,6 +455,12 @@ textarea {
   color: var(--bad);
 }
 
+.console .button {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 8px;
+}
+
 /* ---------- surfaces ---------- */
 
 .card {
@@ -412,6 +468,22 @@ textarea {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.038), rgba(255, 255, 255, 0.008));
+}
+
+.console .card {
+  padding: 18px 20px;
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.console .panel-head {
+  margin: 0 0 12px;
+  padding-bottom: 10px;
+}
+
+.console .upload-form {
+  gap: 14px;
+  margin-top: 14px;
 }
 
 .note {
