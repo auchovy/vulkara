@@ -21,8 +21,8 @@
  * 只补目录。
  *
  * 路径候选来自真实的目录项；目录以 '/' 结尾，再按一次 Tab 就能进去。词法器
- * 会特殊处理的字符用反斜杠转义。`~` 在这里不展开，因为词法器也不展开它；
- * 补全同样不会看引号内部。
+ * 会特殊处理的字符用反斜杠转义。词首未加引号的 ~ 和解释器一样换成 HOME 再
+ * 列目录，候选里仍写回 ~；引号内部同样不看。
  */
 static bool is_word_sep(char c)
 {
@@ -99,19 +99,45 @@ static char **complete_policy(void)
 
 static char **complete_path(const char *word, bool dirs_only)
 {
+        /* 词首未加引号的 ~ 与解释器一样换成 HOME；候选仍写回 ~，补全后看到
+         * 的还是自己敲的写法。~ 单独成词时列 HOME 的内容。
+         */
+        const char *home = word[0] == '~' && (word[1] == '\0' || word[1] == '/')
+                               ? getenv("HOME")
+                               : NULL;
         const char *slash = strrchr(word, '/');
         size_t dirlen = slash ? (size_t)(slash - word) + 1 : 0;
         const char *base = word + dirlen;
         char *dir = unescape(word, dirlen);
         char *prefix = unescape(base, strlen(base));
         size_t prefix_len = strlen(prefix);
+        const char *outp = word;
+        size_t outlen = dirlen;
         size_t cap = 16;
         char **out;
         size_t n = 0;
         DIR *d;
         struct dirent *de;
 
-        if (!*dir) {
+        if (home) {
+                struct strbuf real;
+
+                str_init(&real);
+                str_puts(&real, home);
+                /* unescape 之后 dir 不再以 ~ 开头；单独的 ~ 没有斜杠 */
+                str_puts(&real, *dir ? dir + 1 : "/");
+                free(dir);
+                dir = real.buf;
+
+                if (word[1] == '\0') {
+                        /* 单独一个 ~：列 HOME 的全部内容，前缀是空的 */
+                        free(prefix);
+                        prefix = xstrdup("");
+                        prefix_len = 0;
+                        outp = "~/";
+                        outlen = 2;
+                }
+        } else if (!*dir) {
                 free(dir);
                 dir = xstrdup("./");
         }
@@ -151,7 +177,7 @@ static char **complete_path(const char *word, bool dirs_only)
                         continue;
 
                 str_init(&cand);
-                str_putn(&cand, word, dirlen);
+                str_putn(&cand, outp, outlen);
                 put_escaped(&cand, name);
 
                 if (is_dir)

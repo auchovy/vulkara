@@ -10,7 +10,8 @@
  * 支持的语法：单词、'...' "..." \转义、$VAR、${VAR}、$?、$(...)、
  * `...`、; && || | < 2>&1、for VAR in WORDS; do ...; done、
  * if LIST; then LIST; [elif ...] [else ...] fi，以及换行分隔。
- * 未加引号的 * ? [ 按 glob(3) 展开。
+ * 词首未加引号的 ~ 与 ~/ 展开成 HOME（`~user` 不支持），未加引号的
+ * * ? [ 按 glob(3) 展开。
  *
  * 刻意不支持：输出重定向（`>`、`>>`、`N>`）、单词拆分、while/until、
  * 作业控制和 heredoc。禁止写文件，是因为白名单里的命令不能绕过策略落盘；
@@ -320,6 +321,20 @@ static void expand_word_into(struct wordlist *out, const char *raw,
         struct qword w = {0};
         bool in_single = false, in_double = false;
         const char *p = raw;
+
+        /* 词首未加引号的 ~ 或 ~/ 换成 HOME，和 shell 一致：`~user` 不处理，
+         * HOME 未设置时保留字面。展开出的字符标成已引用，HOME 里的 * 不会
+         * 回头被当成通配符。
+         */
+        if (raw[0] == '~' && (raw[1] == '\0' || raw[1] == '/')) {
+                const char *home = var_get("HOME");
+
+                if (home) {
+                        for (const char *q = home; *q; q++)
+                                qword_putc(&w, *q, true);
+                        p++;
+                }
+        }
 
         while (*p) {
                 char c = *p;

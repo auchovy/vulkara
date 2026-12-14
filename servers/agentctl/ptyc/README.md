@@ -53,7 +53,8 @@ line editing, Up/Down history and Tab completion. The command word is completed
 from the policy. Arguments are completed as paths: a directory gets a trailing
 `/` so another Tab descends into it, and `cd` offers directories only. Names
 the parser would split are backslash-escaped. Completion does not look inside
-quotes and does not expand `~`, because the runner does not expand `~` either.
+quotes and does not expand `~` itself; a leading unquoted `~` is resolved to
+`HOME` for the directory lookup, and candidates keep the `~` you typed.
 
 `cd` is a builtin and changes the runner's own directory, so
 `cd / && ls -l` really lists `/`. It takes at most one argument (`cd -` goes
@@ -178,6 +179,7 @@ The language itself offers no `>`, so it cannot be used to write one.
 | `N<` `N>&M` `N<&M` | numbered descriptors |
 | `'...'` `"..."` `\` | quoting |
 | `$VAR` `${VAR}` `$?` `$$` | variable expansion |
+| `~` `~/` | leading unquoted tilde becomes `HOME`; `~user` is not expanded |
 | `$(...)` `` `...` `` | command substitution, recursively checked |
 | `[ ... ]` `test` | builtin expression; not a policy entry |
 
