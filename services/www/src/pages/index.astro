@@ -8,20 +8,27 @@ const storeUrl = "https://store.tianhan.cc"
 const github = "https://github.com/auchovy/vulkara"
 
 const platforms = [
-  { id: "win-x64", platform: "Windows", arch: "x64" },
-  { id: "darwin-arm64", platform: "macOS", arch: "Apple 芯片" },
-  { id: "darwin-x64", platform: "macOS", arch: "Intel 芯片" },
-]
+  { id: "win-x64", os: "windows", platform: "Windows", arch: "x64", kind: "安装包" },
+  { id: "darwin-arm64", os: "apple", platform: "macOS", arch: "Apple 芯片", kind: "磁盘映像" },
+  { id: "darwin-x64", os: "apple", platform: "macOS", arch: "Intel 芯片", kind: "磁盘映像" },
+] as const
+
+const logos = {
+  windows:
+    "M2 4.05 10.4 2.9v8.55H2V4.05Zm9.4-1.3L22 1.2v10.25H11.4V2.75ZM2 12.55h8.4v8.55L2 19.95v-7.4Zm9.4 0H22v10.25L11.4 21.3v-8.75Z",
+  apple:
+    "M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09l.01-.01ZM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25Z",
+}
 
 const chapters = [
-  { n: "01", title: "简介与名词", anchor: "s1" },
-  { n: "02", title: "工程目录", anchor: "s2" },
-  { n: "03", title: "打包与分发", anchor: "s3" },
-  { n: "04", title: "API 参考", anchor: "s4" },
-  { n: "05", title: "调试", anchor: "s5" },
-  { n: "06", title: "错误信息对照", anchor: "s6" },
-  { n: "07", title: "路径速查", anchor: "s7" },
-  { n: "08", title: "能力边界与常见问题", anchor: "s8" },
+  { n: "01", title: "简介与名词", summary: "插件概念、入口类型与名词", anchor: "s1" },
+  { n: "02", title: "工程目录", summary: "入口、METAINF 与完整目录树", anchor: "s2" },
+  { n: "03", title: "打包与分发", summary: ".vix 包格式、打包脚本与安装", anchor: "s3" },
+  { n: "04", title: "API 参考", summary: "工具、技能、会话、GUI 与 RPC", anchor: "s4" },
+  { n: "05", title: "调试", summary: "确认插件、界面与工具加载", anchor: "s5" },
+  { n: "06", title: "错误信息对照", summary: "常见报错与原因", anchor: "s6" },
+  { n: "07", title: "路径速查", summary: "插件目录与文件位置", anchor: "s7" },
+  { n: "08", title: "能力边界与常见问题", summary: "限制说明与常见问答", anchor: "s8" },
 ]
 ---
 
@@ -32,11 +39,11 @@ const chapters = [
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="Vulkara 是一个开源的 AI agent 桌面客户端，在同一个窗口里读代码、跑命令、改文件、开浏览器。"
+      content="Vulkara 是一个开源的 AI agent 桌面客户端，在同一个窗口里读代码、跑命令、改文件、查知识库。"
     />
     <meta name="theme-color" content="#08080a" />
     <meta property="og:title" content="Vulkara — 开源的 AI agent 桌面客户端" />
-    <meta property="og:description" content="读代码、跑命令、改文件、开浏览器，都在一个桌面窗口里。" />
+    <meta property="og:description" content="读代码、跑命令、改文件、查知识库，都在一个桌面窗口里。" />
     <meta property="og:type" content="website" />
     <link rel="icon" type="image/svg+xml" href={`${base}favicon.svg`} />
     <title>Vulkara — 开源的 AI agent 桌面客户端</title>
@@ -81,12 +88,108 @@ const chapters = [
         <div class="hero-inner shell">
           <h1 data-reveal>Vulkara</h1>
           <p class="claim" data-reveal style="--delay: 60ms">
-            读代码、跑命令、改文件、开浏览器，<br />都在一个桌面窗口里。
+            读代码、跑命令、改文件、查知识库，<br />都在一个桌面窗口里。
           </p>
           <p class="hero-sub" data-reveal style="--delay: 120ms">开源的 AI agent 桌面客户端。</p>
           <div class="hero-actions" data-reveal style="--delay: 180ms">
-            <a class="btn btn-primary" href="#download">下载客户端</a>
-            <a class="btn" href={github} target="_blank" rel="noopener">
+            <div class="os-download" role="group" aria-label="下载桌面客户端">
+              <div class="os-entry" data-os-entry>
+                <button
+                  class="os-trigger"
+                  type="button"
+                  data-os-trigger
+                  aria-expanded="false"
+                  aria-controls="hero-windows"
+                >
+                  <span class="os-logo" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="currentColor" focusable="false">
+                      <path d={logos.windows} />
+                    </svg>
+                  </span>
+                  <span class="os-label">
+                    <span class="os-name">Windows</span>
+                    <span class="os-arch">x64</span>
+                  </span>
+                  <svg class="os-chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">
+                    <path d="M4.5 9.5 8 6.5l3.5 3" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </button>
+                <div class="os-pop" id="hero-windows" role="region" aria-label="Windows 安装包下载">
+                  <div class="os-card">
+                    <div class="os-card-head">
+                      <span>Windows 安装包</span>
+                      <span>x64</span>
+                    </div>
+                    <ul class="os-list">
+                      <li class="os-option" data-platform="win-x64">
+                        <div class="os-option-info">
+                          <div class="platform">Windows</div>
+                          <div class="arch">x64</div>
+                        </div>
+                        <div class="os-option-side">
+                          <span class="dl-ver" data-version hidden></span>
+                          <p class="status">待发布</p>
+                        </div>
+                      </li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+
+              <div class="os-entry" data-os-entry>
+                <button
+                  class="os-trigger"
+                  type="button"
+                  data-os-trigger
+                  aria-expanded="false"
+                  aria-controls="hero-macos"
+                >
+                  <span class="os-logo" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="currentColor" focusable="false">
+                      <path d={logos.apple} />
+                    </svg>
+                  </span>
+                  <span class="os-label">
+                    <span class="os-name">macOS</span>
+                    <span class="os-arch">Apple 芯片 · Intel</span>
+                  </span>
+                  <svg class="os-chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">
+                    <path d="M4.5 9.5 8 6.5l3.5 3" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </button>
+                <div class="os-pop" id="hero-macos" role="region" aria-label="macOS 安装包下载">
+                  <div class="os-card">
+                    <div class="os-card-head">
+                      <span>macOS 安装包</span>
+                      <span>Apple 芯片 / Intel</span>
+                    </div>
+                    <ul class="os-list">
+                      <li class="os-option" data-platform="darwin-arm64">
+                        <div class="os-option-info">
+                          <div class="platform">macOS</div>
+                          <div class="arch">Apple 芯片</div>
+                        </div>
+                        <div class="os-option-side">
+                          <span class="dl-ver" data-version hidden></span>
+                          <p class="status">待发布</p>
+                        </div>
+                      </li>
+                      <li class="os-option" data-platform="darwin-x64">
+                        <div class="os-option-info">
+                          <div class="platform">macOS</div>
+                          <div class="arch">Intel 芯片</div>
+                        </div>
+                        <div class="os-option-side">
+                          <span class="dl-ver" data-version hidden></span>
+                          <p class="status">待发布</p>
+                        </div>
+                      </li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <a class="btn hero-source" href={github} target="_blank" rel="noopener">
               查看源码<span class="arrow">↗</span>
             </a>
           </div>
@@ -100,15 +203,17 @@ const chapters = [
         <div class="shell">
           <div class="section-head" data-reveal>
             <p class="kicker">01 / 工作区</p>
-            <h2>对话、终端和浏览器在同一个窗口</h2>
-            <p class="section-lead">左侧是导航和会话列表，右侧是对话。工具调用在真实终端和文件上执行。</p>
+            <h2>对话和知识库在同一个窗口</h2>
+            <p class="section-lead">
+              左侧是导航和会话列表，右侧是对话。知识库内置 bge-base-zh-v1.5 向量模型，在本地为资料建立语义索引，对话里的回答会引用检索到的文档内容。
+            </p>
           </div>
 
           <figure
             class="window"
             data-reveal
             role="img"
-            aria-label="Vulkara 客户端演示：打开知识库、新建知识库并授权、导入文档，回到对话提问并展示知识库检索回答"
+            aria-label="Vulkara 客户端演示：打开知识库、新建知识库并授权、导入文档建立索引，回到对话提问并展示知识库检索回答"
           >
             <div class="app is-finished" data-demo data-view="chat" data-sidebar="collapsed" aria-hidden="true" inert>
               <div class="app-tb">
@@ -409,7 +514,7 @@ const chapters = [
                       <div class="composer" data-composer>
                         <div class="composer-input" data-typed-wrap>
                           <span data-typed></span><span class="caret" aria-hidden="true"></span>
-                          <span class="ph">随便问点什么， / 可查看命令， @ 可添加上下文…</span>
+                          <span class="ph">随便问点什么…</span>
                         </div>
                         <div class="composer-bar">
                           <span class="composer-add">
@@ -904,37 +1009,133 @@ const chapters = [
         <div class="shell">
           <div class="section-head" data-reveal>
             <p class="kicker">03 / 能力</p>
-            <h2>在对话里调用工具</h2>
-            <p class="section-lead">搜索代码、修改文件、打开浏览器、创建定时任务，都在同一条对话里完成。</p>
+            <h2>客户端内置的能力</h2>
+            <p class="section-lead">
+              知识库与本地语义索引、.vix 插件、模型提供商、项目文件读写、工具调用、定时任务与内置技能，都在同一个客户端里。
+            </p>
           </div>
 
           <div class="features">
             <article class="feature" data-reveal>
               <div class="feature-top">
                 <span class="feature-no">01</span>
-                <span>项目文件</span>
+                <span>知识库</span>
               </div>
-              <h3>读写项目文件</h3>
-              <p>读取源码、执行命令、运行测试，改动直接写入项目文件。</p>
+              <h3>本地语义索引</h3>
+              <p>内置 bge-base-zh-v1.5 向量模型，在本地为导入的文档建立语义索引；对话里的回答会引用检索到的文档内容。</p>
               <div class="feature-art" aria-hidden="true">
-                <div class="art-terminal">
-                  <div><span class="prompt">$</span>bun run dev:desktop<span class="caret"></span></div>
-                  <span class="out">ready in 812 ms</span>
+                <div class="art-panel art-kb">
+                  <div class="art-kb-query">
+                    <span class="art-chip">检索</span>
+                    <span>上传接口的请求体上限</span>
+                  </div>
+                  <div class="art-kb-doc">
+                    <span class="art-kb-file">接口约定 / upload-api.md</span>
+                    <span class="art-kb-line">请求体上限 20 MB，超出返回 413。</span>
+                  </div>
                 </div>
               </div>
             </article>
 
-            <article class="feature" data-reveal style="--delay: 80ms">
+            <article class="feature" data-reveal style="--delay: 60ms">
               <div class="feature-top">
                 <span class="feature-no">02</span>
-                <span>工具调用</span>
+                <span>插件</span>
               </div>
-              <h3>调用工具</h3>
-              <p>搜索代码、修改文件、打开浏览器、创建定时任务，都在同一条对话里完成。</p>
+              <h3>.vix 单文件插件</h3>
+              <p>把服务端、界面、RPC 与技能打成一个 .vix 文件，安装后自动加载。</p>
+              <div class="feature-art" aria-hidden="true">
+                <div class="art-panel art-vix">
+                  <div class="art-vix-head">
+                    <span class="art-chip">.vix</span>
+                    <span>单文件安装包</span>
+                  </div>
+                  <div class="art-tags">
+                    <span>METAINF</span>
+                    <span>package.json</span>
+                    <span>server</span>
+                    <span>gui</span>
+                    <span>tui</span>
+                    <span>rpc</span>
+                    <span>skills</span>
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            <article class="feature" data-reveal style="--delay: 120ms">
+              <div class="feature-top">
+                <span class="feature-no">03</span>
+                <span>模型</span>
+              </div>
+              <h3>连接模型提供商</h3>
+              <p>支持连接模型提供商与自定义提供商，在对话里切换模型。</p>
+              <div class="feature-art" aria-hidden="true">
+                <div class="art-panel">
+                  <div class="art-providers">
+                    <span>OpenAI</span>
+                    <span>xAI</span>
+                    <span>Ollama</span>
+                    <span>自定义提供商</span>
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            <article class="feature" data-reveal style="--delay: 180ms">
+              <div class="feature-top">
+                <span class="feature-no">04</span>
+                <span>项目</span>
+              </div>
+              <h3>读写项目文件</h3>
+              <p>读取源码、写入改动、执行命令和测试，工具调用直接作用于项目目录。</p>
               <div class="feature-art" aria-hidden="true">
                 <div class="art-diff">
                   <span class="minus">- const timeout = 30_000</span>
                   <span class="plus">+ const timeout = 60_000</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="feature" data-reveal style="--delay: 240ms">
+              <div class="feature-top">
+                <span class="feature-no">05</span>
+                <span>工具</span>
+              </div>
+              <h3>工具调用过程可见</h3>
+              <p>搜索代码、修改文件、创建定时任务，工具调用与结果在对话的运行记录里展开。</p>
+              <div class="feature-art" aria-hidden="true">
+                <div class="art-panel art-run">
+                  <div class="art-run-row">
+                    <i></i><span>已修改文件</span><b>src/upload.ts</b>
+                  </div>
+                  <div class="art-run-row">
+                    <i></i><span>已执行命令</span><b>bun test</b>
+                  </div>
+                  <div class="art-run-row">
+                    <i></i><span>已检索知识库</span><b>接口约定</b>
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            <article class="feature" data-reveal style="--delay: 300ms">
+              <div class="feature-top">
+                <span class="feature-no">06</span>
+                <span>自动化</span>
+              </div>
+              <h3>定时任务与技能</h3>
+              <p>定时任务按计划触发会话并保存运行结果；内置技能随客户端提供，始终可供模型使用。</p>
+              <div class="feature-art" aria-hidden="true">
+                <div class="art-panel art-schedule">
+                  <div class="art-schedule-row">
+                    <span class="art-chip">计划</span>
+                    <span>按设定时间触发会话</span>
+                  </div>
+                  <div class="art-schedule-row">
+                    <span class="art-chip">记录</span>
+                    <span>保存运行次数与最近输出</span>
+                  </div>
                 </div>
               </div>
             </article>
@@ -955,17 +1156,27 @@ const chapters = [
             </div>
           </div>
 
-          <ul class="downloads">
+          <ul class="downloads" aria-label="平台安装包">
             {
               platforms.map((item, index) => (
                 <li data-platform={item.id} data-reveal style={`--delay: ${index * 70}ms`}>
-                  <span class="dl-no">{`0${index + 1}`}</span>
-                  <div>
+                  <div class="download-top">
+                    <span class="dl-logo" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="currentColor" focusable="false">
+                        <path d={logos[item.os]} />
+                      </svg>
+                    </span>
+                    <span class="dl-no">{`0${index + 1}`}</span>
+                  </div>
+                  <div class="download-main">
                     <div class="platform">{item.platform}</div>
                     <div class="arch">{item.arch}</div>
+                    <span class="dl-kind">{item.kind}</span>
                   </div>
-                  <span class="dl-hint">桌面客户端</span>
-                  <p class="status">待发布</p>
+                  <div class="download-foot">
+                    <span class="dl-ver" data-version hidden></span>
+                    <p class="status">待发布</p>
+                  </div>
                 </li>
               ))
             }
@@ -984,11 +1195,14 @@ const chapters = [
           <ol class="chapters">
             {
               chapters.map((item, index) => (
-                <li data-reveal style={`--delay: ${Math.min(index * 50, 200)}ms`}>
-                  <a href={`${base}vix/#${item.anchor}`}>
-                    <b>{item.n}</b>
-                    <span>{item.title}</span>
-                    <i aria-hidden="true">↗</i>
+                <li data-reveal style={`--delay: ${Math.min(index * 45, 180)}ms`}>
+                  <a href={`${base}vix/#${item.anchor}`} aria-label={`${item.n} ${item.title}：${item.summary}`}>
+                    <span class="chapter-top">
+                      <b>{item.n}</b>
+                      <i aria-hidden="true">↗</i>
+                    </span>
+                    <span class="chapter-title">{item.title}</span>
+                    <span class="chapter-summary">{item.summary}</span>
                   </a>
                 </li>
               ))
@@ -1174,25 +1388,38 @@ const chapters = [
           for (const app of releases) {
             if (typeof app.url !== "string" || typeof app.platform !== "string") continue
 
-            const status = document.querySelector(`[data-platform="${app.platform}"] .status`)
-            if (!status) continue
+            const cells = document.querySelectorAll(`[data-platform="${app.platform}"]`)
+            if (cells.length === 0) continue
 
             // 没有镜像的 store 只回一个 url，那一个下载不需要选择。
             const nodes = Array.isArray(app.nodes) && app.nodes.length > 0 ? app.nodes : [{ name: "", url: app.url }]
 
-            const link = document.createElement("a")
-            link.href = nodes[0].url
-            link.textContent = "下载"
-            link.rel = "noopener"
+            for (const cell of cells) {
+              const status = cell.querySelector(".status")
+              if (!status) continue
 
-            if (nodes.length > 1) {
-              link.addEventListener("click", (event) => {
-                event.preventDefault()
-                openChooser(nodes)
-              })
+              if (typeof app.version === "string" && app.version) {
+                for (const label of cell.querySelectorAll("[data-version]")) {
+                  label.textContent = `v${app.version}`
+                  label.hidden = false
+                }
+              }
+
+              const link = document.createElement("a")
+              link.href = nodes[0].url
+              link.textContent = "下载"
+              link.rel = "noopener"
+              link.setAttribute("aria-label", `下载 ${platformLabel(app.platform)}`)
+
+              if (nodes.length > 1) {
+                link.addEventListener("click", (event) => {
+                  event.preventDefault()
+                  openChooser(nodes)
+                })
+              }
+
+              status.replaceChildren(link)
             }
-
-            status.replaceChildren(link)
           }
         })
         .catch(() => undefined)
@@ -1210,6 +1437,61 @@ const chapters = [
           historyOpen.addEventListener("click", () => openHistory(older))
         })
         .catch(() => undefined)
+
+      // 首屏平台入口：桌面悬停 / 键盘聚焦显示卡片，窄屏卡片始终可见。
+      const osEntries = [...document.querySelectorAll("[data-os-entry]")]
+      const compact = matchMedia("(max-width: 760px)")
+      const keyboardFocus = (entry) => {
+        const active = document.activeElement
+        return Boolean(active && entry.contains(active) && active.matches(":focus-visible"))
+      }
+      const osOpen = (entry) => compact.matches || entry.classList.contains("is-open") || entry.matches(":hover") || keyboardFocus(entry)
+      const syncOs = (entry) => {
+        entry.querySelector("[data-os-trigger]")?.setAttribute("aria-expanded", String(osOpen(entry)))
+      }
+      const syncAllOs = () => {
+        for (const entry of osEntries) syncOs(entry)
+      }
+
+      for (const entry of osEntries) {
+        const trigger = entry.querySelector("[data-os-trigger]")
+        let pressType = "mouse"
+        for (const type of ["pointerenter", "pointerleave", "focusin"]) {
+          entry.addEventListener(type, () => syncOs(entry))
+        }
+        entry.addEventListener("focusout", () => setTimeout(() => syncOs(entry), 0))
+        trigger?.addEventListener("pointerdown", (event) => {
+          pressType = event.pointerType
+        })
+        trigger?.addEventListener("click", (event) => {
+          if (compact.matches) return
+          // 鼠标已经有 hover 行为；触屏和键盘点击切换固定展开。
+          if (event.detail > 0 && pressType === "mouse") return
+          entry.classList.toggle("is-open")
+          syncOs(entry)
+        })
+        entry.addEventListener("keydown", (event) => {
+          if (event.key !== "Escape" || compact.matches) return
+          entry.classList.remove("is-open")
+          trigger?.blur()
+          syncOs(entry)
+        })
+      }
+
+      document.addEventListener("click", (event) => {
+        for (const entry of osEntries) {
+          if (entry.contains(event.target)) continue
+          entry.classList.remove("is-open")
+          syncOs(entry)
+        }
+      })
+      compact.addEventListener("change", () => {
+        if (compact.matches) {
+          for (const entry of osEntries) entry.classList.remove("is-open")
+        }
+        syncAllOs()
+      })
+      syncAllOs()
     </script>
 
     <noscript>
