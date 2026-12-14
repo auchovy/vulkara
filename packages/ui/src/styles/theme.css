@@ -21,7 +21,7 @@
   --font-family-serif: var(--font-family-serif-default);
   --font-family-sans--font-feature-settings: normal;
   --font-family-mono--font-feature-settings: normal;
-  --font-weight-ui: 500;
+  --font-weight-ui: var(--font-weight-regular);
 
   /* Type scale follows docs/standard/design/03-typography: UI 14, meta 12, micro 11, small heading 18, section 20. */
   --font-size-xx-small: 11px;
@@ -30,9 +30,9 @@
   --font-size-base: 14px;
   --font-size-large: 18px;
   --font-size-x-large: 20px;
-  /* The interface's one text weight. The system CJK faces ship Regular and Medium only, so regular text is Medium;
-     every surface reads these tokens, never a literal weight. */
-  --font-weight-regular: 500;
+  /* The interface's one text weight: the system CJK faces' own Regular. Weight is not a knob for making text heavier
+     — PingFang SC ships Regular and Medium, and a surface that wants emphasis names `--font-weight-medium`. */
+  --font-weight-regular: 400;
   --font-weight-normal: 400;
   --font-weight-medium: 500;
   --font-weight-bold: 600;
