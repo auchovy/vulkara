@@ -991,6 +991,90 @@ textarea {
   color: #8cc9a4;
 }
 
+/* ---------- capabilities ---------- */
+
+.capabilities {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: clamp(34px, 5vw, 52px);
+}
+
+.capability {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 26px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.042), rgba(255, 255, 255, 0.008));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  transition: border-color 0.3s var(--ease), background 0.3s var(--ease);
+}
+
+.capability:hover {
+  border-color: var(--line-strong);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.065), rgba(255, 255, 255, 0.014));
+}
+
+.capability-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--faint);
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.capability-no {
+  color: var(--red-bright);
+}
+
+.capability h3 {
+  margin-top: 2px;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.capability > p {
+  max-width: none;
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.8;
+}
+
+.capability dl {
+  display: grid;
+  margin: 8px 0 0;
+  border-top: 1px solid var(--line);
+}
+
+.capability dl > div {
+  display: grid;
+  grid-template-columns: 5.8em minmax(0, 1fr);
+  gap: 14px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.capability dt {
+  color: var(--text-soft);
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  line-height: 1.7;
+}
+
+.capability dd {
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+
 /* ---------- download ---------- */
 
 .download-head {
@@ -1639,7 +1723,8 @@ textarea {
     padding-left: 0;
   }
 
-  .features {
+  .features,
+  .capabilities {
     grid-template-columns: minmax(0, 1fr);
   }
 

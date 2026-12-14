@@ -64,7 +64,8 @@ const chapters = [
           <span class="brand-tag" id="app-version" hidden></span>
         </a>
         <nav class="head-nav" aria-label="主导航">
-          <a href="#product">工作区</a>
+          <a href="#product">演示</a>
+          <a href="#features">功能</a>
           <a href="#plugin">插件</a>
           <a href={`${base}vix/`}>手册</a>
         </nav>
@@ -195,10 +196,10 @@ const chapters = [
       <section class="section" id="product">
         <div class="shell">
           <div class="section-head" data-reveal>
-            <p class="kicker">01 / 工作区</p>
-            <h2>知识库检索与引用</h2>
+            <p class="kicker">01 / 快速演示</p>
+            <h2>四个使用场景</h2>
             <p class="section-lead">
-              知识库内置 bge-base-zh-v1.5 向量模型，导入的文件夹和文档在本地切成片段并生成向量；在对话里提问时，按语义检索相关片段，回答引用原文段落。
+              知识库对话、记忆、Git 变更和浏览器与终端四个可切换场景。
             </p>
           </div>
 
@@ -209,7 +210,7 @@ const chapters = [
             aria-label="Vulkara 客户端演示：顶部按钮切换知识库对话、记忆、Git 变更和浏览器与终端四种场景"
           >
             <div class="demo-switch" role="group" aria-label="演示场景">
-              <span class="demo-switch-label" aria-hidden="true">演示</span>
+              <span class="demo-switch-label" aria-hidden="true">快速演示</span>
               <button class="demo-tab is-active" type="button" data-scene="knowledge" aria-pressed="true">
                 知识库对话
               </button>
@@ -1324,10 +1325,113 @@ const chapters = [
         </div>
       </section>
 
+      <section class="section" id="features">
+        <div class="shell">
+          <div class="section-head" data-reveal>
+            <p class="kicker">02 / 功能</p>
+            <h2>功能介绍</h2>
+          </div>
+
+          <div class="capabilities">
+            <article class="capability" data-reveal>
+              <div class="capability-top">
+                <span class="capability-no">01</span>
+                <span>知识库</span>
+              </div>
+              <h3>本地语义索引与检索</h3>
+              <p>导入文件夹或文档后按 400 字切片、40 字重叠，由安装包内置的 bge-base-zh-v1.5 在本地生成向量；检索按向量与关键词混合排序，返回原文片段供回答引用。</p>
+              <dl>
+                <div>
+                  <dt>索引</dt>
+                  <dd>本地切片与向量化；向量权重 0.7、关键词权重 0.3，向量命中阈值 0.4</dd>
+                </div>
+                <div>
+                  <dt>模型</dt>
+                  <dd>bge-base-zh-v1.5，512 token 上下文，随安装包内置向量运行时</dd>
+                </div>
+                <div>
+                  <dt>授权</dt>
+                  <dd>知识库按项目分配，检索只覆盖已授权库；默认返回 6 条最相关片段</dd>
+                </div>
+              </dl>
+            </article>
+
+            <article class="capability" data-reveal style="--delay: 60ms">
+              <div class="capability-top">
+                <span class="capability-no">02</span>
+                <span>记忆</span>
+              </div>
+              <h3>跨会话语义记忆</h3>
+              <p>记录用户偏好、项目约定与决策，按作用域保存并在每轮请求前检索；精确触发与语义匹配双通道命中后，在字数预算内注入请求。</p>
+              <dl>
+                <div>
+                  <dt>作用域</dt>
+                  <dd>全局、项目、插件三级隔离；类型包括约定、偏好、决策、项目知识与历史记录</dd>
+                </div>
+                <div>
+                  <dt>检索</dt>
+                  <dd>默认精确触发 + 语义匹配；约定与偏好可自动注入，其余类型由模型按需检索；默认每轮注入上限 1500 字符</dd>
+                </div>
+                <div>
+                  <dt>写入</dt>
+                  <dd>文本哈希、词袋包含度 0.85、语义相似度 0.92 三层去重；修订保留版本历史</dd>
+                </div>
+              </dl>
+            </article>
+
+            <article class="capability" data-reveal style="--delay: 120ms">
+              <div class="capability-top">
+                <span class="capability-no">03</span>
+                <span>跨设备投递</span>
+              </div>
+              <h3>会话跨机器迁移</h3>
+              <p>开启「跨设备共享」后，在侧栏把会话拖到另一台在线机器即可投递。分发服务只暂存会话包，目标机器导入本地会话库并压缩上下文。</p>
+              <dl>
+                <div>
+                  <dt>设备发现</dt>
+                  <dd>每台 Vulkara 服务向分发服务注册，20 秒心跳；离线超过约 1 分钟不再列出</dd>
+                </div>
+                <div>
+                  <dt>导入位置</dt>
+                  <dd>按项目目录名匹配本地项目；未找到时归入「文档/共享会话」收件目录</dd>
+                </div>
+                <div>
+                  <dt>传输内容</dt>
+                  <dd>会话连同父会话链一起打包；导入后执行一次历史压缩，中转记录最长保留一天</dd>
+                </div>
+              </dl>
+            </article>
+
+            <article class="capability" data-reveal style="--delay: 180ms">
+              <div class="capability-top">
+                <span class="capability-no">04</span>
+                <span>插件市场</span>
+              </div>
+              <h3>探索、安装与更新</h3>
+              <p>在「探索」页浏览插件与技能，安装时校验 sha256，并自动准备运行时与依赖；发布目录来自分发服务，与本机已有插件合并。</p>
+              <dl>
+                <div>
+                  <dt>来源</dt>
+                  <dd>内置、包、本地目录与 SDK；插件可提供工具、技能、MCP 服务器和 GUI 入口</dd>
+                </div>
+                <div>
+                  <dt>管理</dt>
+                  <dd>支持搜索、分类筛选、安装、卸载、启用与版本切换；有新版本时在卡片上提示</dd>
+                </div>
+                <div>
+                  <dt>技能</dt>
+                  <dd>SKILL.md 指令安装到当前项目，模型按需加载</dd>
+                </div>
+              </dl>
+            </article>
+          </div>
+        </div>
+      </section>
+
       <section class="section" id="plugin">
         <div class="shell">
           <div class="section-head" data-reveal>
-            <p class="kicker">02 / 插件</p>
+            <p class="kicker">03 / 插件</p>
             <h2>插件是一份 .vix 文件</h2>
             <p class="section-lead">
               .vix 是 gzip 压缩的 tar 包，安装后解包到 ~/.vulkara/vix/&lt;id&gt;/，宿主监听该目录，自动发现、加载和热更新。
@@ -1387,186 +1491,10 @@ const chapters = [
         </div>
       </section>
 
-      <section class="section" id="features">
-        <div class="shell">
-          <div class="section-head" data-reveal>
-            <p class="kicker">03 / 功能</p>
-            <h2>客户端功能</h2>
-          </div>
-
-          <div class="features">
-            <article class="feature" data-reveal>
-              <div class="feature-top">
-                <span class="feature-no">01</span>
-                <span>知识库</span>
-              </div>
-              <h3>本地语义索引</h3>
-              <p>支持导入文件夹或单个文档，拆成片段后用内置 bge-base-zh-v1.5 在本地生成向量，对话里按语义检索相关片段并引用原文。</p>
-              <div class="feature-art" aria-hidden="true">
-                <div class="art-panel art-kb">
-                  <div class="art-kb-query">
-                    <span class="art-chip">检索</span>
-                    <span>上传接口的请求体上限</span>
-                  </div>
-                  <div class="art-kb-doc">
-                    <span class="art-kb-file">接口约定 / upload-api.md</span>
-                    <span class="art-kb-line">请求体上限 20 MB，超出返回 413。</span>
-                  </div>
-                </div>
-              </div>
-            </article>
-
-            <article class="feature" data-reveal style="--delay: 60ms">
-              <div class="feature-top">
-                <span class="feature-no">02</span>
-                <span>插件</span>
-              </div>
-              <h3>.vix 单文件插件</h3>
-              <p>一个 .vix 包里按入口拆分服务端、桌面界面、终端界面、RPC 契约和技能，宿主监听安装目录，放入后自动加载并热更新。</p>
-              <div class="feature-art" aria-hidden="true">
-                <div class="art-panel art-vix">
-                  <div class="art-vix-head">
-                    <span class="art-chip">.vix</span>
-                    <span>单文件安装包</span>
-                  </div>
-                  <div class="art-tags">
-                    <span>METAINF</span>
-                    <span>package.json</span>
-                    <span>server</span>
-                    <span>gui</span>
-                    <span>tui</span>
-                    <span>rpc</span>
-                    <span>skills</span>
-                  </div>
-                </div>
-              </div>
-            </article>
-
-            <article class="feature" data-reveal style="--delay: 120ms">
-              <div class="feature-top">
-                <span class="feature-no">03</span>
-                <span>模型</span>
-              </div>
-              <h3>连接模型提供商</h3>
-              <p>连接 Anthropic、OpenAI、Google、xAI 等模型提供商或自定义提供商，在对话里为当前会话切换模型。</p>
-              <div class="feature-art" aria-hidden="true">
-                <div class="art-panel">
-                  <div class="art-providers">
-                    <span>OpenAI</span>
-                    <span>xAI</span>
-                    <span>Ollama</span>
-                    <span>自定义提供商</span>
-                  </div>
-                </div>
-              </div>
-            </article>
-
-            <article class="feature" data-reveal style="--delay: 180ms">
-              <div class="feature-top">
-                <span class="feature-no">04</span>
-                <span>项目</span>
-              </div>
-              <h3>读写项目文件</h3>
-              <p>在项目工作目录里读取源码、修改文件、运行命令和测试，改动直接写入磁盘。</p>
-              <div class="feature-art" aria-hidden="true">
-                <div class="art-diff">
-                  <span class="minus">- const timeout = 30_000</span>
-                  <span class="plus">+ const timeout = 60_000</span>
-                </div>
-              </div>
-            </article>
-
-            <article class="feature" data-reveal style="--delay: 240ms">
-              <div class="feature-top">
-                <span class="feature-no">05</span>
-                <span>工具</span>
-              </div>
-              <h3>工具调用过程可见</h3>
-              <p>搜索代码、修改文件、执行命令等工具调用按顺序显示在对话里，附带参数与结果。</p>
-              <div class="feature-art" aria-hidden="true">
-                <div class="art-panel art-run">
-                  <div class="art-run-row">
-                    <i></i><span>已修改文件</span><b>src/upload.ts</b>
-                  </div>
-                  <div class="art-run-row">
-                    <i></i><span>已执行命令</span><b>bun test</b>
-                  </div>
-                  <div class="art-run-row">
-                    <i></i><span>已检索知识库</span><b>接口约定</b>
-                  </div>
-                </div>
-              </div>
-            </article>
-
-            <article class="feature" data-reveal style="--delay: 300ms">
-              <div class="feature-top">
-                <span class="feature-no">06</span>
-                <span>自动化</span>
-              </div>
-              <h3>定时任务与技能</h3>
-              <p>定时任务按设定时间在项目工作目录里运行会话，记录运行次数、最近输出与执行日志；技能用 SKILL.md 写明指令，模型可按需加载，内置技能始终可用。</p>
-              <div class="feature-art" aria-hidden="true">
-                <div class="art-panel art-schedule">
-                  <div class="art-schedule-row">
-                    <span class="art-chip">计划</span>
-                    <span>按设定时间触发会话</span>
-                  </div>
-                  <div class="art-schedule-row">
-                    <span class="art-chip">记录</span>
-                    <span>保存运行次数与最近输出</span>
-                  </div>
-                </div>
-              </div>
-            </article>
-          </div>
-        </div>
-      </section>
-
-      <section class="section" id="download">
-        <div class="shell">
-          <div class="section-head download-head" data-reveal>
-            <p class="kicker">04 / 下载</p>
-            <h2>下载 Vulkara</h2>
-            <p class="section-lead">Windows x64 安装包，macOS 磁盘映像（Apple 芯片 / Intel 芯片）。</p>
-            <div class="history" id="history-section" hidden>
-              <button type="button" class="btn btn-small" id="history-open" aria-haspopup="dialog">
-                历史版本
-              </button>
-            </div>
-          </div>
-
-          <ul class="downloads" aria-label="平台安装包">
-            {
-              platforms.map((item, index) => (
-                <li data-platform={item.id} data-reveal style={`--delay: ${index * 70}ms`}>
-                  <div class="download-top">
-                    <span class="dl-logo" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" fill="currentColor" focusable="false">
-                        <path d={logos[item.os]} />
-                      </svg>
-                    </span>
-                    <span class="dl-no">{`0${index + 1}`}</span>
-                  </div>
-                  <div class="download-main">
-                    <div class="platform">{item.platform}</div>
-                    <div class="arch">{item.arch}</div>
-                    <span class="dl-kind">{item.kind}</span>
-                  </div>
-                  <div class="download-foot">
-                    <span class="dl-ver" data-version hidden></span>
-                    <p class="status">待发布</p>
-                  </div>
-                </li>
-              ))
-            }
-          </ul>
-        </div>
-      </section>
-
       <section class="section" id="manual">
         <div class="shell">
           <div class="section-head" data-reveal>
-            <p class="kicker">05 / 手册</p>
+            <p class="kicker">04 / 手册</p>
             <h2>插件开发手册</h2>
             <p class="section-lead">.vix 包结构、入口规范、打包脚本、API 与调试方法。</p>
           </div>
@@ -1609,14 +1537,6 @@ const chapters = [
         </div>
       </div>
     </footer>
-
-    <dialog class="chooser" id="history" aria-label="历史版本">
-      <div class="chooser-head">
-        <span>历史版本</span>
-        <button type="button" class="chooser-close" data-close>关闭</button>
-      </div>
-      <div id="history-list"></div>
-    </dialog>
 
     <dialog class="chooser" id="chooser" aria-label="选择下载节点">
       <div class="chooser-head">
