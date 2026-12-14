@@ -1869,9 +1869,11 @@ html:not([data-color-scheme="dark"]) [data-slot="replica-sidebar"] {
   background-position: 0 calc(-1 * var(--titlebar-height)), 0 0;
 }
 
+/* The head is only one bar tall, so the gradient keeps its centre at the box's own top edge: sliding it up by the bar
+   height moved the whole 48px tile out of its own box and left the titlebar flat. */
 html:not([data-color-scheme="dark"]) [data-slot="replica-titlebar-side"] {
   background-image: radial-gradient(120% calc(46vh - 20px) at 50% 0%, var(--replica-light-top), transparent 68%);
   background-repeat: no-repeat;
   background-origin: border-box;
-  background-position: 0 calc(-1 * var(--titlebar-height)), 0 0;
+  background-position: 0 0;
 }
