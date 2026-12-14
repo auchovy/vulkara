@@ -5,12 +5,6 @@ import "../styles/window.css"
 const base = import.meta.env.BASE_URL
 const github = "https://github.com/auchovy/vulkara"
 
-const platforms = [
-  { id: "win-x64", os: "windows", platform: "Windows", arch: "x64", kind: "安装包" },
-  { id: "darwin-arm64", os: "apple", platform: "macOS", arch: "Apple 芯片", kind: "磁盘映像" },
-  { id: "darwin-x64", os: "apple", platform: "macOS", arch: "Intel 芯片", kind: "磁盘映像" },
-] as const
-
 const logos = {
   windows:
     "M2 4.05 10.4 2.9v8.55H2V4.05Zm9.4-1.3L22 1.2v10.25H11.4V2.75ZM2 12.55h8.4v8.55L2 19.95v-7.4Zm9.4 0H22v10.25L11.4 21.3v-8.75Z",
@@ -197,9 +191,9 @@ const chapters = [
         <div class="shell">
           <div class="section-head" data-reveal>
             <p class="kicker">01 / 快速演示</p>
-            <h2>四个使用场景</h2>
+            <h2>场景演示</h2>
             <p class="section-lead">
-              知识库对话、记忆、Git 变更和浏览器与终端四个可切换场景。
+              知识库对话、记忆、Git 变更、浏览器与终端。
             </p>
           </div>
 
@@ -207,7 +201,7 @@ const chapters = [
             class="window"
             data-reveal
             role="img"
-            aria-label="Vulkara 客户端演示：顶部按钮切换知识库对话、记忆、Git 变更和浏览器与终端四种场景"
+            aria-label="Vulkara 客户端演示：切换知识库对话、记忆、Git 变更和浏览器与终端场景"
           >
             <div class="demo-switch" role="group" aria-label="演示场景">
               <span class="demo-switch-label" aria-hidden="true">快速演示</span>
@@ -1307,21 +1301,6 @@ const chapters = [
               <span class="demo-ripple" data-ripple></span>
             </div>
           </figure>
-
-          <dl class="stats" data-reveal>
-            <div>
-              <dt>平台</dt>
-              <dd>Windows · macOS</dd>
-            </div>
-            <div>
-              <dt>插件</dt>
-              <dd>.vix 单文件</dd>
-            </div>
-            <div>
-              <dt>源码</dt>
-              <dd>开源</dd>
-            </div>
-          </dl>
         </div>
       </section>
 
@@ -1552,20 +1531,14 @@ const chapters = [
       const store = ""
 
       const versionChip = document.getElementById("app-version")
-      const historySection = document.getElementById("history-section")
-      const historyOpen = document.getElementById("history-open")
-      const historyDialog = document.getElementById("history")
-      const historyList = document.getElementById("history-list")
       const chooser = document.getElementById("chooser")
       const chooserList = document.getElementById("chooser-list")
 
-      for (const dialog of [historyDialog, chooser]) {
-        dialog.querySelector("[data-close]").addEventListener("click", () => dialog.close())
-        dialog.addEventListener("click", (event) => {
-          // 命中 dialog 本身说明点在边框外的背景上。
-          if (event.target === dialog) dialog.close()
-        })
-      }
+      chooser.querySelector("[data-close]").addEventListener("click", () => chooser.close())
+      chooser.addEventListener("click", (event) => {
+        // 命中 dialog 本身说明点在边框外的背景上。
+        if (event.target === chooser) chooser.close()
+      })
 
       function openChooser(nodes) {
         chooserList.replaceChildren(
@@ -1607,66 +1580,6 @@ const chapters = [
         const name = cell?.querySelector(".platform")?.textContent
         const arch = cell?.querySelector(".arch")?.textContent
         return name && arch ? `${name} · ${arch}` : id
-      }
-
-      function openHistory(builds) {
-        const groups = new Map()
-
-        for (const build of builds) {
-          const nodes =
-            Array.isArray(build.nodes) && build.nodes.length > 0 ? build.nodes : [{ name: "", url: build.url }]
-          if (typeof nodes[0]?.url !== "string" || !nodes[0].url) continue
-
-          const group = groups.get(build.version) ?? []
-          group.push({ build, nodes })
-          groups.set(build.version, group)
-        }
-
-        historyList.replaceChildren(
-          ...[...groups].map(([version, entries]) => {
-            const group = document.createElement("section")
-            group.className = "history-group"
-
-            const head = document.createElement("div")
-            head.className = "history-version"
-            head.textContent = `v${version}`
-
-            const links = document.createElement("ul")
-            links.className = "history-links"
-            links.append(
-              ...entries.map(({ build, nodes }) => {
-                const item = document.createElement("li")
-                const link = document.createElement("a")
-                link.href = nodes[0].url
-                link.rel = "noopener"
-
-                const label = document.createElement("b")
-                label.textContent = platformLabel(build.platform)
-
-                const badge = document.createElement("span")
-                badge.textContent = "下载"
-
-                link.append(label, badge)
-
-                if (nodes.length > 1) {
-                  link.addEventListener("click", (event) => {
-                    event.preventDefault()
-                    historyDialog.close()
-                    openChooser(nodes)
-                  })
-                }
-
-                item.append(link)
-                return item
-              }),
-            )
-
-            group.append(head, links)
-            return group
-          }),
-        )
-
-        historyDialog.showModal()
       }
 
       // 分发服务前面有 CDN，时间戳让每次请求都落到源站。
@@ -1719,20 +1632,6 @@ const chapters = [
               status.replaceChildren(link)
             }
           }
-        })
-        .catch(() => undefined)
-
-      // 同名文件会被新上传覆盖，历史里只有文件名不同的旧构建。
-      fetch(`${store}/api/v1/apps/latest/history?t=${Date.now()}`, { headers: { accept: "application/json" } })
-        .then((response) => (response.ok ? response.json() : []))
-        .then((builds) => {
-          const older = Array.isArray(builds)
-            ? builds.filter((build) => typeof build?.url === "string" && build.url)
-            : []
-          if (older.length === 0) return
-
-          historySection.hidden = false
-          historyOpen.addEventListener("click", () => openHistory(older))
         })
         .catch(() => undefined)
 
