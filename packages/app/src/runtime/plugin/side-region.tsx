@@ -21,6 +21,7 @@ import { guardClosingFocus, setPanelResizing } from "@/shell/panel-motion"
 import { useLanguage } from "@/runtime/i18n/language"
 import { same } from "@/runtime/persistence/equality"
 import { useLayout } from "@/shell/state/layout"
+import { useSessionLayerActive } from "@/session/selection"
 import { useSessionLayout } from "@/session/session-layout"
 import type { Sizing } from "@/session/helpers"
 import { ReplicaTitlebarActions } from "@/shell/replica/titlebar-actions"
@@ -52,6 +53,7 @@ export function SideRegion(props: {
   const layout = useLayout()
   const language = useLanguage()
   const { view, params } = useSessionLayout()
+  const layerActive = useSessionLayerActive()
 
   const isDesktop = createMediaQuery("(min-width: 768px)")
   const tabsOpen = createMemo(() => isDesktop() && view().side.opened())
@@ -82,6 +84,7 @@ export function SideRegion(props: {
 
   const [column, setColumn] = createStore({ height: 0 })
   const [root, setRoot] = createSignal<HTMLElement>()
+  const [sidePanelWidth, setSidePanelWidth] = createSignal(0)
   let stack: HTMLDivElement | undefined
 
   createResizeObserver(
@@ -89,27 +92,38 @@ export function SideRegion(props: {
     ({ height }) => setColumn({ height }),
   )
 
-  // The window bar's third segment takes the panel's width, so the workspace segment ends where the workspace does
-  // instead of running under the panel. Written on that element alone: an inherited custom property on the shell root
-  // would restyle the whole window on every frame of a resize. A full panel covers the workspace bar, so it reserves
-  // no segment.
+  // 顶栏第三段跟随面板宽度，工作区段才能在面板处结束而不是铺到面板底下。宽度只写在这一个元素上：如果挂到
+  // shell 根节点做继承变量，每次拖动都会让整窗重算样式。全屏面板会盖住工作区顶栏，因此不占宽度。只有当前
+  // 显示的会话层能占这一段：会话层会跨路由保留，藏在后台、面板仍打开的层不能占住别的会话或别的页面的顶栏；
+  // 段上记录占用者，层只归还自己写过的宽度。
   const titlebarPanel = () => document.querySelector<HTMLElement>('[data-slot="replica-titlebar-panel"]')
-  createResizeObserver(root, ({ width }) => {
+  createResizeObserver(root, ({ width }) => setSidePanelWidth(Math.round(width)))
+  createEffect(() => {
     const bar = titlebarPanel()
 
-    // A closing panel keeps its last width for the frames it shrinks over, and writing it back would slide the bar's
-    // trailing actions the whole way. The closed segment is 0, which the effect below already writes.
-    if (!bar || !tabsOpen()) return
+    if (!bar) return
 
-    bar.style.flexBasis = `${props.full ? 0 : Math.round(width)}px`
+    // 关闭中的面板在收缩的那几帧仍保留旧宽度，把它写回去会让顶栏尾部按钮一路滑动；关闭后这一段直接归零。
+    if (!tabsOpen() || !layerActive()) {
+      if (bar.dataset.sidePanel !== props.view.key) return
+
+      bar.style.setProperty("flex-basis", "0px")
+      delete bar.dataset.sidePanel
+
+      return
+    }
+
+    bar.dataset.sidePanel = props.view.key
+    bar.style.flexBasis = `${props.full ? 0 : sidePanelWidth()}px`
   })
-  // A closed region is skipped by content-visibility, so the observer stops reporting it and the segment would keep the
-  // last open width. Hand it back explicitly once the region is out of the row.
-  createEffect(() => {
-    if (tabsOpen()) return
-    titlebarPanel()?.style.setProperty("flex-basis", "0px")
+  onCleanup(() => {
+    const bar = titlebarPanel()
+
+    if (!bar || bar.dataset.sidePanel !== props.view.key) return
+
+    bar.style.setProperty("flex-basis", "0px")
+    delete bar.dataset.sidePanel
   })
-  onCleanup(() => titlebarPanel()?.style.removeProperty("flex-basis"))
 
   const lowerHeight = createMemo(() => Math.round(column.height * (1 - view().split.ratio())))
 
