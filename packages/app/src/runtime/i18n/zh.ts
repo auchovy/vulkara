@@ -795,6 +795,7 @@ export const dict = {
   "settings.permissions.autoAccept.default.description": "无需询问即可批准权限请求。项目可在其设置中覆盖此行为。",
 
   "session.delete.failed.title": "删除会话失败",
+  "session.moveTo": "转移到",
   "session.settings.title": "会话设置",
   "session.settings.menu": "会话设置",
   "session.settings.identity.untitled": "未命名会话",

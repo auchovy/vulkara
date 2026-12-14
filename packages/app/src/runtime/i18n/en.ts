@@ -1640,6 +1640,7 @@ export const dict = {
   "settings.permissions.tool.doom_loop.description": "Detect repeated tool calls with identical input",
 
   "session.delete.failed.title": "Failed to delete session",
+  "session.moveTo": "Move to",
   "session.settings.title": "Session settings",
   "session.settings.menu": "Session settings",
   "session.settings.identity.untitled": "Untitled session",

@@ -1,5 +1,5 @@
 import type { FleetMachine } from "@vulkara/client/promise"
-import { createEffect, createMemo, createSignal, on, onCleanup, Show, type Accessor } from "solid-js"
+import { createEffect, createMemo, createSignal, For, on, onCleanup, Show, type Accessor } from "solid-js"
 import { Schema } from "effect"
 import { makeEventListener } from "@solid-primitives/event-listener"
 import { Key } from "@solid-primitives/keyed"
@@ -45,6 +45,7 @@ import { useDirectoryPicker } from "@/workspaces/selection/picker"
 import { showToast } from "@/shell/notifications/toast"
 import { sessionHref } from "@/shell/routes/session"
 import { createWorktree } from "@/workspaces/create"
+import { pathKey } from "@/workspaces/path-key"
 import { createSessionInbox, inboxArchived, type InboxEntry } from "@/shell/titlebar/inbox-model"
 import { BulkArchiveDialog } from "./bulk-archive-dialog"
 import { StatusMark } from "./session-status-mark"
@@ -88,6 +89,9 @@ type ReplicaProjectGroup = {
 
 /** One container per project: a session's index counts inside its own project, which is what its DOM order shows. */
 const projectSessionGroup = (key: string) => `${RECENT_GROUP}:${key}`
+
+/** A project another project's session can move into, from the folders this column lists. */
+type SessionMoveTarget = { name: string; directory: string; projectID: string | undefined }
 
 /** The workspace actions: 24px targets, so the three sit quietly in the toolbar above the session list. */
 const HEAD_BUTTON =
@@ -239,6 +243,10 @@ function SessionRow(props: {
   onDelete: (entry: InboxEntry) => void
   /** Opens the bulk-archive picker over every session in the workspace, not just this row's. */
   onBulkArchive: () => void
+  /** The projects this session can move into, which are the column's folders on its own server. */
+  moveTargets: (entry: InboxEntry) => SessionMoveTarget[]
+  /** Moves the session into another project, the same way dropping it on that folder does. */
+  onMove: (entry: InboxEntry, target: SessionMoveTarget) => void
   /** Whether a row from another project may land here, which moves the session into this project. */
   crossProject?: boolean
 }) {
@@ -321,6 +329,9 @@ function SessionRow(props: {
 
     settings.openProject({ server: props.entry().server, project: current.worktree })
   }
+
+  /** Read when the menu opens, so a project added or removed meanwhile is already reflected. */
+  const targets = () => props.moveTargets(props.entry())
 
   createEffect(() => {
     const value = sessionLabel(props.entry().session)
@@ -412,6 +423,8 @@ function SessionRow(props: {
 
     const pinned = pins.isPinned(session.id)
 
+    const move = targets()
+
     const chosen = await show(
       [
         { id: "rename", label: language.t("common.rename"), accelerator: "Alt+CmdOrCtrl+R", icon: "rename" },
@@ -421,6 +434,17 @@ function SessionRow(props: {
           accelerator: "Alt+CmdOrCtrl+P",
           icon: pinned ? "unpin" : "pin",
         },
+        // The submenu lists the folders the column shows, so a move is a menu dive instead of a drag.
+        ...(move.length > 0
+          ? [
+              {
+                id: "moveTo",
+                label: language.t("session.moveTo"),
+                icon: "project",
+                submenu: move.map((target, index) => ({ id: `moveTo:${index}`, label: target.name })),
+              },
+            ]
+          : []),
         // No unread state for a row yet; the entry stays as the placeholder the native menu shape expects.
         {
           id: "markUnread",
@@ -457,6 +481,11 @@ function SessionRow(props: {
     )
 
     if (chosen === "pin") pins.toggle(session.id)
+    else if (chosen?.startsWith("moveTo:")) {
+      const target = move[Number(chosen.slice("moveTo:".length))]
+
+      if (target) props.onMove(entry, target)
+    }
     else if (chosen === "rename") startRename()
     else if (chosen === "copyID") void copySessionID(session.id)
     else if (chosen === "sessionSettings")
@@ -585,6 +614,24 @@ function SessionRow(props: {
               {pins.isPinned(props.entry().session.id) ? language.t("common.unpin") : language.t("common.pin")}
             </Menu.Item>
             <Menu.Item onSelect={startRename}>{language.t("common.rename")}</Menu.Item>
+            <Show when={targets().length > 0}>
+              <Menu.Sub>
+                <Menu.SubTrigger>{language.t("session.moveTo")}</Menu.SubTrigger>
+                <Menu.Portal>
+                  <Menu.SubContent class="w-max min-w-[172px] max-w-[calc(100vw-32px)]">
+                    <For each={targets()}>
+                      {(target) => (
+                        <Menu.Item onSelect={() => props.onMove(props.entry(), target)}>
+                          <bdi dir="auto" class="min-w-0 truncate">
+                            {target.name}
+                          </bdi>
+                        </Menu.Item>
+                      )}
+                    </For>
+                  </Menu.SubContent>
+                </Menu.Portal>
+              </Menu.Sub>
+            </Show>
             <Menu.Item onSelect={() => props.onArchive(props.entry())}>
               {props.entry().session.time.archived !== undefined
                 ? language.t("common.unarchive")
@@ -1445,6 +1492,24 @@ function ConversationNav() {
     void inbox.archive(entry)
   }
 
+  /**
+   * The folders on the session's own server that it does not already sit in. They are the rows a drop targets, so the
+   * menu and a drag agree on what counts as another project.
+   */
+  const moveTargets = (entry: InboxEntry): SessionMoveTarget[] => {
+    const current = entry.ctx.projects.forSession(entry.session)?.worktree ?? entry.session.location.directory
+    const key = pathKey(current)
+
+    return projectGroups().flatMap((group) =>
+      group.server === entry.server && group.project && pathKey(group.directory) !== key
+        ? [{ name: group.name, directory: group.project.worktree, projectID: group.project.id }]
+        : [],
+    )
+  }
+
+  const moveSession = (entry: InboxEntry, target: SessionMoveTarget) =>
+    void inbox.relocate(entry, { directory: target.directory, projectID: target.projectID })
+
   // Bulk archiving runs through the same one-row path, so every picked session moves its cached row and closes its
   // tabs exactly the way the row menu would. The picker sees a snapshot taken here: the live list re-sorts on every
   // activity tick and sheds archived rows, which would shuffle the checkboxes under the pointer.
@@ -1762,6 +1827,8 @@ function ConversationNav() {
                       onArchive={archive}
                       onDelete={confirmDelete}
                       onBulkArchive={bulkArchive}
+                      moveTargets={moveTargets}
+                      onMove={moveSession}
                     />
                   )}
                 </Key>
@@ -1797,6 +1864,8 @@ function ConversationNav() {
                               onArchive={archive}
                               onDelete={confirmDelete}
                               onBulkArchive={bulkArchive}
+                              moveTargets={moveTargets}
+                              onMove={moveSession}
                             />
                           )}
                         </Key>
