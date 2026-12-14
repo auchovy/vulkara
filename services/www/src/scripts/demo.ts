@@ -402,12 +402,10 @@ async function play(demo: Demo, tocRows: HTMLElement[]) {
   demo.docFolioFoot.textContent = "1"
   await wait(620)
 
-  // 4. 回到对话：侧栏展开后自动折叠到 0，标题栏按钮同步，对话区占满全宽。
+  // 4. 回到对话：保持折叠，不先展开侧栏，标题栏按钮同步，对话区占满全宽。
   await click(demo.back)
-  setView(demo, "chat")
-  invalidate()
-  await wait(520)
   setSidebar(demo, true)
+  setView(demo, "chat")
   invalidate()
   await wait(340)
 
