@@ -1,5 +1,6 @@
 import { observeReducedMotion, prefersReducedMotion } from "@vulkara/ui/motion"
-import { onCleanup, onMount } from "solid-js"
+import { useTheme } from "@vulkara/ui/theme"
+import { onCleanup, onMount, Show } from "solid-js"
 
 type Vec3 = readonly [number, number, number]
 
@@ -52,6 +53,16 @@ const STARS: readonly Star[] = Array.from({ length: 44 }, (_, index) => ({
  * It sits on the backdrop layer, so the welcome wordmark and controls stay untouched on top.
  */
 export function HomeStarfield() {
+  const theme = useTheme()
+
+  return (
+    <Show when={theme.mode() === "dark"}>
+      <Starfield />
+    </Show>
+  )
+}
+
+function Starfield() {
   let canvas: HTMLCanvasElement | undefined
 
   onMount(() => {
