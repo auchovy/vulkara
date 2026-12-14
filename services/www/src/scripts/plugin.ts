@@ -1,37 +1,5 @@
-import {
-  ACESFilmicToneMapping,
-  AdditiveBlending,
-  AmbientLight,
-  BufferAttribute,
-  BufferGeometry,
-  CanvasTexture,
-  DirectionalLight,
-  Euler,
-  Group,
-  IcosahedronGeometry,
-  Line,
-  LineBasicMaterial,
-  LineSegments,
-  Mesh,
-  MeshBasicMaterial,
-  MeshStandardMaterial,
-  PerspectiveCamera,
-  PlaneGeometry,
-  Points,
-  PointsMaterial,
-  PMREMGenerator,
-  Quaternion,
-  Scene,
-  SphereGeometry,
-  Sprite,
-  SpriteMaterial,
-  SRGBColorSpace,
-  TorusGeometry,
-  Vector3,
-  WebGLRenderer,
-  WireframeGeometry,
-} from "three"
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js"
+import type { BufferAttribute, Vector3 } from "three"
+import { hasHardwareWebGL, isSoftwareRenderer, warmShaderPrograms, yieldTask } from "./warm"
 
 // 插件是一个原子：核是清单 METAINF，六颗电子绕核运行，对应包里其余六部分。
 // 拆开时电子离开轨道，落成六角形排布的部件图标；合并时收回轨道。
@@ -45,11 +13,10 @@ const parts = [
 ]
 
 const orbits = [
-  { radius: 1.16, speed: 0.62, euler: new Euler(1.18, 0.24, 0.42) },
-  { radius: 1.34, speed: -0.48, euler: new Euler(0.98, -0.38, -0.36) },
-  { radius: 1.5, speed: 0.4, euler: new Euler(1.44, 0.5, 0.92) },
-]
-const orbitQuats = orbits.map((orbit) => new Quaternion().setFromEuler(orbit.euler))
+  { radius: 1.16, speed: 0.62, euler: [1.18, 0.24, 0.42] },
+  { radius: 1.34, speed: -0.48, euler: [0.98, -0.38, -0.36] },
+  { radius: 1.5, speed: 0.4, euler: [1.44, 0.5, 0.92] },
+] as const
 
 const spreadRadius = 1.3
 const iconHalf = 0.35
@@ -59,31 +26,101 @@ const canvas = document.querySelector<HTMLCanvasElement>("[data-unpack]")
 // 拆包只是增强项：拿不到 WebGL 就留 CSS 的红色光晕。
 if (canvas) lazyStart(canvas)
 
-// 首次接近视口再创建 WebGL 上下文，且只初始化一次。
+// 接近视口且滚动停下后再创建 WebGL 上下文，且只初始化一次。
 function lazyStart(canvas: HTMLCanvasElement) {
   let controller: { setVisible(visible: boolean): void } | null = null
   let started = false
+  let near = false
+  let idle = 0
+
+  const begin = async () => {
+    if (started || !near) return
+    started = true
+    if (!hasHardwareWebGL()) {
+      observer.disconnect()
+      removeEventListener("scroll", schedule)
+      clearTimeout(idle)
+      canvas.hidden = true
+      return
+    }
+    try {
+      controller = await start(canvas)
+    } catch {
+      observer.disconnect()
+      removeEventListener("scroll", schedule)
+      clearTimeout(idle)
+      canvas.hidden = true
+      return
+    }
+    controller.setVisible(near)
+  }
+
+  // 滚动期间不做 WebGL 与 PMREM 初始化，停下后再开始，避免卡住滚动的帧。
+  const schedule = () => {
+    clearTimeout(idle)
+    if (started || !near) return
+    idle = window.setTimeout(begin, 180)
+  }
+
+  addEventListener("scroll", schedule, { passive: true })
+
   const observer = new IntersectionObserver(
     (entries) => {
-      const near = entries.some((entry) => entry.isIntersecting)
-      if (!started && near) {
-        started = true
-        try {
-          controller = start(canvas)
-        } catch {
-          observer.disconnect()
-          canvas.hidden = true
-          return
-        }
+      near = entries.some((entry) => entry.isIntersecting)
+      if (started) {
+        controller?.setVisible(near)
+        return
       }
-      controller?.setVisible(near)
+      if (near) schedule()
+      else clearTimeout(idle)
     },
     { rootMargin: "200px 0px", threshold: 0 },
   )
   observer.observe(canvas)
 }
 
-function start(canvas: HTMLCanvasElement) {
+async function start(canvas: HTMLCanvasElement) {
+  const {
+    ACESFilmicToneMapping,
+    AdditiveBlending,
+    AmbientLight,
+    BufferAttribute,
+    BufferGeometry,
+    CanvasTexture,
+    DirectionalLight,
+    Euler,
+    Group,
+    IcosahedronGeometry,
+    Line,
+    LineBasicMaterial,
+    LineSegments,
+    Mesh,
+    MeshBasicMaterial,
+    MeshStandardMaterial,
+    PerspectiveCamera,
+    PlaneGeometry,
+    Points,
+    PointsMaterial,
+    Quaternion,
+    Scene,
+    SphereGeometry,
+    Sprite,
+    SpriteMaterial,
+    SRGBColorSpace,
+    TorusGeometry,
+    Vector3,
+    WebGLRenderer,
+    WireframeGeometry,
+  } = await import("three")
+  const orbitQuats = orbits.map(({ euler: [x, y, z] }) => new Quaternion().setFromEuler(new Euler(x, y, z)))
+  const textureOf = (surface: HTMLCanvasElement | null) => {
+    if (!surface) return null
+    const texture = new CanvasTexture(surface)
+    texture.colorSpace = SRGBColorSpace
+    return texture
+  }
+  const glowTexture = () => textureOf(glowSurface())
+  const markTexture = (kind: string) => textureOf(markSurface(kind))
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches
   const figure = canvas.closest<HTMLElement>(".unpack")
   const marks = new Map<string, HTMLElement>(
@@ -106,23 +143,21 @@ function start(canvas: HTMLCanvasElement) {
     alpha: true,
     antialias: false,
     powerPreference: "default",
+    failIfMajorPerformanceCaveat: true,
   })
+  if (isSoftwareRenderer(renderer)) {
+    renderer.dispose()
+    renderer.forceContextLoss()
+    throw new Error("WebGL software renderer")
+  }
+  renderer.debug.checkShaderErrors = false
   renderer.setPixelRatio(Math.min(Math.max(devicePixelRatio, 1), 1.25))
   renderer.toneMapping = ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.08
   renderer.setClearColor(0x000000, 0)
+  await yieldTask()
 
   const scene = new Scene()
-  // 环境贴图等首次真正进视口再生成，省掉页面加载时的 PMREM 开销。
-  const ensureEnvironment = () => {
-    if (scene.environment) return
-    const room = new RoomEnvironment()
-    const pmrem = new PMREMGenerator(renderer)
-    scene.environment = pmrem.fromScene(room, 0.04).texture
-    scene.environmentIntensity = 0.36
-    pmrem.dispose()
-    room.dispose()
-  }
 
   const camera = new PerspectiveCamera(32, 1, 0.1, 80)
   camera.position.set(0, 0.35, 7)
@@ -453,6 +488,7 @@ function start(canvas: HTMLCanvasElement) {
   let began = performance.now()
   let running = false
   let inView = false
+  let ready = false
   let last = 0
   let lastTick = 0
 
@@ -487,7 +523,7 @@ function start(canvas: HTMLCanvasElement) {
     camera.aspect = width / height
     camera.updateProjectionMatrix()
     renderer.setSize(width, height, false)
-    if (reduce && scene.environment) draw(1, 0)
+    if (ready && reduce) draw(1, 0)
   }
 
   addEventListener(
@@ -504,21 +540,23 @@ function start(canvas: HTMLCanvasElement) {
   // 字体就绪只会改变标注宽度，量一次即可，不用重启渲染循环。
   document.fonts?.ready.then(() => {
     measure()
-    if (reduce && scene.environment) draw(1, 0)
+    if (ready && reduce) draw(1, 0)
   })
 
-  const applyRunning = () => setRunning(inView && !document.hidden && !reduce)
+  const applyRunning = () => setRunning(ready && inView && !document.hidden && !reduce)
   document.addEventListener("visibilitychange", applyRunning)
 
   layout()
+  // 着色器分帧预热完再开始绘制，避免首次 render 同步链接程序造成顿帧。
+  warmShaderPrograms(renderer, camera, scene).then(() => {
+    ready = true
+    if (reduce) draw(1, 0)
+    applyRunning()
+  })
 
   return {
     setVisible(visible: boolean) {
       inView = visible
-      if (visible) {
-        ensureEnvironment()
-        if (reduce) draw(1, 0)
-      }
       applyRunning()
     },
   }
@@ -531,7 +569,7 @@ function smooth(value: number, from: number, to: number) {
 }
 
 // 拆包后漂浮的部件图标，画在 512×512 的画布上。
-function markTexture(kind: string) {
+function markSurface(kind: string) {
   const size = 512
   const surface = document.createElement("canvas")
   surface.width = surface.height = size
@@ -620,12 +658,10 @@ function markTexture(kind: string) {
       break
   }
 
-  const texture = new CanvasTexture(surface)
-  texture.colorSpace = SRGBColorSpace
-  return texture
+  return surface
 }
 
-function glowTexture() {
+function glowSurface() {
   const size = 256
   const surface = document.createElement("canvas")
   surface.width = surface.height = size
@@ -638,7 +674,5 @@ function glowTexture() {
   gradient.addColorStop(1, "rgba(255, 60, 20, 0)")
   context.fillStyle = gradient
   context.fillRect(0, 0, size, size)
-  const texture = new CanvasTexture(surface)
-  texture.colorSpace = SRGBColorSpace
-  return texture
+  return surface
 }

@@ -1,72 +1,110 @@
-import {
-  ACESFilmicToneMapping,
-  AdditiveBlending,
-  AmbientLight,
-  BufferAttribute,
-  BufferGeometry,
-  CanvasTexture,
-  DirectionalLight,
-  Group,
-  IcosahedronGeometry,
-  LineBasicMaterial,
-  LineSegments,
-  Mesh,
-  MeshBasicMaterial,
-  MeshStandardMaterial,
-  PerspectiveCamera,
-  Points,
-  PointsMaterial,
-  Scene,
-  Sprite,
-  SpriteMaterial,
-  SRGBColorSpace,
-  TetrahedronGeometry,
-  TorusGeometry,
-  WebGLRenderer,
-  WireframeGeometry,
-} from "three"
+import { hasHardwareWebGL, isSoftwareRenderer, warmShaderPrograms, yieldTask } from "./warm"
 
 const canvas = document.querySelector<HTMLCanvasElement>("[data-stage]")
 
 // WebGL 是增强项：拿不到上下文就留 CSS 的静态光晕，别让页面其余部分跟着失败。
 if (canvas) lazyStart(canvas)
 
-// 首屏之外不提前创建 WebGL 上下文；首次接近视口再初始化，并且只初始化一次。
+// 首屏之外不提前创建 WebGL 上下文；接近视口且滚动停下后再初始化，并且只初始化一次。
 function lazyStart(canvas: HTMLCanvasElement) {
   let controller: { setVisible(visible: boolean): void } | null = null
   let started = false
+  let near = false
+  let idle = 0
+
+  const begin = async () => {
+    if (started || !near) return
+    started = true
+    if (!hasHardwareWebGL()) {
+      observer.disconnect()
+      removeEventListener("scroll", schedule)
+      clearTimeout(idle)
+      canvas.hidden = true
+      return
+    }
+    try {
+      controller = await start(canvas)
+    } catch {
+      observer.disconnect()
+      removeEventListener("scroll", schedule)
+      clearTimeout(idle)
+      canvas.hidden = true
+      return
+    }
+    controller.setVisible(near)
+  }
+
+  // 滚动期间不做 WebGL 初始化，停下后再开始，避免建上下文和编译着色器卡住滚动的帧。
+  const schedule = () => {
+    clearTimeout(idle)
+    if (started || !near) return
+    idle = window.setTimeout(begin, 180)
+  }
+
+  addEventListener("scroll", schedule, { passive: true })
+
   const observer = new IntersectionObserver(
     (entries) => {
-      const near = entries.some((entry) => entry.isIntersecting)
-      if (!started && near) {
-        started = true
-        try {
-          controller = start(canvas)
-        } catch {
-          observer.disconnect()
-          canvas.hidden = true
-          return
-        }
+      near = entries.some((entry) => entry.isIntersecting)
+      if (started) {
+        controller?.setVisible(near)
+        return
       }
-      controller?.setVisible(near)
+      if (near) schedule()
+      else clearTimeout(idle)
     },
     { rootMargin: "200px 0px", threshold: 0 },
   )
   observer.observe(canvas)
 }
 
-function start(canvas: HTMLCanvasElement) {
+async function start(canvas: HTMLCanvasElement) {
+  const {
+    ACESFilmicToneMapping,
+    AdditiveBlending,
+    AmbientLight,
+    BufferAttribute,
+    BufferGeometry,
+    CanvasTexture,
+    DirectionalLight,
+    Group,
+    IcosahedronGeometry,
+    LineBasicMaterial,
+    LineSegments,
+    Mesh,
+    MeshBasicMaterial,
+    MeshStandardMaterial,
+    PerspectiveCamera,
+    Points,
+    PointsMaterial,
+    Scene,
+    Sprite,
+    SpriteMaterial,
+    SRGBColorSpace,
+    TetrahedronGeometry,
+    TorusGeometry,
+    WebGLRenderer,
+    WireframeGeometry,
+  } = await import("three")
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches
   const renderer = new WebGLRenderer({
     canvas,
     alpha: true,
     antialias: false,
     powerPreference: "default",
+    failIfMajorPerformanceCaveat: true,
   })
+  if (isSoftwareRenderer(renderer)) {
+    renderer.dispose()
+    renderer.forceContextLoss()
+    throw new Error("WebGL software renderer")
+  }
+  renderer.debug.checkShaderErrors = false
   renderer.setPixelRatio(Math.min(Math.max(devicePixelRatio, 1), 1.25))
   renderer.toneMapping = ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.15
   renderer.setClearColor(0x000000, 0)
+  await yieldTask()
 
   const scene = new Scene()
   const camera = new PerspectiveCamera(34, 1, 0.1, 80)
@@ -156,6 +194,24 @@ function start(canvas: HTMLCanvasElement) {
   }
   stage.add(shards)
 
+  const glowTexture = () => {
+    const size = 256
+    const surface = document.createElement("canvas")
+    surface.width = surface.height = size
+    const context = surface.getContext("2d")
+    if (!context) return null
+
+    const gradient = context.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2)
+    gradient.addColorStop(0, "rgba(255, 130, 90, 0.95)")
+    gradient.addColorStop(0.32, "rgba(255, 72, 32, 0.34)")
+    gradient.addColorStop(1, "rgba(255, 60, 20, 0)")
+    context.fillStyle = gradient
+    context.fillRect(0, 0, size, size)
+    const texture = new CanvasTexture(surface)
+    texture.colorSpace = SRGBColorSpace
+    return texture
+  }
+
   const glow = new Sprite(
     new SpriteMaterial({
       map: glowTexture() ?? null,
@@ -194,6 +250,7 @@ function start(canvas: HTMLCanvasElement) {
   let baseY = 0
   let running = false
   let inView = false
+  let ready = false
   let lastDraw = 0
 
   const frame = () => {
@@ -253,7 +310,7 @@ function start(canvas: HTMLCanvasElement) {
     stage.position.x = portrait ? 0 : halfWidth * 0.44
     stage.scale.setScalar(portrait ? 0.8 : 0.96)
     baseY = portrait ? 1.5 : 0.06
-    renderOnce()
+    if (ready) renderOnce()
   }
 
   addEventListener(
@@ -267,11 +324,16 @@ function start(canvas: HTMLCanvasElement) {
 
   new ResizeObserver(layout).observe(canvas)
 
-  const applyRunning = () => setRunning(inView && !document.hidden && !reduce)
+  const applyRunning = () => setRunning(ready && inView && !document.hidden && !reduce)
   document.addEventListener("visibilitychange", applyRunning)
 
   layout()
-  if (reduce) renderOnce()
+  // 着色器分帧预热完再开始绘制，避免首次 render 在主线程同步链接程序卡住首屏。
+  warmShaderPrograms(renderer, camera, scene).then(() => {
+    ready = true
+    if (reduce) renderOnce()
+    applyRunning()
+  })
 
   return {
     setVisible(visible: boolean) {
@@ -281,20 +343,3 @@ function start(canvas: HTMLCanvasElement) {
   }
 }
 
-function glowTexture() {
-  const size = 256
-  const surface = document.createElement("canvas")
-  surface.width = surface.height = size
-  const context = surface.getContext("2d")
-  if (!context) return null
-
-  const gradient = context.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2)
-  gradient.addColorStop(0, "rgba(255, 130, 90, 0.95)")
-  gradient.addColorStop(0.32, "rgba(255, 72, 32, 0.34)")
-  gradient.addColorStop(1, "rgba(255, 60, 20, 0)")
-  context.fillStyle = gradient
-  context.fillRect(0, 0, size, size)
-  const texture = new CanvasTexture(surface)
-  texture.colorSpace = SRGBColorSpace
-  return texture
-}
