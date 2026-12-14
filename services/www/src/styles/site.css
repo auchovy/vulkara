@@ -213,7 +213,7 @@ textarea {
 
 .btn-primary {
   border-color: transparent;
-  background: var(--text);
+  background: #fff;
   color: #0a0a0c;
   font-weight: 550;
 }
@@ -222,7 +222,7 @@ textarea {
   border-color: transparent;
   background: #fff;
   color: #0a0a0c;
-  box-shadow: 0 10px 40px rgba(226, 69, 43, 0.28), 0 0 0 1px rgba(255, 255, 255, 0.2);
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.4);
   transform: translateY(-1px);
 }
 
@@ -351,10 +351,6 @@ textarea {
   align-items: flex-start;
   gap: 10px;
   margin-top: 34px;
-}
-
-.hero-actions > .btn {
-  height: 54px;
 }
 
 /* 首屏下载入口：两个平台按钮，悬停 / 聚焦弹出对应安装包卡片。 */
@@ -1182,13 +1178,14 @@ textarea {
   gap: 7px;
   height: 34px;
   padding: 0 15px;
-  border: 1px solid rgba(226, 69, 43, 0.4);
+  border: 1px solid transparent;
   border-radius: 999px;
-  color: #ff8869;
+  background: #fff;
+  color: #0a0a0c;
   font-family: var(--sans);
   font-size: 12.5px;
   font-weight: 600;
-  transition: background 0.2s var(--ease), border-color 0.2s var(--ease);
+  transition: transform 0.2s var(--ease), box-shadow 0.2s var(--ease);
 }
 
 .status a::after {
@@ -1196,8 +1193,8 @@ textarea {
 }
 
 .status a:hover {
-  border-color: rgba(255, 99, 64, 0.75);
-  background: rgba(226, 69, 43, 0.12);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+  transform: translateY(-1px);
 }
 
 /* ---------- manual ---------- */
@@ -1590,11 +1587,6 @@ textarea {
   .hero-actions {
     align-items: stretch;
     margin-top: 26px;
-  }
-
-  .hero-actions > .btn {
-    align-self: flex-start;
-    height: 46px;
   }
 
   .os-download {

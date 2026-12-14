@@ -21,11 +21,11 @@ const logos = {
 }
 
 const chapters = [
-  { n: "01", title: "简介与名词", summary: "插件概念、入口类型与名词", anchor: "s1" },
+  { n: "01", title: "简介与名词", summary: "插件格式、入口类型与名词", anchor: "s1" },
   { n: "02", title: "工程目录", summary: "入口、METAINF 与完整目录树", anchor: "s2" },
-  { n: "03", title: "打包与分发", summary: ".vix 包格式、打包脚本与安装", anchor: "s3" },
+  { n: "03", title: "打包与分发", summary: "gzip tar 结构、打包脚本与安装", anchor: "s3" },
   { n: "04", title: "API 参考", summary: "工具、技能、会话、GUI 与 RPC", anchor: "s4" },
-  { n: "05", title: "调试", summary: "确认插件、界面与工具加载", anchor: "s5" },
+  { n: "05", title: "调试", summary: "插件、界面与工具加载排查", anchor: "s5" },
   { n: "06", title: "错误信息对照", summary: "常见报错与原因", anchor: "s6" },
   { n: "07", title: "路径速查", summary: "插件目录与文件位置", anchor: "s7" },
   { n: "08", title: "能力边界与常见问题", summary: "限制说明与常见问答", anchor: "s8" },
@@ -39,11 +39,11 @@ const chapters = [
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="Vulkara 是一个开源的 AI agent 桌面客户端，在同一个窗口里读代码、跑命令、改文件、查知识库。"
+      content="Vulkara 是一个开源的 AI agent 桌面客户端，支持读写项目文件、执行命令、检索本地知识库、接入模型提供商和安装 .vix 插件。"
     />
     <meta name="theme-color" content="#08080a" />
     <meta property="og:title" content="Vulkara — 开源的 AI agent 桌面客户端" />
-    <meta property="og:description" content="读代码、跑命令、改文件、查知识库，都在一个桌面窗口里。" />
+    <meta property="og:description" content="读写项目文件、执行命令、检索本地知识库，在对话里调用模型和工具。" />
     <meta property="og:type" content="website" />
     <link rel="icon" type="image/svg+xml" href={`${base}favicon.svg`} />
     <title>Vulkara — 开源的 AI agent 桌面客户端</title>
@@ -88,7 +88,7 @@ const chapters = [
         <div class="hero-inner shell">
           <h1 data-reveal>Vulkara</h1>
           <p class="claim" data-reveal style="--delay: 60ms">
-            读代码、跑命令、改文件、查知识库，<br />都在一个桌面窗口里。
+            读写项目文件、运行命令、查知识库，<br />在对话里调用模型和工具。
           </p>
           <p class="hero-sub" data-reveal style="--delay: 120ms">开源的 AI agent 桌面客户端。</p>
           <div class="hero-actions" data-reveal style="--delay: 180ms">
@@ -189,9 +189,6 @@ const chapters = [
                 </div>
               </div>
             </div>
-            <a class="btn hero-source" href={github} target="_blank" rel="noopener">
-              查看源码<span class="arrow">↗</span>
-            </a>
           </div>
           <p class="hero-meta" data-reveal style="--delay: 240ms">
             Windows · macOS<span>/</span>开源<span>/</span>支持 .vix 插件
@@ -203,9 +200,9 @@ const chapters = [
         <div class="shell">
           <div class="section-head" data-reveal>
             <p class="kicker">01 / 工作区</p>
-            <h2>对话和知识库在同一个窗口</h2>
+            <h2>知识库检索与引用</h2>
             <p class="section-lead">
-              左侧是导航和会话列表，右侧是对话。知识库内置 bge-base-zh-v1.5 向量模型，在本地为资料建立语义索引，对话里的回答会引用检索到的文档内容。
+              知识库内置 bge-base-zh-v1.5 向量模型，导入的文件夹和文档在本地切成片段并生成向量；在对话里提问时，按语义检索相关片段，回答引用原文段落。
             </p>
           </div>
 
@@ -946,9 +943,9 @@ const chapters = [
         <div class="shell">
           <div class="section-head" data-reveal>
             <p class="kicker">02 / 插件</p>
-            <h2>VIX 插件模块</h2>
+            <h2>插件是一份 .vix 文件</h2>
             <p class="section-lead">
-              .vix 是插件的单文件安装包，内含清单 METAINF、package.json，以及可选的 server、gui、tui、rpc 和 skills。
+              .vix 是 gzip 压缩的 tar 包，安装后解包到 ~/.vulkara/vix/&lt;id&gt;/，宿主监听该目录，自动发现、加载和热更新。
             </p>
           </div>
 
@@ -956,7 +953,7 @@ const chapters = [
             <dl class="parts" data-reveal>
               <div>
                 <dt>METAINF</dt>
-                <dd>清单：id、版本、入口、技能与配置</dd>
+                <dd>清单：id、版本、入口、展示信息与校验和</dd>
               </div>
               <div>
                 <dt>package.json</dt>
@@ -976,7 +973,7 @@ const chapters = [
               </div>
               <div>
                 <dt>rpc</dt>
-                <dd>RPC 契约入口，供界面跨进程调用</dd>
+                <dd>RPC 契约入口，供界面与其他插件调用</dd>
               </div>
               <div>
                 <dt>skills</dt>
@@ -988,7 +985,7 @@ const chapters = [
               class="unpack"
               data-reveal
               role="img"
-              aria-label="插件由清单 METAINF 和 package.json、server、gui、tui、rpc、skills 六部分组成。"
+              aria-label="插件包含必需的清单 METAINF 与 package.json，以及 server、gui、tui、rpc、skills 入口。"
             >
               <canvas data-unpack aria-hidden="true"></canvas>
               <div class="unpack-marks" aria-hidden="true">
@@ -1008,11 +1005,8 @@ const chapters = [
       <section class="section" id="features">
         <div class="shell">
           <div class="section-head" data-reveal>
-            <p class="kicker">03 / 能力</p>
-            <h2>客户端内置的能力</h2>
-            <p class="section-lead">
-              知识库与本地语义索引、.vix 插件、模型提供商、项目文件读写、工具调用、定时任务与内置技能，都在同一个客户端里。
-            </p>
+            <p class="kicker">03 / 功能</p>
+            <h2>客户端功能</h2>
           </div>
 
           <div class="features">
@@ -1022,7 +1016,7 @@ const chapters = [
                 <span>知识库</span>
               </div>
               <h3>本地语义索引</h3>
-              <p>内置 bge-base-zh-v1.5 向量模型，在本地为导入的文档建立语义索引；对话里的回答会引用检索到的文档内容。</p>
+              <p>支持导入文件夹或单个文档，拆成片段后用内置 bge-base-zh-v1.5 在本地生成向量，对话里按语义检索相关片段并引用原文。</p>
               <div class="feature-art" aria-hidden="true">
                 <div class="art-panel art-kb">
                   <div class="art-kb-query">
@@ -1043,7 +1037,7 @@ const chapters = [
                 <span>插件</span>
               </div>
               <h3>.vix 单文件插件</h3>
-              <p>把服务端、界面、RPC 与技能打成一个 .vix 文件，安装后自动加载。</p>
+              <p>一个 .vix 包里按入口拆分服务端、桌面界面、终端界面、RPC 契约和技能，宿主监听安装目录，放入后自动加载并热更新。</p>
               <div class="feature-art" aria-hidden="true">
                 <div class="art-panel art-vix">
                   <div class="art-vix-head">
@@ -1069,7 +1063,7 @@ const chapters = [
                 <span>模型</span>
               </div>
               <h3>连接模型提供商</h3>
-              <p>支持连接模型提供商与自定义提供商，在对话里切换模型。</p>
+              <p>连接 Anthropic、OpenAI、Google、xAI 等模型提供商或自定义提供商，在对话里为当前会话切换模型。</p>
               <div class="feature-art" aria-hidden="true">
                 <div class="art-panel">
                   <div class="art-providers">
@@ -1088,7 +1082,7 @@ const chapters = [
                 <span>项目</span>
               </div>
               <h3>读写项目文件</h3>
-              <p>读取源码、写入改动、执行命令和测试，工具调用直接作用于项目目录。</p>
+              <p>在项目工作目录里读取源码、修改文件、运行命令和测试，改动直接写入磁盘。</p>
               <div class="feature-art" aria-hidden="true">
                 <div class="art-diff">
                   <span class="minus">- const timeout = 30_000</span>
@@ -1103,7 +1097,7 @@ const chapters = [
                 <span>工具</span>
               </div>
               <h3>工具调用过程可见</h3>
-              <p>搜索代码、修改文件、创建定时任务，工具调用与结果在对话的运行记录里展开。</p>
+              <p>搜索代码、修改文件、执行命令等工具调用按顺序显示在对话里，附带参数与结果。</p>
               <div class="feature-art" aria-hidden="true">
                 <div class="art-panel art-run">
                   <div class="art-run-row">
@@ -1125,7 +1119,7 @@ const chapters = [
                 <span>自动化</span>
               </div>
               <h3>定时任务与技能</h3>
-              <p>定时任务按计划触发会话并保存运行结果；内置技能随客户端提供，始终可供模型使用。</p>
+              <p>定时任务按设定时间在项目工作目录里运行会话，记录运行次数、最近输出与执行日志；技能用 SKILL.md 写明指令，模型可按需加载，内置技能始终可用。</p>
               <div class="feature-art" aria-hidden="true">
                 <div class="art-panel art-schedule">
                   <div class="art-schedule-row">
@@ -1148,7 +1142,7 @@ const chapters = [
           <div class="section-head download-head" data-reveal>
             <p class="kicker">04 / 下载</p>
             <h2>下载 Vulkara</h2>
-            <p class="section-lead">Windows 与 macOS 安装包，选择平台下载。</p>
+            <p class="section-lead">Windows x64 安装包，macOS 磁盘映像（Apple 芯片 / Intel 芯片）。</p>
             <div class="history" id="history-section" hidden>
               <button type="button" class="btn btn-small" id="history-open" aria-haspopup="dialog">
                 历史版本
@@ -1189,7 +1183,7 @@ const chapters = [
           <div class="section-head" data-reveal>
             <p class="kicker">05 / 手册</p>
             <h2>插件开发手册</h2>
-            <p class="section-lead">.vix 的结构、打包、API 与调试。</p>
+            <p class="section-lead">.vix 包结构、入口规范、打包脚本、API 与调试方法。</p>
           </div>
 
           <ol class="chapters">
