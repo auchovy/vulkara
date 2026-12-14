@@ -774,10 +774,9 @@ html[data-replica-window="translucent"] [data-slot="replica-titlebar-side"] {
   background-origin: border-box;
 }
 
-/* An opaque window drops the system material. The brand lamp belongs to the home page's own layer, not to the
-   chrome: over the near-white navigation column it read as a green cast, so light paints the column's flat tone and
-   only dark keeps the faint glow, where it stays a light rather than a tint. Same geometry as the glass version above,
-   because the top light's centre belongs to the window's edge rather than to either box. */
+/* An opaque window drops the system material, but the navigation column keeps the brand lamp: the same two-light
+   wash as the glass surface. Same geometry as the glass version above, because the top light's centre belongs to the
+   window's edge rather than to either box. */
 html[data-os="macos"][data-color-scheme="dark"] [data-slot="replica-sidebar"] {
   background-image:
     radial-gradient(120% calc(46vh - 20px) at 50% 0%, var(--replica-light-top), transparent 68%),
@@ -1781,13 +1780,6 @@ html[data-os="windows"] [data-replica] #review-panel [data-slot="tabs-list"] {
   background: var(--color-main);
 }
 
-/* On the home page the titlebar segment and the workspace carry a transparent fill while the starfield is mounted, so
-   the canvas reaches the top edge; with a sidebar open they keep their ordinary opaque surface. Windows' workspace
-   sheet is the one panel that still paints its own fill. */
-html[data-os="windows"] [data-slot="replica-main"][data-empty] [data-slot="workspace-sheet"] {
-  background: transparent;
-}
-
 /* The field arrives as a single slow wash instead of popping in behind the collapsing sidebar. */
 @keyframes home-starfield-in {
   from {
@@ -1864,4 +1856,22 @@ html[data-os="windows"]
   [data-slot="session-side-panel-actions"] {
   height: var(--panel-head-height);
   padding-block-end: var(--titlebar-views-height);
+}
+
+/* Light mode keeps the same wash on the navigation column and its head so the chrome reads as one lit surface in both
+   schemes. Placed after the platform blocks so it rides on top of their opaque fills without resetting their colour. */
+html:not([data-color-scheme="dark"]) [data-slot="replica-sidebar"] {
+  background-image:
+    radial-gradient(120% calc(46vh - 20px) at 50% 0%, var(--replica-light-top), transparent 68%),
+    radial-gradient(120% calc(34vh - 15px) at 50% 100%, var(--replica-light-bottom), transparent 70%);
+  background-repeat: no-repeat;
+  background-origin: border-box;
+  background-position: 0 calc(-1 * var(--titlebar-height)), 0 0;
+}
+
+html:not([data-color-scheme="dark"]) [data-slot="replica-titlebar-side"] {
+  background-image: radial-gradient(120% calc(46vh - 20px) at 50% 0%, var(--replica-light-top), transparent 68%);
+  background-repeat: no-repeat;
+  background-origin: border-box;
+  background-position: 0 calc(-1 * var(--titlebar-height)), 0 0;
 }

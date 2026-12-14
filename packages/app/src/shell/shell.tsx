@@ -455,7 +455,11 @@ function ReplicaLayer(props: ParentProps) {
           {/* The one workspace surface: every route mounts inside this container instead of each screen painting its
               own sheet, so the fill and the corner belong to the workspace rather than to a session, a module or a
               plugin. It clips, so nothing inside reaches the caption strip above it. */}
-          <div data-slot="workspace-sheet" class="relative flex min-h-0 min-w-0 flex-1 flex-col">
+          <div
+            data-slot="workspace-sheet"
+            class="relative flex min-h-0 min-w-0 flex-1 flex-col"
+            style={{ "background-color": starfield() ? "transparent" : undefined }}
+          >
             {/* Session screens are painted by the stage, outside the routed page, so switching conversations
                 hides a layer instead of rebuilding the transcript. It is always mounted: a layer has to outlive
                 a visit to Home or Settings, or coming back would rebuild the session it was meant to keep. */}
