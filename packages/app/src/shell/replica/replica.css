@@ -1780,30 +1780,34 @@ html[data-os="windows"] [data-replica] #review-panel [data-slot="tabs-list"] {
   background: var(--color-main);
 }
 
-/* The home starfield sits behind the whole window, so the bar's workspace segment and the page below it read as one
-   surface all the way to the top edge. The columns keep their own fills; every panel between them sheds its own so
-   the field is not cut off at the bar. The light field stays on top of the canvas as a faint wash. */
-[data-replica] [data-slot="replica-titlebar"][data-empty] {
+/* The dark home starfield sits behind the whole window, so the bar's workspace segment and the page below it read as
+   one surface all the way to the top edge. The columns keep their own fills; every panel between them sheds its own
+   so the field is not cut off at the bar. The light field stays on top of the canvas as a faint wash. Light mode has
+   no starfield and keeps its original surfaces. */
+[data-color-scheme="dark"] [data-replica] [data-slot="replica-titlebar"][data-empty] {
   background: transparent;
 }
 
-[data-replica] [data-slot="replica-titlebar"][data-empty] [data-slot="replica-titlebar-main"] {
+[data-color-scheme="dark"] [data-replica] [data-slot="replica-titlebar"][data-empty] [data-slot="replica-titlebar-main"] {
   background-color: transparent;
   background-image: var(--replica-light-field-empty);
   background-attachment: fixed;
 }
 
-[data-replica] [data-slot="replica-titlebar"][data-empty] + [data-slot="replica-shell"] {
+[data-color-scheme="dark"] [data-replica] [data-slot="replica-titlebar"][data-empty] + [data-slot="replica-shell"] {
   background-color: transparent;
 }
 
-[data-replica] [data-slot="replica-main"][data-empty] {
+[data-color-scheme="dark"] [data-replica] [data-slot="replica-main"][data-empty] {
   background-color: transparent;
   background-image: var(--replica-light-field-empty);
   background-attachment: fixed;
 }
 
-html[data-os="windows"] [data-replica] [data-slot="replica-main"][data-empty] [data-slot="workspace-sheet"] {
+html[data-os="windows"][data-color-scheme="dark"]
+  [data-replica]
+  [data-slot="replica-main"][data-empty]
+  [data-slot="workspace-sheet"] {
   background: transparent;
 }
 
