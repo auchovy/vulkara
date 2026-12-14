@@ -120,7 +120,7 @@ public class CatalogController {
                     new NoSuchElementException(
                         "plugin has no README: " + id + "@" + artifact.version()));
 
-    return ResponseEntity.ok().contentType(MARKDOWN).body(readme);
+    return ResponseEntity.ok().contentType(MARKDOWN).cacheControl(REVALIDATE).body(readme);
   }
 
   /**

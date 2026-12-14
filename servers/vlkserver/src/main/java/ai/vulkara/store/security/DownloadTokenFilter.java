@@ -8,6 +8,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -40,6 +41,8 @@ public class DownloadTokenFilter extends OncePerRequestFilter {
   protected void doFilterInternal(
       HttpServletRequest request, HttpServletResponse response, FilterChain chain)
       throws ServletException, IOException {
+    // 令牌换来的字节只属于这次请求；共享缓存若存下一份，等于替所有人绕过了令牌。
+    response.setHeader(HttpHeaders.CACHE_CONTROL, "private");
     var expected = properties.downloadToken();
     var provided = token(request);
 

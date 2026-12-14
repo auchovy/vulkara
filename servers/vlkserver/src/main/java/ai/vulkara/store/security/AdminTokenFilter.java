@@ -8,6 +8,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -29,6 +30,8 @@ public class AdminTokenFilter extends OncePerRequestFilter {
   protected void doFilterInternal(
       HttpServletRequest request, HttpServletResponse response, FilterChain chain)
       throws ServletException, IOException {
+    // 管理端响应取决于请求里的令牌，任何共享缓存都不能留一份再发给别人；401 同理。
+    response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
     var expected = properties.adminToken();
     var provided = token(request);
 
