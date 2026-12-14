@@ -25,6 +25,7 @@ import { same } from "@/runtime/persistence/equality"
 import { sessionTabPane, type SessionPane, type SessionTabs } from "@/shell/state/session-tabs"
 import { Persist, persisted } from "@/runtime/persistence/storage"
 import { Persistence } from "@/runtime/persistence/schema"
+import { useSessionLayerActive } from "@/session/selection"
 import { usePluginHost } from "./host"
 import { Contribution } from "./render"
 import { usePluginAttachment } from "./attachment"
@@ -552,6 +553,10 @@ export function RegionContent(props: {
   screen: SessionScreen
   frame: Omit<PanelFrame, "visible" | "open"> & { shown: Accessor<boolean> }
 }) {
+  // A parked layer keeps its DOM under `content-visibility: hidden`, but a plugin's native embed paints above the app
+  // whatever CSS says, so a panel in a layer that is not routed has to read as off screen.
+  const layerActive = useSessionLayerActive()
+
   const groups = createMemo(() =>
     Array.from(new Set(props.pane.entries().flatMap((entry) => (entry.tab.group ? [groupKey(entry)] : [])))),
   )
@@ -607,7 +612,7 @@ export function RegionContent(props: {
                   <PanelContext.Provider
                     value={{
                       ...props.frame,
-                      visible: () => props.frame.shown() && active(),
+                      visible: () => props.frame.shown() && active() && layerActive(),
                       open: () => props.pane.openFor(plugin),
                     }}
                   >
@@ -652,7 +657,7 @@ export function RegionContent(props: {
                   <PanelContext.Provider
                     value={{
                       ...props.frame,
-                      visible: () => props.frame.shown() && shown(),
+                      visible: () => props.frame.shown() && shown() && layerActive(),
                       open: () => props.pane.openFor(plugin),
                     }}
                   >
@@ -704,10 +709,12 @@ export function MobilePanel(props: {
   visible: boolean
   open: Accessor<readonly string[]>
 }): JSX.Element {
+  const layerActive = useSessionLayerActive()
+
   return (
     <PanelContext.Provider
       value={{
-        visible: () => props.visible,
+        visible: () => props.visible && layerActive(),
         present: () => props.visible,
         placement: () => "mobile",
         reserve: () => false,
@@ -746,6 +753,7 @@ export function MainPanel(props: {
   visible: boolean
 }): JSX.Element {
   const host = usePluginHost()
+  const layerActive = useSessionLayerActive()
 
   const entry = createMemo((): RegionEntry | undefined => {
     const item = host.items(BuiltinPanel).find((item) => panelKey(item.plugin, item.value.id) === props.panel)
@@ -764,7 +772,7 @@ export function MainPanel(props: {
         <div data-slot="session-main-panel" class="flex size-full min-h-0 flex-col overflow-hidden">
           <PanelContext.Provider
             value={{
-              visible: () => props.visible,
+              visible: () => props.visible && layerActive(),
               present: () => true,
               placement: () => "side",
               reserve: () => false,

@@ -70,7 +70,10 @@ export interface PanelSidebar {
 
 /** Where a panel render is shown. Read it with `usePanel`. */
 export interface PanelFrame {
-  /** Region open and this tab selected. */
+  /**
+   * On screen: this is the tab its pane shows, in the session layer the shell is routing. Read it to pause work that
+   * only matters while the tab shows; the host hides a plugin's native embed from it.
+   */
   readonly visible: Accessor<boolean>
   /** Kept on screen while the region animates closed. */
   readonly present: Accessor<boolean>
