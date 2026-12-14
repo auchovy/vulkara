@@ -9,6 +9,7 @@
  */
 
 #include <errno.h>
+#include <limits.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -23,6 +24,7 @@ struct policy_rule {
         char *name;
         char **deny;
         size_t ndeny;
+        int maxargs; /* 位置参数上限；-1 表示不限 */
 };
 
 static struct policy_rule *g_policy;
@@ -43,14 +45,46 @@ static struct policy_rule *policy_add(const char *name)
 
         g_policy = xrealloc(g_policy, sizeof(*g_policy) * (g_policy_n + 1));
         rule = &g_policy[g_policy_n++];
-        *rule = (struct policy_rule){.name = xstrdup(name)};
+        *rule = (struct policy_rule){.name = xstrdup(name), .maxargs = -1};
 
         return rule;
 }
 
 /*
+ * 解析 `maxargs=N`：位置参数个数上限。flag 列表表达不了这类限制，
+ * 而有的只读命令靠第二个位置参数写文件（`uniq INPUT OUTPUT`）。
+ * 同一命令出现在多个来源时取最小值，只收紧不放松。
+ */
+static void policy_parse_maxargs(struct policy_rule *rule, const char *p,
+                                 size_t len)
+{
+        static const char prefix[] = "maxargs=";
+        const size_t plen = sizeof(prefix) - 1;
+        char *number;
+        char *stop;
+        long n;
+
+        if (len <= plen || strncmp(p, prefix, plen) != 0)
+                die("policy: expected a flag or maxargs=N, got '%.*s'",
+                    (int)len,
+                    p);
+
+        number = xstrndup(p + plen, len - plen);
+        errno = 0;
+        n = strtol(number, &stop, 10);
+
+        if (errno || stop == number || *stop || n < 0 || n > INT_MAX)
+                die("policy: bad maxargs: %s", number);
+
+        free(number);
+
+        if (rule->maxargs < 0 || n < rule->maxargs)
+                rule->maxargs = (int)n;
+}
+
+/*
  * 解析一条规则：第一个 token 是命令名，其后的 token 是它绝不能收到的
- * flag。策略文件的一行和内联规则串的一段走同一条路径。
+ * flag 或 maxargs=N 上限。策略文件的一行和内联规则串的一段走同一条路径。
  */
 static void policy_parse_rule(char *p)
 {
@@ -98,7 +132,7 @@ static void policy_parse_rule(char *p)
         *end = saved;
         p = end;
 
-        /* 命令之后的 token 是该命令绝不能收到的 flag。 */
+        /* 命令之后的 token 是它绝不能收到的 flag，或者 maxargs=N 上限。 */
         for (;;) {
                 while (*p == ' ' || *p == '\t')
                         p++;
@@ -110,14 +144,20 @@ static void policy_parse_rule(char *p)
                 while (*end && *end != '\n' && *end != ' ' && *end != '\t')
                         end++;
 
-                if (end - p < 2 || *p != '-')
-                        die("policy: expected a flag, got '%.*s'",
-                            (int)(end - p),
-                            p);
+                if (*p == '-') {
+                        if (end - p < 2)
+                                die("policy: expected a flag, got '%.*s'",
+                                    (int)(end - p),
+                                    p);
 
-                rule->deny = xrealloc(rule->deny,
-                                      sizeof(char *) * (rule->ndeny + 1));
-                rule->deny[rule->ndeny++] = xstrndup(p, (size_t)(end - p));
+                        rule->deny = xrealloc(rule->deny,
+                                              sizeof(char *) *
+                                                      (rule->ndeny + 1));
+                        rule->deny[rule->ndeny++] =
+                                xstrndup(p, (size_t)(end - p));
+                } else {
+                        policy_parse_maxargs(rule, p, (size_t)(end - p));
+                }
 
                 p = end;
         }
@@ -259,6 +299,43 @@ const char *policy_denied_flag(const char *name, char *const argv[], int start)
         return NULL;
 }
 
+/*
+ * 位置参数个数：跳过选项和 `--`。不认识哪个选项带值，所以 `-f 2` 里的
+ * 2 也算位置参数；带空格的选项值要用粘连或等号写法。
+ */
+static size_t positional_args(char *const argv[], int start)
+{
+        size_t n = 0;
+        bool opts_done = false;
+
+        for (int i = start + 1; argv[i]; i++) {
+                if (!opts_done && strcmp(argv[i], "--") == 0) {
+                        opts_done = true;
+                        continue;
+                }
+
+                if (opts_done || argv[i][0] != '-' || argv[i][1] == '\0')
+                        n++;
+        }
+
+        return n;
+}
+
+/* 位置参数超过规则的 maxargs 时返回 true，并把上限写入 *max。 */
+bool policy_too_many_args(const char *name, char *const argv[], int start,
+                          size_t *max)
+{
+        struct policy_rule *rule = policy_find(name);
+
+        if (!rule || rule->maxargs < 0 ||
+            positional_args(argv, start) <= (size_t)rule->maxargs)
+                return false;
+
+        *max = (size_t)rule->maxargs;
+
+        return true;
+}
+
 size_t policy_count(void)
 {
         return g_policy_n;
@@ -277,6 +354,14 @@ void policy_text(struct strbuf *out)
                 for (size_t j = 0; j < g_policy[i].ndeny; j++) {
                         str_putc(out, ' ');
                         str_puts(out, g_policy[i].deny[j]);
+                }
+
+                if (g_policy[i].maxargs >= 0) {
+                        char max[16];
+
+                        snprintf(max, sizeof(max), " maxargs=%d",
+                                 g_policy[i].maxargs);
+                        str_puts(out, max);
                 }
 
                 str_putc(out, '\n');

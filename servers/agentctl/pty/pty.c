@@ -1148,9 +1148,20 @@ static int exec_pipeline(struct pipeline *pl, bool child_mode)
 
                 const char *denied =
                         policy_denied_flag(name, ex[i].argv, 0);
+                size_t maxargs;
 
                 if (denied) {
                         warnx("denied: '%s' does not take %s", name, denied);
+                        status = 126;
+                        goto out;
+                }
+
+                if (policy_too_many_args(name, ex[i].argv, 0, &maxargs)) {
+                        warnx("denied: '%s' takes at most %zu positional "
+                              "argument%s",
+                              name,
+                              maxargs,
+                              maxargs == 1 ? "" : "s");
                         status = 126;
                         goto out;
                 }

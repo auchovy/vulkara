@@ -113,15 +113,23 @@ added to the earlier ones, and a command's denied flags are the union of every
 rule for that name, so an external rule can add bans but never remove one.
 
 A policy file holds one rule per line. The first token is the name; every token
-after it is a flag that command must never receive.
+after it is a flag that command must never receive, or `maxargs=N`, a cap on
+the number of positional arguments.
 
 ```conf
 ls
 cat
 grep
 sort -o --output --compress-program
+uniq maxargs=1
 find -exec -execdir -ok -okdir -delete -fprint -fprint0 -fprintf -fls
 ```
+
+`maxargs` covers the commands that write through a positional argument no flag
+names: `uniq INPUT OUTPUT` truncates OUTPUT, so it gets `maxargs=1`. The count
+skips options and `--`, but it does not know which options take a value, so
+`uniq -f 2 FILE` counts as two arguments; write `-f2` or
+`--skip-fields=2`.
 
 `--policy` (and `PTY_POLICY`) also takes an inline rule string, separated by
 `;` (newlines work too), when the value is not an existing regular file:

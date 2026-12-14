@@ -12,6 +12,8 @@ void policy_load_source(const char *value);
 bool policy_empty(void);
 bool policy_allows(const char *name);
 const char *policy_denied_flag(const char *name, char *const argv[], int start);
+bool policy_too_many_args(const char *name, char *const argv[], int start,
+                          size_t *max);
 size_t policy_count(void);
 const char *policy_name(size_t i);
 
