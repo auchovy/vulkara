@@ -385,24 +385,22 @@ function SessionRow(props: {
       .catch(() => undefined)
   }
 
-  // A branch conversation starts in its own worktree of the project rather than on a draft page: the user asked for a
-  // separate checkout, so open a real session there and report a failed creation instead of leaving a blank draft.
+  // A branch carries the conversation: fork it through its newest message, then move the copy into a worktree of the
+  // same project so the two branches diverge from the same history.
   const createBranch = async () => {
     const entry = props.entry()
+    const ctx = entry.ctx
     const directory = entry.session.location.directory
-    const root = entry.ctx.data.location.info({ directory })?.project.canonical ?? directory
+    const root = ctx.data.location.info({ directory })?.project.canonical ?? directory
 
     try {
-      const created = await createWorktree({ api: entry.ctx.sdk.api, data: entry.ctx.data, directory: root })
+      const forked = await ctx.sdk.api.session.fork({ sessionID: entry.session.id })
+      ctx.data.session.remember(forked)
 
-      const session = entry.ctx.data.session.create({
-        location: { directory: created },
-        model: entry.session.model,
-        agent: entry.session.agent,
-      })
+      const created = await createWorktree({ api: ctx.sdk.api, data: ctx.data, directory: root })
+      await ctx.sdk.api.session.move({ sessionID: forked.id, directory: created })
 
-      await session.request
-      navigate(sessionHref(entry.server, session.id))
+      navigate(sessionHref(entry.server, forked.id))
     } catch (cause: unknown) {
       showToast({
         title: language.t("common.requestFailed"),
@@ -456,7 +454,7 @@ function SessionRow(props: {
         { id: "sessionSettings", label: language.t("session.settings.menu"), icon: "settings" },
         { id: "projectSettings", label: language.t("project.settings.menu"), icon: "project" },
         { type: "separator" },
-        // A branch is a new draft on a fresh worktree of the same directory, so the conversation continues there.
+        // A branch keeps the history it was made from and continues in a checkout of its own.
         { id: "createBranch", label: language.t("common.createBranch"), icon: "branch" },
         { type: "separator" },
         {
