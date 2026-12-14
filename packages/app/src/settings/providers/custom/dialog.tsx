@@ -314,6 +314,7 @@ export function DialogCustomProvider(props: {
   const [pendingActive, setPendingActive] = createSignal<string>()
   createEffect(() => {
     const active = props.accounts?.activeID
+
     if (active && active === pendingActive()) setPendingActive(undefined)
   })
 
@@ -323,13 +324,16 @@ export function DialogCustomProvider(props: {
     if (!accounts || accounts.activeID === account.id || accountBusy()) return
     setAccountBusy(account.id)
     setPendingActive(account.id)
+
     const switched = await accountActions.activate({
       integrationID: accounts.integrationID,
       provider: providerName(),
       account,
     })
+
     // 失败时收回乐观值，勾选回到服务器上的真实账户；activate 自己已经弹过提示。
     if (!switched) setPendingActive(undefined)
+
     props.onAccountChanged?.()
     setAccountBusy(undefined)
   }
@@ -486,7 +490,9 @@ export function DialogCustomProvider(props: {
                       </div>
                     </div>
 
-                    <Show when={props.accounts && props.accounts.items.length > 0 ? props.accounts : undefined}>
+                    {/* The accounts carry the key a saved provider stores, so this group is the only route to it and has
+                        to render even before the list arrives. A sheet without it left the key with nowhere to show. */}
+                    <Show when={props.accounts}>
                       {(accounts) => (
                         <div class="settings-provider-dialog-group">
                           <div class="settings-provider-dialog-group-head">
@@ -497,6 +503,11 @@ export function DialogCustomProvider(props: {
                               {language.t("settings.providers.account.instant")}
                             </span>
                           </div>
+                          <Show when={accounts().items.length === 0}>
+                            <p class="settings-provider-dialog-hint">
+                              {language.t("settings.providers.account.empty")}
+                            </p>
+                          </Show>
                           <ProviderAccountList
                             accounts={accounts().items}
                             activeID={pendingActive() ?? accounts().activeID}

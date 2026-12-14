@@ -1490,6 +1490,7 @@ export const dict = {
   "settings.providers.connected.environmentDescription": "Connected from your environment variables",
   "settings.providers.account.manage.menu": "Manage accounts…",
   "settings.providers.account.group": "Accounts",
+  "settings.providers.account.empty": "No key is stored for this provider yet.",
   "settings.providers.account.instant": "Changes save immediately",
   "settings.providers.row.menu": "{{provider}} options",
   "settings.providers.row.manage": "Manage",

@@ -334,23 +334,25 @@ export const SettingsProviders: Component<{
   ])
 
   // The accounts a custom provider already stores, read from the same lists the row does, so switching or renaming one
-  // inside the dialog needs no second source of truth.
+  // inside the dialog needs no second source of truth. An empty list still travels: the sheet shows its add form
+  // instead of dropping the only place a saved provider's key can be reached.
   const providerAccountList = (provider: CustomProvider) => {
     const current = integrations.list().find((entry) => entry.id === provider.id)
-    const items = providerAccounts(current)
-
-    if (items.length === 0) return undefined
 
     return {
       integrationID: current?.id ?? provider.id,
       activeID: activeProviderAccount(current, isActiveCredential)?.id,
-      items,
+      items: providerAccounts(current),
     }
   }
 
   // The custom provider form is one sheet: a list row opens it for editing, the add row for creation. The sheet closes
   // itself, so the list only hears the close to refetch the document it rendered from.
   const openEditor = (provider?: CustomProvider) => {
+    // The key the sheet masks comes from this list, and a provider created moments ago stored its key after the list
+    // was loaded, so the sheet would show an account with no secret behind it.
+    if (provider) void credentials.refetch()
+
     dialog.show(
       () => (
         <DialogCustomProvider
@@ -395,7 +397,7 @@ export const SettingsProviders: Component<{
           providerID={provider.id}
           name={provider.name}
           models={provider.models.length}
-          accounts={providerAccountList(provider)?.items.length ?? 0}
+          accounts={providerAccountList(provider).items.length}
           onDeleted={() => void config.refetch()}
         />
       ),

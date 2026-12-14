@@ -653,6 +653,7 @@ export const dict = {
   "settings.providers.tag.other": "其他",
   "settings.providers.account.manage.menu": "管理账户…",
   "settings.providers.account.group": "账户",
+  "settings.providers.account.empty": "这个提供商还没有保存密钥。",
   "settings.providers.account.instant": "更改会立即保存",
   "settings.providers.row.menu": "{{provider}} 选项",
   "settings.providers.row.manage": "管理",
