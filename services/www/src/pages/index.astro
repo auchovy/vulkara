@@ -1083,37 +1083,37 @@ const chapters = [
                           </header>
                           <div class="review-code" data-diff-file="upload">
                             <div class="diff-hunk">@@ -1,8 +1,14 @@</div>
-                            <div class="diff-line"><span class="diff-ln">1</span><span class="diff-sign"></span><span class="diff-tx"> import { request } from "./client"</span></div>
+                            <div class="diff-line"><span class="diff-ln">1</span><span class="diff-sign"></span><span class="diff-tx"> import &#123; request &#125; from "./client"</span></div>
                             <div class="diff-line"><span class="diff-ln">2</span><span class="diff-sign"></span><span class="diff-tx"> </span></div>
-                            <div class="diff-line"><span class="diff-ln">3</span><span class="diff-sign"></span><span class="diff-tx"> export async function upload(file: File) {</span></div>
+                            <div class="diff-line"><span class="diff-ln">3</span><span class="diff-sign"></span><span class="diff-tx"> export async function upload(file: File) &#123;</span></div>
                             <div class="diff-line" data-kind="del"><span class="diff-ln">4</span><span class="diff-sign">−</span><span class="diff-tx">-  const body = await file.arrayBuffer()</span></div>
-                            <div class="diff-line" data-kind="del"><span class="diff-ln">5</span><span class="diff-sign">−</span><span class="diff-tx">-  return request("/api/upload", { method: "POST", body })</span></div>
+                            <div class="diff-line" data-kind="del"><span class="diff-ln">5</span><span class="diff-sign">−</span><span class="diff-tx">-  return request("/api/upload", &#123; method: "POST", body &#125;)</span></div>
                             <div class="diff-line" data-kind="add"><span class="diff-ln">4</span><span class="diff-sign">+</span><span class="diff-tx">+  const body = file.stream()</span></div>
                             <div class="diff-line" data-kind="add"><span class="diff-ln">5</span><span class="diff-sign">+</span><span class="diff-tx">+  const length = file.size</span></div>
-                            <div class="diff-line" data-kind="add"><span class="diff-ln">6</span><span class="diff-sign">+</span><span class="diff-tx">+  return request("/api/upload", {</span></div>
+                            <div class="diff-line" data-kind="add"><span class="diff-ln">6</span><span class="diff-sign">+</span><span class="diff-tx">+  return request("/api/upload", &#123;</span></div>
                             <div class="diff-line" data-kind="add"><span class="diff-ln">7</span><span class="diff-sign">+</span><span class="diff-tx">+    method: "POST",</span></div>
                             <div class="diff-line" data-kind="add"><span class="diff-ln">8</span><span class="diff-sign">+</span><span class="diff-tx">+    body,</span></div>
-                            <div class="diff-line" data-kind="add"><span class="diff-ln">9</span><span class="diff-sign">+</span><span class="diff-tx">+    headers: { "content-length": String(length) },</span></div>
-                            <div class="diff-line"><span class="diff-ln">10</span><span class="diff-sign"></span><span class="diff-tx"> }</span></div>
-                            <div class="diff-hunk">@@ -18,3 +24,5 @@ export function abort(id: string) {</div>
-                            <div class="diff-line"><span class="diff-ln">18</span><span class="diff-sign"></span><span class="diff-tx"> }</span></div>
+                            <div class="diff-line" data-kind="add"><span class="diff-ln">9</span><span class="diff-sign">+</span><span class="diff-tx">+    headers: &#123; "content-length": String(length) &#125;,</span></div>
+                            <div class="diff-line"><span class="diff-ln">10</span><span class="diff-sign"></span><span class="diff-tx"> &#125;</span></div>
+                            <div class="diff-hunk">@@ -18,3 +24,5 @@ export function abort(id: string) &#123;</div>
+                            <div class="diff-line"><span class="diff-ln">18</span><span class="diff-sign"></span><span class="diff-tx"> &#125;</span></div>
                             <div class="diff-line" data-kind="add"><span class="diff-ln">24</span><span class="diff-sign">+</span><span class="diff-tx">+export const limit = 20 * 1024 * 1024</span></div>
                             <div class="diff-line" data-kind="add"><span class="diff-ln">25</span><span class="diff-sign">+</span><span class="diff-tx">+export const conflict = 409</span></div>
                           </div>
                           <div class="review-code" data-diff-file="test" hidden>
                             <div class="diff-hunk">@@ -1,6 +1,12 @@</div>
-                            <div class="diff-line"><span class="diff-ln">1</span><span class="diff-sign"></span><span class="diff-tx"> import { expect, test } from "bun:test"</span></div>
-                            <div class="diff-line"><span class="diff-ln">2</span><span class="diff-sign"></span><span class="diff-tx"> import { upload } from "../src/upload"</span></div>
+                            <div class="diff-line"><span class="diff-ln">1</span><span class="diff-sign"></span><span class="diff-tx"> import &#123; expect, test &#125; from "bun:test"</span></div>
+                            <div class="diff-line"><span class="diff-ln">2</span><span class="diff-sign"></span><span class="diff-tx"> import &#123; upload &#125; from "../src/upload"</span></div>
                             <div class="diff-line"><span class="diff-ln">3</span><span class="diff-sign"></span><span class="diff-tx"> </span></div>
-                            <div class="diff-line"><span class="diff-ln">4</span><span class="diff-sign"></span><span class="diff-tx"> test("streams the request body", async () => {</span></div>
+                            <div class="diff-line"><span class="diff-ln">4</span><span class="diff-sign"></span><span class="diff-tx"> test("streams the request body", async () => &#123;</span></div>
                             <div class="diff-line"><span class="diff-ln">5</span><span class="diff-sign"></span><span class="diff-tx">   const res = await upload(file)</span></div>
                             <div class="diff-line"><span class="diff-ln">6</span><span class="diff-sign"></span><span class="diff-tx">   expect(res.status).toBe(200)</span></div>
                             <div class="diff-line" data-kind="add"><span class="diff-ln">7</span><span class="diff-sign">+</span><span class="diff-tx">+  expect(file.stream).toHaveBeenCalled()</span></div>
-                            <div class="diff-line"><span class="diff-ln">8</span><span class="diff-sign"></span><span class="diff-tx"> })</span></div>
+                            <div class="diff-line"><span class="diff-ln">8</span><span class="diff-sign"></span><span class="diff-tx"> &#125;)</span></div>
                             <div class="diff-line" data-kind="add"><span class="diff-ln">9</span><span class="diff-sign">+</span><span class="diff-tx">+</span></div>
-                            <div class="diff-line" data-kind="add"><span class="diff-ln">10</span><span class="diff-sign">+</span><span class="diff-tx">+test("rejects bodies over 20 MB", async () => {</span></div>
+                            <div class="diff-line" data-kind="add"><span class="diff-ln">10</span><span class="diff-sign">+</span><span class="diff-tx">+test("rejects bodies over 20 MB", async () => &#123;</span></div>
                             <div class="diff-line" data-kind="add"><span class="diff-ln">11</span><span class="diff-sign">+</span><span class="diff-tx">+  expect(await upload(bigFile)).toBe(413)</span></div>
-                            <div class="diff-line" data-kind="add"><span class="diff-ln">12</span><span class="diff-sign">+</span><span class="diff-tx">+})</span></div>
+                            <div class="diff-line" data-kind="add"><span class="diff-ln">12</span><span class="diff-sign">+</span><span class="diff-tx">+&#125;)</span></div>
                           </div>
                         </div>
                       </section>
