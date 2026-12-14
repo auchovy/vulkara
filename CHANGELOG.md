@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.6.1
+
+### Desktop
+
+#### Fixes
+
+- A session's side panel no longer stays painted over other pages. Its browser page is a native view that no CSS hides, so it kept showing after you switched to another session, or left for Home or Settings, whenever the panel was still open in the session you left. A session that is not the routed one now reports its panels as off screen, which hides the native view; returning to the session shows it again where it was.
+
 ## 3.6.0
 
 ### Core
