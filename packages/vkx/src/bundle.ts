@@ -333,19 +333,14 @@ async function linkExternals(directory: string, externals: readonly string[]) {
   if (externals.length === 0) return
   const require = createRequire(import.meta.url)
   for (const name of externals) {
-    // Bundles published before the plugin SDK took its current name declare `@vulkara/plugin`; the runtime serves the
-    // renamed package under that name too. Drop the alias once no shipped bundle uses it (docs/vkx/spec.md §7).
-    const resolved = name === "@vulkara/plugin" ? "@vulkara/vkx" : name
-    if (resolved !== name)
-      console.warn(`[vkx] METAINF externals name "${name}" is deprecated; repack the bundle with "@vulkara/vkx".`)
     // The runtime serves this module, and it refuses a plugin's own copy. A link an earlier install left either pins
     // that host version or dangles once an upgrade removes its files, so no copy is made here.
     if (provides(name)) continue
-    const manifest = resolveManifest(require, resolved)
+    const manifest = resolveManifest(require, name)
     if (!manifest) {
       // A GUI-only module never resolves here, and an install must not fail for it. A genuinely missing module still
       // fails loudly when the plugin imports it.
-      console.warn(`[vkx] externals "${name}" is not linked: this install has no copy of ${resolved}.`)
+      console.warn(`[vkx] externals "${name}" is not linked: this install has no copy of ${name}.`)
       continue
     }
     const target = path.join(directory, "node_modules", ...name.split("/"))

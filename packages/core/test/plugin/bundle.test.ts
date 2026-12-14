@@ -396,25 +396,6 @@ it.effect("ignores a bundle file named with the pre-rename .exc extension", () =
   }),
 )
 
-it.effect("serves a deprecated @vulkara/plugin external from the runtime and warns", () =>
-  Effect.gen(function* () {
-    const warn = spyOn(console, "warn").mockImplementation(() => {})
-    try {
-      const temp = yield* tmpdirScoped()
-      yield* Effect.promise(() => publish({ home: temp.path, manifest: { ...base, externals: ["@vulkara/plugin"] } }))
-
-      const installed = yield* Effect.promise(() => install({ home: temp.path, version: "1.0.0" }))
-
-      // The runtime answers the old name with the renamed package's modules, so the install needs no link at all.
-      expect(existsSync(path.join(installed.path, "node_modules", "@vulkara", "plugin"))).toBe(false)
-      expect(warn).toHaveBeenCalledTimes(1)
-      expect(String(warn.mock.calls[0]?.[0])).toContain("@vulkara/plugin")
-    } finally {
-      warn.mockRestore()
-    }
-  }),
-)
-
 it.effect("installs a bundle whose external this install cannot link", () =>
   Effect.gen(function* () {
     const warn = spyOn(console, "warn").mockImplementation(() => {})

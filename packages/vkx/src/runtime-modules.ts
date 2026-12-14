@@ -43,7 +43,6 @@ export function discoverPluginRuntimeSpecifiers(
     const relParts = path.relative(realDir, rootEntry).replaceAll("\\", "/").split("/")
     const scanDir = relParts.length > 1 ? path.join(realDir, relParts[0]) : realDir
     const ext = path.extname(rootEntry) || ".js"
-    const owned = [pkgName, `${pkgName}/package.json`]
     entries.set(pkgName, toLoadPath(rootEntry))
     // A library that reads the host's version asks for `<package>/package.json` (`effect` itself does, through the
     // packages that depend on it). The compiled host has no package directory to answer from, so the manifest is a
@@ -70,39 +69,27 @@ export function discoverPluginRuntimeSpecifiers(
         if (entries.has(specifier)) continue
         try {
           entries.set(specifier, toLoadPath(Bun.resolveSync(specifier, from)))
-          owned.push(specifier)
         } catch {}
       }
     }
-    // Bundles published before the rename import `@vulkara/plugin`. Serving the same modules under that name keeps
-    // them loading without a link into a package directory a compiled install does not have.
-    if (pkgName === "@vulkara/vkx")
-      for (const specifier of owned) {
-        const alias = specifier.replace(/^@vulkara\/vkx/, "@vulkara/plugin")
-        const resolved = entries.get(specifier)
-        if (resolved !== undefined && !entries.has(alias)) entries.set(alias, resolved)
-      }
   }
   return entries
 }
 
 export function pluginRuntimeLoaderCode(specifier: string, entries: ReadonlyMap<string, string>) {
-  // The deprecated package name is served from the renamed package's files, and loading it by its own name at build
-  // time would find no such package on disk.
-  const canonical = specifier.replace(/^@vulkara\/plugin(?=\/|$)/, "@vulkara/vkx")
-  const manifestPath = entries.get(canonical)
+  const manifestPath = entries.get(specifier)
   // The compiled host reads nothing from disk, so the manifest is embedded as its text and parsed once here. Both
   // `require("<package>/package.json").version` and `import pkg from "<package>/package.json"` answer it.
-  if (manifestPath && canonical.endsWith("/package.json")) {
+  if (manifestPath && specifier.endsWith("/package.json")) {
     const text = readFileSync(manifestPath, "utf8").replace(/^\uFEFF/, "")
     return `() => { const manifest = JSON.parse(${JSON.stringify(text)}); return { ...manifest, default: manifest } }`
   }
-  if (canonical.startsWith("effect/")) {
-    const slash = canonical.lastIndexOf("/")
-    const parent = canonical.slice(0, slash)
-    const member = canonical.slice(slash + 1)
+  if (specifier.startsWith("effect/")) {
+    const slash = specifier.lastIndexOf("/")
+    const parent = specifier.slice(0, slash)
+    const member = specifier.slice(slash + 1)
     const parentResolved = entries.get(parent)
-    const resolved = entries.get(canonical)
+    const resolved = entries.get(specifier)
     if (
       member !== "index" &&
       parentResolved &&
@@ -112,7 +99,7 @@ export function pluginRuntimeLoaderCode(specifier: string, entries: ReadonlyMap<
       return `() => require(${JSON.stringify(parent)})[${JSON.stringify(member)}]`
     }
   }
-  return `() => require(${JSON.stringify(canonical)})`
+  return `() => require(${JSON.stringify(specifier)})`
 }
 
 function manifestLoader(resolved: string): RuntimeModuleLoader {

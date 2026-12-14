@@ -1,7 +1,6 @@
 import {
   evaluatePluginBundle,
   inertModule,
-  legacyPluginModule,
   mainOnlyModule,
   type PluginModule,
   type Entry,
@@ -42,7 +41,7 @@ export async function pluginDefinition(id: string, code: string): Promise<Entry>
     evaluatePluginBundle(code, {
       process: "window",
       require: (name) => {
-        const module = loaded.get(legacyPluginModule(name))
+        const module = loaded.get(name)
 
         if (module) return module
 

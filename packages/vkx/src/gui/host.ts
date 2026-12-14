@@ -100,7 +100,7 @@ export function pluginEnabled(
   return state.find((item) => item.id === plugin.id)?.enabled ?? true
 }
 
-export { legacyPluginModule, pluginSharedModules, pluginWindowModules, type PluginModule } from "./modules.js"
+export { pluginSharedModules, pluginWindowModules, type PluginModule } from "./modules.js"
 
 // Node's `builtinModules`, which a window cannot import; bundles may name them with or without `node:`.
 const nodeBuiltins = new Set([

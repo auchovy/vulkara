@@ -33,16 +33,3 @@ export const pluginWindowModules = [
 
 /** A module name in `pluginSharedModules` or `pluginWindowModules`. */
 export type PluginModule = (typeof pluginSharedModules)[number] | (typeof pluginWindowModules)[number]
-
-/**
- * Bundles built before the plugin SDK took its current name import the SDK as `@vulkara/plugin`. Map those names onto
- * the current modules so an old bundle keeps resolving to the host's own instances. Drop this alias once no shipped
- * bundle references the old name anymore (`docs/vkx/spec.md` §7).
- */
-export function legacyPluginModule(name: string) {
-  if (name === "@vulkara/plugin") return "@vulkara/vkx"
-
-  if (name.startsWith("@vulkara/plugin/")) return `@vulkara/vkx/${name.slice("@vulkara/plugin/".length)}`
-
-  return name
-}

@@ -2,7 +2,6 @@ import { createRequire, isBuiltin } from "node:module"
 import {
   evaluatePluginBundle,
   inertModule,
-  legacyPluginModule,
   pluginWindowModules,
   type pluginSharedModules,
 } from "@vulkara/vkx/gui/host"
@@ -37,7 +36,7 @@ export async function evaluateMain(code: string) {
   const bundle = evaluatePluginBundle(code, {
     process: "main",
     require: (name) => {
-      const loaded = modules.get(legacyPluginModule(name))
+      const loaded = modules.get(name)
 
       if (loaded) return loaded
 
