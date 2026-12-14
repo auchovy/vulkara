@@ -374,11 +374,10 @@ function ReplicaLayer(props: ParentProps) {
       class="relative flex min-h-0 min-w-0 flex-1 select-none flex-col [&_input]:select-text [&_textarea]:select-text [&_[contenteditable]]:select-text"
       data-resizing={resizing() ? "" : undefined}
       data-fullbleed={workspaceFullBleed() ? "" : undefined}
-      /* The same truth the sidebar slot announces with `data-collapsed`: a full-bleed page's bar reserves the traffic
-         lights' room when the column is gone, and asking its parent for that with `:has()` re-resolved the whole
-         window's style on every change. */
-      data-sidebar-collapsed={showSidebar() ? undefined : ""}
-      data-starfield={starfield() ? "" : undefined}
+      /* Only a full-bleed page's bar needs the shell to tell it the column is gone, to reserve the traffic lights' room.
+         Announcing it on every route made Blink run the invalidation set of every `[data-sidebar-collapsed]` rule in
+         the app across this whole subtree on each toggle. */
+      data-sidebar-collapsed={workspaceFullBleed() && !showSidebar() ? "" : undefined}
       style={{
         /* Every desktop window fills the workspace to the window edges and keeps only a rounded top-left corner, the
            way the reference apps do. The values live on the shell root so the sidebar hairline and the workspace share
@@ -387,6 +386,10 @@ function ReplicaLayer(props: ParentProps) {
         "--shell-top-inset": "0px",
         "--shell-bottom-inset": "0px",
         "--shell-panel-radius": "0px",
+        /* While the starfield is mounted the empty page's panels drop their fill and the shell holds the surface
+           colour underneath them, so the canvas never shows the frame through its fade-in. Kept inline rather than in
+           a root-attribute rule: toggling one re-resolved the whole window's style. */
+        "background-color": starfield() ? "var(--color-main)" : undefined,
       }}
     >
       {/* DEBUG guide (kept for future alignment checks): a line through the traffic lights' centre. The lights are
@@ -414,11 +417,12 @@ function ReplicaLayer(props: ParentProps) {
           sidebarOpen={showSidebar()}
           width={showSidebar() ? sidebarSize() : 0}
           empty={empty()}
+          starfield={starfield()}
           workspace={!workspaceFullBleed()}
         />
       </Show>
 
-      <div data-slot="replica-shell">
+      <div data-slot="replica-shell" style={{ "background-color": starfield() ? "transparent" : undefined }}>
         <div
           data-slot="replica-sidebar-slot"
           data-collapsed={showSidebar() ? undefined : ""}
@@ -428,17 +432,17 @@ function ReplicaLayer(props: ParentProps) {
           style={{ "flex-basis": showSidebar() ? `${sidebarSize()}px` : "0px" }}
         >
           <ReplicaSidebar />
-          <Show when={showSidebar()}>
-            <ResizeHandle
-              direction="horizontal"
-              edge="end"
-              size={sidebarSize()}
-              min={220}
-              max={480}
-              onResize={writeSidebarWidth}
-              onDraggingChange={onDraggingChange}
-            />
-          </Show>
+          {/* Stays mounted: inserting it with the column flipped the sidebar's `:last-child` state, which Blink turned
+              into a subtree invalidation over every row. The collapsed slot clips it. */}
+          <ResizeHandle
+            direction="horizontal"
+            edge="end"
+            size={sidebarSize()}
+            min={220}
+            max={480}
+            onResize={writeSidebarWidth}
+            onDraggingChange={onDraggingChange}
+          />
         </div>
 
         <main
@@ -446,6 +450,7 @@ function ReplicaLayer(props: ParentProps) {
           data-ui="main-workspace"
           data-empty={empty() ? "" : undefined}
           class="relative flex min-h-0 min-w-0 flex-col"
+          style={{ "background-color": starfield() ? "transparent" : undefined }}
         >
           {/* The one workspace surface: every route mounts inside this container instead of each screen painting its
               own sheet, so the fill and the corner belong to the workspace rather than to a session, a module or a

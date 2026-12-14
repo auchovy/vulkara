@@ -682,11 +682,12 @@ html[data-color-scheme="dark"] [data-slot="replica-sidebar"] {
   z-index: var(--layer-dropdown);
 }
 
-/* Collapsed, the column keeps its element so the width can animate; its contents are clipped and inert. */
+/* Collapsed, the column keeps its element so the width can animate; its contents are clipped. Neither `inert` nor
+   `pointer-events: none` sits on this slot: both invalidated the computed style of every row in the column on each
+   toggle. At zero width and clipped, nothing inside it can be hit anyway. */
 [data-slot="replica-sidebar-slot"][data-collapsed] {
   opacity: 0;
   overflow: hidden;
-  pointer-events: none;
 }
 
 /* Dragging writes the width every frame, so the transition would lag behind the pointer: both the column and the
@@ -1780,39 +1781,10 @@ html[data-os="windows"] [data-replica] #review-panel [data-slot="tabs-list"] {
   background: var(--color-main);
 }
 
-/* The home starfield sits behind the whole window once the sidebar is collapsed, so the bar's workspace segment and
-   the page below it read as one surface all the way to the top edge. Every panel between them sheds its own fill so
-   the field is not cut off at the bar; the light field stays on top of the canvas as a faint wash. With a sidebar
-   open the welcome keeps its ordinary surfaces. */
-[data-replica][data-starfield] {
-  /* Hold the canvas colour behind the fading field, so the window keeps its surface while the stars wash in. */
-  background-color: var(--color-main);
-}
-
-[data-replica][data-starfield] [data-slot="replica-titlebar"][data-empty] {
-  background: transparent;
-}
-
-[data-replica][data-starfield] [data-slot="replica-titlebar"][data-empty] [data-slot="replica-titlebar-main"] {
-  background-color: transparent;
-  background-image: var(--replica-light-field-empty);
-  background-attachment: fixed;
-}
-
-[data-replica][data-starfield] [data-slot="replica-titlebar"][data-empty] + [data-slot="replica-shell"] {
-  background-color: transparent;
-}
-
-[data-replica][data-starfield] [data-slot="replica-main"][data-empty] {
-  background-color: transparent;
-  background-image: var(--replica-light-field-empty);
-  background-attachment: fixed;
-}
-
-html[data-os="windows"]
-  [data-replica][data-starfield]
-  [data-slot="replica-main"][data-empty]
-  [data-slot="workspace-sheet"] {
+/* On the home page the titlebar segment and the workspace carry a transparent fill while the starfield is mounted, so
+   the canvas reaches the top edge; with a sidebar open they keep their ordinary opaque surface. Windows' workspace
+   sheet is the one panel that still paints its own fill. */
+html[data-os="windows"] [data-slot="replica-main"][data-empty] [data-slot="workspace-sheet"] {
   background: transparent;
 }
 

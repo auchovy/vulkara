@@ -33,6 +33,9 @@ export function ReplicaTitleBar(props: {
   sidebarOpen: boolean
   width: number
   empty?: boolean
+  /** The home starfield is mounted behind the bar, so its workspace segment drops its fill and lets the canvas reach
+   * the top edge. */
+  starfield?: boolean
   /** A full-bleed plugin page owns the workspace's top edge, so the bar keeps only the navigation column's head. */
   workspace?: boolean
 }) {
@@ -236,7 +239,7 @@ export function ReplicaTitleBar(props: {
           data-slot="replica-titlebar-main"
           data-ui="titlebar-main"
           class="relative"
-          style={titlebarColors(pluginTitlebar())}
+          style={{ ...titlebarColors(pluginTitlebar()), "background-color": props.starfield ? "transparent" : undefined }}
         >
           {/* Collapsed, the column's head is gone, so the workspace bar offers the way back in and the menu bar that
               otherwise sits beside it. It keeps its own track rather than a `Show`: the group is inserted or removed

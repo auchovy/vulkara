@@ -203,7 +203,7 @@ function startStarfield(canvas: HTMLCanvasElement) {
       frame = 0
     }
 
-    render(elapsed)
+    if (visible && !document.hidden) render(elapsed)
   }
 
   const resize = () => {
