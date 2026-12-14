@@ -123,16 +123,19 @@ public class CatalogController {
     return ResponseEntity.ok().contentType(MARKDOWN).body(readme);
   }
 
-  /** The download page's list: the newest build per platform on one channel. */
+  /**
+   * The download page's list: the newest build per platform on one channel. It answers with `no-cache` because a
+   * response cached anywhere between here and the client would hide a build the moment it was published.
+   */
   @GetMapping("/apps/{channel}")
-  public List<Catalog.AppEntry> apps(@PathVariable String channel) {
-    return catalog.apps(channel);
+  public ResponseEntity<List<Catalog.AppEntry>> apps(@PathVariable String channel) {
+    return ResponseEntity.ok().cacheControl(REVALIDATE).body(catalog.apps(channel));
   }
 
   /** The builds behind each platform's newest one, so a page can offer the versions it no longer links by default. */
   @GetMapping("/apps/{channel}/history")
-  public List<Catalog.AppEntry> history(@PathVariable String channel) {
-    return catalog.history(channel);
+  public ResponseEntity<List<Catalog.AppEntry>> history(@PathVariable String channel) {
+    return ResponseEntity.ok().cacheControl(REVALIDATE).body(catalog.history(channel));
   }
 
   /** `If-None-Match` may carry several tags, and a weak tag compares equal to its strong form. */

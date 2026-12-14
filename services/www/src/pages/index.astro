@@ -675,7 +675,8 @@ $ bun install && bun run dev:desktop`}</code></pre>
         historyDialog.showModal()
       }
 
-      fetch(`${store}/api/v1/apps/latest`, { headers: { accept: "application/json" } })
+      // 分发服务前面有 CDN，版本列表不能因为缓存而落后于一次上传；时间戳让每次请求都落到源站。
+      fetch(`${store}/api/v1/apps/latest?t=${Date.now()}`, { headers: { accept: "application/json" } })
         .then((response) => (response.ok ? response.json() : []))
         .then((apps) => {
           const releases = Array.isArray(apps) ? apps : []
@@ -714,8 +715,8 @@ $ bun install && bun run dev:desktop`}</code></pre>
         })
         .catch(() => undefined)
 
-      // 本站同一个文件名只会保留最新一次上传，所以历史里的构建通常来自镜像节点。
-      fetch(`${store}/api/v1/apps/latest/history`, { headers: { accept: "application/json" } })
+      // 同名文件会被新上传覆盖，所以历史里只有文件名不同的旧构建。
+      fetch(`${store}/api/v1/apps/latest/history?t=${Date.now()}`, { headers: { accept: "application/json" } })
         .then((response) => (response.ok ? response.json() : []))
         .then((builds) => {
           const older = Array.isArray(builds)
