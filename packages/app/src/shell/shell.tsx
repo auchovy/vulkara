@@ -40,6 +40,7 @@ import { KnowledgeProvider } from "@/knowledge/context"
 import { ScheduledProvider } from "@/scheduled/context"
 import { ReplicaSidebar } from "./replica/sidebar"
 import { ReplicaTitleBar } from "./replica/titlebar"
+import { HomeStarfield } from "@/new-session/home-starfield"
 import "./replica/replica.css"
 
 const DraftPage = lazy(() => import("@/new-session/route").then((module) => ({ default: module.DraftPage })))
@@ -395,6 +396,11 @@ function ReplicaLayer(props: ParentProps) {
         />
       </Show>
       */}
+
+      {/* The home field spans the window's top edge, so the titlebar and the page below sit on one backdrop. */}
+      <Show when={empty()}>
+        <HomeStarfield />
+      </Show>
 
       {/* Settings is a full-workspace surface: it draws its own page heading, so the window bar would only push
           it down and repeat the title one row above it. */}
