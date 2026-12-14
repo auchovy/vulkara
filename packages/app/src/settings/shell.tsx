@@ -176,14 +176,21 @@ export function SettingsScreen() {
   })
 
   createEffect(() => {
+    const view = surface.view()
+    const target = targetServer()
+    const ctx = target?.connection ? global.serverCtx(ServerConnection.key(target.connection)) : undefined
+
     const next = settingsViewRedirect({
-      view: surface.view(),
+      view,
       loaded: loaded(),
       servers: servers().map((item) => ({
         key: item.key,
         connected: !!item.connection,
         starting: item.source?.entry.state === "starting",
       })),
+      // Undefined until the server's own list loads, so a restored project page waits for it rather than leaving.
+      projects:
+        ctx?.sync.project.ready() ? new Set(ctx.projects.list().map((item) => item.worktree)) : undefined,
     })
 
     if (next) surface.replace(next)

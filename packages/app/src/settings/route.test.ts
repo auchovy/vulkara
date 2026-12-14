@@ -101,6 +101,20 @@ describe("settings route", () => {
     expect(settingsViewRedirect({ view, loaded: true, servers: [local] })).toEqual({ type: "root", tab: "projects" })
   })
 
+  test("leaves a project page whose directory the server never registered", () => {
+    const local = { key: "local", connected: true, starting: false }
+    const view: SettingsView = { type: "project", server: "local", project: "/scratch", tab: "general" }
+
+    // A list that has not loaded yet says nothing, so a restored page waits for it.
+    expect(settingsViewRedirect({ view, loaded: true, servers: [local] })).toBeUndefined()
+    expect(
+      settingsViewRedirect({ view, loaded: true, servers: [local], projects: new Set(["/scratch"]) }),
+    ).toBeUndefined()
+    expect(
+      settingsViewRedirect({ view, loaded: true, servers: [local], projects: new Set(["/work"]) }),
+    ).toEqual({ type: "root", tab: "projects", server: "local" })
+  })
+
   test("falls back for invalid scope and tab combinations", () => {
     expect(parseSettingsView("?tab=unknown")).toEqual({ type: "root", tab: "general" })
     expect(parseSettingsView("?project=%2Fwork&tab=extensions")).toEqual({ type: "root", tab: "general" })

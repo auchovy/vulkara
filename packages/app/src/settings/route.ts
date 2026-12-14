@@ -144,6 +144,8 @@ export function settingsViewRedirect(input: {
   /** False while the saved, WSL, and SSH server lists load; a restored route waits for them. */
   loaded: boolean
   servers: readonly RedirectServer[]
+  /** The directories the named server lists as projects; undefined while that list has not loaded. */
+  projects?: ReadonlySet<string>
 }): SettingsView | undefined {
   const view = input.view
 
@@ -156,6 +158,11 @@ export function settingsViewRedirect(input: {
 
   // A starting WSL or SSH server connects shortly; only an unavailable one leaves the project page.
   if (!server.connected && !server.starting) return { type: "root", tab: "projects", server: server.key }
+
+  // A folder that was never added as a project has no page to configure, so the list it belongs to is the page
+  // instead of an empty surface.
+  if (input.projects && !input.projects.has(view.project))
+    return { type: "root", tab: "projects", server: server.key }
 }
 
 export function isRootTab(value: string): value is SettingsRootTab {
