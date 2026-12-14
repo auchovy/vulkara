@@ -11,11 +11,9 @@ import {
   IcosahedronGeometry,
   Line,
   LineBasicMaterial,
-  LineLoop,
   LineSegments,
   Mesh,
   MeshBasicMaterial,
-  MeshPhysicalMaterial,
   MeshStandardMaterial,
   PerspectiveCamera,
   PlaneGeometry,
@@ -34,10 +32,9 @@ import {
   WireframeGeometry,
 } from "three"
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js"
-import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js"
 
 // 插件是一个原子：核是清单 METAINF，六颗电子绕核运行，对应包里其余六部分。
-// 拆开时电子离开轨道，落成六角形排布的部件卡片；合并时收回轨道。
+// 拆开时电子离开轨道，落成六角形排布的部件图标；合并时收回轨道。
 const parts = [
   { mark: "package.json", icon: "pkg", orbit: 0, offset: 0, angle: 30, side: "right" },
   { mark: "server", icon: "server", orbit: 1, offset: 0.4, angle: 90, side: "right" },
@@ -55,7 +52,7 @@ const orbits = [
 const orbitQuats = orbits.map((orbit) => new Quaternion().setFromEuler(orbit.euler))
 
 const spreadRadius = 1.3
-const tileHalf = 0.39
+const iconHalf = 0.35
 
 const canvas = document.querySelector<HTMLCanvasElement>("[data-unpack]")
 
@@ -142,7 +139,7 @@ function start(canvas: HTMLCanvasElement) {
     return ring
   })
 
-  // 电子：一颗亮核加一圈光晕，拆开时缩放消失并换成部件卡片。
+  // 电子：一颗亮核加一圈光晕，拆开时缩放消失并换成部件图标。
   const electronGeo = new SphereGeometry(0.062, 16, 16)
   const electronMaterial = new MeshBasicMaterial({ color: 0xffd2b8, toneMapped: false })
   const haloMaterial = new SpriteMaterial({
@@ -162,26 +159,7 @@ function start(canvas: HTMLCanvasElement) {
     depthWrite: false,
   })
 
-  const tileGeo = new RoundedBoxGeometry(0.78, 0.78, 0.14, 4, 0.065)
-  const tileMaterial = new MeshPhysicalMaterial({
-    color: 0x241a18,
-    metalness: 0.85,
-    roughness: 0.26,
-    clearcoat: 0.8,
-    clearcoatRoughness: 0.18,
-    emissive: 0x1c0703,
-    emissiveIntensity: 0.7,
-    envMapIntensity: 0.9,
-  })
-  const rimMaterial = new LineBasicMaterial({
-    color: 0xff7a52,
-    transparent: true,
-    opacity: 0.55,
-    blending: AdditiveBlending,
-    depthWrite: false,
-  })
-  const iconPlane = new PlaneGeometry(0.56, 0.56)
-  const rimPoints = roundedRect(tileHalf - 0.05, 0.055, 0.075)
+  const iconPlane = new PlaneGeometry(iconHalf * 2, iconHalf * 2)
   const linkMaterial = new LineBasicMaterial({
     color: 0xff7a52,
     transparent: true,
@@ -202,7 +180,7 @@ function start(canvas: HTMLCanvasElement) {
     const angle = (part.angle * Math.PI) / 180
     const target = new Vector3(Math.cos(angle) * spreadRadius, Math.sin(angle) * spreadRadius, 0)
     const direction = target.clone().normalize()
-    const edge = tileHalf / Math.max(Math.abs(direction.x), Math.abs(direction.y))
+    const edge = iconHalf / Math.max(Math.abs(direction.x), Math.abs(direction.y))
     const end = target.clone().addScaledVector(direction, -edge)
     const startPoint = direction.clone().multiplyScalar(0.58)
 
@@ -223,20 +201,17 @@ function start(canvas: HTMLCanvasElement) {
       return { sprite, lag, base: 0.3 - step * 0.11 }
     })
 
-    const tile = new Group()
-    tile.add(new Mesh(tileGeo, tileMaterial))
-    tile.add(new LineLoop(new BufferGeometry().setFromPoints(rimPoints), rimMaterial))
+    // 拆开后只留部件图标本身，不再垫一块方形底板。
     const iconMaterial = new MeshBasicMaterial({
       map: markTexture(part.icon),
       transparent: true,
       depthWrite: false,
       toneMapped: false,
     })
-    const icon = new Mesh(iconPlane, iconMaterial)
-    icon.position.z = 0.073
-    tile.add(icon)
-    tile.scale.setScalar(0.001)
-    system.add(tile)
+    const icon = new Group()
+    icon.add(new Mesh(iconPlane, iconMaterial))
+    icon.scale.setScalar(0.001)
+    system.add(icon)
 
     const linkGeometry = new BufferGeometry()
     linkGeometry.setAttribute("position", new BufferAttribute(new Float32Array(6), 3))
@@ -257,7 +232,7 @@ function start(canvas: HTMLCanvasElement) {
       end,
       electron,
       trails,
-      tile,
+      icon,
       link,
       pulse,
       element: marks.get(part.mark),
@@ -374,10 +349,10 @@ function start(canvas: HTMLCanvasElement) {
         trail.sprite.scale.setScalar(trail.base * (1 - eased))
       }
 
-      item.tile.position.copy(temp)
-      item.tile.scale.setScalar(Math.max(eased, 0.001))
-      item.tile.rotation.y = Math.sin(time * 0.45 + item.index * 1.3) * 0.1 * eased + drift.x * 0.12 * eased
-      item.tile.rotation.x = -drift.y * 0.08 * eased
+      item.icon.position.copy(temp)
+      item.icon.scale.setScalar(Math.max(eased, 0.001))
+      item.icon.rotation.y = Math.sin(time * 0.45 + item.index * 1.3) * 0.1 * eased + drift.x * 0.12 * eased
+      item.icon.rotation.x = -drift.y * 0.08 * eased
 
       // 连接核与部件的短线，随部件一起伸长。
       const attribute = item.link.geometry.getAttribute("position") as BufferAttribute
@@ -420,9 +395,9 @@ function start(canvas: HTMLCanvasElement) {
 
     for (const item of items) {
       if (!item.element) continue
-      const [cx, cy] = toScreen(item.tile.position)
-      edgePoint.copy(item.tile.position)
-      edgePoint.x += tileHalf
+      const [cx, cy] = toScreen(item.icon.position)
+      edgePoint.copy(item.icon.position)
+      edgePoint.x += iconHalf
       const [ex] = toScreen(edgePoint)
       const half = Math.abs(ex - cx)
       const boxWidth = widths.get(item.element) ?? item.element.offsetWidth
@@ -513,25 +488,7 @@ function smooth(value: number, from: number, to: number) {
   return t * t * (3 - 2 * t)
 }
 
-// 圆角方形的轮廓点，落在 XY 平面上。
-function roundedRect(half: number, radius: number, z: number) {
-  const points: Vector3[] = []
-  const corners = [
-    [half - radius, -half + radius, -Math.PI / 2],
-    [half - radius, half - radius, 0],
-    [-half + radius, half - radius, Math.PI / 2],
-    [-half + radius, -half + radius, Math.PI],
-  ]
-  for (const [cx, cy, start] of corners) {
-    for (let step = 0; step <= 6; step++) {
-      const angle = start + (step / 6) * (Math.PI / 2)
-      points.push(new Vector3(cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius, z))
-    }
-  }
-  return points
-}
-
-// 部件卡片上的图形标记，画在 512×512 的画布上。
+// 拆包后漂浮的部件图标，画在 512×512 的画布上。
 function markTexture(kind: string) {
   const size = 512
   const surface = document.createElement("canvas")
