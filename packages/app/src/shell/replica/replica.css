@@ -774,24 +774,6 @@ html[data-replica-window="translucent"] [data-slot="replica-titlebar-side"] {
   background-origin: border-box;
 }
 
-/* An opaque window drops the system material, but the navigation column keeps the brand lamp: the same two-light
-   wash as the glass surface. Same geometry as the glass version above, because the top light's centre belongs to the
-   window's edge rather than to either box. */
-html[data-os="macos"][data-color-scheme="dark"] [data-slot="replica-sidebar"] {
-  background-image:
-    radial-gradient(120% calc(46vh - 20px) at 50% 0%, var(--replica-light-top), transparent 68%),
-    radial-gradient(120% calc(34vh - 15px) at 50% 100%, var(--replica-light-bottom), transparent 70%);
-  background-repeat: no-repeat;
-  background-origin: border-box;
-  background-position: 0 calc(-1 * var(--titlebar-height)), 0 0;
-}
-
-html[data-os="macos"][data-color-scheme="dark"] [data-slot="replica-titlebar-side"] {
-  background-image: radial-gradient(120% calc(46vh - 20px) at 50% 0%, var(--replica-light-top), transparent 68%);
-  background-repeat: no-repeat;
-  background-origin: border-box;
-}
-
 /* The sidebar header is the window's top-left corner, so the traffic lights sit in its start and it is draggable.
    Only the header carries the drag region; every control inside it opts out. */
 [data-slot="replica-sidebar-header"] {
@@ -1711,7 +1693,6 @@ html[data-os="windows"] [data-slot="replica-titlebar-main"] {
 /* A new chat keeps the same strip instead of painting the canvas wash across it. */
 html[data-os="windows"] [data-slot="replica-titlebar"][data-empty] [data-slot="replica-titlebar-main"] {
   background-color: rgb(from var(--color-sidebar) r g b / 1);
-  background-image: none;
 }
 
 /* The collapse control and the menu bar stay: they head the navigation column. Everything that describes the
@@ -1858,9 +1839,11 @@ html[data-os="windows"]
   padding-block-end: var(--titlebar-views-height);
 }
 
-/* Light mode keeps the same wash on the navigation column and its head so the chrome reads as one lit surface in both
-   schemes. Placed after the platform blocks so it rides on top of their opaque fills without resetting their colour. */
-html:not([data-color-scheme="dark"]) [data-slot="replica-sidebar"] {
+/* 导航列与它头顶的标题栏段在 Windows 和 macOS、浅色和深色下都保留品牌的两束光洗色，不透明窗口因此仍是一整块
+   被照亮的面，浅色模式也不会退成一片死白。放在各平台规则之后，才能叠在它们的实底色上而不重置底色。列的顶光锚定
+   在窗口顶边：顶栏段只有一栏高，渐变圆心留在它自己的顶边；先前上移一整条顶栏高度会把整块渐变推出盒子，顶栏就
+   只剩纯底色。 */
+html [data-replica] [data-slot="replica-sidebar"] {
   background-image:
     radial-gradient(120% calc(46vh - 20px) at 50% 0%, var(--replica-light-top), transparent 68%),
     radial-gradient(120% calc(34vh - 15px) at 50% 100%, var(--replica-light-bottom), transparent 70%);
@@ -1869,9 +1852,7 @@ html:not([data-color-scheme="dark"]) [data-slot="replica-sidebar"] {
   background-position: 0 calc(-1 * var(--titlebar-height)), 0 0;
 }
 
-/* The head is only one bar tall, so the gradient keeps its centre at the box's own top edge: sliding it up by the bar
-   height moved the whole 48px tile out of its own box and left the titlebar flat. */
-html:not([data-color-scheme="dark"]) [data-slot="replica-titlebar-side"] {
+html [data-replica] [data-slot="replica-titlebar-side"] {
   background-image: radial-gradient(120% calc(46vh - 20px) at 50% 0%, var(--replica-light-top), transparent 68%);
   background-repeat: no-repeat;
   background-origin: border-box;
