@@ -2069,8 +2069,10 @@ function InputBubble(props: {
   }
 
   onMount(() => {
+    // A prompt that carries only pictures has no text block, so there is nothing to fold and nothing to observe.
+    if (!content) return
     const observer = new ResizeObserver(measure)
-    observer.observe(content!)
+    observer.observe(content)
     onCleanup(() => observer.disconnect())
   })
 

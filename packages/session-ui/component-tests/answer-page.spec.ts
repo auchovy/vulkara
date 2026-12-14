@@ -251,6 +251,15 @@ story("caps a long tool result inside its own step", async ({ mount }) => {
   await expect.poll(() => output.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
 })
 
+// A prompt that carries only pictures has no text bubble: the thumbnails are the whole message, and the fold must not
+// be handed a missing element to measure.
+story("keeps a prompt that carries only a picture", async ({ mount }) => {
+  const root = await mount("answer-page--pictures-only-prompt")
+
+  await expect(root.getByAltText("pixel.png")).toBeVisible()
+  await expect(root.locator('[data-slot="user-message-text"]')).toHaveCount(0)
+})
+
 story("wraps a pasted fenced block inside the prompt bubble", async ({ mount }) => {
   const root = await mount("answer-page--code-prompt")
   const bubble = root.locator('[data-slot="user-message-body"]').first()

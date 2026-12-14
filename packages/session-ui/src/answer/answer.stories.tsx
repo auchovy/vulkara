@@ -123,6 +123,35 @@ const codePrompt: SessionMessageInfo[] = [
   idle("msg_idle_code", TIME + 2_500),
 ]
 
+// A prompt that carries only pictures has no text bubble at all: the fold has nothing to measure, and the thumbnails
+// are the whole message.
+const picturesOnly: SessionMessageInfo[] = [
+  {
+    id: "msg_user_pictures",
+    type: "user",
+    text: "",
+    files: [
+      {
+        data: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+        mime: "image/png",
+        name: "pixel.png",
+        source: { type: "inline" },
+      },
+    ],
+    time: { created: TIME },
+  },
+  assistant("msg_assistant_pictures", [{ type: "text", text: "图片收到了。" }], TIME + 1_000, TIME + 2_000),
+  idle("msg_idle_pictures", TIME + 2_500),
+]
+
+export const PicturesOnlyPrompt = {
+  render: () => (
+    <div class="h-dvh">
+      <AnswerPage messages={() => picturesOnly} />
+    </div>
+  ),
+}
+
 export const CodePrompt = {
   render: () => (
     <div class="h-dvh">
