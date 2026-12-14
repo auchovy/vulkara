@@ -1029,6 +1029,18 @@ const layer = Layer.effectDiscard(
     yield* bus.project(SessionEvent.Unarchived, (event) =>
       setSession(db, event.data.sessionID, { time_archived: null, time_updated: event.created }),
     )
+    // Moving a session to the trash also seals it: trashed rows are hidden from every list, and the archived
+    // state is what makes `getOpen` refuse new work. Restoring clears both, so a session that was archived
+    // before it was trashed comes back ready to use.
+    yield* bus.project(SessionEvent.Trashed, (event) =>
+      setSession(db, event.data.sessionID, {
+        time_trashed: event.created,
+        time_archived: sql`coalesce(${SessionTable.time_archived}, ${event.created})`,
+      }),
+    )
+    yield* bus.project(SessionEvent.Restored, (event) =>
+      setSession(db, event.data.sessionID, { time_trashed: null, time_archived: null }),
+    )
     // Pinning is presentation state: it must not reorder a session in date-grouped lists.
     yield* bus.project(SessionEvent.Pinned, (event) =>
       setSession(db, event.data.sessionID, { time_pinned: event.created }),

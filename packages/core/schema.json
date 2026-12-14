@@ -1,8 +1,8 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "afb4b2aa-bdca-4905-8369-88fb49d5ba63",
-  "prevIds": ["45f89e62-f78a-42b9-8402-9c9678481892"],
+  "id": "1e1cf7a9-30bc-452a-a2e5-93fb29f3ab43",
+  "prevIds": ["afb4b2aa-bdca-4905-8369-88fb49d5ba63"],
   "ddl": [
     {
       "name": "account_state",
@@ -3374,6 +3374,16 @@
       "autoincrement": false,
       "default": null,
       "generated": null,
+      "name": "time_trashed",
+      "entityType": "columns",
+      "table": "session_v2"
+    },
+    {
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
       "name": "time_pinned",
       "entityType": "columns",
       "table": "session_v2"
@@ -4652,6 +4662,20 @@
       "where": "\"session_v2\".\"time_suspended\" is not null",
       "origin": "manual",
       "name": "session_v2_time_suspended_idx",
+      "entityType": "indexes",
+      "table": "session_v2"
+    },
+    {
+      "columns": [
+        {
+          "value": "time_trashed",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": "\"session_v2\".\"time_trashed\" is not null",
+      "origin": "manual",
+      "name": "session_v2_time_trashed_idx",
       "entityType": "indexes",
       "table": "session_v2"
     }

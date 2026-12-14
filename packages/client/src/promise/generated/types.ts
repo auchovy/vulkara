@@ -1478,6 +1478,26 @@ export type SessionUnarchived = {
   data: { sessionID: SessionID }
 }
 
+export type SessionTrashed = {
+  id: EventID
+  created: number
+  metadata?: { [x: string]: any }
+  type: "session.trashed"
+  durable: { aggregateID: string; seq: EventSeq; version: 1 }
+  location?: LocationRef
+  data: { sessionID: SessionID }
+}
+
+export type SessionRestored = {
+  id: EventID
+  created: number
+  metadata?: { [x: string]: any }
+  type: "session.restored"
+  durable: { aggregateID: string; seq: EventSeq; version: 1 }
+  location?: LocationRef
+  data: { sessionID: SessionID }
+}
+
 export type SessionPinned = {
   id: EventID
   created: number
@@ -2613,6 +2633,7 @@ export type SessionInfo = {
     idle?: number
     viewed?: number
     archived?: number
+    trashed?: number
     pinned?: number
   }
   title?: string
@@ -3101,6 +3122,8 @@ export type SessionEventDurable =
   | SessionViewed
   | SessionArchived
   | SessionUnarchived
+  | SessionTrashed
+  | SessionRestored
   | SessionPinned
   | SessionUnpinned
   | SessionDeleted
@@ -3161,6 +3184,8 @@ export type V2Event =
   | SessionViewed
   | SessionArchived
   | SessionUnarchived
+  | SessionTrashed
+  | SessionRestored
   | SessionPinned
   | SessionUnpinned
   | SessionUsageUpdated
@@ -3712,6 +3737,7 @@ export type SessionListInput = {
   readonly search?: string | undefined
   readonly parentID?: string | null | undefined
   readonly archived?: boolean | undefined
+  readonly trashed?: boolean | undefined
   readonly subagent?: boolean | undefined
   readonly directory?: string | undefined
   readonly project?: string | undefined
@@ -3747,6 +3773,14 @@ export type SessionGetOutput = { data: SessionInfo }["data"]
 export type SessionRemoveInput = { readonly sessionID: string }
 
 export type SessionRemoveOutput = void
+
+export type SessionTrashInput = { readonly sessionID: string }
+
+export type SessionTrashOutput = void
+
+export type SessionRestoreInput = { readonly sessionID: string }
+
+export type SessionRestoreOutput = void
 
 export type SessionForkInput = { readonly sessionID: string; readonly before?: string | undefined }
 
@@ -4272,6 +4306,7 @@ export type ExperimentalSessionImportInput = {
       readonly idle?: number
       readonly viewed?: number
       readonly archived?: number
+      readonly trashed?: number
       readonly pinned?: number
     }
     readonly title?: string
@@ -4855,6 +4890,8 @@ export type EventSubscribeInput = {
         | "session.viewed"
         | "session.archived"
         | "session.unarchived"
+        | "session.trashed"
+        | "session.restored"
         | "session.pinned"
         | "session.unpinned"
         | "session.usage.updated"

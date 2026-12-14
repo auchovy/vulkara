@@ -225,6 +225,7 @@ function createServerController(
   const data = createDesktopData({
     data: source,
     remove: (sessionID) => sdk.api.session.remove({ sessionID }),
+    trash: (sessionID) => sdk.api.session.trash({ sessionID }),
   })
 
   // Transcripts otherwise stay loaded for every session this window ever opened. Open tabs and the three most

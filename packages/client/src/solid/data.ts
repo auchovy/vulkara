@@ -929,6 +929,21 @@ export function createData(config: CreateDataInput) {
         if (store.session.info[event.data.sessionID])
           setStore("session", "info", event.data.sessionID, "time", "archived", undefined)
         return
+      case "session.trashed":
+        // The server seals a trashed session by archiving it too, so the cache keeps both marks in step with the
+        // projector: a restore clears both, matching the row the next read returns.
+        if (store.session.info[event.data.sessionID]) {
+          setStore("session", "info", event.data.sessionID, "time", "trashed", event.created)
+          if (store.session.info[event.data.sessionID]?.time.archived === undefined)
+            setStore("session", "info", event.data.sessionID, "time", "archived", event.created)
+        }
+        return
+      case "session.restored":
+        if (store.session.info[event.data.sessionID]) {
+          setStore("session", "info", event.data.sessionID, "time", "trashed", undefined)
+          setStore("session", "info", event.data.sessionID, "time", "archived", undefined)
+        }
+        return
       case "session.moved": {
         const current = store.session.info[event.data.sessionID]
         if (current) {

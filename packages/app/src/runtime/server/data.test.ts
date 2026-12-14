@@ -11,9 +11,13 @@ const session: SessionInfo = {
   location: { directory: "/project" },
 }
 
+/** The removal cases below never trash, so the call under test stands in for `remove` alone. */
+const mutationsFor = (remove: (sessionID: string) => Promise<void>) =>
+  createSessionMutations({ remove, trash: async () => {} })
+
 test("keeps a removed session hidden after its deletion event, for lists cached before it", async () => {
   const release = Promise.withResolvers<void>()
-  const mutation = createSessionMutations(async () => release.promise)
+  const mutation = mutationsFor(async () => release.promise)
 
   const request = mutation.remove(session.id)
   expect(mutation.apply([session])).toEqual([])
@@ -26,7 +30,7 @@ test("keeps a removed session hidden after its deletion event, for lists cached 
 })
 
 test("hides a session another client deleted", () => {
-  const mutation = createSessionMutations(async () => {})
+  const mutation = mutationsFor(async () => {})
   mutation.deleted(session.id)
   expect(mutation.apply([session])).toEqual([])
 })
@@ -34,7 +38,7 @@ test("hides a session another client deleted", () => {
 test("rolls back a failed removal", async () => {
   const release = Promise.withResolvers<void>()
 
-  const mutation = createSessionMutations(async () => {
+  const mutation = mutationsFor(async () => {
     await release.promise
     throw new Error("offline")
   })
@@ -47,10 +51,20 @@ test("rolls back a failed removal", async () => {
 })
 
 test("treats SessionNotFoundError on removal as already deleted", async () => {
-  const mutation = createSessionMutations(async () => {
+  const mutation = mutationsFor(async () => {
     throw JSON.parse('{"_tag":"SessionNotFoundError","sessionID":"ses_test","message":"Session not found: ses_test"}')
   })
 
   await expect(mutation.remove(session.id)).resolves.toBeUndefined()
   expect(mutation.apply([session])).toEqual([])
+})
+
+test("keeps a trashed session hidden until it is restored", async () => {
+  const mutation = createSessionMutations({ remove: async () => {}, trash: async () => {} })
+
+  await mutation.trash(session.id)
+  expect(mutation.apply([session])).toEqual([])
+
+  mutation.restored(session.id)
+  expect(mutation.apply([session])).toEqual([session])
 })

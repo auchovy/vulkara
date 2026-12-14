@@ -49,6 +49,10 @@ import type {
   SessionGetOutput,
   SessionRemoveInput,
   SessionRemoveOutput,
+  SessionTrashInput,
+  SessionTrashOutput,
+  SessionRestoreInput,
+  SessionRestoreOutput,
   SessionForkInput,
   SessionForkOutput,
   SessionSwitchAgentInput,
@@ -1940,6 +1944,7 @@ export function make(options: ClientOptions) {
               search: input?.["search"],
               parentID: input?.["parentID"],
               archived: input?.["archived"],
+              trashed: input?.["trashed"],
               subagent: input?.["subagent"],
               directory: input?.["directory"],
               project: input?.["project"],
@@ -2001,6 +2006,28 @@ export function make(options: ClientOptions) {
           {
             method: "DELETE",
             path: `/api/session/${encodeURIComponent(input.sessionID)}`,
+            successStatus: 204,
+            declaredStatuses: [400, 401, 404],
+            empty: true,
+          },
+          requestOptions,
+        ),
+      trash: (input: SessionTrashInput, requestOptions?: RequestOptions) =>
+        request<SessionTrashOutput>(
+          {
+            method: "POST",
+            path: `/api/session/${encodeURIComponent(input.sessionID)}/trash`,
+            successStatus: 204,
+            declaredStatuses: [400, 401, 404],
+            empty: true,
+          },
+          requestOptions,
+        ),
+      restore: (input: SessionRestoreInput, requestOptions?: RequestOptions) =>
+        request<SessionRestoreOutput>(
+          {
+            method: "POST",
+            path: `/api/session/${encodeURIComponent(input.sessionID)}/restore`,
             successStatus: 204,
             declaredStatuses: [400, 401, 404],
             empty: true,

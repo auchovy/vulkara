@@ -388,7 +388,7 @@ export function ArchivedSessionsDialog() {
                         cancelLabel={language.t("common.cancel")}
                         tone="danger"
                         onConfirm={async () => {
-                          await inbox.remove(entry)
+                          await inbox.trash(entry)
                           pins.remove([entry.session.id])
                         }}
                       />

@@ -27,6 +27,7 @@ const ListInputBase = {
   parentID: Schema.NullOr(Session.ID).pipe(Schema.optional),
   subagent: Schema.Boolean.pipe(Schema.optional),
   archived: Schema.Boolean.pipe(Schema.optional),
+  trashed: Schema.Boolean.pipe(Schema.optional),
   anchor: Session.ListAnchor.pipe(Schema.optional),
 }
 
@@ -119,6 +120,10 @@ export interface Interface {
    * total — or undefined when the Session no longer exists.
    */
   readonly countResume: (sessionID: Session.ID) => Effect.Effect<number | undefined>
+  /** Direct children of a session, whether archived, trashed or neither. */
+  readonly children: (sessionID: Session.ID) => Effect.Effect<ReadonlyArray<Session.ID>>
+  /** Sessions whose time in the trash has run past `cutoff`. */
+  readonly trashExpired: (cutoff: number) => Effect.Effect<ReadonlyArray<Session.ID>>
 }
 
 export class Service extends Context.Service<Service, Interface>()("@vulkara/SessionStore") {}
@@ -195,6 +200,8 @@ const layer = Layer.effect(
           )
         if (input.archived !== undefined)
           conditions.push(input.archived ? isNotNull(SessionTable.time_archived) : isNull(SessionTable.time_archived))
+        // Trashed sessions stay out of every ordinary listing; only the trash page asks for them.
+        conditions.push(input.trashed ? isNotNull(SessionTable.time_trashed) : isNull(SessionTable.time_trashed))
         if (input.anchor) {
           conditions.push(
             order === "asc"
@@ -265,6 +272,7 @@ const layer = Layer.effect(
             and(
               sql`(${SessionMessageTable.data} LIKE ${pattern} ESCAPE '\\' OR EXISTS (SELECT 1 FROM session_part WHERE session_part.message_id = session_message.id AND session_part.data LIKE ${pattern} ESCAPE '\\'))`,
               projectNotTrashed,
+              isNull(SessionTable.time_trashed),
             ),
           )
           .orderBy(desc(SessionMessageTable.time_created), desc(SessionMessageTable.id))
@@ -323,7 +331,7 @@ const layer = Layer.effect(
         return yield* db
           .select({ sessionID: SessionTable.id })
           .from(SessionTable)
-          .where(and(isNotNull(SessionTable.time_suspended), isNull(SessionTable.parent_id)))
+          .where(and(isNotNull(SessionTable.time_suspended), isNull(SessionTable.parent_id), isNull(SessionTable.time_trashed)))
           .all()
           .pipe(
             Effect.orDie,
@@ -376,6 +384,24 @@ const layer = Layer.effect(
           .get()
           .pipe(Effect.orDie)
         return row?.attempts
+      }),
+      children: Effect.fn("SessionStore.children")(function* (sessionID) {
+        const rows = yield* db
+          .select({ id: SessionTable.id })
+          .from(SessionTable)
+          .where(eq(SessionTable.parent_id, sessionID))
+          .all()
+          .pipe(Effect.orDie)
+        return rows.map((row) => row.id)
+      }),
+      trashExpired: Effect.fn("SessionStore.trashExpired")(function* (cutoff) {
+        const rows = yield* db
+          .select({ id: SessionTable.id })
+          .from(SessionTable)
+          .where(and(isNotNull(SessionTable.time_trashed), lt(SessionTable.time_trashed, cutoff)))
+          .all()
+          .pipe(Effect.orDie)
+        return rows.map((row) => row.id)
       }),
     })
   }),

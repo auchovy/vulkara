@@ -1,6 +1,6 @@
 import { describe, expect } from "bun:test"
 import { asc, eq } from "drizzle-orm"
-import { Effect } from "effect"
+import { DateTime, Effect } from "effect"
 import { Bus } from "@vulkara/core/bus"
 import { Config } from "@vulkara/core/config"
 import { Database } from "@vulkara/core/database/database"
@@ -169,6 +169,32 @@ describe("SessionStore", () => {
         .run()
 
       expect(yield* titles()).toEqual(["ses_visible", "ses_older"])
+    }),
+  )
+
+  it.effect("hides a trashed session from every list until it is restored", () =>
+    Effect.gen(function* () {
+      yield* seedSessions([{ id: "ses_trash", updated: 5, title: "Trashed work" }])
+      const bus = yield* Bus.Service
+      const store = yield* SessionStore.Service
+      const sessionID = Session.ID.make("ses_trash")
+
+      yield* bus.publish(SessionEvent.Trashed, { sessionID })
+
+      expect(yield* store.list({})).toEqual([])
+      expect((yield* store.list({ trashed: true })).map((session) => session.id)).toEqual([sessionID])
+      // The projector archives what it trashes: that mark is what makes `getOpen` refuse new work while it waits.
+      expect((yield* store.get(sessionID))?.time.archived).toBeDefined()
+      // Only sessions that have waited past the cutoff are collected for the sweep.
+      const trashedAt = DateTime.toEpochMillis((yield* store.get(sessionID))!.time.trashed!)
+      expect(yield* store.trashExpired(trashedAt)).toEqual([])
+      expect(yield* store.trashExpired(trashedAt + 1)).toEqual([sessionID])
+
+      yield* bus.publish(SessionEvent.Restored, { sessionID })
+
+      expect((yield* store.list({})).map((session) => session.id)).toEqual([sessionID])
+      expect(yield* store.list({ trashed: true })).toEqual([])
+      expect((yield* store.get(sessionID))?.time.archived).toBeUndefined()
     }),
   )
 

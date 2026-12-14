@@ -27,8 +27,12 @@ const SESSION_ACTIVITY = [
   "session.revert.committed",
 ] satisfies VulkaraEvent["type"][]
 
-export function createDesktopData(input: { data: Data; remove: (sessionID: string) => Promise<void> }) {
-  const mutation = createSessionMutations(input.remove)
+export function createDesktopData(input: {
+  data: Data
+  remove: (sessionID: string) => Promise<void>
+  trash: (sessionID: string) => Promise<void>
+}) {
+  const mutation = createSessionMutations({ remove: input.remove, trash: input.trash })
   const [activity, setActivity] = createStore<Record<string, number | undefined>>({})
   onCleanup(
     input.data.on("session.deleted", (event) => {
@@ -36,6 +40,15 @@ export function createDesktopData(input: { data: Data; remove: (sessionID: strin
       mutation.deleted(event.data.sessionID)
     }),
   )
+  // Trash hides a session the same way a delete does, but the row stays on the server: restoring clears the
+  // hidden mark instead of the session being gone for good.
+  onCleanup(
+    input.data.on("session.trashed", (event) => {
+      setActivity(event.data.sessionID, undefined)
+      mutation.deleted(event.data.sessionID)
+    }),
+  )
+  onCleanup(input.data.on("session.restored", (event) => mutation.restored(event.data.sessionID)))
 
   // Lists loaded earlier (the Home index, the live store, search results) learn each session's newer
   // `time.updated` from its events, so they rank sessions in the server's order without reloading.
@@ -66,11 +79,18 @@ export function createDesktopData(input: { data: Data; remove: (sessionID: strin
           setActivity(sessionID, undefined)
           input.data.session.forget(sessionID)
         }),
+      trash: (sessionID: string) =>
+        mutation.trash(sessionID).then(() => {
+          setActivity(sessionID, undefined)
+        }),
     },
   }
 }
 
-export function createSessionMutations(remove: (sessionID: string) => Promise<void>) {
+export function createSessionMutations(actions: {
+  remove: (sessionID: string) => Promise<void>
+  trash: (sessionID: string) => Promise<void>
+}) {
   const [store, setStore] = createStore<{ session: SessionMutation[] }>({ session: [] })
 
   const clear = (id: string) => {
@@ -80,6 +100,21 @@ export function createSessionMutations(remove: (sessionID: string) => Promise<vo
   const append = (current: readonly SessionMutation[], next: SessionMutation) =>
     [...current.filter((mutation) => mutation.sessionID !== next.sessionID), next].slice(-REMOVED_SESSION_LIMIT)
 
+  // A trashed session is hidden but still on the server, so the hidden mark must be clearable when it comes back.
+  const hide = (request: (sessionID: string) => Promise<void>, sessionID: string) => {
+    const mutation = { id: uuid(), type: "remove" as const, sessionID }
+    setStore("session", (current) => append(current, mutation))
+
+    return Promise.resolve()
+      .then(() => request(sessionID))
+      .catch((error) => {
+        if (isSessionNotFoundError(error)) return
+
+        clear(mutation.id)
+        throw error
+      })
+  }
+
   return {
     apply(sessions: readonly SessionInfo[]) {
       const removed = new Set(
@@ -88,22 +123,14 @@ export function createSessionMutations(remove: (sessionID: string) => Promise<vo
 
       return removed.size === 0 ? [...sessions] : sessions.filter((session) => !removed.has(session.id))
     },
-    remove(sessionID: string) {
-      const mutation = { id: uuid(), type: "remove" as const, sessionID }
-      setStore("session", (current) => append(current, mutation))
-
-      return Promise.resolve()
-        .then(() => remove(sessionID))
-        .catch((error) => {
-          if (isSessionNotFoundError(error)) return
-
-          clear(mutation.id)
-          throw error
-        })
-    },
+    remove: (sessionID: string) => hide(actions.remove, sessionID),
+    trash: (sessionID: string) => hide(actions.trash, sessionID),
     // Keep the deleted session hidden: cached lists such as the Home index still hold it until they refetch.
     deleted(sessionID: string) {
       setStore("session", (current) => append(current, { id: uuid(), type: "remove", sessionID }))
+    },
+    restored(sessionID: string) {
+      setStore("session", (current) => current.filter((mutation) => mutation.sessionID !== sessionID))
     },
   }
 }

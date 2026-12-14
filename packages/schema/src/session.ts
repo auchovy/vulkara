@@ -67,6 +67,8 @@ export const Info = Schema.Struct({
     idle: DateTimeUtcFromMillis.pipe(optional),
     viewed: DateTimeUtcFromMillis.pipe(optional),
     archived: DateTimeUtcFromMillis.pipe(optional),
+    /** When the session was moved to the trash. Absent when it is not trashed. */
+    trashed: DateTimeUtcFromMillis.pipe(optional),
     /** When the session was pinned, as the client reported it. Absent when not pinned. */
     pinned: DateTimeUtcFromMillis.pipe(optional),
   }),
@@ -130,6 +132,18 @@ const ListFilterFields = {
     .annotate({
       description:
         "Filter by archive state. Use true to return only archived sessions or false to exclude them. Omit to include both.",
+    })
+    .pipe(Schema.optional),
+  trashed: Schema.Literals(["true", "false"])
+    .pipe(
+      Schema.decodeTo(Schema.Boolean, {
+        decode: SchemaGetter.transform((value) => value === "true"),
+        encode: SchemaGetter.transform((value): "true" | "false" => (value ? "true" : "false")),
+      }),
+    )
+    .annotate({
+      description:
+        "Filter by trash state. Use true to return only sessions waiting in the trash. Omit to leave trashed sessions out.",
     })
     .pipe(Schema.optional),
   subagent: Schema.Literals(["true", "false"])

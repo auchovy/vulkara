@@ -200,6 +200,20 @@ export const SessionHandler = HttpApiBuilder.group(Api, "server.session", (handl
         }),
       )
       .handle(
+        "session.trash",
+        Effect.fn(function* (ctx) {
+          yield* session.trash(ctx.params.sessionID).pipe(Effect.catchTag("Session.NotFoundError", missingSession))
+          return HttpApiSchema.NoContent.make()
+        }),
+      )
+      .handle(
+        "session.restore",
+        Effect.fn(function* (ctx) {
+          yield* session.restore(ctx.params.sessionID).pipe(Effect.catchTag("Session.NotFoundError", missingSession))
+          return HttpApiSchema.NoContent.make()
+        }),
+      )
+      .handle(
         "session.environment",
         Effect.fn(function* (ctx) {
           yield* session

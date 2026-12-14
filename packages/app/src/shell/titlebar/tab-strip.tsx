@@ -191,7 +191,7 @@ function SessionTabEntry(
     const ids = sessionTreeIDs(ctx.data.session.list(), value.id)
 
     try {
-      await ctx.data.session.remove(value.id)
+      await ctx.data.session.trash(value.id)
       notifySessionTabsRemoved({ server: props.tab.server, directory: value.location.directory, sessionIDs: ids })
     } catch (cause) {
       showToast({

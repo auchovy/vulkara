@@ -292,7 +292,7 @@ export function createHomeSessionsController(home: HomeController) {
     queryClient.setQueryData<SessionInfo[]>(["home-sessions", conn], (current) =>
       current?.filter((item) => item.id !== session.id),
     )
-    const request = ctx.data.session.remove(session.id)
+    const request = ctx.data.session.trash(session.id)
     animateHomeRowsUp(rows)
 
     return request

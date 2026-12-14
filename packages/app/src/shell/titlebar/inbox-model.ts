@@ -78,6 +78,7 @@ export function createSessionInbox(options: { archived?: boolean } = {}) {
 
   // Sessions loaded past the first page, and where the next page starts, per server.
   const [pages, setPages] = createStore<Record<string, SessionInfo[] | undefined>>({})
+
   const [paging, setPaging] = createStore<{
     cursor: Record<string, string | undefined>
     loading: Record<string, boolean>
@@ -97,6 +98,8 @@ export function createSessionInbox(options: { archived?: boolean } = {}) {
   createEffect(() => {
     connections().forEach((item) => {
       onCleanup(item.ctx.data.on("session.deleted", (event) => forget(item.conn, event.data.sessionID)))
+      // Trash leaves every list too; another window's delete must not linger here until the next refetch.
+      onCleanup(item.ctx.data.on("session.trashed", (event) => forget(item.conn, event.data.sessionID)))
       const server = ServerConnection.key(item.conn)
 
       // Request snapshots have no timestamp; live events let newly waiting rows show their actual waiting age.
@@ -130,6 +133,7 @@ export function createSessionInbox(options: { archived?: boolean } = {}) {
           { limit: INDEX_LIMIT, order: "desc", subagent: false, archived: false },
           { signal },
         )
+
         setPaging("cursor", ServerConnection.key(item.conn), response.cursor?.next ?? undefined)
         // A refetch starts the index over, so the pages loaded past the first one no longer apply.
         setPages(ServerConnection.key(item.conn), () => undefined)
@@ -171,10 +175,12 @@ export function createSessionInbox(options: { archived?: boolean } = {}) {
         // child session is listed beside its parent, and lending its work to the parent made the
         // parent spin while the session that was actually running showed nothing.
         const known = new Map(data.session.list().map((session) => [session.id, session] as const))
+
         const busy = new Set(
           [...known.keys(), ...data.session.active()].flatMap((id) => {
             if (!sessionBusy(data, id)) return []
             const session = known.get(id)
+
             return [session === undefined || session.subagent ? data.session.root(id) : id]
           }),
         )
@@ -475,11 +481,13 @@ export function createSessionInbox(options: { archived?: boolean } = {}) {
             description: errorMessage(cause, language.t("session.location.moveFailed")),
           }),
         ),
-    remove: (entry: InboxEntry) => {
+    // Deleting moves the session to the trash: it leaves every list now, and the server deletes it for good after
+    // seven days unless it is restored first.
+    trash: (entry: InboxEntry) => {
       const ids = sessionTreeIDs(entry.ctx.data.session.list(), entry.session.id)
 
       return entry.ctx.data.session
-        .remove(entry.session.id)
+        .trash(entry.session.id)
         .then(() => {
           forget(entry.conn, entry.session.id)
           notifySessionTabsRemoved({

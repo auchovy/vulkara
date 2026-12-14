@@ -136,3 +136,50 @@ describe("Session.archive", () => {
     }),
   )
 })
+
+describe("Session.trash", () => {
+  it.effect("takes a session and every child out of the lists until all of them are restored", () =>
+    Effect.gen(function* () {
+      const session = yield* Session.Service
+      const parent = yield* session.create({ location })
+      const child = yield* session.create({ parentID: parent.id })
+      const grandchild = yield* session.create({ parentID: child.id })
+      interrupted.length = 0
+      idled.length = 0
+      closed.length = 0
+
+      yield* session.trash(parent.id)
+
+      // A trashed session is sealed as well, so its archived mark is what keeps new input out while it waits.
+      const trashed = yield* session.get(child.id)
+      expect(trashed.time.trashed).toBeDefined()
+      expect(trashed.time.archived).toBeDefined()
+      // Unarchiving a trashed session is a no-op: its archived mark is the seal that keeps new work out.
+      yield* session.unarchive(child.id)
+      expect((yield* session.get(child.id)).time.archived).toBeDefined()
+      expect(interrupted.map((item) => item.sessionID)).toEqual([parent.id, child.id, grandchild.id])
+      expect(closed).toEqual([parent.id, child.id, grandchild.id])
+      expect((yield* session.list()).data).toEqual([])
+      expect((yield* session.list({ trashed: true })).data.map((item) => item.id).toSorted()).toEqual(
+        [parent.id, child.id, grandchild.id].toSorted(),
+      )
+
+      yield* session.restore(parent.id)
+
+      expect((yield* session.get(child.id)).time.trashed).toBeUndefined()
+      expect((yield* session.get(child.id)).time.archived).toBeUndefined()
+      expect((yield* session.list()).data.map((item) => item.id).toSorted()).toEqual(
+        [parent.id, child.id, grandchild.id].toSorted(),
+      )
+    }),
+  )
+
+  it.effect("rejects an unknown session", () =>
+    Effect.gen(function* () {
+      const session = yield* Session.Service
+      const sessionID = Session.ID.make("ses_missing_trash")
+      expect(yield* Effect.flip(session.trash(sessionID))).toEqual(new Session.NotFoundError({ sessionID }))
+      expect(yield* Effect.flip(session.restore(sessionID))).toEqual(new Session.NotFoundError({ sessionID }))
+    }),
+  )
+})

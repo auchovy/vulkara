@@ -8,37 +8,41 @@ import { MenuScroll } from "@vulkara/ui/menu-scroll"
 import { displayName } from "@vulkara/ui/project-avatar"
 import { useLanguage } from "@/runtime/i18n/language"
 import { sessionLabel } from "@/session/title"
-import { inboxArchived, type InboxEntry } from "@/shell/titlebar/inbox-model"
+import type { InboxEntry } from "@/shell/titlebar/inbox-model"
 import { StatusMark } from "./session-status-mark"
-import "./bulk-archive-dialog.css"
+import "./bulk-session-dialog.css"
 
 /** One project folder in the picker: the sessions that sit under it, keyed the way the sidebar groups them. */
-type BulkArchiveGroup = {
+type BulkSessionGroup = {
   key: string
   name: string
   entries: InboxEntry[]
 }
 
 /**
- * The bulk-archive picker: every unarchived session across the visible servers, grouped by project, with a checkbox
- * per row and a per-project toggle that reads as indeterminate when a folder is half picked. The confirm button
- * names the count, and the archiving itself is left to the caller's one-row archive path so the sidebar's optimistic
- * moves and tab cleanups stay in one place.
+ * The bulk picker shared by archiving and deleting: every session the caller offers, grouped by project, with a
+ * checkbox per row and a per-project toggle that reads as indeterminate when a folder is half picked. The caller
+ * owns the candidates and what confirming does, so the sidebar's one-row path stays the only way a session moves.
  */
-export function BulkArchiveDialog(props: {
+export function BulkSessionDialog(props: {
   entries: InboxEntry[]
+  title: string
+  description: string
+  empty: string
+  confirm: (count: number) => string
+  tone?: "danger"
   onConfirm: (selected: InboxEntry[]) => void
 }) {
-  const language = useLanguage()
-
   const dialog = useDialog()
+
+  const language = useLanguage()
 
   // The caller hands in a snapshot, so the picker's data is computed once at open: an activity tick or a live
   // archive never re-sorts the list or rebuilds the rows under the pointer.
-  const candidates = props.entries.filter((entry) => !inboxArchived(entry))
+  const candidates = props.entries
 
-  const groups: BulkArchiveGroup[] = []
-  const byKey = new Map<string, BulkArchiveGroup>()
+  const groups: BulkSessionGroup[] = []
+  const byKey = new Map<string, BulkSessionGroup>()
 
   for (const entry of candidates) {
     const project = entry.ctx.projects.forSession(entry.session)
@@ -86,40 +90,34 @@ export function BulkArchiveDialog(props: {
   return (
     <Dialog fit>
       <DialogHeader hideClose>
-        <DialogTitleGroup
-          title={language.t("replica.bulkArchive.title")}
-          description={language.t("replica.bulkArchive.description")}
-        />
+        <DialogTitleGroup title={props.title} description={props.description} />
       </DialogHeader>
       <DialogBody flush>
-        <Show
-          when={candidates.length > 0}
-          fallback={<p class="bulk-archive-empty">{language.t("replica.bulkArchive.empty")}</p>}
-        >
-          <MenuScroll class="bulk-archive-list">
+        <Show when={candidates.length > 0} fallback={<p class="bulk-session-empty">{props.empty}</p>}>
+          <MenuScroll class="bulk-session-list">
             <For each={groups}>
               {(group) => (
-                <div class="bulk-archive-group">
+                <div class="bulk-session-group">
                   <Checkbox
                     appearance="compact"
-                    class="bulk-archive-row bulk-archive-group-head"
+                    class="bulk-session-row bulk-session-group-head"
                     checked={tickState(group.entries).checked}
                     indeterminate={tickState(group.entries).indeterminate}
                     onChange={(value) => setMany(group.entries, value)}
                   >
-                    <span class="bulk-archive-name">{group.name}</span>
-                    <span class="bulk-archive-count">{group.entries.length}</span>
+                    <span class="bulk-session-name">{group.name}</span>
+                    <span class="bulk-session-count">{group.entries.length}</span>
                   </Checkbox>
-                  <div class="bulk-archive-sessions">
+                  <div class="bulk-session-sessions">
                     <For each={group.entries}>
                       {(entry) => (
                         <Checkbox
                           appearance="compact"
-                          class="bulk-archive-row"
+                          class="bulk-session-row"
                           checked={picked[entry.key] === true}
                           onChange={(value) => setPicked(entry.key, value)}
                         >
-                          <span class="bulk-archive-name">{sessionLabel(entry.session)}</span>
+                          <span class="bulk-session-name">{sessionLabel(entry.session)}</span>
                           <StatusMark status={entry.status} />
                         </Checkbox>
                       )}
@@ -135,8 +133,8 @@ export function BulkArchiveDialog(props: {
         <Button variant="neutral" autofocus onClick={() => dialog.close()}>
           {language.t("common.cancel")}
         </Button>
-        <Button disabled={selected().length === 0} onClick={confirm}>
-          {language.plural("replica.bulkArchive.confirm", selected().length)}
+        <Button variant={props.tone} disabled={selected().length === 0} onClick={confirm}>
+          {props.confirm(selected().length)}
         </Button>
       </DialogFooter>
     </Dialog>

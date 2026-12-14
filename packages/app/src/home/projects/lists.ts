@@ -23,6 +23,7 @@ export function useProjectListsRefresh() {
     if (!ctx) return
 
     void queryClient.invalidateQueries({ queryKey: [ctx.sdk.scope, "project-trash"], exact: true })
+    void queryClient.invalidateQueries({ queryKey: [ctx.sdk.scope, "session-trash"], exact: true })
     void queryClient.invalidateQueries({
       queryKey: [ctx.sdk.scope, "settings-workspace-project-metadata"],
       exact: true,

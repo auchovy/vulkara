@@ -325,6 +325,7 @@ export type SessionListInput = {
   readonly search?: string | undefined
   readonly parentID?: Session.ID | null | undefined
   readonly archived?: boolean | undefined
+  readonly trashed?: boolean | undefined
   readonly subagent?: boolean | undefined
   readonly directory?: AbsolutePath | undefined
   readonly project?: Project.ID | undefined
@@ -364,6 +365,14 @@ export type SessionGetOperation<E = never> = (input: SessionGetInput) => Effect.
 export type SessionRemoveInput = { readonly sessionID: Session.ID }
 export type SessionRemoveOutput = void
 export type SessionRemoveOperation<E = never> = (input: SessionRemoveInput) => Effect.Effect<SessionRemoveOutput, E>
+
+export type SessionTrashInput = { readonly sessionID: Session.ID }
+export type SessionTrashOutput = void
+export type SessionTrashOperation<E = never> = (input: SessionTrashInput) => Effect.Effect<SessionTrashOutput, E>
+
+export type SessionRestoreInput = { readonly sessionID: Session.ID }
+export type SessionRestoreOutput = void
+export type SessionRestoreOperation<E = never> = (input: SessionRestoreInput) => Effect.Effect<SessionRestoreOutput, E>
 
 export type SessionForkInput = { readonly sessionID: Session.ID; readonly before?: SessionMessage.ID | undefined }
 export type SessionForkOutput = Session.Info
@@ -603,6 +612,8 @@ export interface SessionApi<E = never> {
   readonly active: SessionActiveOperation<E>
   readonly get: SessionGetOperation<E>
   readonly remove: SessionRemoveOperation<E>
+  readonly trash: SessionTrashOperation<E>
+  readonly restore: SessionRestoreOperation<E>
   readonly fork: SessionForkOperation<E>
   readonly switchAgent: SessionSwitchAgentOperation<E>
   readonly switchModel: SessionSwitchModelOperation<E>
@@ -1047,6 +1058,28 @@ export type ExperimentalSessionLogOutput =
           readonly created: number
           readonly metadata?: { readonly [x: string]: unknown } | undefined
           readonly type: "session.unarchived"
+          readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
+          readonly location?:
+            | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
+            | undefined
+          readonly data: { readonly sessionID: Session.ID }
+        }
+      | {
+          readonly id: Event.ID
+          readonly created: number
+          readonly metadata?: { readonly [x: string]: unknown } | undefined
+          readonly type: "session.trashed"
+          readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
+          readonly location?:
+            | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
+            | undefined
+          readonly data: { readonly sessionID: Session.ID }
+        }
+      | {
+          readonly id: Event.ID
+          readonly created: number
+          readonly metadata?: { readonly [x: string]: unknown } | undefined
+          readonly type: "session.restored"
           readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
           readonly location?:
             | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
@@ -2506,6 +2539,8 @@ export type EventSubscribeInput = {
         | "session.viewed"
         | "session.archived"
         | "session.unarchived"
+        | "session.trashed"
+        | "session.restored"
         | "session.pinned"
         | "session.unpinned"
         | "session.usage.updated"

@@ -164,6 +164,20 @@ export const Unarchived = Event.durable({
 })
 export type Unarchived = typeof Unarchived.Type
 
+export const Trashed = Event.durable({
+  type: "session.trashed",
+  ...options,
+  schema: Base,
+})
+export type Trashed = typeof Trashed.Type
+
+export const Restored = Event.durable({
+  type: "session.restored",
+  ...options,
+  schema: Base,
+})
+export type Restored = typeof Restored.Type
+
 export const Pinned = Event.durable({
   type: "session.pinned",
   ...options,
@@ -735,6 +749,8 @@ export const Definitions = Event.inventory(
   Viewed,
   Archived,
   Unarchived,
+  Trashed,
+  Restored,
   Pinned,
   Unpinned,
   UsageUpdated,

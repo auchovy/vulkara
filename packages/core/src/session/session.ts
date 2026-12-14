@@ -99,7 +99,27 @@ export const make = Effect.fn("Session.make")(function* () {
   const unarchive = Effect.fn("Session.unarchive")(function* (sessionID: SessionSchema.ID) {
     const session = yield* get(sessionID)
     if (!session.time.archived) return
+    // The trash seals through the archived mark; clearing it here would let a trashed session take work again.
+    if (session.time.trashed) return
     yield* bus.publish(SessionEvent.Unarchived, { sessionID })
+  })
+  // Trash is an archive tier with a deadline: the session stops taking work at once (the projector also seals it)
+  // and the sweep deletes it for good once the retention window closes.
+  const trash = Effect.fn("Session.trash")(function* (sessionID: SessionSchema.ID) {
+    const session = yield* get(sessionID)
+    if (session.time.trashed) return
+    yield* Effect.uninterruptible(
+      Effect.gen(function* () {
+        yield* execution.interrupt(sessionID)
+        yield* execution.awaitIdle(sessionID)
+      }),
+    )
+    yield* bus.publish(SessionEvent.Trashed, { sessionID })
+  })
+  const restore = Effect.fn("Session.restore")(function* (sessionID: SessionSchema.ID) {
+    const session = yield* get(sessionID)
+    if (!session.time.trashed) return
+    yield* bus.publish(SessionEvent.Restored, { sessionID })
   })
   const pin = Effect.fn("Session.pin")(function* (sessionID: SessionSchema.ID) {
     const session = yield* get(sessionID)
@@ -409,6 +429,8 @@ export const make = Effect.fn("Session.make")(function* () {
     rename,
     archive,
     unarchive,
+    trash,
+    restore,
     pin,
     unpin,
     setMetadata,
@@ -439,6 +461,8 @@ export const make = Effect.fn("Session.make")(function* () {
     const rename = operations.rename.bind(undefined, sessionID)
     const archive = operations.archive.bind(undefined, sessionID)
     const unarchive = operations.unarchive.bind(undefined, sessionID)
+    const trash = operations.trash.bind(undefined, sessionID)
+    const restore = operations.restore.bind(undefined, sessionID)
     const pin = operations.pin.bind(undefined, sessionID)
     const unpin = operations.unpin.bind(undefined, sessionID)
     const setMetadata = operations.setMetadata.bind(undefined, sessionID)
@@ -472,6 +496,8 @@ export const make = Effect.fn("Session.make")(function* () {
       rename,
       archive,
       unarchive,
+      trash,
+      restore,
       pin,
       unpin,
       setMetadata,

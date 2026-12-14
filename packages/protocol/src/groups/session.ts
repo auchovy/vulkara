@@ -357,7 +357,34 @@ export const makeSessionGroup = <I extends HttpApiMiddleware.AnyId, S, FormI ext
         OpenApi.annotations({
           identifier: "session.remove",
           summary: "Delete session",
-          description: "Delete a session and its child sessions.",
+          description: "Delete a session and its child sessions for good.",
+        }),
+      ),
+    )
+    .add(
+      HttpApiEndpoint.post("session.trash", "/api/session/:sessionID/trash", {
+        params: { sessionID: Session.ID },
+        success: HttpApiSchema.NoContent,
+        error: SessionNotFoundError,
+      }).annotateMerge(
+        OpenApi.annotations({
+          identifier: "session.trash",
+          summary: "Move session to trash",
+          description:
+            "Move a session and its child sessions to the trash, where restoring them, a permanent delete, or seven days ends it. Running work stops.",
+        }),
+      ),
+    )
+    .add(
+      HttpApiEndpoint.post("session.restore", "/api/session/:sessionID/restore", {
+        params: { sessionID: Session.ID },
+        success: HttpApiSchema.NoContent,
+        error: SessionNotFoundError,
+      }).annotateMerge(
+        OpenApi.annotations({
+          identifier: "session.restore",
+          summary: "Restore session",
+          description: "Take a session and its child sessions back out of the trash.",
         }),
       ),
     )

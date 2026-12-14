@@ -79,6 +79,7 @@ export const SessionTable = sqliteTable(
     idle_outcome: text().$type<NonNullable<Session.Info["outcome"]>>(),
     time_compacting: integer(),
     time_archived: integer(),
+    time_trashed: integer(),
     time_pinned: integer(),
     /** The execution claim timestamp (historical column name; see SessionStore.claim). */
     time_suspended: integer(),
@@ -91,6 +92,10 @@ export const SessionTable = sqliteTable(
     index("session_v2_time_suspended_idx")
       .on(table.time_suspended)
       .where(sql`${table.time_suspended} is not null`),
+    // The sweep runs hourly over the whole table; this keeps it from scanning every session ever created.
+    index("session_v2_time_trashed_idx")
+      .on(table.time_trashed)
+      .where(sql`${table.time_trashed} is not null`),
   ],
 )
 

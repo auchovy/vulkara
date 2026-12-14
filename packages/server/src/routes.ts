@@ -70,6 +70,7 @@ const applicationServiceNodes = [
   Project.sweepNode,
   Worktree.node,
   Session.node,
+  Session.sweepNode,
   SessionStore.node,
   SessionExecution.node,
   Knowledge.node,

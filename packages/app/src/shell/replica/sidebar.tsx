@@ -47,7 +47,7 @@ import { sessionHref } from "@/shell/routes/session"
 import { createWorktree } from "@/workspaces/create"
 import { pathKey } from "@/workspaces/path-key"
 import { createSessionInbox, inboxArchived, type InboxEntry } from "@/shell/titlebar/inbox-model"
-import { BulkArchiveDialog } from "./bulk-archive-dialog"
+import { BulkSessionDialog } from "./bulk-session-dialog"
 import { StatusMark } from "./session-status-mark"
 import { deliveryFrom, playDeliveryFlight, playUndoDrop } from "./envelope-flight"
 import { LIST, ROW, SECTION } from "./sidebar-tokens"
@@ -243,6 +243,8 @@ function SessionRow(props: {
   onDelete: (entry: InboxEntry) => void
   /** Opens the bulk-archive picker over every session in the workspace, not just this row's. */
   onBulkArchive: () => void
+  /** Opens the bulk-delete picker over every session in the workspace, not just this row's. */
+  onBulkDelete: () => void
   /** The projects this session can move into, which are the column's folders on its own server. */
   moveTargets: (entry: InboxEntry) => SessionMoveTarget[]
   /** Moves the session into another project, the same way dropping it on that folder does. */
@@ -472,6 +474,7 @@ function SessionRow(props: {
           icon: "archive",
         },
         { id: "bulkArchive", label: `${language.t("replica.session.bulkArchive")}…`, icon: "archive" },
+        { id: "bulkDelete", label: `${language.t("replica.session.bulkDelete")}…`, icon: "delete" },
         { type: "separator" },
         { id: "delete", label: `${language.t("common.delete")}…`, icon: "delete" },
       ],
@@ -492,6 +495,7 @@ function SessionRow(props: {
     else if (chosen === "createBranch") void createBranch()
     else if (chosen === "archive") props.onArchive(entry)
     else if (chosen === "bulkArchive") props.onBulkArchive()
+    else if (chosen === "bulkDelete") props.onBulkDelete()
     else if (chosen === "delete") props.onDelete(props.entry())
   }
 
@@ -636,6 +640,7 @@ function SessionRow(props: {
                 : language.t("common.archive")}
             </Menu.Item>
             <Menu.Item onSelect={props.onBulkArchive}>{`${language.t("replica.session.bulkArchive")}…`}</Menu.Item>
+            <Menu.Item onSelect={props.onBulkDelete}>{`${language.t("replica.session.bulkDelete")}…`}</Menu.Item>
           </Menu.Group>
           <Menu.Separator />
           <Menu.Group>
@@ -1508,16 +1513,42 @@ function ConversationNav() {
   const moveSession = (entry: InboxEntry, target: SessionMoveTarget) =>
     void inbox.relocate(entry, { directory: target.directory, projectID: target.projectID })
 
-  // Bulk archiving runs through the same one-row path, so every picked session moves its cached row and closes its
-  // tabs exactly the way the row menu would. The picker sees a snapshot taken here: the live list re-sorts on every
-  // activity tick and sheds archived rows, which would shuffle the checkboxes under the pointer.
+  // Bulk archiving and deleting run through the same one-row paths, so every picked session moves its cached row and
+  // closes its tabs exactly the way the row menu would. The picker sees a snapshot taken here: the live list re-sorts
+  // on every activity tick and sheds archived rows, which would shuffle the checkboxes under the pointer. Archiving
+  // offers only unarchived sessions; deleting offers everything, because the trash outranks the archive.
   const bulkArchive = () => {
     const snapshot = [...inbox.entries()]
 
     dialog.show(() => (
-      <BulkArchiveDialog
-        entries={snapshot}
+      <BulkSessionDialog
+        entries={snapshot.filter((entry) => !inboxArchived(entry))}
+        title={language.t("replica.bulkArchive.title")}
+        description={language.t("replica.bulkArchive.description")}
+        empty={language.t("replica.bulkArchive.empty")}
+        confirm={(count) => language.plural("replica.bulkArchive.confirm", count)}
         onConfirm={(selected) => selected.forEach((entry) => void inbox.archive(entry))}
+      />
+    ))
+  }
+
+  const bulkDelete = () => {
+    const snapshot = [...inbox.entries()]
+
+    dialog.show(() => (
+      <BulkSessionDialog
+        entries={snapshot}
+        title={language.t("replica.bulkDelete.title")}
+        description={language.t("replica.bulkDelete.description")}
+        empty={language.t("replica.bulkDelete.empty")}
+        confirm={(count) => language.plural("replica.bulkDelete.confirm", count)}
+        tone="danger"
+        onConfirm={(selected) =>
+          selected.forEach((entry) => {
+            pins.remove(sessionTreeIDs(entry.ctx.data.session.list(), entry.session.id))
+            void inbox.trash(entry)
+          })
+        }
       />
     ))
   }
@@ -1542,7 +1573,7 @@ function ConversationNav() {
             onClick={() => {
               dialog.close()
               pins.remove(ids)
-              void inbox.remove(entry)
+              void inbox.trash(entry)
             }}
           >
             {language.t("session.delete.button")}
@@ -1825,6 +1856,7 @@ function ConversationNav() {
                       onArchive={archive}
                       onDelete={confirmDelete}
                       onBulkArchive={bulkArchive}
+                      onBulkDelete={bulkDelete}
                       moveTargets={moveTargets}
                       onMove={moveSession}
                     />
@@ -1862,6 +1894,7 @@ function ConversationNav() {
                               onArchive={archive}
                               onDelete={confirmDelete}
                               onBulkArchive={bulkArchive}
+                              onBulkDelete={bulkDelete}
                               moveTargets={moveTargets}
                               onMove={moveSession}
                             />

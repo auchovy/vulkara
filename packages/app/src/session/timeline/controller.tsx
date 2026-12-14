@@ -264,7 +264,7 @@ export function createTimelineController(input: { session: TimelineSessionSource
     const removed = sessionTreeIDs(data.session.list(), id)
 
     const success = await data.session
-      .remove(id)
+      .trash(id)
       .then(() => true)
       .catch((error) => {
         showToast({ title: language.t("session.delete.failed.title"), description: errorMessage(error) })

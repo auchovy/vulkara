@@ -92,6 +92,8 @@ export function update(adapter: Adapter, event: SessionEvent.DurableEvent) {
       "session.archived": () => Effect.void,
       "session.prompt.updated": () => Effect.void,
       "session.unarchived": () => Effect.void,
+      "session.trashed": () => Effect.void,
+      "session.restored": () => Effect.void,
       "session.pinned": () => Effect.void,
       "session.unpinned": () => Effect.void,
       "session.message.content.updated": (event) =>

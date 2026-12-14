@@ -55,6 +55,10 @@ import type {
   SessionGetOutput,
   SessionRemoveInput,
   SessionRemoveOutput,
+  SessionTrashInput,
+  SessionTrashOutput,
+  SessionRestoreInput,
+  SessionRestoreOutput,
   SessionForkInput,
   SessionForkOutput,
   SessionSwitchAgentInput,
@@ -623,6 +627,7 @@ const EndpointSessionList = (raw: RawClient["server.session"]) => (input?: Sessi
         search: input?.["search"],
         parentID: input?.["parentID"],
         archived: input?.["archived"],
+        trashed: input?.["trashed"],
         subagent: input?.["subagent"],
         directory: input?.["directory"],
         project: input?.["project"],
@@ -671,6 +676,16 @@ const EndpointSessionGet = (raw: RawClient["server.session"]) => (input: Session
 const EndpointSessionRemove = (raw: RawClient["server.session"]) => (input: SessionRemoveInput) =>
   preserveEffect<SessionRemoveOutput>()(
     raw["session.remove"]({ params: { sessionID: input["sessionID"] } }).pipe(Effect.mapError(mapClientError)),
+  )
+
+const EndpointSessionTrash = (raw: RawClient["server.session"]) => (input: SessionTrashInput) =>
+  preserveEffect<SessionTrashOutput>()(
+    raw["session.trash"]({ params: { sessionID: input["sessionID"] } }).pipe(Effect.mapError(mapClientError)),
+  )
+
+const EndpointSessionRestore = (raw: RawClient["server.session"]) => (input: SessionRestoreInput) =>
+  preserveEffect<SessionRestoreOutput>()(
+    raw["session.restore"]({ params: { sessionID: input["sessionID"] } }).pipe(Effect.mapError(mapClientError)),
   )
 
 const EndpointSessionFork = (raw: RawClient["server.session"]) => (input: SessionForkInput) =>
@@ -946,6 +961,8 @@ const adaptGroupSession = (raw: RawClient["server.session"]) => ({
   active: EndpointSessionActive(raw),
   get: EndpointSessionGet(raw),
   remove: EndpointSessionRemove(raw),
+  trash: EndpointSessionTrash(raw),
+  restore: EndpointSessionRestore(raw),
   fork: EndpointSessionFork(raw),
   switchAgent: EndpointSessionSwitchAgent(raw),
   switchModel: EndpointSessionSwitchModel(raw),

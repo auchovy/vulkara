@@ -1,11 +1,11 @@
 export * as Session from "./session.js"
 export * from "./session/schema.js"
 
-import { DateTime, Effect, Layer, Context, Option, Stream } from "effect"
+import { DateTime, Duration, Effect, Layer, Context, Option, Schedule, Stream } from "effect"
 import { LLMClient } from "@vulkara/ai/effect"
 import { ListAnchor, ListCursor, ListFilter } from "@vulkara/schema/session"
 import { and, desc, eq } from "drizzle-orm"
-import { Project } from "./project.js"
+import { Project, TRASH_RETENTION } from "./project.js"
 import { Model } from "@vulkara/schema/model"
 import { Location } from "./location.js"
 import type { FileSystem } from "./filesystem.js"
@@ -211,6 +211,12 @@ export interface Interface {
   readonly rename: (input: { sessionID: SessionSchema.ID; title: string }) => Effect.Effect<void, NotFoundError>
   readonly archive: (sessionID: SessionSchema.ID) => Effect.Effect<void, NotFoundError>
   readonly unarchive: (sessionID: SessionSchema.ID) => Effect.Effect<void, NotFoundError>
+  /** Moves a session and its descendants to the trash, where the sweep deletes them after the retention window. */
+  readonly trash: (sessionID: SessionSchema.ID) => Effect.Effect<void, NotFoundError>
+  /** Takes a trashed session and its descendants back out of the trash. */
+  readonly restore: (sessionID: SessionSchema.ID) => Effect.Effect<void, NotFoundError>
+  /** Deletes sessions whose time in the trash has run out. */
+  readonly sweepTrash: () => Effect.Effect<void>
   readonly pin: (sessionID: SessionSchema.ID) => Effect.Effect<void, NotFoundError>
   readonly unpin: (sessionID: SessionSchema.ID) => Effect.Effect<void, NotFoundError>
   readonly setMetadata: (input: {
@@ -321,6 +327,16 @@ const layer = Layer.effect(
     const mediaBlob = (session: SessionSchema.Info) => SessionBlob.enabledFor(instances, session)
     const isDurableSessionEvent = (item: Bus.LogItem): item is SessionEvent.DurableEvent =>
       Object.hasOwn(SessionEvent.Durable.cases, item.type)
+
+    // A session's whole family: itself first, then every descendant. Trash and restore act on the tree because a
+    // parent that leaves every list takes its children with it; the children of children follow the same rule.
+    function subtree(sessionID: SessionSchema.ID): Effect.Effect<ReadonlyArray<SessionSchema.ID>> {
+      return Effect.gen(function* () {
+        const children = yield* store.children(sessionID)
+        const nested = yield* Effect.forEach(children, subtree, { concurrency: 8 })
+        return [sessionID, ...nested.flat()]
+      })
+    }
 
     const result = Service.of({
       create: Effect.fn("Session.create")(function* (input) {
@@ -436,8 +452,10 @@ const layer = Layer.effect(
         yield* execution.awaitIdle(sessionID)
         yield* jobs.cancelSession(sessionID)
         yield* transport.close(sessionID)
-        const children = yield* store.list({ parentID: sessionID })
-        yield* Effect.forEach(children, (child) => result.remove(child.id), { concurrency: 1, discard: true })
+        // `store.list` leaves trashed rows out, and a session deleted from the trash must take its trashed
+        // children with it, so read the children directly.
+        const children = yield* store.children(sessionID)
+        yield* Effect.forEach(children, (child) => result.remove(child), { concurrency: 1, discard: true })
         yield* environments.clear(sessionID)
         yield* bus.publish(SessionEvent.Deleted, { sessionID })
         yield* bus.remove(sessionID)
@@ -557,6 +575,38 @@ const layer = Layer.effect(
           yield* transport.close(sessionID)
         }),
       unarchive: (sessionID) => sessions.forSession(sessionID).unarchive(),
+      trash: Effect.fn("Session.trash")(function* (sessionID) {
+        const ids = yield* subtree(sessionID)
+        yield* Effect.forEach(
+          ids,
+          (id) =>
+            Effect.gen(function* () {
+              yield* sessions.forSession(id).trash()
+              // The same teardown archive does: no job keeps running for a session nobody can see.
+              yield* jobs.cancelSession(id)
+              yield* transport.close(id)
+            }),
+          { concurrency: 1, discard: true },
+        )
+      }),
+      restore: Effect.fn("Session.restore")(function* (sessionID) {
+        const ids = yield* subtree(sessionID)
+        yield* Effect.forEach(ids, (id) => sessions.forSession(id).restore(), { concurrency: 1, discard: true })
+      }),
+      sweepTrash: Effect.fn("Session.sweepTrash")(function* () {
+        const expired = yield* store.trashExpired(Date.now() - Duration.toMillis(TRASH_RETENTION))
+        yield* Effect.forEach(
+          expired,
+          (sessionID) =>
+            Effect.gen(function* () {
+              // The projector removes the row and releases its blobs; the event also clears it from every client.
+              yield* bus.publish(SessionEvent.Deleted, { sessionID })
+              yield* bus.remove(sessionID)
+              yield* environments.clear(sessionID)
+            }),
+          { concurrency: 1, discard: true },
+        )
+      }),
       pin: (sessionID) => sessions.forSession(sessionID).pin(),
       unpin: (sessionID) => sessions.forSession(sessionID).unpin(),
       setMetadata: (input) => sessions.forSession(input.sessionID).setMetadata(input),
@@ -625,4 +675,24 @@ export const node: LayerNode.Provider<Service, never, typeof Node.tags.values.gl
     FSUtil.node,
     App.node,
   ],
+})
+
+/** How often the trash is checked for sessions past their retention window. */
+const SWEEP_INTERVAL = Duration.hours(1)
+
+export const sweepNode = Node.makeGlobalNode({
+  name: "session-trash-sweep",
+  layer: Layer.effectDiscard(
+    Effect.gen(function* () {
+      const session = yield* Service
+      yield* session
+        .sweepTrash()
+        .pipe(
+          Effect.ignoreCause({ log: "Error", message: "Session trash sweep failed" }),
+          Effect.repeat(Schedule.spaced(SWEEP_INTERVAL)),
+          Effect.forkScoped,
+        )
+    }),
+  ),
+  deps: [node],
 })
