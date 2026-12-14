@@ -12,11 +12,13 @@
     "typecheck:tsc": "astro check"
   },
   "dependencies": {
-    "astro": "catalog:"
+    "astro": "catalog:",
+    "three": "0.187.0"
   },
   "devDependencies": {
     "@astrojs/check": "0.9.6",
     "@types/bun": "catalog:",
+    "@types/three": "0.187.0",
     "typescript": "catalog:",
     "wrangler": "4.110.0"
   },
