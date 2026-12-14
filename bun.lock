@@ -30,7 +30,7 @@
     },
     "packages/ai": {
       "name": "@vulkara/ai",
-      "version": "3.6.1",
+      "version": "3.6.2",
       "dependencies": {
         "@aws-sdk/credential-providers": "3.1057.0",
         "@smithy/eventstream-codec": "4.2.14",
@@ -52,7 +52,7 @@
     },
     "packages/app": {
       "name": "@vulkara/app",
-      "version": "3.6.1",
+      "version": "3.6.2",
       "dependencies": {
         "@corvu/drawer": "catalog:",
         "@dnd-kit/abstract": "0.5.0",
@@ -106,7 +106,7 @@
     },
     "packages/bge": {
       "name": "@vulkara/bge",
-      "version": "3.6.1",
+      "version": "3.6.2",
       "devDependencies": {
         "@tsconfig/bun": "catalog:",
         "@types/bun": "catalog:",
@@ -116,7 +116,7 @@
     },
     "packages/cli": {
       "name": "@vulkara/cli",
-      "version": "3.6.1",
+      "version": "3.6.2",
       "bin": {
         "vulkara": "./bin/vulkara.cjs",
         "vulkara2": "./bin/vulkara2.cjs",
@@ -180,7 +180,7 @@
     },
     "packages/client": {
       "name": "@vulkara/client",
-      "version": "3.6.1",
+      "version": "3.6.2",
       "dependencies": {
         "@vulkara/protocol": "workspace:*",
         "@vulkara/schema": "workspace:*",
@@ -206,7 +206,7 @@
     },
     "packages/codemode": {
       "name": "@vulkara/codemode",
-      "version": "3.6.1",
+      "version": "3.6.2",
       "dependencies": {
         "acorn": "8.15.0",
         "effect": "catalog:",
@@ -219,7 +219,7 @@
     },
     "packages/context": {
       "name": "@vulkara/context",
-      "version": "3.6.1",
+      "version": "3.6.2",
       "dependencies": {
         "effect": "catalog:",
       },
@@ -232,7 +232,7 @@
     },
     "packages/core": {
       "name": "@vulkara/core",
-      "version": "3.6.1",
+      "version": "3.6.2",
       "dependencies": {
         "@ai-sdk/provider": "3.0.19",
         "@ai-sdk/provider-utils": "4.0.62",
@@ -306,7 +306,7 @@
     },
     "packages/desktop": {
       "name": "@vulkara/desktop",
-      "version": "3.6.1",
+      "version": "3.6.2",
       "dependencies": {
         "@zip.js/zip.js": "2.7.62",
         "electron-context-menu": "5.0.0",
@@ -357,7 +357,7 @@
     },
     "packages/gui-plugins": {
       "name": "@vulkara/gui-plugins",
-      "version": "3.6.1",
+      "version": "3.6.2",
       "dependencies": {
         "@betteroffice/docx": "0.4.3",
         "@betteroffice/fonts": "0.4.0",
@@ -402,7 +402,7 @@
     },
     "packages/http-recorder": {
       "name": "@vulkara/http-recorder",
-      "version": "3.6.1",
+      "version": "3.6.2",
       "dependencies": {
         "@effect/platform-node-shared": "catalog:",
       },
@@ -421,7 +421,7 @@
     },
     "packages/httpapi-codegen": {
       "name": "@vulkara/httpapi-codegen",
-      "version": "3.6.1",
+      "version": "3.6.2",
       "dependencies": {
         "effect": "catalog:",
         "prettier": "3.6.2",
@@ -434,7 +434,7 @@
     },
     "packages/latex": {
       "name": "@vulkara/latex",
-      "version": "3.6.1",
+      "version": "3.6.2",
       "dependencies": {
         "@opentui/core": "catalog:",
         "@vulkara/vkx": "workspace:*",
@@ -448,7 +448,7 @@
     },
     "packages/memory": {
       "name": "@vulkara/memory",
-      "version": "3.6.1",
+      "version": "3.6.2",
       "devDependencies": {
         "@tsconfig/bun": "catalog:",
         "@types/bun": "catalog:",
@@ -458,7 +458,7 @@
     },
     "packages/merman": {
       "name": "@vulkara/merman",
-      "version": "3.6.1",
+      "version": "3.6.2",
       "dependencies": {
         "@opentui/core": "catalog:",
         "@vulkara/vkx": "workspace:*",
@@ -473,7 +473,7 @@
     },
     "packages/patchmark": {
       "name": "@vulkara/patchmark",
-      "version": "3.6.1",
+      "version": "3.6.2",
       "devDependencies": {
         "@tsconfig/bun": "catalog:",
         "@types/bun": "catalog:",
@@ -486,7 +486,7 @@
     },
     "packages/plugin-browser": {
       "name": "@vulkara/plugin-browser",
-      "version": "3.6.1",
+      "version": "3.6.2",
       "dependencies": {
         "@vulkara/schema": "workspace:*",
         "@vulkara/vkx": "workspace:*",
@@ -501,7 +501,7 @@
     },
     "packages/protocol": {
       "name": "@vulkara/protocol",
-      "version": "3.6.1",
+      "version": "3.6.2",
       "dependencies": {
         "@vulkara/schema": "workspace:*",
         "effect": "catalog:",
@@ -516,7 +516,7 @@
     },
     "packages/schema": {
       "name": "@vulkara/schema",
-      "version": "3.6.1",
+      "version": "3.6.2",
       "dependencies": {
         "@standard-schema/spec": "catalog:",
         "effect": "catalog:",
@@ -540,7 +540,7 @@
     },
     "packages/sdk": {
       "name": "@vulkara/sdk",
-      "version": "3.6.1",
+      "version": "3.6.2",
       "dependencies": {
         "@vulkara/client": "workspace:*",
         "@vulkara/core": "workspace:*",
@@ -561,7 +561,7 @@
     },
     "packages/server": {
       "name": "@vulkara/server",
-      "version": "3.6.1",
+      "version": "3.6.2",
       "dependencies": {
         "@effect/platform-node": "catalog:",
         "@effect/platform-node-shared": "catalog:",
@@ -584,7 +584,7 @@
     },
     "packages/session-ui": {
       "name": "@vulkara/session-ui",
-      "version": "3.6.1",
+      "version": "3.6.2",
       "dependencies": {
         "@kitlangton/solid-motion": "0.2.2",
         "@kobalte/core": "catalog:",
@@ -616,7 +616,7 @@
     },
     "packages/simulation": {
       "name": "@vulkara/simulation",
-      "version": "3.6.1",
+      "version": "3.6.2",
       "dependencies": {
         "@opentui/core": "catalog:",
         "@vulkara/ai": "workspace:*",
@@ -654,7 +654,7 @@
     },
     "packages/theme": {
       "name": "@vulkara/theme",
-      "version": "3.6.1",
+      "version": "3.6.2",
       "dependencies": {
         "@opentui/core": "catalog:",
         "effect": "catalog:",
@@ -668,7 +668,7 @@
     },
     "packages/tui": {
       "name": "@vulkara/tui",
-      "version": "3.6.1",
+      "version": "3.6.2",
       "dependencies": {
         "@opentui/core": "catalog:",
         "@opentui/keymap": "catalog:",
@@ -700,7 +700,7 @@
     },
     "packages/ui": {
       "name": "@vulkara/ui",
-      "version": "3.6.1",
+      "version": "3.6.2",
       "dependencies": {
         "@kitlangton/solid-motion": "0.2.2",
         "@kobalte/core": "catalog:",
@@ -735,7 +735,7 @@
     },
     "packages/util": {
       "name": "@vulkara/util",
-      "version": "3.6.1",
+      "version": "3.6.2",
       "dependencies": {
         "@effect/opentelemetry": "catalog:",
         "@effect/platform-node": "catalog:",
@@ -774,7 +774,7 @@
     },
     "packages/vkx": {
       "name": "@vulkara/vkx",
-      "version": "3.6.1",
+      "version": "3.6.2",
       "dependencies": {
         "@ai-sdk/provider": "3.0.8",
         "@vulkara/ai": "workspace:*",
