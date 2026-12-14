@@ -20,7 +20,7 @@ const xml = `<?xml version="1.0" encoding="UTF-8"?>
   <name>${productName}</name>
   <summary>${summary}</summary>
 
-  <developer id="cc.tianhan">
+  <developer id="com.auchovy">
     <name>Luo TianSheng</name>
   </developer>
 
