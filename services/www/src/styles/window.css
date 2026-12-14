@@ -3720,3 +3720,62 @@
     display: none;
   }
 }
+
+/* ---------- 首屏开销 ---------- */
+
+/* 首屏之外的板块先跳过布局与绘制；滚动接近时浏览器自动恢复，占位尺寸取上次真实高度。
+   1600px 只是首次估算，渲染过一次后会记住实际值。 */
+#product,
+#features,
+#plugin,
+#manual {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 900px;
+}
+
+#product {
+  contain-intrinsic-size: auto 950px;
+}
+
+#features {
+  contain-intrinsic-size: auto 900px;
+}
+
+#plugin {
+  contain-intrinsic-size: auto 820px;
+}
+
+#manual {
+  contain-intrinsic-size: auto 420px;
+}
+
+@media (min-width: 761px) {
+  /* 关闭状态的下载弹层不参与布局；悬停、聚焦或固定展开时再恢复。 */
+  .os-pop {
+    content-visibility: hidden;
+  }
+
+  .os-entry.is-open .os-pop,
+  .os-entry:hover .os-pop,
+  .os-entry:has(:focus-visible) .os-pop {
+    content-visibility: visible;
+  }
+}
+
+@media (max-width: 760px) {
+  #product {
+    contain-intrinsic-size: auto 760px;
+  }
+
+  #features {
+    contain-intrinsic-size: auto 2040px;
+  }
+
+  #plugin {
+    contain-intrinsic-size: auto 950px;
+  }
+
+  #manual {
+    contain-intrinsic-size: auto 1240px;
+  }
+}

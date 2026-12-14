@@ -722,7 +722,7 @@ function applyStatic(demo: Demo, scene: Scene) {
   setPane(demo, "terminal")
 }
 
-function start() {
+function boot() {
   const demo = query()
   if (!demo) return
 
@@ -801,6 +801,26 @@ function start() {
     { threshold: 0.2 },
   )
   observer.observe(demo.root)
+}
+
+function start() {
+  const root = document.querySelector<HTMLElement>("[data-demo]")
+  if (!root) return
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) {
+    boot()
+    return
+  }
+
+  // 首次加载只挂一个观察器，窗口接近视口时才查询节点、重置演示状态。
+  const observer = new IntersectionObserver(
+    (entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return
+      observer.disconnect()
+      boot()
+    },
+    { rootMargin: "400px 0px", threshold: 0 },
+  )
+  observer.observe(root)
 }
 
 start()

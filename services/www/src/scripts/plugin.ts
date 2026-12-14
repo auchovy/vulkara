@@ -32,6 +32,7 @@ function lazyStart(canvas: HTMLCanvasElement) {
   let started = false
   let near = false
   let idle = 0
+  let loaded = document.readyState === "complete"
 
   const begin = async () => {
     if (started || !near) return
@@ -55,11 +56,27 @@ function lazyStart(canvas: HTMLCanvasElement) {
     controller.setVisible(near)
   }
 
-  // 滚动期间不做 WebGL 与 PMREM 初始化，停下后再开始，避免卡住滚动的帧。
+  // 滚动期间不做 WebGL 与 PMREM 初始化；页面 load 后等主线程空闲再启动，
+  // 避免首屏还在解析和布局时就开始编译着色器。
   const schedule = () => {
     clearTimeout(idle)
-    if (started || !near) return
-    idle = window.setTimeout(begin, 180)
+    if (started || !near || !loaded) return
+    idle = window.setTimeout(() => {
+      idle = 0
+      if ("requestIdleCallback" in window) window.requestIdleCallback(begin, { timeout: 1200 })
+      else void begin()
+    }, 120)
+  }
+
+  if (!loaded) {
+    addEventListener(
+      "load",
+      () => {
+        loaded = true
+        schedule()
+      },
+      { once: true },
+    )
   }
 
   addEventListener("scroll", schedule, { passive: true })
@@ -151,7 +168,7 @@ async function start(canvas: HTMLCanvasElement) {
     throw new Error("WebGL software renderer")
   }
   renderer.debug.checkShaderErrors = false
-  renderer.setPixelRatio(Math.min(Math.max(devicePixelRatio, 1), 1.25))
+  renderer.setPixelRatio(Math.min(Math.max(devicePixelRatio, 1), innerWidth < 860 ? 1 : 1.25))
   renderer.toneMapping = ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.08
   renderer.setClearColor(0x000000, 0)

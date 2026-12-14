@@ -22,3 +22,10 @@ const syncHead = () => head?.classList.toggle("is-stuck", window.scrollY > 8)
 
 syncHead()
 addEventListener("scroll", syncHead, { passive: true })
+
+// 哈希文件名不会变内容，交给 Service Worker 做缓存优先；HTML 始终保持联网更新。
+if ("serviceWorker" in navigator) {
+  const register = () => navigator.serviceWorker.register("/sw.js").catch(() => undefined)
+  if (document.readyState === "complete") register()
+  else addEventListener("load", register, { once: true })
+}
