@@ -2277,21 +2277,6 @@
   }
 }
 
-/* 桌面宽屏下把演示窗口整体放大一档，与加宽的展示区保持密度一致。 */
-@media (min-width: 1280px) {
-  .app {
-    zoom: 1.18;
-    height: 748px;
-  }
-}
-
-@media (min-width: 1680px) {
-  .app {
-    zoom: 1.26;
-    height: 714px;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .app *,
   .app *::before,

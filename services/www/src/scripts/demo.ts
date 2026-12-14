@@ -204,15 +204,12 @@ async function play(demo: Demo, tocRows: HTMLElement[]) {
     demo.scroll.scrollTop = demo.scroll.scrollHeight
   }
 
-  // 桌面端 .app 用了 CSS zoom，坐标要除回去才能对齐光标和涟漪。
-  const zoom = Number(getComputedStyle(demo.root).zoom) || 1
-
   const moveTo = async (target: HTMLElement, duration = 420) => {
     const app = demo.root.getBoundingClientRect()
     const box = target.getBoundingClientRect()
     const to = {
-      x: (box.left - app.left + box.width / 2) / zoom,
-      y: (box.top - app.top + box.height / 2) / zoom,
+      x: box.left - app.left + box.width / 2,
+      y: box.top - app.top + box.height / 2,
     }
     const from = { x: to.x - 58, y: to.y + 34 }
     demo.root.classList.add("is-live")

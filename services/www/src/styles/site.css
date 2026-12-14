@@ -95,10 +95,6 @@ textarea {
   padding: 0 var(--gutter);
 }
 
-/* 产品演示窗口接近视口宽度，不被正文的 1200px 列宽限制。 */
-.shell-wide {
-  max-width: 1680px;
-}
 
 /* ---------- header ---------- */
 
