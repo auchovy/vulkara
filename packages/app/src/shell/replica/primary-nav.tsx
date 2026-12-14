@@ -198,26 +198,32 @@ export function ReplicaPrimaryFooter() {
   }
 
   return (
-    <div data-slot="replica-primary-footer" class="flex shrink-0 items-center gap-1 px-2 pb-2">
-      <ReplicaUpdateButton />
-      <button
-        type="button"
-        data-replica-control
-        data-slot="replica-account"
-        aria-label={language.t("replica.rail.settings")}
-        class="flex h-12 min-w-0 flex-1 items-center gap-2 rounded-[var(--radius-row)] px-1.5 text-start transition-colors hover:bg-[var(--color-hover)] focus-visible:bg-[var(--color-hover)] focus-visible:outline-none"
-        onPointerEnter={(event) => event.pointerType !== "touch" && preloadSettings()}
-        onFocus={preloadSettings}
-        onClick={openSettings}
-      >
-        <BrandMark class="size-6 shrink-0" />
-        <span class="min-w-0 flex-1 truncate text-[13px] leading-4 text-[var(--color-text-primary)]">{status()}</span>
-        <span
-          aria-hidden="true"
-          data-state={healthy() ? "online" : "offline"}
-          class="size-1.5 shrink-0 rounded-full bg-[var(--v2-state-fg-success)] data-[state=offline]:bg-[var(--v2-state-fg-warning)]"
+    <div data-slot="replica-primary-footer" class="shrink-0 px-2 pb-2">
+      <div class="flex h-12 items-center gap-2 rounded-[var(--radius-row)] px-1.5 transition-colors hover:bg-[var(--color-hover)]">
+        <button
+          type="button"
+          data-replica-control
+          data-slot="replica-account"
+          aria-label={language.t("replica.rail.settings")}
+          class="flex h-full min-w-0 flex-1 items-center gap-2 rounded-[var(--radius-row)] text-start focus-visible:bg-[var(--color-hover)] focus-visible:outline-none"
+          onPointerEnter={(event) => event.pointerType !== "touch" && preloadSettings()}
+          onFocus={preloadSettings}
+          onClick={openSettings}
+        >
+          <BrandMark class="size-6 shrink-0" />
+          <span class="min-w-0 flex-1 truncate text-[13px] leading-4 text-[var(--color-text-primary)]">{status()}</span>
+        </button>
+        {/* The update control owns this slot while a release waits; otherwise the connection dot keeps it. */}
+        <ReplicaUpdateButton
+          fallback={
+            <span
+              aria-hidden="true"
+              data-state={healthy() ? "online" : "offline"}
+              class="size-1.5 shrink-0 rounded-full bg-[var(--v2-state-fg-success)] data-[state=offline]:bg-[var(--v2-state-fg-warning)]"
+            />
+          }
         />
-      </button>
+      </div>
     </div>
   )
 }

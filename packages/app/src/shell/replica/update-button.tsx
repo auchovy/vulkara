@@ -1,13 +1,14 @@
-import { createEffect, createSignal, onCleanup, onMount, Show } from "solid-js"
+import { createEffect, createSignal, onCleanup, onMount, Show, type JSX } from "solid-js"
 import { useLanguage } from "@/runtime/i18n/language"
 import { usePlatform, type UpdateInfo } from "@/runtime/platform/platform"
 
 /**
- * The update control in the rail footer. It appears only when the store offers a newer release, and it is the download
- * itself: the glyph opens into a ring that fills with the transfer and carries the percentage in the middle. A finished
- * download is handed to the system installer, which is as far as an unsigned build can go.
+ * The update control at the end of the rail's account row, in the slot the connection dot occupies. It takes that slot
+ * only when the store offers a newer release, and it is the download itself: the glyph opens into a ring that fills with
+ * the transfer and carries the percentage in the middle. A finished download is handed to the system installer, which is
+ * as far as an unsigned build can go.
  */
-export function ReplicaUpdateButton() {
+export function ReplicaUpdateButton(props: { fallback?: JSX.Element }) {
   const platform = usePlatform()
   const language = useLanguage()
   const [state, setState] = createSignal<UpdateInfo>({ status: "idle" })
@@ -63,7 +64,7 @@ export function ReplicaUpdateButton() {
   }
 
   return (
-    <Show when={state().status !== "idle"}>
+    <Show when={state().status !== "idle"} fallback={props.fallback}>
       <button
         type="button"
         data-replica-control
@@ -72,7 +73,7 @@ export function ReplicaUpdateButton() {
         aria-label={label()}
         title={label()}
         onClick={() => void activate()}
-        class="relative grid size-8 shrink-0 place-items-center rounded-[var(--radius-md)] text-[var(--color-text-secondary)] transition-all duration-200 hover:bg-[var(--color-hover)] hover:text-[var(--color-text-primary)] focus-visible:bg-[var(--color-hover)] focus-visible:outline-none data-[state=downloading]:size-9 data-[state=downloading]:rounded-full data-[state=ready]:text-[var(--v2-state-fg-success)]"
+        class="relative grid size-6 shrink-0 place-items-center rounded-[var(--radius-sm)] text-[var(--color-text-secondary)] transition-all duration-200 hover:text-[var(--color-text-primary)] focus-visible:bg-[var(--color-hover)] focus-visible:text-[var(--color-text-primary)] focus-visible:outline-none data-[state=downloading]:size-8 data-[state=downloading]:rounded-full data-[state=ready]:text-[var(--v2-state-fg-success)]"
       >
         <Show when={state().status === "downloading"} fallback={<UpdateGlyph ready={state().status === "ready"} />}>
           <svg viewBox="0 0 36 36" class="absolute inset-0 size-full -rotate-90" aria-hidden="true">
