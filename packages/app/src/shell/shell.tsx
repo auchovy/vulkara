@@ -378,6 +378,7 @@ function ReplicaLayer(props: ParentProps) {
          lights' room when the column is gone, and asking its parent for that with `:has()` re-resolved the whole
          window's style on every change. */
       data-sidebar-collapsed={showSidebar() ? undefined : ""}
+      data-starfield={starfield() ? "" : undefined}
       style={{
         /* Every desktop window fills the workspace to the window edges and keeps only a rounded top-left corner, the
            way the reference apps do. The values live on the shell root so the sidebar hairline and the workspace share

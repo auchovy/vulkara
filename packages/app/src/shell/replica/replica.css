@@ -1780,41 +1780,55 @@ html[data-os="windows"] [data-replica] #review-panel [data-slot="tabs-list"] {
   background: var(--color-main);
 }
 
-/* The dark home starfield sits behind the whole window once the sidebar is collapsed, so the bar's workspace segment
-   and the page below it read as one surface all the way to the top edge. Every panel between them sheds its own fill
-   so the field is not cut off at the bar; the light field stays on top of the canvas as a faint wash. Light mode has
-   no starfield, and with a sidebar open the welcome keeps its ordinary surfaces. */
-[data-color-scheme="dark"] [data-replica][data-sidebar-collapsed] [data-slot="replica-titlebar"][data-empty] {
+/* The home starfield sits behind the whole window once the sidebar is collapsed, so the bar's workspace segment and
+   the page below it read as one surface all the way to the top edge. Every panel between them sheds its own fill so
+   the field is not cut off at the bar; the light field stays on top of the canvas as a faint wash. With a sidebar
+   open the welcome keeps its ordinary surfaces. */
+[data-replica][data-starfield] {
+  /* Hold the canvas colour behind the fading field, so the window keeps its surface while the stars wash in. */
+  background-color: var(--color-main);
+}
+
+[data-replica][data-starfield] [data-slot="replica-titlebar"][data-empty] {
   background: transparent;
 }
 
-[data-color-scheme="dark"]
-  [data-replica][data-sidebar-collapsed]
-  [data-slot="replica-titlebar"][data-empty]
-  [data-slot="replica-titlebar-main"] {
+[data-replica][data-starfield] [data-slot="replica-titlebar"][data-empty] [data-slot="replica-titlebar-main"] {
   background-color: transparent;
   background-image: var(--replica-light-field-empty);
   background-attachment: fixed;
 }
 
-[data-color-scheme="dark"]
-  [data-replica][data-sidebar-collapsed]
-  [data-slot="replica-titlebar"][data-empty]
-  + [data-slot="replica-shell"] {
+[data-replica][data-starfield] [data-slot="replica-titlebar"][data-empty] + [data-slot="replica-shell"] {
   background-color: transparent;
 }
 
-[data-color-scheme="dark"] [data-replica][data-sidebar-collapsed] [data-slot="replica-main"][data-empty] {
+[data-replica][data-starfield] [data-slot="replica-main"][data-empty] {
   background-color: transparent;
   background-image: var(--replica-light-field-empty);
   background-attachment: fixed;
 }
 
-html[data-os="windows"][data-color-scheme="dark"]
-  [data-replica][data-sidebar-collapsed]
+html[data-os="windows"]
+  [data-replica][data-starfield]
   [data-slot="replica-main"][data-empty]
   [data-slot="workspace-sheet"] {
   background: transparent;
+}
+
+/* The field arrives as a single slow wash instead of popping in behind the collapsing sidebar. */
+@keyframes home-starfield-in {
+  from {
+    opacity: 0;
+  }
+}
+
+[data-component="home-starfield"] {
+  animation: home-starfield-in 480ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root[data-motion="reduce"] [data-component="home-starfield"] {
+  animation: none;
 }
 
 /* The bar segment that reserves the side panel's width is still part of the caption strip, so it wears the strip's
