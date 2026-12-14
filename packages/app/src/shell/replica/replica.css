@@ -1840,11 +1840,10 @@ html[data-os="windows"]
   padding-block-end: var(--titlebar-views-height);
 }
 
-/* 导航列与它头顶的标题栏段在 Windows 和 macOS、浅色和深色下都保留品牌的两束光洗色，不透明窗口因此仍是一整块
-   被照亮的面，浅色模式也不会退成一片死白。放在各平台规则之后，才能叠在它们的实底色上而不重置底色。列的顶光锚定
-   在窗口顶边：顶栏段只有一栏高，渐变圆心留在它自己的顶边；先前上移一整条顶栏高度会把整块渐变推出盒子，顶栏就
-   只剩纯底色。 */
-html [data-replica] [data-slot="replica-sidebar"] {
+/* Windows 的导航面保持纯实色，不叠洗色；macOS 的导航列和它头顶的标题栏段保留品牌两束光，浅色模式也不会退成
+   一片死白。放在各平台规则之后，才能叠在它们的实底色上而不重置底色。列的顶光锚定在窗口顶边：顶栏段只有一栏
+   高，渐变圆心留在它自己的顶边；先前上移一整条顶栏高度会把整块渐变推出盒子，顶栏就只剩纯底色。 */
+html:not([data-os="windows"]) [data-replica] [data-slot="replica-sidebar"] {
   background-image:
     radial-gradient(120% calc(46vh - 20px) at 50% 0%, var(--replica-light-top), transparent 68%),
     radial-gradient(120% calc(34vh - 15px) at 50% 100%, var(--replica-light-bottom), transparent 70%);
@@ -1853,24 +1852,9 @@ html [data-replica] [data-slot="replica-sidebar"] {
   background-position: 0 calc(-1 * var(--titlebar-height)), 0 0;
 }
 
-html [data-replica] [data-slot="replica-titlebar-side"] {
+html:not([data-os="windows"]) [data-replica] [data-slot="replica-titlebar-side"] {
   background-image: radial-gradient(120% calc(46vh - 20px) at 50% 0%, var(--replica-light-top), transparent 68%);
   background-repeat: no-repeat;
   background-origin: border-box;
   background-position: 0 0;
-}
-
-/* Windows 的整条标题栏都是导航面，工作区段也接着涂同一束顶光；同样的盒子几何让接缝两侧在边缘处落在同一个
-   透明度上，三个分段连成一整条被照亮的面，而不是左边带色、右边死白。 */
-html[data-os="windows"] [data-replica] [data-slot="replica-titlebar"] [data-slot="replica-titlebar-main"] {
-  background-image: radial-gradient(120% calc(46vh - 20px) at 50% 0%, var(--replica-light-top), transparent 68%);
-  background-repeat: no-repeat;
-  background-origin: border-box;
-  background-position: 0 0;
-  background-attachment: scroll;
-}
-
-/* 星空接管窗口时顶栏也改成透明，不能再叠一层 40px 高的导航洗色，否则它会在 canvas 上切出一条横向色带。 */
-html[data-os="windows"] [data-slot="replica-titlebar"][data-empty] [data-slot="replica-titlebar-side"][data-collapsed] + [data-slot="replica-titlebar-main"] {
-  background-image: none;
 }
