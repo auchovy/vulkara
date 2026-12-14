@@ -77,7 +77,7 @@ const TREE_UNSAFE_CSS = `
   }
   button[data-type="item"] {
     --row-overlay: transparent;
-    box-shadow: none !important; cursor: inherit; font-weight: 500;
+    box-shadow: none !important; cursor: inherit; font-weight: var(--font-weight-medium);
   }
   button[data-type="item"]:hover, button[data-type="item"][data-item-context-hover="true"] {
     --row-overlay: var(--v2-overlay-simple-overlay-hover);
@@ -99,9 +99,9 @@ const TREE_UNSAFE_CSS = `
   [data-type="item"]:not([data-item-selected="true"]) > [data-item-section="icon"] > * { color: var(--v2-icon-icon-muted) !important; }
   [data-item-git-status]:not([data-item-git-status="ignored"]) > [data-item-section="content"] { color: inherit; }
   [data-item-section="content"] { flex: 1 0 auto; max-width: none; overflow: visible; white-space: nowrap; }
-  [data-item-section="decoration"] { flex: 0 0 auto; color: var(--v2-text-text-weak, var(--v2-text-text-muted)); font-size: 13px; font-weight: 400; }
+  [data-item-section="decoration"] { flex: 0 0 auto; color: var(--v2-text-text-weak, var(--v2-text-text-muted)); font-size: 13px; font-weight: var(--font-weight-regular); }
   [data-item-section="git"] {
-    font-size: 12px; font-weight: 530; line-height: 1; letter-spacing: -0.04px;
+    font-size: 12px; font-weight: var(--font-weight-medium); line-height: 1; letter-spacing: -0.04px;
     font-variant-numeric: tabular-nums lining-nums; font-feature-settings: "tnum" on, "lnum" on;
   }
   /* Every row ends in its change letter or an empty lane that sticks inside the pane while long rows scroll. It fades

@@ -280,7 +280,7 @@ function MessageTimelineView(
       }}
     >
       <div
-        class={`flex min-h-9 items-start gap-3 pb-1 pt-3 text-[15px] font-[530] leading-text-compact ${turnPadding()}`}
+        class={`flex min-h-9 items-start gap-3 pb-1 pt-3 text-[15px] font-medium leading-text-compact ${turnPadding()}`}
       >
         <Show when={backgroundHintPresence.present()}>
           <div

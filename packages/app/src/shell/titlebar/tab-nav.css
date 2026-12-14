@@ -180,7 +180,7 @@
 
 [data-slot="vertical-tabs-sidebar"] [data-titlebar-tab][data-active="true"] [data-slot="tab-link"] {
   color: var(--v2-text-text-base);
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
 }
 
 /* Sessions read as one line; the project and branch stay in the hover preview. */
@@ -527,7 +527,7 @@
   padding: 12px 8px 4px;
   font-size: 11px;
   line-height: 14px;
-  font-weight: 600;
+  font-weight: var(--font-weight-bold);
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -574,7 +574,7 @@
 [data-slot="vertical-tabs-sidebar"]
   [data-slot="sidebar-inbox-item"][data-state="active"]
   [data-slot="inbox-row-title"] {
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
 }
 
 /* The row's own transparent background would otherwise win over the option's hover utility, so the hover surface is
@@ -602,7 +602,7 @@
   [data-slot="dialog-header"] [data-slot="dialog-title"] {
     font-size: 14px;
     line-height: 20px;
-    font-weight: 600;
+    font-weight: var(--font-weight-bold);
     letter-spacing: -0.01em;
   }
 

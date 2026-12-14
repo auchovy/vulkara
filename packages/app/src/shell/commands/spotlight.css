@@ -75,7 +75,7 @@
 
   [data-slot="text-input-v2-input"] {
     font-size: 16px;
-    font-weight: 400;
+    font-weight: var(--font-weight-regular);
     line-height: var(--line-height-base);
     letter-spacing: -0.02px;
   }
@@ -106,7 +106,7 @@
   backdrop-filter: var(--v2-material-blur-thick);
   color: var(--v2-text-text-faint);
   font-size: 12px;
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   line-height: 20px;
   letter-spacing: 0.06em;
 }
@@ -164,7 +164,7 @@
   overflow: hidden;
   color: var(--v2-text-text-base);
   font-size: 14px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: var(--line-height-compact);
   letter-spacing: -0.02px;
   text-overflow: ellipsis;
@@ -175,7 +175,7 @@
   overflow: hidden;
   color: var(--v2-text-text-muted);
   font-size: 12px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: 16px;
   letter-spacing: -0.01px;
   text-overflow: ellipsis;
@@ -198,7 +198,7 @@
   min-width: 0;
   overflow: hidden;
   color: var(--v2-text-text-muted);
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -206,7 +206,7 @@
 .spotlight-file-name {
   flex-shrink: 0;
   color: var(--v2-text-text-base);
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   white-space: nowrap;
 }
 
@@ -227,7 +227,7 @@
   padding: 24px;
   color: var(--v2-text-text-muted);
   font-size: 13px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: var(--line-height-compact);
   letter-spacing: -0.01px;
   text-align: center;
@@ -246,7 +246,7 @@
   padding: 6px 20px 12px;
   color: var(--v2-text-text-faint);
   font-size: 12px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: var(--line-height-compact);
 }
 

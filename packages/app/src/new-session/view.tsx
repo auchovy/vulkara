@@ -259,7 +259,7 @@ function NewSessionLocation(props: {
     >
       <Popover.Anchor
         as="div"
-        class="relative flex min-h-[30px] min-w-0 items-center gap-3 text-[13px] font-[400] leading-[var(--line-height-compact)] tracking-[-0.04px]"
+        class="relative flex min-h-[30px] min-w-0 items-center gap-3 text-[13px] font-regular leading-[var(--line-height-compact)] tracking-[-0.04px]"
       >
         <div class="flex min-w-0 max-w-full flex-wrap items-center gap-x-3 gap-y-1">
           <div ref={chips} class="flex min-w-0 max-w-full items-center gap-3">
@@ -272,17 +272,17 @@ function NewSessionLocation(props: {
                   value={
                     <div class="flex flex-col gap-1 text-start">
                       <Show when={props.onboarding}>
-                        <div class="flex items-center gap-1.5 font-[530] text-v2-text-text-base">
+                        <div class="flex items-center gap-1.5 font-medium text-v2-text-text-base">
                           <Icon name="outline-worktree" size="small" class="shrink-0 text-v2-text-text-accent" />
                           <span>{language.t("workspace.onboarding.title")}</span>
                         </div>
-                        <span class="font-[400] text-v2-text-text-muted">
+                        <span class="font-regular text-v2-text-text-muted">
                           {language.t("workspace.onboarding.description")}
                         </span>
                       </Show>
                       <span
                         class="flex items-center justify-between gap-2"
-                        classList={{ "font-[400] text-v2-text-text-muted": props.onboarding }}
+                        classList={{ "font-regular text-v2-text-text-muted": props.onboarding }}
                       >
                         {language.t("session.location.worktree")}
                         <Show when={command.keybindParts("session.location.select").length}>

@@ -73,14 +73,14 @@
   min-width: 0;
   overflow: hidden;
   color: var(--v2-text-text-base);
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .search-list-title[data-weight="regular"] {
   flex: 1;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
 }
 
 /* A zero basis lays the title out at full width first; the detail only fills what is left. */
@@ -89,7 +89,7 @@
   flex: 1 1 0;
   overflow: hidden;
   color: var(--v2-text-text-muted);
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -100,7 +100,7 @@
   align-items: center;
   color: var(--v2-text-text-muted);
   font-size: 14px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: var(--line-height-compact);
   letter-spacing: -0.04px;
 }
@@ -111,7 +111,7 @@
   place-items: center;
   color: var(--v2-text-text-muted);
   font-size: 14px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: var(--line-height-compact);
   letter-spacing: -0.04px;
 }
@@ -139,7 +139,7 @@
 .mcp-dialog-name {
   color: var(--v2-text-text-base);
   font-size: 14px;
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   line-height: var(--line-height-compact);
   letter-spacing: -0.04px;
 }
@@ -199,7 +199,7 @@
   height: 20px;
   padding-inline: 4px;
   font-size: 12px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: 18px;
   letter-spacing: 0.05px;
 }
@@ -266,7 +266,7 @@
   padding: 4px 12px;
   color: var(--v2-text-text-muted);
   font-size: 13px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: var(--line-height-compact);
   letter-spacing: -0.04px;
 

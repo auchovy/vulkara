@@ -12,7 +12,6 @@
      over the open book instead of underneath it. */
   isolation: isolate;
 
-  --kb-serif: "Songti SC", "Songti TC", "Source Han Serif SC", "Noto Serif CJK SC", "STSong", "SimSun", serif;
 
   /* The page's text column starts here. The reader bar rides the same edge, so its back button lines up with
      the contents heading instead of drifting right when the window outgrows the old centred stage. */
@@ -71,7 +70,6 @@
   overflow: hidden;
   background: var(--kb-desk);
   color: var(--kb-ink);
-  -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
 
@@ -134,7 +132,7 @@
 }
 
 .kb-crumb b {
-  font-weight: 600;
+  font-weight: var(--font-weight-bold);
   font-size: 13px;
   letter-spacing: 0.01em;
 }
@@ -309,10 +307,10 @@
 
 .kb-shelf-title {
   margin: 0;
-  font-family: var(--kb-serif);
+  font-family: var(--font-family-serif);
   font-size: 38px;
   line-height: 1.1;
-  font-weight: 600;
+  font-weight: var(--font-weight-bold);
   letter-spacing: -0.02em;
 }
 
@@ -326,7 +324,7 @@
 }
 
 .kb-shelf-note b {
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   color: var(--kb-ink);
   font-variant-numeric: tabular-nums;
 }
@@ -475,10 +473,10 @@
   margin-top: auto;
   max-height: 3.7em;
   overflow: hidden;
-  font-family: var(--kb-serif);
+  font-family: var(--font-family-serif);
   font-size: 25px;
   line-height: 1.22;
-  font-weight: 600;
+  font-weight: var(--font-weight-bold);
   letter-spacing: -0.01em;
 }
 
@@ -582,9 +580,9 @@
 
 .kb-shelf-empty h2 {
   margin: 0;
-  font-family: var(--kb-serif);
+  font-family: var(--font-family-serif);
   font-size: 22px;
-  font-weight: 600;
+  font-weight: var(--font-weight-bold);
 }
 
 .kb-shelf-empty p {
@@ -672,7 +670,7 @@
 }
 
 .kb-reader-name {
-  font-family: var(--kb-serif);
+  font-family: var(--font-family-serif);
   font-size: 14px;
   color: var(--kb-ink-2);
 }
@@ -870,10 +868,10 @@
 
 .kb-toc-title {
   margin: 26px 0 4px;
-  font-family: var(--kb-serif);
+  font-family: var(--font-family-serif);
   font-size: 21px;
   line-height: 1.3;
-  font-weight: 600;
+  font-weight: var(--font-weight-bold);
   letter-spacing: -0.005em;
 }
 
@@ -998,7 +996,7 @@
 .kb-toc-name {
   overflow: hidden;
   max-width: 62%;
-  font-family: var(--kb-serif);
+  font-family: var(--font-family-serif);
   font-size: 13.5px;
   line-height: 1.4;
   color: var(--kb-ink-2);
@@ -1061,7 +1059,7 @@
 
 .kb-toc-item[aria-current="true"] .kb-toc-name {
   color: var(--kb-ink);
-  font-weight: 600;
+  font-weight: var(--font-weight-bold);
 }
 
 .kb-toc-item[aria-current="true"] .kb-toc-no {
@@ -1097,7 +1095,7 @@
 
 .kb-toc-empty p {
   margin: 0;
-  font-family: var(--kb-serif);
+  font-family: var(--font-family-serif);
   font-size: 15px;
   color: var(--kb-ink-2);
 }
@@ -1211,10 +1209,10 @@
 
 .kb-doc-title {
   margin: 0;
-  font-family: var(--kb-serif);
+  font-family: var(--font-family-serif);
   font-size: 27px;
   line-height: 1.2;
-  font-weight: 600;
+  font-weight: var(--font-weight-bold);
   letter-spacing: -0.015em;
   /* The shell turns selection off for chrome; the document title is content, so it stays selectable like the prose. */
   user-select: text;
@@ -1258,7 +1256,7 @@
   width: 100%;
   max-width: none;
   margin: 0;
-  font-family: var(--kb-serif);
+  font-family: var(--font-family-serif);
   font-size: 14.5px;
   line-height: 1.86;
   color: var(--kb-ink);
@@ -1267,7 +1265,7 @@
 .kb-prose [data-component="markdown"] {
   width: 100%;
   max-width: none;
-  font-family: var(--kb-serif);
+  font-family: var(--font-family-serif);
   font-size: 14.5px;
   line-height: 1.86;
   color: var(--kb-ink);
@@ -1304,7 +1302,7 @@
 }
 
 .kb-prose [data-component="markdown"] th {
-  font-weight: 600;
+  font-weight: var(--font-weight-bold);
   color: var(--kb-ink-2);
   border-bottom-color: var(--kb-rule);
 }
@@ -1320,7 +1318,7 @@
   padding: 4px 8px 0 0;
   font-size: 3.05em;
   line-height: 0.92;
-  font-weight: 600;
+  font-weight: var(--font-weight-bold);
   color: var(--kb-tone, var(--kb-ink));
 }
 
@@ -1330,10 +1328,10 @@
 
 .kb-prose [data-component="markdown"] :is(h1, h2, h3) {
   margin: 30px 0 10px;
-  font-family: var(--kb-serif);
+  font-family: var(--font-family-serif);
   font-size: 16px;
   line-height: 1.5;
-  font-weight: 600;
+  font-weight: var(--font-weight-bold);
   letter-spacing: -0.005em;
   color: var(--kb-ink);
 }
@@ -1407,7 +1405,7 @@
 }
 
 .kb-prose [data-component="markdown"] strong {
-  font-weight: 600;
+  font-weight: var(--font-weight-bold);
 }
 
 .kb-prose [data-component="markdown"] a {
@@ -1515,7 +1513,7 @@
 
 .kb-search-state > p {
   margin: 0;
-  font-family: var(--kb-serif);
+  font-family: var(--font-family-serif);
   font-size: 17px;
   line-height: 1.5;
   color: var(--kb-ink);
@@ -1545,9 +1543,9 @@
   margin: 0 0 6px;
   padding-bottom: 8px;
   border-bottom: 1px solid var(--kb-rule);
-  font-family: var(--kb-serif);
+  font-family: var(--font-family-serif);
   font-size: 15px;
-  font-weight: 600;
+  font-weight: var(--font-weight-bold);
   color: var(--kb-ink);
 }
 
@@ -1575,7 +1573,7 @@
 }
 
 .kb-result-name {
-  font-family: var(--kb-serif);
+  font-family: var(--font-family-serif);
   font-size: 15.5px;
   line-height: 1.4;
   color: var(--kb-ink-2);
@@ -1744,9 +1742,9 @@
 }
 
 .kb-drop-card strong {
-  font-family: var(--kb-serif);
+  font-family: var(--font-family-serif);
   font-size: 17px;
-  font-weight: 600;
+  font-weight: var(--font-weight-bold);
 }
 
 .kb-drop-card span {

@@ -84,7 +84,7 @@
     justify-content: flex-start;
     gap: 8px;
     font-size: 13px;
-    font-weight: 500;
+    font-weight: var(--font-weight-medium);
     line-height: var(--line-height-compact);
     letter-spacing: -0.01px;
   }
@@ -108,7 +108,7 @@
     /* The provider belongs to the model as a qualifier, so it sits quieter and closer than a peer column. */
     > .text-v2-text-text-faint {
       font-size: 12px;
-      font-weight: 400;
+      font-weight: var(--font-weight-regular);
     }
   }
 
@@ -124,7 +124,7 @@
     background: var(--v2-background-bg-layer-02);
     color: var(--v2-text-text-muted);
     font-size: 12px;
-    font-weight: 500;
+    font-weight: var(--font-weight-medium);
     line-height: 18px;
 
     &[data-default] {

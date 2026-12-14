@@ -430,18 +430,18 @@ input:where([type="button"], [type="reset"], [type="submit"]),
 }
 
 /*
-  macOS interaction defaults. Text uses grayscale smoothing, selection and the caret follow the system accent,
-  and the user can tint form controls the same way. Applying them once here keeps every surface consistent
-  instead of per component.
+  macOS interaction defaults. Text keeps the system's subpixel antialiasing and font smoothing, selection and the
+  caret follow the system accent, and the user can tint form controls the same way. Applying them once here keeps
+  every surface consistent instead of per component.
 */
 
 :root {
   accent-color: var(--v2-system-accent);
   caret-color: var(--v2-system-accent);
-  /* The app asks for macOS's grayscale smoothing everywhere. Chromium honors this only on macOS, so other
-     platforms keep their own renderer. */
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+  /* Subpixel antialiasing with smoothing on, the way native macOS windows draw text. Chromium honors these only on
+     macOS, so other platforms keep their own renderer. */
+  -webkit-font-smoothing: subpixel-antialiased;
+  -moz-osx-font-smoothing: auto;
 }
 
 ::selection {

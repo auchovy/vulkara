@@ -77,7 +77,7 @@ function stepOf(message: Assistant, anchor: string | undefined): Step {
   }
 }
 
-const sectionLabel = "text-[12px] font-[530] text-v2-text-text-muted"
+const sectionLabel = "text-[12px] font-medium text-v2-text-text-muted"
 
 const card = "rounded-[10px] border border-v2-border-border-muted bg-v2-background-bg-layer-01"
 
@@ -124,7 +124,7 @@ function Tile(props: { label: string; value: JSX.Element; sub: JSX.Element }) {
   return (
     <div class="flex min-w-0 flex-col gap-1 bg-v2-background-bg-base px-2.5 py-2.5">
       <div class="text-[11px] leading-4 text-v2-text-text-faint">{props.label}</div>
-      <div class="text-[16px] font-[590] leading-5 tabular-nums tracking-[-0.02em] text-v2-text-text-base">
+      <div class="text-[16px] font-bold leading-5 tabular-nums tracking-[-0.02em] text-v2-text-text-base">
         {props.value}
       </div>
       <div class="text-[11px] leading-4 text-v2-text-text-faint">{props.sub}</div>
@@ -186,7 +186,7 @@ function PriceDetails(props: {
         >
           <div class="flex flex-col gap-3">
             <div class="flex flex-col gap-0.5">
-              <span class="text-[13px] font-[530] leading-[18px] text-v2-text-text-base">
+              <span class="text-[13px] font-medium leading-[18px] text-v2-text-text-base">
                 {ctx.t("usage.breakdown")}
               </span>
               <span class="text-[11px] leading-4 text-v2-text-text-faint">{ctx.t("usage.breakdown.source")}</span>
@@ -204,8 +204,8 @@ function PriceDetails(props: {
             </div>
             <div class="h-px bg-v2-border-border-muted" />
             <div class="flex items-baseline justify-between gap-3">
-              <span class="text-[13px] font-[530] text-v2-text-text-base">{ctx.t("usage.breakdown.total")}</span>
-              <span class="text-[13px] font-[530] tabular-nums text-v2-text-text-base">{props.cost()}</span>
+              <span class="text-[13px] font-medium text-v2-text-text-base">{ctx.t("usage.breakdown.total")}</span>
+              <span class="text-[13px] font-medium tabular-nums text-v2-text-text-base">{props.cost()}</span>
             </div>
             <p class="text-[11px] leading-4 text-v2-text-text-faint">{ctx.t("usage.breakdown.offPeak")}</p>
           </div>
@@ -873,7 +873,7 @@ export default function SessionContextTab(props: { session: MountedSession }) {
           <div class="flex items-baseline gap-2">
             <div class={sectionLabel}>{ctx.t("window.title")}</div>
             <div
-              class="ms-auto rounded-md px-2 text-[15px] font-[590] tabular-nums tracking-[-0.02em]"
+              class="ms-auto rounded-md px-2 text-[15px] font-bold tabular-nums tracking-[-0.02em]"
               style={{
                 background: levelPaint().surface,
                 color: levelPaint().tone,
@@ -973,7 +973,7 @@ export default function SessionContextTab(props: { session: MountedSession }) {
               value={
                 <>
                   {formatter().rate(rateStats()?.avg)}
-                  <span class="ms-1 text-[11px] font-[400] text-v2-text-text-faint">tok/s</span>
+                  <span class="ms-1 text-[11px] font-regular text-v2-text-text-faint">tok/s</span>
                 </>
               }
               sub={ctx.t("stats.rateSub", {
@@ -1008,7 +1008,7 @@ export default function SessionContextTab(props: { session: MountedSession }) {
           </div>
           <div class={`${card} flex items-center gap-2.5 px-3 py-2.5`}>
             <Icon name="status" size="small" class="shrink-0 text-v2-text-text-muted" />
-            <span class="text-[12px] font-[530] text-v2-text-text-base">{context()?.modelLabel ?? "—"}</span>
+            <span class="text-[12px] font-medium text-v2-text-text-base">{context()?.modelLabel ?? "—"}</span>
             <span class="text-v2-border-border-strong">·</span>
             <span class="text-[12px] text-v2-text-text-faint">
               {ctx.t("model.contextLimit", { limit: formatter().compact(context()?.limit) })}
@@ -1282,7 +1282,7 @@ export default function SessionContextTab(props: { session: MountedSession }) {
             {(rates) => (
               <div class="flex flex-col gap-1.5">
                 <div class="flex items-center gap-2">
-                  <div class="text-[11px] font-[530] text-v2-text-text-muted">{ctx.t("calls.trend")}</div>
+                  <div class="text-[11px] font-medium text-v2-text-text-muted">{ctx.t("calls.trend")}</div>
                   <div class="ms-auto text-[11px] text-v2-text-text-faint">
                     {ctx.t("calls.baseline", { rate: formatter().rate(rates().avg) })}
                   </div>
@@ -1336,7 +1336,7 @@ export default function SessionContextTab(props: { session: MountedSession }) {
 
           <Show when={children().length > 0}>
             <div class="flex items-center gap-2">
-              <div class="text-[11px] font-[530] text-v2-text-text-muted">{ctx.t("session.children")}</div>
+              <div class="text-[11px] font-medium text-v2-text-text-muted">{ctx.t("session.children")}</div>
               <div class="ms-auto text-[11px] text-v2-text-text-faint">
                 {ctx.t("session.childrenMeta", {
                   count: children().length,

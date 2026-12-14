@@ -421,7 +421,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
                 spellcheck={state.mode === "normal"}
                 // @ts-expect-error
                 autocomplete="off"
-                class="relative z-10 block w-full whitespace-pre-wrap bg-transparent ps-[18px] pe-[var(--composer-scroll-end)] pt-[14px] pb-[8px] text-[15px] font-[400] leading-[22px] text-v2-text-text-base focus:outline-none"
+                class="relative z-10 block w-full whitespace-pre-wrap bg-transparent ps-[18px] pe-[var(--composer-scroll-end)] pt-[14px] pb-[8px] text-[15px] font-regular leading-[22px] text-v2-text-text-base focus:outline-none"
                 classList={{ "font-mono! tracking-[-0.04px]": state.mode === "shell", "opacity-50": props.disabled }}
                 style={{
                   "unicode-bidi": state.mode === "normal" ? "plaintext" : undefined,
@@ -547,7 +547,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
                 <div
                   data-slot="composer-placeholder"
                   dir={state.mode === "normal" ? "auto" : "ltr"}
-                  class="pointer-events-none absolute inset-x-0 top-0 ps-[18px] pe-[var(--composer-scroll-end)] pt-[14px] text-[15px] font-[400] leading-[22px] text-v2-text-text-muted"
+                  class="pointer-events-none absolute inset-x-0 top-0 ps-[18px] pe-[var(--composer-scroll-end)] pt-[14px] text-[15px] font-regular leading-[22px] text-v2-text-text-muted"
                   classList={{ "font-mono! tracking-[-0.04px]": state.mode === "shell" }}
                   style={{ "unicode-bidi": state.mode === "normal" ? "plaintext" : undefined, "text-align": "start" }}
                 >
@@ -1389,7 +1389,7 @@ function ComposerEditorSelect(props: {
               as={Button}
               variant="ghost-muted"
               size="normal"
-              class={`max-w-[220px] justify-start ![font-weight: 400] ${props.class ?? ""}`}
+              class={`max-w-[220px] justify-start ![font-weight:var(--font-weight-regular)] ${props.class ?? ""}`}
               aria-label={props.title}
             >
               {content()}
@@ -1421,7 +1421,7 @@ function ComposerEditorSelect(props: {
           }}
           variant="ghost-muted"
           size="normal"
-          class={`max-w-[220px] justify-start ![font-weight: 400] ${props.class ?? ""}`}
+          class={`max-w-[220px] justify-start ![font-weight:var(--font-weight-regular)] ${props.class ?? ""}`}
           aria-label={props.title}
           aria-haspopup="dialog"
           aria-expanded={store.open}
@@ -1443,7 +1443,7 @@ function ComposerEditorSelect(props: {
                   {(option) => (
                     <Button
                       variant="ghost"
-                      class="w-full !h-10 !justify-start !rounded-none !px-3 !font-[400] capitalize focus-visible:!outline-offset-[-2px]"
+                      class="w-full !h-10 !justify-start !rounded-none !px-3 !font-regular capitalize focus-visible:!outline-offset-[-2px]"
                       aria-pressed={props.current === option.id}
                       data-state={props.current === option.id ? "pressed" : undefined}
                       onClick={() => {
@@ -1636,7 +1636,7 @@ function ComposerEditorPopover(props: {
                         class="palette-menu-title flex-1 text-start"
                         style={{
                           "font-family": props.history === "shell" ? "var(--font-family-mono)" : undefined,
-                          "font-weight": props.history === "shell" ? 400 : "var(--font-weight-regular)",
+                          "font-weight": "var(--font-weight-regular)",
                         }}
                       >
                         {item.label || item.description || i18n.t("ui.promptInput.history.contextOnly")}

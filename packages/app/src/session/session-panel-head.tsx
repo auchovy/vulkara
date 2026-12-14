@@ -78,7 +78,7 @@ export function SessionPanelHead(props: {
           <div class="flex min-w-0 flex-1 items-center gap-2">
             <span
               data-ui="session-panel-head-title"
-              class="min-w-0 truncate px-1 text-[14px] font-[500] leading-5 text-[var(--color-text-main)]"
+              class="min-w-0 truncate px-1 text-[14px] font-medium leading-5 text-[var(--color-text-main)]"
               dir="auto"
             >
               {props.title}

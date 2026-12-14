@@ -232,7 +232,7 @@
   [data-slot="basic-tool-tool-title"] {
     font-family: var(--v2-font-family-sans);
     font-size: 13px;
-    font-weight: 500;
+    font-weight: var(--font-weight-medium);
     /* Keep compact text on the shared metric; solid 13px line boxes clip Inter descenders. */
     line-height: var(--line-height-compact);
     letter-spacing: -0.04px;
@@ -241,7 +241,7 @@
   [data-slot="basic-tool-tool-subtitle"] {
     font-family: var(--v2-font-family-sans);
     font-size: 13px;
-    font-weight: 400;
+    font-weight: var(--font-weight-regular);
     line-height: var(--line-height-compact);
     letter-spacing: -0.04px;
   }
@@ -373,7 +373,7 @@
       height: 20px;
       font-family: var(--v2-font-family-sans, system-ui, sans-serif);
       font-style: normal;
-      font-weight: 500;
+      font-weight: var(--font-weight-medium);
       font-size: 13px;
       line-height: 20px;
       letter-spacing: -0.04px;
@@ -385,7 +385,7 @@
     [data-slot="basic-tool-tool-subtitle"] {
       font-family: var(--v2-font-family-sans, system-ui, sans-serif);
       font-style: normal;
-      font-weight: 400;
+      font-weight: var(--font-weight-regular);
       font-size: 13px;
       line-height: 20px;
       letter-spacing: -0.04px;

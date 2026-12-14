@@ -115,7 +115,7 @@ function PreparingSession(props: { sessionID: string; pending: PendingSession })
               class="mt-3 flex flex-col gap-1 text-[15px] font-medium leading-[var(--line-height-compact)] text-v2-text-text-muted"
             >
               <TextShimmer text={language.t(props.pending.view().status)} active />
-              <span class="text-[13px] font-[400] text-v2-text-text-faint">
+              <span class="text-[13px] font-regular text-v2-text-text-faint">
                 {language.t(
                   props.pending.view().preparingMcp
                     ? "session.new.preparing.mcp"

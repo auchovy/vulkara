@@ -321,7 +321,7 @@
     cursor: pointer;
     font-size: 13px;
     line-height: var(--line-height-compact);
-    font-weight: 500;
+    font-weight: var(--font-weight-medium);
     color: var(--v2-text-text-muted);
 
     [data-slot="icon-svg"] {
@@ -399,7 +399,7 @@
   [data-slot="user-message-meta-tail"] {
     font-family: var(--v2-font-family-sans);
     font-size: 13px;
-    font-weight: 400;
+    font-weight: var(--font-weight-regular);
     line-height: var(--line-height-compact);
     letter-spacing: 0.05px;
     color: var(--v2-text-text-faint);
@@ -599,7 +599,7 @@
     white-space: nowrap;
     font-family: var(--v2-font-family-sans);
     font-size: 13px;
-    font-weight: 400;
+    font-weight: var(--font-weight-regular);
     line-height: var(--line-height-compact);
     letter-spacing: 0.05px;
     color: var(--v2-text-text-faint);
@@ -850,7 +850,7 @@
     [data-slot="bash-pre"] code {
       display: block;
       font-family: var(--v2-font-family-code);
-      font-weight: 400;
+      font-weight: var(--font-weight-regular);
       line-height: var(--line-height-base);
       letter-spacing: -0.04px;
     }
@@ -976,7 +976,7 @@
   width: 100%;
   font-family: var(--v2-font-family-code);
   font-size: 14px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: var(--line-height-base);
   letter-spacing: -0.04px;
   color: var(--v2-text-text-muted);
@@ -1144,7 +1144,7 @@
 
   [data-slot="execute-details-section-label"] {
     font-size: 14px;
-    font-weight: 500;
+    font-weight: var(--font-weight-medium);
     color: var(--v2-text-text-muted);
   }
 
@@ -1286,7 +1286,7 @@
     color: var(--v2-text-text-muted);
     font-family: var(--v2-font-family-sans);
     font-size: 14px;
-    font-weight: 400;
+    font-weight: var(--font-weight-regular);
     line-height: var(--line-height-compact);
     letter-spacing: -0.04px;
 
@@ -1397,7 +1397,7 @@
     [data-slot="context-tool-group-matches"] {
       font-family: var(--v2-font-family-sans);
       font-size: 14px;
-      font-weight: 400;
+      font-weight: var(--font-weight-regular);
       line-height: var(--line-height-compact);
       letter-spacing: -0.04px;
     }
@@ -1576,7 +1576,7 @@
   [data-slot="permission-action"] {
     font-family: var(--v2-font-family-code);
     font-size: 13px;
-    font-weight: 400;
+    font-weight: var(--font-weight-regular);
     line-height: var(--line-height-base);
     letter-spacing: -0.04px;
     color: var(--v2-text-text-base);
@@ -1593,7 +1593,7 @@
     code {
       font-family: var(--v2-font-family-code);
       font-size: 13px;
-      font-weight: 400;
+      font-weight: var(--font-weight-regular);
       letter-spacing: -0.04px;
       line-height: var(--line-height-base);
       white-space: pre-wrap;
@@ -1620,7 +1620,7 @@
     code {
       font-family: var(--v2-font-family-code);
       font-size: 14px;
-      font-weight: 400;
+      font-weight: var(--font-weight-regular);
       line-height: var(--line-height-base);
       letter-spacing: -0.04px;
     }
@@ -1808,7 +1808,7 @@
 
   [data-slot="tool-loaded-label"] {
     flex-shrink: 0;
-    font-weight: 500;
+    font-weight: var(--font-weight-medium);
   }
 
   [data-slot="tool-loaded-value"] {
@@ -1816,13 +1816,13 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-weight: 400;
+    font-weight: var(--font-weight-regular);
   }
 
   [data-slot="tool-loaded-kind"] {
     flex-shrink: 0;
     margin-inline-start: -2px;
-    font-weight: 400;
+    font-weight: var(--font-weight-regular);
     color: var(--v2-text-text-muted);
   }
 }
@@ -1917,7 +1917,7 @@
     padding-inline-start: 12px;
     font-family: var(--v2-font-family-sans);
     font-size: 14px;
-    font-weight: 400;
+    font-weight: var(--font-weight-regular);
     line-height: var(--line-height-compact);
     letter-spacing: -0.04px;
     color: var(--v2-text-text-faint);
@@ -1977,7 +1977,7 @@
 }
 
 :root body [data-component="user-message"] {
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
 
   [data-slot="user-message-text"] {
     background: light-dark(rgb(232 243 254), rgb(26 51 77));

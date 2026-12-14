@@ -3,21 +3,21 @@
    both renderers show its title in the text color, and only the answer bubble turns it into a button. */
 :is([data-mention="file"], [data-mention="reference"], [data-highlight="file"], [data-highlight="reference"]) {
   color: var(--syntax-property);
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   direction: ltr;
   unicode-bidi: isolate;
 }
 
 :is([data-mention="agent"], [data-highlight="agent"]) {
   color: var(--syntax-type);
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   direction: ltr;
   unicode-bidi: isolate;
 }
 
 :is([data-mention="skill"], [data-highlight="skill"]) {
   color: var(--syntax-constant);
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   direction: ltr;
   unicode-bidi: isolate;
 }

@@ -111,7 +111,7 @@
 [data-slot="composer-model-panel"] .settings-models-group-title,
 [data-slot="composer-model-panel"] .provider-model-group-title {
   font-size: 12px;
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   line-height: 18px;
   letter-spacing: 0.01em;
 }
@@ -149,7 +149,7 @@
 
 [data-slot="composer-model-panel"] [data-slot="settings-row-title"] {
   font-size: 13px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: 20px;
 }
 

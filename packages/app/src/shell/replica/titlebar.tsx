@@ -291,7 +291,7 @@ export function ReplicaTitleBar(props: {
               <span data-session-only class="flex min-w-0 flex-1 items-center gap-2.5">
                 <span
                   ref={titleElement}
-                  class="min-w-0 truncate text-[14px] leading-5 font-[500] text-[var(--color-text-main)] outline-none"
+                  class="min-w-0 truncate text-[14px] leading-5 font-medium text-[var(--color-text-main)] outline-none"
                   classList={{ "cursor-text select-text": titleState.editing }}
                   contenteditable={titleState.editing ? "plaintext-only" : undefined}
                   data-ui="titlebar-title"

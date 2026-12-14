@@ -59,7 +59,7 @@
 }
 
 .provider-account[data-active] .provider-account-label {
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
 }
 
 @media (hover: hover) {
@@ -120,7 +120,7 @@
   flex-shrink: 0;
   color: var(--v2-state-fg-warning);
   font-size: 12px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: 18px;
   white-space: nowrap;
 }
@@ -134,7 +134,7 @@
   color: var(--v2-text-text-faint);
   font-family: var(--font-family-mono);
   font-size: 12px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: 18px;
   letter-spacing: -0.02px;
   font-variant-numeric: tabular-nums;
@@ -237,7 +237,7 @@
 .provider-account-field > span {
   color: var(--v2-text-text-muted);
   font-size: 12px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: 18px;
 }
 
@@ -342,7 +342,7 @@
   background: transparent;
   color: var(--v2-text-text-muted);
   font-size: 13px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: 18px;
   white-space: nowrap;
   cursor: pointer;
@@ -395,7 +395,7 @@
   background: transparent;
   color: var(--v2-text-text-muted);
   font-size: 13px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: 18px;
   text-align: start;
   cursor: pointer;
@@ -488,7 +488,7 @@
   overflow: hidden;
   color: var(--v2-text-text-base);
   font-size: 13px;
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   line-height: var(--line-height-compact);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -500,7 +500,7 @@
   overflow: hidden;
   color: var(--v2-text-text-muted);
   font-size: 12px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: 18px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -519,7 +519,7 @@
   background: var(--v2-background-bg-layer-02);
   color: var(--v2-text-text-muted);
   font-size: 11px;
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   line-height: 16px;
   white-space: nowrap;
 }
@@ -549,7 +549,7 @@
   border-radius: var(--settings-radius-sm);
   background: var(--v2-overlay-simple-overlay-hover);
   font-size: 11px;
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   line-height: 16px;
 }
 
@@ -563,7 +563,7 @@
   background: color-mix(in srgb, var(--v2-system-accent) 9%, transparent);
   color: color-mix(in srgb, var(--v2-system-accent) 56%, var(--v2-grey-50));
   font-size: 11px;
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   line-height: 16px;
 }
 
@@ -662,7 +662,7 @@
   padding-inline-end: 12px;
   color: var(--v2-text-text-faint);
   font-size: 12px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: 18px;
   white-space: nowrap;
   cursor: default;
@@ -754,7 +754,7 @@
   background: transparent;
   color: var(--v2-text-text-muted);
   font-size: 13px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: var(--line-height-compact);
   text-align: start;
   cursor: pointer;
@@ -801,7 +801,7 @@
   background: transparent;
   color: var(--v2-text-text-accent);
   font-size: 12px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: 18px;
   text-align: start;
   cursor: pointer;

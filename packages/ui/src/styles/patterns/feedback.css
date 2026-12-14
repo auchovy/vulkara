@@ -9,7 +9,7 @@
   color: var(--text-on-critical-base);
   font-size: 11px;
   line-height: 16px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
 }
 
 [data-slot="error-block"] {
@@ -39,7 +39,7 @@
   margin: 0;
   color: var(--text-on-critical-base);
   font-size: 12px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: 18px;
   text-align: start;
 }

@@ -86,7 +86,7 @@
 
 .new-session-location .palette-menu-title {
   font-size: 13px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: var(--line-height-compact);
 }
 

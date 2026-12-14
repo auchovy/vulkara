@@ -198,7 +198,7 @@
   padding-bottom: 8px;
   border-bottom: var(--hairline) solid var(--v2-border-border-base);
   font-size: 14px;
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   line-height: var(--line-height-base);
   color: var(--v2-text-text-base);
 }
@@ -206,7 +206,7 @@
 .explore-catalog-section-count {
   color: var(--v2-text-text-muted);
   font-size: 13px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
 }
 
 .explore-catalog-list {
@@ -476,7 +476,7 @@
 
 .explore-install-target-name {
   font-size: var(--font-size-base);
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   line-height: var(--line-height-compact);
   color: var(--v2-text-text-base);
 }
@@ -890,7 +890,7 @@
   margin: 0;
   color: var(--v2-text-text-base);
   font-size: 30px;
-  font-weight: 600;
+  font-weight: var(--font-weight-bold);
   line-height: 28px;
   letter-spacing: -0.03em;
 }
@@ -992,7 +992,7 @@
   margin: 0 0 8px;
   color: var(--v2-text-text-muted);
   font-size: 13px;
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   line-height: var(--line-height-compact);
   letter-spacing: 0;
 }
@@ -1017,7 +1017,7 @@
   margin: 0;
   color: var(--v2-text-text-base);
   font-size: 16px;
-  font-weight: 600;
+  font-weight: var(--font-weight-bold);
   line-height: 24px;
   letter-spacing: -0.014em;
 }
@@ -1153,7 +1153,7 @@
   overflow: hidden;
   color: var(--v2-text-text-base);
   font-size: 14px;
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   line-height: var(--line-height-compact);
   letter-spacing: -0.006em;
   text-overflow: ellipsis;
@@ -1171,7 +1171,7 @@
   background: var(--v2-background-bg-layer-02);
   color: var(--v2-text-text-muted);
   font-size: 12px;
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   line-height: 18px;
   letter-spacing: 0;
   white-space: nowrap;
@@ -1229,7 +1229,7 @@
   display: block;
   color: var(--v2-text-text-base);
   font-size: 14px;
-  font-weight: 600;
+  font-weight: var(--font-weight-bold);
   line-height: var(--line-height-base);
 }
 

@@ -84,7 +84,7 @@
   overflow: hidden;
   color: var(--v2-text-text-base);
   font-size: 14px;
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   line-height: var(--line-height-compact);
   letter-spacing: -0.04px;
   text-overflow: ellipsis;

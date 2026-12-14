@@ -1267,7 +1267,7 @@ function McpSignInDialog(props: {
         <DialogTitleGroup title={ctx.t("mcp.signIn.open", { name: props.name })} />
       </DialogHeader>
       <DialogBody>
-        <div class="flex flex-col gap-5 px-3 pb-3 text-[13px] font-[440] leading-5 tracking-[-0.04px] text-v2-text-text-muted">
+        <div class="flex flex-col gap-5 px-3 pb-3 text-[13px] font-regular leading-5 tracking-[-0.04px] text-v2-text-text-muted">
           <div>{ctx.t("mcp.signIn.description", { name: props.name })}</div>
           <Show
             when={store.failed}
@@ -1291,7 +1291,7 @@ function McpSignInDialog(props: {
           </div>
           <Show when={!store.failed}>
             <form onSubmit={submit} class="flex flex-col items-start gap-5 self-stretch">
-              <label class="flex w-full flex-col gap-2 font-[530] leading-4 text-v2-text-text-base">
+              <label class="flex w-full flex-col gap-2 font-medium leading-4 text-v2-text-text-base">
                 {ctx.t("mcp.signIn.paste.label")}
                 <TextInput
                   ref={input}

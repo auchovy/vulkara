@@ -79,7 +79,7 @@ html:not([data-color-scheme="dark"]) :is(.settings-surface, .settings-screen) {
   [data-slot="dialog-header-title"],
   [data-component="select-v2"][data-appearance="inline"] [data-slot="select-v2-value-text"],
   [data-component="tag"] {
-    font-weight: 400;
+    font-weight: var(--font-weight-regular);
   }
 }
 
@@ -402,7 +402,7 @@ html [data-settings] > [data-slot="replica-titlebar"] > [data-slot="replica-titl
   background: transparent;
   color: var(--v2-text-text-muted);
   font-size: 13px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: 20px;
   letter-spacing: -0.04px;
   text-align: left;
@@ -530,7 +530,7 @@ html [data-settings] > [data-slot="replica-titlebar"] > [data-slot="replica-titl
   border-radius: var(--settings-radius-sm);
   color: var(--v2-text-text-muted);
   font-size: 13px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   letter-spacing: 0;
   line-height: var(--line-height-compact);
 }
@@ -602,7 +602,7 @@ html [data-settings] > [data-slot="replica-titlebar"] > [data-slot="replica-titl
   padding-block: 36px calc(32px + var(--settings-bottom-inset, 0px));
   color: var(--v2-text-text-muted);
   font-size: 14px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: var(--line-height-base);
   letter-spacing: -0.04px;
   text-align: center;
@@ -617,13 +617,13 @@ html [data-settings] > [data-slot="replica-titlebar"] > [data-slot="replica-titl
 .settings-about-content > p:not(.settings-about-faint) {
   color: var(--v2-text-text-base);
   font-size: 13px;
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
 }
 
 .settings-about-publication > p,
 .settings-about-details > p {
   font-size: 12px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: var(--line-height-compact);
 }
 
@@ -728,7 +728,7 @@ html [data-settings] > [data-slot="replica-titlebar"] > [data-slot="replica-titl
 .settings-about-description {
   color: var(--v2-text-text-base);
   font-size: var(--font-size-small);
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   line-height: var(--line-height-base);
 }
 
@@ -748,7 +748,7 @@ html [data-settings] > [data-slot="replica-titlebar"] > [data-slot="replica-titl
 .settings-about-author {
   color: var(--v2-text-text-base);
   font-size: var(--font-size-small);
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   line-height: var(--line-height-base);
 }
 
@@ -878,13 +878,13 @@ html [data-settings] > [data-slot="replica-titlebar"] > [data-slot="replica-titl
   gap: 12px;
   color: var(--v2-text-text-muted);
   font-size: 13px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: var(--line-height-compact);
 }
 
 .settings-notice-heading span {
   color: var(--v2-text-text-muted);
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
 }
 
 .settings-notice-heading a {
@@ -932,7 +932,7 @@ html [data-settings] > [data-slot="replica-titlebar"] > [data-slot="replica-titl
 .settings-crates h4 {
   margin-top: 8px;
   color: var(--v2-text-text-base);
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
 }
 
 .settings-crate-list {
@@ -968,7 +968,7 @@ html [data-settings] > [data-slot="replica-titlebar"] > [data-slot="replica-titl
   justify-content: space-between;
   gap: 12px;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   line-height: var(--line-height-compact);
 }
 
@@ -987,7 +987,7 @@ html [data-settings] > [data-slot="replica-titlebar"] > [data-slot="replica-titl
 
 .settings-crate-heading strong {
   color: var(--v2-text-text-base);
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
 }
 
 .settings-crate p {
@@ -1019,7 +1019,7 @@ html [data-settings] > [data-slot="replica-titlebar"] > [data-slot="replica-titl
   color: var(--v2-text-text-muted);
   font: inherit;
   font-size: 13px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: var(--line-height-compact);
   text-align: start;
   cursor: pointer;
@@ -1116,7 +1116,7 @@ html [data-settings] > [data-slot="replica-titlebar"] > [data-slot="replica-titl
 
 .settings-tab-title {
   font-size: 20px;
-  font-weight: 600;
+  font-weight: var(--font-weight-bold);
   line-height: 28px;
   color: var(--v2-text-text-base);
 }
@@ -1125,7 +1125,7 @@ html [data-settings] > [data-slot="replica-titlebar"] > [data-slot="replica-titl
   margin: 0;
   color: var(--v2-text-text-muted);
   font-size: 14px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: var(--line-height-base);
 }
 
@@ -1166,7 +1166,7 @@ html [data-settings] > [data-slot="replica-titlebar"] > [data-slot="replica-titl
   flex-shrink: 0;
   color: var(--v2-text-text-muted);
   font-size: 12px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: 18px;
 }
 
@@ -1243,7 +1243,7 @@ html [data-settings] > [data-slot="replica-titlebar"] > [data-slot="replica-titl
 .settings-server-unavailable-title {
   color: var(--v2-text-text-base);
   font-size: 16px;
-  font-weight: 600;
+  font-weight: var(--font-weight-bold);
   line-height: 24px;
 }
 
@@ -1308,7 +1308,7 @@ html [data-settings] > [data-slot="replica-titlebar"] > [data-slot="replica-titl
   margin: 0;
   padding: 0;
   font-size: 13px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: var(--line-height-compact);
   color: var(--v2-text-text-muted);
 }
@@ -1318,7 +1318,7 @@ html [data-settings] > [data-slot="replica-titlebar"] > [data-slot="replica-titl
   margin: 0;
   color: var(--v2-text-text-muted);
   font-size: 13px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: var(--line-height-compact);
 }
 
@@ -1409,7 +1409,7 @@ html [data-settings] > [data-slot="replica-titlebar"] > [data-slot="replica-titl
 [data-slot="settings-row-title"] {
   font-style: normal;
   font-size: 14px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: var(--line-height-base);
   letter-spacing: -0.04px;
   color: var(--v2-text-text-base);
@@ -1419,7 +1419,7 @@ html [data-settings] > [data-slot="replica-titlebar"] > [data-slot="replica-titl
 
 [data-slot="settings-row-description"] {
   font-size: 13px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: 20px;
   color: var(--v2-text-text-muted);
   overflow-wrap: anywhere;
@@ -1805,7 +1805,7 @@ html[data-os="windows"] [data-settings] .settings-content {
   background: var(--v2-overlay-simple-overlay-hover);
   color: var(--v2-text-text-muted);
   font-size: 11px;
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   line-height: 18px;
 }
 
@@ -2014,7 +2014,7 @@ html[data-os="windows"] [data-settings] .settings-content {
   overflow: hidden;
   color: var(--v2-text-text-muted);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: var(--font-weight-bold);
   line-height: var(--line-height-compact);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2028,7 +2028,7 @@ html[data-os="windows"] [data-settings] .settings-content {
   flex-shrink: 0;
   color: var(--v2-text-text-muted);
   font-size: 11px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: var(--line-height-compact);
   white-space: nowrap;
 }
@@ -2165,7 +2165,7 @@ html[data-os="windows"] [data-settings] .settings-content {
   overflow: hidden;
   color: var(--v2-text-text-muted);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: var(--font-weight-bold);
   line-height: var(--line-height-compact);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2289,7 +2289,7 @@ html[data-os="windows"] [data-settings] .settings-content {
   min-width: 0;
   overflow: hidden;
   font-size: 13px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: var(--line-height-compact);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2303,7 +2303,7 @@ html[data-os="windows"] [data-settings] .settings-content {
   gap: 4px;
   padding-block: 48px;
   font-size: 13px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: var(--line-height-compact);
   color: var(--v2-text-text-muted);
   text-align: center;
@@ -2352,7 +2352,7 @@ html[data-os="windows"] [data-settings] .settings-content {
 
 .settings-shortcuts [data-component="settings-list"] > div > span {
   min-width: 0;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   font-size: 14px;
   line-height: var(--line-height-base);
   letter-spacing: -0.04px;
@@ -2548,7 +2548,7 @@ html[data-os="windows"] [data-settings] .settings-content {
   min-width: 0;
   overflow: hidden;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   line-height: var(--line-height-compact);
   color: var(--v2-text-text-base);
   text-overflow: ellipsis;
@@ -2562,7 +2562,7 @@ html[data-os="windows"] [data-settings] .settings-content {
   background: var(--v2-background-bg-layer-02);
   color: var(--v2-text-text-muted);
   font-size: 12px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: 18px;
 }
 
@@ -2571,7 +2571,7 @@ html[data-os="windows"] [data-settings] .settings-content {
   min-width: 0;
   overflow: hidden;
   font-size: 12px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: var(--line-height-compact);
   color: var(--v2-text-text-muted);
   text-overflow: ellipsis;
@@ -2713,7 +2713,7 @@ html[data-os="windows"] [data-settings] .settings-content {
   color: var(--v2-text-text-base);
   font-family: var(--v2-font-family-code);
   font-size: 13px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: var(--line-height-compact);
   padding: 0;
   text-align: left;
@@ -2753,14 +2753,14 @@ html[data-os="windows"] [data-settings] .settings-content {
   overflow: hidden;
   flex: none;
   color: var(--v2-text-text-base);
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .settings-workspaces-meta {
   font-size: 12px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: var(--line-height-compact);
   color: var(--v2-text-text-muted);
 }
@@ -2774,7 +2774,7 @@ html[data-os="windows"] [data-settings] .settings-content {
 .settings-workspaces-active {
   flex-shrink: 0;
   font-size: 13px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: var(--line-height-compact);
   color: var(--v2-text-text-muted);
 }
@@ -2820,7 +2820,7 @@ html[data-os="windows"] [data-settings] .settings-content {
   border-radius: var(--settings-radius-xs);
   color: var(--v2-text-text-muted);
   font-size: 12px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: var(--line-height-compact);
 }
 
@@ -2847,7 +2847,7 @@ html[data-os="windows"] [data-settings] .settings-content {
   gap: 8px;
   color: var(--v2-text-text-muted);
   font-size: 12px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: var(--line-height-compact);
   text-align: center;
 }
@@ -2855,7 +2855,7 @@ html[data-os="windows"] [data-settings] .settings-content {
 .settings-workspaces-empty-title {
   color: var(--v2-text-text-base);
   font-size: 16px;
-  font-weight: 600;
+  font-weight: var(--font-weight-bold);
   line-height: 24px;
 }
 
@@ -2867,7 +2867,7 @@ html[data-os="windows"] [data-settings] .settings-content {
   gap: 8px;
   color: var(--v2-text-text-muted);
   font-size: 13px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: var(--line-height-compact);
 }
 
@@ -2926,7 +2926,7 @@ html[data-os="windows"] [data-settings] .settings-content {
   flex-direction: column;
   gap: 6px;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   line-height: var(--line-height-compact);
   color: var(--v2-text-text-base);
 }
@@ -2934,7 +2934,7 @@ html[data-os="windows"] [data-settings] .settings-content {
 /* The plugins page outside a dialog reuses this class, so the theme color has to hold in both places. */
 .settings-server-dialog-error {
   font-size: 12px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   /* Pairing errors are full sentences that wrap. */
   line-height: 18px;
   color: var(--v2-state-fg-danger);
@@ -3005,7 +3005,7 @@ html[data-os="windows"] [data-settings] .settings-content {
   flex-shrink: 0;
   justify-content: flex-end;
   font-size: 13px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: var(--line-height-compact);
 }
 
@@ -3014,7 +3014,7 @@ html[data-os="windows"] [data-settings] .settings-content {
    line; a block padding here grew every two-line row past the 48px metric. */
 .settings-extension-note {
   font-size: 12px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: var(--line-height-compact);
   color: var(--v2-text-text-muted);
 }
@@ -3030,7 +3030,7 @@ html[data-os="windows"] [data-settings] .settings-content {
   gap: 8px;
   padding-block: 12px;
   font-size: 13px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: var(--line-height-compact);
   color: var(--v2-text-text-muted);
 }
@@ -3067,7 +3067,7 @@ html[data-os="windows"] [data-settings] .settings-content {
   margin-inline-start: -4px;
   padding-inline: 4px;
   font-size: 12px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: 18px;
   letter-spacing: 0.05px;
 }
@@ -3082,13 +3082,13 @@ html[data-os="windows"] [data-settings] .settings-content {
 
 .settings-extension-name {
   font-size: 13px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: var(--line-height-compact);
 }
 
 .settings-extension-heading {
   font-size: 13px;
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   line-height: var(--line-height-compact);
 }
 

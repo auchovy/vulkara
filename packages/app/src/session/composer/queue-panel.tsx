@@ -241,13 +241,13 @@ function SessionQueueRow(props: { queue: SessionQueueView; id: string; index: nu
           >
             <span
               data-slot="session-queue-row-label"
-              class="min-w-0 truncate text-[13px] font-[400] leading-[var(--line-height-compact)]"
+              class="min-w-0 truncate text-[13px] font-regular leading-[var(--line-height-compact)]"
             >
               {entry().text ||
                 (entry().attachments ? language.plural("session.queue.attachments", entry().attachments) : "")}
             </span>
             <Show when={entry().attachments && entry().text}>
-              <span class="shrink-0 whitespace-nowrap text-[12px] font-[400] leading-[var(--line-height-tight)] tabular-nums text-v2-text-text-faint">
+              <span class="shrink-0 whitespace-nowrap text-[12px] font-regular leading-[var(--line-height-tight)] tabular-nums text-v2-text-text-faint">
                 {language.plural("session.queue.attachmentsBadge", entry().attachments)}
               </span>
             </Show>

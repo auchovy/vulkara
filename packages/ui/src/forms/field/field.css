@@ -18,7 +18,7 @@
   padding: 0;
   border: 0;
   font-style: normal;
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   font-size: 14px;
   line-height: var(--line-height-compact);
   letter-spacing: -0.04px;
@@ -76,7 +76,7 @@
   width: 100%;
   min-height: 11px;
   font-style: normal;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   font-size: 12px;
   line-height: 1;
   letter-spacing: 0.05px;

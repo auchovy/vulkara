@@ -1,24 +1,24 @@
 :root {
-  /* Fonts have one source: the role stacks below. `@vulkara/ui/font` prepends the user's choice to them, with the
-     sans CJK faces of the role's own list between the two, and nothing else copies the list; a surface reads
-     `--font-family-sans|mono|terminal`, never a literal family. */
-  /* Menlo is macOS's monospace face and absent on Windows, where the generic `serif` would resolve CJK to SimSun;
-     `Microsoft YaHei` before it keeps that platform on a sans face. */
+  /* Fonts have one source: the role stacks below. `@vulkara/ui/font` prepends the user's choice to them, and nothing
+     else copies the list; a surface reads `--font-family-sans|mono|terminal`, never a literal family. */
+  /* macOS draws the interface in PingFang SC and Linux in Noto Sans SC; `Microsoft YaHei` before the generic keeps
+     Windows off `serif`, which resolves CJK to SimSun there. */
   --font-family-sans-default:
-    Menlo, "Microsoft YaHei", serif;
-  /* A chosen family usually carries Latin glyphs only, so `<Font>` puts these faces between the choice and the default
-     above; without them the choice's Latin would sit beside that stack's 宋体. */
-  --font-family-sans-cjk:
-    "PingFang SC", "Noto Sans SC", "Microsoft YaHei";
+    "SF Pro Text", "PingFang SC", "Microsoft YaHei", serif;
   /* No bare `monospace` tail: on Windows it resolves CJK to SimSun before the CJK faces below. */
   --font-family-mono-default:
-    "SF Mono", "JetBrains Mono", "Fira Code", Consolas, "Liberation Mono", Menlo, Courier,
-    "PingFang SC", "Microsoft YaHei";
+    Menlo, "SF Mono", "JetBrains Mono", "Fira Code", Consolas, "Liberation Mono", Courier, "PingFang SC",
+    "Microsoft YaHei";
   --font-family-terminal-default: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* The knowledge desk reads documents in a serif face on purpose, apart from the interface's sans. It is a surface
+     stack, not a user role, so `<Font>` never prepends a choice to it. */
+  --font-family-serif-default:
+    "Songti SC", "Songti TC", "Source Han Serif SC", "Noto Serif CJK SC", "STSong", "SimSun", serif;
 
   --font-family-sans: var(--font-family-sans-default);
   --font-family-mono: var(--font-family-mono-default);
   --font-family-terminal: var(--font-family-terminal-default);
+  --font-family-serif: var(--font-family-serif-default);
   --font-family-sans--font-feature-settings: normal;
   --font-family-mono--font-feature-settings: normal;
   --font-weight-ui: 500;
@@ -30,7 +30,9 @@
   --font-size-base: 14px;
   --font-size-large: 18px;
   --font-size-x-large: 20px;
-  --font-weight-regular: 400;
+  /* The interface's one text weight. The system CJK faces ship Regular and Medium only, so regular text is Medium;
+     every surface reads these tokens, never a literal weight. */
+  --font-weight-regular: 500;
   --font-weight-normal: 400;
   --font-weight-medium: 500;
   --font-weight-bold: 600;
@@ -658,14 +660,6 @@
     --avatar-text-lime: #c4f042;
     --text-stronger: rgba(255, 255, 255, 0.936);
   }
-}
-
-/* CJK system fonts ship fixed weights, so 440 and 530 snap up to Medium and Semibold. */
-:lang(zh),
-:lang(ja),
-:lang(ko) {
-  --font-weight-regular: 400;
-  --font-weight-medium: 500;
 }
 
 /* Below 2x a hairline must stay one whole physical pixel or it turns into a blurred smear. */

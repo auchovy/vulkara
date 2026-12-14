@@ -57,7 +57,7 @@
   }
 
   [data-slot="project"] {
-    font-weight: 400;
+    font-weight: var(--font-weight-regular);
     font-size: 14px;
     line-height: 1.5;
     letter-spacing: -0.04px;
@@ -65,7 +65,7 @@
   }
 
   [data-slot="title"] {
-    font-weight: 500;
+    font-weight: var(--font-weight-medium);
     font-size: 14px;
     line-height: 1.5;
     letter-spacing: -0.04px;
@@ -84,7 +84,7 @@
     min-width: 0;
     /* Paths wrap after separators; a single folder name too long for the line still breaks instead of clipping. */
     overflow-wrap: anywhere;
-    font-weight: 400;
+    font-weight: var(--font-weight-regular);
     font-size: 14px;
     line-height: 1.5;
     letter-spacing: -0.04px;
@@ -92,7 +92,7 @@
   }
 
   [data-slot="server"] {
-    font-weight: 400;
+    font-weight: var(--font-weight-regular);
     font-size: 14px;
     line-height: var(--line-height-compact);
     letter-spacing: -0.04px;

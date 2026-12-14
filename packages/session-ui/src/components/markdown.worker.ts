@@ -175,7 +175,7 @@ function token(value: ThemedToken): MarkdownToken {
 
   return [
     value.content,
-    [value.color && `color:${value.color}`, fontStyle & 1 && "font-style:italic", fontStyle & 2 && "font-weight:bold"]
+    [value.color && `color:${value.color}`, fontStyle & 1 && "font-style:italic", fontStyle & 2 && "font-weight:var(--font-weight-bold)"]
       .filter(Boolean)
       .join(";"),
   ]

@@ -10,7 +10,7 @@
   [data-slot="diff-changes-deletions"] {
     font-size: 12px;
     font-style: normal;
-    font-weight: 400;
+    font-weight: var(--font-weight-regular);
     line-height: 1;
     letter-spacing: 0.05px;
     text-align: right;

@@ -233,7 +233,7 @@ export function SessionActivityChips(props: {
             data-slot="session-activity-chip"
             aria-label={label()}
             data-composer-pill
-            class="pointer-events-auto flex h-7 min-w-0 max-w-full items-center gap-2 rounded-[12px] border-[0.5px] border-v2-border-border-muted ps-2.5 pe-2.5 text-[15px] font-[400] leading-text-compact tracking-[-0.04px] whitespace-nowrap tabular-nums text-v2-text-text-base shadow-[var(--v2-elevation-raised)] outline-none duration-150 ease-out motion-reduce:animate-none"
+            class="pointer-events-auto flex h-7 min-w-0 max-w-full items-center gap-2 rounded-[12px] border-[0.5px] border-v2-border-border-muted ps-2.5 pe-2.5 text-[15px] font-regular leading-text-compact tracking-[-0.04px] whitespace-nowrap tabular-nums text-v2-text-text-base shadow-[var(--v2-elevation-raised)] outline-none duration-150 ease-out motion-reduce:animate-none"
             classList={{ "animate-in fade-in": enter() }}
           >
             <Spinner width={16} height={16} class="shrink-0 text-v2-icon-icon-muted" />
@@ -260,7 +260,7 @@ export function SessionActivityChips(props: {
                       {(item) => (
                         <Menu.Item {...row(item)}>
                           <Spinner width={16} height={16} class="shrink-0 text-v2-icon-icon-muted" />
-                          <span class="shrink-0 font-[530]">
+                          <span class="shrink-0 font-medium">
                             <bdi>
                               {item.agent
                                 ? `${item.agent[0].toUpperCase()}${item.agent.slice(1)}`

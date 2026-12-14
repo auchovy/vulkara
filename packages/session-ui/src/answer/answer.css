@@ -177,7 +177,7 @@
   cursor: pointer;
   font-size: 13px;
   line-height: var(--line-height-compact, 20px);
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   color: var(--v2-text-text-muted);
 
   [data-slot="icon-svg"] {

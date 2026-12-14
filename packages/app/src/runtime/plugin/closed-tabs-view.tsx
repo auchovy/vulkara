@@ -69,7 +69,7 @@ export function ClosedTabsSection(props: { entries: readonly ClosedSideTab[]; on
   return (
     <Show when={props.entries.length > 0}>
       <section data-slot="side-recently-closed" class="flex flex-col gap-1 pt-6" aria-labelledby={heading}>
-        <h2 id={heading} class="px-2 pb-1 text-[15px] font-[400] text-v2-text-text-muted">
+        <h2 id={heading} class="px-2 pb-1 text-[15px] font-regular text-v2-text-text-muted">
           {language.t("home.recentlyClosed")}
         </h2>
         <For each={shown()}>
@@ -77,7 +77,7 @@ export function ClosedTabsSection(props: { entries: readonly ClosedSideTab[]; on
             <button
               type="button"
               data-slot="side-recently-closed-row"
-              class="group/closed-tab flex h-8 w-full shrink-0 items-center justify-between gap-4 rounded-[6px] px-2 text-start text-[15px] font-[400] hover:bg-v2-background-bg-layer-02"
+              class="group/closed-tab flex h-8 w-full shrink-0 items-center justify-between gap-4 rounded-[6px] px-2 text-start text-[15px] font-regular hover:bg-v2-background-bg-layer-02"
               onClick={() => props.onReopen(entry.key)}
             >
               <ClosedTabVisual entry={entry} />
@@ -91,7 +91,7 @@ export function ClosedTabsSection(props: { entries: readonly ClosedSideTab[]; on
           <button
             type="button"
             data-slot="side-recently-closed-more"
-            class="flex h-8 w-fit items-center gap-1 rounded-full px-2 text-[15px] font-[400] text-v2-text-text-muted hover:bg-v2-background-bg-layer-02 hover:text-v2-text-text-base"
+            class="flex h-8 w-fit items-center gap-1 rounded-full px-2 text-[15px] font-regular text-v2-text-text-muted hover:bg-v2-background-bg-layer-02 hover:text-v2-text-text-base"
             onClick={(event) => {
               const section = event.currentTarget.parentElement
               setState("expanded", true)

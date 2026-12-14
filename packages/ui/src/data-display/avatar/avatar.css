@@ -14,7 +14,7 @@
   height: 28px;
   border-radius: var(--avatar-radius);
   border: var(--hairline) solid var(--v2-border-border-base);
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   font-size: var(--avatar-font-size);
   line-height: 1;
   letter-spacing: var(--avatar-tracking);

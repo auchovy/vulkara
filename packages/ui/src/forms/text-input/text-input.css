@@ -121,7 +121,7 @@
     background: transparent;
     outline: none;
     font-style: normal;
-    font-weight: 400;
+    font-weight: var(--font-weight-regular);
     font-size: 14px;
     line-height: var(--line-height-compact);
     letter-spacing: -0.04px;

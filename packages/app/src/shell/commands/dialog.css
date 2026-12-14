@@ -38,7 +38,7 @@
   padding: 0 12px;
   color: var(--v2-text-text-muted);
   font-size: 14px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: 18px;
   letter-spacing: -0.04px;
   user-select: none;
@@ -70,7 +70,7 @@
   overflow: hidden;
   color: var(--v2-text-text-muted);
   font-size: 14px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: 18px;
   letter-spacing: -0.04px;
   text-overflow: ellipsis;
@@ -94,7 +94,7 @@
   min-width: 0;
   overflow: hidden;
   color: var(--v2-text-text-muted);
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -102,7 +102,7 @@
 .command-palette-file-name {
   flex-shrink: 0;
   color: var(--v2-text-text-base);
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   white-space: nowrap;
 }
 
@@ -116,7 +116,7 @@
   padding: 24px;
   color: var(--v2-text-text-muted);
   font-size: 13px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: var(--line-height-compact);
   letter-spacing: -0.01px;
   text-align: center;
@@ -236,7 +236,7 @@
     padding-inline: 16px;
     color: var(--v2-text-text-faint);
     font-size: 12px;
-    font-weight: 500;
+    font-weight: var(--font-weight-medium);
     line-height: 20px;
     letter-spacing: 0.06em;
   }
@@ -273,7 +273,7 @@
 
   /* One weight for text, a medium group label, and no bold key caps. */
   .palette-menu-title {
-    font-weight: 400;
+    font-weight: var(--font-weight-regular);
   }
 
   .command-palette-row-text {
@@ -304,7 +304,7 @@
   }
 
   [data-component="keybind-v2"] [data-slot="keybind-v2-label"] {
-    font-weight: 500;
+    font-weight: var(--font-weight-medium);
   }
 
   [data-slot="text-input-v2-icon-button"] {

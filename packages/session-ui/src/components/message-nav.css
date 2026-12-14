@@ -89,7 +89,7 @@
 
   &[data-active] {
     color: var(--v2-text-text-base);
-    font-weight: 500;
+    font-weight: var(--font-weight-medium);
   }
 }
 

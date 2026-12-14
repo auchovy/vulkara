@@ -102,7 +102,7 @@ type Churn = "frozen" | "hot"
 /** The model reads three things: a frozen system segment, sent history, and the message it reads now. */
 const SECTIONS = ["system", "history", "message"] as const
 
-const sectionLabel = "text-[12px] font-[530] text-v2-text-text-muted"
+const sectionLabel = "text-[12px] font-medium text-v2-text-text-muted"
 const card = "rounded-[10px] border border-v2-border-border-muted bg-v2-background-bg-layer-01"
 
 /**
@@ -565,7 +565,7 @@ export default function ContextAssembly(props: { session: MountedSession }) {
                   {/* A label only where it fits. Text on a 6px tile would be clipped mid-glyph, so it is
                       dropped instead of truncated — the legend and the rows below carry the identity. */}
                   <Show when={tile.width > 34 && tile.height > 22}>
-                    <span class="text-[11px] font-[590] leading-none text-white/90">
+                    <span class="text-[11px] font-bold leading-none text-white/90">
                       {ctx.t(`assembly.sectionShort.${tile.section}`)}
                     </span>
                   </Show>
@@ -604,7 +604,7 @@ export default function ContextAssembly(props: { session: MountedSession }) {
           {(snapshot) => (
             <div class="flex items-center gap-2 px-3 py-2">
               <span class="w-3 shrink-0" />
-              <span class="min-w-0 truncate text-[11px] font-[590] text-v2-text-text-base">
+              <span class="min-w-0 truncate text-[11px] font-bold text-v2-text-text-base">
                 {ctx.t("assembly.origin", { version: snapshot().prefixVersion })}
               </span>
               <span class="shrink-0 text-[11px] tabular-nums text-v2-text-text-faint">
@@ -635,7 +635,7 @@ export default function ContextAssembly(props: { session: MountedSession }) {
                     class="shrink-0 text-v2-text-text-faint"
                     style={{ transform: open() ? "rotate(90deg)" : undefined }}
                   />
-                  <span class="w-9 shrink-0 text-[11px] font-[590] text-v2-text-text-base">
+                  <span class="w-9 shrink-0 text-[11px] font-bold text-v2-text-text-base">
                     {ctx.t(`assembly.sectionShort.${entry.section}`)}
                   </span>
                   <span class="min-w-0 truncate text-[11px] text-v2-text-text-muted">

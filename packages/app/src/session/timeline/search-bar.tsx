@@ -59,7 +59,7 @@ export function TimelineSearchBar(props: { controller: TimelineSearchController 
           <Show when={c.result.showCount()}>
             <span
               data-slot="timeline-search-count"
-              class="shrink-0 self-center text-[12px] text-v2-text-text-muted [font-weight: 400] tabular-nums"
+              class="shrink-0 self-center text-[12px] text-v2-text-text-muted [font-weight:var(--font-weight-regular)] tabular-nums"
             >
               {c.result.activeDisplay()}/{c.result.count()}
             </span>

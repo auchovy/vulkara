@@ -16,7 +16,7 @@
   transition: outline-color 85ms ease-out;
   color: var(--v2-text-text-base);
   font-size: 14px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: var(--line-height-compact);
   letter-spacing: -0.04px;
   cursor: text;
@@ -124,7 +124,7 @@
     background: var(--v2-background-bg-layer-02);
     color: var(--v2-text-text-muted);
     font-size: 12px;
-    font-weight: 500;
+    font-weight: var(--font-weight-medium);
     line-height: var(--line-height-tight);
     letter-spacing: 0.05px;
     font-variant-numeric: tabular-nums;
@@ -186,7 +186,7 @@
   border-radius: var(--radius-sm);
   color: var(--v2-text-text-base);
   font-size: 14px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: var(--line-height-compact);
   letter-spacing: -0.04px;
   text-align: start;
@@ -226,7 +226,7 @@
   mark {
     background: none;
     color: inherit;
-    font-weight: 500;
+    font-weight: var(--font-weight-medium);
   }
 }
 
@@ -250,7 +250,7 @@
   outline: none;
   color: var(--v2-text-text-base);
   font-size: 14px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: var(--line-height-base);
   letter-spacing: -0.04px;
   user-select: none;

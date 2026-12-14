@@ -191,7 +191,7 @@ function ComposerModelControl(props: {
               triggerAs={Button}
               trigger={content()}
               triggerProps={{
-                class: `me-1.5 min-w-0 max-w-[calc(100cqw-140px)] justify-start ![font-weight: 400] ${
+                class: `me-1.5 min-w-0 max-w-[calc(100cqw-140px)] justify-start ![font-weight:var(--font-weight-regular)] ${
                   shouldAnimate() ? "animate-in fade-in" : ""
                 }`,
                 style: { height: "28px" },
@@ -222,7 +222,7 @@ function ComposerModelControl(props: {
                       fallback={
                         <>
                           <Show when={hasVariant()}>
-                            <span class="text-center text-[13px] font-[530] capitalize leading-5 text-v2-text-text-accent">
+                            <span class="text-center text-[13px] font-medium capitalize leading-5 text-v2-text-text-accent">
                               {variantLabel()}
                             </span>
                           </Show>
@@ -293,7 +293,7 @@ function ComposerModelControl(props: {
                 variant="ghost-muted"
                 size="normal"
                 style={{ height: "28px" }}
-                class="me-1.5 min-w-0 max-w-[calc(100cqw-140px)] justify-start ![font-weight: 400]"
+                class="me-1.5 min-w-0 max-w-[calc(100cqw-140px)] justify-start ![font-weight:var(--font-weight-regular)]"
                 classList={{ "animate-in fade-in": shouldAnimate() }}
                 data-action="composer-model"
                 data-control-type="drawer"

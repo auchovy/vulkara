@@ -169,7 +169,7 @@ file-tree-container.vulkara-pierre-file-tree {
   justify-content: center;
   width: 16px;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   line-height: 1;
   letter-spacing: -0.04px;
   text-align: center;

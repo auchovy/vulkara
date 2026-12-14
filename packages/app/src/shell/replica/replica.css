@@ -117,7 +117,7 @@
   color: var(--color-text-primary);
   font-family: var(--font-family-sans);
   font-size: var(--font-size-body);
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   letter-spacing: 0;
   font-kerning: normal;
   font-optical-sizing: auto;
@@ -1022,7 +1022,7 @@ html[data-os="macos"] [data-slot="replica-titlebar-side"][data-collapsed] + [dat
   border: 0;
   border-radius: var(--radius-row);
   font-size: var(--font-size-sidebar);
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: 20px;
   white-space: nowrap;
   /* A row's hover or width change otherwise invalidates the whole sidebar list; containing layout and style

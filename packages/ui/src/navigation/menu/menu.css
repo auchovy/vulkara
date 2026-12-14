@@ -153,7 +153,7 @@
   }
 
   &[data-checked] [data-slot="menu-v2-item-content"] {
-    font-weight: 400;
+    font-weight: var(--font-weight-regular);
     color: var(--menu-v2-fg);
   }
 
@@ -218,7 +218,6 @@
     line-height: var(--line-height-base);
     letter-spacing: var(--letter-spacing-normal);
     font-variant-numeric: normal;
-    -webkit-font-smoothing: auto;
     text-rendering: auto;
 
     [data-slot="menu-v2-item-content"] {

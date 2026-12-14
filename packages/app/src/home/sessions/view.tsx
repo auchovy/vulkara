@@ -352,7 +352,7 @@ function HomeSessionSearch(
                 <Show
                   when={!props.searchLoading}
                   fallback={
-                    <div class="flex items-center justify-center px-4 py-3 text-v2-text-text-muted [font-weight: 400]">
+                    <div class="flex items-center justify-center px-4 py-3 text-v2-text-text-muted [font-weight:var(--font-weight-regular)]">
                       <Loader class="size-4" />
                     </div>
                   }
@@ -363,7 +363,7 @@ function HomeSessionSearch(
                       <p
                         class={`
                           my-1 px-4 pb-2 text-[13px] leading-[var(--line-height-compact)] tracking-[-0.04px]
-                          text-v2-text-text-muted [font-weight: 400]
+                          text-v2-text-text-muted [font-weight:var(--font-weight-regular)]
                         `}
                       >
                         {props.searchNoResultsLabel}
@@ -374,7 +374,7 @@ function HomeSessionSearch(
                       <p
                         class={`
                           my-1 ps-5 pe-6 text-[13px] leading-[var(--line-height-compact)] tracking-[-0.04px]
-                          text-v2-text-text-muted [font-weight: 400]
+                          text-v2-text-text-muted [font-weight:var(--font-weight-regular)]
                         `}
                       >
                         {props.language.t("home.sessions.search.sessions")}
@@ -426,7 +426,7 @@ function HomeSessionSearch(
             ref={props.onSetSearchInput}
             class={`
               relative z-20 min-w-0 flex-1 border-0 bg-transparent outline-0
-              text-v2-text-text-base [font-weight: 400] placeholder:text-v2-text-text-faint
+              text-v2-text-text-base [font-weight:var(--font-weight-regular)] placeholder:text-v2-text-text-faint
             `}
             value={props.searchValue}
             placeholder={props.searchPlaceholder}
@@ -820,7 +820,7 @@ function HomeSessionRow(
                 disabled={editor()?.renaming ?? false}
                 class={`
                 block min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-v2-text-text-base
-                [font-weight:530] field-sizing-content outline-none focus:outline-none focus-visible:[box-shadow:inset_0_0_0_1px_var(--v2-border-border-focus)]
+                [font-weight:var(--font-weight-bold)] field-sizing-content outline-none focus:outline-none focus-visible:[box-shadow:inset_0_0_0_1px_var(--v2-border-border-focus)]
                  ${showProjectName() ? "max-w-[min(70%,480px)] flex-[0_1_auto]" : "flex-[1_1_auto]"}
               `}
                 style={{ "--inline-input-shadow": "none", "text-align": "start" }}
@@ -865,7 +865,7 @@ function HomeSessionRow(
           aria-expanded={!!menu()}
           class={`
             flex h-10 min-w-0 w-full flex-1 shrink-0 cursor-default items-center rounded-[9px] border-0
-            bg-transparent py-3 ps-3 pe-3 text-start text-v2-text-text-muted [font-weight:530]
+            bg-transparent py-3 ps-3 pe-3 text-start text-v2-text-text-muted [font-weight:var(--font-weight-bold)]
             transition-[background-color,color,box-shadow] duration-[120ms] ease-in-out
             hover:bg-v2-overlay-simple-overlay-hover focus-visible:bg-v2-overlay-simple-overlay-hover focus-visible:outline-none focus-visible:[box-shadow:inset_0_0_0_1px_var(--v2-border-border-focus)]
           `}
@@ -1078,7 +1078,7 @@ function HomeSessionTitle(props: { title: string; showProjectName: boolean; sear
     <span
       data-component="home-session-title"
       dir="auto"
-      class="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[13px] leading-[var(--line-height-compact)] text-v2-text-text-base [font-weight:530]"
+      class="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[13px] leading-[var(--line-height-compact)] text-v2-text-text-base [font-weight:var(--font-weight-bold)]"
       classList={{
         "text-[13px] leading-[var(--line-height-compact)] tracking-[-0.04px]": !!props.search,
         "max-w-[min(70%,480px)] flex-[0_1_auto]": props.showProjectName,
@@ -1111,12 +1111,12 @@ function HomeSessionLocation(props: {
       }}
     >
       <Icon name="outline-worktree" class="shrink-0 text-v2-icon-icon-muted" />
-      <span class="min-w-0 overflow-hidden text-ellipsis [font-weight: 400]">{props.location.worktree}</span>
+      <span class="min-w-0 overflow-hidden text-ellipsis [font-weight:var(--font-weight-regular)]">{props.location.worktree}</span>
       <Show when={props.location.branch}>
         {(branch) => (
           <>
             <Icon name="branch" class="shrink-0 text-v2-icon-icon-muted" />
-            <span class="min-w-0 overflow-hidden text-ellipsis [font-weight: 400]">{branch()}</span>
+            <span class="min-w-0 overflow-hidden text-ellipsis [font-weight:var(--font-weight-regular)]">{branch()}</span>
           </>
         )}
       </Show>
@@ -1129,7 +1129,7 @@ function HomeSessionProjectName(props: { name: string; search?: boolean; trailin
     <span
       data-component="home-session-project-name"
       dir="auto"
-      class="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-v2-text-text-muted [font-weight: 400]"
+      class="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-v2-text-text-muted [font-weight:var(--font-weight-regular)]"
       classList={{
         "flex-[0_1_auto]": !!props.trailing,
         "flex-[1_1_auto]": !props.trailing,
@@ -1154,7 +1154,7 @@ function HomeSessionsEmpty(props: {
       <div
         class={`
           shrink-0 text-[16px] leading-[var(--line-height-base)] tracking-[-0.04px]
-          text-v2-text-text-base [font-weight:530]
+          text-v2-text-text-base [font-weight:var(--font-weight-bold)]
         `}
       >
         {props.language.t("home.sessions.empty")}
@@ -1162,7 +1162,7 @@ function HomeSessionsEmpty(props: {
       <p
         class={`
           mt-1.5 mb-5 max-w-[42ch] text-center text-[13px] leading-[var(--line-height-base)] tracking-[-0.04px]
-          text-v2-text-text-muted [font-weight: 400]
+          text-v2-text-text-muted [font-weight:var(--font-weight-regular)]
         `}
       >
         {props.language.t("home.sessions.empty.description")}

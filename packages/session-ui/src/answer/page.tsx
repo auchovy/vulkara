@@ -2312,7 +2312,7 @@ function ErrorRow(props: { text: string }) {
         <Icon name="outline-hexagonal-warning" />
       </span>
       <div class="flex min-w-0 flex-1 flex-col gap-[2px]">
-        <span class="font-[530] text-v2-state-fg-danger">{i18n.t("ui.answer.error.title")}</span>
+        <span class="font-medium text-v2-state-fg-danger">{i18n.t("ui.answer.error.title")}</span>
         <span class="min-w-0 break-words [overflow-wrap:anywhere]" style={{ color: "var(--answer-ink-secondary)" }}>
           {props.text}
         </span>
@@ -2347,7 +2347,7 @@ function RetryRow(props: { attempt: number; text: string }) {
       style={{ color: "var(--answer-ink-secondary)" }}
     >
       <Spinner width={18} height={18} class="size-[18px] shrink-0" />
-      <span class="shrink-0 font-[530]">
+      <span class="shrink-0 font-medium">
         <TextShimmer text={i18n.t("ui.answer.retry", { attempt: props.attempt })} active />
       </span>
       <Show when={props.text}>

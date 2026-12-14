@@ -319,7 +319,7 @@
     background: var(--markdown-code-background);
     color: var(--markdown-code-ink);
     font-size: 13px;
-    font-weight: 400;
+    font-weight: var(--font-weight-regular);
     line-height: 20px;
     padding: 12px 12px;
     border-radius: var(--radius-lg);
@@ -353,7 +353,7 @@
   /* Shiki marks up some scopes (for example `title`) with an inline weight. Code never renders bold. */
   .highlights code,
   .highlights code span {
-    font-weight: 400 !important;
+    font-weight: var(--font-weight-regular) !important;
   }
 
   [data-component="markdown-code"] {
@@ -589,7 +589,7 @@
     color: var(--v2-text-text-base);
     font-family: var(--font-family-sans);
     font-size: 11px;
-    font-weight: 500;
+    font-weight: var(--font-weight-medium);
     line-height: 16px;
     font-variant-numeric: tabular-nums;
     cursor: pointer;
@@ -613,7 +613,7 @@
     color: var(--v2-text-text-base);
     font-family: var(--font-family-sans);
     font-size: 12px;
-    font-weight: 500;
+    font-weight: var(--font-weight-medium);
     line-height: 16px;
     white-space: nowrap;
     cursor: pointer;
@@ -715,7 +715,7 @@
     unicode-bidi: isolate;
     font-family: var(--font-family-mono);
     color: var(--markdown-inline-code-ink);
-    font-weight: 400;
+    font-weight: var(--font-weight-regular);
     /* A 4px side pad keeps the tint off the glyphs. It is not paid back by a negative margin: paying
        it back pulled neighbouring text into the chip, which reads as letters touching.
        No block padding: the inline box is already the font's ascent plus descent, whose optical middle
@@ -756,7 +756,7 @@
     color: var(--v2-text-text-base);
     font-size: 14px;
     font-variant-numeric: tabular-nums;
-    font-weight: 400;
+    font-weight: var(--font-weight-regular);
     line-height: var(--line-height-compact);
   }
 
@@ -770,7 +770,7 @@
   th {
     background: var(--v2-background-bg-layer-01);
     color: var(--v2-text-text-base);
-    font-weight: 600;
+    font-weight: var(--font-weight-bold);
   }
 
   tbody tr:nth-child(even) td {
@@ -826,7 +826,7 @@
     color: var(--v2-text-text-base);
     user-select: none;
     font-size: 12px;
-    font-weight: 500;
+    font-weight: var(--font-weight-medium);
     line-height: 14px;
     letter-spacing: 0.05px;
     font-variant-numeric: tabular-nums;

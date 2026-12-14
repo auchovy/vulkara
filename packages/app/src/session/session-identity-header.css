@@ -92,7 +92,7 @@
 /* The title carries the weight; its font utilities are unreliable inside the sticky header. */
 .session-header-title h1 {
   font-size: 14px;
-  font-weight: 600;
+  font-weight: var(--font-weight-bold);
   line-height: 20px;
   letter-spacing: -0.02em;
 }
@@ -112,7 +112,7 @@
   padding-inline: 4px;
   white-space: nowrap;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: var(--font-weight-bold);
   line-height: 20px;
   letter-spacing: -0.02em;
 }

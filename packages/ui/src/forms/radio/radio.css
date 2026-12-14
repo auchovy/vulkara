@@ -11,7 +11,7 @@
     color: var(--v2-text-text-faint);
     font-size: 12px;
     font-style: normal;
-    font-weight: 400;
+    font-weight: var(--font-weight-regular);
     line-height: 1;
     letter-spacing: 0.05px;
     font-variation-settings: "slnt" 0;
@@ -20,7 +20,7 @@
   [data-slot="radio-v2-description"] {
     color: var(--v2-text-text-faint);
     font-size: 12px;
-    font-weight: 400;
+    font-weight: var(--font-weight-regular);
     line-height: 1.2;
     letter-spacing: 0.05px;
   }
@@ -160,7 +160,7 @@
     user-select: none;
     color: inherit;
     font-style: normal;
-    font-weight: 400;
+    font-weight: var(--font-weight-regular);
     font-variant-numeric: tabular-nums;
     font-variation-settings: "slnt" 0;
   }
@@ -178,7 +178,7 @@
   [data-slot="radio-v2-item-description"] {
     color: var(--v2-text-text-muted);
     font-size: 12px;
-    font-weight: 400;
+    font-weight: var(--font-weight-regular);
     line-height: 1;
     letter-spacing: 0.05px;
     font-variant-numeric: tabular-nums;

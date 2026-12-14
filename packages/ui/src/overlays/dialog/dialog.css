@@ -94,7 +94,7 @@
           flex: 1;
           min-width: 0;
           user-select: none;
-          font-weight: 500;
+          font-weight: var(--font-weight-medium);
           font-size: 14px;
           line-height: 20px;
           letter-spacing: -0.04px;
@@ -131,7 +131,7 @@
           max-width: 100%;
           overflow-wrap: anywhere;
           user-select: none;
-          font-weight: 400;
+          font-weight: var(--font-weight-regular);
           font-size: 13px;
           line-height: var(--line-height-compact);
           letter-spacing: -0.04px;

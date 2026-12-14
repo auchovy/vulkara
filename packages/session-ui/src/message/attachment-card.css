@@ -53,7 +53,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-weight: 500;
+    font-weight: var(--font-weight-medium);
     color: var(--v2-text-text-base);
   }
 
@@ -65,7 +65,7 @@
     min-height: 16px;
     overflow: hidden;
     white-space: nowrap;
-    font-weight: 400;
+    font-weight: var(--font-weight-regular);
     color: var(--v2-text-text-muted);
 
     [data-component="file-icon"],

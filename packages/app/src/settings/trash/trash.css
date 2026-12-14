@@ -2,7 +2,7 @@
 .settings-trash-expiry {
   color: var(--v2-text-text-muted);
   font-size: var(--font-size-x-small);
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: var(--line-height-compact);
   white-space: nowrap;
 }
@@ -11,7 +11,7 @@
   padding-block: 12px;
   color: var(--v2-text-text-muted);
   font-size: 13px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: var(--line-height-base);
 }
 
@@ -41,7 +41,7 @@
 .settings-trash-empty-title {
   color: var(--v2-text-text-base);
   font-size: 13px;
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   line-height: var(--line-height-compact);
 }
 
@@ -49,6 +49,6 @@
   max-width: 42ch;
   color: var(--v2-text-text-muted);
   font-size: 13px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: var(--line-height-base);
 }

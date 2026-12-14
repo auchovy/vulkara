@@ -244,7 +244,7 @@ export function TerminalQuote(props: {
             onMouseDown={(event) => event.preventDefault()}
           >
             <Show when={state.truncated}>
-              <span class="px-2 text-[13px] leading-[var(--line-height-compact)] text-v2-text-text-muted [font-weight:440]">
+              <span class="px-2 text-[13px] leading-[var(--line-height-compact)] text-v2-text-text-muted [font-weight:var(--font-weight-regular)]">
                 {plugin.t("quote.tooLong")}
               </span>
             </Show>

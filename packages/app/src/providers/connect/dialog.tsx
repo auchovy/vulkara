@@ -216,7 +216,7 @@ export const DialogConnectProvider: Component<{
               <Show when={!props.standalone}>
                 <button
                   type="button"
-                  class="shrink-0 rounded-sm text-[13px] font-[440] leading-5 tracking-[-0.04px] text-v2-text-text-faint hover:text-v2-text-text-base focus-visible:text-v2-text-text-base focus-visible:outline-none"
+                  class="shrink-0 rounded-sm text-[13px] font-regular leading-5 tracking-[-0.04px] text-v2-text-text-faint hover:text-v2-text-text-base focus-visible:text-v2-text-text-base focus-visible:outline-none"
                   onClick={() => back.current()}
                 >
                   {language.t("dialog.provider.title")}
@@ -407,7 +407,7 @@ function ProviderPicker(props: { directory?: string; onSelect: (provider: string
             {(group) => (
               <Show when={group.items().length > 0}>
                 <section class="flex flex-col gap-0.5">
-                  <div class="px-2 pt-2.5 pb-0.5 text-[15px] font-[400] leading-5 tracking-[-0.04px] text-v2-text-text-faint">
+                  <div class="px-2 pt-2.5 pb-0.5 text-[15px] font-regular leading-5 tracking-[-0.04px] text-v2-text-text-faint">
                     {group.title}
                   </div>
                   <For each={group.items()}>
@@ -438,7 +438,7 @@ function ProviderPicker(props: { directory?: string; onSelect: (provider: string
                             class={`shrink-0 text-v2-icon-icon-base ${disabled(provider) ? "opacity-50" : ""}`}
                           />
                           <span
-                            class="min-w-0 truncate font-[440]"
+                            class="min-w-0 truncate font-regular"
                             classList={{
                               "text-v2-text-text-base": !disabled(provider),
                               "text-v2-text-text-faint": disabled(provider),
@@ -447,7 +447,7 @@ function ProviderPicker(props: { directory?: string; onSelect: (provider: string
                             {provider.name}
                           </span>
                           <Show when={disabled(provider)}>
-                            <span class="min-w-0 truncate font-[400] text-v2-text-text-faint">
+                            <span class="min-w-0 truncate font-regular text-v2-text-text-faint">
                               {language.t("dialog.provider.environmentOnly")}
                             </span>
                           </Show>
@@ -461,7 +461,7 @@ function ProviderPicker(props: { directory?: string; onSelect: (provider: string
                           <Show when={!!connection()?.status}>
                             <span
                               data-slot="provider-status"
-                              class="ms-auto shrink-0 pe-1 font-[400] text-[var(--v2-state-fg-warning)]"
+                              class="ms-auto shrink-0 pe-1 font-regular text-[var(--v2-state-fg-warning)]"
                             >
                               {language.t("dialog.provider.needsSignIn")}
                             </span>
@@ -475,7 +475,7 @@ function ProviderPicker(props: { directory?: string; onSelect: (provider: string
             )}
           </For>
           <Show when={all().length === 0}>
-            <div class="flex h-24 items-center justify-center text-[15px] font-[400] text-v2-text-text-muted">
+            <div class="flex h-24 items-center justify-center text-[15px] font-regular text-v2-text-text-muted">
               {language.t("dialog.provider.empty")}
             </div>
           </Show>
@@ -1058,12 +1058,12 @@ function ProviderConnection(props: {
             onSubmit={submitForm}
           >
             <div class="flex w-full flex-col gap-1">
-              <div class="text-[15px] font-[530] leading-5 tracking-[-0.04px] text-v2-text-text-base">
+              <div class="text-[15px] font-medium leading-5 tracking-[-0.04px] text-v2-text-text-base">
                 {title(current())}
               </div>
               <Show when={current().description}>
                 {(description) => (
-                  <div class="text-[15px] font-[400] leading-5 tracking-[-0.04px] text-v2-text-text-muted">
+                  <div class="text-[15px] font-regular leading-5 tracking-[-0.04px] text-v2-text-text-muted">
                     {description()}
                   </div>
                 )}
@@ -1255,7 +1255,7 @@ function ProviderConnection(props: {
               class="group flex h-9 w-full items-center gap-2 rounded-md px-3 text-left text-[15px] leading-5 tracking-[-0.04px] hover:bg-v2-overlay-simple-overlay-hover focus-visible:bg-v2-overlay-simple-overlay-hover focus-visible:outline-none"
               onClick={() => controller.select(index())}
             >
-              <span class="font-[530] text-v2-text-text-base">{methodLabel(item)}</span>
+              <span class="font-medium text-v2-text-text-base">{methodLabel(item)}</span>
             </button>
           )}
         </For>
@@ -1265,7 +1265,7 @@ function ProviderConnection(props: {
 
   function CommandView() {
     return (
-      <div class="flex flex-col gap-4 px-2 text-[15px] font-[400] leading-5 tracking-[-0.04px] text-v2-text-text-muted">
+      <div class="flex flex-col gap-4 px-2 text-[15px] font-regular leading-5 tracking-[-0.04px] text-v2-text-text-muted">
         <Show when={view().commandOutput.trim()}>
           {(output) => (
             <pre
@@ -1283,7 +1283,7 @@ function ProviderConnection(props: {
 
   function StatusRow(input: { children: JSX.Element }) {
     return (
-      <div class="flex items-center gap-2 text-[15px] font-[400] leading-5 tracking-[-0.04px] text-v2-text-text-muted">
+      <div class="flex items-center gap-2 text-[15px] font-regular leading-5 tracking-[-0.04px] text-v2-text-text-muted">
         <Loader class="size-4 shrink-0 text-v2-icon-icon-muted" />
         <span>{input.children}</span>
       </div>
@@ -1293,7 +1293,7 @@ function ProviderConnection(props: {
   function ErrorRow() {
     return (
       <div class="flex flex-col items-start" classList={{ "gap-3": !isConsole, "gap-4": isConsole }}>
-        <div class="flex items-start gap-2 text-[15px] font-[400] leading-5 tracking-[-0.04px] text-v2-text-text-base">
+        <div class="flex items-start gap-2 text-[15px] font-regular leading-5 tracking-[-0.04px] text-v2-text-text-base">
           <Icon name="circle-ban-sign" size="small" class="mt-0.5 shrink-0 text-v2-state-fg-danger" />
           <span role="alert">
             {isConsole ? view().error : language.t("provider.connect.status.failed", { error: view().error ?? "" })}
@@ -1336,7 +1336,7 @@ function ProviderConnection(props: {
 
     return (
       <div
-        class="flex flex-col gap-5 px-2 text-[15px] font-[400] leading-5 tracking-[-0.04px] text-v2-text-text-muted"
+        class="flex flex-col gap-5 px-2 text-[15px] font-regular leading-5 tracking-[-0.04px] text-v2-text-text-muted"
         classList={{ "pb-1": isConsole }}
       >
         <p>
@@ -1349,7 +1349,7 @@ function ProviderConnection(props: {
           onSubmit={(event) => submitEntry(event, "apiKey")}
           class="flex flex-col items-start gap-5 self-stretch"
         >
-          <label class="flex w-full flex-col gap-2 font-[530] leading-4 text-v2-text-text-base">
+          <label class="flex w-full flex-col gap-2 font-medium leading-4 text-v2-text-text-base">
             {language.t("provider.connect.apiKey.label", { provider: provider().name })}
             <TextInput
               ref={apiKey}
@@ -1382,7 +1382,7 @@ function ProviderConnection(props: {
     })
 
     return (
-      <div class="flex flex-col gap-5 px-2 text-[15px] font-[400] leading-5 tracking-[-0.04px] text-v2-text-text-muted">
+      <div class="flex flex-col gap-5 px-2 text-[15px] font-regular leading-5 tracking-[-0.04px] text-v2-text-text-muted">
         <div>{language.t("provider.connect.oauth.code.description", { provider: provider().name })}</div>
         <Button variant="neutral" icon="arrow-up-right" onClick={() => controller.openBrowser()}>
           {language.t("provider.connect.oauth.openBrowser")}
@@ -1392,7 +1392,7 @@ function ProviderConnection(props: {
           onSubmit={(event) => submitEntry(event, "code")}
           class="flex flex-col items-start gap-5 self-stretch"
         >
-          <label class="flex w-full flex-col gap-2 font-[530] leading-4 text-v2-text-text-base">
+          <label class="flex w-full flex-col gap-2 font-medium leading-4 text-v2-text-text-base">
             {language.t("provider.connect.oauth.code.label", { method: view().method?.label ?? "" })}
             <TextInput
               ref={codeInput}
@@ -1417,7 +1417,7 @@ function ProviderConnection(props: {
 
   function OAuthAutoView() {
     return (
-      <div class="flex flex-col gap-5 px-2 text-[15px] font-[400] leading-5 tracking-[-0.04px] text-v2-text-text-muted">
+      <div class="flex flex-col gap-5 px-2 text-[15px] font-regular leading-5 tracking-[-0.04px] text-v2-text-text-muted">
         <div>{language.t("provider.connect.oauth.auto.description", { provider: provider().name })}</div>
         <StatusRow>{language.t("provider.connect.status.waiting")}</StatusRow>
         <div class="flex flex-wrap items-center gap-2">
@@ -1514,7 +1514,7 @@ function ProviderConnection(props: {
     return (
       <div
         data-component="claude-agent-setup"
-        class="flex flex-col items-start gap-5 px-2 pb-2 text-[13px] font-[440] leading-5 tracking-[-0.04px] text-v2-text-text-muted"
+        class="flex flex-col items-start gap-5 px-2 pb-2 text-[13px] font-regular leading-5 tracking-[-0.04px] text-v2-text-text-muted"
       >
         <p>{language.t("provider.connect.claudeAgent.description")}</p>
         <Show when={problem()}>
@@ -1669,7 +1669,7 @@ function ProviderConnection(props: {
           class="settings-panel settings-models min-h-0 flex-1 overflow-y-auto pb-4"
         >
           <div data-component="available-models-heading" class="flex items-center gap-1.5">
-            <span class="text-[15px] font-[530] leading-4 text-v2-text-text-base">
+            <span class="text-[15px] font-medium leading-4 text-v2-text-text-base">
               {language.t("provider.connect.models.available")}
             </span>
             <Show when={managedProviders()}>{(managed) => <Badge>{managed().workspace}</Badge>}</Show>
@@ -1786,7 +1786,7 @@ function ProviderConnection(props: {
             </div>
           </Match>
           <Match when={view().screen === "environment-only"}>
-            <div class="px-3 text-[15px] font-[400] leading-5 tracking-[-0.04px] text-v2-text-text-muted">
+            <div class="px-3 text-[15px] font-regular leading-5 tracking-[-0.04px] text-v2-text-text-muted">
               {language.t("dialog.provider.environmentOnly")}
             </div>
           </Match>

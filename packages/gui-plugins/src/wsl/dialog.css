@@ -97,7 +97,7 @@
   justify-content: center;
   margin: 0;
   font-style: normal;
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   font-size: 18px;
   line-height: 28px;
   letter-spacing: -0.13px;
@@ -115,7 +115,7 @@
   max-width: 300px;
   margin: 0;
   font-style: normal;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   font-size: 14px;
   line-height: 28px;
   text-align: center;
@@ -130,7 +130,7 @@
   max-width: 360px;
   margin: 4px 0 0;
   font-style: normal;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   font-size: 13px;
   line-height: 18px;
   text-align: center;
@@ -157,7 +157,7 @@
   flex: none;
   user-select: none;
   font-style: normal;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   font-size: 14px;
   line-height: 18px;
   letter-spacing: -0.04px;
@@ -224,7 +224,7 @@
 
 .settings-wsl-distro-label {
   font-style: normal;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   font-size: 14px;
   line-height: 18px;
   letter-spacing: -0.04px;
@@ -236,7 +236,7 @@
 .settings-wsl-distro-status {
   flex: none;
   font-style: normal;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   font-size: 13px;
   line-height: 14px;
   letter-spacing: 0.05px;
@@ -259,7 +259,7 @@
 .settings-wsl-distro-empty {
   padding: 16px;
   font-size: 14px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: 1.4;
   color: var(--v2-text-text-muted);
 }
@@ -316,7 +316,7 @@
 .settings-wsl-catalog-title {
   user-select: none;
   font-style: normal;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   font-size: 14px;
   line-height: 18px;
   letter-spacing: -0.04px;
@@ -327,7 +327,7 @@
 .settings-wsl-catalog-description {
   user-select: none;
   font-style: normal;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   font-size: 13px;
   line-height: 14px;
   letter-spacing: 0.05px;
@@ -380,7 +380,7 @@
   justify-content: center;
   padding: 48px 24px;
   font-size: 14px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: var(--line-height-compact);
   color: var(--v2-text-text-muted);
   text-align: center;

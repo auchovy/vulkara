@@ -121,7 +121,7 @@ export function SessionContextUsage(props: {
   )
 
   const menuRow = (name: JSX.Element, value: JSX.Element) => (
-    <div class="flex h-7 min-w-0 items-center gap-4 px-3 text-[13px] font-[440] leading-[var(--line-height-compact)] tracking-[-0.04px]">
+    <div class="flex h-7 min-w-0 items-center gap-4 px-3 text-[13px] font-regular leading-[var(--line-height-compact)] tracking-[-0.04px]">
       <span class="shrink-0 text-v2-text-text-muted">{name}</span>
       <span class="ml-auto min-w-0 truncate text-right tabular-nums text-v2-text-text-base">{value}</span>
     </div>

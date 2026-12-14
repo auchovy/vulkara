@@ -110,7 +110,7 @@
   overflow-wrap: anywhere;
   font-size: 16px;
   line-height: 22px;
-  font-weight: 600;
+  font-weight: var(--font-weight-bold);
   letter-spacing: -0.01em;
 }
 
@@ -147,7 +147,7 @@
   color: var(--v2-text-text-muted);
   font-size: 11px;
   line-height: var(--line-height-compact);
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   white-space: nowrap;
 }
 
@@ -192,7 +192,7 @@
   overflow: hidden;
   font-size: 14px;
   line-height: 20px;
-  font-weight: 600;
+  font-weight: var(--font-weight-bold);
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
   text-overflow: ellipsis;
@@ -201,7 +201,7 @@
 
 .scheduled-stat-path {
   font-size: 12px;
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
 }
 
 /* Blocks --------------------------------------------------------------- */
@@ -215,7 +215,7 @@
   margin-bottom: 10px;
   font-size: 11px;
   line-height: var(--line-height-compact);
-  font-weight: 600;
+  font-weight: var(--font-weight-bold);
   letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--v2-text-text-faint);
@@ -415,7 +415,7 @@
 
 .scheduled-step[data-state="current"] {
   color: var(--v2-text-text-base);
-  font-weight: 600;
+  font-weight: var(--font-weight-bold);
 }
 
 .scheduled-step[data-state="current"] .scheduled-step-index {
@@ -441,7 +441,7 @@
 .scheduled-field-label {
   font-size: 13px;
   line-height: var(--line-height-compact);
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   color: var(--v2-text-text-base);
 }
 
@@ -571,13 +571,13 @@
   overflow: hidden;
   font-size: 13px;
   line-height: var(--line-height-compact);
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .scheduled-project[aria-checked="true"] .scheduled-project-name {
-  font-weight: 600;
+  font-weight: var(--font-weight-bold);
 }
 
 .scheduled-project-path {
@@ -624,7 +624,7 @@
 .scheduled-permission-title {
   font-size: 13px;
   line-height: var(--line-height-compact);
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
 }
 
 .scheduled-permission-note {

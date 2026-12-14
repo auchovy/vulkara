@@ -25,7 +25,7 @@
   h1 {
     font-size: 20px;
     line-height: 28px;
-    font-weight: 500;
+    font-weight: var(--font-weight-medium);
     margin-block-end: 8px;
   }
 
@@ -50,7 +50,7 @@
   label {
     font-size: 14px;
     line-height: var(--line-height-compact);
-    font-weight: 500;
+    font-weight: var(--font-weight-medium);
   }
 
   [data-component="text-input-v2"] {

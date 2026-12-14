@@ -24,7 +24,7 @@
   padding-inline: 12px;
   color: var(--v2-text-text-muted);
   font-size: 12px;
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   line-height: var(--line-height-compact);
 }
 
@@ -65,7 +65,7 @@
   color: var(--v2-text-text-base);
   font-family: inherit;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   line-height: var(--line-height-compact);
   text-align: start;
   cursor: pointer;
@@ -120,7 +120,7 @@
   color: var(--v2-text-text-muted);
   font-family: inherit;
   font-size: 13px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: var(--line-height-compact);
   text-align: start;
   cursor: pointer;
@@ -181,7 +181,7 @@
 .model-picker-empty [data-slot="model-picker-none-title"] {
   color: var(--v2-text-text-base);
   font-size: 18px;
-  font-weight: 600;
+  font-weight: var(--font-weight-bold);
   line-height: 24px;
 }
 

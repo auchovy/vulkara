@@ -3,8 +3,8 @@ import * as mod from "./font"
 
 const docs = `### Overview
 Applies the three font choices to the CSS variables every surface reads. The role stacks themselves live in
-\`packages/ui/src/styles/theme.css\`; this component only puts a stored family in front of them, keeping the UI role's
-sans CJK faces (\`--font-family-sans-cjk\`) between the two so Chinese never falls back into the serif default.
+\`packages/ui/src/styles/theme.css\`; this component only puts a stored family in front of them, so a Latin-only choice
+keeps Chinese in the stack's own CJK faces instead of the serif tail.
 
 ### API
 - \`ui\`, \`code\`, \`terminal\`: a stored family per role. Omit or leave empty for the role's built-in stack.

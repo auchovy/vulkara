@@ -98,12 +98,12 @@
 
 [data-slot="mobile-tabs-drawer"] [data-titlebar-tab] [data-slot="tab-title"] {
   color: var(--v2-text-text-base);
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
 }
 
 [data-slot="mobile-tabs-drawer"] [data-titlebar-tab] [data-slot="tab-project"] {
   color: var(--v2-text-text-faint);
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
 }
 
 [data-slot="titlebar-tab-item"] a {

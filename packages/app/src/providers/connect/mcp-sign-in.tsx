@@ -108,7 +108,7 @@ export function DialogMcpSignIn(props: {
         <DialogTitleGroup title={language.t("dialog.mcp.signIn.open", { name: props.name })} />
       </DialogHeader>
       <DialogBody>
-        <div class="flex flex-col gap-5 px-3 pb-3 text-[13px] font-[440] leading-5 tracking-[-0.04px] text-v2-text-text-muted">
+        <div class="flex flex-col gap-5 px-3 pb-3 text-[13px] font-regular leading-5 tracking-[-0.04px] text-v2-text-text-muted">
           <div>{language.t("dialog.mcp.signIn.description", { name: props.name })}</div>
           <Show
             when={store.failed}
@@ -132,7 +132,7 @@ export function DialogMcpSignIn(props: {
           </div>
           <Show when={!store.failed}>
             <form onSubmit={submit} class="flex flex-col items-start gap-5 self-stretch">
-              <label class="flex w-full flex-col gap-2 font-[530] leading-4 text-v2-text-text-base">
+              <label class="flex w-full flex-col gap-2 font-medium leading-4 text-v2-text-text-base">
                 {language.t("dialog.mcp.signIn.paste.label")}
                 <TextInput
                   ref={input}

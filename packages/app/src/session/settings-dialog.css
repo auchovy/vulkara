@@ -42,7 +42,7 @@
   min-width: 0;
   overflow: hidden;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   line-height: var(--line-height-compact);
   color: var(--v2-text-text-base);
   text-overflow: ellipsis;
@@ -100,7 +100,7 @@
 .session-settings-body [data-slot="session-settings-label"] {
   min-width: 0;
   font-size: 13px;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: var(--line-height-compact);
   color: var(--v2-text-text-muted);
 }

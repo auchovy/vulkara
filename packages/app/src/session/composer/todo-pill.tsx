@@ -41,7 +41,7 @@ export function SessionTodoPill(props: { todos: readonly Todo[]; defaultOpen?: b
           data-slot="session-todo-pill"
           data-composer-pill
           aria-label={label()}
-          class="pointer-events-auto flex h-7 min-w-0 max-w-full items-center gap-2 rounded-[12px] border-[0.5px] border-v2-border-border-muted ps-2.5 pe-2.5 text-[15px] font-[400] leading-text-compact tracking-[-0.04px] whitespace-nowrap text-v2-text-text-base shadow-[var(--v2-elevation-raised)] outline-none"
+          class="pointer-events-auto flex h-7 min-w-0 max-w-full items-center gap-2 rounded-[12px] border-[0.5px] border-v2-border-border-muted ps-2.5 pe-2.5 text-[15px] font-regular leading-text-compact tracking-[-0.04px] whitespace-nowrap text-v2-text-text-base shadow-[var(--v2-elevation-raised)] outline-none"
         >
           <Show when={current()}>
             {(todo) => (
@@ -67,7 +67,7 @@ export function SessionTodoPill(props: { todos: readonly Todo[]; defaultOpen?: b
             class="outline-none"
           >
             <div class="flex items-center gap-2 px-2 pt-1 pb-1.5">
-              <span class="flex-1 text-[12px] font-[530] uppercase leading-[var(--line-height-tight)] tracking-[0.05px] text-v2-text-text-muted">
+              <span class="flex-1 text-[12px] font-medium uppercase leading-[var(--line-height-tight)] tracking-[0.05px] text-v2-text-text-muted">
                 {language.t("session.todo.title")}
               </span>
               <span class="text-[12px] tabular-nums leading-[var(--line-height-tight)] text-v2-text-text-faint">

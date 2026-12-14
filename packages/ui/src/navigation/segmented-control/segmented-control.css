@@ -83,7 +83,7 @@
   user-select: none;
   -webkit-user-select: none;
   font-style: normal;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   font-size: 13px;
   line-height: var(--line-height-compact);
   letter-spacing: -0.04px;

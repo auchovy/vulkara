@@ -21,7 +21,7 @@ export function SessionErrorMessage(props: { message: string; links?: boolean })
 
   return (
     <>
-      <Show when={content().title}>{(title) => <strong class="font-[530]">{title()}</strong>}</Show>
+      <Show when={content().title}>{(title) => <strong class="font-medium">{title()}</strong>}</Show>
       <Show when={props.links} fallback={content().detail}>
         <LinkedText text={content().detail} />
       </Show>
