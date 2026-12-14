@@ -1693,6 +1693,7 @@ html[data-os="windows"] [data-slot="replica-titlebar-main"] {
 /* A new chat keeps the same strip instead of painting the canvas wash across it. */
 html[data-os="windows"] [data-slot="replica-titlebar"][data-empty] [data-slot="replica-titlebar-main"] {
   background-color: rgb(from var(--color-sidebar) r g b / 1);
+  background-image: none;
 }
 
 /* The collapse control and the menu bar stay: they head the navigation column. Everything that describes the
@@ -1857,4 +1858,19 @@ html [data-replica] [data-slot="replica-titlebar-side"] {
   background-repeat: no-repeat;
   background-origin: border-box;
   background-position: 0 0;
+}
+
+/* Windows 的整条标题栏都是导航面，工作区段也接着涂同一束顶光；同样的盒子几何让接缝两侧在边缘处落在同一个
+   透明度上，三个分段连成一整条被照亮的面，而不是左边带色、右边死白。 */
+html[data-os="windows"] [data-replica] [data-slot="replica-titlebar"] [data-slot="replica-titlebar-main"] {
+  background-image: radial-gradient(120% calc(46vh - 20px) at 50% 0%, var(--replica-light-top), transparent 68%);
+  background-repeat: no-repeat;
+  background-origin: border-box;
+  background-position: 0 0;
+  background-attachment: scroll;
+}
+
+/* 星空接管窗口时顶栏也改成透明，不能再叠一层 40px 高的导航洗色，否则它会在 canvas 上切出一条横向色带。 */
+html[data-os="windows"] [data-slot="replica-titlebar"][data-empty] [data-slot="replica-titlebar-side"][data-collapsed] + [data-slot="replica-titlebar-main"] {
+  background-image: none;
 }
