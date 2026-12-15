@@ -37,7 +37,7 @@ async function harness() {
   }
 
   // Compiles the custom include with the template's flags and messages around one section body.
-  const compile = async (name: string, section: string) => {
+  const compile = async (name: string, section: string, appId = "changhong.vulkara.desktop") => {
     const script = path.join(dir, `${name}.nsi`)
     const exe = path.join(dir, `${name}.exe`)
     await Bun.write(
@@ -56,11 +56,12 @@ LangString appRunning \${LANG_ENGLISH} "running"
 LangString appClosing \${LANG_ENGLISH} "closing"
 LangString appCannotBeClosed \${LANG_ENGLISH} "cannot close"
 !define APP_EXECUTABLE_FILENAME "Vulkara.exe"
-!define APP_ID "changhong.vulkara.desktop"
+!define APP_ID "${appId}"
 !define APP_FILENAME "@vulkaradesktop"
 !define UNINSTALL_FILENAME "Uninstall Vulkara.exe"
 !define UNINSTALL_REGISTRY_KEY "${uninstallKey}"
 !define VULKARA_ENV_REGISTRY_KEY "${uninstallKey}\\Environment"
+!define VULKARA_CHANNELS_REGISTRY_KEY "${uninstallKey}\\Channels"
 !define SHORTCUT_NAME "Vulkara Installer Test"
 !define APP_64 "${path.join(dir, "app.7z")}"
 !define APP_64_HASH "${payloadHash}"
@@ -135,13 +136,16 @@ windows(
   async () => {
     const installer = await harness()
     const envKey = `HKCU\\${uninstallKey}\\Environment`
+    const channelsKey = `HKCU\\${uninstallKey}\\Channels`
 
-    const query = async (value: string) => {
-      const result = await installer.run(["reg.exe", "query", envKey, "/v", value])
+    const query = async (value: string, key = envKey) => {
+      const result = await installer.run(["reg.exe", "query", key, "/v", value])
 
       if (result.code !== 0) return undefined
 
-      const match = result.stdout.match(new RegExp(`^\\s*${value}\\s+(REG_\\w+)\\s+(.*?)\\r?$`, "m"))
+      const match = result.stdout.match(
+        new RegExp(`^\\s*${value.replaceAll(".", "\\.")}\\s+(REG_\\w+)\\s+(.*?)\\r?$`, "m"),
+      )
 
       return match ? { type: match[1], value: match[2] } : undefined
     }
@@ -179,6 +183,10 @@ windows(
         expect((await installer.run([installExe])).code, item.name).toBe(0)
         expect(await query("VULKARA_DIR_ROOT"), item.name).toEqual({ type: "REG_SZ", value: install })
         expect(await query("VULKARA_SDK_ROOT"), item.name).toEqual({ type: "REG_SZ", value: sdk })
+        expect(await query("changhong.vulkara.desktop", channelsKey), item.name).toEqual({
+          type: "REG_SZ",
+          value: install,
+        })
         expect(await query("Path"), item.name).toEqual({ type: "REG_EXPAND_SZ", value: item.after })
 
         // 重复安装不会在 PATH 里留下重复条目。
@@ -188,8 +196,167 @@ windows(
         expect((await installer.run([uninstallExe])).code, item.name).toBe(0)
         expect(await query("VULKARA_DIR_ROOT"), item.name).toBeUndefined()
         expect(await query("VULKARA_SDK_ROOT"), item.name).toBeUndefined()
+        expect(await query("changhong.vulkara.desktop", channelsKey), item.name).toBeUndefined()
         expect(await query("Path"), item.name).toEqual(
           item.removed === undefined ? undefined : { type: "REG_EXPAND_SZ", value: item.removed },
+        )
+      }
+    } finally {
+      await installer.run(["reg.exe", "delete", `HKCU\\${uninstallKey}`, "/f"])
+      await installer.cleanup()
+    }
+  },
+  120_000,
+)
+
+// 双 channel 并存时卸载一个 channel，共享的 VULKARA_DIR_ROOT/VULKARA_SDK_ROOT 交给另一个仍安装且 CLI 存在的 channel，
+// 没有可交接的 channel 才删除；其他 channel 正在使用的环境变量不能被误删。
+windows(
+  "uninstall hands the shared plugin environment to another channel",
+  async () => {
+    const installer = await harness()
+    const devId = "changhong.vulkara.desktop.dev"
+    const prodId = "changhong.vulkara.desktop"
+    const root = path.join(installer.dir, "channels")
+    const devDir = path.join(root, "dev")
+    const prodDir = path.join(root, "prod")
+    const customSdk = path.join(root, "custom-sdk")
+    const envKey = `HKCU\\${uninstallKey}\\Environment`
+    const channelsKey = `HKCU\\${uninstallKey}\\Channels`
+
+    const query = async (key: string, value: string) => {
+      const result = await installer.run(["reg.exe", "query", key, "/v", value])
+
+      if (result.code !== 0) return undefined
+
+      const match = result.stdout.match(
+        new RegExp(`^\\s*${value.replaceAll(".", "\\.")}\\s+(REG_\\w+)\\s+(.*?)\\r?$`, "m"),
+      )
+
+      return match ? { type: match[1], value: match[2] } : undefined
+    }
+
+    type HandoffCase = {
+      name: string
+      others: readonly { appId: string; dir: string; files: readonly string[] }[]
+      env: Partial<Record<"VULKARA_DIR_ROOT" | "VULKARA_SDK_ROOT", string>>
+      expectedEnv: Partial<Record<"VULKARA_DIR_ROOT" | "VULKARA_SDK_ROOT", string>>
+      expectedChannels: Record<string, string>
+    }
+
+    const cases: readonly HandoffCase[] = [
+      {
+        name: "hands the environment to another installed channel",
+        others: [{ appId: prodId, dir: prodDir, files: ["resources/vulkara-cli.exe", "resources/sdk/sdk.json"] }],
+        env: { VULKARA_DIR_ROOT: devDir, VULKARA_SDK_ROOT: path.join(devDir, "resources", "sdk") },
+        expectedEnv: { VULKARA_DIR_ROOT: prodDir, VULKARA_SDK_ROOT: path.join(prodDir, "resources", "sdk") },
+        expectedChannels: { [prodId]: prodDir },
+      },
+      {
+        name: "keeps the directory handoff when the other channel has no SDK",
+        others: [{ appId: prodId, dir: prodDir, files: ["resources/vulkara-cli.exe"] }],
+        env: { VULKARA_DIR_ROOT: devDir, VULKARA_SDK_ROOT: path.join(devDir, "resources", "sdk") },
+        expectedEnv: { VULKARA_DIR_ROOT: prodDir },
+        expectedChannels: { [prodId]: prodDir },
+      },
+      {
+        name: "leaves another channel's environment untouched",
+        others: [{ appId: prodId, dir: prodDir, files: ["resources/vulkara-cli.exe", "resources/sdk/sdk.json"] }],
+        env: {
+          VULKARA_DIR_ROOT: prodDir,
+          VULKARA_SDK_ROOT: path.join(prodDir, "resources", "sdk"),
+        },
+        expectedEnv: {
+          VULKARA_DIR_ROOT: prodDir,
+          VULKARA_SDK_ROOT: path.join(prodDir, "resources", "sdk"),
+        },
+        expectedChannels: { [prodId]: prodDir },
+      },
+      {
+        name: "leaves a custom SDK path alone",
+        others: [{ appId: prodId, dir: prodDir, files: ["resources/vulkara-cli.exe", "resources/sdk/sdk.json"] }],
+        env: { VULKARA_DIR_ROOT: devDir, VULKARA_SDK_ROOT: customSdk },
+        expectedEnv: { VULKARA_DIR_ROOT: prodDir, VULKARA_SDK_ROOT: customSdk },
+        expectedChannels: { [prodId]: prodDir },
+      },
+      {
+        name: "removes the environment when no other channel is left",
+        others: [],
+        env: { VULKARA_DIR_ROOT: devDir, VULKARA_SDK_ROOT: path.join(devDir, "resources", "sdk") },
+        expectedEnv: {},
+        expectedChannels: {},
+      },
+      {
+        name: "does not hand off to a channel whose CLI is gone",
+        others: [{ appId: prodId, dir: prodDir, files: [] }],
+        env: { VULKARA_DIR_ROOT: devDir, VULKARA_SDK_ROOT: path.join(devDir, "resources", "sdk") },
+        expectedEnv: {},
+        expectedChannels: { [prodId]: prodDir },
+      },
+    ]
+
+    try {
+      await mkdir(path.join(devDir, "resources"), { recursive: true })
+      await Bun.write(path.join(devDir, "resources", "vulkara-cli.exe"), "dev cli")
+
+      const uninstallExe = await installer.compile(
+        "handoff-uninstall",
+        `  StrCpy $INSTDIR "${devDir}"
+  !insertmacro customUnInstall`,
+        devId,
+      )
+
+      for (const item of cases) {
+        await installer.run(["reg.exe", "delete", `HKCU\\${uninstallKey}`, "/f"])
+        await rm(root, { recursive: true, force: true })
+        await mkdir(path.join(devDir, "resources"), { recursive: true })
+        await Bun.write(path.join(devDir, "resources", "vulkara-cli.exe"), "dev cli")
+
+        const channels = [{ appId: devId, dir: devDir, files: new Array<string>() }, ...item.others]
+
+        for (const channel of channels) {
+          for (const file of channel.files) {
+            const target = path.join(channel.dir, file)
+            await mkdir(path.dirname(target), { recursive: true })
+            await Bun.write(target, "installed")
+          }
+        }
+
+        for (const channel of channels) {
+          await installer.run([
+            "reg.exe",
+            "add",
+            channelsKey,
+            "/v",
+            channel.appId,
+            "/t",
+            "REG_SZ",
+            "/d",
+            channel.dir,
+            "/f",
+          ])
+        }
+
+        for (const [name, value] of Object.entries(item.env)) {
+          await installer.run(["reg.exe", "add", envKey, "/v", name, "/t", "REG_SZ", "/d", value, "/f"])
+        }
+
+        expect((await installer.run([uninstallExe])).code, item.name).toBe(0)
+
+        for (const name of ["VULKARA_DIR_ROOT", "VULKARA_SDK_ROOT"] as const) {
+          const expected = item.expectedEnv[name]
+
+          expect(await query(envKey, name), `${item.name}: ${name}`).toEqual(
+            expected === undefined ? undefined : { type: "REG_SZ", value: expected },
+          )
+        }
+
+        expect(await query(channelsKey, devId), item.name).toBeUndefined()
+
+        const expectedProd = item.expectedChannels[prodId]
+
+        expect(await query(channelsKey, prodId), `${item.name}: ${prodId}`).toEqual(
+          expectedProd === undefined ? undefined : { type: "REG_SZ", value: expectedProd },
         )
       }
     } finally {

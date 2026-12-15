@@ -12,74 +12,214 @@
   !define VULKARA_ENV_REGISTRY_KEY "Environment"
 !endif
 
-; 把 DIR 作为新条目追加到用户 PATH，已存在完整条目时跳过（StrCmp 忽略大小写）。
+; 记录已安装 channel 的安装根目录，用于在多 channel 并存时交接共享环境变量。
+!ifndef VULKARA_CHANNELS_REGISTRY_KEY
+  !define VULKARA_CHANNELS_REGISTRY_KEY "Software\Vulkara\Channels"
+!endif
+
+; 把 DIR 作为新条目追加到用户 PATH，已存在完整条目时跳过（CompareStringOrdinal 忽略大小写）。
 ; PATH 必须写成 REG_EXPAND_SZ，否则 `%USERPROFILE%\...`、`%JAVA_HOME%\bin` 会变成不展开的字面量。
 ; 所有空条目（包括尾分号代表的末尾空条目）都原样保留，所以新条目始终用 `;` 连接。
+; NSIS 字符串变量最长只有 NSIS_MAX_STRLEN-1（默认 1023）个字符，用户 PATH 很容易更长，
+; 所以整条 PATH 只放在 System::Call 分配的缓冲区里，不经过 NSIS 变量，避免被静默截断。
+; 会覆盖 $0-$6、$R0-$R9。
 !macro vulkaraAddPath DIR
-  ReadRegStr $0 HKCU "${VULKARA_ENV_REGISTRY_KEY}" Path
-  StrCpy $1 "$0;"
-  StrCpy $2 ""
-  StrCpy $4 0
-  ${Do}
-    StrCpy $3 $1 1
-    StrCpy $6 $1 ${NSIS_MAX_STRLEN} 1
-    StrCpy $1 $6
-    ${If} $3 == ";"
-      ${If} $2 == "${DIR}"
-        StrCpy $4 1
-        ${ExitDo}
+  StrLen $R7 "${DIR}"
+  System::Call 'advapi32::RegCreateKeyExW(p 0x80000001, w "${VULKARA_ENV_REGISTRY_KEY}", i 0, p 0, i 0, i 0x2001F, p 0, *p .r0, *i .r2) i .r1'
+  ${If} $1 == 0
+    System::Call 'advapi32::RegQueryValueExW(p r0, w "Path", p 0, *i .r2, p 0, *i 0 r3) i .r1'
+    ${If} $1 == 0
+      IntOp $4 $3 + 2
+      System::Alloc $4
+      Pop $R0
+      System::Call 'advapi32::RegQueryValueExW(p r0, w "Path", p 0, *i .r2, p R0, *i r3 r5) i .r1'
+      ${If} $1 == 0
+        IntOp $R2 $R0 + $5
+        System::Call "*$R2(h 0)"
+        System::Call 'kernel32::lstrlenW(p R0) i .R1'
+        StrCpy $5 0
+        StrCpy $R3 $R0
+        IntOp $R2 $R1 * 2
+        IntOp $R2 $R2 + $R0
+        ${Do}
+          ${If} $R3 == $R2
+            StrCpy $R4 0
+            StrCpy $R5 $R2
+          ${Else}
+            System::Call 'shlwapi::StrStrIW(p R3, w ";") p .R4'
+            ${If} $R4 == 0
+              StrCpy $R5 $R2
+            ${Else}
+              StrCpy $R5 $R4
+            ${EndIf}
+          ${EndIf}
+          IntOp $R6 $R5 - $R3
+          IntOp $R6 $R6 / 2
+          System::Call 'kernel32::CompareStringOrdinal(p R3, i R6, w "${DIR}", i R7, i 1) i .r6'
+          ${If} $6 == 2
+            StrCpy $5 1
+            ${ExitDo}
+          ${EndIf}
+          ${If} $R4 == 0
+            ${ExitDo}
+          ${EndIf}
+          IntOp $R3 $R4 + 2
+        ${Loop}
+        ${If} $5 == 1
+          IntOp $6 $R1 * 2
+          IntOp $6 $6 + 2
+          System::Call 'advapi32::RegSetValueExW(p r0, w "Path", i 0, i 2, p R0, i r6) i .r1'
+        ${Else}
+          ${If} $R1 == 0
+            IntOp $R8 $R7 + 1
+            IntOp $R8 $R8 * 2
+            System::Alloc $R8
+            Pop $R9
+            System::Call 'kernel32::lstrcpyW(p R9, w "${DIR}")'
+          ${Else}
+            IntOp $R8 $R1 + 1
+            IntOp $R8 $R8 + $R7
+            IntOp $R8 $R8 + 1
+            IntOp $R8 $R8 * 2
+            System::Alloc $R8
+            Pop $R9
+            System::Call 'kernel32::lstrcpyW(p R9, p R0)'
+            System::Call 'kernel32::lstrcatW(p R9, w ";")'
+            System::Call 'kernel32::lstrcatW(p R9, w "${DIR}")'
+          ${EndIf}
+          System::Call 'advapi32::RegSetValueExW(p r0, w "Path", i 0, i 2, p R9, i R8) i .r1'
+          System::Free $R9
+        ${EndIf}
       ${EndIf}
-      StrCpy $2 ""
+      System::Free $R0
     ${Else}
-      StrCpy $2 "$2$3"
+      WriteRegExpandStr HKCU "${VULKARA_ENV_REGISTRY_KEY}" Path "${DIR}"
     ${EndIf}
-    ${If} $1 == ""
-      ${ExitDo}
-    ${EndIf}
-  ${Loop}
-  ${If} $4 == 0
-    ${If} $0 == ""
-      StrCpy $0 "${DIR}"
-    ${Else}
-      StrCpy $0 "$0;${DIR}"
-    ${EndIf}
+    System::Call 'advapi32::RegCloseKey(p r0)'
   ${EndIf}
-  ; 条目已存在时也重写一次，把旧版本写入的 REG_SZ 修正成 REG_EXPAND_SZ。
-  WriteRegExpandStr HKCU "${VULKARA_ENV_REGISTRY_KEY}" Path "$0"
 !macroend
 
 ; 从用户 PATH 中移除 DIR，逐项保留其他条目（包括空条目和尾分号），删空时移除整个值。
+; 同样整条 PATH 不经过 NSIS 字符串变量，避免长 PATH 被截断。
+; 会覆盖 $0-$9、$R0-$R9。
 !macro vulkaraRemovePath DIR
-  ReadRegStr $0 HKCU "${VULKARA_ENV_REGISTRY_KEY}" Path
-  StrCpy $1 "$0;"
-  StrCpy $2 ""
-  StrCpy $4 ""
-  StrCpy $7 0
-  ${Do}
-    StrCpy $3 $1 1
-    StrCpy $6 $1 ${NSIS_MAX_STRLEN} 1
-    StrCpy $1 $6
-    ${If} $3 == ";"
-      ${If} $2 != "${DIR}"
-        ${If} $7 == 0
-          StrCpy $4 "$2"
-          StrCpy $7 1
-        ${Else}
-          StrCpy $4 "$4;$2"
+  StrLen $R7 "${DIR}"
+  System::Call 'advapi32::RegOpenKeyExW(p 0x80000001, w "${VULKARA_ENV_REGISTRY_KEY}", i 0, i 0x2001F, *p .r0) i .r1'
+  ${If} $1 == 0
+    System::Call 'advapi32::RegQueryValueExW(p r0, w "Path", p 0, *i .r2, p 0, *i 0 r3) i .r1'
+    ${If} $1 == 0
+      IntOp $4 $3 + 2
+      System::Alloc $4
+      Pop $R0
+      System::Call 'advapi32::RegQueryValueExW(p r0, w "Path", p 0, *i .r2, p R0, *i r3 r4) i .r1'
+      ${If} $1 == 0
+        IntOp $R2 $R0 + $4
+        System::Call "*$R2(h 0)"
+        System::Call 'kernel32::lstrlenW(p R0) i .R1'
+        IntOp $R8 $R1 * 2
+        IntOp $R8 $R8 + 2
+        System::Alloc $R8
+        Pop $R9
+        StrCpy $6 0
+        StrCpy $7 0
+        IntOp $R2 $R1 * 2
+        IntOp $R2 $R2 + $R0
+        StrCpy $R3 $R0
+        StrCpy $R8 $R9
+        ${Do}
+          ${If} $R3 == $R2
+            StrCpy $R4 0
+            StrCpy $R5 $R2
+          ${Else}
+            System::Call 'shlwapi::StrStrIW(p R3, w ";") p .R4'
+            ${If} $R4 == 0
+              StrCpy $R5 $R2
+            ${Else}
+              StrCpy $R5 $R4
+            ${EndIf}
+          ${EndIf}
+          IntOp $R6 $R5 - $R3
+          IntOp $R6 $R6 / 2
+          System::Call 'kernel32::CompareStringOrdinal(p R3, i R6, w "${DIR}", i R7, i 1) i .r5'
+          ${If} $5 == 2
+            StrCpy $6 1
+          ${Else}
+            ${If} $7 == 1
+              System::Call "*$R8(h 59)"
+              IntOp $R8 $R8 + 2
+            ${EndIf}
+            StrCpy $7 1
+            IntOp $R5 $R6 * 2
+            System::Call 'kernel32::RtlMoveMemory(p R8, p R3, i R5)'
+            IntOp $R8 $R8 + $R5
+          ${EndIf}
+          ${If} $R4 == 0
+            ${ExitDo}
+          ${EndIf}
+          IntOp $R3 $R4 + 2
+        ${Loop}
+        System::Call "*$R8(h 0)"
+        IntOp $8 $R8 - $R9
+        IntOp $8 $8 / 2
+        ${If} $8 == 0
+          DeleteRegValue HKCU "${VULKARA_ENV_REGISTRY_KEY}" Path
+        ${ElseIf} $6 == 1
+          IntOp $9 $8 * 2
+          IntOp $9 $9 + 2
+          System::Call 'advapi32::RegSetValueExW(p r0, w "Path", i 0, i 2, p R9, i r9) i .r1'
         ${EndIf}
+        System::Free $R9
       ${EndIf}
-      StrCpy $2 ""
-    ${Else}
-      StrCpy $2 "$2$3"
+      System::Free $R0
     ${EndIf}
-    ${If} $1 == ""
-      ${ExitDo}
+    System::Call 'advapi32::RegCloseKey(p r0)'
+  ${EndIf}
+!macroend
+
+; 卸载时移除本 channel 的安装记录。VULKARA_DIR_ROOT / VULKARA_SDK_ROOT 是用户级共享变量，
+; 多个 channel 并存时只能指向其中一个：若它们仍指向当前安装，转交给另一个仍注册且 CLI 存在的
+; channel（SDK 变量要求目标仍带 sdk.json），没有其他 channel 时才删除，避免卸载一个 channel
+; 把另一个 channel 的环境变量一起清掉。
+; 会覆盖 $0-$5。
+!macro vulkaraUnregisterEnvironment
+  DeleteRegValue HKCU "${VULKARA_CHANNELS_REGISTRY_KEY}" "${APP_ID}"
+  ReadRegStr $0 HKCU "${VULKARA_ENV_REGISTRY_KEY}" VULKARA_DIR_ROOT
+  ReadRegStr $5 HKCU "${VULKARA_ENV_REGISTRY_KEY}" VULKARA_SDK_ROOT
+  ${If} $0 == "$INSTDIR"
+  ${OrIf} $5 == "$INSTDIR\resources\sdk"
+    StrCpy $1 ""
+    StrCpy $2 0
+    ${Do}
+      ClearErrors
+      EnumRegValue $3 HKCU "${VULKARA_CHANNELS_REGISTRY_KEY}" $2
+      ${If} $3 == ""
+        ${ExitDo}
+      ${EndIf}
+      IntOp $2 $2 + 1
+      ReadRegStr $4 HKCU "${VULKARA_CHANNELS_REGISTRY_KEY}" $3
+      ${If} $4 != ""
+      ${AndIf} $4 != "$INSTDIR"
+      ${AndIf} ${FileExists} "$4\resources\vulkara-cli.exe"
+        StrCpy $1 $4
+        ${ExitDo}
+      ${EndIf}
+    ${Loop}
+    ${If} $0 == "$INSTDIR"
+      ${If} $1 == ""
+        DeleteRegValue HKCU "${VULKARA_ENV_REGISTRY_KEY}" VULKARA_DIR_ROOT
+      ${Else}
+        WriteRegStr HKCU "${VULKARA_ENV_REGISTRY_KEY}" VULKARA_DIR_ROOT "$1"
+      ${EndIf}
     ${EndIf}
-  ${Loop}
-  ${If} $4 == ""
-    DeleteRegValue HKCU "${VULKARA_ENV_REGISTRY_KEY}" Path
-  ${ElseIf} $4 != $0
-    WriteRegExpandStr HKCU "${VULKARA_ENV_REGISTRY_KEY}" Path "$4"
+    ${If} $5 == "$INSTDIR\resources\sdk"
+      ${If} $1 == ""
+        DeleteRegValue HKCU "${VULKARA_ENV_REGISTRY_KEY}" VULKARA_SDK_ROOT
+      ${ElseIf} ${FileExists} "$1\resources\sdk\sdk.json"
+        WriteRegStr HKCU "${VULKARA_ENV_REGISTRY_KEY}" VULKARA_SDK_ROOT "$1\resources\sdk"
+      ${Else}
+        DeleteRegValue HKCU "${VULKARA_ENV_REGISTRY_KEY}" VULKARA_SDK_ROOT
+      ${EndIf}
+    ${EndIf}
   ${EndIf}
 !macroend
 
@@ -128,6 +268,7 @@
 
   ; 为 `vkx` 和开发者终端持久化安装根目录与插件 SDK。安装目录加入 PATH 后，终端里直接运行 `vkx.exe`。
   !insertmacro vulkaraLinkCli
+  WriteRegStr HKCU "${VULKARA_CHANNELS_REGISTRY_KEY}" "${APP_ID}" "$INSTDIR"
   WriteRegStr HKCU "${VULKARA_ENV_REGISTRY_KEY}" VULKARA_DIR_ROOT "$INSTDIR"
   ${If} ${FileExists} "$INSTDIR\resources\sdk\sdk.json"
     WriteRegStr HKCU "${VULKARA_ENV_REGISTRY_KEY}" VULKARA_SDK_ROOT "$INSTDIR\resources\sdk"
@@ -163,15 +304,7 @@
     !insertmacro removeStagedUpdates $INSTDIR
     ; 硬链接不在安装文件清单里，卸载时必须自己删，否则会留下一个指向已删除 CLI 的实体。
     Delete "$INSTDIR\vkx.exe"
-    ; 只删除仍然指向本安装目录的值，避免删掉其他 channel 的环境变量。
-    ReadRegStr $0 HKCU "${VULKARA_ENV_REGISTRY_KEY}" VULKARA_DIR_ROOT
-    ${If} $0 == "$INSTDIR"
-      DeleteRegValue HKCU "${VULKARA_ENV_REGISTRY_KEY}" VULKARA_DIR_ROOT
-    ${EndIf}
-    ReadRegStr $0 HKCU "${VULKARA_ENV_REGISTRY_KEY}" VULKARA_SDK_ROOT
-    ${If} $0 == "$INSTDIR\resources\sdk"
-      DeleteRegValue HKCU "${VULKARA_ENV_REGISTRY_KEY}" VULKARA_SDK_ROOT
-    ${EndIf}
+    !insertmacro vulkaraUnregisterEnvironment
     !insertmacro vulkaraRemovePath "$INSTDIR"
     !insertmacro vulkaraBroadcastEnvironment
   ${EndIf}

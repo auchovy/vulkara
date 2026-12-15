@@ -7,6 +7,12 @@ export type NsisPathCase = {
 }
 
 export function nsisPathCases(install: string): NsisPathCase[] {
+  // 默认 NSIS_MAX_STRLEN 是 1024（含结尾 NUL），这里构造明显超过它的 PATH，防止退回到 NSIS 字符串变量。
+  const longPrefix = Array.from(
+    { length: 48 },
+    (_, index) => `C:\\Program Files\\Toolset ${index}\\bin`,
+  ).join(";")
+
   return [
     {
       name: "creates PATH when it is missing",
@@ -62,6 +68,20 @@ export function nsisPathCases(install: string): NsisPathCase[] {
       initial: install,
       after: install,
       removed: undefined,
+    },
+    {
+      name: "keeps a PATH longer than NSIS_MAX_STRLEN",
+      initial: `%USERPROFILE%\\bin;${longPrefix};C:\\Existing;`,
+      type: "REG_EXPAND_SZ",
+      after: `%USERPROFILE%\\bin;${longPrefix};C:\\Existing;;${install}`,
+      removed: `%USERPROFILE%\\bin;${longPrefix};C:\\Existing;`,
+    },
+    {
+      name: "finds an existing entry beyond NSIS_MAX_STRLEN",
+      initial: `${longPrefix};${install}`,
+      type: "REG_EXPAND_SZ",
+      after: `${longPrefix};${install}`,
+      removed: longPrefix,
     },
   ]
 }
