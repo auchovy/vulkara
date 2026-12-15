@@ -50,6 +50,8 @@ export async function install(input: {
   readonly vulkaraVersion?: string
   /** A bundle already on disk, such as a download a caller checked; absent searches the discover directory. */
   readonly file?: string
+  /** Replace an installed copy even when its version matches the bundle, as plugin development iterations do. */
+  readonly replace?: boolean
 }): Promise<Result> {
   const file = input.file ?? (await find(input))
   const archive = new Bun.Archive(new Uint8Array(await readFile(file)))
@@ -77,7 +79,7 @@ export async function install(input: {
   // old version as the one that was just installed.
   if (await exists(target)) {
     const current = await installedVersion(target, manifest.version)
-    if (current === manifest.version) {
+    if (current === manifest.version && !input.replace) {
       await unlinkHostModules(target)
       return { id: manifest.id, version: current, path: target }
     }

@@ -63,11 +63,27 @@ const vkxInit = Spec.make("init", {
   },
 })
 
+const vkxProject = () =>
+  Argument.String("directory").pipe(
+    Argument.withDescription("Plugin project directory (defaults to the current directory)"),
+    Argument.optional,
+  )
+
+const vkxPack = Spec.make("pack", {
+  description: "Pack a plugin project into a .vkx bundle",
+  params: { directory: vkxProject() },
+})
+
+const vkxInstall = Spec.make("install", {
+  description: "Install a plugin project, updating an existing installation in place",
+  params: { directory: vkxProject() },
+})
+
 // Windows 的 vkx.exe 是内置 CLI 的硬链接，直接以 vkx 为根命令；其他入口通过根命令的 vkx 子命令进入，
 // 两边共用同一个 init 节点。
 export const VkxCommands = Spec.make("vkx", {
   description: "Build and manage Vulkara plugins",
-  commands: [vkxInit],
+  commands: [vkxInit, vkxPack, vkxInstall],
 })
 
 const Root = Spec.make(typeof VULKARA_CLI_NAME === "string" ? VULKARA_CLI_NAME : "vulkara", {

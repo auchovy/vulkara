@@ -43,7 +43,11 @@ if (process.env.VULKARA_SSH_ASKPASS_PORT) {
 const asVkx = invokedAsVkx(process.execPath)
 const CommandsRoot = asVkx ? VkxCommands : Commands
 const Handlers = asVkx
-  ? Runtime.handlers(VkxCommands, { init: () => import("./commands/handlers/vkx/init") })
+  ? Runtime.handlers(VkxCommands, {
+      init: () => import("./commands/handlers/vkx/init"),
+      pack: () => import("./commands/handlers/vkx/pack"),
+      install: () => import("./commands/handlers/vkx/install"),
+    })
   : Runtime.handlers(Commands, {
       $: () => import("./commands/handlers/default"),
       upgrade: () => import("./commands/handlers/upgrade"),
@@ -100,6 +104,8 @@ const Handlers = asVkx
       },
       vkx: {
         init: () => import("./commands/handlers/vkx/init"),
+        pack: () => import("./commands/handlers/vkx/pack"),
+        install: () => import("./commands/handlers/vkx/install"),
       },
       serve: () => import("./commands/handlers/serve"),
     })

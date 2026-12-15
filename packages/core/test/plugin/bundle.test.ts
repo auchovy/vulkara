@@ -48,6 +48,7 @@ const install = (input: {
   readonly version: string
   readonly id?: string
   readonly vulkaraVersion?: string
+  readonly replace?: boolean
 }) =>
   PluginBundle.install({
     id: input.id ?? "test.bundle",
@@ -56,6 +57,7 @@ const install = (input: {
     cwd: input.home,
     home: input.home,
     vulkaraVersion: input.vulkaraVersion,
+    replace: input.replace,
   })
 
 it.effect("refuses a bundle that needs a newer Vulkara", () =>
@@ -443,6 +445,36 @@ it.effect("drops a host module a bundle shipped", () =>
 
     // The runtime refuses a plugin's own copy, so installing one must not leave it there to shadow the host.
     expect(existsSync(path.join(installed.path, "node_modules", "effect"))).toBe(false)
+  }),
+)
+
+it.effect("replaces an installed copy when the same version is reinstalled with replace", () =>
+  Effect.gen(function* () {
+    const temp = yield* tmpdirScoped()
+    yield* Effect.promise(() =>
+      publish({
+        home: temp.path,
+        manifest: base,
+        files: { "server/main.js": "export default { id: 'first', effect: () => {} }" },
+      }),
+    )
+    const installed = yield* Effect.promise(() => install({ home: temp.path, version: "1.0.0" }))
+    const entry = path.join(installed.path, "server/main.js")
+    expect(yield* Effect.promise(() => readFile(entry, "utf8"))).toContain("first")
+
+    // 默认同版本重装保留已安装副本，只有显式 replace（vkx install 的开发迭代）才替换文件。
+    yield* Effect.promise(() =>
+      publish({
+        home: temp.path,
+        manifest: base,
+        files: { "server/main.js": "export default { id: 'second', effect: () => {} }" },
+      }),
+    )
+    yield* Effect.promise(() => install({ home: temp.path, version: "1.0.0" }))
+    expect(yield* Effect.promise(() => readFile(entry, "utf8"))).toContain("first")
+
+    yield* Effect.promise(() => install({ home: temp.path, version: "1.0.0", replace: true }))
+    expect(yield* Effect.promise(() => readFile(entry, "utf8"))).toContain("second")
   }),
 )
 
