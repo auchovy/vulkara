@@ -351,4 +351,37 @@ describe("experimental.artifacts service and tools", () => {
       }).pipe(Effect.provide(buildLayer(true, dir)))
     }),
   )
+
+  it.live("interrupting creation rolls back only after its filesystem work settles", () =>
+    Effect.gen(function* () {
+      const dir = (yield* tmpdirScoped("vulkara-artifact-interrupt-")).path
+      yield* Effect.gen(function* () {
+        const artifacts = yield* Artifact.Service
+        const started = Promise.withResolvers<void>()
+        const release = Promise.withResolvers<void>()
+        const original = fs.mkdir
+        const spy = spyOn(fs, "mkdir").mockImplementation(async (target, options) => {
+          started.resolve()
+          await release.promise
+          await original(target, options)
+        })
+        yield* Effect.addFinalizer(() => Effect.sync(() => spy.mockRestore()))
+        const creating = yield* artifacts
+          .create({ title: "Interrupted", files: { "index.html": "<h1>x</h1>" } })
+          .pipe(Effect.forkScoped({ startImmediately: true }))
+        yield* Effect.promise(() => started.promise)
+        const cancelling = yield* Fiber.interrupt(creating).pipe(Effect.forkScoped({ startImmediately: true }))
+        yield* Effect.yieldNow
+        // 本地文件系统临界区不可中断：取消必须等底层写入 Promise 落定后才能完成。
+        expect(creating.pollUnsafe()).toBeUndefined()
+        expect(cancelling.pollUnsafe()).toBeUndefined()
+        release.resolve()
+        yield* Fiber.join(cancelling)
+        expect(Exit.isFailure(yield* Fiber.await(creating))).toBe(true)
+        spy.mockRestore()
+        expect(yield* Effect.promise(() => fs.readdir(path.join(dir, ".data", "artifacts")).catch(() => []))).toEqual([])
+        expect(yield* artifacts.list()).toEqual([])
+      }).pipe(Effect.provide(buildLayer(true, dir)))
+    }),
+  )
 })

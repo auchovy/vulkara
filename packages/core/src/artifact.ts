@@ -231,9 +231,9 @@ const layer = Layer.effect(
         "Artifacts are served as HTML by this Vulkara server. Only people who can reach this server can open them.",
       create: (input) =>
         replaceDirectoryFiles(itemDir(input.id), input.files).pipe(Effect.as({ url: viewURL(input.id) })),
-      read: (id) => readDirectoryFiles(itemDir(id)),
+      read: (id) => Effect.uninterruptible(readDirectoryFiles(itemDir(id))),
       update: (id, input) => replaceDirectoryFiles(itemDir(id), input.files).pipe(Effect.as({ url: viewURL(id) })),
-      delete: (id) => Effect.tryPromise(() => rmLocked(itemDir(id))),
+      delete: (id) => Effect.uninterruptible(Effect.tryPromise(() => rmLocked(itemDir(id)))),
     }
 
     const snapshotProviders = (data: Data) =>
@@ -345,29 +345,40 @@ const layer = Layer.effect(
         const provider = yield* resolveProvider(input.provider)
         const id = ID.create()
         const now = yield* Clock.currentTimeMillis
-        const created = yield* provider
-          .create({ id, title, entry, files, sessionID: input.sessionID })
-          .pipe(Effect.mapError((cause) => new ProviderError({ providerID: provider.id, cause })))
-        const info = Info.make({
-          id,
-          provider: provider.id,
-          ...(input.sessionID === undefined ? {} : { sessionID: input.sessionID }),
-          title,
-          entry,
-          url: created.url ?? viewURL(id),
-          time: { created: now, updated: now },
-        })
-        yield* kv.set(
-          ItemPrefix + id,
-          encodeStoredRecord({
-            info,
-            directory: location.directory,
-            projectID: location.project.id,
+        let committed = false
+        return yield* Effect.uninterruptibleMask((restore) =>
+          Effect.gen(function* () {
+            // provider.create 期间恢复可中断，让取消在本地文件系统临界区落定后立即生效并进入回滚。
+            const created = yield* restore(
+              provider
+                .create({ id, title, entry, files, sessionID: input.sessionID })
+                .pipe(Effect.mapError((cause) => new ProviderError({ providerID: provider.id, cause }))),
+            )
+            const info = Info.make({
+              id,
+              provider: provider.id,
+              ...(input.sessionID === undefined ? {} : { sessionID: input.sessionID }),
+              title,
+              entry,
+              url: created.url ?? viewURL(id),
+              time: { created: now, updated: now },
+            })
+            // KV 提交是提交点：位于不可中断区域；写成功后才标记 committed，随后到达的中断不再回滚文件。
+            yield* kv.set(
+              ItemPrefix + id,
+              encodeStoredRecord({
+                info,
+                directory: location.directory,
+                projectID: location.project.id,
+              }),
+            )
+            committed = true
+            return info
           }),
         ).pipe(
-          // KV 写入失败或中断时删除已落盘的产物，避免留下没有记录引用的目录。
+          // 从 provider.create 开始到 KV 提交之前失败或中断，都要等创建落定后回滚，避免留下无记录产物。
           Effect.onExit((exit) =>
-            Exit.isSuccess(exit)
+            Exit.isSuccess(exit) || committed
               ? Effect.void
               : Effect.uninterruptible(
                   provider.delete(id).pipe(
@@ -382,7 +393,6 @@ const layer = Layer.effect(
                 ),
           ),
         )
-        return info
       }),
       info: Effect.fn("Artifact.info")(function* (id) {
         yield* requireEnabled()
@@ -477,14 +487,18 @@ const layer = Layer.effect(
             }
             const requested = subpath?.trim() ? yield* normalizePath(subpath) : existing.info.entry
             const target = path.join(itemDir(id), ...requested.split("/"))
-            const exists = yield* Effect.promise(() =>
-              fs
-                .stat(target)
-                .then((stat) => stat.isFile())
-                .catch(() => false),
+            const exists = yield* Effect.uninterruptible(
+              Effect.promise(() =>
+                fs
+                  .stat(target)
+                  .then((stat) => stat.isFile())
+                  .catch(() => false),
+              ),
             )
             if (!exists) return yield* new FileMissingError({ artifactID: id, path: requested })
-            const bytes = yield* Effect.promise(() => fs.readFile(target).then((buf) => new Uint8Array(buf)))
+            const bytes = yield* Effect.uninterruptible(
+              Effect.promise(() => fs.readFile(target).then((buf) => new Uint8Array(buf))),
+            )
             return { bytes, mime: detectFileMime(requested, bytes) }
           }),
         )
@@ -607,7 +621,8 @@ function scanProjectInfos(kv: KV.Interface, projectID: string) {
 }
 
 function replaceDirectoryFiles(baseDir: string, files: Readonly<Record<string, Uint8Array>>) {
-  return Effect.tryPromise(() => replaceDirectory(baseDir, files)).pipe(
+  // Effect.tryPromise 的 Promise 不可取消；持锁期间必须等底层文件操作落定后再响应中断，锁才会覆盖整个临界区。
+  return Effect.uninterruptible(Effect.tryPromise(() => replaceDirectory(baseDir, files))).pipe(
     Effect.tap((warnings) =>
       Effect.forEach(
         warnings,
