@@ -4,7 +4,7 @@
  * a local change recognisable, so the next upload updates the same document instead of adding one.
  */
 
-import { and, eq, inArray } from "drizzle-orm"
+import { and, eq, inArray, notInArray } from "drizzle-orm"
 import type { Database } from "../storage/database"
 import { knowledge_file, knowledge_watch } from "../storage/schema"
 
@@ -81,6 +81,23 @@ export function createKnowledgeRecords(db: Database) {
         .run()
 
       return Number(result.changes ?? 0)
+    },
+    /**
+     * 文档被移出知识库后，不再被任何有效文档引用的根目录不必继续监听，也不再参与下次启动恢复。
+     * 单文件导入的根目录按 source 匹配，目录导入的根目录按 root 匹配。
+     */
+    pruneRoots(libraryID: string, kept: ReadonlySet<string>) {
+      const paths = [...kept]
+
+      if (paths.length === 0) {
+        db.delete(knowledge_watch).where(eq(knowledge_watch.library_id, libraryID)).run()
+
+        return
+      }
+
+      db.delete(knowledge_watch)
+        .where(and(eq(knowledge_watch.library_id, libraryID), notInArray(knowledge_watch.path, paths)))
+        .run()
     },
     /** The server holds these files now, so the next scan may trust their size and time. */
     markSynced(libraryID: string, sources: ReadonlyArray<string>) {
