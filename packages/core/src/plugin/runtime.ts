@@ -17,6 +17,15 @@ import { PluginPaths } from "@vulkara/vkx/paths"
  */
 const UV_VERSION = "0.13.8"
 
+/** 探测类命令（解释器版本检查等）的等待上限，防止卡死的子进程无限挂起准备流程。 */
+const PROBE_TIMEOUT_MS = 15_000
+
+/** 创建 venv 与安装依赖的等待上限；网络慢可以等，但绝不无限等待。 */
+const INSTALL_TIMEOUT_MS = 10 * 60_000
+
+/** SIGTERM 之后等待进程自行退出的宽限期，超时升级为 SIGKILL。 */
+const KILL_GRACE_MS = 3_000
+
 /**
  * The release target for a platform and architecture. uv publishes no build for the rest, and guessing one would
  * download a binary that cannot run there, so those combinations use the system interpreter instead.
@@ -104,13 +113,14 @@ export const detect = (input: {
   readonly id: string
   readonly runtime: PluginManifest.Runtime
 }): Effect.Effect<"ready" | "missing"> =>
-  Effect.promise(async () => {
+  cancellable(async (signal) => {
+    throwIfAborted(signal)
     const directory = environment(input)
     if (!directory) return "missing"
     const python = venvPython(directory)
     const marker = await readMarker(directory)
     if (!marker || marker.hash !== requirementHash(input.runtime)) return "missing"
-    const actual = await version(python)
+    const actual = await version(python, signal)
     if (!actual || !satisfies(actual, input.runtime.python)) return "missing"
     return "ready"
   })
@@ -123,7 +133,7 @@ export const detect = (input: {
  * that package ships. This is the same trust the plugin itself already has: a plugin runs with the host's
  * permissions, and its dependencies are part of what installing it means.
  */
-export const prepare = (input: {
+type PrepareInput = {
   readonly home: string
   readonly id: string
   readonly runtime: PluginManifest.Runtime
@@ -134,99 +144,130 @@ export const prepare = (input: {
    * branch without touching `PATH` or the network. Production callers omit it.
    */
   readonly uv?: UvSeam
-}): Effect.Effect<Plugin.Runtime> =>
-  Effect.promise(async () => {
-    // Announced before anything else: acquiring uv can download a release and fall back through two mirrors, which is
-    // the longest quiet stretch of a first install. A failure that follows still reported the step it was on.
-    input.onPhase?.("runtime")
-    const target = input.runtime.python
-    const resolved = await findUv(input)
-    const uv = "command" in resolved ? resolved.command : undefined
-    const fallback = uv ? undefined : await python3()
-    const mismatch = fallback && !satisfies(fallback.version, target) ? fallback : undefined
-    if (!uv && (!fallback || mismatch))
+}
+
+/**
+ * Creates the plugin's environment: its own venv, then its dependencies. `uv` is preferred because it resolves and
+ * installs quickly; the platform's `python3` is the fallback, and its version is checked against the manifest first.
+ *
+ * `pip install` runs each package's build steps, so installing a plugin's declared dependencies executes whatever
+ * that package ships. This is the same trust the plugin itself already has: a plugin runs with the host's
+ * permissions, and its dependencies are part of what installing it means.
+ */
+export const prepare = (input: PrepareInput): Effect.Effect<Plugin.Runtime> =>
+  cancellable((signal) => prepareRuntime(input, signal))
+
+async function prepareRuntime(input: PrepareInput, signal: AbortSignal): Promise<Plugin.Runtime> {
+  throwIfAborted(signal)
+  // Announced before anything else: acquiring uv can download a release and fall back through two mirrors, which is
+  // the longest quiet stretch of a first install. A failure that follows still reported the step it was on.
+  input.onPhase?.("runtime")
+  const target = input.runtime.python
+  const resolved = await findUv(input, signal)
+  const uv = "command" in resolved ? resolved.command : undefined
+  const fallback = uv ? undefined : await python3(signal)
+  const mismatch = fallback && !satisfies(fallback.version, target) ? fallback : undefined
+  if (!uv && (!fallback || mismatch))
+    return failure(
+      input,
+      `Plugin ${input.id} needs Python ${target ?? "any"}; this machine has ${fallback?.version ?? "no python3"}, and uv could not be used: ${"error" in resolved ? resolved.error : "not found"}. Install a matching Python or let the host download uv, then retry.`,
+    )
+
+  const hash = requirementHash(input.runtime)
+  const runtimeRoot = root(input)
+  const existing = environment(input)
+
+  if (existing) {
+    await pruneEnvironment(input, existing)
+    return { status: "ready" }
+  }
+
+  const staging = path.join(runtimeRoot, `.staging-${randomUUID()}`)
+  await mkdir(runtimeRoot, { recursive: true })
+
+  try {
+    throwIfAborted(signal)
+    // `uv --python` takes a version request, not a comparison, so it gets the constraint's minimum.
+    const created = uv
+      ? await exec(uv, ["venv", "--python", minimum(target) ?? "python3", staging], uvEnvironment(), {
+          signal,
+          timeoutMs: INSTALL_TIMEOUT_MS,
+        })
+      : await exec(fallback!.file, ["-m", "venv", staging], undefined, {
+          signal,
+          timeoutMs: INSTALL_TIMEOUT_MS,
+        })
+    throwIfAborted(signal)
+    if (!created.ok) {
+      const system = fallback ?? (await python3(signal))
       return failure(
         input,
-        `Plugin ${input.id} needs Python ${target ?? "any"}; this machine has ${fallback?.version ?? "no python3"}, and uv could not be used: ${"error" in resolved ? resolved.error : "not found"}. Install a matching Python or let the host download uv, then retry.`,
+        `Plugin ${input.id} needs Python ${target ?? "any"}; this machine has ${system?.version ?? "no python3"}. ${created.message}`,
       )
-
-    const hash = requirementHash(input.runtime)
-    const runtimeRoot = root(input)
-    const existing = environment(input)
-
-    if (existing) {
-      await pruneEnvironment(input, existing)
-
-      return { status: "ready" }
     }
 
-    const staging = path.join(runtimeRoot, `.staging-${randomUUID()}`)
-    await mkdir(runtimeRoot, { recursive: true })
+    const python = venvPython(staging)
+    const actual = await version(python, signal)
+    if (!actual || !satisfies(actual, target))
+      return failure(
+        input,
+        `Plugin ${input.id} needs Python ${target ?? "any"}, but its environment has ${actual ?? "no working python"}.`,
+      )
+
+    const dependencies = (input.runtime.dependencies ?? []).map((item) => item.trim()).filter(Boolean)
+    if (dependencies.length > 0) {
+      throwIfAborted(signal)
+      input.onPhase?.("dependencies")
+      const installed = uv
+        ? await exec(uv, ["pip", "install", "--python", python, ...dependencies], uvEnvironment(), {
+            signal,
+            timeoutMs: INSTALL_TIMEOUT_MS,
+          })
+        : await exec(python, ["-m", "pip", "install", ...dependencies], { PIP_INDEX_URL: pypiIndex() }, {
+            signal,
+            timeoutMs: INSTALL_TIMEOUT_MS,
+          })
+      throwIfAborted(signal)
+      if (!installed.ok)
+        return failure(input, `Could not install dependencies for ${input.id}: ${installed.message}`)
+    }
+
+    throwIfAborted(signal)
+    await writeFile(
+      path.join(staging, "runtime.json"),
+      JSON.stringify(
+        {
+          hash,
+          version: actual,
+          interpreter: uv ? "uv" : fallback?.file,
+          preparedAt: Date.now(),
+        },
+        null,
+        2,
+      ) + "\n",
+    )
+    throwIfAborted(signal)
+    const deterministic = path.join(runtimeRoot, hash.slice(0, 16))
+    let final: string
 
     try {
-      // `uv --python` takes a version request, not a comparison, so it gets the constraint's minimum.
-      const created = uv
-        ? await exec(uv, ["venv", "--python", minimum(target) ?? "python3", staging], uvEnvironment())
-        : await exec(fallback!.file, ["-m", "venv", staging])
-      if (!created.ok) {
-        const system = fallback ?? (await python3())
-        return failure(
-          input,
-          `Plugin ${input.id} needs Python ${target ?? "any"}; this machine has ${system?.version ?? "no python3"}. ${created.message}`,
-        )
-      }
-
-      const python = venvPython(staging)
-      const actual = await version(python)
-      if (!actual || !satisfies(actual, target))
-        return failure(
-          input,
-          `Plugin ${input.id} needs Python ${target ?? "any"}, but its environment has ${actual ?? "no working python"}.`,
-        )
-
-      const dependencies = (input.runtime.dependencies ?? []).map((item) => item.trim()).filter(Boolean)
-      if (dependencies.length > 0) {
-        input.onPhase?.("dependencies")
-        const installed = uv
-          ? await exec(uv, ["pip", "install", "--python", python, ...dependencies], uvEnvironment())
-          : await exec(python, ["-m", "pip", "install", ...dependencies], { PIP_INDEX_URL: pypiIndex() })
-        if (!installed.ok)
-          return failure(input, `Could not install dependencies for ${input.id}: ${installed.message}`)
-      }
-
-      await writeFile(
-        path.join(staging, "runtime.json"),
-        JSON.stringify(
-          {
-            hash,
-            version: actual,
-            interpreter: uv ? "uv" : fallback?.file,
-            preparedAt: Date.now(),
-          },
-          null,
-          2,
-        ) + "\n",
-      )
-      const deterministic = path.join(runtimeRoot, hash.slice(0, 16))
-      let final: string
-
-      try {
-        // The deterministic name lets a healthy environment be reused without a lookup.
-        await rename(staging, deterministic)
-        final = deterministic
-      } catch {
-        // A broken environment with that name may still be held by a running plugin; a generation leaves it alone.
-        final = path.join(runtimeRoot, `${hash.slice(0, 16)}-${randomUUID()}`)
-        await rename(staging, final)
-      }
-
-      await pruneEnvironment(input, final)
-
-      return { status: "ready" }
-    } finally {
-      await rm(staging, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }).catch(() => undefined)
+      // The deterministic name lets a healthy environment be reused without a lookup.
+      await rename(staging, deterministic)
+      final = deterministic
+    } catch {
+      throwIfAborted(signal)
+      // A broken environment with that name may still be held by a running plugin; a generation leaves it alone.
+      final = path.join(runtimeRoot, `${hash.slice(0, 16)}-${randomUUID()}`)
+      await rename(staging, final)
     }
-  })
+
+    await pruneEnvironment(input, final)
+
+    return { status: "ready" }
+  } finally {
+    await rm(staging, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }).catch(() => undefined)
+  }
+}
 
 /**
  * Removes environments a manifest no longer asks for, leftover staging directories, and the old layout where the
@@ -351,21 +392,31 @@ export async function discardPaths(previous: { readonly cache: string; readonly 
  * host downloads once. The last step is what lets a machine with neither `uv` nor a matching `python3` still prepare a
  * runtime, and it answers the reason instead of throwing so the caller can fall back to the system interpreter.
  */
-async function findUv(input: {
-  readonly home: string
-  readonly uv?: UvSeam
-}): Promise<{ readonly command: string } | { readonly error: string }> {
-  const which = input.uv?.which ?? available
+async function findUv(
+  input: {
+    readonly home: string
+    readonly uv?: UvSeam
+  },
+  signal: AbortSignal,
+): Promise<{ readonly command: string } | { readonly error: string }> {
+  const seamWhich = input.uv?.which
+  const which = seamWhich
+    ? (command: string) => raceSignal(seamWhich(command), signal)
+    : (command: string) => available(command, signal)
   const explicit = process.env.VULKARA_UV_PATH?.trim()
   if (explicit && (await which(explicit))) return { command: explicit }
   if (await which("uv")) return { command: "uv" }
-  return download(input)
+  return download(input, signal)
 }
 
-async function download(input: {
-  readonly home: string
-  readonly uv?: UvSeam
-}): Promise<{ readonly command: string } | { readonly error: string }> {
+async function download(
+  input: {
+    readonly home: string
+    readonly uv?: UvSeam
+  },
+  signal: AbortSignal,
+): Promise<{ readonly command: string } | { readonly error: string }> {
+  throwIfAborted(signal)
   const platform = input.uv?.platform ?? process.platform
   const arch = input.uv?.arch ?? process.arch
   const asset = uvAsset(platform, arch)
@@ -373,10 +424,13 @@ async function download(input: {
   const directory = path.join(input.home, ".vulkara", "bin")
   const target = path.join(directory, asset.executable)
   // A finished binary is the only answer needed, so two plugins preparing at once download once.
-  if (await available(target)) return { command: target }
+  if (await available(target, signal)) return { command: target }
 
   const version = process.env.VULKARA_UV_VERSION?.trim() || UV_VERSION
-  const get = input.uv?.download ?? release
+  const seamDownload = input.uv?.download
+  const get = seamDownload
+    ? (url: string) => raceSignal(seamDownload(url), signal)
+    : (url: string) => release(url, signal)
   const staging = path.join(directory, `.uv-${crypto.randomUUID()}`)
   const failures: string[] = []
 
@@ -389,7 +443,7 @@ async function download(input: {
         const bytes = await get(url)
         if (bytes.byteLength === 0) throw new Error("the download was empty")
         // A mirror that publishes a checksum must match it; one that does not is trusted by transport alone.
-        const expected = await checksum(url, get)
+        const expected = await checksum(url, get, signal)
         if (expected && createHash("sha256").update(bytes).digest("hex") !== expected)
           throw new Error(`sha256 mismatch, expected ${expected}`)
         await mkdir(staging, { recursive: true })
@@ -403,21 +457,23 @@ async function download(input: {
         const nested = path.join(staging, `uv-${asset.target}`, asset.executable)
         const file = (await Bun.file(nested).exists()) ? nested : path.join(staging, asset.executable)
         if (!(await Bun.file(file).exists())) throw new Error(`the archive has no ${asset.executable}`)
+        throwIfAborted(signal)
         await mkdir(directory, { recursive: true })
         // Runnable on the machine that asked for it, whichever platform this process happens to run on.
         await chmod(file, 0o755)
         // A rename is atomic, so a concurrent prepare that finishes first leaves the same binary behind.
         await rename(file, target).catch(() => undefined)
-        if (!(await available(target))) throw new Error(`${target} did not run`)
+        if (!(await available(target, signal))) throw new Error(`${target} did not run`)
         return { command: target }
       } catch (cause) {
+        if (signal.aborted) throw abortReason(signal)
         failures.push(`${new URL(url).host}: ${cause instanceof Error ? cause.message : String(cause)}`)
       }
     }
 
     return { error: `no mirror or official release delivered uv (${failures.join("; ")})` }
   } finally {
-    await rm(staging, { recursive: true, force: true })
+    await rm(staging, { recursive: true, force: true }).catch(() => undefined)
   }
 }
 
@@ -439,11 +495,12 @@ function uvMirror() {
 }
 
 /** The checksum the source advertises for an asset, or undefined when it advertises none. */
-async function checksum(url: string, get: (url: string) => Promise<Uint8Array>) {
+async function checksum(url: string, get: (url: string) => Promise<Uint8Array>, signal: AbortSignal) {
   try {
     const text = new TextDecoder().decode(await get(`${url}.sha256`)).trim()
     return /^[0-9a-f]{64}/i.exec(text)?.[0].toLowerCase()
   } catch {
+    if (signal.aborted) throw abortReason(signal)
     return undefined
   }
 }
@@ -516,9 +573,12 @@ function uvEnvironment() {
   }
 }
 
-async function release(url: string) {
-  const response = await fetch(url)
-  if (!response.ok) throw new Error(`downloading ${new URL(url).pathname} answered ${response.status} ${response.statusText}`)
+async function release(url: string, signal: AbortSignal) {
+  const response = await fetch(url, { signal })
+  if (!response.ok) {
+    await response.body?.cancel().catch(() => undefined)
+    throw new Error(`downloading ${new URL(url).pathname} answered ${response.status} ${response.statusText}`)
+  }
   return new Uint8Array(await response.arrayBuffer())
 }
 
@@ -540,16 +600,16 @@ function satisfies(actual: string, constraint: string | undefined) {
   return compareVersions(pad(actual), least) >= 0
 }
 
-async function version(python: string) {
-  const result = await exec(python, ["--version"])
+async function version(python: string, signal: AbortSignal) {
+  const result = await exec(python, ["--version"], undefined, { signal, timeoutMs: PROBE_TIMEOUT_MS })
   if (!result.ok) return undefined
   const match = /(\d+)\.(\d+)(?:\.(\d+))?/.exec(result.stdout || result.stderr)
   return match ? match[0] : undefined
 }
 
-async function python3() {
+async function python3(signal: AbortSignal) {
   for (const candidate of process.platform === "win32" ? ["python", "python3"] : ["python3", "python"]) {
-    const found = await exec(candidate, ["--version"])
+    const found = await exec(candidate, ["--version"], undefined, { signal, timeoutMs: PROBE_TIMEOUT_MS })
     if (!found.ok) continue
     const match = /(\d+\.\d+(?:\.\d+)?)/.exec(found.stdout || found.stderr)
     if (match) return { file: candidate, version: match[1] }
@@ -557,50 +617,143 @@ async function python3() {
   return undefined
 }
 
-async function available(command: string) {
-  return (await exec(command, ["--version"])).ok
+async function available(command: string, signal: AbortSignal) {
+  return (await exec(command, ["--version"], undefined, { signal, timeoutMs: PROBE_TIMEOUT_MS })).ok
 }
 
 type Executed = { ok: boolean; stdout: string; stderr: string; message: string }
 
+type ExecOptions = { readonly signal?: AbortSignal; readonly timeoutMs?: number }
+
 /**
  * Runs one command and captures both streams. A missing executable is a normal answer here: the caller is choosing
  * between an optional tool and a fallback, so it must not fail the whole preparation.
+ *
+ * 子进程关闭标准输入，超时或外部取消时先 SIGTERM，宽限期后仍未退出则 SIGKILL；同时取消管道读取，
+ * 避免子进程派生的孙进程仍持有管道导致等待永不结束。
  */
 async function exec(
   command: string,
   args: string[],
   environment?: Readonly<Record<string, string | undefined>>,
+  options?: ExecOptions,
 ): Promise<Executed> {
+  const signal = options?.signal
+  if (signal?.aborted) throw abortReason(signal)
+  const timeoutMs = options?.timeoutMs ?? PROBE_TIMEOUT_MS
+  // A spawned process gets either the inherited environment or exactly what is passed, never a merge, so the added
+  // values are layered on top; an undefined one means "use the default of the tool", as an empty override does.
+  const env = environment && {
+    ...process.env,
+    ...Object.fromEntries(
+      Object.entries(environment).filter((entry): entry is [string, string] => entry[1] !== undefined),
+    ),
+  }
+  let proc: Bun.Subprocess<"ignore", "pipe", "pipe">
   try {
-    // A spawned process gets either the inherited environment or exactly what is passed, never a merge, so the added
-    // values are layered on top; an undefined one means "use the default of the tool", as an empty override does.
-    const env = environment && {
-      ...process.env,
-      ...Object.fromEntries(
-        Object.entries(environment).filter((entry): entry is [string, string] => entry[1] !== undefined),
-      ),
-    }
     // A host without a console (the desktop app) would otherwise give every probe, venv and install its own console
     // window. Hidden here rather than only on uv, because pip and the interpreter's build steps spawn in turn.
-    const proc = Bun.spawn([command, ...args], {
+    proc = Bun.spawn([command, ...args], {
+      stdin: "ignore",
       stdout: "pipe",
       stderr: "pipe",
+      // POSIX 上独立进程组，终止时能连同 uv/pip 派生的子进程一起清理；Windows 仍按单个进程终止。
+      detached: process.platform !== "win32",
       windowsHide: true,
       ...(env ? { env } : {}),
     })
-    const [stdout, stderr, code] = await Promise.all([
-      new Response(proc.stdout).text(),
-      new Response(proc.stderr).text(),
-      proc.exited,
-    ])
-    return {
-      ok: code === 0,
-      stdout,
-      stderr,
-      message: (stderr || stdout).trim() || `${command} exited with ${code}`,
-    }
   } catch (cause) {
     return { ok: false, stdout: "", stderr: "", message: cause instanceof Error ? cause.message : String(cause) }
   }
+
+  const state = { timedOut: false, terminating: false }
+  let forceTimer: ReturnType<typeof setTimeout> | undefined
+  const kill = (value: NodeJS.Signals) => {
+    try {
+      if (process.platform !== "win32") process.kill(-proc.pid, value)
+      else proc.kill(value)
+    } catch {
+      try {
+        // 进程组可能已消失，或平台不支持进程组；退回到只终止直接子进程。
+        proc.kill(value)
+      } catch {
+        // 进程可能已退出；终止只是尽力而为，后续由 proc.exited 决定结果。
+      }
+    }
+  }
+  const cancelPipe = (stream: unknown) => {
+    if (stream instanceof ReadableStream) void stream.cancel().catch(() => undefined)
+  }
+  const terminate = () => {
+    if (state.terminating || proc.exitCode !== null) return
+    state.terminating = true
+    kill("SIGTERM")
+    forceTimer = setTimeout(() => {
+      if (proc.exitCode === null) kill("SIGKILL")
+    }, KILL_GRACE_MS)
+    cancelPipe(proc.stdout)
+    cancelPipe(proc.stderr)
+  }
+  const onAbort = () => terminate()
+  signal?.addEventListener("abort", onAbort, { once: true })
+  if (signal?.aborted) terminate()
+  const timeoutTimer = setTimeout(() => {
+    state.timedOut = true
+    terminate()
+  }, timeoutMs)
+
+  try {
+    const [stdout, stderr, code] = await Promise.all([
+      new Response(proc.stdout).text().catch(() => ""),
+      new Response(proc.stderr).text().catch(() => ""),
+      proc.exited,
+    ])
+    if (signal?.aborted) throw abortReason(signal)
+    return {
+      ok: code === 0 && !state.timedOut,
+      stdout,
+      stderr,
+      message: state.timedOut
+        ? `${command} timed out after ${timeoutMs}ms`
+        : (stderr || stdout).trim() || `${command} exited with ${code}`,
+    }
+  } finally {
+    clearTimeout(timeoutTimer)
+    if (forceTimer) clearTimeout(forceTimer)
+    signal?.removeEventListener("abort", onAbort)
+  }
+}
+
+/** 把 Promise 桥接为可中断的 Effect；中断时先中止底层操作，并等待它真正结束（含子进程击杀与暂存目录清理）再返回。 */
+function cancellable<A>(operation: (signal: AbortSignal) => Promise<A>): Effect.Effect<A> {
+  return Effect.suspend(() => {
+    const controller = new AbortController()
+    const running = operation(controller.signal)
+    return Effect.promise(() => running).pipe(
+      Effect.onInterrupt(() =>
+        Effect.promise(async () => {
+          controller.abort()
+          await running.catch(() => undefined)
+        }),
+      ),
+    )
+  })
+}
+
+function abortReason(signal: AbortSignal): Error {
+  return signal.reason instanceof Error ? signal.reason : new Error("Plugin runtime preparation was cancelled")
+}
+
+function throwIfAborted(signal: AbortSignal) {
+  if (signal.aborted) throw abortReason(signal)
+}
+
+/** 让测试 seam 的 Promise 也响应取消；生产 fetch/exec 自己监听 signal。 */
+function raceSignal<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
+  if (signal.aborted) return Promise.reject(abortReason(signal))
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(abortReason(signal))
+    signal.addEventListener("abort", onAbort, { once: true })
+    promise.then(resolve, reject).finally(() => signal.removeEventListener("abort", onAbort))
+  })
 }

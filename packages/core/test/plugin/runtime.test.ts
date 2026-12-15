@@ -1,10 +1,10 @@
 import { describe, expect, it } from "bun:test"
 import { existsSync } from "node:fs"
-import { chmod, mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises"
+import { chmod, mkdir, mkdtemp, readdir, realpath, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { deflateRawSync } from "node:zlib"
-import { Effect } from "effect"
+import { Effect, Fiber } from "effect"
 import { PluginRuntime } from "@vulkara/core/plugin/runtime"
 
 /** An isolated `home`, so every test's environment directory is its own. */
@@ -372,6 +372,62 @@ describe("PluginRuntime.prepare", () => {
     expect(result.status).toBe("failed")
     expect("phase" in result).toBe(false)
   }, 120_000)
+})
+
+describe("PluginRuntime.prepare cancellation", () => {
+  const alive = (pid: number) => {
+    try {
+      process.kill(pid, 0)
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  it("kills a TERM-ignoring preparation process group and cleans staging on interruption", async () => {
+    await using root = await home()
+    const marker = path.join(root.path, "pid")
+    const uv = path.join(root.path, "uv")
+    await writeFile(
+      uv,
+      [
+        "#!/bin/sh",
+        'if [ "$1" = "--version" ]; then echo "uv 0.0.0"; exit 0; fi',
+        `echo $$ > "${marker}"`,
+        "trap '' TERM",
+        "while :; do sleep 1; done",
+        "",
+      ].join("\n"),
+    )
+    await chmod(uv, 0o755)
+    const previous = process.env.VULKARA_UV_PATH
+    process.env.VULKARA_UV_PATH = uv
+    try {
+      const fiber = Effect.runFork(
+        PluginRuntime.prepare({ home: root.path, id: "acme.cancel", runtime: { python: ">=3.9" } }),
+      )
+      const deadline = Date.now() + 5_000
+      while (!existsSync(marker) && Date.now() < deadline) await Bun.sleep(10)
+      expect(existsSync(marker)).toBe(true)
+      const pid = Number((await Bun.file(marker).text()).trim())
+      expect(pid).toBeGreaterThan(0)
+
+      const started = Date.now()
+      await Effect.runPromise(Fiber.interrupt(fiber))
+      // SIGTERM 被忽略，必须等宽限期结束后的 SIGKILL；中断本身要等到进程真正退出才完成。
+      expect(Date.now() - started).toBeGreaterThanOrEqual(2_900)
+      expect(alive(pid)).toBe(false)
+
+      const base = PluginRuntime.root({ home: root.path, id: "acme.cancel" })
+      expect(existsSync(base) ? (await readdir(base)).filter((name) => name.startsWith(".staging-")) : []).toEqual([])
+      expect(
+        PluginRuntime.environment({ home: root.path, id: "acme.cancel", runtime: { python: ">=3.9" } }),
+      ).toBeUndefined()
+    } finally {
+      if (previous === undefined) delete process.env.VULKARA_UV_PATH
+      else process.env.VULKARA_UV_PATH = previous
+    }
+  }, 20_000)
 })
 
 describe("PluginRuntime.prepare uv resolution", () => {

@@ -1,10 +1,13 @@
 import { expect } from "bun:test"
 import { existsSync } from "node:fs"
-import { rm } from "node:fs/promises"
+import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
 import path from "node:path"
 import { Effect, Fiber } from "effect"
 import { TestClock } from "effect/testing"
 import { Plugin } from "@vulkara/core/plugin"
+import { PluginRuntime } from "@vulkara/core/plugin/runtime"
+import { Global } from "@vulkara/util/global"
 import { testEffect } from "../lib/effect"
 import { PluginTestLayer } from "./fixture"
 
@@ -192,4 +195,67 @@ it.effect("still runs setup when onInstall fails", () =>
     expect(calls).toEqual(["setup"])
     expect(yield* listed(plugins)).toBe(true)
   }),
+)
+
+it.live(
+  "interrupts an in-flight runtime preparation on uninstall and never recreates the environment",
+  () =>
+    Effect.gen(function* () {
+      const plugins = yield* Plugin.Service
+      const global = yield* Global.Service
+      const target = Plugin.ID.make(`runtime-cancel-${crypto.randomUUID().slice(0, 8)}`)
+      const directory = yield* Effect.acquireRelease(
+        Effect.promise(() => mkdtemp(path.join(tmpdir(), "vulkara-plugin-uninstall-"))),
+        (created) => Effect.promise(() => rm(created, { recursive: true, force: true })),
+      )
+      const marker = path.join(directory, "pid")
+      const uv = path.join(directory, "uv")
+      yield* Effect.promise(() =>
+        writeFile(
+          uv,
+          [
+            "#!/bin/sh",
+            'if [ "$1" = "--version" ]; then echo "uv 0.0.0"; exit 0; fi',
+            `echo $$ > "${marker}"`,
+            "trap '' TERM",
+            "while :; do sleep 1; done",
+            "",
+          ].join("\n"),
+        ),
+      )
+      yield* Effect.promise(() => chmod(uv, 0o755))
+      const root = PluginRuntime.root({ home: global.home, id: target })
+      yield* Effect.addFinalizer(() => Effect.promise(() => rm(root, { recursive: true, force: true })))
+      const previous = process.env.VULKARA_UV_PATH
+      process.env.VULKARA_UV_PATH = uv
+      yield* Effect.addFinalizer(() =>
+        Effect.sync(() => {
+          if (previous === undefined) delete process.env.VULKARA_UV_PATH
+          else process.env.VULKARA_UV_PATH = previous
+        }),
+      )
+
+      yield* plugins.activate([
+        {
+          id: target,
+          revision: "1",
+          runtime: { python: ">=3.9" },
+          effect: () => Effect.void,
+        },
+      ])
+      const deadline = Date.now() + 5_000
+      while (!existsSync(marker) && Date.now() < deadline) yield* Effect.promise(() => Bun.sleep(10))
+      expect(existsSync(marker)).toBe(true)
+      const pid = Number((yield* Effect.promise(() => Bun.file(marker).text())).trim())
+
+      const started = Date.now()
+      yield* plugins.uninstall(target)
+      // 子进程忽略 SIGTERM，卸载必须等宽限期结束并 SIGKILL 后才返回。
+      expect(Date.now() - started).toBeGreaterThanOrEqual(2_900)
+      expect(() => process.kill(pid, 0)).toThrow()
+      yield* Effect.promise(() => Bun.sleep(200))
+      expect(existsSync(root)).toBe(false)
+      expect((yield* plugins.list()).some((plugin) => plugin.id === target)).toBe(false)
+    }),
+  20_000,
 )

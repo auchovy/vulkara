@@ -10,7 +10,7 @@ import { Plugin } from "@vulkara/schema/plugin"
 import { Node } from "@vulkara/util/effect/app-node"
 import { LayerNode } from "@vulkara/util/effect/layer-node"
 import type { PersistentPty } from "./persistent-pty.js"
-import { Cause, Context, Duration, Effect, Exit, Latch, Layer, Logger, Queue, References, Scope, Semaphore } from "effect"
+import { Cause, Context, Duration, Effect, Exit, Fiber, Latch, Layer, Logger, Queue, References, Scope, Semaphore } from "effect"
 import { Bus } from "./bus.js"
 import { PluginHost } from "./plugin/host.js"
 import { PluginRuntime } from "./plugin/runtime.js"
@@ -63,65 +63,98 @@ const layer = Layer.effect(
       return inventory
     })
     // One preparation per plugin id at a time: a reload that lands while pip is running must not start a second one.
-    const preparingRuntime = new Set<Plugin.ID>()
-    const prepareRuntime = Effect.fn("Plugin.prepareRuntime")(function* (plugin: Generation & { readonly id: Plugin.ID }) {
-      if (!plugin.runtime || preparingRuntime.has(plugin.id)) return
+    // 每个条目保留对应 fiber，卸载、重载或关闭时可以中断它并等待子进程和暂存目录真正收尾。
+    const preparations = new Map<Plugin.ID, Preparation>()
+    const cancelPreparation = Effect.fnUntraced(function* (id: Plugin.ID) {
+      const preparation = preparations.get(id)
+      if (!preparation) return
+      if (preparation.fiber) yield* Fiber.interrupt(preparation.fiber)
+      if (preparations.get(id) === preparation) preparations.delete(id)
+    })
+    const prepareRuntime = Effect.fn("Plugin.prepareRuntime")(function* (
+      plugin: Generation & { readonly id: Plugin.ID },
+      token: Preparation,
+    ) {
       const id = plugin.id
-      preparingRuntime.add(id)
-      const status = yield* PluginRuntime.prepare({
-        home: global.home,
-        id,
-        runtime: plugin.runtime,
-        // A phase change reaches the list immediately, rather than only when the whole preparation finishes.
-        onPhase: (phase) => {
-          if (!active.has(id) || closed) return
-          runtimes.set(id, { status: "preparing", phase })
-          Effect.runFork(
-            lock.withPermit(
-              Effect.gen(function* () {
-                if (closed) return
-                inventory = snapshot()
-                yield* publish(inventory)
-              }),
-            ),
-          )
-        },
-      }).pipe(
-        Effect.catchCause((cause) =>
-          Effect.succeed({ status: "failed" as const, error: Cause.pretty(cause), ref: `err_${id}` }),
-        ),
-      )
-      preparingRuntime.delete(id)
-      // Uninstall during preparation removes the environment, so finishing must not recreate it for a plugin that is
-      // no longer loaded.
-      if (!active.has(id)) {
-        yield* removeEnvironment(PluginRuntime.root({ home: global.home, id }), id)
-        return
-      }
-      // A drive change leaves its rebuildable half behind. Only after the new environment is ready: a failed attempt
-      // keeps the previous one usable, and `data` and the log never moved.
-      if (status.status === "ready") yield* Effect.promise(() => PluginRuntime.discard({ home: global.home, id }))
-      runtimes.set(id, status)
-      // A prepared environment changes what the browser shows without restarting the plugin, so announce it like any
-      // other inventory change.
-      yield* lock.withPermit(
+      const runtime = plugin.runtime
+      yield* Effect.ensuring(
         Effect.gen(function* () {
-          if (closed) return
-          inventory = snapshot()
-          yield* publish(inventory)
+          if (!runtime) return
+          const exit = yield* PluginRuntime.prepare({
+            home: global.home,
+            id,
+            runtime,
+            // A phase change reaches the list immediately, rather than only when the whole preparation finishes.
+            onPhase: (phase) => {
+              if (!active.has(id) || closed || preparations.get(id) !== token) return
+              runtimes.set(id, { status: "preparing", phase })
+              Effect.runFork(
+                lock.withPermit(
+                  Effect.gen(function* () {
+                    if (closed || preparations.get(id) !== token) return
+                    inventory = snapshot()
+                    yield* publish(inventory)
+                  }),
+                ),
+              )
+            },
+          }).pipe(Effect.exit)
+          if (Exit.isFailure(exit) && Cause.hasInterrupts(exit.cause)) return yield* Effect.interrupt
+          const status: Plugin.Runtime = Exit.isFailure(exit)
+            ? { status: "failed", error: Cause.pretty(exit.cause), ref: `err_${id}` }
+            : exit.value
+          // Uninstall during preparation removes the environment, so finishing must not recreate it for a plugin that
+          // is no longer loaded.
+          if (!active.has(id)) {
+            yield* removeEnvironment(PluginRuntime.root({ home: global.home, id }), id)
+            return
+          }
+          // A drive change leaves its rebuildable half behind. Only after the new environment is ready: a failed
+          // attempt keeps the previous one usable, and `data` and the log never moved.
+          if (status.status === "ready") yield* Effect.promise(() => PluginRuntime.discard({ home: global.home, id }))
+          runtimes.set(id, status)
+          // A prepared environment changes what the browser shows without restarting the plugin, so announce it like
+          // any other inventory change.
+          yield* lock.withPermit(
+            Effect.gen(function* () {
+              if (closed) return
+              inventory = snapshot()
+              yield* publish(inventory)
+            }),
+          )
+        }),
+        Effect.sync(() => {
+          if (preparations.get(id) === token) preparations.delete(id)
         }),
       )
+    })
+    const startPreparation = Effect.fnUntraced(function* (plugin: Generation & { readonly id: Plugin.ID }) {
+      if (!plugin.runtime) return
+      const id = plugin.id
+      const hash = PluginRuntime.requirementHash(plugin.runtime)
+      const existing = preparations.get(id)
+      if (existing) {
+        if (existing.hash === hash) return
+        yield* cancelPreparation(id)
+      }
+      const token: Preparation = { hash }
+      preparations.set(id, token)
+      // 延后启动，保证 fiber 句柄先写入 token，取消方不会看到没有 fiber 的条目。
+      const fiber = yield* prepareRuntime(plugin, token).pipe(Effect.forkIn(scope, { startImmediately: false }))
+      token.fiber = fiber
     })
     // Detect cheaply and synchronously; only the slow work (creating the venv, installing) runs in the background.
     const ensureRuntime = Effect.fn("Plugin.ensureRuntime")(function* (plugin: Generation & { readonly id: Plugin.ID }) {
       const runtime = plugin.runtime
 
       if (!runtime) {
+        yield* cancelPreparation(plugin.id)
         runtimes.delete(plugin.id)
         return
       }
       const status = yield* PluginRuntime.detect({ home: global.home, id: plugin.id, runtime })
       if (status === "ready") {
+        yield* cancelPreparation(plugin.id)
         runtimes.set(plugin.id, { status: "ready" })
         yield* Effect.promise(() => PluginRuntime.prune({ home: global.home, id: plugin.id, runtime })).pipe(
           Effect.forkIn(scope),
@@ -129,11 +162,11 @@ const layer = Layer.effect(
         return
       }
       runtimes.set(plugin.id, { status: "preparing" })
-      yield* prepareRuntime(plugin).pipe(Effect.forkIn(scope))
+      yield* startPreparation(plugin)
     })
     const runtimeRetry = Effect.fn("Plugin.runtimeRetry")(function* (id: Plugin.ID) {
       const plugin = active.get(id)?.plugin
-      if (!plugin?.runtime || preparingRuntime.has(id)) return
+      if (!plugin?.runtime || preparations.has(id)) return
       runtimes.set(id, { status: "preparing" })
       yield* lock.withPermit(
         Effect.gen(function* () {
@@ -142,7 +175,7 @@ const layer = Layer.effect(
           yield* publish(inventory)
         }),
       )
-      yield* prepareRuntime(plugin).pipe(Effect.forkIn(scope))
+      yield* startPreparation(plugin)
     })
     const gui = Effect.fn("Plugin.gui")(function* (id: Plugin.ID) {
       const gui = active.get(id)?.plugin.gui
@@ -288,6 +321,8 @@ const layer = Layer.effect(
                     ([id, slot]) =>
                       Effect.gen(function* () {
                         active.delete(id)
+                        yield* cancelPreparation(id)
+                        runtimes.delete(id)
                         if (slot.activation && !slot.activation.failure)
                           yield* Scope.close(slot.activation.scope, Exit.void)
                       }),
@@ -367,8 +402,9 @@ const layer = Layer.effect(
             )
           }
           active.delete(id)
+          // 先中断进行中的环境准备并等待它真正收尾，避免随后删除目录时被仍在运行的 pip/uv 重新写入。
+          yield* cancelPreparation(id)
           runtimes.delete(id)
-          preparingRuntime.delete(id)
           yield* Scope.close(activation.scope, Exit.void)
           // `data` and `log` outlive the plugin; the rebuildable cache and interpreter environment do not.
           const paths = PluginPaths.make({ home: global.home, id })
@@ -444,6 +480,7 @@ const layer = Layer.effect(
           pending.clear()
           ready.openUnsafe()
           active.clear()
+          yield* Effect.forEach([...preparations.keys()], cancelPreparation, { discard: true })
           yield* State.shutdown(Scope.close(scope, exit))
         }),
       )
@@ -468,6 +505,12 @@ type Slot = {
   readonly plugin: Generation & { readonly id: Plugin.ID }
   readonly activation?: Activation
   readonly error?: FailureInfo
+}
+
+/** 一次进行中的环境准备；hash 用于判断新需求是否可复用同一准备，fiber 用于中断并等待收尾。 */
+type Preparation = {
+  readonly hash: string
+  fiber?: Fiber.Fiber<unknown, unknown>
 }
 
 /** The failed half of `Plugin.State`, shared by an activation and a target that never loaded. */
