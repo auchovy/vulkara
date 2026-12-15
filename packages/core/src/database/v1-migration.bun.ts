@@ -778,7 +778,7 @@ function resolveDirectory(directory: string) {
           .pipe(Effect.orElseSucceed(() => undefined))
         if (!normalized || !(yield* fs.isDir(normalized))) return
         const projects = yield* Project.Service
-        const project = yield* projects.resolve(AbsolutePath.make(normalized), { persist: false })
+        const project = yield* projects.resolve(AbsolutePath.make(normalized))
         return {
           project,
           path: path.relative(project.directory, normalized).replaceAll("\\", "/"),

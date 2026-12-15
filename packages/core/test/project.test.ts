@@ -792,6 +792,33 @@ describe("Project.resolve", () => {
     }),
   )
 
+  it.live("shares the canonical checkout's project with an unregistered linked worktree", () =>
+    Effect.gen(function* () {
+      const tmp = yield* tmpdirScoped()
+      const main = path.join(tmp.path, "repo")
+      const linked = path.join(tmp.path, "linked")
+      yield* Effect.promise(async () => {
+        await fs.mkdir(main)
+        await initRepo(main, { commit: true, remote: "git@github.com:owner/repo.git" })
+        await $`git worktree add ${linked} -b linked`.cwd(main).quiet()
+      })
+      const db = (yield* Database.Service).db
+      const project = yield* Project.Service
+      const id = Project.ID.make("existing-owner")
+      yield* db
+        .insert(ProjectTable)
+        .values({ id, worktree: abs(main), vcs: "git", sandboxes: [] })
+        .run()
+      yield* db.insert(WorktreeTable).values({ project_id: id, directory: abs(main) }).run()
+
+      const resolved = yield* project.resolve(abs(linked))
+
+      expect(resolved.id).toBe(id)
+      expect(resolved.directory).toBe(yield* real(linked))
+      expect(resolved.canonical).toBe(yield* real(main))
+    }),
+  )
+
   it.live("linked worktree returns opened worktree directory and previous from common dir", () =>
     Effect.gen(function* () {
       const tmp = yield* tmpdirScoped()

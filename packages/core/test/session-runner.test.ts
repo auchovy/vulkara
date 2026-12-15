@@ -1665,7 +1665,7 @@ describe("SessionRunnerLLM", () => {
 
     // The fixture directory is virtual, so Location resolves it without persisting a row. Persist it here to model a
     // real Project, then set the prompt on every row the test could read.
-    yield* s.project.resolve(AbsolutePath.make("/project"), { persist: true })
+    yield* s.project.ensureOwner(AbsolutePath.make("/project"))
     yield* s.db.update(ProjectTable).set({ prompt: "Prefer bun over npm." }).run().pipe(Effect.orDie)
 
     // The snapshot freezes the volatile prefix: a mid-session edit waits for the epoch advance instead of
@@ -1735,7 +1735,7 @@ describe("SessionRunnerLLM", () => {
   scenario("manual advance promotes pending edits to the prefix without moving the epoch", function* (s) {
     yield* s.runPrompt("Warmup")
     yield* s.runPrompt("First")
-    yield* s.project.resolve(AbsolutePath.make("/project"), { persist: true })
+    yield* s.project.ensureOwner(AbsolutePath.make("/project"))
     yield* s.db.update(ProjectTable).set({ prompt: "Prefer bun over npm." }).run().pipe(Effect.orDie)
 
     // Before the advance the edit stays frozen in the prefix and only the L4 notice reports it.

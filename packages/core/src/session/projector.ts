@@ -36,7 +36,8 @@ import { Project } from "@vulkara/schema/project"
 import { AbsolutePath, RelativePath } from "../schema.js"
 import type { SessionSchema } from "./schema.js"
 import { SessionHistory } from "./history.js"
-import { ProjectTable } from "../project/sql.js"
+import { ProjectTable, upsertProject } from "../project/sql.js"
+import { WorktreeTable } from "../worktree/sql.js"
 
 type DatabaseService = Database.Interface["db"]
 type MessageEvent = Exclude<
@@ -69,6 +70,49 @@ const forkTitle = (value: string | undefined, ordinal: number) => {
   const base = match ? match[1] : value
   const previous = match ? Number.parseInt(match[2], 10) : 0
   return `${base} (fork #${Math.max(previous + 1, ordinal)})`
+}
+
+// Session rows reference project(id). Producers ensure the accurate owner row; this guard keeps projection
+// safe for durable events already recorded before that invariant (and for concurrent Project removal).
+function ensureProject(
+  db: DatabaseService,
+  event: {
+    readonly data: {
+      readonly projectID: Project.ID
+      readonly location: { readonly directory: AbsolutePath }
+      readonly subpath?: RelativePath
+    }
+  },
+) {
+  return Effect.gen(function* () {
+    const existing = yield* db
+      .select({ id: ProjectTable.id })
+      .from(ProjectTable)
+      .where(eq(ProjectTable.id, event.data.projectID))
+      .get()
+      .pipe(Effect.orDie)
+    if (existing) return event.data.projectID
+    const owner = yield* db
+      .select({ projectID: WorktreeTable.project_id })
+      .from(WorktreeTable)
+      .where(eq(WorktreeTable.directory, event.data.location.directory))
+      .get()
+      .pipe(Effect.orDie)
+    if (owner) return owner.projectID
+    const directory = event.data.subpath
+      ? AbsolutePath.make(
+          path.resolve(
+            event.data.location.directory,
+            ...event.data.subpath
+              .split("/")
+              .filter(Boolean)
+              .map(() => ".."),
+          ),
+        )
+      : event.data.location.directory
+    yield* upsertProject(db, { id: event.data.projectID, canonical: directory }).pipe(Effect.orDie)
+    return event.data.projectID
+  })
 }
 
 function setSession(
@@ -884,11 +928,12 @@ const layer = Layer.effectDiscard(
     const db = (yield* Database.Service).db
     yield* bus.project(SessionEvent.Created, (event) =>
       Effect.gen(function* () {
+        const projectID = yield* ensureProject(db, event)
         const stored = yield* db
           .insert(SessionTable)
           .values({
             id: event.data.sessionID,
-            project_id: event.data.projectID,
+            project_id: projectID,
             workspace_id: event.data.location.workspaceID ?? null,
             parent_id: event.data.parentID,
             subagent: event.data.subagent,
@@ -914,11 +959,12 @@ const layer = Layer.effectDiscard(
     )
     yield* bus.project(SessionEvent.Moved, (event) =>
       Effect.gen(function* () {
+        const projectID = yield* ensureProject(db, event)
         yield* run(db, event)
         yield* setSession(db, event.data.sessionID, {
           directory: event.data.location.directory,
           path: event.data.subpath,
-          ...(event.data.projectID ? { project_id: event.data.projectID } : {}),
+          project_id: projectID,
           workspace_id: event.data.location.workspaceID ?? null,
           time_updated: event.created,
         })
@@ -977,6 +1023,20 @@ const layer = Layer.effectDiscard(
           },
           { discard: true },
         )
+        // Markerless Projects adopted by this identity have no remaining sessions once moved; drop the
+        // superseded rows so they do not linger as ghost Projects. Workspace-owned sessions keep their owner.
+        const adopted = event.data.adopted ?? []
+        if (adopted.length)
+          yield* db
+            .delete(ProjectTable)
+            .where(
+              and(
+                inArray(ProjectTable.id, adopted),
+                sql`not exists (select 1 from ${SessionTable} where ${SessionTable.project_id} = ${ProjectTable.id})`,
+              ),
+            )
+            .run()
+            .pipe(Effect.orDie)
       }),
     )
     yield* bus.project(SessionEvent.Deleted, (event) =>

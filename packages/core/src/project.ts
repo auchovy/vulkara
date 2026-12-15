@@ -90,11 +90,6 @@ export interface ListInput {
   readonly trashed?: boolean
 }
 
-export interface ResolveOptions {
-  /** Persist and announce the resolved Project. Defaults to false; only project creation sets it. */
-  readonly persist?: boolean
-}
-
 export interface ActivateOptions {
   /** Forks unthrottled persistence writes into `forkIn` instead of blocking the caller. */
   readonly forkIn?: Scope.Scope
@@ -121,8 +116,10 @@ export interface Interface {
   readonly restore: (projectID: ID) => Effect.Effect<Info, NotFoundError>
   /** Records Project activity for recency ordering, at most once per minute per Project. */
   readonly activate: (projectID: ID, options?: ActivateOptions) => Effect.Effect<void>
-  /** Resolves the owning Project without persisting it unless `persist` is true. */
-  readonly resolve: (input: AbsolutePath, options?: ResolveOptions) => Effect.Effect<Resolved>
+  /** Resolves the owning Project without creating a row for an unregistered directory. */
+  readonly resolve: (input: AbsolutePath) => Effect.Effect<Resolved>
+  /** Resolves a location and guarantees its Project row exists; the single durability boundary for session placement. */
+  readonly ensureOwner: (input: AbsolutePath) => Effect.Effect<Resolved>
   /** Registers a directory as a Project. Only user-initiated project creation should call this. */
   readonly create: (input: AbsolutePath) => Effect.Effect<Resolved>
   /** Archives Projects whose known directories are all gone; resolving a Project unarchives it. */
@@ -175,6 +172,32 @@ const layer = Layer.effect(
     const scope = yield* Scope.Scope
 
     const announcing = new Set<string>()
+    // Markerless Projects beneath a repository directory are adopted when that directory gains an identity.
+    const adoptedMarkerless = Effect.fnUntraced(function* (projectID: ID, directory: AbsolutePath) {
+      const candidates = yield* db
+        .select({ id: ProjectTable.id, directory: ProjectTable.worktree })
+        .from(ProjectTable)
+        .where(
+          and(
+            isNull(ProjectTable.vcs),
+            gte(ProjectTable.worktree, directory),
+            lte(ProjectTable.worktree, AbsolutePath.make(directory + "\uffff")),
+          ),
+        )
+        .all()
+        .pipe(Effect.orDie)
+      return yield* Effect.filter(candidates, (candidate) =>
+        Effect.gen(function* () {
+          if (candidate.id === projectID) return false
+          if (!FSUtil.contains(directory, candidate.directory)) return false
+          const found = yield* fs
+            .up({ targets: [".git", ".hg"], start: candidate.directory, stop: directory, mode: "first" })
+            .pipe(Effect.orElseSucceed(() => []))
+          if (!found[0]) return false
+          return (yield* fs.resolve(path.dirname(found[0]))) === directory
+        }),
+      )
+    })
     const persist = Effect.fnUntraced(function* (project: Resolved) {
       const previous = yield* db
         .select({ canonical: ProjectTable.worktree })
@@ -238,29 +261,7 @@ const layer = Layer.effect(
             .pipe(Effect.orDie)
           if (stored) return
           const directory = AbsolutePath.make(yield* fs.resolve(item.directory))
-          const markerless = yield* db
-            .select({ id: ProjectTable.id, directory: ProjectTable.worktree })
-            .from(ProjectTable)
-            .where(
-              and(
-                isNull(ProjectTable.vcs),
-                gte(ProjectTable.worktree, directory),
-                lte(ProjectTable.worktree, AbsolutePath.make(directory + "\uffff")),
-              ),
-            )
-            .all()
-            .pipe(Effect.orDie)
-          const adopted = yield* Effect.filter(markerless, (candidate) =>
-            Effect.gen(function* () {
-              if (candidate.id === item.projectID) return false
-              if (!FSUtil.contains(directory, candidate.directory)) return false
-              const found = yield* fs
-                .up({ targets: [".git", ".hg"], start: candidate.directory, stop: directory, mode: "first" })
-                .pipe(Effect.orElseSucceed(() => []))
-              if (!found[0]) return false
-              return (yield* fs.resolve(path.dirname(found[0]))) === directory
-            }),
-          )
+          const adopted = yield* adoptedMarkerless(item.projectID, directory)
           yield* bus.publish(
             Worktree.Event.Resolved,
             {
@@ -285,7 +286,9 @@ const layer = Layer.effect(
     })
 
     // Resolving an already known Project may refresh its canonical directory, metadata and archive state, but a
-    // directory that is not registered stays unregistered: only an explicit `create` inserts a row.
+    // directory that is not registered stays unregistered. The one exception is an identity takeover: a
+    // directory that already owns sessions under a superseded owner or markerless Projects needs the new owner
+    // row so Worktree.Event.Resolved can move them.
     const persistExisting = Effect.fnUntraced(function* (project: Resolved) {
       const row = yield* db
         .select({ id: ProjectTable.id })
@@ -293,7 +296,12 @@ const layer = Layer.effect(
         .where(eq(ProjectTable.id, project.id))
         .get()
         .pipe(Effect.orDie)
-      if (!row) return project
+      if (!row) {
+        const owner = yield* worktreeOwner(project)
+        const superseded = owner !== undefined && owner !== project.id
+        const adopted = (yield* adoptedMarkerless(project.id, project.directory)).length > 0
+        if (!superseded && !adopted) return project
+      }
       // A missing directory must not unarchive or rewrite a Project that resolution only observed.
       if (!(yield* fs.exists(project.directory).pipe(Effect.orElseSucceed(() => false)))) return project
       return yield* persist(project)
@@ -621,6 +629,23 @@ const layer = Layer.effect(
       }
     })
 
+    // A linked worktree's canonical checkout already belongs to the Project, so a worktree opened for the
+    // first time shares that identity instead of deriving a new one.
+    const worktreeOwner = Effect.fnUntraced(function* (project: Resolved) {
+      const directories =
+        project.canonical === project.directory ? [project.directory] : [project.directory, project.canonical]
+      for (const directory of directories) {
+        const owner = yield* db
+          .select({ projectID: WorktreeTable.project_id })
+          .from(WorktreeTable)
+          .where(eq(WorktreeTable.directory, directory))
+          .get()
+          .pipe(Effect.orDie)
+        if (owner) return owner.projectID
+      }
+      return undefined
+    })
+
     // Repository identity comes from the remote, so renaming a repository upstream changes the id of a
     // directory that already belongs to a Project. The directory keeps the Project that owns it, otherwise
     // the rename strands its sessions, name, and settings under the old id.
@@ -632,21 +657,13 @@ const layer = Layer.effect(
         .get()
         .pipe(Effect.orDie)
       if (stored) return project
-      const owner = yield* db
-        .select({ projectID: WorktreeTable.project_id })
-        .from(WorktreeTable)
-        .where(eq(WorktreeTable.directory, project.directory))
-        .get()
-        .pipe(Effect.orDie)
-      if (!owner) return project
-      return { ...project, id: owner.projectID }
+      const owner = yield* worktreeOwner(project)
+      // The global fallback owns sessions only until a repository gains its real identity.
+      if (owner === undefined || (owner === ID.global && project.id !== ID.global)) return project
+      return { ...project, id: owner }
     })
 
-    const resolve = Effect.fn("Project.resolve")(function* (input: AbsolutePath, options?: ResolveOptions) {
-      // Resolving is how every location is opened, so it must not create rows on its own. Only an explicit
-      // `persist` (project creation) inserts; an existing Project still receives updates.
-      const save = (project: Resolved) =>
-        options?.persist === true ? persist(project) : persistExisting(project)
+    const discover = Effect.fnUntraced(function* (input: AbsolutePath) {
       const directory = AbsolutePath.make(yield* fs.resolve(input))
       const native = yield* fs.up({ targets: [".git", ".hg"], start: directory, mode: "first" }).pipe(
         Effect.map((matches) => matches[0]),
@@ -661,31 +678,37 @@ const layer = Layer.effect(
               Effect.tap((entry) => (entry.cacheable ? Effect.void : Cache.invalidate(gitCache, key))),
             )
           : yield* gitDiscover(dotGit)
-        if (discovered.resolved) return yield* save(yield* keepOwner(discovered.resolved))
+        if (discovered.resolved) return yield* keepOwner(discovered.resolved)
       }
 
       const hg = native && path.basename(native) === ".hg" ? yield* hgDiscover(AbsolutePath.make(native)) : undefined
       if (hg) {
-        return yield* save(
-          yield* keepOwner({
-            ...hg,
-            canonical: hg.directory,
-          }),
-        )
+        return yield* keepOwner({
+          ...hg,
+          canonical: hg.directory,
+        })
       }
 
-      return yield* save(
-        yield* keepOwner({
-          id: ID.make(Hash.fast(`directory:${directory}`)),
-          directory,
-          canonical: directory,
-          vcs: undefined,
-        }),
-      )
+      return yield* keepOwner({
+        id: ID.make(Hash.fast(`directory:${directory}`)),
+        directory,
+        canonical: directory,
+        vcs: undefined,
+      })
+    })
+
+    const resolve = Effect.fn("Project.resolve")(function* (input: AbsolutePath) {
+      // Resolving is how every location is opened, so it must not create rows on its own: only an existing
+      // Project is refreshed, plus an identity takeover whose owner is already registered.
+      return yield* persistExisting(yield* discover(input))
+    })
+
+    const ensureOwner = Effect.fn("Project.ensureOwner")(function* (input: AbsolutePath) {
+      return yield* persist(yield* discover(input))
     })
 
     const create = Effect.fn("Project.create")(function* (input: AbsolutePath) {
-      const resolved = yield* resolve(input, { persist: true })
+      const resolved = yield* ensureOwner(input)
       // Adding the folder again is the user asking for the Project back, so it leaves the trash it may have sat in.
       const row = yield* db
         .update(ProjectTable)
@@ -761,7 +784,7 @@ const layer = Layer.effect(
       )
     })
 
-    return Service.of({ list, get, update, remove, trash, restore, activate, resolve, create, sweep })
+    return Service.of({ list, get, update, remove, trash, restore, activate, resolve, ensureOwner, create, sweep })
   }),
 )
 

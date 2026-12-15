@@ -15,7 +15,6 @@ import { DatabaseBatch } from "../database/batch.js"
 import { Instance } from "../instance/service.js"
 import { Location } from "../location.js"
 import { Project } from "../project.js"
-import { upsertProject } from "../project/sql.js"
 import { AbsolutePath, RelativePath } from "../schema.js"
 import { Session } from "../session.js"
 import { Slug } from "../util/slug.js"
@@ -209,8 +208,7 @@ const layer = Layer.effect(
           return yield* replace(input.data)
         }
         if (input.data.info.parentID) yield* sessions.get(input.data.info.parentID)
-        const project = yield* projects.resolve(input.location.directory)
-        yield* upsertProject(db, project).pipe(Effect.orDie)
+        const project = yield* projects.ensureOwner(input.location.directory)
         const importedAt = yield* Clock.currentTimeMillis
         const subpath = RelativePath.make(
           path.relative(project.directory, input.location.directory).replaceAll("\\", "/"),

@@ -101,6 +101,18 @@ const layer = Layer.effect(
       return destination
     })
 
+    // Persist the destination Project only after validation succeeded and the move is about to be recorded.
+    const own = Effect.fnUntraced(function* (destination: SessionInbox.MovePayload) {
+      const project = yield* projects.ensureOwner(destination.location.directory)
+      return {
+        ...destination,
+        projectID: project.id,
+        subpath: RelativePath.make(
+          path.relative(project.directory, destination.location.directory).replaceAll("\\", "/"),
+        ),
+      }
+    })
+
     const sourceUnavailable = Effect.fn("SessionMove.sourceUnavailable")(function* (session: Session.Info) {
       if (yield* execution.isActive(session.id)) return false
       if (!(yield* fs.isDir(session.location.directory))) return true
@@ -121,11 +133,6 @@ const layer = Layer.effect(
         const destination = yield* resolveDestination(session, input)
         // Probe outside the inbox lock so cancellation remains available during initialization.
         const unavailable = yield* sourceUnavailable(session)
-        const item = SessionInbox.Item.make({
-          type: "move",
-          payload: destination,
-          delivery: input.delivery ?? "steer",
-        })
         yield* SessionInbox.serialized(
           input.sessionID,
           Effect.gen(function* () {
@@ -137,19 +144,25 @@ const layer = Layer.effect(
               latest.location.workspaceID === session.location.workspaceID &&
               !(yield* execution.isActive(input.sessionID))
             ) {
+              const owned = yield* own(destination)
               const cancellations = (yield* SessionInbox.moveIDs(database.db, input.sessionID)).map(
                 (item) => [SessionEvent.InboxCancelled, { sessionID: input.sessionID, inboxID: item.id }] as const,
               )
-              const moved = [SessionEvent.Moved, { sessionID: input.sessionID, ...destination }] as const
+              const moved = [SessionEvent.Moved, { sessionID: input.sessionID, ...owned }] as const
               const first = cancellations[0]
               if (!first) return yield* bus.publish(...moved).pipe(Effect.asVoid)
               return yield* bus.publishAll([first, ...cancellations.slice(1), moved])
             }
+            const owned = yield* own(destination)
             yield* admission
               .admit({
                 id: SessionMessage.ID.create(),
                 sessionID: input.sessionID,
-                item,
+                item: SessionInbox.Item.make({
+                  type: "move",
+                  payload: owned,
+                  delivery: input.delivery ?? "steer",
+                }),
               })
               .pipe(Effect.orDie)
           }),
