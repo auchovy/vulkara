@@ -2,6 +2,7 @@ import { expect, test } from "bun:test"
 import { copyFile, mkdir, mkdtemp, readdir, rm } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
+import { nsisPathCases } from "./nsis-path-cases"
 
 const windows = test.skipIf(process.platform !== "win32")
 
@@ -171,45 +172,7 @@ windows(
   !insertmacro customUnInstall`,
       )
 
-      const pathCases = [
-        {
-          name: "creates PATH when it is missing",
-          initial: undefined,
-          after: install,
-          removed: undefined,
-        },
-        {
-          name: "appends to a plain PATH",
-          initial: "C:\\Existing;D:\\Tools",
-          after: `C:\\Existing;D:\\Tools;${install}`,
-          removed: "C:\\Existing;D:\\Tools",
-        },
-        {
-          name: "keeps variables, empty entries and a trailing separator",
-          initial: "%USERPROFILE%\\bin;;C:\\Existing;",
-          type: "REG_EXPAND_SZ",
-          after: `%USERPROFILE%\\bin;;C:\\Existing;${install}`,
-          removed: "%USERPROFILE%\\bin;;C:\\Existing;",
-        },
-        {
-          name: "does not duplicate an existing entry regardless of case",
-          initial: `${install.toUpperCase()};C:\\Other`,
-          after: `${install.toUpperCase()};C:\\Other`,
-          removed: "C:\\Other",
-        },
-        {
-          name: "removes every duplicate of its own entry",
-          initial: `${install};${install}`,
-          after: `${install};${install}`,
-          removed: undefined,
-        },
-        {
-          name: "treats an empty PATH as missing",
-          initial: "",
-          after: install,
-          removed: undefined,
-        },
-      ]
+      const pathCases = nsisPathCases(install)
 
       for (const item of pathCases) {
         await setPath(item.initial, item.type)

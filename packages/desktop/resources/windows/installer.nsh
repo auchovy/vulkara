@@ -12,8 +12,9 @@
   !define VULKARA_ENV_REGISTRY_KEY "Environment"
 !endif
 
-; 把 DIR 追加到用户 PATH，已存在完整条目时跳过（StrCmp 忽略大小写）。
+; 把 DIR 作为新条目追加到用户 PATH，已存在完整条目时跳过（StrCmp 忽略大小写）。
 ; PATH 必须写成 REG_EXPAND_SZ，否则 `%USERPROFILE%\...`、`%JAVA_HOME%\bin` 会变成不展开的字面量。
+; 所有空条目（包括尾分号代表的末尾空条目）都原样保留，所以新条目始终用 `;` 连接。
 !macro vulkaraAddPath DIR
   ReadRegStr $0 HKCU "${VULKARA_ENV_REGISTRY_KEY}" Path
   StrCpy $1 "$0;"
@@ -38,17 +39,13 @@
   ${Loop}
   ${If} $4 == 0
     ${If} $0 == ""
-      WriteRegExpandStr HKCU "${VULKARA_ENV_REGISTRY_KEY}" Path "${DIR}"
+      StrCpy $0 "${DIR}"
     ${Else}
-      ; PATH 已有尾分号时直接追加，避免留下 `;;`；中间的空条目仍原样保留。
-      StrCpy $5 $0 1 -1
-      ${If} $5 == ";"
-        WriteRegExpandStr HKCU "${VULKARA_ENV_REGISTRY_KEY}" Path "$0${DIR}"
-      ${Else}
-        WriteRegExpandStr HKCU "${VULKARA_ENV_REGISTRY_KEY}" Path "$0;${DIR}"
-      ${EndIf}
+      StrCpy $0 "$0;${DIR}"
     ${EndIf}
   ${EndIf}
+  ; 条目已存在时也重写一次，把旧版本写入的 REG_SZ 修正成 REG_EXPAND_SZ。
+  WriteRegExpandStr HKCU "${VULKARA_ENV_REGISTRY_KEY}" Path "$0"
 !macroend
 
 ; 从用户 PATH 中移除 DIR，逐项保留其他条目（包括空条目和尾分号），删空时移除整个值。

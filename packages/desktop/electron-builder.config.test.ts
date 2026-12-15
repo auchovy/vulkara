@@ -87,9 +87,11 @@ test.each(channels)("channel identity for $channel", async ({ channel, appId, fe
     expect(scripts?.afterRemove).toBe("resources/linux/after-remove.sh")
   }
 
-  expect(await Bun.file(path.join(import.meta.dirname, "resources/linux/after-install.sh")).text()).toContain(
-    "VULKARA_DIR_ROOT",
-  )
+  const afterInstall = await Bun.file(path.join(import.meta.dirname, "resources/linux/after-install.sh")).text()
+  expect(afterInstall).toContain("VULKARA_DIR_ROOT")
+  expect(afterInstall).toContain("sdk.json")
+  // 升级后 SDK 消失时必须删除旧的 profile.d 变量，不能留下失效路径。
+  expect(afterInstall).toContain('rm -f "$PROFILE"')
 
   expect(await Bun.file(path.join(import.meta.dirname, "resources/linux/after-remove.sh")).text()).toContain(
     "/usr/bin/vkx",

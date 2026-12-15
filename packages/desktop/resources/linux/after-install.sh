@@ -51,6 +51,9 @@ export VULKARA_DIR_ROOT='$APP_DIR'
 export VULKARA_SDK_ROOT='$APP_DIR/resources/sdk'
 EOF
   chmod 0644 "$PROFILE"
+else
+  # 升级到不含 SDK 的构建时移除旧变量，避免登录 shell 继续指向已失效的目录。
+  rm -f "$PROFILE"
 fi
 if [ -f "$APP_DIR/vkx" ]; then
   ln -sf "$APP_DIR/vkx" /usr/bin/vkx
