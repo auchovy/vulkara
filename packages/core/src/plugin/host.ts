@@ -154,7 +154,10 @@ export const make = Effect.fn("PluginHost.make")(function* (
   const paths = PluginPaths.make({ home: global.home, id: pluginID })
   // Only a manifest that declared a runtime gets a path, and only once the environment exists: a plugin that declared
   // none keeps its own way of finding an interpreter.
-  const runtime = options?.runtime === undefined ? undefined : PluginRuntime.python({ home: global.home, id: pluginID })
+  const runtime =
+    options?.runtime === undefined
+      ? undefined
+      : PluginRuntime.python({ home: global.home, id: pluginID, runtime: options.runtime })
   const secrets = PluginSecrets.make({ home: global.home, id: pluginID })
   const configuration = PluginConfiguration.make({
     home: global.home,

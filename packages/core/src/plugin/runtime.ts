@@ -1,7 +1,7 @@
 export * as PluginRuntime from "./runtime.js"
 
-import { createHash } from "node:crypto"
-import { existsSync } from "node:fs"
+import { createHash, randomUUID } from "node:crypto"
+import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { chmod, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { inflateRawSync } from "node:zlib"
@@ -39,11 +39,11 @@ const PYTHON_MIRROR = "https://mirrors.ustc.edu.cn/github-release/astral-sh/pyth
 const PYPI_INDEX = "https://mirrors.ustc.edu.cn/pypi/simple"
 
 /**
- * Each plugin's interpreter environment lives under the same `~/.vulkara` root as installed bundles, one directory
- * per id, next to the other per-plugin directories so uninstall removes it with them. Nothing here touches the
- * system's site-packages.
+ * Each plugin's interpreter environments live under the same `~/.vulkara` root as installed bundles, one root per id,
+ * next to the other per-plugin directories so uninstall removes it with them. Nothing here touches the system's
+ * site-packages.
  */
-export function directory(input: { readonly home: string; readonly id: string }) {
+export function root(input: { readonly home: string; readonly id: string }) {
   return PluginPaths.make(input).runtime
 }
 
@@ -61,6 +61,39 @@ export function requirementHash(runtime: PluginManifest.Runtime) {
     .digest("hex")
 }
 
+/**
+ * An environment that satisfies the requirement, or undefined when none does. Every prepared environment lives in a
+ * directory named after the requirement hash plus a unique suffix, so preparing a new one never touches the
+ * directories a running plugin still executes from.
+ */
+export function environment(input: {
+  readonly home: string
+  readonly id: string
+  readonly runtime: PluginManifest.Runtime
+}): string | undefined {
+  const hash = requirementHash(input.runtime)
+  const entries = listDirectories(root(input)).filter((entry) => entry.startsWith(`${hash.slice(0, 16)}-`))
+
+  for (const entry of entries) {
+    const directory = path.join(root(input), entry)
+    if (!existsSync(venvPython(directory))) continue
+    if (markerOf(directory)?.hash !== hash) continue
+    return directory
+  }
+
+  return undefined
+}
+
+function listDirectories(directory: string) {
+  try {
+    return readdirSync(directory, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+  } catch {
+    return []
+  }
+}
+
 /** Whether the plugin's environment can be used as it is. A `missing` answer is what prompts `prepare`. */
 export const detect = (input: {
   readonly home: string
@@ -68,9 +101,10 @@ export const detect = (input: {
   readonly runtime: PluginManifest.Runtime
 }): Effect.Effect<"ready" | "missing"> =>
   Effect.promise(async () => {
-    const python = venvPython(directory(input))
-    if (!existsSync(python)) return "missing"
-    const marker = await readMarker(directory(input))
+    const directory = environment(input)
+    if (!directory) return "missing"
+    const python = venvPython(directory)
+    const marker = await readMarker(directory)
     if (!marker || marker.hash !== requirementHash(input.runtime)) return "missing"
     const actual = await version(python)
     if (!actual || !satisfies(actual, input.runtime.python)) return "missing"
@@ -112,56 +146,61 @@ export const prepare = (input: {
         `Plugin ${input.id} needs Python ${target ?? "any"}; this machine has ${fallback?.version ?? "no python3"}, and uv could not be used: ${"error" in resolved ? resolved.error : "not found"}. Install a matching Python or let the host download uv, then retry.`,
       )
 
-    const venv = directory(input)
-    // A venv a running plugin still executes from cannot be removed on Windows. Creating over it then fails, and that
-    // failure is reported as this plugin's error instead of an unhandled defect.
-    await rm(venv, { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined)
-    await mkdir(path.dirname(venv), { recursive: true })
+    const hash = requirementHash(input.runtime)
+    const runtimeRoot = root(input)
+    const staging = path.join(runtimeRoot, `.staging-${randomUUID()}`)
+    await mkdir(runtimeRoot, { recursive: true })
 
-    // `uv --python` takes a version request, not a comparison, so it gets the constraint's minimum.
-    const created = uv
-      ? await exec(uv, ["venv", "--python", minimum(target) ?? "python3", venv], uvEnvironment())
-      : await exec(fallback!.file, ["-m", "venv", venv])
-    if (!created.ok) {
-      const system = fallback ?? (await python3())
-      return failure(
-        input,
-        `Plugin ${input.id} needs Python ${target ?? "any"}; this machine has ${system?.version ?? "no python3"}. ${created.message}`,
+    try {
+      // `uv --python` takes a version request, not a comparison, so it gets the constraint's minimum.
+      const created = uv
+        ? await exec(uv, ["venv", "--python", minimum(target) ?? "python3", staging], uvEnvironment())
+        : await exec(fallback!.file, ["-m", "venv", staging])
+      if (!created.ok) {
+        const system = fallback ?? (await python3())
+        return failure(
+          input,
+          `Plugin ${input.id} needs Python ${target ?? "any"}; this machine has ${system?.version ?? "no python3"}. ${created.message}`,
+        )
+      }
+
+      const python = venvPython(staging)
+      const actual = await version(python)
+      if (!actual || !satisfies(actual, target))
+        return failure(
+          input,
+          `Plugin ${input.id} needs Python ${target ?? "any"}, but its environment has ${actual ?? "no working python"}.`,
+        )
+
+      const dependencies = (input.runtime.dependencies ?? []).map((item) => item.trim()).filter(Boolean)
+      if (dependencies.length > 0) {
+        input.onPhase?.("dependencies")
+        const installed = uv
+          ? await exec(uv, ["pip", "install", "--python", python, ...dependencies], uvEnvironment())
+          : await exec(python, ["-m", "pip", "install", ...dependencies], { PIP_INDEX_URL: pypiIndex() })
+        if (!installed.ok)
+          return failure(input, `Could not install dependencies for ${input.id}: ${installed.message}`)
+      }
+
+      await writeFile(
+        path.join(staging, "runtime.json"),
+        JSON.stringify(
+          {
+            hash,
+            version: actual,
+            interpreter: uv ? "uv" : fallback?.file,
+            preparedAt: Date.now(),
+          },
+          null,
+          2,
+        ) + "\n",
       )
+      // The final name is unique, so this never replaces an environment a running plugin still executes from.
+      await rename(staging, path.join(runtimeRoot, `${hash.slice(0, 16)}-${randomUUID()}`))
+      return { status: "ready" }
+    } finally {
+      await rm(staging, { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined)
     }
-
-    const python = venvPython(venv)
-    const actual = await version(python)
-    if (!actual || !satisfies(actual, target))
-      return failure(
-        input,
-        `Plugin ${input.id} needs Python ${target ?? "any"}, but its environment has ${actual ?? "no working python"}.`,
-      )
-
-    const dependencies = (input.runtime.dependencies ?? []).map((item) => item.trim()).filter(Boolean)
-    if (dependencies.length > 0) {
-      input.onPhase?.("dependencies")
-      const installed = uv
-        ? await exec(uv, ["pip", "install", "--python", python, ...dependencies], uvEnvironment())
-        : await exec(python, ["-m", "pip", "install", ...dependencies], { PIP_INDEX_URL: pypiIndex() })
-      if (!installed.ok)
-        return failure(input, `Could not install dependencies for ${input.id}: ${installed.message}`)
-    }
-
-    await writeFile(
-      path.join(venv, "runtime.json"),
-      JSON.stringify(
-        {
-          hash: requirementHash(input.runtime),
-          version: actual,
-          interpreter: uv ? "uv" : fallback?.file,
-          preparedAt: Date.now(),
-        },
-        null,
-        2,
-      ) + "\n",
-    )
-    return { status: "ready" }
   })
 
 function failure(input: { readonly id: string }, error: string): Plugin.Runtime {
@@ -177,6 +216,14 @@ function readMarker(directory: string): Promise<Marker | undefined> {
   )
 }
 
+function markerOf(directory: string): Marker | undefined {
+  try {
+    return JSON.parse(readFileSync(path.join(directory, "runtime.json"), "utf8")) as Marker
+  } catch {
+    return undefined
+  }
+}
+
 function venvPython(directory: string) {
   return process.platform === "win32" ? path.join(directory, "Scripts", "python.exe") : path.join(directory, "bin", "python")
 }
@@ -185,9 +232,13 @@ function venvPython(directory: string) {
  * The prepared interpreter for a plugin, or undefined when there is none to hand out. The caller only needs a path it
  * can spawn, so an environment that is missing or still being prepared answers undefined rather than a broken path.
  */
-export function python(input: { readonly home: string; readonly id: string }): string | undefined {
-  const file = venvPython(directory(input))
-  return existsSync(file) ? file : undefined
+export function python(input: {
+  readonly home: string
+  readonly id: string
+  readonly runtime: PluginManifest.Runtime
+}): string | undefined {
+  const directory = environment(input)
+  return directory === undefined ? undefined : venvPython(directory)
 }
 
 /** Test seam: what the machine appears to have, and where a release asset comes from. Production callers omit it. */
@@ -221,8 +272,8 @@ export async function discard(input: {
 /** Removes the two rebuildable directories a drive change left behind. */
 export async function discardPaths(previous: { readonly cache: string; readonly runtime: string }) {
   await Promise.all([
-    rm(previous.cache, { recursive: true, force: true }),
-    rm(previous.runtime, { recursive: true, force: true }),
+    rm(previous.cache, { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined),
+    rm(previous.runtime, { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined),
   ])
 }
 

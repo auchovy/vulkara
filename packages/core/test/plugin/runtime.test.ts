@@ -209,17 +209,34 @@ describe("PluginRuntime.prepare", () => {
     await using root = await home()
     const input = { home: root.path, id: "acme.data", runtime: { python: ">=3.9" } }
     expect(await prepare(input)).toEqual({ status: "ready" })
-    const directory = PluginRuntime.directory(input)
-    expect(directory).toBe(path.join(root.path, ".vulkara", "plugin-runtime", "acme.data"))
-    expect(existsSync(path.join(directory, "bin", "python")) || existsSync(path.join(directory, "Scripts", "python.exe"))).toBe(
+    const directory = PluginRuntime.environment(input)
+    expect(directory).toBeDefined()
+    expect(path.dirname(directory!)).toBe(path.join(root.path, ".vulkara", "plugin-runtime", "acme.data"))
+    expect(path.basename(directory!)).toMatch(/^[0-9a-f]{16}-[0-9a-f-]+$/)
+    expect(existsSync(path.join(directory!, "bin", "python")) || existsSync(path.join(directory!, "Scripts", "python.exe"))).toBe(
       true,
     )
-    expect(existsSync(path.join(directory, "runtime.json"))).toBe(true)
+    expect(existsSync(path.join(directory!, "runtime.json"))).toBe(true)
     // A scoped id stays one directory name.
-    expect(PluginRuntime.directory({ home: root.path, id: "@acme/data" })).toBe(
+    expect(PluginRuntime.root({ home: root.path, id: "@acme/data" })).toBe(
       path.join(root.path, ".vulkara", "plugin-runtime", "@acme+data"),
     )
   }, 120_000)
+
+  it("prepares a changed requirement in a new directory and leaves the old one in place", async () => {
+    await using root = await home()
+    const first = { home: root.path, id: "acme.data", runtime: { python: ">=3.9" } }
+    const second = { home: root.path, id: "acme.data", runtime: { python: ">=3.10" } }
+    expect(await prepare(first)).toEqual({ status: "ready" })
+    const old = PluginRuntime.environment(first)
+    expect(await prepare(second)).toEqual({ status: "ready" })
+    const next = PluginRuntime.environment(second)
+    expect(next).toBeDefined()
+    expect(next).not.toBe(old)
+    // A running plugin may still execute from the previous environment; preparing must not remove it.
+    expect(existsSync(old!)).toBe(true)
+    expect(await detect(second)).toBe("ready")
+  }, 180_000)
 
   it("installs the declared dependencies where the plugin can import them", async () => {
     await using root = await home()
@@ -229,7 +246,7 @@ describe("PluginRuntime.prepare", () => {
     expect(await prepare(input)).toEqual({ status: "ready" })
     expect(await detect(input)).toBe("ready")
 
-    const python = path.join(PluginRuntime.directory(input), "bin", "python")
+    const python = path.join(PluginRuntime.environment(input)!, "bin", "python")
     const imported = Bun.spawnSync([python, "-c", "import demo; print(demo.VALUE)"])
     expect(imported.exitCode).toBe(0)
     expect(imported.stdout.toString().trim()).toBe("42")

@@ -95,7 +95,7 @@ const layer = Layer.effect(
       // Uninstall during preparation removes the environment, so finishing must not recreate it for a plugin that is
       // no longer loaded.
       if (!active.has(id)) {
-        yield* removeEnvironment(PluginRuntime.directory({ home: global.home, id }), id)
+        yield* removeEnvironment(PluginRuntime.root({ home: global.home, id }), id)
         return
       }
       // A drive change leaves its rebuildable half behind. Only after the new environment is ready: a failed attempt
