@@ -1,4 +1,4 @@
-import { useGlobal, useServerCtx } from "@/runtime/server/runtime"
+import { useGlobal, useServerCtx, type ServerCtx } from "@/runtime/server/runtime"
 import { type HomeProjectSelection, useLayout } from "@/shell/state/layout"
 import { ServerConnection, useServers } from "@/runtime/server/registry"
 import { isServerFailed } from "@/runtime/server/health-machine"
@@ -35,11 +35,17 @@ export function createHomeController() {
 
     if (conn) setSelection({ server: ServerConnection.key(conn) })
   })
+  let demanded: { context: ServerCtx; id: string } | undefined
   createEffect(() => {
     const ctx = focusedServerCtx()
     const id = selectedProject()?.id
 
     if (!ctx || !id || ctx.sdk.connection.status() !== "connected") return
+
+    // 列表回写会替换项目对象并重跑这个 effect；同一个项目和连接只发一次需求，重连不重新触发。
+    if (demanded?.context === ctx && demanded.id === id) return
+
+    demanded = { context: ctx, id }
     // Selecting a project is the demand for its worktree inventory: the session filter spans its worktrees.
     void ctx.sync.worktrees.list(id).then(() => ctx.sync.worktrees.refresh(id))
   })

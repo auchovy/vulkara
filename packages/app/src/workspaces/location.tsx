@@ -52,10 +52,12 @@ const context = createSimpleContext({
         setState("missing", location)
       })
     })
+    let demanded: string | undefined
     createEffect(() => {
       const id = current()?.project.id
 
-      if (!id || serverSDK.connection.status() !== "connected") return
+      if (!id || serverSDK.connection.status() !== "connected" || demanded === id) return
+      demanded = id
       // Showing a Location is the demand for its project's worktree inventory (workspace styling, picker).
       void server.ctx.sync.worktrees.list(id).then(() => server.ctx.sync.worktrees.refresh(id))
     })
