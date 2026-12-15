@@ -1,7 +1,7 @@
 import { base64Encode } from "@vulkara/util/encode"
 import { createSimpleContext } from "@vulkara/ui/context"
 import { useParams } from "@solidjs/router"
-import { createMemo, createResource, createRoot, getOwner, onCleanup } from "solid-js"
+import { createMemo, createRoot, getOwner, onCleanup, untrack } from "solid-js"
 import { requireServerKey } from "@/shell/routes/session"
 import { ServerConnection } from "@/runtime/server/registry"
 import { useServerSDK } from "@/runtime/server/client"
@@ -129,16 +129,15 @@ export const { use: useComposerState, provider: ComposerPersistenceProvider } = 
     const ready = createComposerReady(session)
 
     const withSuspense = <T,>(cb: () => T): (() => T) =>
-      createResource(
-        async () => {
-          const value = cb()
-          await session().ready.promise
+      createMemo<T>(
+        (previous) => {
+          // 新作用域的持久化数据还没就绪时沿用上一份快照，就绪后再读取实时值，切换时不会闪空。
+          if (!session().ready()) return previous
 
-          return value
+          return cb()
         },
-        cb,
-        { initialValue: cb() },
-      )[0]
+        untrack(cb),
+      )
 
     return {
       ready,
