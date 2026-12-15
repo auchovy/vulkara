@@ -20,14 +20,21 @@ type Playwright = { chromium: typeof chromium }
 
 type Log = { level: "debug" | "log" | "info" | "warning" | "error"; text: string }
 
+/** 本工具自己启动的 Chrome 进程；与 CDP 连接分开记录，连接断开后仍能终止进程。 */
+type OwnedProcess = {
+  readonly pid: number
+  readonly port: number
+  readonly stop: () => Promise<void>
+}
+
 type State = {
   readonly profile: string
   readonly options: Options
+  disposed?: boolean
   launching?: Promise<{ context: BrowserContext; channel: string }>
   browser?: CdpBrowser
-  /** True when this tool started the Chrome process itself; only then may it stop it again. */
-  owned: boolean
-  pid?: number
+  /** 仅当本工具自己启动了 Chrome 时存在；只有它可以在释放时被终止。 */
+  owned?: OwnedProcess
   context?: BrowserContext
   channel: string
   tabs: Map<Page, number>
@@ -81,6 +88,7 @@ function chromePath() {
 }
 
 async function launch(state: State) {
+  if (state.disposed) throw new Error("Webright runtime is disposed")
   if (state.context) return { context: state.context, channel: state.channel }
   if (state.launching) return state.launching
   state.launching = start(state).finally(() => {
@@ -95,12 +103,18 @@ async function start(state: State) {
   if (configured) {
     // An endpoint the user already opened is theirs: attach to it, but never stop it on dispose.
     const browser = await chromium.connectOverCDP(configured)
-    return adopt(state, browser, configured, undefined)
+    return await adopt(state, browser, configured, undefined)
   }
   const existing = await connectExisting(state, chromium)
   if (existing) return existing
   // Attaching to a browser the user already has open is always preferred. Only when nothing at all is running may
   // this tool start its own Chrome: a second Chrome window appearing behind the user's back is not acceptable.
+  // A process this tool started but could no longer drive is stale: clean it up before judging what is running.
+  if (state.owned) {
+    const stale = state.owned
+    state.owned = undefined
+    await stale.stop()
+  }
   const running = await runningBrowsers()
   if (running.length > 0) throw blocked(running)
   const chrome = chromePath()
@@ -109,13 +123,13 @@ async function start(state: State) {
       "Webright only drives the installed Google Chrome over CDP; Playwright's bundled Chromium is not used. " +
         "Install Google Chrome, or set `cdp` to the endpoint of a Chrome started with --remote-debugging-port.",
     )
-  const { port, pid } = await startChrome(chrome, state.profile, state.options.headless === true)
+  const { port, owned } = await startChrome(chrome, state.profile, state.options.headless === true)
   try {
     const browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`)
     state.note = `No browser was running on this machine, so an isolated Chrome was started (profile ${state.profile}, debugging port ${port}).`
-    return adopt(state, browser, `chrome-cdp:${port}`, pid)
+    return await adopt(state, browser, `chrome-cdp:${port}`, owned)
   } catch (error) {
-    stopProcess(pid)
+    await owned.stop()
     throw new Error(
       `Chrome started but refused the CDP connection on port ${port}: ${error instanceof Error ? error.message : String(error)}. ` +
         `Close any Chrome already using ${state.profile} and try again.`,
@@ -145,9 +159,15 @@ async function connectExisting(state: State, chromium: Playwright["chromium"]) {
     // A browser with no window has no context to drive; leave it alone instead of failing the whole call.
     if (browser.contexts().length === 0) {
       await browser.close().catch(() => {})
+      if (state.owned?.port === port) {
+        const abandoned = state.owned
+        state.owned = undefined
+        await abandoned.stop()
+      }
       continue
     }
-    return adopt(state, browser, `chrome-cdp:${port}`, undefined)
+    const owned = state.owned?.port === port ? state.owned : undefined
+    return await adopt(state, browser, `chrome-cdp:${port}`, owned)
   }
   return undefined
 }
@@ -230,13 +250,32 @@ export async function runningBrowsers() {
   return found.filter((name) => name !== undefined)
 }
 
+/** 进程探测命令的等待上限，防止卡住的 pgrep/tasklist 拖住启动流程。 */
+const RUN_TIMEOUT_MS = 10_000
+
 function run(command: string, args: string[]) {
   return new Promise<string | undefined>((resolve) => {
-    const child = spawn(command, args, { stdio: ["ignore", "pipe", "ignore"] })
+    let settled = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const finish = (value: string | undefined) => {
+      if (settled) return
+      settled = true
+      if (timer !== undefined) clearTimeout(timer)
+      resolve(value)
+    }
+    const child = spawn(command, args, { stdio: ["ignore", "pipe", "ignore"], windowsHide: true })
     let output = ""
     child.stdout?.on("data", (chunk) => (output += chunk))
-    child.on("error", () => resolve(undefined))
-    child.on("close", (code) => resolve(code === 0 ? output : undefined))
+    child.on("error", () => finish(undefined))
+    child.on("close", (code) => finish(code === 0 ? output : undefined))
+    timer = setTimeout(() => {
+      try {
+        child.kill("SIGKILL")
+      } catch {
+        // 进程可能已退出。
+      }
+      finish(undefined)
+    }, RUN_TIMEOUT_MS)
   })
 }
 
@@ -254,35 +293,72 @@ function blocked(running: string[]) {
   )
 }
 
-function adopt(state: State, browser: CdpBrowser, channel: string, pid?: number) {
+async function adopt(state: State, browser: CdpBrowser, channel: string, owned?: OwnedProcess) {
   const context = browser.contexts()[0]
-  if (!context)
+  if (!context) {
+    // 采用失败也必须断开已建立的 CDP 连接，不能留下悬挂的 Playwright 连接。
+    await browser.close().catch(() => {})
     throw new Error(
       "The CDP browser has no default context. Start Chrome normally with --remote-debugging-port and make sure it has at least one window.",
     )
+  }
   state.browser = browser
-  state.pid = pid
-  state.owned = pid !== undefined
+  state.owned = owned
   state.context = context
   state.channel = channel
   context.on("page", (page) => attach(state, page))
   context.pages().forEach((page) => attach(state, page))
   browser.on("disconnected", () => {
+    if (state.browser !== browser) return
     state.context = undefined
     state.browser = undefined
-    state.pid = undefined
     state.tabs.clear()
+    // 不清理 state.owned：连接断开不等于自有进程已经退出，释放时仍须终止它。
   })
   return { context, channel }
 }
 
-function stopProcess(pid?: number) {
+/** SIGTERM 之后等待 Chrome 自行退出的宽限期，超时升级为 SIGKILL。 */
+const KILL_GRACE_MS = 3_000
+
+function signalProcess(pid: number | undefined, signal: NodeJS.Signals) {
   if (pid === undefined) return
   try {
-    process.kill(pid, "SIGTERM")
+    // POSIX 上 Chrome 以独立进程组启动，终止整个进程组以一并结束它派生的子进程。
+    process.kill(platform() === "win32" ? pid : -pid, signal)
+    return
   } catch {
-    // The process is already gone.
+    // 进程组可能已消失或平台不支持；退回到只终止主进程。
   }
+  try {
+    process.kill(pid, signal)
+  } catch {
+    // 进程已经退出。
+  }
+}
+
+/** 终止自有 Chrome：先 SIGTERM，宽限期后仍存活则 SIGKILL，并等待 exit 事件。 */
+function stopChild(child: ReturnType<typeof spawn>) {
+  return new Promise<void>((resolve) => {
+    if (child.exitCode !== null || child.signalCode !== null) {
+      resolve()
+      return
+    }
+    let grace: ReturnType<typeof setTimeout> | undefined
+    let hard: ReturnType<typeof setTimeout> | undefined
+    const finish = () => {
+      clearTimeout(grace)
+      clearTimeout(hard)
+      resolve()
+    }
+    child.once("exit", finish)
+    signalProcess(child.pid, "SIGTERM")
+    grace = setTimeout(() => {
+      signalProcess(child.pid, "SIGKILL")
+      // SIGKILL 之后仍不触发 exit 的极端情况也不能让清理永久挂起。
+      hard = setTimeout(finish, 2_000)
+    }, KILL_GRACE_MS)
+  })
 }
 
 const START_TIMEOUT_MS = 15_000
@@ -310,15 +386,36 @@ async function startChrome(chrome: string, profile: string, headless: boolean) {
     ],
     { detached: true, stdio: "ignore" },
   )
-  child.unref()
+  // 监听 spawn/error：启动失败（权限不足、路径不可执行等）必须立即报错，不能留下未处理的 error 事件。
+  await new Promise<void>((resolve, reject) => {
+    const onSpawn = () => {
+      child.off("error", onError)
+      child.unref()
+      resolve()
+    }
+    const onError = (error: Error) => {
+      child.off("spawn", onSpawn)
+      reject(error)
+    }
+    child.once("spawn", onSpawn)
+    child.once("error", onError)
+  })
   const pid = child.pid
+  if (pid === undefined) throw new Error("Chrome was started without a process id")
   const deadline = Date.now() + START_TIMEOUT_MS
   while (Date.now() < deadline) {
+    if (child.exitCode !== null || child.signalCode !== null) {
+      const code = child.exitCode
+      throw new Error(
+        `Chrome exited before exposing a DevTools port${code === null ? "" : ` (exit code ${code})`}. ` +
+          `If Chrome is already running with ${profile}, close it so Webright can start it with --remote-debugging-port.`,
+      )
+    }
     const port = readDevToolsPort(portFile)
-    if (port !== undefined) return { port, pid }
+    if (port !== undefined) return { port, owned: { pid, port, stop: () => stopChild(child) } }
     await new Promise((resolve) => setTimeout(resolve, 100))
   }
-  stopProcess(pid)
+  await stopChild(child)
   throw new Error(
     `Chrome did not expose a DevTools port within ${START_TIMEOUT_MS / 1_000}s. ` +
       `If Chrome is already running with ${profile}, close it so Webright can start it with --remote-debugging-port.`,
@@ -1008,7 +1105,6 @@ export function create(options: Options) {
   const state: State = {
     profile: profilePath(options),
     options,
-    owned: false,
     channel: "",
     tabs: new Map(),
     next: 1,
@@ -1451,19 +1547,19 @@ export function create(options: Options) {
     },
 
     async dispose() {
+      state.disposed = true
+      // 等待进行中的启动结束，避免关闭后才挂上新的连接或进程。
+      await state.launching?.catch(() => undefined)
       const browser = state.browser
       const owned = state.owned
-      const pid = state.pid
       state.context = undefined
       state.browser = undefined
-      state.pid = undefined
-      state.owned = false
+      state.owned = undefined
       state.tabs.clear()
-      // Only the Chrome this tool started is ours to stop. A browser reached through a user-provided `cdp`
-      // endpoint belongs to the user, so closing the connection must not close it.
-      if (!owned || !browser) return
-      stopProcess(pid)
-      await browser.close().catch(() => {})
+      // CDP 连接与自有进程分开清理：连接断开后自有进程仍需终止；只有本工具启动的 Chrome 才会被停止，
+      // 通过用户提供的 `cdp` 端点或已运行浏览器建立的连接只断开 Playwright 连接，不影响浏览器进程。
+      if (browser) await browser.close().catch(() => {})
+      if (owned) await owned.stop()
     },
   }
 }
