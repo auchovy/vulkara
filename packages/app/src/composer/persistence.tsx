@@ -55,7 +55,7 @@ export const createTabComposerState = (
 export const { use: useComposerState, provider: ComposerPersistenceProvider } = createSimpleContext({
   name: "ComposerState",
   gate: false,
-  init: () => {
+  init: (props: { draftID?: string }) => {
     const params = useParams<{ serverKey?: string; id?: string }>()
     const sdk = useWorkspaceLocation()
     const [search] = useSearchParams<{ draftId?: string }>()
@@ -86,8 +86,14 @@ export const { use: useComposerState, provider: ComposerPersistenceProvider } = 
     const serverKey = () =>
       params.serverKey ? requireServerKey(params.serverKey) : ServerConnection.key(serverSDK.server)
 
+    // 草稿页写明了它显示的是哪份草稿，作用域就以它为准：首页地址没有 draftId，点“新会话”只改变地址时不能让
+    // composer 的状态在 workspace 与草稿之间切换，否则资源会重新加载、输入内容也会落到另一个持久化键上。
     const scope = (): PromptScope =>
-      search.draftId ? { draftID: search.draftId } : { dir: base64Encode(sdk().directory), id: params.id }
+      props.draftID
+        ? { draftID: props.draftID }
+        : search.draftId
+          ? { draftID: search.draftId }
+          : { dir: base64Encode(sdk().directory), id: params.id }
 
     const load = (scope: PromptScope, target?: { server?: ServerConnection.Key; scope: ServerScope }) => {
       const current = selectPromptTab(tabs.store, scope, target?.server ?? serverKey())
