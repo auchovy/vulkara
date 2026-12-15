@@ -2,14 +2,28 @@
 description: 清除 AI 生成的代码冗余
 ---
 
-Check the diff against `origin/dev`, and remove all AI generated slop introduced in this branch.
+检查当前工作区相对于 `master` 分支的全部代码差异并识别并清理本次开发引入的 AI 生成代码痕迹（AI Slop）。
 
-This includes:
+重点检查：
+- 无意义注释、重复解释和不符合项目习惯的注释。
+- 不必要的防御性检查、重复判空、冗余 try/catch 和无意义 fallback。
+- 为绕过类型问题而使用的 any、类型断言和类型检查忽略。
+- 不必要的抽象、封装、辅助函数和过度设计。
+- 重复逻辑、无用变量、未使用的 import、死代码和调试残留。
+- 不自然的命名、过度嵌套、冗余异步处理和不必要的数据转换。
+- 与项目现有代码风格不一致的实现。
+- 不必要的装饰性文本及其他明显的 AI 生成痕迹。
 
-- Extra comments that a human wouldn't add or is inconsistent with the rest of the file
-- Extra defensive checks or try/catch blocks that are abnormal for that area of the codebase (especially if called by trusted / validated codepaths)
-- Casts to any to get around type issues
-- Any other style that is inconsistent with the file
-- Unnecessary emoji usage
+执行要求：
+1. 必须结合代码上下文、调用关系和现有实现判断，不能机械地删除代码。
+2. 以项目现有编码风格为准，不擅自引入新的设计规范。
+3. 只有确认存在问题或没有实际价值时才修改，不要把个人偏好当成代码问题。
+4. 不改变业务行为、公共 API、数据结构和系统架构。
+5. 保留必要的安全校验、错误处理、类型约束和有效注释。
+6. 不修改 master 上已有的代码，不覆盖或撤销用户已有的修改。
+7. 不进行无关重构，不引入新依赖，不为了减少代码行数牺牲可读性。
+8. 完成后重新检查全部修改，确认没有引入行为变化，并运行适用的 Lint、类型检查和测试。无法执行的检查如实说明。
 
-Report at the end with only a 1-3 sentence summary of what you changed
+直接修改确认存在的问题，不要只输出审查建议。
+
+最终只用 1～3 句话报告清理内容和验证结果，不输出详细审查报告。
