@@ -1,6 +1,6 @@
 import { $ } from "bun"
 import { existsSync } from "node:fs"
-import { chmod, copyFile, mkdir, readdir, symlink } from "node:fs/promises"
+import { chmod, copyFile, mkdir, readdir, rm, stat, symlink } from "node:fs/promises"
 import { constants, setPriority } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -74,6 +74,8 @@ export async function prepareEmbedding() {
     (await readyCopy(cache, name)) ??
     (await stageCopy(source, target, join(cache, `${name}.build-${crypto.randomUUID()}`)))
 
+  await pruneCopies(cache, target, dest)
+
   const server = join(dest, serverFileName(process.platform))
 
   process.env.VULKARA_LLAMA_SERVER = server
@@ -81,19 +83,41 @@ export async function prepareEmbedding() {
   process.env.VULKARA_EMBED_MODEL_FALLBACK = join(dest, FALLBACK_MODEL_FILE)
 }
 
-// The newest copy is whichever one finished first. A copy only gets `ready` once every file is in place.
+// A copy only gets `ready` once every file is in place; the newest ready copy is the one to use.
 async function readyCopy(cache: string, name: string) {
   const entries = await readdir(cache).catch(() => [])
 
-  const found = entries.find(
+  const candidates = entries.filter(
     (entry) => (entry === name || entry.startsWith(`${name}.build-`)) && existsSync(join(cache, entry, "ready")),
   )
 
-  return found === undefined ? undefined : join(cache, found)
+  const stamped = await Promise.all(
+    candidates.map(async (entry) => ({
+      directory: join(cache, entry),
+      modified: await stat(join(cache, entry, "ready")).then(
+        (info) => info.mtimeMs,
+        () => 0,
+      ),
+    })),
+  )
+
+  return stamped.sort((a, b) => b.modified - a.modified)[0]?.directory
 }
 
 // A runtime a previous dev server still runs cannot be replaced on Windows, so each build gets a directory of its
-// own and the old ones are left alone.
+// own. Older versions and interrupted builds are removed best effort; one still in use is retried on the next run.
+async function pruneCopies(cache: string, target: string, keep: string) {
+  const entries = await readdir(cache).catch(() => [])
+
+  await Promise.all(
+    entries
+      .filter((entry) => entry.startsWith(`${target}-`) && join(cache, entry) !== keep)
+      .map((entry) =>
+        rm(join(cache, entry), { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }).catch(() => undefined),
+      ),
+  )
+}
+
 async function stageCopy(source: string, target: string, dest: string) {
   await mkdir(dest, { recursive: true })
   const shared = rootFileNames().filter((name) => existsSync(join(source, name)))

@@ -11,11 +11,12 @@ describe("cli-version", () => {
   })
 
   test.each([
-    { bundled: "0.0.0-beta-2", running: "0.0.0-beta-1", expected: ["0.0.0-beta-1-arm64"] },
-    { bundled: "0.0.0-beta-2", running: "0.0.0-beta-2", expected: [] },
-    { bundled: "2.0.32", running: undefined, expected: [] },
-  ])("keptStages($bundled, $running)", (input) => {
-    expect(keptStages(input.bundled, input.running, "arm64")).toEqual(input.expected)
+    { running: "0.0.0-beta-1", expected: ["0.0.0-beta-1-arm64"] },
+    // A repaired or adopted server can run another identity of the same version, so it stays a keep prefix.
+    { running: "0.0.0-beta-2", expected: ["0.0.0-beta-2-arm64"] },
+    { running: undefined, expected: [] },
+  ])("keptStages($running)", (input) => {
+    expect(keptStages(input.running, "arm64")).toEqual(input.expected)
   })
 
   // A rebuild of the same version must land in a new directory: the old executable may still be running.

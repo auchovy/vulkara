@@ -2,6 +2,7 @@ import { app, bench, command, type LaunchContext, type Milestone } from "@hona/s
 import { Service } from "@vulkara/client/service"
 import { spawn, spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { DatabaseSync } from "node:sqlite"
 import { basename, dirname, join } from "node:path"
 
 // Home with no projects: what a returning user waits for.
@@ -127,10 +128,7 @@ export default bench({
 
           for (const dir of ["data", "config", "cache", "state", "desktop", "session", "home"])
             mkdirSync(join(root, dir), { recursive: true })
-          writeFileSync(
-            join(root, "desktop", "vulkara.settings"),
-            JSON.stringify({ firstLaunchOnboardingComplete: true }),
-          )
+          writeSetting(join(root, "desktop", "vulkara.settings.sqlite"), "firstLaunchOnboardingComplete", true)
           writeFileSync(join(root, "desktop", "vulkara.global.dat"), JSON.stringify({ language: '{"locale":"en"}' }))
           devHome = root
         },
@@ -148,7 +146,7 @@ export default bench({
 
 let devHome: string | undefined
 
-// The app's settings file, under its channel's data folder in the launch's home.
+// The app's settings database, under its channel's data folder in the launch's home.
 function skipOnboarding(ctx: LaunchContext<unknown>) {
   const name = basename(ctx.exe!, ".exe")
 
@@ -158,12 +156,21 @@ function skipOnboarding(ctx: LaunchContext<unknown>) {
       ? "changhong.vulkara.desktop.dev"
       : "changhong.vulkara.desktop"
 
-  const file = join(ctx.home!, "AppData", "Roaming", id, "vulkara.settings")
-  const settings = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {}
+  writeSetting(
+    join(ctx.home!, "AppData", "Roaming", id, "vulkara.settings.sqlite"),
+    "firstLaunchOnboardingComplete",
+    true,
+  )
+}
 
-  if (settings.firstLaunchOnboardingComplete) return
+function writeSetting(file: string, key: string, value: boolean) {
   mkdirSync(dirname(file), { recursive: true })
-  writeFileSync(file, JSON.stringify({ ...settings, firstLaunchOnboardingComplete: true }))
+  const db = new DatabaseSync(file)
+  db.exec("CREATE TABLE IF NOT EXISTS setting (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)")
+  db.prepare(
+    "INSERT INTO setting (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+  ).run(key, JSON.stringify(value))
+  db.close()
 }
 
 // One service per warm home, started from the CLI bundled with the launched executable (the app

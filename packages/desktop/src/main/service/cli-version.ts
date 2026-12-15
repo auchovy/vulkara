@@ -69,9 +69,9 @@ export function stageDirectoryName(version: string, identity: string, arch = pro
   return `${stageName(version, arch)}-${digest}`
 }
 
-// Only the running server's stage is kept besides the bundled one; cleanStages matches these as name prefixes.
-export function keptStages(bundledVersion: string, runningVersion?: string, arch = process.arch) {
-  if (!runningVersion || runningVersion === bundledVersion) return []
-
-  return [stageName(runningVersion, arch)]
+// The running server's version is kept as a name prefix (every identity of it), because an adopted or repaired
+// server may run from a directory other than the current one. The current directory itself is always kept by
+// cleanStages.
+export function keptStages(runningVersion?: string, arch = process.arch) {
+  return runningVersion ? [stageName(runningVersion, arch)] : []
 }

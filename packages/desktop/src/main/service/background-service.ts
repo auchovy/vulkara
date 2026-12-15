@@ -67,8 +67,12 @@ const ensure = Effect.fn("BackgroundService.ensure")(function* (mode: Background
     xdgStateHome: process.env["XDG_STATE_HOME"],
   })
 
-  const start = (cli: DesktopCli.Resolved, version = setup.version) =>
-    setup.client.Service.ensure({
+  let launched = setup.cli
+
+  const start = (cli: DesktopCli.Resolved, version = setup.version) => {
+    launched = cli
+
+    return setup.client.Service.ensure({
       file: setup.file,
       version,
       // A fixed port makes a second contender fail to bind and back off; port 0 never collides, so two
@@ -84,6 +88,7 @@ const ensure = Effect.fn("BackgroundService.ensure")(function* (mode: Background
       onStart: (reason, previousVersion) =>
         runFork(Effect.logInfo("v2 CLI background service starting", { reason, previousVersion })),
     })
+  }
 
   // The staged CLI is a cache the app owns, so a start failure gets one repair before the user sees it:
   // rewrite the copy from the bundle and try again. A failure that outlives that repair is not a cache
@@ -124,11 +129,12 @@ const ensure = Effect.fn("BackgroundService.ensure")(function* (mode: Background
   const ready = yield* adopt(setup, service, false)
 
   // Only packaged and isolated builds run a staged copy; any other binary sits in the source tree.
-  // Keep both the bundled stage and the running server's stage so its executable stays on disk. This runs only
-  // once `Service.ensure` settled which server runs, never for a probed one it may still replace.
-  if (mode === "initial" && (app.isPackaged || setup.isolated) && setup.cli.binary && ready.runningVersion)
+  // Keep the stage that was actually launched and every identity of the running server's version, so an adopted or
+  // repaired server stays on disk. This runs only once `Service.ensure` settled which server runs, never for a probed
+  // one it may still replace.
+  if (mode === "initial" && (app.isPackaged || setup.isolated) && launched.binary && ready.runningVersion)
     runFork(
-      cleanStages(setup.cli.binary, { keep: keptStages(setup.cli.version, ready.runningVersion) }).pipe(
+      cleanStages(launched.binary, { keep: keptStages(ready.runningVersion) }).pipe(
         Effect.catch((error) => Effect.logError("failed to clean staged v2 CLIs", { error })),
       ),
     )

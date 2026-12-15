@@ -1,14 +1,15 @@
 export * as DesktopCli from "./desktop-cli"
 
 import { execFile } from "node:child_process"
-import { existsSync, readFileSync } from "node:fs"
+import { readFileSync } from "node:fs"
 import { promisify } from "node:util"
 import { app } from "electron"
 import { Context, Effect, FileSystem, Layer, Option, Path, Schema } from "effect"
 import { DesktopPaths } from "../paths"
 import { BUNDLED_CLI_VERSION_KEY } from "../storage/keys"
 import { getStore } from "../storage/store"
-import { parseCliVersion, stageDirectoryName } from "./cli-version"
+import { installStage } from "./cli-stage"
+import { parseCliVersion } from "./cli-version"
 import { DesktopCliState } from "./desktop-cli-state"
 
 const execFileAsync = promisify(execFile)
@@ -149,38 +150,29 @@ const installCli = Effect.fn("DesktopCli.install")(function* (
   source: string,
   version: string,
   identity: string,
-  force = false,
+  repair = false,
 ) {
-  const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const cli = path.join(app.getPath("userData"), "cli")
-  // A repair never writes over the copy it is repairing: the server it might still run keeps that file.
-  const name = stageDirectoryName(version, identity)
-  const directory = path.join(cli, force ? `${name}-repair-${crypto.randomUUID()}` : name)
-  const destination = path.join(directory, executableName())
+  const root = path.join(app.getPath("userData"), "cli")
 
-  if (!force && existsSync(destination)) {
-    yield* Effect.logInfo("v2 CLI staged executable reused", { path: destination, version })
+  const binary = yield* Effect.tryPromise({
+    try: () =>
+      installStage({
+        root,
+        source,
+        version,
+        identity,
+        executable: executableName(),
+        store: getStore(),
+        repair,
+      }),
+    catch: (error) => (error instanceof Error ? error : new Error(String(error))),
+  }).pipe(Effect.orDie)
 
-    return destination
-  }
+  if (repair) yield* Effect.logInfo("v2 CLI executable replaced", { source, path: binary, version })
+  else yield* Effect.logInfo("v2 CLI staged executable ready", { source, path: binary, version })
 
-  // The copy is complete before it gets its final name, so a directory with that name is never half-written.
-  const staging = path.join(cli, `${name}.partial-${crypto.randomUUID()}`)
-  yield* fs.makeDirectory(staging, { recursive: true })
-  yield* fs.copyFile(source, path.join(staging, executableName()))
-
-  if (process.platform !== "win32") yield* fs.chmod(path.join(staging, executableName()), 0o755)
-  // Another launch may have finished the same copy first; its directory is complete, so this one can be dropped.
-  yield* fs
-    .rename(staging, directory)
-    .pipe(
-      Effect.catch((error) => (existsSync(destination) ? Effect.void : Effect.fail(error))),
-      Effect.ensuring(fs.remove(staging, { recursive: true, force: true }).pipe(Effect.ignore)),
-    )
-  yield* Effect.logInfo("v2 CLI executable staged", { source, path: destination, version })
-
-  return destination
+  return binary
 })
 
 // The staged copy is the only cache this app owns, and it can be unusable even though its name matches: a build

@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm"
 import { Effect, FileSystem, Option, Path, Schema } from "effect"
 import type { Database } from "./database"
+import { removeFile } from "./remove-file"
 import { state } from "./schema"
 
 /** The namespace of one marker row per imported file; the renderer never asks for it. */
@@ -100,20 +101,24 @@ export const importLegacyStores = Effect.fn("DesktopStorage.importLegacyStores")
 
   // Best effort: Windows can refuse to delete a file another process still holds, and the marker keeps the next launch
   // from importing it again.
-  yield* Effect.forEach(
+  const removed = yield* Effect.forEach(
     candidates,
     (file) =>
-      fs
-        .remove(file.path, { force: true })
-        .pipe(
-          Effect.catch((error) =>
-            Effect.logWarning("legacy store is still in use, left for the next launch", { name: file.name, error }),
-          ),
-        ),
-    { concurrency: "unbounded", discard: true },
+      Effect.gen(function* () {
+        const gone = yield* Effect.promise(() => removeFile(file.path))
+
+        if (gone) return file.name
+        yield* Effect.logWarning("legacy store is still in use, left in place", { name: file.name })
+
+        return undefined
+      }),
+    { concurrency: "unbounded" },
   )
 
-  return { imported: rows.length, removed: candidates.map((file) => file.name) }
+  return {
+    imported: rows.length,
+    removed: removed.filter((name): name is string => name !== undefined),
+  }
 })
 
 // Store files written before the rename keep the `vulkara.` prefix, so both spellings are imported.

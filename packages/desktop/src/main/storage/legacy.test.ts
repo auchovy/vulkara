@@ -60,15 +60,14 @@ describe("legacy store import", () => {
 
     const result = await run(database.db, root)
 
-    expect(result.imported).toBe(5)
+    expect(result.imported).toBe(3)
     expect(rows(database.db)).toEqual([
-      { name: "vulkara.global.dat", key: "model", value: "n" },
       { name: "default.dat", key: "settings.v3", value: "{}" },
-      { name: "vulkara.global.dat", key: "layout", value: '{"sidebar":1}' },
-      { name: "vulkara.global.dat", key: "model", value: "m" },
+      { name: "vulkara.global.dat", key: "model", value: "n" },
       { name: "vulkara.window.w1.dat", key: "tabs", value: "[]" },
     ])
-    expect(listing(root)).toEqual(["vulkara.settings", "unrelated.txt"])
+    expect(result.removed.sort()).toEqual(["default.dat", "vulkara.global.dat", "vulkara.window.w1.dat"])
+    expect(listing(root)).toEqual(["unrelated.txt", "vulkara.settings"])
   })
 
   test("does not overwrite state that already exists", async () => {

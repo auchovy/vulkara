@@ -42,6 +42,14 @@ describe("cleanStages", () => {
       keep: ["2.0.19-arm64"],
       kept: ["2.0.19-arm64-aaa", "2.0.19-arm64-bbb", "2.0.20-arm64-ccc"],
     },
+    // A repaired copy runs from a generation directory while the canonical directory of the same version remains.
+    {
+      name: "repaired current server",
+      staged: ["2.0.20-arm64-canonical", "2.0.20-arm64-repaired", "2.0.19-arm64-old"],
+      current: "2.0.20-arm64-repaired",
+      keep: ["2.0.20-arm64"],
+      kept: ["2.0.20-arm64-canonical", "2.0.20-arm64-repaired"],
+    },
   ])("keeps only the current and adopted staged CLIs after $name", async (input) => {
     const root = mkdtempSync(path.join(tmpdir(), "vulkara-cli-stages-"))
 
