@@ -195,7 +195,7 @@ function ReplicaSidebarBrand() {
     <div data-slot="replica-sidebar-brand" class="mb-3 flex h-8 shrink-0 items-center gap-2 px-4">
       <BrandWordmark class="h-5 w-auto" />
       <span class="shrink-0 rounded-full px-1.5 text-[12px] leading-[18px] text-[var(--color-text-tertiary)] shadow-[inset_0_0_0_0.5px_var(--color-border)]">
-        {language.t("replica.rail.preview")}
+        {language.t("replica.rail.preview")} v3.6.3
       </span>
     </div>
   )
