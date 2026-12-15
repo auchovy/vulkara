@@ -1517,7 +1517,7 @@ console.log(`built ${manifest.id} ${manifest.version} -&gt; ${dist}`)</code></pr
 
       <p>
         不想手写目录与清单时，用安装版自带的 <code>vkx</code> 生成一个符合 <a href="#s2-0">2.0</a> 的独立插件工程，
-        并直接绑定本机安装的插件 SDK。
+        并把与当前安装版本匹配的插件 SDK 整套复制进工程的 <code>sdk/</code>，应用升级或卸载后仍可独立安装依赖。
       </p>
 
       <pre><span class="path">shell</span><code>vkx init my-project [-t server|gui|tui] [-n "显示名"]</code></pre>
@@ -1529,13 +1529,46 @@ console.log(`built ${manifest.id} ${manifest.version} -&gt; ${dist}`)</code></pr
         <tr><td><code>-n, --name</code></td><td>显示名；省略时从目录名推导。</td></tr>
       </table>
 
+      <h4>各平台的 vkx 入口与环境变量</h4>
+      <table>
+        <tr><th>平台 / 包</th><th>vkx 入口</th><th>持久化的环境变量</th></tr>
+        <tr>
+          <td>Windows（NSIS 安装器）</td>
+          <td>
+            安装根目录的 <code>vkx.exe</code>：安装时由 NSIS 创建为内置
+            <code>resources\vulkara-cli.exe</code> 的硬链接，payload 里不再放第二份实体；
+            安装目录加入用户 <code>PATH</code>，新开终端生效。
+          </td>
+          <td>
+            写入 <code>HKCU\Environment</code>：<code>VULKARA_DIR_ROOT</code>、<code>VULKARA_SDK_ROOT</code>；
+            <code>Path</code> 用 <code>REG_EXPAND_SZ</code> 写入，保留 <code>%USERPROFILE%</code> 等变量、已有空条目与尾分号。
+          </td>
+        </tr>
+        <tr>
+          <td>Linux（deb / rpm）</td>
+          <td>安装根目录的 shim <code>vkx</code>，并链接到 <code>/usr/bin/vkx</code>。</td>
+          <td>
+            写入 <code>/etc/profile.d/vulkara-&lt;executable&gt;.sh</code>，只在登录 shell 加载；
+            图形桌面直接打开的非登录终端可能看不到这两个变量，但 <code>/usr/bin/vkx</code> 仍可用。
+          </td>
+        </tr>
+        <tr>
+          <td>Linux AppImage / macOS</td>
+          <td>
+            不执行安装后脚本：AppImage 不写 <code>PATH</code> 或环境变量；macOS 的 <code>.app</code> 内有
+            <code>Contents/vkx</code>，但不会加入 <code>PATH</code>。需要手动调用完整路径或自行加别名。
+          </td>
+          <td>不会持久化；应用自身拉起的子进程与终端由应用运行时设置。</td>
+        </tr>
+      </table>
+
       <p>
-        Windows 与 Linux 安装器会把安装目录写入持久化环境变量 <code>VULKARA_DIR_ROOT</code>，把 SDK 目录写入
-        <code>VULKARA_SDK_ROOT</code>：Windows 写入用户环境变量并把安装目录加入 <code>PATH</code>（安装目录里是内置 CLI 的硬链接 <code>vkx.exe</code>），
-        Linux 写入 <code>/etc/profile.d</code> 并把 <code>/usr/bin/vkx</code> 链接到安装目录的 shim。
-        应用运行时也会为子进程与终端设置这两个值。命令行依次从 <code>VULKARA_SDK_ROOT</code>、CLI 同级的
-        <code>sdk</code>、CLI 同级的 <code>resources/sdk</code>、<code>VULKARA_DIR_ROOT/resources/sdk</code>
-        查找带 <code>sdk.json</code> 的 SDK，因此 Windows 安装根目录的 <code>vkx.exe</code> 即使没有环境变量也能工作。
+        应用运行时（包括从应用打开的终端）始终把 <code>VULKARA_DIR_ROOT</code> 与 <code>VULKARA_SDK_ROOT</code>
+        覆盖为自身安装根和自身 SDK，不继承其他 channel 的值。命令行查找 SDK 时先看自身安装根
+        （CLI 同级 <code>sdk</code>、<code>resources/sdk</code>、macOS <code>Resources/sdk</code>），
+        最后才回退到 <code>VULKARA_SDK_ROOT</code>、<code>VULKARA_DIR_ROOT/resources/sdk</code>，空字符串被忽略。
+        Windows 的 <code>vkx.exe</code> 与 Unix shim（以及 <code>/usr/bin/vkx</code> 软链接）都以自身路径定位安装根，
+        多 channel 并存时不会拿错 SDK。
       </p>
 
       <h4>生成的文件</h4>
@@ -1543,7 +1576,7 @@ console.log(`built ${manifest.id} ${manifest.version} -&gt; ${dist}`)</code></pr
         <tr><th>模板</th><th>文件</th></tr>
         <tr>
           <td>全部</td>
-          <td><code>METAINF</code>、<code>package.json</code>、<code>tsconfig.json</code>、<code>server/main.ts</code>、<code>README.md</code>、<code>.gitignore</code>、<code>script/build.ts</code>、<code>script/pack.ts</code></td>
+          <td><code>METAINF</code>、<code>package.json</code>、<code>tsconfig.json</code>、<code>server/main.ts</code>、<code>README.md</code>、<code>.gitignore</code>、<code>script/build.ts</code>、<code>script/pack.ts</code>、<code>sdk/</code>（SDK 整套副本）</td>
         </tr>
         <tr><td><code>gui</code></td><td>额外 <code>gui/main.tsx</code> + <code>vite.config.ts</code></td></tr>
         <tr><td><code>tui</code></td><td>额外 <code>tui/main.tsx</code></td></tr>
@@ -1556,19 +1589,27 @@ console.log(`built ${manifest.id} ${manifest.version} -&gt; ${dist}`)</code></pr
       </p>
       <pre><span class="path">生成后</span><code>my-project/
 ├── METAINF              # entry: { server: "server/main" }
-├── package.json         # 绝对 file: SDK tarball 依赖 + overrides
+├── package.json         # 相对 file:./sdk/... 依赖 + overrides
 ├── tsconfig.json
 ├── server/main.ts
 ├── script/build.ts
 ├── script/pack.ts
+├── sdk/                 # 本机安装的插件 SDK 副本
 ├── README.md
 └── .gitignore</code></pre>
 
       <p>
-        <code>package.json</code> 把每个 <code>@vulkara/*</code> 依赖写成指向 SDK 目录的绝对 <code>file:</code> 路径
-        （Windows 使用正斜杠），并在 <code>overrides</code> 中重复同一组路径；<code>effect</code> 固定为 SDK 记录的精确版本。
-        这与 <code>$VULKARA_SDK_ROOT/README.md</code> 的说明一致，工程可以在任意目录独立运行 <code>bun install</code>、
-        <code>bun run typecheck</code>、<code>bun run build</code>、<code>bun run pack</code>。
+        <code>package.json</code> 把每个 <code>@vulkara/*</code> 依赖写成工程内相对路径
+        <code>file:./sdk/npm/…</code>，并在 <code>overrides</code> 中重复同一组路径；<code>effect</code> 固定为 SDK
+        记录的精确版本。工程自带 SDK 副本，不依赖安装目录的绝对路径，可以在任意位置独立运行
+        <code>bun install</code>、<code>bun run typecheck</code>、<code>bun run build</code>、<code>bun run pack</code>。
+      </p>
+
+      <p>
+        生成的 <code>script/build.ts</code> 只在 <code>skills/</code> 存在时复制它，权限或磁盘错误会让构建失败而不是
+        静默丢技能。<code>script/pack.ts</code> 调用仓库插件共用的 <code>@vulkara/vkx/pack</code> 确定性打包器：
+        路径固定排序、tar 头 mtime 归零、拒绝非常规文件、拒绝 <code>dist/</code> 里重复的 <code>README.md</code>、
+        支持 <code>VKX_OUT</code>，同一份构建重复打包得到相同 sha256。
       </p>
 
       <p>
@@ -1610,56 +1651,21 @@ console.log(`built ${manifest.id} ${manifest.version} -&gt; ${dist}`)</code></pr
 
       <h3 id="s3-2">3.2 script/pack.ts</h3>
 
-      <pre><span class="path">echo-plugin/script/pack.ts</span><code>import { createHash } from "node:crypto"
-import { mkdir, readdir, readFile } from "node:fs/promises"
-import { homedir } from "node:os"
-import { join, relative, sep } from "node:path"
+      <pre><span class="path">echo-plugin/script/pack.ts</span><code>#!/usr/bin/env bun
+import { pack } from "@vulkara/vkx/pack"
 
-const root = join(import.meta.dir, "..")
-const dist = join(root, "dist")
-const manifest = await Bun.file(join(root, "METAINF")).json()
+const result = await pack()
 
-async function walk(directory: string): Promise&lt;string[]&gt; {
-  const entries = await readdir(directory, { withFileTypes: true })
-  const nested = await Promise.all(
-    entries.map((entry) =&gt; {
-      const full = join(directory, entry.name)
-      return entry.isDirectory() ? walk(full) : [full]
-    }),
-  )
-  return nested.flat()
-}
+console.log(
+  `packed ${result.archive} (${result.entries} entries, ${(result.tarBytes / 1024 / 1024).toFixed(1)} MiB of tar)`,
+)</code></pre>
 
-const paths = (await walk(dist))
-  .map((file) =&gt; relative(dist, file).split(sep).join("/"))
-  .filter((path) =&gt; path !== "METAINF")
-  .sort()
-
-const files: Record&lt;string, Uint8Array&gt; = {}
-const checks: { path: string; sha256: string }[] = []
-
-for (const path of paths) {
-  const bytes = new Uint8Array(await readFile(join(dist, ...path.split("/"))))
-  files[path] = bytes
-  checks.push({ path, sha256: createHash("sha256").update(bytes).digest("hex") })
-}
-
-// README 是插件介绍，从工程根目录取，不经过 dist。
-const readme = new Uint8Array(await readFile(join(root, "README.md")))
-files["README.md"] = readme
-checks.push({ path: "README.md", sha256: createHash("sha256").update(readme).digest("hex") })
-
-files["METAINF"] = new TextEncoder().encode(
-  JSON.stringify({ ...manifest, files: checks }, null, 2) + "\n",
-)
-
-const out = join(homedir(), ".distribution", "plugins", manifest.id, manifest.version)
-await mkdir(out, { recursive: true })
-
-const archive = join(out, `${manifest.id}-${manifest.version}.vkx`)
-await Bun.Archive.write(archive, files, { compress: "gzip", level: 9 })
-
-console.log(`packed ${archive}`)</code></pre>
+      <p>
+        <code>pack()</code> 由 <code>@vulkara/vkx/pack</code> 提供，仓库内插件与 <code>vkx init</code> 生成的工程共用同一份实现：
+        写入带校验和的 <code>METAINF</code>，从工程根目录加入 <code>README.md</code>，按路径排序并写零 mtime 的 ustar 头，
+        最后以 gzip level 9 输出；因此同一份 <code>dist/</code> 重复打包得到相同文件与 sha256。
+        <code>VKX_OUT</code> 可改输出目录，<code>dist/</code> 中出现符号链接等非常规文件或 <code>README.md</code> 会直接报错。
+      </p>
 
       <p>执行：</p>
       <pre><span class="path">终端</span><code>bun run script/pack.ts</code></pre>
@@ -1704,7 +1710,11 @@ console.log(`packed ${archive}`)</code></pre>
         </tr>
         <tr>
           <td>确定性</td>
-          <td><code>Bun.Archive</code> 写入当前时间戳，两次打包 sha256 不同。需要可复现构建请手写 tar 头（见 3.6）。</td>
+          <td>路径固定排序、mtime 归零，同一份构建重复打包得到相同 sha256（实现见 <code>@vulkara/vkx/pack</code>）。</td>
+        </tr>
+        <tr>
+          <td>文件限制</td>
+          <td><code>dist/</code> 只接受普通文件；符号链接等非常规文件和重复的 <code>README.md</code> 会让打包失败。</td>
         </tr>
       </table>
 
@@ -1896,7 +1906,7 @@ Content-Type: application/json
         </tr>
         <tr>
           <td>可复现构建</td>
-          <td>手写 tar 头，路径排序、mtime 归零，参考 <code>plugins/dbro/script/pack.ts</code>。</td>
+          <td>使用共享打包器 <code>@vulkara/vkx/pack</code>，路径排序、mtime 归零（参考 <code>plugins/script/pack.ts</code>）。</td>
           <td>发布、校验</td>
         </tr>
         <tr>

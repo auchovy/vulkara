@@ -8,6 +8,7 @@ import { REGISTRY_TOKEN, REGISTRY_URL } from "../constants"
 import { DesktopPaths } from "../paths"
 import { bundledEmbeddingEnv, embeddingTarget, FALLBACK_MODEL_FILE, MODEL_FILE, serverFileName } from "../service/embedding"
 import { getUserShell, loadShellEnv } from "../service/shell-env"
+import { pluginEnvironment } from "../service/plugin-environment"
 import { registerRendererProtocol, setDockIcon, setProtocolReporter } from "../windows"
 import { scoped } from "../native/logging"
 import { applySpellcheck, spellcheckMenuItems } from "../native/spellcheck"
@@ -35,32 +36,26 @@ export const preferApplicationEnvironment = Effect.gen(function* () {
   // A packaged app reads beside the bundled CLI; a development run reads the repository's resources directory, so
   // `bun run dev:desktop` sees whatever `bun run sdk` last built.
   const resources = app.isPackaged ? process.resourcesPath : (yield* DesktopPaths.resolve).developmentResourcesRoot
+  const plugin = pluginEnvironment({ resources, exists: existsSync })
+
   yield* Effect.sync(() => {
     if (!shellEnv?.XDG_STATE_HOME) delete process.env.XDG_STATE_HOME
 
-    // The plugin SDK ships beside the app because `@vulkara/vkx` is not on npm. The sidecar inherits this, so a
-    // plugin author's shell finds the tarballs the same way the creator skill describes. A value already present in
-    // the user's shell wins, matching the registry overrides below.
-    const sdk = path.join(resources, "sdk")
-
+    // 插件 SDK 随应用发布，因为 `@vulkara/vkx` 不在 npm 上。侧车继承这个环境，
+    // 插件作者按 creator 技能说明就能找到本机的 tarball。自身安装根始终优先于继承的 shell / 进程环境，
+    // 否则多个 channel 并存时会拿到另一个 channel 的 SDK。
     const environment = {
       ...shellEnv,
+      ...plugin,
       VULKARA_EXPERIMENTAL_ICON_DISCOVERY: "true",
       VULKARA_EXPERIMENTAL_FILEWATCHER: "true",
       VULKARA_CLIENT: "desktop",
     }
 
-    if (existsSync(sdk)) {
-      Object.assign(environment, {
-        VULKARA_SDK_ROOT: shellEnv?.VULKARA_SDK_ROOT ?? process.env.VULKARA_SDK_ROOT ?? sdk,
-      })
-    }
-
-    if (app.isPackaged) {
-      Object.assign(environment, {
-        VULKARA_DIR_ROOT:
-          shellEnv?.VULKARA_DIR_ROOT ?? process.env.VULKARA_DIR_ROOT ?? path.dirname(process.resourcesPath),
-      })
+    // 自身安装没有 SDK 时也不能退回继承的值，否则会指向另一个 channel 的 SDK。
+    if (plugin.VULKARA_SDK_ROOT === undefined) {
+      delete environment.VULKARA_SDK_ROOT
+      delete process.env.VULKARA_SDK_ROOT
     }
 
     // Built-in plugins live in the binary; their file assets (skills, Python scripts) ship beside it.

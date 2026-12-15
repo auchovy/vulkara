@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs"
-import { chmod, copyFile, link, readdir, rm, stat, symlink } from "node:fs/promises"
+import { chmod, copyFile, readdir, rm, stat, symlink } from "node:fs/promises"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 
@@ -29,7 +29,8 @@ const rpmNoBuildIdLinksFpm = "--rpm-rpmbuild-define=_build_id_links none"
 const metainfoFpm = (appId: string) =>
   `${path.join(packageDir, "resources", `${appId}.metainfo.xml`)}=/usr/share/metainfo/${appId}.metainfo.xml`
 
-// Debian 和 RPM 的安装后脚本通过 profile.d 持久化 VULKARA_DIR_ROOT / VULKARA_SDK_ROOT，并把 `vkx` 链接到 /usr/bin。
+// Debian 和 RPM 的安装后脚本通过 /etc/profile.d（仅登录 shell 加载）持久化 VULKARA_DIR_ROOT / VULKARA_SDK_ROOT，
+// 并把 `vkx` 链接到 /usr/bin；AppImage 不执行安装脚本，macOS 不写 shell profile。
 // app-builder-lib 的 FpmTarget 按 packages/desktop 解析这些相对路径。
 const linuxVkxScripts = {
   afterInstall: "resources/linux/after-install.sh",
@@ -168,7 +169,7 @@ const getBase = (appId: string): Configuration => {
         : []),
     ],
     // Unix 的 `vkx` 启动脚本放在安装根目录（macOS 是 Contents，Linux 是应用目录），与 resources/ 同级；
-    // Windows 则由 afterPack 在安装根目录生成内置 CLI 的硬链接 vkx.exe。
+    // Windows 不往包里放 vkx.exe，安装时由 NSIS 创建内置 CLI 的硬链接。
     extraFiles: target.os === "win32" ? [] : [{ from: "resources/vkx", to: ".", filter: ["vkx"] }],
     afterPack: async (context) => {
       const arch = Arch[context.arch]
@@ -188,18 +189,13 @@ const getBase = (appId: string): Configuration => {
 
       if ((await stat(version)).size === 0) throw new Error(`Bundled CLI version must be a non-empty file: ${version}`)
 
-      // vkx 按自身所在安装根目录查找 CLI 和 SDK：Unix 用启动脚本，Windows 用 CLI 的硬链接 vkx.exe。
+      // vkx 按自身所在安装根目录查找 CLI 和 SDK：Unix 用启动脚本，Windows 在安装时由 NSIS 创建 vkx.exe 硬链接。
       const platformRoot =
         context.electronPlatformName === "darwin" ? path.join(context.appOutDir, "Contents") : context.appOutDir
 
       if (context.electronPlatformName === "win32") {
-        const vkx = path.join(platformRoot, "vkx.exe")
-        await rm(vkx, { force: true })
-        await link(cli, vkx)
-        const linked = await stat(vkx)
-
-        if (!linked.isFile() || linked.size !== file.size)
-          throw new Error(`Bundled vkx must be a hard link of the CLI: ${vkx}`)
+        // 不在 appOutDir 里放 vkx.exe：7za 打包时不会带 -snh，会把硬链接实体化成第二份 230 MB 文件。
+        await rm(path.join(platformRoot, "vkx.exe"), { force: true })
       } else {
         const shim = path.join(platformRoot, "vkx")
         const shimFile = await stat(shim).catch(() => undefined)

@@ -27,11 +27,15 @@ echo "$VULKARA_SDK_ROOT"
 ls "$VULKARA_SDK_ROOT/npm"
 ```
 
-`VULKARA_SDK_ROOT` is set for every process the app starts, including your shell on Windows and Linux installs.
-When it is empty, the same directory sits beside the app's own resources — `/Applications/Vulkara.app/Contents/Resources/sdk`
-on macOS, `resources\sdk` inside `VULKARA_DIR_ROOT` (the installation directory) on Windows, `resources/sdk` beside
-the executable on Linux — but the variable is the source of truth. If none exists, this build has no SDK: tell the
-user and stop. Do not pull `@vulkara/*` from the network.
+The app sets `VULKARA_DIR_ROOT` and `VULKARA_SDK_ROOT` for every process it starts, including terminals opened
+inside the app, and always points them at its own installation so several channels can coexist. Persistent shell
+variables are not guaranteed on every platform: the Windows installer writes both to `HKCU\Environment` and adds
+the install root to `PATH`; Linux deb/rpm write `/etc/profile.d` (loaded by login shells only) and link
+`/usr/bin/vkx`; Linux AppImage runs no install scripts and writes nothing; macOS `.app` bundles never modify `PATH`
+or a shell profile. `vkx` itself resolves the SDK from its own install root first — `/Applications/Vulkara.app/Contents/Resources/sdk`
+on macOS, `resources\sdk` inside the installation directory on Windows, `resources/sdk` beside the executable on
+Linux — and only falls back to `VULKARA_SDK_ROOT` and `VULKARA_DIR_ROOT/resources/sdk` (empty values are ignored).
+If none holds `sdk.json`, this build has no SDK: tell the user and stop. Do not pull `@vulkara/*` from the network.
 
 The tree holds tarballs for `@vulkara/vkx`, `@vulkara/schema`, `@vulkara/protocol`, `@vulkara/client`,
 `@vulkara/ai` and `@vulkara/util`. `$VULKARA_SDK_ROOT/README.md` lists their exact versions; they match the running
@@ -52,14 +56,18 @@ vkx init acme-notes --template server --name "Acme Notes"
 cd acme-notes
 ```
 
-`vkx` ships with the app on Windows and Linux; `--template` accepts `server`, `gui` or `tui`. When `vkx` is not on
-`PATH` (macOS, or a shell that has not reloaded), create the project from the templates below instead. The command
-writes the manifest, package files, entries, and build/pack scripts with absolute SDK tarball paths.
+`--template` accepts `server`, `gui` or `tui`. Where `vkx` lives: the Windows installer adds a `vkx.exe` hard link
+in the install root to `PATH`, Linux deb/rpm link `/usr/bin/vkx` to the app's shim (login shells also get the
+environment variables), macOS carries it at `/Applications/Vulkara.app/Contents/vkx` without touching `PATH`, and
+AppImage runs no install scripts. When `vkx` is not on `PATH`, invoke that full path or create the project from the
+templates below instead. The command writes the manifest, package files, entries, and build/pack scripts, and
+copies the SDK tree into `sdk/` so `package.json` can use relative `file:./sdk/npm/...` paths.
 
 Write the project from the templates below when scaffolding by hand: start with
-`mkdir -p acme-notes/{server,script} && cd acme-notes`, then check `SDK="${VULKARA_SDK_ROOT:?}"; ls "$SDK/npm"`. `package.json` depends on every workspace tarball through absolute
-`file:` paths, and repeats them under `overrides`: without the overrides, Bun resolves the tarballs' transitive
-`@vulkara/*` requirements from npm and fails, because those versions were never published.
+`mkdir -p acme-notes/{server,script} && cd acme-notes`, then copy the SDK tree into the project:
+`SDK="${VULKARA_SDK_ROOT:?}"; cp -R "$SDK" ./sdk && ls ./sdk/npm`. `package.json` depends on every workspace tarball
+through relative `file:./sdk/npm/...` paths, and repeats them under `overrides`: without the overrides, Bun resolves
+the tarballs' transitive `@vulkara/*` requirements from npm and fails, because those versions were never published.
 
 ```json
 {
@@ -72,27 +80,27 @@ Write the project from the templates below when scaffolding by hand: start with
     "pack": "bun run script/pack.ts"
   },
   "dependencies": {
-    "@vulkara/vkx": "file:<SDK>/npm/vulkara-vkx-<version>.tgz",
-    "@vulkara/schema": "file:<SDK>/npm/vulkara-schema-<version>.tgz",
-    "@vulkara/protocol": "file:<SDK>/npm/vulkara-protocol-<version>.tgz",
-    "@vulkara/client": "file:<SDK>/npm/vulkara-client-<version>.tgz",
-    "@vulkara/ai": "file:<SDK>/npm/vulkara-ai-<version>.tgz",
-    "@vulkara/util": "file:<SDK>/npm/vulkara-util-<version>.tgz",
+    "@vulkara/vkx": "file:./sdk/npm/vulkara-vkx-<version>.tgz",
+    "@vulkara/schema": "file:./sdk/npm/vulkara-schema-<version>.tgz",
+    "@vulkara/protocol": "file:./sdk/npm/vulkara-protocol-<version>.tgz",
+    "@vulkara/client": "file:./sdk/npm/vulkara-client-<version>.tgz",
+    "@vulkara/ai": "file:./sdk/npm/vulkara-ai-<version>.tgz",
+    "@vulkara/util": "file:./sdk/npm/vulkara-util-<version>.tgz",
     "effect": "<effect version>"
   },
   "overrides": {
-    "@vulkara/vkx": "file:<SDK>/npm/vulkara-vkx-<version>.tgz",
-    "@vulkara/schema": "file:<SDK>/npm/vulkara-schema-<version>.tgz",
-    "@vulkara/protocol": "file:<SDK>/npm/vulkara-protocol-<version>.tgz",
-    "@vulkara/client": "file:<SDK>/npm/vulkara-client-<version>.tgz",
-    "@vulkara/ai": "file:<SDK>/npm/vulkara-ai-<version>.tgz",
-    "@vulkara/util": "file:<SDK>/npm/vulkara-util-<version>.tgz"
+    "@vulkara/vkx": "file:./sdk/npm/vulkara-vkx-<version>.tgz",
+    "@vulkara/schema": "file:./sdk/npm/vulkara-schema-<version>.tgz",
+    "@vulkara/protocol": "file:./sdk/npm/vulkara-protocol-<version>.tgz",
+    "@vulkara/client": "file:./sdk/npm/vulkara-client-<version>.tgz",
+    "@vulkara/ai": "file:./sdk/npm/vulkara-ai-<version>.tgz",
+    "@vulkara/util": "file:./sdk/npm/vulkara-util-<version>.tgz"
   }
 }
 ```
 
-Replace `<SDK>` with the absolute path and every `<version>` with the names `ls` printed. On Windows, write those
-`file:` values with forward slashes (`file:C:/…`), or Bun misreads the path. Then:
+Replace every `<version>` with the names `ls ./sdk/npm` printed. On Windows, write those `file:` values with forward
+slashes (`file:./sdk/...`), or Bun misreads the path. Then:
 
 ```bash
 bun install
@@ -100,8 +108,9 @@ bun run build
 bun run pack
 ```
 
-`bun install` also fetches third-party packages (`effect`, `@ai-sdk/*`, `gray-matter`, …) from npm; the workspace
-tarballs cover everything else.
+`bun install` also fetches third-party packages (`effect`, `@ai-sdk/*`, `gray-matter`, …) from npm; the vendored
+`@vulkara/*` tarballs cover everything else. Keeping the `sdk/` copy in the project means upgrading or uninstalling
+the app later does not break `bun install`.
 
 ## Develop without building
 
@@ -127,6 +136,7 @@ The same plugin can later be packed and installed as a `.vkx`; nothing about the
 ├── METAINF                 # required: the manifest
 ├── README.md               # required: user-facing introduction, shown on the plugin page
 ├── package.json            # required: dependencies and scripts
+├── sdk/                    # vendored @vulkara/* tarballs used by file: dependencies
 ├── tsconfig.json           # recommended: editor and typechecking
 ├── vite.config.ts          # only when there is a GUI
 ├── server/
@@ -365,6 +375,7 @@ GUI constraints:
 `script/build.ts`:
 
 ```ts
+import { existsSync } from "node:fs"
 import { cp, mkdir, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 
@@ -389,7 +400,10 @@ if (!build.success) {
   process.exit(1)
 }
 
-await cp(join(root, "skills"), join(dist, "skills"), { recursive: true }).catch(() => undefined)
+// Only copy skills when the directory exists; permission or disk errors must fail the build.
+if (existsSync(join(root, "skills"))) {
+  await cp(join(root, "skills"), join(dist, "skills"), { recursive: true })
+}
 await cp(join(root, "METAINF"), join(dist, "METAINF"))
 
 await writeFile(
@@ -418,57 +432,19 @@ output. The build never rewrites `METAINF`; `entry.server` stays `server/main`.
 `script/pack.ts`:
 
 ```ts
-import { createHash } from "node:crypto"
-import { mkdir, readdir, readFile } from "node:fs/promises"
-import { homedir } from "node:os"
-import { join, relative, sep } from "node:path"
+#!/usr/bin/env bun
+import { pack } from "@vulkara/vkx/pack"
 
-const root = join(import.meta.dir, "..")
-const dist = join(root, "dist")
-const manifest = await Bun.file(join(root, "METAINF")).json()
+const result = await pack()
 
-async function walk(directory: string): Promise<string[]> {
-  const entries = await readdir(directory, { withFileTypes: true })
-  const nested = await Promise.all(
-    entries.map((entry) => {
-      const full = join(directory, entry.name)
-      return entry.isDirectory() ? walk(full) : [full]
-    }),
-  )
-  return nested.flat()
-}
-
-const paths = (await walk(dist))
-  .map((file) => relative(dist, file).split(sep).join("/"))
-  .filter((p) => p !== "METAINF")
-  .sort()
-
-const files: Record<string, Uint8Array> = {}
-const checks: { path: string; sha256: string }[] = []
-
-for (const p of paths) {
-  const bytes = new Uint8Array(await readFile(join(dist, ...p.split("/"))))
-  files[p] = bytes
-  checks.push({ path: p, sha256: createHash("sha256").update(bytes).digest("hex") })
-}
-
-// README is the plugin introduction, taken from the project root instead of dist.
-const readme = new Uint8Array(await readFile(join(root, "README.md")))
-files["README.md"] = readme
-checks.push({ path: "README.md", sha256: createHash("sha256").update(readme).digest("hex") })
-
-files["METAINF"] = new TextEncoder().encode(
-  JSON.stringify({ ...manifest, files: checks }, null, 2) + "\n",
+console.log(
+  `packed ${result.archive} (${result.entries} entries, ${(result.tarBytes / 1024 / 1024).toFixed(1)} MiB of tar)`,
 )
-
-const out = join(homedir(), ".distribution", "plugins", manifest.id, manifest.version)
-await mkdir(out, { recursive: true })
-
-const archive = join(out, `${manifest.id}-${manifest.version}.vkx`)
-await Bun.Archive.write(archive, files, { compress: "gzip", level: 9 })
-
-console.log(`packed ${archive}`)
 ```
+
+`pack()` is the shared deterministic packer from `@vulkara/vkx/pack`, used by repository plugins and generated
+projects alike: it sorts paths, writes zero-mtime ustar headers, rejects non-regular files and a duplicate
+`README.md` in `dist/`, and honours `VKX_OUT` for the output directory.
 
 Packing rules:
 
@@ -476,8 +452,9 @@ Packing rules:
 - The pack script rewrites `files` with the sha256 of every file; `METAINF` lists itself only in the archive.
 - The root must contain `README.md`: it is the plugin introduction, shown on the detail page, so write it for the
   user and keep build commands and directory trees out of it.
+- Paths are sorted and mtimes are zeroed, so packing the same build twice yields the same archive and sha256.
 - One version directory holds exactly one `.vkx`.
-- Output: `~/.distribution/plugins/<id>/<version>/<id>-<version>.vkx`.
+- Output: `~/.distribution/plugins/<id>/<version>/<id>-<version>.vkx`, or `VKX_OUT` when set.
 - The installer verifies sha256 for integrity only; there is no signature and no origin check.
 
 ## Icons
@@ -529,9 +506,9 @@ Icon self-check:
 - [ ] `METAINF.id` equals the `id` in `server/main.ts`.
 - [ ] `entry.server` is `server/main`; `entry.gui`, if present, is `gui/main`.
 - [ ] `externals` contains `effect`, `@vulkara/vkx` and `@vulkara/schema`.
-- [ ] `package.json` points every `@vulkara/*` dependency at `$VULKARA_SDK_ROOT/npm` with absolute `file:` paths,
-      repeats them under `overrides`, and uses the app's `effect` version.
-- [ ] `bun install` succeeds without reaching npm for `@vulkara/*`.
+- [ ] `sdk/` contains the copied SDK tree and `package.json` points every `@vulkara/*` dependency at
+      `file:./sdk/npm/...`, repeats them under `overrides`, and uses the app's `effect` version.
+- [ ] `bun install` succeeds without reaching npm for `@vulkara/*`, even after the app is upgraded or uninstalled.
 - [ ] `display.name` and `display.description` are non-empty.
 - [ ] `skills[].path` points at a real file and the skill is registered in `activate`.
 - [ ] `bun run build` produces `dist/server/main.js`.

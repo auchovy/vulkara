@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs"
-import { mkdir, readdir, stat, writeFile } from "node:fs/promises"
+import { cp, mkdir, readdir, stat, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { Schema } from "effect"
 
@@ -66,13 +66,20 @@ export function resolveSdkRoot(
   execPath: string = process.execPath,
 ) {
   const executableDirectory = path.dirname(execPath)
+  const parent = path.dirname(executableDirectory)
   const candidates = [
-    env.VULKARA_SDK_ROOT,
+    // 先找自身安装根：多 channel 并存时继承的 VULKARA_SDK_ROOT 可能指向另一个安装。
     path.join(executableDirectory, "sdk"),
+    // macOS 应用包的资源目录首字母大写：Contents/vkx 同级是 Resources，Contents/MacOS 的上一级也是。
+    ...(path.basename(executableDirectory) === "Contents"
+      ? [path.join(executableDirectory, "Resources", "sdk")]
+      : []),
+    ...(path.basename(parent) === "Contents" ? [path.join(parent, "Resources", "sdk")] : []),
     // Windows 安装根目录的 vkx.exe 与 resources/sdk 同级，不依赖环境变量也能找到 SDK。
     path.join(executableDirectory, "resources", "sdk"),
+    env.VULKARA_SDK_ROOT,
     env.VULKARA_DIR_ROOT ? path.join(env.VULKARA_DIR_ROOT, "resources", "sdk") : undefined,
-  ].filter((candidate): candidate is string => candidate !== undefined)
+  ].filter((candidate): candidate is string => typeof candidate === "string" && candidate.trim().length > 0)
   const found = candidates.find((candidate) => existsSync(path.join(candidate, "sdk.json")))
   if (found) return found
   throw new Error(
@@ -114,21 +121,20 @@ export function displayNameFromDirectory(directoryName: string) {
   return words.join(" ") || "Vulkara Plugin"
 }
 
-function fileDependency(root: string, tarball: string) {
-  return `file:${path.join(root, tarball).replaceAll("\\", "/")}`
+// 生成工程把 SDK 整套复制到 `sdk/` 下，依赖用工程内相对路径，应用升级或卸载后工程仍然独立可用。
+function fileDependency(tarball: string) {
+  return `file:./sdk/${tarball.replaceAll("\\", "/")}`
 }
 
 interface ProjectOptions {
-  readonly directoryName: string
   readonly id: string
   readonly displayName: string
   readonly template: Template
   readonly sdk: SdkManifest
-  readonly sdkRoot: string
 }
 
 function projectFiles(options: ProjectOptions) {
-  const { id, displayName, template, sdk, sdkRoot } = options
+  const { id, displayName, template, sdk } = options
   const description =
     template === "gui"
       ? "A Vulkara plugin with a desktop interface."
@@ -154,7 +160,7 @@ function projectFiles(options: ProjectOptions) {
     SDK_PACKAGES.map((name) => {
       const pkg = sdk.packages[name]
       if (pkg === undefined) throw new Error(`The Vulkara plugin SDK is missing ${name}`)
-      return [name, fileDependency(sdkRoot, pkg.tarball)]
+      return [name, fileDependency(pkg.tarball)]
     }),
   )
   const devDependencies: Record<string, string> = {
@@ -317,7 +323,8 @@ function buildScript(template: Template) {
     template === "tui"
       ? `\n// TUI 宿主直接加载 .tsx 源码，所以把 tui 目录复制到服务端产物旁边。\nawait cp(join(root, "tui"), join(dist, "tui"), { recursive: true })\n`
       : ""
-  return `import { cp, mkdir, rm, writeFile } from "node:fs/promises"
+  return `import { existsSync } from "node:fs"
+import { cp, mkdir, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 
 const root = join(import.meta.dir, "..")
@@ -341,7 +348,10 @@ if (!build.success) {
   process.exit(1)
 }
 
-await cp(join(root, "skills"), join(dist, "skills"), { recursive: true }).catch(() => undefined)
+// 只在 skills 目录存在时复制；权限或磁盘错误必须让构建失败，不能当成没有 skills。
+if (existsSync(join(root, "skills"))) {
+  await cp(join(root, "skills"), join(dist, "skills"), { recursive: true })
+}
 await cp(join(root, "METAINF"), join(dist, "METAINF"))
 ${tui}
 await writeFile(
@@ -363,56 +373,15 @@ console.log(\`built \${manifest.id} \${manifest.version} -> \${dist}\`)
 `
 }
 
-const packScript = `import { createHash } from "node:crypto"
-import { mkdir, readdir, readFile } from "node:fs/promises"
-import { homedir } from "node:os"
-import { join, relative, sep } from "node:path"
+const packScript = `#!/usr/bin/env bun
+import { pack } from "@vulkara/vkx/pack"
 
-const root = join(import.meta.dir, "..")
-const dist = join(root, "dist")
-const manifest = await Bun.file(join(root, "METAINF")).json()
+// 与仓库插件共用同一套确定性打包器：路径有序、mtime 归零、检查非常规文件并处理 VKX_OUT。
+const result = await pack()
 
-async function walk(directory: string): Promise<string[]> {
-  const entries = await readdir(directory, { withFileTypes: true })
-  const nested = await Promise.all(
-    entries.map((entry) => {
-      const full = join(directory, entry.name)
-      return entry.isDirectory() ? walk(full) : [full]
-    }),
-  )
-  return nested.flat()
-}
-
-const paths = (await walk(dist))
-  .map((file) => relative(dist, file).split(sep).join("/"))
-  .filter((p) => p !== "METAINF")
-  .sort()
-
-const files: Record<string, Uint8Array> = {}
-const checks: { path: string; sha256: string }[] = []
-
-for (const p of paths) {
-  const bytes = new Uint8Array(await readFile(join(dist, ...p.split("/"))))
-  files[p] = bytes
-  checks.push({ path: p, sha256: createHash("sha256").update(bytes).digest("hex") })
-}
-
-// README 取项目根目录的插件介绍，而不是 dist 里的副本。
-const readme = new Uint8Array(await readFile(join(root, "README.md")))
-files["README.md"] = readme
-checks.push({ path: "README.md", sha256: createHash("sha256").update(readme).digest("hex") })
-
-files["METAINF"] = new TextEncoder().encode(
-  JSON.stringify({ ...manifest, files: checks }, null, 2) + "\\n",
+console.log(
+  \`packed \${result.archive} (\${result.entries} entries, \${(result.tarBytes / 1024 / 1024).toFixed(1)} MiB of tar)\`,
 )
-
-const out = join(homedir(), ".distribution", "plugins", manifest.id, manifest.version)
-await mkdir(out, { recursive: true })
-
-const archive = join(out, \`\${manifest.id}-\${manifest.version}.vkx\`)
-await Bun.Archive.write(archive, files, { compress: "gzip", level: 9 })
-
-console.log(\`packed \${archive}\`)
 `
 
 export async function scaffold(options: {
@@ -433,7 +402,7 @@ export async function scaffold(options: {
     if ((await readdir(directory)).length > 0) throw new Error(`Directory is not empty: ${directory}`)
   }
 
-  const files = projectFiles({ directoryName, id, displayName, template: options.template, sdk, sdkRoot: options.sdkRoot })
+  const files = projectFiles({ id, displayName, template: options.template, sdk })
   await mkdir(directory, { recursive: true })
   await Promise.all(
     Object.entries(files).map(async ([name, content]) => {
@@ -442,6 +411,8 @@ export async function scaffold(options: {
       await writeFile(target, content, "utf8")
     }),
   )
+  // 把匹配本机安装版本的 SDK 整套放进工程，避免应用升级、卸载后绝对路径依赖失效。
+  await cp(options.sdkRoot, path.join(directory, "sdk"), { recursive: true })
 
   return { directory, id, name: displayName }
 }

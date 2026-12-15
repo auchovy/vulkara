@@ -96,9 +96,18 @@ test.each(channels)("channel identity for $channel", async ({ channel, appId, fe
   )
 })
 
-test("Windows installs the CLI hard link instead of a shell script", () => {
+test("Windows installs the CLI hard link instead of a shell script", async () => {
   const config = load("prod", "windows-x64")
   expect(config.extraFiles).toEqual([])
+  expect(config.files).toContain("!resources/vkx{,/**/*}")
+
+  // 打包产物里不能带 vkx.exe，否则 7za 解包时会把它变成第二份 230 MB 实体；
+  // 安装器在安装根目录创建指向内置 CLI 的硬链接，并用 REG_EXPAND_SZ 保留 PATH 中的变量。
+  const include = await Bun.file(path.join(import.meta.dirname, "resources/windows/installer.nsh")).text()
+  expect(include).toContain("CreateHardLinkW")
+  expect(include).toContain('!insertmacro vulkaraLinkCli')
+  expect(include).toContain("WriteRegExpandStr")
+  expect(include).not.toMatch(/WriteRegStr[^\n]*Path/)
 })
 
 test("legacy Linux launcher stays hidden", async () => {

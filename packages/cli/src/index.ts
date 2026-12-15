@@ -1,6 +1,5 @@
 #!/usr/bin/env bun
 
-import path from "node:path"
 import { ensurePluginRuntime } from "@vulkara/vkx/runtime"
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { Cause, Effect } from "effect"
@@ -19,6 +18,7 @@ import { EffectFlock } from "@vulkara/util/effect-flock"
 import { Heap } from "./heap"
 import { CpuProfile } from "./cpu-profile"
 import { ShutdownDeadline } from "./shutdown-deadline"
+import { invokedAsVkx } from "./invocation"
 
 // Keep requests to the local service off any proxy. Bun reads lowercase `no_proxy` alone whenever it is set, so both
 // spellings get the same merged list.
@@ -40,10 +40,9 @@ if (process.env.VULKARA_SSH_ASKPASS_PORT) {
   process.exit(await Effect.runPromise(askpass.pipe(Effect.provide(NodeServices.layer))))
 }
 
-// vkx.exe 在 Windows 上是内置 CLI 的硬链接，进程名决定使用以 vkx 为根的独立命令树。
-const invokedAsVkx = path.basename(process.execPath).replace(/\.exe$/i, "").toLowerCase() === "vkx"
-const CommandsRoot = invokedAsVkx ? VkxCommands : Commands
-const Handlers = invokedAsVkx
+const asVkx = invokedAsVkx(process.execPath)
+const CommandsRoot = asVkx ? VkxCommands : Commands
+const Handlers = asVkx
   ? Runtime.handlers(VkxCommands, { init: () => import("./commands/handlers/vkx/init") })
   : Runtime.handlers(Commands, {
       $: () => import("./commands/handlers/default"),

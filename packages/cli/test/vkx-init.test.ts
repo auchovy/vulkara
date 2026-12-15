@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { mkdir, mkdtemp, rm } from "node:fs/promises"
+import { mkdir, mkdtemp, rm, symlink } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 import {
@@ -38,7 +38,7 @@ async function fakeSdk(root: string): Promise<SdkManifest> {
 }
 
 describe("vkx init", () => {
-  test("resolves the SDK from the environment before the executable and install root", async () => {
+  test("prefers its own install root over inherited environment variables", async () => {
     const dir = await mkdtemp(path.join(os.tmpdir(), "vulkara-sdk-"))
     const envSdk = path.join(dir, "env")
     const appSdk = path.join(dir, "app", "sdk")
@@ -49,12 +49,29 @@ describe("vkx init", () => {
       await Bun.write(path.join(appSdk, "sdk.json"), "{}")
       await Bun.write(path.join(installSdk, "sdk.json"), "{}")
 
-      expect(resolveSdkRoot({ VULKARA_SDK_ROOT: envSdk }, path.join(dir, "app", "vulkara-cli"))).toBe(envSdk)
+      // 自身安装根的 SDK 优先；环境变量只在自身目录找不到时作为回退。
+      expect(resolveSdkRoot({ VULKARA_SDK_ROOT: envSdk }, path.join(dir, "app", "vulkara-cli"))).toBe(appSdk)
       expect(resolveSdkRoot({}, path.join(dir, "app", "vulkara-cli"))).toBe(appSdk)
       expect(resolveSdkRoot({ VULKARA_DIR_ROOT: install }, path.join(dir, "app", "vulkara-cli"))).toBe(appSdk)
+      expect(resolveSdkRoot({ VULKARA_SDK_ROOT: envSdk }, path.join(install, "vkx.exe"))).toBe(installSdk)
       expect(resolveSdkRoot({}, path.join(install, "vkx.exe"))).toBe(installSdk)
-      expect(resolveSdkRoot({ VULKARA_DIR_ROOT: install }, path.join(dir, "bin", "vulkara-cli"))).toBe(installSdk)
-      expect(() => resolveSdkRoot({}, path.join(dir, "bin", "vulkara-cli"))).toThrow("VULKARA_SDK_ROOT")
+
+      // macOS 的 Contents/vkx 与 Contents/MacOS/vulkara-cli 都能从自身包内找到 SDK。
+      const macSdk = path.join(dir, "Vulkara.app", "Contents", "Resources", "sdk")
+      await Bun.write(path.join(macSdk, "sdk.json"), "{}")
+      const macContents = path.join(dir, "Vulkara.app", "Contents")
+      expect(resolveSdkRoot({ VULKARA_SDK_ROOT: envSdk }, path.join(macContents, "vkx"))).toBe(macSdk)
+      expect(resolveSdkRoot({ VULKARA_SDK_ROOT: envSdk }, path.join(macContents, "MacOS", "vulkara-cli"))).toBe(
+        macSdk,
+      )
+
+      // 开发运行没有同级 SDK 时，环境变量和 VULKARA_DIR_ROOT 依次生效；空字符串必须被忽略。
+      const dev = path.join(dir, "bin", "vulkara-cli")
+      expect(resolveSdkRoot({ VULKARA_SDK_ROOT: envSdk }, dev)).toBe(envSdk)
+      expect(resolveSdkRoot({ VULKARA_SDK_ROOT: "", VULKARA_DIR_ROOT: install }, dev)).toBe(installSdk)
+      expect(resolveSdkRoot({ VULKARA_DIR_ROOT: install }, dev)).toBe(installSdk)
+      expect(() => resolveSdkRoot({}, dev)).toThrow("VULKARA_SDK_ROOT")
+      expect(() => resolveSdkRoot({ VULKARA_SDK_ROOT: "" }, dev)).toThrow("VULKARA_SDK_ROOT")
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
@@ -68,7 +85,7 @@ describe("vkx init", () => {
     expect(displayNameFromDirectory("acme-notes")).toBe("Acme Notes")
   })
 
-  test("scaffolds server, gui and tui projects with absolute SDK tarballs", async () => {
+  test("scaffolds server, gui and tui projects with a vendored SDK", async () => {
     const dir = await mkdtemp(path.join(os.tmpdir(), "vulkara-vkx-init-"))
     const sdkRoot = path.join(dir, "sdk")
     try {
@@ -88,10 +105,14 @@ describe("vkx init", () => {
 
         const pkg = await Bun.file(path.join(project, "package.json")).json()
         for (const name of SDK_PACKAGES) {
-          const expected = `file:${path.join(sdkRoot, "npm", `${name.replace("@", "").replace("/", "-")}-3.6.2.tgz`).replaceAll("\\", "/")}`
+          const tarball = `npm/${name.replace("@", "").replace("/", "-")}-3.6.2.tgz`
+          const expected = `file:./sdk/${tarball}`
           expect(pkg.dependencies[name]).toBe(expected)
           expect(pkg.overrides[name]).toBe(expected)
+          // 工程自带 SDK 副本，应用升级或卸载后 bun install 仍能解析。
+          expect(await Bun.file(path.join(project, "sdk", tarball)).exists()).toBe(true)
         }
+        expect(await Bun.file(path.join(project, "sdk", "sdk.json")).exists()).toBe(true)
         expect(pkg.dependencies.effect).toBe("4.1.0")
         expect(pkg.scripts.typecheck).toBe("tsc --noEmit")
         expect(await Bun.file(path.join(project, "server/main.ts")).exists()).toBe(true)
@@ -118,6 +139,62 @@ describe("vkx init", () => {
       const file = path.join(dir, "file.txt")
       await Bun.write(file, "x")
       await expect(scaffold({ directory: file, template: "server", sdkRoot })).rejects.toThrow("Not a directory")
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  test("runs the generated build and pack scripts end to end", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "vulkara-vkx-run-"))
+    const sdkRoot = path.join(dir, "sdk")
+    const project = path.join(dir, "acme-notes")
+    const out = path.join(dir, "out")
+    try {
+      await fakeSdk(sdkRoot)
+      await scaffold({ directory: project, template: "server", sdkRoot })
+      await Bun.write(path.join(project, "skills", "demo", "SKILL.md"), "---\nname: Demo\n---\n")
+
+      // 测试用工作区的 @vulkara/vkx 解析 `@vulkara/vkx/pack`，不联网安装第三方依赖。
+      await mkdir(path.join(project, "node_modules", "@vulkara"), { recursive: true })
+      await symlink(
+        path.resolve(import.meta.dir, "../../vkx"),
+        path.join(project, "node_modules", "@vulkara", "vkx"),
+        process.platform === "win32" ? "junction" : "dir",
+      )
+
+      const run = async (script: string, env: Record<string, string> = {}) => {
+        const result = Bun.spawn([process.execPath, "run", script], {
+          cwd: project,
+          env: { ...process.env, ...env },
+          stdout: "pipe",
+          stderr: "pipe",
+        })
+        const [stdout, stderr, code] = await Promise.all([
+          new Response(result.stdout).text(),
+          new Response(result.stderr).text(),
+          result.exited,
+        ])
+        expect(code, `${stdout}\n${stderr}`).toBe(0)
+      }
+
+      await run("script/build.ts")
+      expect(await Bun.file(path.join(project, "dist", "server", "main.js")).exists()).toBe(true)
+      expect(await Bun.file(path.join(project, "dist", "skills", "demo", "SKILL.md")).exists()).toBe(true)
+
+      await run("script/pack.ts", { VKX_OUT: out })
+      const archivePath = path.join(out, "acme-notes-0.1.0.vkx")
+      const archive = new Bun.Archive(new Uint8Array(await Bun.file(archivePath).bytes()))
+      const entries = await archive.files()
+      expect([...entries.keys()].sort()).toEqual(
+        ["METAINF", "README.md", "package.json", "server/main.js", "skills/demo/SKILL.md"].sort(),
+      )
+      const packed = JSON.parse(await entries.get("METAINF")!.text())
+      expect(packed.files.map((file: { path: string }) => file.path)).toEqual([
+        "package.json",
+        "server/main.js",
+        "skills/demo/SKILL.md",
+        "README.md",
+      ])
     } finally {
       await rm(dir, { recursive: true, force: true })
     }

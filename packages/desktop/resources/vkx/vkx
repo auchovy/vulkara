@@ -12,19 +12,27 @@ while [ -h "$self" ]; do
   esac
 done
 root=$(cd "$(dirname "$self")" && pwd)
-cli="$root/resources/vulkara-cli"
+# macOS 应用包的资源目录首字母大写，优先检查它，避免在大小写不敏感的文件系统上写出不规范路径。
+if [ -d "$root/Resources" ]; then
+  resources="$root/Resources"
+else
+  resources="$root/resources"
+fi
+cli="$resources/vulkara-cli"
 
 if [ ! -x "$cli" ]; then
   echo "vkx: cannot find $cli" >&2
   exit 127
 fi
 
-: "${VULKARA_DIR_ROOT:=$root}"
+# 强制使用自身安装根和 SDK，避免继承的 VULKARA_* 指向另一个 channel。
+VULKARA_DIR_ROOT="$root"
 export VULKARA_DIR_ROOT
-
-if [ -z "$VULKARA_SDK_ROOT" ] && [ -d "$root/resources/sdk" ]; then
-  VULKARA_SDK_ROOT="$root/resources/sdk"
+if [ -f "$resources/sdk/sdk.json" ]; then
+  VULKARA_SDK_ROOT="$resources/sdk"
   export VULKARA_SDK_ROOT
+else
+  unset VULKARA_SDK_ROOT
 fi
 
 exec "$cli" vkx "$@"

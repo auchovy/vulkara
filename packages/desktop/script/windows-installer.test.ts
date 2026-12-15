@@ -140,7 +140,17 @@ windows(
 
       if (result.code !== 0) return undefined
 
-      return result.stdout.match(new RegExp(`REG_\\w+\\s+(.*?)\\r?$`, "m"))?.[1]
+      const match = result.stdout.match(new RegExp(`^\\s*${value}\\s+(REG_\\w+)\\s+(.*?)\\r?$`, "m"))
+
+      return match ? { type: match[1], value: match[2] } : undefined
+    }
+
+    const setPath = async (value: string | undefined, type = "REG_SZ") => {
+      if (value === undefined) {
+        await installer.run(["reg.exe", "delete", envKey, "/v", "Path", "/f"])
+      } else {
+        await installer.run(["reg.exe", "add", envKey, "/v", "Path", "/t", type, "/d", value, "/f"])
+      }
     }
 
     try {
@@ -148,7 +158,6 @@ windows(
       const sdk = path.join(install, "resources", "sdk")
       await mkdir(sdk, { recursive: true })
       await Bun.write(path.join(sdk, "sdk.json"), "{}")
-      await installer.run(["reg.exe", "add", envKey, "/v", "Path", "/d", "C:\\Existing;D:\\Tools", "/f"])
 
       const installExe = await installer.compile(
         "env-install",
@@ -156,25 +165,120 @@ windows(
   !insertmacro customInstall`,
       )
 
-      expect((await installer.run([installExe])).code).toBe(0)
-      expect(await query("VULKARA_DIR_ROOT")).toBe(install)
-      expect(await query("VULKARA_SDK_ROOT")).toBe(sdk)
-      expect(await query("Path")).toBe(`C:\\Existing;D:\\Tools;${install}`)
-
-      // 重复安装不会在 PATH 里留下重复条目。
-      expect((await installer.run([installExe])).code).toBe(0)
-      expect(await query("Path")).toBe(`C:\\Existing;D:\\Tools;${install}`)
-
       const uninstallExe = await installer.compile(
         "env-uninstall",
         `  StrCpy $INSTDIR "$EXEDIR\\app"
   !insertmacro customUnInstall`,
       )
 
+      const pathCases = [
+        {
+          name: "creates PATH when it is missing",
+          initial: undefined,
+          after: install,
+          removed: undefined,
+        },
+        {
+          name: "appends to a plain PATH",
+          initial: "C:\\Existing;D:\\Tools",
+          after: `C:\\Existing;D:\\Tools;${install}`,
+          removed: "C:\\Existing;D:\\Tools",
+        },
+        {
+          name: "keeps variables, empty entries and a trailing separator",
+          initial: "%USERPROFILE%\\bin;;C:\\Existing;",
+          type: "REG_EXPAND_SZ",
+          after: `%USERPROFILE%\\bin;;C:\\Existing;${install}`,
+          removed: "%USERPROFILE%\\bin;;C:\\Existing;",
+        },
+        {
+          name: "does not duplicate an existing entry regardless of case",
+          initial: `${install.toUpperCase()};C:\\Other`,
+          after: `${install.toUpperCase()};C:\\Other`,
+          removed: "C:\\Other",
+        },
+        {
+          name: "removes every duplicate of its own entry",
+          initial: `${install};${install}`,
+          after: `${install};${install}`,
+          removed: undefined,
+        },
+        {
+          name: "treats an empty PATH as missing",
+          initial: "",
+          after: install,
+          removed: undefined,
+        },
+      ]
+
+      for (const item of pathCases) {
+        await setPath(item.initial, item.type)
+        expect((await installer.run([installExe])).code, item.name).toBe(0)
+        expect(await query("VULKARA_DIR_ROOT"), item.name).toEqual({ type: "REG_SZ", value: install })
+        expect(await query("VULKARA_SDK_ROOT"), item.name).toEqual({ type: "REG_SZ", value: sdk })
+        expect(await query("Path"), item.name).toEqual({ type: "REG_EXPAND_SZ", value: item.after })
+
+        // 重复安装不会在 PATH 里留下重复条目。
+        expect((await installer.run([installExe])).code, item.name).toBe(0)
+        expect(await query("Path"), item.name).toEqual({ type: "REG_EXPAND_SZ", value: item.after })
+
+        expect((await installer.run([uninstallExe])).code, item.name).toBe(0)
+        expect(await query("VULKARA_DIR_ROOT"), item.name).toBeUndefined()
+        expect(await query("VULKARA_SDK_ROOT"), item.name).toBeUndefined()
+        expect(await query("Path"), item.name).toEqual(
+          item.removed === undefined ? undefined : { type: "REG_EXPAND_SZ", value: item.removed },
+        )
+      }
+    } finally {
+      await installer.run(["reg.exe", "delete", `HKCU\\${uninstallKey}`, "/f"])
+      await installer.cleanup()
+    }
+  },
+  120_000,
+)
+
+windows(
+  "links vkx.exe to the bundled CLI without a second copy in the payload",
+  async () => {
+    const installer = await harness()
+
+    try {
+      const install = path.join(installer.dir, "app")
+      const cli = path.join(install, "resources", "vulkara-cli.exe")
+      await mkdir(path.dirname(cli), { recursive: true })
+      await Bun.write(cli, "bundled cli")
+
+      const exe = await installer.compile(
+        "vkx-link",
+        `  StrCpy $INSTDIR "$EXEDIR\\app"
+  !insertmacro customInstall`,
+      )
+
+      expect((await installer.run([exe])).code).toBe(0)
+      const vkx = path.join(install, "vkx.exe")
+      expect(await Bun.file(vkx).text()).toBe("bundled cli")
+
+      const links = await installer.run(["fsutil.exe", "hardlink", "list", vkx])
+      expect(links.code, `${links.stdout}\n${links.stderr}`).toBe(0)
+      const linked = links.stdout.split(/\r?\n/).filter(Boolean)
+      expect(linked.map((line) => line.toLowerCase()).sort()).toEqual([cli.toLowerCase(), vkx.toLowerCase()].sort())
+
+      // 升级或重复安装会替换链接，仍然只有这两条路径指向同一份实体。
+      expect((await installer.run([exe])).code).toBe(0)
+      const relinked = await installer.run(["fsutil.exe", "hardlink", "list", vkx])
+      expect(relinked.code).toBe(0)
+      expect(relinked.stdout.split(/\r?\n/).filter(Boolean)).toHaveLength(2)
+
+      // 硬链接不在安装清单里，卸载自定义动作必须删除它，不能留下悬空实体。
+      const uninstallExe = await installer.compile(
+        "vkx-link-uninstall",
+        `  StrCpy $INSTDIR "$EXEDIR\\app"
+  !insertmacro customUnInstall`,
+      )
+
       expect((await installer.run([uninstallExe])).code).toBe(0)
-      expect(await query("VULKARA_DIR_ROOT")).toBeUndefined()
-      expect(await query("VULKARA_SDK_ROOT")).toBeUndefined()
-      expect(await query("Path")).toBe("C:\\Existing;D:\\Tools")
+      expect(await Bun.file(vkx).exists()).toBe(false)
+      expect(await Bun.file(cli).exists()).toBe(true)
     } finally {
       await installer.run(["reg.exe", "delete", `HKCU\\${uninstallKey}`, "/f"])
       await installer.cleanup()

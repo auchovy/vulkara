@@ -13,17 +13,19 @@
 !endif
 
 ; 把 DIR 追加到用户 PATH，已存在完整条目时跳过（StrCmp 忽略大小写）。
+; PATH 必须写成 REG_EXPAND_SZ，否则 `%USERPROFILE%\...`、`%JAVA_HOME%\bin` 会变成不展开的字面量。
 !macro vulkaraAddPath DIR
   ReadRegStr $0 HKCU "${VULKARA_ENV_REGISTRY_KEY}" Path
   StrCpy $1 "$0;"
   StrCpy $2 ""
+  StrCpy $4 0
   ${Do}
     StrCpy $3 $1 1
     StrCpy $6 $1 ${NSIS_MAX_STRLEN} 1
     StrCpy $1 $6
     ${If} $3 == ";"
       ${If} $2 == "${DIR}"
-        StrCpy $2 "__vulkara_found__"
+        StrCpy $4 1
         ${ExitDo}
       ${EndIf}
       StrCpy $2 ""
@@ -34,30 +36,37 @@
       ${ExitDo}
     ${EndIf}
   ${Loop}
-  ${If} $2 != "__vulkara_found__"
+  ${If} $4 == 0
     ${If} $0 == ""
-      WriteRegStr HKCU "${VULKARA_ENV_REGISTRY_KEY}" Path "${DIR}"
+      WriteRegExpandStr HKCU "${VULKARA_ENV_REGISTRY_KEY}" Path "${DIR}"
     ${Else}
-      WriteRegStr HKCU "${VULKARA_ENV_REGISTRY_KEY}" Path "$0;${DIR}"
+      ; PATH 已有尾分号时直接追加，避免留下 `;;`；中间的空条目仍原样保留。
+      StrCpy $5 $0 1 -1
+      ${If} $5 == ";"
+        WriteRegExpandStr HKCU "${VULKARA_ENV_REGISTRY_KEY}" Path "$0${DIR}"
+      ${Else}
+        WriteRegExpandStr HKCU "${VULKARA_ENV_REGISTRY_KEY}" Path "$0;${DIR}"
+      ${EndIf}
     ${EndIf}
   ${EndIf}
 !macroend
 
-; 从用户 PATH 中移除 DIR，保留其他条目，删空时移除整个值。
+; 从用户 PATH 中移除 DIR，逐项保留其他条目（包括空条目和尾分号），删空时移除整个值。
 !macro vulkaraRemovePath DIR
   ReadRegStr $0 HKCU "${VULKARA_ENV_REGISTRY_KEY}" Path
   StrCpy $1 "$0;"
   StrCpy $2 ""
   StrCpy $4 ""
+  StrCpy $7 0
   ${Do}
     StrCpy $3 $1 1
     StrCpy $6 $1 ${NSIS_MAX_STRLEN} 1
     StrCpy $1 $6
     ${If} $3 == ";"
-      ${If} $2 != ""
-      ${AndIf} $2 != "${DIR}"
-        ${If} $4 == ""
+      ${If} $2 != "${DIR}"
+        ${If} $7 == 0
           StrCpy $4 "$2"
+          StrCpy $7 1
         ${Else}
           StrCpy $4 "$4;$2"
         ${EndIf}
@@ -73,7 +82,20 @@
   ${If} $4 == ""
     DeleteRegValue HKCU "${VULKARA_ENV_REGISTRY_KEY}" Path
   ${ElseIf} $4 != $0
-    WriteRegStr HKCU "${VULKARA_ENV_REGISTRY_KEY}" Path "$4"
+    WriteRegExpandStr HKCU "${VULKARA_ENV_REGISTRY_KEY}" Path "$4"
+  ${EndIf}
+!macroend
+
+; 把安装根目录的 vkx.exe 指向内置 CLI 的硬链接。打包时不在 app.7z 里放第二份 vkx.exe，
+; 因为 7za 不带 -snh 时会把它解成第二份 230 MB 的实体文件。
+!macro vulkaraLinkCli
+  ${If} ${FileExists} "$INSTDIR\resources\vulkara-cli.exe"
+    Delete "$INSTDIR\vkx.exe"
+    System::Call 'kernel32::CreateHardLinkW(w "$INSTDIR\vkx.exe", w "$INSTDIR\resources\vulkara-cli.exe", p 0) i .R0'
+    ${If} $R0 == 0
+      ; 非 NTFS 文件系统不支持硬链接时退回复制，保证 vkx.exe 仍可运行。
+      CopyFiles /SILENT "$INSTDIR\resources\vulkara-cli.exe" "$INSTDIR\vkx.exe"
+    ${EndIf}
   ${EndIf}
 !macroend
 
@@ -108,6 +130,7 @@
   !insertmacro leaveSharedInstall
 
   ; 为 `vkx` 和开发者终端持久化安装根目录与插件 SDK。安装目录加入 PATH 后，终端里直接运行 `vkx.exe`。
+  !insertmacro vulkaraLinkCli
   WriteRegStr HKCU "${VULKARA_ENV_REGISTRY_KEY}" VULKARA_DIR_ROOT "$INSTDIR"
   ${If} ${FileExists} "$INSTDIR\resources\sdk\sdk.json"
     WriteRegStr HKCU "${VULKARA_ENV_REGISTRY_KEY}" VULKARA_SDK_ROOT "$INSTDIR\resources\sdk"
@@ -141,6 +164,8 @@
 !macro customUnInstall
   ${IfNot} ${isUpdated}
     !insertmacro removeStagedUpdates $INSTDIR
+    ; 硬链接不在安装文件清单里，卸载时必须自己删，否则会留下一个指向已删除 CLI 的实体。
+    Delete "$INSTDIR\vkx.exe"
     ; 只删除仍然指向本安装目录的值，避免删掉其他 channel 的环境变量。
     ReadRegStr $0 HKCU "${VULKARA_ENV_REGISTRY_KEY}" VULKARA_DIR_ROOT
     ${If} $0 == "$INSTDIR"

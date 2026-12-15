@@ -4,8 +4,8 @@ import { cp, mkdir, rm } from "node:fs/promises"
 import path from "node:path"
 
 // The plugin SDK: the workspace packages a plugin outside this repository resolves `@vulkara/*` from. None of them is
-// published to npm, so this tree is the only source. A packaged app ships it beside the bundled CLI and the sidecar
-// exports VULKARA_SDK_ROOT for it (src/main/lifecycle/environment.ts).
+// published to npm, so this tree is the only source. A packaged app ships it beside the bundled CLI, exposes
+// VULKARA_SDK_ROOT for it, and `vkx init` copies the tree into the generated project.
 //
 // Each package is packed by its own `pack` script: it rewrites the TypeScript exports to the built JavaScript and
 // declarations, and `bun pm pack` replaces `workspace:*` and `catalog:` with exact versions. That is what lets
@@ -71,8 +71,9 @@ await Bun.write(
   `# Vulkara plugin SDK ${version}
 
 The development kit for Vulkara plugins. It ships with the app and matches its version, so the declarations here are
-the API the app actually runs. Run \`vkx init <directory>\` to create a standalone plugin project against this tree;
-\`sdk.json\` carries the same versions and tarball paths in machine-readable form.
+the API the app actually runs. Run \`vkx init <directory>\` to create a standalone plugin project: it copies this
+whole tree into the project's \`sdk/\` directory so the project keeps working after the app is upgraded or
+uninstalled; \`sdk.json\` carries the same versions and tarball paths in machine-readable form.
 
 ## Packages
 
@@ -80,35 +81,35 @@ the API the app actually runs. Run \`vkx init <directory>\` to create a standalo
 | --- | --- | --- |
 ${versions.join("\n")}
 
-None of these packages is published to npm. Reference every one of them from a plugin project as an absolute
-\`file:\` dependency, plus \`effect@${effect}\`:
+None of these packages is published to npm. \`vkx init\` already vendors this tree; for a hand-written project copy
+it with \`cp -R "\${VULKARA_SDK_ROOT:?}" ./sdk\`, then reference every package as a relative \`file:./sdk/npm/...\`
+dependency, plus \`effect@${effect}\`:
 
 \`\`\`bash
-SDK="\${VULKARA_SDK_ROOT:?}"
-ls "$SDK/npm"
+ls ./sdk/npm
 \`\`\`
 
 \`\`\`json
 "dependencies": {
-  "@vulkara/vkx": "file:<sdk>/npm/vulkara-vkx-${version}.tgz",
-  "@vulkara/schema": "file:<sdk>/npm/vulkara-schema-${version}.tgz",
-  "@vulkara/protocol": "file:<sdk>/npm/vulkara-protocol-${version}.tgz",
-  "@vulkara/client": "file:<sdk>/npm/vulkara-client-${version}.tgz",
-  "@vulkara/ai": "file:<sdk>/npm/vulkara-ai-${version}.tgz",
-  "@vulkara/util": "file:<sdk>/npm/vulkara-util-${version}.tgz",
+  "@vulkara/vkx": "file:./sdk/npm/vulkara-vkx-${version}.tgz",
+  "@vulkara/schema": "file:./sdk/npm/vulkara-schema-${version}.tgz",
+  "@vulkara/protocol": "file:./sdk/npm/vulkara-protocol-${version}.tgz",
+  "@vulkara/client": "file:./sdk/npm/vulkara-client-${version}.tgz",
+  "@vulkara/ai": "file:./sdk/npm/vulkara-ai-${version}.tgz",
+  "@vulkara/util": "file:./sdk/npm/vulkara-util-${version}.tgz",
   "effect": "${effect}"
 },
 "overrides": {
-  "@vulkara/vkx": "file:<sdk>/npm/vulkara-vkx-${version}.tgz",
-  "@vulkara/schema": "file:<sdk>/npm/vulkara-schema-${version}.tgz",
-  "@vulkara/protocol": "file:<sdk>/npm/vulkara-protocol-${version}.tgz",
-  "@vulkara/client": "file:<sdk>/npm/vulkara-client-${version}.tgz",
-  "@vulkara/ai": "file:<sdk>/npm/vulkara-ai-${version}.tgz",
-  "@vulkara/util": "file:<sdk>/npm/vulkara-util-${version}.tgz"
+  "@vulkara/vkx": "file:./sdk/npm/vulkara-vkx-${version}.tgz",
+  "@vulkara/schema": "file:./sdk/npm/vulkara-schema-${version}.tgz",
+  "@vulkara/protocol": "file:./sdk/npm/vulkara-protocol-${version}.tgz",
+  "@vulkara/client": "file:./sdk/npm/vulkara-client-${version}.tgz",
+  "@vulkara/ai": "file:./sdk/npm/vulkara-ai-${version}.tgz",
+  "@vulkara/util": "file:./sdk/npm/vulkara-util-${version}.tgz"
 }
 \`\`\`
 
-Use the tarball names \`ls\` prints, not the ones in this example: a build can pack a patch version.
+Use the tarball names \`ls ./sdk/npm\` prints, not the ones in this example: a build can pack a patch version.
 
 The \`overrides\` block is required. A tarball declares its siblings at their exact versions, and those versions are
 not on npm; the overrides point every occurrence of them at these files instead. \`bun install\` then resolves the

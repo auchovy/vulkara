@@ -44,7 +44,7 @@ fi
 # 向登录 shell 暴露安装目录、插件 SDK 和 `vkx` 入口。
 APP_DIR='/opt/${sanitizedProductName}'
 PROFILE='/etc/profile.d/vulkara-${executable}.sh'
-if [ -d "$APP_DIR/resources/sdk" ]; then
+if [ -f "$APP_DIR/resources/sdk/sdk.json" ]; then
   cat > "$PROFILE" <<EOF
 # Vulkara plugin development environment (${sanitizedProductName}).
 export VULKARA_DIR_ROOT='$APP_DIR'
