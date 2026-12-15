@@ -297,7 +297,7 @@ describe("Composer submission", () => {
       expect(calls[0]).toBe("keep-preview")
       expect(requests).toHaveLength(1)
       expect(requests[0]?.text).toBe(
-        "The user quoted the following from earlier in the conversation:\n> Selected passage\n\n用户对这段引用做出了以下评论：Compare @src/api.ts",
+        "用户引用了以下来自对话中更早的内容：\n> Selected passage\n\n用户对这段引用做出了以下评论：Compare @src/api.ts",
       )
       expect(requests[0]).toMatchObject({
         delivery,

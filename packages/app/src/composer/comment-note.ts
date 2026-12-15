@@ -59,12 +59,12 @@ export function formatAttachmentReference(input: PromptAttachmentReference) {
 export function formatNoteComment(input: NoteComment) {
   if (!input.comment.trim()) return `The user referenced ${input.live?.subject ?? input.subject}.`
 
-  return `The user made the following comment regarding ${input.live?.subject ?? input.subject}: ${input.comment}`
+  return `用户对 ${input.live?.subject ?? input.subject} 做出了以下评论：${input.comment}`
 }
 
 /** Each quoted line is prefixed, so quoted text cannot end the quote early and read as the user's own words. */
 export function formatQuoteComment(input: QuoteComment) {
-  const quote = `The user quoted the following from ${input.source?.subject ?? "earlier in the conversation"}:\n${input.text
+  const quote = `用户引用了以下来自${input.source?.subject ?? "对话中更早"}的内容：\n${input.text
     .split("\n")
     .map((line) => `> ${line}`)
     .join("\n")}`
@@ -95,27 +95,27 @@ export function formatCommentNote(input: { path: string; selection?: FileSelecti
   const start = input.selection ? Math.min(input.selection.startLine, input.selection.endLine) : undefined
   const end = input.selection ? Math.max(input.selection.startLine, input.selection.endLine) : undefined
 
-  const range =
+  const prefix =
     start === undefined || end === undefined
-      ? "this file"
+      ? `用户对文件 ${input.path} `
       : start === end
-        ? `line ${start}`
-        : `lines ${start} through ${end}`
+        ? `用户对 ${input.path} 的第 ${start} 行`
+        : `用户对 ${input.path} 的第 ${start} 行至第 ${end} 行`
 
-  return `The user made the following comment regarding ${range} of ${input.path}: ${input.comment}`
+  return `${prefix}做出了以下评论：${input.comment}`
 }
 
 export function parseCommentNote(text: string) {
   const match = text.match(
-    /^The user made the following comment regarding (this file|line (\d+)|lines (\d+) through (\d+)) of (.+?): ([\s\S]+)$/,
+    /^用户对(?:文件 (.+?) | (.+?) 的第 (\d+) 行(?:至第 (\d+) 行)?)做出了以下评论：([\s\S]+)$/,
   )
 
   if (!match) return
-  const start = match[2] ? Number(match[2]) : match[3] ? Number(match[3]) : undefined
-  const end = match[2] ? Number(match[2]) : match[4] ? Number(match[4]) : undefined
+  const start = match[3] ? Number(match[3]) : undefined
+  const end = match[4] ? Number(match[4]) : start
 
   return {
-    path: match[5],
+    path: match[1] ?? match[2] ?? "",
     selection:
       start !== undefined && end !== undefined
         ? {
@@ -125,6 +125,6 @@ export function parseCommentNote(text: string) {
             endChar: 0,
           }
         : undefined,
-    comment: match[6],
+    comment: match[5],
   } satisfies PromptComment
 }

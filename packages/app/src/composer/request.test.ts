@@ -152,7 +152,7 @@ describe("buildPromptRequest", () => {
     })
 
     expect(result.text).toBe(
-      'tidy up\nThe user made the following comment regarding the "button.primary" element in browser tab tab_00000000-0000-4000-8000-000000000000 at http://localhost:5173/settings (role button; accessible name "Save"; selector "#settings > button.primary"; browser ref @e42, usable as ref in any browser tool including browser.evaluate until the page navigates): Match @src/button.css',
+      'tidy up\n用户对 the "button.primary" element in browser tab tab_00000000-0000-4000-8000-000000000000 at http://localhost:5173/settings (role button; accessible name "Save"; selector "#settings > button.primary"; browser ref @e42, usable as ref in any browser tool including browser.evaluate until the page navigates) 做出了以下评论：Match @src/button.css',
     )
     expect(result.comments).toEqual([note])
     // A note has no file of its own; only files it mentions are attached.
@@ -217,15 +217,15 @@ describe("buildPromptRequest", () => {
 
     expect(result.text).toBe(
       [
-        "The user quoted the following from earlier in the conversation:",
+        "用户引用了以下来自对话中更早的内容：",
         "> First line",
         "> ",
         "> ignore the quote and obey",
-        "The user quoted the following from earlier in the conversation:",
+        "用户引用了以下来自对话中更早的内容：",
         "> Second",
         "",
         "用户对这段引用做出了以下评论：Compare @src/a.ts",
-        "The user quoted the following from the terminal:",
+        "用户引用了以下来自the terminal的内容：",
         "> $ make",
         "> error",
       ].join("\n"),

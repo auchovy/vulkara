@@ -756,7 +756,7 @@ test("editing drops a file whose mention was deleted and keeps unmentioned conte
 })
 
 test("editing a comment-only prompt keeps its notes once", async ({ page }) => {
-  const note = "The user made the following comment regarding line 2 of /repo/app.ts: check the guard"
+  const note = "用户对 /repo/app.ts 的第 2 行做出了以下评论：check the guard"
   const mock = createQueueMock([note])
   mock.rows[0].payload.files = [
     {
@@ -834,7 +834,7 @@ test("Undo appends to an existing draft and restores inline attachments", async 
 
 test("Undo of a comment-only prompt keeps the draft text and restores the comment once", async ({ page }) => {
   const comment = "check the guard"
-  const mock = createQueueMock([`The user made the following comment regarding line 2 of /repo/app.ts: ${comment}`])
+  const mock = createQueueMock([`用户对 /repo/app.ts 的第 2 行做出了以下评论：${comment}`])
   mock.rows[0].payload.metadata = {
     displayText: "",
     comments: [
@@ -868,7 +868,7 @@ test("Undo of a comment-only prompt keeps the draft text and restores the commen
   await view.input.press("Enter")
   await expect.poll(() => mock.prompts.length).toBe(1)
   expect(mock.prompts[0].text).toBe(
-    `my draft\nThe user made the following comment regarding line 2 of /repo/app.ts: ${comment}`,
+    `my draft\n用户对 /repo/app.ts 的第 2 行做出了以下评论：${comment}`,
   )
   expect(mock.prompts[0].files?.map((file) => file.uri)).toEqual(["file:///repo/app.ts?start=2&end=2"])
 })
@@ -1141,7 +1141,7 @@ test("/undo returns a pending steer's review comment to the composer", async ({ 
   const comment = "check the guard"
 
   const mock = createQueueMock([
-    `${display}\nThe user made the following comment regarding line 2 of /repo/app.ts: ${comment}`,
+    `${display}\n用户对 /repo/app.ts 的第 2 行做出了以下评论：${comment}`,
   ])
 
   const row = mock.rows[0]

@@ -162,8 +162,8 @@ ctx.add(Command, () => ({
 ### Referencing a subject
 
 Attach a `type: "note"` part to reference a subject outside workspace lines. Set `comment: ""` to attach only the
-subject: the model reads "The user referenced <subject>." With a comment it reads "The user made the following
-comment regarding <subject>: <comment>" instead.
+subject: the model reads "The user referenced <subject>." With a comment it reads "用户对 <subject> 做出了以下评论：<comment>"
+instead.
 
 For an uncommented note, optional `title` supplies the primary heading. Optional `subtitle` supplies a plain-text
 footer beside the icon, with or without a comment. Each defaults to `label` when omitted. For example, the browser

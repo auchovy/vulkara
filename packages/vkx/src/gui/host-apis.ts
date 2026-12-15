@@ -471,7 +471,7 @@ export interface ComposerFile {
 /**
  * A reference to something other than workspace lines, such as an element picked in a page, with an optional comment.
  * The model reads "The user referenced <subject>." when `comment` is empty, otherwise
- * "The user made the following comment regarding <subject>: <comment>".
+ * "用户对 <subject> 做出了以下评论：<comment>".
  */
 export interface ComposerNote {
   /** The part kind. */
@@ -508,8 +508,8 @@ export interface ComposerNote {
 
 /**
  * Text the user quoted from something the plugin shows, such as terminal output, with an optional comment. It
- * renders like a quote from the session timeline, under the source's icon and label. The model reads "The user quoted
- * the following from <subject>:" and the text, each line prefixed with `> `, then the comment when there is one.
+ * renders like a quote from the session timeline, under the source's icon and label. The model reads
+ * "用户引用了以下来自<subject>的内容：" and the text, each line prefixed with `> `, then the comment when there is one.
  */
 export interface ComposerQuote {
   /** The part kind. */

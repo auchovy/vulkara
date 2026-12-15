@@ -2267,13 +2267,13 @@ test("quotes plain timeline text into the composer, with or without a comment", 
     .poll(() => prompts)
     .toEqual([
       [
-        "The user quoted the following from earlier in the conversation:",
+        "用户引用了以下来自对话中更早的内容：",
         "> Explain the build",
         "> ",
         "> It has two steps:",
         "> compile",
         "> bundle",
-        "The user quoted the following from earlier in the conversation:",
+        "用户引用了以下来自对话中更早的内容：",
         "> It has two steps:",
         "> compile",
         "> bundle",
@@ -3007,12 +3007,12 @@ test("quotes table rows and diff lines selected across a diff viewer", async ({ 
     .poll(() => prompts)
     .toEqual([
       [
-        "The user quoted the following from earlier in the conversation:",
+        "用户引用了以下来自对话中更早的内容：",
         "> a.ts\trename",
         "> ",
         "> -export const value = 'before'",
         "> +export const value = 'after'",
-        "The user quoted the following from earlier in the conversation:",
+        "用户引用了以下来自对话中更早的内容：",
         "> a.ts\trename",
         "> ",
         "> -export const value = 'before'",
