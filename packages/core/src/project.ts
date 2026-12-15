@@ -3,7 +3,7 @@ export * as Project from "./project.js"
 import { Cache, Context, Duration, Effect, Layer, Schedule, Schema, Scope } from "effect"
 import { SessionEvent } from "@vulkara/schema/session-event"
 import { ChildProcess } from "effect/process"
-import { and, asc, desc, eq, gte, isNotNull, isNull, lt, lte, ne, sql } from "drizzle-orm"
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, sql } from "drizzle-orm"
 import path from "path"
 import { AbsolutePath, RelativePath } from "./schema.js"
 import { Bus } from "./bus.js"
@@ -180,6 +180,7 @@ const layer = Layer.effect(
         .where(
           and(
             isNull(ProjectTable.vcs),
+            isNull(ProjectTable.time_trashed),
             gte(ProjectTable.worktree, directory),
             lte(ProjectTable.worktree, AbsolutePath.make(directory + "\uffff")),
           ),
@@ -273,11 +274,22 @@ const layer = Layer.effect(
             {
               commit: () =>
                 db
-                  .insert(WorktreeTable)
-                  .values({ project_id: item.projectID, directory: item.directory, strategy: item.strategy })
-                  .onConflictDoNothing()
+                  .delete(WorktreeTable)
+                  .where(
+                    and(eq(WorktreeTable.directory, item.directory), ne(WorktreeTable.project_id, item.projectID)),
+                  )
                   .run()
-                  .pipe(Effect.orDie, Effect.asVoid),
+                  .pipe(
+                    Effect.andThen(
+                      db
+                        .insert(WorktreeTable)
+                        .values({ project_id: item.projectID, directory: item.directory, strategy: item.strategy })
+                        .onConflictDoNothing()
+                        .run(),
+                    ),
+                    Effect.orDie,
+                    Effect.asVoid,
+                  ),
             },
           )
         }).pipe(Effect.ensuring(Effect.sync(() => announcing.delete(key))))
@@ -286,9 +298,7 @@ const layer = Layer.effect(
     })
 
     // Resolving an already known Project may refresh its canonical directory, metadata and archive state, but a
-    // directory that is not registered stays unregistered. The one exception is an identity takeover: a
-    // directory that already owns sessions under a superseded owner or markerless Projects needs the new owner
-    // row so Worktree.Event.Resolved can move them.
+    // directory that is not registered stays unregistered: only ensureOwner and explicit creation insert rows.
     const persistExisting = Effect.fnUntraced(function* (project: Resolved) {
       const row = yield* db
         .select({ id: ProjectTable.id })
@@ -296,12 +306,7 @@ const layer = Layer.effect(
         .where(eq(ProjectTable.id, project.id))
         .get()
         .pipe(Effect.orDie)
-      if (!row) {
-        const owner = yield* worktreeOwner(project)
-        const superseded = owner !== undefined && owner !== project.id
-        const adopted = (yield* adoptedMarkerless(project.id, project.directory)).length > 0
-        if (!superseded && !adopted) return project
-      }
+      if (!row) return project
       // A missing directory must not unarchive or rewrite a Project that resolution only observed.
       if (!(yield* fs.exists(project.directory).pipe(Effect.orElseSucceed(() => false)))) return project
       return yield* persist(project)
@@ -634,16 +639,18 @@ const layer = Layer.effect(
     const worktreeOwner = Effect.fnUntraced(function* (project: Resolved) {
       const directories =
         project.canonical === project.directory ? [project.directory] : [project.directory, project.canonical]
-      for (const directory of directories) {
-        const owner = yield* db
-          .select({ projectID: WorktreeTable.project_id })
-          .from(WorktreeTable)
-          .where(eq(WorktreeTable.directory, directory))
-          .get()
-          .pipe(Effect.orDie)
-        if (owner) return owner.projectID
-      }
-      return undefined
+      const owners = yield* db
+        .select({ projectID: WorktreeTable.project_id, directory: WorktreeTable.directory })
+        .from(WorktreeTable)
+        .where(inArray(WorktreeTable.directory, directories))
+        .all()
+        .pipe(Effect.orDie)
+      return owners.toSorted(
+        (a, b) =>
+          Number(a.projectID === ID.global) - Number(b.projectID === ID.global) ||
+          Number(a.directory !== project.directory) - Number(b.directory !== project.directory) ||
+          a.projectID.localeCompare(b.projectID),
+      )[0]?.projectID
     })
 
     // Repository identity comes from the remote, so renaming a repository upstream changes the id of a
@@ -698,8 +705,8 @@ const layer = Layer.effect(
     })
 
     const resolve = Effect.fn("Project.resolve")(function* (input: AbsolutePath) {
-      // Resolving is how every location is opened, so it must not create rows on its own: only an existing
-      // Project is refreshed, plus an identity takeover whose owner is already registered.
+      // Resolving is how every location is opened, so it must not create rows on its own: only an already
+      // registered Project is refreshed.
       return yield* persistExisting(yield* discover(input))
     })
 

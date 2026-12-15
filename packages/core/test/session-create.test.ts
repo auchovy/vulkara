@@ -220,7 +220,7 @@ describe("Session.create", () => {
         if (!before) return yield* Effect.die(new Error("created session not found"))
 
         yield* Effect.promise(() => initGit(directory))
-        const unborn = yield* projects.resolve(ref.directory)
+        const unborn = yield* projects.ensureOwner(ref.directory)
         const unbornRoot = yield* session.get(created.id)
         const unbornNested = yield* session.get(child.id)
         const unbornAlias = yield* session.get(alias.id)
@@ -232,7 +232,7 @@ describe("Session.create", () => {
           await $`git remote add origin git@github.com:owner/adopted.git`.cwd(directory)
         })
 
-        const project = yield* projects.resolve(ref.directory)
+        const project = yield* projects.ensureOwner(ref.directory)
         const repeat = yield* projects.resolve(ref.directory)
         const adopted = yield* session.get(created.id)
         const nestedAdopted = yield* session.get(child.id)
@@ -331,12 +331,12 @@ describe("Session.create", () => {
           }
         })
 
-        const parent = yield* projects.resolve(AbsolutePath.make(outer))
+        const parent = yield* projects.ensureOwner(AbsolutePath.make(outer))
         expect((yield* session.get(local.id)).projectID).toBe(parent.id)
         expect((yield* session.get(inside.id)).projectID).toBe(inside.projectID)
         expect((yield* session.get(remote.id)).projectID).toBe(remote.projectID)
 
-        const repository = yield* projects.resolve(AbsolutePath.make(nested))
+        const repository = yield* projects.ensureOwner(AbsolutePath.make(nested))
         expect((yield* session.get(inside.id)).projectID).toBe(repository.id)
         expect((yield* session.get(remote.id)).projectID).toBe(remote.projectID)
       }),

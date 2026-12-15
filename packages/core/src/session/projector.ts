@@ -37,6 +37,7 @@ import { AbsolutePath, RelativePath } from "../schema.js"
 import type { SessionSchema } from "./schema.js"
 import { SessionHistory } from "./history.js"
 import { ProjectTable, upsertProject } from "../project/sql.js"
+import { ProjectSchema } from "../project/schema.js"
 import { WorktreeTable } from "../worktree/sql.js"
 
 type DatabaseService = Database.Interface["db"]
@@ -75,6 +76,7 @@ const forkTitle = (value: string | undefined, ordinal: number) => {
 // Session rows reference project(id). Producers ensure the accurate owner row; this guard keeps projection
 // safe for durable events already recorded before that invariant (and for concurrent Project removal).
 function ensureProject(
+  bus: Bus.Interface,
   db: DatabaseService,
   event: {
     readonly data: {
@@ -92,14 +94,7 @@ function ensureProject(
       .get()
       .pipe(Effect.orDie)
     if (existing) return event.data.projectID
-    const owner = yield* db
-      .select({ projectID: WorktreeTable.project_id })
-      .from(WorktreeTable)
-      .where(eq(WorktreeTable.directory, event.data.location.directory))
-      .get()
-      .pipe(Effect.orDie)
-    if (owner) return owner.projectID
-    const directory = event.data.subpath
+    const canonical = event.data.subpath
       ? AbsolutePath.make(
           path.resolve(
             event.data.location.directory,
@@ -110,7 +105,39 @@ function ensureProject(
           ),
         )
       : event.data.location.directory
-    yield* upsertProject(db, { id: event.data.projectID, canonical: directory }).pipe(Effect.orDie)
+    const owners = yield* db
+      .select({ projectID: WorktreeTable.project_id, directory: WorktreeTable.directory })
+      .from(WorktreeTable)
+      .where(inArray(WorktreeTable.directory, [event.data.location.directory, canonical]))
+      .all()
+      .pipe(Effect.orDie)
+    const owner = owners.toSorted(
+      (a, b) =>
+        Number(a.projectID === Project.ID.global) - Number(b.projectID === Project.ID.global) ||
+        Number(a.directory !== canonical) - Number(b.directory !== canonical) ||
+        a.projectID.localeCompare(b.projectID),
+    )[0]
+    if (owner) return owner.projectID
+    yield* upsertProject(db, { id: event.data.projectID, canonical }).pipe(Effect.orDie)
+    yield* db
+      .insert(WorktreeTable)
+      .values({ project_id: event.data.projectID, directory: canonical })
+      .onConflictDoNothing()
+      .run()
+      .pipe(Effect.orDie)
+    const row = yield* db
+      .select()
+      .from(ProjectTable)
+      .where(eq(ProjectTable.id, event.data.projectID))
+      .get()
+      .pipe(Effect.orDie)
+    if (row)
+      yield* bus.publish(ProjectSchema.Event.Updated, {
+        id: row.id,
+        canonical: row.worktree,
+        time: { created: row.time_created, updated: row.time_updated, active: row.time_active },
+        sandboxes: row.sandboxes,
+      })
     return event.data.projectID
   })
 }
@@ -928,7 +955,7 @@ const layer = Layer.effectDiscard(
     const db = (yield* Database.Service).db
     yield* bus.project(SessionEvent.Created, (event) =>
       Effect.gen(function* () {
-        const projectID = yield* ensureProject(db, event)
+        const projectID = yield* ensureProject(bus, db, event)
         const stored = yield* db
           .insert(SessionTable)
           .values({
@@ -959,7 +986,7 @@ const layer = Layer.effectDiscard(
     )
     yield* bus.project(SessionEvent.Moved, (event) =>
       Effect.gen(function* () {
-        const projectID = yield* ensureProject(db, event)
+        const projectID = yield* ensureProject(bus, db, event)
         yield* run(db, event)
         yield* setSession(db, event.data.sessionID, {
           directory: event.data.location.directory,
@@ -996,6 +1023,7 @@ const layer = Layer.effectDiscard(
             and(
               inArray(SessionTable.project_id, candidates),
               isNull(SessionTable.workspace_id),
+              isNull(ProjectTable.time_trashed),
               or(
                 event.data.adopted?.length ? inArray(SessionTable.project_id, event.data.adopted) : undefined,
                 and(
@@ -1026,8 +1054,8 @@ const layer = Layer.effectDiscard(
         // Markerless Projects adopted by this identity have no remaining sessions once moved; drop the
         // superseded rows so they do not linger as ghost Projects. Workspace-owned sessions keep their owner.
         const adopted = event.data.adopted ?? []
-        if (adopted.length)
-          yield* db
+        if (adopted.length) {
+          const removed = yield* db
             .delete(ProjectTable)
             .where(
               and(
@@ -1035,8 +1063,15 @@ const layer = Layer.effectDiscard(
                 sql`not exists (select 1 from ${SessionTable} where ${SessionTable.project_id} = ${ProjectTable.id})`,
               ),
             )
-            .run()
+            .returning({ id: ProjectTable.id })
+            .all()
             .pipe(Effect.orDie)
+          yield* Effect.forEach(
+            removed,
+            (row) => bus.publish(ProjectSchema.Event.Deleted, { projectID: row.id }),
+            { discard: true },
+          )
+        }
       }),
     )
     yield* bus.project(SessionEvent.Deleted, (event) =>
