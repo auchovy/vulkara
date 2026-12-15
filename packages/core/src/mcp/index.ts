@@ -35,6 +35,7 @@ import { Location } from "../location.js"
 import { waitForAbort } from "@vulkara/util/process"
 import { State } from "../state.js"
 import type { McpClient } from "./client.js"
+import { McpClose } from "./close.js"
 import { McpConnection } from "./connection.js"
 import { McpPool } from "./pool.js"
 
@@ -587,8 +588,13 @@ export const layer = (options?: Options) =>
         const { McpClient } = yield* Effect.promise(() => import("./client.js"))
         const scope = yield* Effect.acquireRelease(Scope.fork(root), (scope) => Scope.close(scope, Exit.void))
         // The client registers its own close only once initialized; closing the scope mid-handshake (caller
-        // interruption or Location shutdown) must still close the transport right away.
-        yield* Scope.addFinalizer(scope, Effect.promise(() => transport.close()).pipe(Effect.ignore))
+        // interruption or Location shutdown) must still close the transport right away. Once the client takes
+        // ownership, its finalizer is the single close path and this fallback stays quiet.
+        let handedOff = false
+        yield* Scope.addFinalizer(
+          scope,
+          Effect.suspend(() => (handedOff ? Effect.void : McpClose.close(transport))),
+        )
         let closed = false
         const result = yield* McpClient.connect({
           server: name,
@@ -598,11 +604,12 @@ export const layer = (options?: Options) =>
           clientInfo: options?.clientInfo,
         }).pipe(
           Effect.tap((connection) =>
-            Effect.sync(() =>
+            Effect.sync(() => {
+              handedOff = true
               connection.onClose(() => {
                 closed = true
-              }),
-            ),
+              })
+            }),
           ),
           Effect.flatMap((connection) => connection.tools().pipe(Effect.map((tools) => ({ connection, tools })))),
           Effect.provideService(Environment.Service, environment),

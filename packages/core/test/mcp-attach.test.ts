@@ -170,6 +170,31 @@ it.live("removes an attached entry when its scope closes", () =>
   }),
 )
 
+it.live("closes an attached transport once when the scope closes even if close fails", () =>
+  Effect.gen(function* () {
+    const mcp = yield* Mcp.Service
+    const client = yield* clientServer("tui", ["open_terminal"])
+    const scope = yield* Scope.make()
+    const wrapped = failingList(client.client)
+    let closes = 0
+    const original = wrapped.transport.close
+    wrapped.transport.close = async () => {
+      closes++
+      await original()
+      throw new Error("already closed")
+    }
+
+    yield* mcp.attach("tui", wrapped.transport).pipe(Scope.provide(scope))
+    yield* registered("tui_open_terminal")
+
+    yield* Scope.close(scope, Exit.void)
+    expect(closes).toBe(1)
+    expect(yield* mcp.tools()).toEqual([])
+    yield* registered("tui_open_terminal", false)
+    yield* Effect.promise(() => client.server.close())
+  }),
+)
+
 it.live("fails an attach whose initial tool list fails and closes its transport", () =>
   Effect.gen(function* () {
     const mcp = yield* Mcp.Service

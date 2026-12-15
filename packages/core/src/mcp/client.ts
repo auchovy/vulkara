@@ -30,6 +30,7 @@ import { Cause, Clock, Duration, Effect, Exit, PlatformError, Schedule, Schema }
 import { ConfigMCP } from "@vulkara/schema/config/mcp"
 import type { Session } from "@vulkara/schema/session"
 import { isRecord } from "@vulkara/util/record"
+import { McpClose } from "./close.js"
 import { McpStdio } from "./stdio.js"
 
 const DEFAULT_STARTUP_TIMEOUT = 30_000
@@ -294,7 +295,7 @@ export const connect = Effect.fnUntraced(function* (options: ConnectOptions) {
     yield* Effect.tryPromise({
       try: (signal) => client.connect(transport, { timeout: timeout?.startup ?? DEFAULT_STARTUP_TIMEOUT, signal }),
       catch: (error) => error,
-    }).pipe(Effect.onError(() => Effect.promise(() => transport.close()).pipe(Effect.ignore)))
+    }).pipe(Effect.onError(() => McpClose.close(transport)))
     return client
   })
 
@@ -389,7 +390,7 @@ export const connect = Effect.fnUntraced(function* (options: ConnectOptions) {
             ),
             Effect.ignore,
           )
-        yield* Effect.tryPromise(() => client.close()).pipe(Effect.ignore)
+        yield* McpClose.close(client)
       }),
     )
     const catalog = { timeout: timeout?.catalog ?? DEFAULT_CATALOG_TIMEOUT }
