@@ -1,4 +1,5 @@
 import { expect } from "bun:test"
+import { createHash } from "node:crypto"
 import { mkdir, readdir, rm, writeFile } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
@@ -80,6 +81,117 @@ it.live(
       expect(yield* listedIds(request)).toContain(id)
     }),
   12_000,
+)
+
+const bundleBytes = (id: string) =>
+  new Bun.Archive({
+    METAINF: JSON.stringify({ apiVersion: 1, id, version: "1.0.0", entry: { server: "server/main" } }),
+    "server/main.js": `export default { id: ${JSON.stringify(id)}, setup() {} }`,
+  }).bytes()
+
+const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex")
+
+const scratchTmp = (home: string) =>
+  Effect.gen(function* () {
+    const scratch = path.join(home, "download-tmp")
+    yield* Effect.promise(() => mkdir(scratch, { recursive: true }))
+    const previous = process.env.TMPDIR
+    process.env.TMPDIR = scratch
+    yield* Effect.addFinalizer(() =>
+      Effect.sync(() => {
+        if (previous === undefined) delete process.env.TMPDIR
+        else process.env.TMPDIR = previous
+      }),
+    )
+    return scratch
+  })
+
+it.live(
+  "downloads and verifies a published bundle before installing it",
+  () =>
+    Effect.gen(function* () {
+      const home = yield* isolatedHome()
+      const id = "test.downloaded"
+      const bytes = yield* Effect.promise(() => bundleBytes(id))
+      const remote = Bun.serve({ port: 0, fetch: () => new Response(bytes) })
+      yield* Effect.addFinalizer(() => Effect.sync(() => void remote.stop(true)))
+      const scratch = yield* scratchTmp(home)
+      const request = yield* server({ filewatcher: true })
+
+      const response = yield* request("/api/experimental/plugin/bundle", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          id,
+          bundle: {
+            url: `http://127.0.0.1:${remote.port}/bundle.vkx`,
+            sha256: sha256(bytes),
+            size: bytes.byteLength,
+          },
+        }),
+      })
+      expect(response.status).toBe(200)
+      expect(yield* listedIds(request)).toContain(id)
+      expect(yield* Effect.promise(() => readdir(scratch))).toEqual([])
+    }),
+  15_000,
+)
+
+it.live("rejects a downloaded bundle with a different checksum and cleans its staging directory", () =>
+  Effect.gen(function* () {
+    const home = yield* isolatedHome()
+    const id = "test.downloaded.bad-hash"
+    const bytes = yield* Effect.promise(() => bundleBytes(id))
+    const remote = Bun.serve({ port: 0, fetch: () => new Response(bytes) })
+    yield* Effect.addFinalizer(() => Effect.sync(() => void remote.stop(true)))
+    const scratch = yield* scratchTmp(home)
+    const request = yield* server()
+
+    const response = yield* request("/api/experimental/plugin/bundle", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        id,
+        bundle: {
+          url: `http://127.0.0.1:${remote.port}/bundle.vkx`,
+          sha256: "0".repeat(64),
+          size: bytes.byteLength,
+        },
+      }),
+    })
+    expect(response.status).toBe(400)
+    expect(yield* Effect.promise(() => response.text())).toContain("not the one its catalog published")
+    expect(yield* listedIds(request)).not.toContain(id)
+    expect(yield* Effect.promise(() => readdir(scratch))).toEqual([])
+  }),
+)
+
+it.live("refuses and cancels a bundle larger than its published size", () =>
+  Effect.gen(function* () {
+    const home = yield* isolatedHome()
+    const id = "test.downloaded.oversize"
+    const bytes = yield* Effect.promise(() => bundleBytes(id))
+    const remote = Bun.serve({ port: 0, fetch: () => new Response(bytes) })
+    yield* Effect.addFinalizer(() => Effect.sync(() => void remote.stop(true)))
+    const scratch = yield* scratchTmp(home)
+    const request = yield* server()
+
+    const response = yield* request("/api/experimental/plugin/bundle", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        id,
+        bundle: {
+          url: `http://127.0.0.1:${remote.port}/bundle.vkx`,
+          size: bytes.byteLength - 1,
+        },
+      }),
+    })
+    expect(response.status).toBe(400)
+    expect(yield* Effect.promise(() => response.text())).toContain("larger than the")
+    expect(yield* listedIds(request)).not.toContain(id)
+    expect(yield* Effect.promise(() => readdir(scratch))).toEqual([])
+  }),
 )
 
 it.live("skips dot-prefixed directories left under the install root", () =>

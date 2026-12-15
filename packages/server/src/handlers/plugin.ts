@@ -181,7 +181,7 @@ export const PluginHandler = HttpApiBuilder.group(Api, "server.plugin", (handler
         const bundle = ctx.payload.bundle
         const staged = bundle
           ? yield* Effect.tryPromise({
-              try: () => download(bundle),
+              try: (signal) => download(bundle, signal),
               catch: (error) =>
                 new InvalidRequestError({
                   message: error instanceof Error ? error.message : String(error),
@@ -205,7 +205,20 @@ export const PluginHandler = HttpApiBuilder.group(Api, "server.plugin", (handler
               message: error instanceof Error ? error.message : String(error),
               field: "id",
             }),
-        }).pipe(Effect.ensuring(staged ? Effect.promise(staged.remove) : Effect.void))
+        }).pipe(
+          Effect.ensuring(
+            staged
+              ? Effect.promise(() => staged.remove()).pipe(
+                  Effect.catchCause((cause) =>
+                    Effect.logWarning("failed to remove staged plugin bundle", {
+                      file: staged.file,
+                      cause: Cause.pretty(cause),
+                    }),
+                  ),
+                )
+              : Effect.void,
+          ),
+        )
         // The install only wrote files. Wait for the plugin source to reload and activate so every session's next
         // step and this response observe the same settled inventory.
         yield* settle(ctx.payload.id, true)
@@ -285,7 +298,10 @@ type Staged = { readonly file: string; readonly remove: () => Promise<void> }
  * is bigger than announced, or that hashes to something else, is refused before it can be unpacked. Redirects are not
  * followed, so a catalog cannot hand the download on to somewhere else.
  */
-async function download(bundle: { url: string; sha256?: string; size?: number }): Promise<Staged> {
+async function download(
+  bundle: { url: string; sha256?: string; size?: number },
+  signal: AbortSignal,
+): Promise<Staged> {
   const url = new URL(bundle.url)
 
   if (url.protocol !== "https:" && url.protocol !== "http:")
@@ -300,48 +316,68 @@ async function download(bundle: { url: string; sha256?: string; size?: number })
   const token = process.env.VULKARA_REGISTRY_TOKEN?.trim() ?? ""
   const response = await fetch(url, {
     redirect: "error",
-    signal: AbortSignal.timeout(120_000),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(120_000)]),
     ...(token === "" ? {} : { headers: { authorization: `Bearer ${token}` } }),
   })
 
-  if (!response.ok || !response.body)
+  if (!response.ok || !response.body) {
+    if (response.body) await response.body.cancel().catch(() => undefined)
     throw new Error(`Could not download the bundle: ${response.status} ${response.statusText} (${url}).`)
+  }
 
-  const directory = await mkdtemp(path.join(tmpdir(), "vulkara-bundle-"))
-  const file = path.join(directory, "bundle.vkx")
-  const remove = () => rm(directory, { recursive: true, force: true })
-  const digest = createHash("sha256")
-  const writer = Bun.file(file).writer()
   const reader = response.body.getReader()
-  let total = 0
+  let directory: string | undefined
+  const remove = () =>
+    directory === undefined ? Promise.resolve() : rm(directory, { recursive: true, force: true })
 
   try {
-    while (true) {
-      const { done, value } = await reader.read()
-      if (done) break
-      total += value.byteLength
-      if (total > limit) throw new Error(`The bundle is larger than the ${limit} bytes its catalog published.`)
-      digest.update(value)
-      writer.write(value)
+    directory = await mkdtemp(path.join(tmpdir(), "vulkara-bundle-"))
+    const file = path.join(directory, "bundle.vkx")
+    const digest = createHash("sha256")
+    const writer = Bun.file(file).writer()
+    let total = 0
+    let writerEnded = false
+    const endWriter = async () => {
+      if (writerEnded) return
+      writerEnded = true
+      await writer.end()
     }
-    await writer.end()
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read()
+        if (done) break
+        total += value.byteLength
+        if (total > limit) throw new Error(`The bundle is larger than the ${limit} bytes its catalog published.`)
+        digest.update(value)
+        await writer.write(value)
+      }
+      await endWriter()
+    } catch (error) {
+      await endWriter().catch(() => undefined)
+      throw error
+    }
+
+    const actual = digest.digest("hex")
+
+    if (bundle.sha256 !== undefined && actual !== bundle.sha256)
+      throw new Error(`The downloaded bundle is not the one its catalog published: ${actual} instead of ${bundle.sha256}.`)
+
+    if (bundle.size !== undefined && total !== bundle.size)
+      throw new Error(`The downloaded bundle is ${total} bytes, not the ${bundle.size} its catalog published.`)
+
+    return { file, remove }
   } catch (error) {
-    await Promise.resolve(writer.end()).catch(() => undefined)
-    await remove()
+    try {
+      await remove()
+    } catch (cleanupError) {
+      throw new AggregateError(
+        [error, cleanupError],
+        `Could not stage the plugin bundle (${error instanceof Error ? error.message : String(error)}); temporary files could not be removed (${cleanupError instanceof Error ? cleanupError.message : String(cleanupError)})`,
+      )
+    }
     throw error
+  } finally {
+    await reader.cancel().catch(() => undefined)
   }
-
-  const actual = digest.digest("hex")
-
-  if (bundle.sha256 !== undefined && actual !== bundle.sha256) {
-    await remove()
-    throw new Error(`The downloaded bundle is not the one its catalog published: ${actual} instead of ${bundle.sha256}.`)
-  }
-
-  if (bundle.size !== undefined && total !== bundle.size) {
-    await remove()
-    throw new Error(`The downloaded bundle is ${total} bytes, not the ${bundle.size} its catalog published.`)
-  }
-
-  return { file, remove }
 }
