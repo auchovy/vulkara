@@ -1200,6 +1200,9 @@ function FoldRow(props: {
   const elapsedMs = () =>
     props.closing && props.turn.status === "open" ? runningElapsed(props.turn, props.now) : props.turn.elapsedMs
 
+  // 放在 getter 外计算，避免 JSX 编译器把 `&&` 左侧编译成 getter 内的 memo()
+  const defaultOpen = () => props.view === "verbose" && props.turn.status === "open"
+
   // `childKeys` reads the stretch by id so streamed updates reuse the group and row components instead of
   // rebuilding them under the pointer: the projection hands out a fresh array on every run.
   const childKeys = createMemo(() => props.stretch.map((child) => child.key))
@@ -1238,7 +1241,7 @@ function FoldRow(props: {
                               node={nodeValue()}
                               view={props.view}
                               live={props.turn.status === "open"}
-                              defaultOpen={props.view === "verbose" && props.turn.status === "open"}
+                              defaultOpen={defaultOpen()}
                             />
                           )}
                         </Show>
@@ -1276,7 +1279,6 @@ function FoldRow(props: {
                                 snapshot={props.snapshot}
                                 view={props.view}
                                 live={!groupValue().closed}
-                                defaultOpen={props.view === "verbose" && !groupValue().closed}
                               />
                             )}
                           </Show>
@@ -1563,7 +1565,6 @@ function GroupSeat(props: {
                         snapshot={props.snapshot}
                         view={props.view}
                         live={!props.group.closed}
-                        defaultOpen={props.view === "verbose" && live()}
                       />
                     )}
                   </Show>
@@ -1583,11 +1584,13 @@ function GroupItemRow(props: {
   snapshot: Snapshot
   view: TranscriptView
   live: boolean
-  defaultOpen?: boolean
 }) {
+  // 同 FoldRow：避免编译器把 `&&` 左侧放进 getter 内的 memo()
+  const defaultOpen = () => props.view === "verbose" && props.live
+
   return props.item.kind === "row" ? (
     <Show when={props.snapshot.nodes.get(props.item.key)}>
-      {(node) => <NodeRow node={node()} view={props.view} live={props.live} defaultOpen={props.defaultOpen} />}
+      {(node) => <NodeRow node={node()} view={props.view} live={props.live} defaultOpen={defaultOpen()} />}
     </Show>
   ) : (
     <RepeatRow
@@ -1595,7 +1598,7 @@ function GroupItemRow(props: {
       snapshot={props.snapshot}
       view={props.view}
       live={props.live}
-      defaultOpen={props.defaultOpen}
+      defaultOpen={defaultOpen()}
     />
   )
 }
