@@ -19,9 +19,10 @@ import {
 import type { SessionID } from "@vulkara/schema/session-id"
 import { Global } from "@vulkara/util/global"
 import { makeLocationNode } from "@vulkara/util/effect/app-node"
-import { Clock, Context, Effect, Layer, Option, Schema } from "effect"
+import { Cause, Clock, Context, Effect, Exit, Layer, Option, Schema } from "effect"
 import { Bus } from "./bus.js"
 import { Config } from "./config.js"
+import { KeyedMutex } from "./effect/keyed-mutex.js"
 import { KV } from "./kv.js"
 import { Location } from "./location.js"
 import { Mime } from "./mime.js"
@@ -210,6 +211,8 @@ const layer = Layer.effect(
     const kv = yield* KV.Service
     const location = yield* Location.Service
     const sessions = yield* Session.Service
+    // Serialize operations on the same artifact so directory swaps and KV records cannot interleave.
+    const locks = KeyedMutex.makeUnsafe<ID>()
 
     const rootDir = path.join(global.data, "artifacts")
     const itemDir = (id: ID) => path.join(rootDir, id)
@@ -230,7 +233,7 @@ const layer = Layer.effect(
         replaceDirectoryFiles(itemDir(input.id), input.files).pipe(Effect.as({ url: viewURL(input.id) })),
       read: (id) => readDirectoryFiles(itemDir(id)),
       update: (id, input) => replaceDirectoryFiles(itemDir(id), input.files).pipe(Effect.as({ url: viewURL(id) })),
-      delete: (id) => Effect.promise(() => fs.rm(itemDir(id), { recursive: true, force: true })),
+      delete: (id) => Effect.tryPromise(() => rmLocked(itemDir(id))),
     }
 
     const snapshotProviders = (data: Data) =>
@@ -361,93 +364,130 @@ const layer = Layer.effect(
             directory: location.directory,
             projectID: location.project.id,
           }),
+        ).pipe(
+          // KV 写入失败或中断时删除已落盘的产物，避免留下没有记录引用的目录。
+          Effect.onExit((exit) =>
+            Exit.isSuccess(exit)
+              ? Effect.void
+              : Effect.uninterruptible(
+                  provider.delete(id).pipe(
+                    Effect.catchCause((cause) =>
+                      Effect.logWarning("artifact creation rollback failed", {
+                        artifactID: id,
+                        provider: provider.id,
+                        cause: Cause.pretty(cause),
+                      }),
+                    ),
+                  ),
+                ),
+          ),
         )
         return info
       }),
       info: Effect.fn("Artifact.info")(function* (id) {
         yield* requireEnabled()
-        const existing = yield* requireRecord(id)
-        return existing.info
+        return yield* locks.withLock(id)(
+          Effect.gen(function* () {
+            const existing = yield* requireRecord(id)
+            return existing.info
+          }),
+        )
       }),
       get: Effect.fn("Artifact.get")(function* (id) {
         yield* requireEnabled()
-        const existing = yield* requireRecord(id)
-        const provider = yield* resolveProvider(existing.info.provider)
-        const raw = yield* provider
-          .read(id)
-          .pipe(Effect.mapError((cause) => new ProviderError({ providerID: provider.id, cause })))
-        return Content.make({
-          info: existing.info,
-          files: decodeReadFiles(raw),
-        })
+        return yield* locks.withLock(id)(
+          Effect.gen(function* () {
+            const existing = yield* requireRecord(id)
+            const provider = yield* resolveProvider(existing.info.provider)
+            const raw = yield* provider
+              .read(id)
+              .pipe(Effect.mapError((cause) => new ProviderError({ providerID: provider.id, cause })))
+            return Content.make({
+              info: existing.info,
+              files: decodeReadFiles(raw),
+            })
+          }),
+        )
       }),
       update: Effect.fn("Artifact.update")(function* (id, input) {
         yield* requireEnabled()
         yield* checkSession(input.sessionID)
-        const existing = yield* requireRecord(id)
-        const title = input.title === undefined ? existing.info.title : input.title.trim()
-        if (!title) return yield* new InvalidError({ reason: "Artifact title must not be empty", field: "title" })
-        const files = yield* normalizeFiles(encodeStringFiles(input.files))
-        const entry = yield* resolveEntry(
-          files,
-          input.entry ?? (files[existing.info.entry] ? existing.info.entry : undefined),
-        )
-        const provider = yield* resolveProvider(existing.info.provider)
-        const now = yield* Clock.currentTimeMillis
-        const sessionID = input.sessionID ?? existing.info.sessionID
-        const updated = yield* provider
-          .update(id, { title, entry, files, sessionID })
-          .pipe(Effect.mapError((cause) => new ProviderError({ providerID: provider.id, cause })))
-        const info = Info.make({
-          id,
-          provider: existing.info.provider,
-          ...(sessionID === undefined ? {} : { sessionID }),
-          title,
-          entry,
-          url: updated.url ?? existing.info.url,
-          time: { created: existing.info.time.created, updated: now },
-        })
-        yield* kv.set(
-          ItemPrefix + id,
-          encodeStoredRecord({
-            info,
-            directory: existing.directory,
-            projectID: existing.projectID,
+        return yield* locks.withLock(id)(
+          Effect.gen(function* () {
+            const existing = yield* requireRecord(id)
+            const title = input.title === undefined ? existing.info.title : input.title.trim()
+            if (!title) return yield* new InvalidError({ reason: "Artifact title must not be empty", field: "title" })
+            const files = yield* normalizeFiles(encodeStringFiles(input.files))
+            const entry = yield* resolveEntry(
+              files,
+              input.entry ?? (files[existing.info.entry] ? existing.info.entry : undefined),
+            )
+            const provider = yield* resolveProvider(existing.info.provider)
+            const now = yield* Clock.currentTimeMillis
+            const sessionID = input.sessionID ?? existing.info.sessionID
+            const updated = yield* provider
+              .update(id, { title, entry, files, sessionID })
+              .pipe(Effect.mapError((cause) => new ProviderError({ providerID: provider.id, cause })))
+            const info = Info.make({
+              id,
+              provider: existing.info.provider,
+              ...(sessionID === undefined ? {} : { sessionID }),
+              title,
+              entry,
+              url: updated.url ?? existing.info.url,
+              time: { created: existing.info.time.created, updated: now },
+            })
+            yield* kv.set(
+              ItemPrefix + id,
+              encodeStoredRecord({
+                info,
+                directory: existing.directory,
+                projectID: existing.projectID,
+              }),
+            )
+            return info
           }),
         )
-        return info
       }),
       remove: Effect.fn("Artifact.remove")(function* (id) {
         yield* requireEnabled()
-        const existing = yield* requireRecord(id)
-        const provider = state.get().providers.get(existing.info.provider)
-        if (provider) {
-          yield* provider
-            .delete(id)
-            .pipe(Effect.mapError((cause) => new ProviderError({ providerID: provider.id, cause })))
-        }
-        yield* kv.remove(ItemPrefix + id)
+        return yield* locks.withLock(id)(
+          Effect.gen(function* () {
+            const existing = yield* requireRecord(id)
+            const provider = state.get().providers.get(existing.info.provider)
+            if (provider) {
+              yield* provider
+                .delete(id)
+                .pipe(Effect.mapError((cause) => new ProviderError({ providerID: provider.id, cause })))
+            }
+            yield* kv.remove(ItemPrefix + id)
+          }),
+        )
       }),
       readLocalFile: Effect.fn("Artifact.readLocalFile")(function* (id, subpath) {
         yield* requireEnabled()
-        const existing = yield* requireRecord(id)
-        if (existing.info.provider !== LocalProviderID) {
-          return yield* new InvalidError({
-            reason: `Artifact ${id} is hosted by provider "${existing.info.provider}", not the local server`,
-            field: "artifactID",
-          })
-        }
-        const requested = subpath?.trim() ? yield* normalizePath(subpath) : existing.info.entry
-        const target = path.join(itemDir(id), ...requested.split("/"))
-        const exists = yield* Effect.promise(() =>
-          fs
-            .stat(target)
-            .then((stat) => stat.isFile())
-            .catch(() => false),
+        return yield* locks.withLock(id)(
+          Effect.gen(function* () {
+            const existing = yield* requireRecord(id)
+            if (existing.info.provider !== LocalProviderID) {
+              return yield* new InvalidError({
+                reason: `Artifact ${id} is hosted by provider "${existing.info.provider}", not the local server`,
+                field: "artifactID",
+              })
+            }
+            const requested = subpath?.trim() ? yield* normalizePath(subpath) : existing.info.entry
+            const target = path.join(itemDir(id), ...requested.split("/"))
+            const exists = yield* Effect.promise(() =>
+              fs
+                .stat(target)
+                .then((stat) => stat.isFile())
+                .catch(() => false),
+            )
+            if (!exists) return yield* new FileMissingError({ artifactID: id, path: requested })
+            const bytes = yield* Effect.promise(() => fs.readFile(target).then((buf) => new Uint8Array(buf)))
+            return { bytes, mime: detectFileMime(requested, bytes) }
+          }),
         )
-        if (!exists) return yield* new FileMissingError({ artifactID: id, path: requested })
-        const bytes = yield* Effect.promise(() => fs.readFile(target).then((buf) => new Uint8Array(buf)))
-        return { bytes, mime: detectFileMime(requested, bytes) }
       }),
     })
   }),
@@ -567,38 +607,107 @@ function scanProjectInfos(kv: KV.Interface, projectID: string) {
 }
 
 function replaceDirectoryFiles(baseDir: string, files: Readonly<Record<string, Uint8Array>>) {
-  return Effect.tryPromise(async () => {
-    const parent = path.dirname(baseDir)
-    await fs.mkdir(parent, { recursive: true })
-    const nonce = randomUUID()
-    const staging = `${baseDir}.staging-${nonce}`
-    const backup = `${baseDir}.backup-${nonce}`
+  return Effect.tryPromise(() => replaceDirectory(baseDir, files)).pipe(
+    Effect.tap((warnings) =>
+      Effect.forEach(
+        warnings,
+        (warning) => Effect.logWarning("artifact directory cleanup failed", warning),
+        { discard: true },
+      ),
+    ),
+    Effect.asVoid,
+  )
+}
+
+type CleanupWarning = { readonly directory: string; readonly error: string }
+
+async function replaceDirectory(baseDir: string, files: Readonly<Record<string, Uint8Array>>) {
+  const parent = path.dirname(baseDir)
+  await fs.mkdir(parent, { recursive: true })
+  const nonce = randomUUID()
+  const staging = `${baseDir}.staging-${nonce}`
+  const backup = `${baseDir}.backup-${nonce}`
+  const warnings: CleanupWarning[] = []
+  try {
+    await fs.mkdir(staging, { recursive: true })
+    await Promise.all(
+      Object.entries(files).map(async ([rel, bytes]) => {
+        const dest = path.join(staging, ...rel.split("/"))
+        await fs.mkdir(path.dirname(dest), { recursive: true })
+        await fs.writeFile(dest, bytes)
+      }),
+    )
+    const hadExisting = await pathExists(baseDir)
+    if (hadExisting) await renameLocked(baseDir, backup)
     try {
-      await fs.mkdir(staging, { recursive: true })
-      await Promise.all(
-        Object.entries(files).map(async ([rel, bytes]) => {
-          const dest = path.join(staging, ...rel.split("/"))
-          await fs.mkdir(path.dirname(dest), { recursive: true })
-          await fs.writeFile(dest, bytes)
-        }),
-      )
-      const hadExisting = await fs
-        .stat(baseDir)
-        .then(() => true)
-        .catch(() => false)
-      if (hadExisting) await renameLocked(baseDir, backup)
-      try {
-        await renameLocked(staging, baseDir)
-      } catch (err) {
-        if (hadExisting) await renameLocked(backup, baseDir).catch(() => undefined)
-        throw err
+      await renameLocked(staging, baseDir)
+    } catch (error) {
+      if (hadExisting) {
+        try {
+          await renameLocked(backup, baseDir)
+        } catch (rollbackError) {
+          throw new AggregateError(
+            [error, rollbackError],
+            `Artifact directory update failed (${errorMessage(error)}); the previous directory could not be restored (${errorMessage(rollbackError)})`,
+          )
+        }
       }
-      if (hadExisting) await fs.rm(backup, { recursive: true, force: true }).catch(() => undefined)
-    } catch (err) {
-      await fs.rm(staging, { recursive: true, force: true }).catch(() => undefined)
-      throw err
+      throw error
     }
-  })
+    if (hadExisting) {
+      try {
+        await rmLocked(backup)
+      } catch (error) {
+        warnings.push({ directory: backup, error: errorMessage(error) })
+      }
+    }
+  } catch (error) {
+    try {
+      await rmLocked(staging)
+    } catch (cleanupError) {
+      throw new AggregateError(
+        [error, cleanupError],
+        `Artifact directory update failed (${errorMessage(error)}); staging cleanup failed (${errorMessage(cleanupError)} for ${staging})`,
+      )
+    }
+    throw error
+  }
+  return warnings
+}
+
+function errorMessage(error: unknown) {
+  return error instanceof Error ? error.message : String(error)
+}
+
+function errorCode(error: unknown) {
+  return error instanceof Error && "code" in error && typeof error.code === "string" ? error.code : undefined
+}
+
+async function pathExists(target: string) {
+  try {
+    await fs.stat(target)
+    return true
+  } catch (error) {
+    if (errorCode(error) === "ENOENT") return false
+    throw error
+  }
+}
+
+const removeLockedCodes = new Set(["EPERM", "EBUSY", "EACCES", "EAGAIN"])
+const removeAttempts = 8
+
+// Windows 会在文件刚关闭或被杀毒软件扫描时短暂拒绝删除；有界重试清掉占用，持续失败则按原错误抛出。
+async function rmLocked(target: string) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await fs.rm(target, { recursive: true, force: true })
+      return
+    } catch (error) {
+      const code = errorCode(error)
+      if (attempt >= removeAttempts || !code || !removeLockedCodes.has(code)) throw error
+      await Bun.sleep(attempt * 50)
+    }
+  }
 }
 
 function readDirectoryFiles(baseDir: string) {

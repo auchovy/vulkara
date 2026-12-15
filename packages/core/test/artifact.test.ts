@@ -1,10 +1,12 @@
+import fs from "node:fs/promises"
 import path from "node:path"
-import { describe, expect } from "bun:test"
-import { Effect, Layer, Stream } from "effect"
+import { describe, expect, spyOn } from "bun:test"
+import { Deferred, Effect, Exit, Fiber, Layer, Stream } from "effect"
 import { AppNodeBuilder } from "@vulkara/core/effect/app-node-builder"
 import { Artifact } from "@vulkara/core/artifact"
 import { Config } from "@vulkara/core/config"
 import { Image } from "@vulkara/core/image"
+import { KV } from "@vulkara/core/kv"
 import { Location } from "@vulkara/core/location"
 import { Permission } from "@vulkara/core/permission"
 import { Session } from "@vulkara/core/session"
@@ -28,7 +30,7 @@ const toolPaths = [
   "vulkara.artifact_delete",
 ]
 
-const buildLayer = (artifactsEnabled: boolean, dir: string) => {
+const buildLayer = (artifactsEnabled: boolean, dir: string, replacements: LayerNode.Replacements = []) => {
   const entries = artifactsEnabled
     ? [
         new Document({
@@ -48,6 +50,7 @@ const buildLayer = (artifactsEnabled: boolean, dir: string) => {
       Image.node.replace(imagePassthrough),
       Location.node.replace(Location.boundNode(ref)),
       Permission.node.replace(permissionLayer({ assert: () => Effect.void })),
+      ...replacements,
     ],
   )
 }
@@ -200,6 +203,151 @@ describe("experimental.artifacts service and tools", () => {
           })
           .pipe(Effect.flip)
         expect(traversal).toBeInstanceOf(Artifact.InvalidError)
+      }).pipe(Effect.provide(buildLayer(true, dir)))
+    }),
+  )
+
+  it.live("removes local files when the artifact record cannot be stored", () =>
+    Effect.gen(function* () {
+      const dir = (yield* tmpdirScoped("vulkara-artifact-rollback-")).path
+      const failingKV = Layer.mock(KV.Service, {
+        get: () => Effect.succeed(undefined),
+        set: () => Effect.die(new Error("KV unavailable")),
+        remove: () => Effect.void,
+      })
+      yield* Effect.gen(function* () {
+        const artifacts = yield* Artifact.Service
+        const result = yield* artifacts
+          .create({ title: "Draft", files: { "index.html": "<h1>x</h1>" } })
+          .pipe(Effect.exit)
+        expect(Exit.isFailure(result)).toBe(true)
+        expect(
+          yield* Effect.promise(() => fs.readdir(path.join(dir, ".data", "artifacts")).catch(() => [])),
+        ).toEqual([])
+      }).pipe(Effect.provide(buildLayer(true, dir, [KV.node.replace(failingKV)])))
+    }),
+  )
+
+  it.live("retries local artifact removal when the filesystem briefly locks the directory", () =>
+    Effect.gen(function* () {
+      const dir = (yield* tmpdirScoped("vulkara-artifact-retry-")).path
+      yield* Effect.gen(function* () {
+        const artifacts = yield* Artifact.Service
+        const info = yield* artifacts.create({ title: "Draft", files: { "index.html": "<h1>x</h1>" } })
+        const original = fs.rm
+        let attempts = 0
+        const spy = spyOn(fs, "rm").mockImplementation((target, options) => {
+          attempts++
+          if (attempts === 1)
+            return Promise.reject(Object.assign(new Error("EPERM: file is in use"), { code: "EPERM" }))
+          return original(target, options)
+        })
+        yield* artifacts
+          .remove(info.id)
+          .pipe(Effect.ensuring(Effect.sync(() => spy.mockRestore())))
+        expect(attempts).toBeGreaterThanOrEqual(2)
+        expect(yield* artifacts.info(info.id).pipe(Effect.flip)).toBeInstanceOf(Artifact.NotFoundError)
+        expect(
+          yield* Effect.promise(() =>
+            fs
+              .stat(path.join(dir, ".data", "artifacts", info.id))
+              .then(() => true)
+              .catch(() => false),
+          ),
+        ).toBe(false)
+      }).pipe(Effect.provide(buildLayer(true, dir)))
+    }),
+  )
+
+  it.live("serializes concurrent operations on the same artifact", () =>
+    Effect.gen(function* () {
+      const dir = (yield* tmpdirScoped("vulkara-artifact-lock-")).path
+      yield* Effect.gen(function* () {
+        const artifacts = yield* Artifact.Service
+        const providerID = Artifact.ProviderID.make("memory")
+        const store = new Map<Artifact.ID, Record<string, Uint8Array>>()
+        const started = yield* Deferred.make<void>()
+        const gate = yield* Deferred.make<void>()
+        let updates = 0
+        let reads = 0
+        yield* artifacts.transform((editor) => {
+          editor.add({
+            id: providerID,
+            name: "Memory",
+            capabilities: ["static"],
+            prompt: "Memory artifacts.",
+            create: (input) =>
+              Effect.sync(() => {
+                store.set(input.id, { ...input.files })
+                return { url: `https://memory.example.test/${input.id}/` }
+              }),
+            read: (id) =>
+              Effect.sync(() => {
+                reads++
+                return store.get(id) ?? {}
+              }),
+            update: (id, input) =>
+              Effect.gen(function* () {
+                updates++
+                if (updates === 1) {
+                  yield* Deferred.succeed(started, undefined)
+                  yield* Deferred.await(gate)
+                }
+                store.set(id, { ...input.files })
+                return { url: `https://memory.example.test/${id}/` }
+              }),
+            delete: (id) =>
+              Effect.sync(() => {
+                store.delete(id)
+              }),
+          })
+          editor.default.set(providerID)
+        })
+        const info = yield* artifacts.create({ title: "Draft", files: { "index.html": "one" } })
+        const first = yield* Effect.forkChild(
+          artifacts.update(info.id, { files: { "index.html": "two" } }),
+          { startImmediately: true },
+        )
+        yield* Deferred.await(started)
+        const second = yield* Effect.forkChild(
+          artifacts.update(info.id, { files: { "index.html": "three" } }),
+          { startImmediately: true },
+        )
+        const read = yield* Effect.forkChild(artifacts.get(info.id), { startImmediately: true })
+        yield* Effect.yieldNow
+        expect(updates).toBe(1)
+        expect(reads).toBe(0)
+
+        yield* Deferred.succeed(gate, undefined)
+        yield* Fiber.join(first)
+        yield* Fiber.join(second)
+        expect(updates).toBe(2)
+        const content = yield* Fiber.join(read)
+        expect(reads).toBe(1)
+        expect(content.files["index.html"]).toBe("three")
+      }).pipe(Effect.provide(buildLayer(true, dir)))
+    }),
+  )
+
+  it.live("does not swallow a backup cleanup failure and still completes the update", () =>
+    Effect.gen(function* () {
+      const dir = (yield* tmpdirScoped("vulkara-artifact-backup-")).path
+      yield* Effect.gen(function* () {
+        const artifacts = yield* Artifact.Service
+        const info = yield* artifacts.create({ title: "Draft", files: { "index.html": "one" } })
+        const original = fs.rm
+        const spy = spyOn(fs, "rm").mockImplementation((target, options) => {
+          if (String(target).includes(".backup-"))
+            return Promise.reject(Object.assign(new Error("EBUSY: backup in use"), { code: "EBUSY" }))
+          return original(target, options)
+        })
+        const updated = yield* artifacts
+          .update(info.id, { files: { "index.html": "two" } })
+          .pipe(Effect.ensuring(Effect.sync(() => spy.mockRestore())))
+        expect(updated.entry).toBe("index.html")
+        expect((yield* artifacts.get(info.id)).files["index.html"]).toBe("two")
+        const entries = yield* Effect.promise(() => fs.readdir(path.join(dir, ".data", "artifacts")))
+        expect(entries.filter((entry) => entry.includes(".backup-"))).toHaveLength(1)
       }).pipe(Effect.provide(buildLayer(true, dir)))
     }),
   )
