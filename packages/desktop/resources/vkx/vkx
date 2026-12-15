@@ -1,6 +1,6 @@
 #!/bin/sh
-# The plugin CLI entrypoint shipped with Vulkara. Symlinks (such as /usr/bin/vkx) resolve back to the
-# installation directory so `vkx init` finds the bundled CLI and SDK from anywhere.
+# Vulkara 随安装包提供的插件 CLI 入口。软链接（例如 /usr/bin/vkx）会解析回安装目录，
+# 让 `vkx init` 在任意位置都能找到内置 CLI 和 SDK。
 set -e
 
 self="$0"

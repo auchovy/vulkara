@@ -161,7 +161,7 @@ windows(
       expect(await query("VULKARA_SDK_ROOT")).toBe(sdk)
       expect(await query("Path")).toBe(`C:\\Existing;D:\\Tools;${install}`)
 
-      // A second install keeps PATH free of duplicates.
+      // 重复安装不会在 PATH 里留下重复条目。
       expect((await installer.run([installExe])).code).toBe(0)
       expect(await query("Path")).toBe(`C:\\Existing;D:\\Tools;${install}`)
 

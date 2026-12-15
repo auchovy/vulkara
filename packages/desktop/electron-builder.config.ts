@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs"
-import { chmod, copyFile, readdir, stat, symlink } from "node:fs/promises"
+import { chmod, copyFile, link, readdir, rm, stat, symlink } from "node:fs/promises"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 
@@ -29,8 +29,8 @@ const rpmNoBuildIdLinksFpm = "--rpm-rpmbuild-define=_build_id_links none"
 const metainfoFpm = (appId: string) =>
   `${path.join(packageDir, "resources", `${appId}.metainfo.xml`)}=/usr/share/metainfo/${appId}.metainfo.xml`
 
-// Debian and RPM post-install scripts persist VULKARA_DIR_ROOT / VULKARA_SDK_ROOT via profile.d and link `vkx` into
-// /usr/bin. Resolved relative to packages/desktop by app-builder-lib's FpmTarget.
+// Debian 和 RPM 的安装后脚本通过 profile.d 持久化 VULKARA_DIR_ROOT / VULKARA_SDK_ROOT，并把 `vkx` 链接到 /usr/bin。
+// app-builder-lib 的 FpmTarget 按 packages/desktop 解析这些相对路径。
 const linuxVkxScripts = {
   afterInstall: "resources/linux/after-install.sh",
   afterRemove: "resources/linux/after-remove.sh",
@@ -167,8 +167,9 @@ const getBase = (appId: string): Configuration => {
         ? [{ from: "resources/embedding", to: "embedding", filter: [...rootFileNames(), `${bundle}/**/*`] }]
         : []),
     ],
-    // The `vkx` shim sits in the install root (Contents on macOS, $INSTDIR on Windows) beside resources/.
-    extraFiles: [{ from: "resources/vkx", to: ".", filter: ["vkx", "vkx.cmd"] }],
+    // Unix 的 `vkx` 启动脚本放在安装根目录（macOS 是 Contents，Linux 是应用目录），与 resources/ 同级；
+    // Windows 则由 afterPack 在安装根目录生成内置 CLI 的硬链接 vkx.exe。
+    extraFiles: target.os === "win32" ? [] : [{ from: "resources/vkx", to: ".", filter: ["vkx"] }],
     afterPack: async (context) => {
       const arch = Arch[context.arch]
 
@@ -187,17 +188,27 @@ const getBase = (appId: string): Configuration => {
 
       if ((await stat(version)).size === 0) throw new Error(`Bundled CLI version must be a non-empty file: ${version}`)
 
-      // `vkx` resolves the CLI and SDK relative to its own install root, so both the shim and SDK index must ship.
+      // vkx 按自身所在安装根目录查找 CLI 和 SDK：Unix 用启动脚本，Windows 用 CLI 的硬链接 vkx.exe。
       const platformRoot =
         context.electronPlatformName === "darwin" ? path.join(context.appOutDir, "Contents") : context.appOutDir
 
-      const shim = path.join(platformRoot, context.electronPlatformName === "win32" ? "vkx.cmd" : "vkx")
-      const shimFile = await stat(shim).catch(() => undefined)
+      if (context.electronPlatformName === "win32") {
+        const vkx = path.join(platformRoot, "vkx.exe")
+        await rm(vkx, { force: true })
+        await link(cli, vkx)
+        const linked = await stat(vkx)
 
-      if (!shimFile?.isFile() || shimFile.size === 0)
-        throw new Error(`Bundled vkx shim must be a non-empty file: ${shim}`)
+        if (!linked.isFile() || linked.size !== file.size)
+          throw new Error(`Bundled vkx must be a hard link of the CLI: ${vkx}`)
+      } else {
+        const shim = path.join(platformRoot, "vkx")
+        const shimFile = await stat(shim).catch(() => undefined)
 
-      if (context.electronPlatformName !== "win32") await chmod(shim, 0o755)
+        if (!shimFile?.isFile() || shimFile.size === 0)
+          throw new Error(`Bundled vkx shim must be a non-empty file: ${shim}`)
+
+        await chmod(shim, 0o755)
+      }
 
       const sdkManifest = path.join(resources, "sdk", "sdk.json")
 

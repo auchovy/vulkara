@@ -1,10 +1,11 @@
 #!/usr/bin/env bun
 
+import path from "node:path"
 import { ensurePluginRuntime } from "@vulkara/vkx/runtime"
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { Cause, Effect } from "effect"
 import { getErrorReported } from "effect/Runtime"
-import { Commands } from "./commands/commands"
+import { Commands, VkxCommands } from "./commands/commands"
 import { Runtime } from "./framework/runtime"
 import { Observability } from "@vulkara/util/observability"
 import { Updater } from "./services/updater"
@@ -39,65 +40,70 @@ if (process.env.VULKARA_SSH_ASKPASS_PORT) {
   process.exit(await Effect.runPromise(askpass.pipe(Effect.provide(NodeServices.layer))))
 }
 
-const Handlers = Runtime.handlers(Commands, {
-  $: () => import("./commands/handlers/default"),
-  upgrade: () => import("./commands/handlers/upgrade"),
-  uninstall: () => import("./commands/handlers/uninstall"),
-  acp: () => import("./commands/handlers/acp"),
-  api: () => import("./commands/handlers/api"),
-  auth: {
-    list: () => import("./commands/handlers/auth/list"),
-    login: () => import("./commands/handlers/auth/login"),
-    logout: () => import("./commands/handlers/auth/logout"),
-    export: () => import("./commands/handlers/auth/export"),
-    import: () => import("./commands/handlers/auth/import"),
-    switch: () => import("./commands/handlers/auth/switch"),
-  },
-  debug: {
-    agents: () => import("./commands/handlers/debug/agents"),
-    config: () => import("./commands/handlers/debug/config"),
-    "heap-dump": () => import("./commands/handlers/debug/heap-dump"),
-    paths: () => import("./commands/handlers/debug/paths"),
-  },
-  mcp: {
-    list: () => import("./commands/handlers/mcp/list"),
-    add: () => import("./commands/handlers/mcp/add"),
-    auth: () => import("./commands/handlers/mcp/auth"),
-    logout: () => import("./commands/handlers/mcp/logout"),
-  },
-  plugin: {
-    list: () => import("./commands/handlers/plugin/list"),
-    add: () => import("./commands/handlers/plugin/add"),
-    check: () => import("./commands/handlers/plugin/check"),
-    update: () => import("./commands/handlers/plugin/update"),
-    remove: () => import("./commands/handlers/plugin/remove"),
-  },
-  models: () => import("./commands/handlers/models"),
-  stats: () => import("./commands/handlers/stats"),
-  mini: () => import("./commands/handlers/mini"),
-  run: () => import("./commands/handlers/run"),
-  pair: () => import("./commands/handlers/pair"),
-  reload: () => import("./commands/handlers/reload"),
-  session: {
-    list: () => import("./commands/handlers/session/list"),
-    delete: () => import("./commands/handlers/session/delete"),
-    export: () => import("./commands/handlers/session/export"),
-    import: () => import("./commands/handlers/session/import"),
-  },
-  service: {
-    start: () => import("./commands/handlers/service/start"),
-    restart: () => import("./commands/handlers/service/restart"),
-    status: () => import("./commands/handlers/service/status"),
-    stop: () => import("./commands/handlers/service/stop"),
-    get: () => import("./commands/handlers/service/get"),
-    set: () => import("./commands/handlers/service/set"),
-    unset: () => import("./commands/handlers/service/unset"),
-  },
-  vkx: {
-    init: () => import("./commands/handlers/vkx/init"),
-  },
-  serve: () => import("./commands/handlers/serve"),
-})
+// vkx.exe 在 Windows 上是内置 CLI 的硬链接，进程名决定使用以 vkx 为根的独立命令树。
+const invokedAsVkx = path.basename(process.execPath).replace(/\.exe$/i, "").toLowerCase() === "vkx"
+const CommandsRoot = invokedAsVkx ? VkxCommands : Commands
+const Handlers = invokedAsVkx
+  ? Runtime.handlers(VkxCommands, { init: () => import("./commands/handlers/vkx/init") })
+  : Runtime.handlers(Commands, {
+      $: () => import("./commands/handlers/default"),
+      upgrade: () => import("./commands/handlers/upgrade"),
+      uninstall: () => import("./commands/handlers/uninstall"),
+      acp: () => import("./commands/handlers/acp"),
+      api: () => import("./commands/handlers/api"),
+      auth: {
+        list: () => import("./commands/handlers/auth/list"),
+        login: () => import("./commands/handlers/auth/login"),
+        logout: () => import("./commands/handlers/auth/logout"),
+        export: () => import("./commands/handlers/auth/export"),
+        import: () => import("./commands/handlers/auth/import"),
+        switch: () => import("./commands/handlers/auth/switch"),
+      },
+      debug: {
+        agents: () => import("./commands/handlers/debug/agents"),
+        config: () => import("./commands/handlers/debug/config"),
+        "heap-dump": () => import("./commands/handlers/debug/heap-dump"),
+        paths: () => import("./commands/handlers/debug/paths"),
+      },
+      mcp: {
+        list: () => import("./commands/handlers/mcp/list"),
+        add: () => import("./commands/handlers/mcp/add"),
+        auth: () => import("./commands/handlers/mcp/auth"),
+        logout: () => import("./commands/handlers/mcp/logout"),
+      },
+      plugin: {
+        list: () => import("./commands/handlers/plugin/list"),
+        add: () => import("./commands/handlers/plugin/add"),
+        check: () => import("./commands/handlers/plugin/check"),
+        update: () => import("./commands/handlers/plugin/update"),
+        remove: () => import("./commands/handlers/plugin/remove"),
+      },
+      models: () => import("./commands/handlers/models"),
+      stats: () => import("./commands/handlers/stats"),
+      mini: () => import("./commands/handlers/mini"),
+      run: () => import("./commands/handlers/run"),
+      pair: () => import("./commands/handlers/pair"),
+      reload: () => import("./commands/handlers/reload"),
+      session: {
+        list: () => import("./commands/handlers/session/list"),
+        delete: () => import("./commands/handlers/session/delete"),
+        export: () => import("./commands/handlers/session/export"),
+        import: () => import("./commands/handlers/session/import"),
+      },
+      service: {
+        start: () => import("./commands/handlers/service/start"),
+        restart: () => import("./commands/handlers/service/restart"),
+        status: () => import("./commands/handlers/service/status"),
+        stop: () => import("./commands/handlers/service/stop"),
+        get: () => import("./commands/handlers/service/get"),
+        set: () => import("./commands/handlers/service/set"),
+        unset: () => import("./commands/handlers/service/unset"),
+      },
+      vkx: {
+        init: () => import("./commands/handlers/vkx/init"),
+      },
+      serve: () => import("./commands/handlers/serve"),
+    })
 
 Effect.gen(function* () {
   yield* Heap.listen
@@ -124,7 +130,7 @@ Effect.gen(function* () {
     local: VULKARA_LOCAL,
     args: process.argv.slice(2),
   })
-  return yield* Runtime.run(Commands, Handlers, { version: VULKARA_VERSION })
+  return yield* Runtime.run(CommandsRoot, Handlers, { version: VULKARA_VERSION })
 }).pipe(
   Effect.catchCause((cause) =>
     Effect.logError("cli process failed", {

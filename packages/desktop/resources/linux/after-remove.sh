@@ -19,7 +19,7 @@ if [ -f "$APPARMOR_PROFILE_DEST" ]; then
   rm -f "$APPARMOR_PROFILE_DEST"
 fi
 
-# Remove only this channel's plugin environment and `vkx` link.
+# 只清理本 channel 的插件环境和 `vkx` 软链接。
 APP_DIR='/opt/${sanitizedProductName}'
 rm -f '/etc/profile.d/vulkara-${executable}.sh'
 if [ -L /usr/bin/vkx ] && [ "$(readlink /usr/bin/vkx)" = "$APP_DIR/vkx" ]; then

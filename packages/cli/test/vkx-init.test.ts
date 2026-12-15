@@ -52,6 +52,7 @@ describe("vkx init", () => {
       expect(resolveSdkRoot({ VULKARA_SDK_ROOT: envSdk }, path.join(dir, "app", "vulkara-cli"))).toBe(envSdk)
       expect(resolveSdkRoot({}, path.join(dir, "app", "vulkara-cli"))).toBe(appSdk)
       expect(resolveSdkRoot({ VULKARA_DIR_ROOT: install }, path.join(dir, "app", "vulkara-cli"))).toBe(appSdk)
+      expect(resolveSdkRoot({}, path.join(install, "vkx.exe"))).toBe(installSdk)
       expect(resolveSdkRoot({ VULKARA_DIR_ROOT: install }, path.join(dir, "bin", "vulkara-cli"))).toBe(installSdk)
       expect(() => resolveSdkRoot({}, path.join(dir, "bin", "vulkara-cli"))).toThrow("VULKARA_SDK_ROOT")
     } finally {

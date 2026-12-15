@@ -7,13 +7,12 @@
   Var /GLOBAL sharedInstallDir
 !endif
 
-; The per-user environment variables live under HKCU\Environment. The installer tests override the key so a
-; compiled test harness never touches the developer's real environment.
+; 用户环境变量写在 HKCU\Environment 下；安装器测试会覆盖这个键，避免测试程序碰开发机的真实环境。
 !ifndef VULKARA_ENV_REGISTRY_KEY
   !define VULKARA_ENV_REGISTRY_KEY "Environment"
 !endif
 
-; Appends DIR to the user's PATH unless it is already present as a whole entry (StrCmp ignores case).
+; 把 DIR 追加到用户 PATH，已存在完整条目时跳过（StrCmp 忽略大小写）。
 !macro vulkaraAddPath DIR
   ReadRegStr $0 HKCU "${VULKARA_ENV_REGISTRY_KEY}" Path
   StrCpy $1 "$0;"
@@ -44,7 +43,7 @@
   ${EndIf}
 !macroend
 
-; Removes DIR from the user's PATH, keeping every other entry and dropping the value when nothing is left.
+; 从用户 PATH 中移除 DIR，保留其他条目，删空时移除整个值。
 !macro vulkaraRemovePath DIR
   ReadRegStr $0 HKCU "${VULKARA_ENV_REGISTRY_KEY}" Path
   StrCpy $1 "$0;"
@@ -78,7 +77,7 @@
   ${EndIf}
 !macroend
 
-; Tells Explorer and new shells to reload the environment; failures are irrelevant to the install.
+; 通知资源管理器和新的 shell 重新加载环境变量；广播失败不影响安装。
 !macro vulkaraBroadcastEnvironment
   System::Call 'user32::SendMessageTimeoutW(i 0xffff, i 0x001a, i 0, w "Environment", i 0x2, i 5000, i 0) i .r0'
 !macroend
@@ -108,8 +107,7 @@
   Pop $0
   !insertmacro leaveSharedInstall
 
-  ; Persist the install root and plugin SDK for `vkx` and developer terminals. The install directory is on PATH so
-  ; `vkx` resolves to the shim beside the app.
+  ; 为 `vkx` 和开发者终端持久化安装根目录与插件 SDK。安装目录加入 PATH 后，终端里直接运行 `vkx.exe`。
   WriteRegStr HKCU "${VULKARA_ENV_REGISTRY_KEY}" VULKARA_DIR_ROOT "$INSTDIR"
   ${If} ${FileExists} "$INSTDIR\resources\sdk\sdk.json"
     WriteRegStr HKCU "${VULKARA_ENV_REGISTRY_KEY}" VULKARA_SDK_ROOT "$INSTDIR\resources\sdk"
@@ -143,7 +141,7 @@
 !macro customUnInstall
   ${IfNot} ${isUpdated}
     !insertmacro removeStagedUpdates $INSTDIR
-    ; Only remove values that still point at this install, so another channel's values survive.
+    ; 只删除仍然指向本安装目录的值，避免删掉其他 channel 的环境变量。
     ReadRegStr $0 HKCU "${VULKARA_ENV_REGISTRY_KEY}" VULKARA_DIR_ROOT
     ${If} $0 == "$INSTDIR"
       DeleteRegValue HKCU "${VULKARA_ENV_REGISTRY_KEY}" VULKARA_DIR_ROOT

@@ -46,6 +46,30 @@ const PermissionParams = {
   ),
 }
 
+const vkxInit = Spec.make("init", {
+  description: "Create a new plugin project",
+  params: {
+    directory: Argument.String("directory").pipe(Argument.withDescription("Directory to create")),
+    template: Flag.Literals("template", ["server", "gui", "tui"]).pipe(
+      Flag.withAlias("t"),
+      Flag.withDescription("Plugin template: server, gui, or tui"),
+      Flag.withDefault("server"),
+    ),
+    name: Flag.String("name").pipe(
+      Flag.withAlias("n"),
+      Flag.withDescription("Display name (defaults to the directory name)"),
+      Flag.optional,
+    ),
+  },
+})
+
+// Windows 的 vkx.exe 是内置 CLI 的硬链接，直接以 vkx 为根命令；其他入口通过根命令的 vkx 子命令进入，
+// 两边共用同一个 init 节点。
+export const VkxCommands = Spec.make("vkx", {
+  description: "Build and manage Vulkara plugins",
+  commands: [vkxInit],
+})
+
 const Root = Spec.make(typeof VULKARA_CLI_NAME === "string" ? VULKARA_CLI_NAME : "vulkara", {
   description: "Vulkara command line interface",
   params: {
@@ -576,27 +600,7 @@ const Root = Spec.make(typeof VULKARA_CLI_NAME === "string" ? VULKARA_CLI_NAME :
         ),
       },
     }),
-    Spec.make("vkx", {
-      description: "Build and manage Vulkara plugins",
-      commands: [
-        Spec.make("init", {
-          description: "Create a new plugin project",
-          params: {
-            directory: Argument.String("directory").pipe(Argument.withDescription("Directory to create")),
-            template: Flag.Literals("template", ["server", "gui", "tui"]).pipe(
-              Flag.withAlias("t"),
-              Flag.withDescription("Plugin template: server, gui, or tui"),
-              Flag.withDefault("server"),
-            ),
-            name: Flag.String("name").pipe(
-              Flag.withAlias("n"),
-              Flag.withDescription("Display name (defaults to the directory name)"),
-              Flag.optional,
-            ),
-          },
-        }),
-      ],
-    }),
+    VkxCommands,
     Spec.make("serve", {
       description: "Start the v2 API and web server",
       params: {

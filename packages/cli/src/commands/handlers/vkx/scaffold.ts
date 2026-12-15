@@ -38,8 +38,7 @@ export const SDK_PACKAGES = [
   "@vulkara/util",
 ] as const
 
-// GUI built-in ids are checked by `pluginIdAvailable` with dot-prefix overlap, so a new project must not take any
-// of them (or the `vulkara` / `opencode` namespaces) as its id.
+// GUI 内置插件 id 会按点号前缀检查冲突，新工程不能占用它们，也不能占用 `vulkara` / `opencode` 命名空间。
 const ReservedIds = [
   "vulkara",
   "opencode",
@@ -70,15 +69,14 @@ export function resolveSdkRoot(
   const candidates = [
     env.VULKARA_SDK_ROOT,
     path.join(executableDirectory, "sdk"),
+    // Windows 安装根目录的 vkx.exe 与 resources/sdk 同级，不依赖环境变量也能找到 SDK。
+    path.join(executableDirectory, "resources", "sdk"),
     env.VULKARA_DIR_ROOT ? path.join(env.VULKARA_DIR_ROOT, "resources", "sdk") : undefined,
-  ]
-  const found = candidates.find(
-    (candidate): candidate is string => candidate !== undefined && existsSync(path.join(candidate, "sdk.json")),
-  )
+  ].filter((candidate): candidate is string => candidate !== undefined)
+  const found = candidates.find((candidate) => existsSync(path.join(candidate, "sdk.json")))
   if (found) return found
-  const expected = path.join(executableDirectory, "sdk")
   throw new Error(
-    `Cannot find the Vulkara plugin SDK. Set VULKARA_SDK_ROOT to the app's sdk directory (looked for ${expected})`,
+    `Cannot find the Vulkara plugin SDK. Set VULKARA_SDK_ROOT to the app's sdk directory (looked for ${candidates.join(", ")})`,
   )
 }
 
@@ -317,7 +315,7 @@ export default Plugin.define({
 function buildScript(template: Template) {
   const tui =
     template === "tui"
-      ? `\n// The TUI host loads the .tsx source directly, so copy it beside the server bundle.\nawait cp(join(root, "tui"), join(dist, "tui"), { recursive: true })\n`
+      ? `\n// TUI 宿主直接加载 .tsx 源码，所以把 tui 目录复制到服务端产物旁边。\nawait cp(join(root, "tui"), join(dist, "tui"), { recursive: true })\n`
       : ""
   return `import { cp, mkdir, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
@@ -399,7 +397,7 @@ for (const p of paths) {
   checks.push({ path: p, sha256: createHash("sha256").update(bytes).digest("hex") })
 }
 
-// README is the plugin introduction, taken from the project root instead of dist.
+// README 取项目根目录的插件介绍，而不是 dist 里的副本。
 const readme = new Uint8Array(await readFile(join(root, "README.md")))
 files["README.md"] = readme
 checks.push({ path: "README.md", sha256: createHash("sha256").update(readme).digest("hex") })

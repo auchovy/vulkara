@@ -60,8 +60,7 @@ const toolchain = {
   typescript: root.workspaces.catalog.typescript,
 }
 
-// Machine-readable index for `vkx init`: the tarball names depend on the built version, so the CLI reads them here
-// instead of guessing.
+// `vkx init` 使用的机器可读索引：tarball 文件名随构建版本变化，CLI 从这里读取而不是自己猜。
 await Bun.write(
   path.join(out, "sdk.json"),
   JSON.stringify({ version, effect, packages: sdkPackages, toolchain }, null, 2) + "\n",

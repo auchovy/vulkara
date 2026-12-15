@@ -524,7 +524,7 @@
               <li><a href="#s2-9">2.9 gui/main.tsx（界面）</a></li>
               <li><a href="#s2-10">2.10 skills/</a></li>
               <li><a href="#s2-11">2.11 script/build.ts</a></li>
-              <li><a href="#s2-12">2.12 create-vkx 脚手架（计划中）</a></li>
+              <li><a href="#s2-12">2.12 vkx init 脚手架</a></li>
             </ol>
           </li>
           <li>
@@ -1531,10 +1531,11 @@ console.log(`built ${manifest.id} ${manifest.version} -&gt; ${dist}`)</code></pr
 
       <p>
         Windows 与 Linux 安装器会把安装目录写入持久化环境变量 <code>VULKARA_DIR_ROOT</code>，把 SDK 目录写入
-        <code>VULKARA_SDK_ROOT</code>：Windows 写入用户环境变量并把安装目录加入 <code>PATH</code>（<code>vkx.cmd</code> 位于安装目录），
+        <code>VULKARA_SDK_ROOT</code>：Windows 写入用户环境变量并把安装目录加入 <code>PATH</code>（安装目录里是内置 CLI 的硬链接 <code>vkx.exe</code>），
         Linux 写入 <code>/etc/profile.d</code> 并把 <code>/usr/bin/vkx</code> 链接到安装目录的 shim。
-        应用运行时也会为子进程与终端设置这两个值，命令行则依次从 <code>VULKARA_SDK_ROOT</code>、CLI 同级的
-        <code>sdk</code>、<code>VULKARA_DIR_ROOT/resources/sdk</code> 查找带 <code>sdk.json</code> 的 SDK。
+        应用运行时也会为子进程与终端设置这两个值。命令行依次从 <code>VULKARA_SDK_ROOT</code>、CLI 同级的
+        <code>sdk</code>、CLI 同级的 <code>resources/sdk</code>、<code>VULKARA_DIR_ROOT/resources/sdk</code>
+        查找带 <code>sdk.json</code> 的 SDK，因此 Windows 安装根目录的 <code>vkx.exe</code> 即使没有环境变量也能工作。
       </p>
 
       <h4>生成的文件</h4>

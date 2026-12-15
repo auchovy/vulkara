@@ -41,7 +41,7 @@ if apparmor_status --enabled > /dev/null 2>&1; then
   fi
 fi
 
-# Expose the installation directory, plugin SDK and `vkx` entrypoint to login shells.
+# 向登录 shell 暴露安装目录、插件 SDK 和 `vkx` 入口。
 APP_DIR='/opt/${sanitizedProductName}'
 PROFILE='/etc/profile.d/vulkara-${executable}.sh'
 if [ -d "$APP_DIR/resources/sdk" ]; then

@@ -81,7 +81,7 @@ test.each(channels)("channel identity for $channel", async ({ channel, appId, fe
   expect(config.rpm?.fpm?.[0]).toBe("--rpm-rpmbuild-define=_build_id_links none")
   expect(config.deb?.fpm).not.toContain("--rpm-rpmbuild-define=_build_id_links none")
 
-  // Debian and RPM installers persist the plugin environment and link `vkx` into /usr/bin.
+  // Debian 和 RPM 安装器持久化插件环境变量，并把 vkx 链接到 /usr/bin。
   for (const scripts of [config.deb, config.rpm]) {
     expect(scripts?.afterInstall).toBe("resources/linux/after-install.sh")
     expect(scripts?.afterRemove).toBe("resources/linux/after-remove.sh")
@@ -94,6 +94,11 @@ test.each(channels)("channel identity for $channel", async ({ channel, appId, fe
   expect(await Bun.file(path.join(import.meta.dirname, "resources/linux/after-remove.sh")).text()).toContain(
     "/usr/bin/vkx",
   )
+})
+
+test("Windows installs the CLI hard link instead of a shell script", () => {
+  const config = load("prod", "windows-x64")
+  expect(config.extraFiles).toEqual([])
 })
 
 test("legacy Linux launcher stays hidden", async () => {
@@ -143,7 +148,9 @@ test("shared packaging defaults", async () => {
   expect(config.files).toContain("!resources/vulkara-cli*")
   expect(config.files).toContain("!resources/vkx{,/**/*}")
   expect(config.files).toContain("!resources/embedding{,/**/*}")
-  expect(config.extraFiles).toEqual([{ from: "resources/vkx", to: ".", filter: ["vkx", "vkx.cmd"] }])
+  expect(config.extraFiles).toEqual(
+    getCurrentCli().os === "win32" ? [] : [{ from: "resources/vkx", to: ".", filter: ["vkx"] }],
+  )
   // Staging directories are optional at config time (channel and platform gate them), so the
   // expected table mirrors the conditions in the config itself.
 
