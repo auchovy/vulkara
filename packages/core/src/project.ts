@@ -290,10 +290,7 @@ const layer = Layer.effect(
                     yield* db
                       .delete(WorktreeTable)
                       .where(
-                        and(
-                          eq(WorktreeTable.directory, item.directory),
-                          inArray(WorktreeTable.project_id, replaced),
-                        ),
+                        and(eq(WorktreeTable.directory, item.directory), inArray(WorktreeTable.project_id, replaced)),
                       )
                       .run()
                   yield* db
@@ -317,10 +314,7 @@ const layer = Layer.effect(
         .where(
           input?.trashed
             ? isNotNull(ProjectTable.time_trashed)
-            : and(
-                isNull(ProjectTable.time_trashed),
-                input?.archived ? undefined : isNull(ProjectTable.time_archived),
-              ),
+            : and(isNull(ProjectTable.time_trashed), input?.archived ? undefined : isNull(ProjectTable.time_archived)),
         )
         .orderBy(
           ...(input?.trashed
@@ -329,9 +323,7 @@ const layer = Layer.effect(
         )
         .all()
         .pipe(Effect.orDie)
-      return rows
-        .filter((row) => !FSUtil.contains(pluginData, row.worktree))
-        .map(fromRow)
+      return rows.filter((row) => !FSUtil.contains(pluginData, row.worktree)).map(fromRow)
     })
 
     const get = Effect.fn("Project.get")(function* (projectID: ID) {
@@ -716,6 +708,8 @@ const layer = Layer.effect(
         .get()
         .pipe(Effect.orDie)
       if (!stored) return resolved
+      // A missing directory must not unarchive or rewrite a Project that discovery only observed.
+      if (!(yield* fs.exists(resolved.directory).pipe(Effect.orElseSucceed(() => false)))) return resolved
       // Opening an existing Project brings it back from the archive and tracks its canonical directory, while an
       // unregistered directory stays read-only until an explicit Project or Session placement owns it.
       return yield* persist(resolved)

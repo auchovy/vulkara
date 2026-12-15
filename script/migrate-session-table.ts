@@ -16,6 +16,7 @@ import path from "node:path"
 const INPUT = process.argv[2]
 const MIGRATION_ID = "20261215090000_rename_session"
 const requiredColumns = ["id", "project_id", "workspace_id", "parent_id", "time_suspended", "time_trashed"]
+const legacyArchiveTable = "session_v1_legacy"
 const legacyIndexes = [
   "session_v2_project_idx",
   "session_v2_workspace_idx",
@@ -44,26 +45,62 @@ try {
 
   const hasTable = (name: string) =>
     db.query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name) !== null
-  const legacy = hasTable("session_v2")
+  const columnsOf = (name: string) =>
+    new Set(
+      (db.query(`SELECT name FROM pragma_table_info('${name}')`).all() as Array<{ name: string }>).map(
+        (column) => column.name,
+      ),
+    )
+  const missingColumns = (columns: Set<string>) => requiredColumns.filter((column) => !columns.has(column))
+  const v2 = hasTable("session_v2")
   const current = hasTable("session")
-  if (!legacy && !current) throw new Error(`Neither session nor session_v2 table exists in ${filename}`)
-  if (legacy && current)
-    throw new Error(`Both session and session_v2 tables exist in ${filename}; refusing to guess which table is live`)
+  if (!v2 && !current) throw new Error(`Neither session nor session_v2 table exists in ${filename}`)
 
-  const table = legacy ? "session_v2" : "session"
-  const columns = new Set(
-    (db.query(`SELECT name FROM pragma_table_info('${table}')`).all() as Array<{ name: string }>).map(
-      (column) => column.name,
-    ),
-  )
-  const missing = requiredColumns.filter((column) => !columns.has(column))
+  let archiveLegacy = false
+  if (v2 && current) {
+    const v2Missing = missingColumns(columnsOf("session_v2"))
+    const currentMissing = missingColumns(columnsOf("session"))
+    if (v2Missing.length || currentMissing.length === 0)
+      throw new Error(`Both session and session_v2 tables exist in ${filename} and cannot be safely distinguished`)
+    if (!hasTable("kv"))
+      throw new Error(
+        `Legacy session table remains in ${filename} without a completed V1 migration; refusing to archive it`,
+      )
+    const completed = db
+      .query("SELECT 1 FROM kv WHERE key = 'migration.v1-v2' AND json_extract(value, '$.phase') = 'completed' LIMIT 1")
+      .get()
+    if (!completed)
+      throw new Error(
+        `Legacy session table remains in ${filename} after an incomplete V1 migration; refusing to archive it`,
+      )
+    const unimported = db.query("SELECT id FROM session WHERE id NOT IN (SELECT id FROM session_v2) LIMIT 1").get()
+    if (unimported)
+      throw new Error(
+        `Legacy session table in ${filename} contains rows missing from session_v2; refusing to archive it`,
+      )
+    if (hasTable(legacyArchiveTable))
+      throw new Error(`Archive table ${legacyArchiveTable} already exists in ${filename}`)
+    archiveLegacy = true
+  }
+
+  const source = v2 ? "session_v2" : "session"
+  const missing = missingColumns(columnsOf(source))
   if (missing.length)
-    throw new Error(`Legacy ${table} table in ${filename} is missing required columns: ${missing.join(", ")}`)
+    throw new Error(`Legacy ${source} table in ${filename} is missing required columns: ${missing.join(", ")}`)
 
   const outcome = db.transaction(() => {
-    const before = (db.query(`SELECT count(*) AS count FROM \`${table}\``).get() as { count: number }).count
+    const before = (db.query(`SELECT count(*) AS count FROM \`${source}\``).get() as { count: number }).count
 
-    if (legacy) db.exec("ALTER TABLE `session_v2` RENAME TO `session`")
+    if (archiveLegacy) {
+      const legacySessionIndexes = db
+        .query(
+          "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'session' AND name NOT LIKE 'sqlite_%'",
+        )
+        .all() as Array<{ name: string }>
+      for (const index of legacySessionIndexes) db.exec(`DROP INDEX IF EXISTS \`${index.name}\``)
+      db.exec(`ALTER TABLE \`session\` RENAME TO \`${legacyArchiveTable}\``)
+    }
+    if (source === "session_v2") db.exec("ALTER TABLE `session_v2` RENAME TO `session`")
     for (const index of legacyIndexes) db.exec(`DROP INDEX IF EXISTS \`${index}\``)
     db.exec("CREATE INDEX IF NOT EXISTS `session_project_idx` ON `session` (`project_id`)")
     db.exec("CREATE INDEX IF NOT EXISTS `session_workspace_idx` ON `session` (`workspace_id`)")
@@ -100,7 +137,7 @@ try {
   })()
 
   console.log(
-    legacy
+    source === "session_v2"
       ? `Migrated ${filename}: session_v2 -> session (${outcome.after} rows preserved)`
       : `Already migrated ${filename}: session table present (${outcome.after} rows)`,
   )

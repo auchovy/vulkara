@@ -29,6 +29,16 @@ const run = <A, E>(
 
 const makeDb = EffectDrizzleSqlite.makeWithDefaults()
 
+const seedHistory = (db: EffectDrizzleSqlite.EffectSQLiteDatabase) =>
+  Effect.gen(function* () {
+    yield* db.run(sql`PRAGMA foreign_keys = ON`)
+    yield* db.run(sql`CREATE TABLE migration (id text PRIMARY KEY, time_completed integer NOT NULL)`)
+    yield* Effect.forEach(
+      migrations.filter((item) => item.id !== "20261215090000_rename_session"),
+      (item) => db.run(sql`INSERT INTO migration (id, time_completed) VALUES (${item.id}, 1)`),
+    )
+  })
+
 const parkedClient = (arrived: Deferred.Deferred<void>, gate: Deferred.Deferred<void>) =>
   Layer.effect(
     SqlClient.SqlClient,
@@ -122,12 +132,7 @@ describe("DatabaseMigration", () => {
     await run(
       Effect.gen(function* () {
         const db = yield* makeDb
-        yield* db.run(sql`PRAGMA foreign_keys = ON`)
-        yield* db.run(sql`CREATE TABLE migration (id text PRIMARY KEY, time_completed integer NOT NULL)`)
-        yield* Effect.forEach(
-          migrations.filter((item) => item.id !== "20261215090000_rename_session"),
-          (item) => db.run(sql`INSERT INTO migration (id, time_completed) VALUES (${item.id}, 1)`),
-        )
+        yield* seedHistory(db)
         yield* db.run(
           sql`CREATE TABLE session_v2 (id text PRIMARY KEY, project_id text, workspace_id text, parent_id text, time_suspended integer, time_trashed integer, title text)`,
         )
@@ -153,17 +158,160 @@ describe("DatabaseMigration", () => {
     )
   })
 
-  test("rejects legacy session tables that do not match the current schema", async () => {
-    const seedHistory = (db: EffectDrizzleSqlite.EffectSQLiteDatabase) =>
+  test("archives a completed v1 session table before renaming session_v2", async () => {
+    await run(
       Effect.gen(function* () {
-        yield* db.run(sql`PRAGMA foreign_keys = ON`)
-        yield* db.run(sql`CREATE TABLE migration (id text PRIMARY KEY, time_completed integer NOT NULL)`)
-        yield* Effect.forEach(
-          migrations.filter((item) => item.id !== "20261215090000_rename_session"),
-          (item) => db.run(sql`INSERT INTO migration (id, time_completed) VALUES (${item.id}, 1)`),
+        const db = yield* makeDb
+        yield* seedHistory(db)
+        yield* db.run(sql`
+          CREATE TABLE session (
+            id text PRIMARY KEY,
+            project_id text NOT NULL,
+            workspace_id text,
+            parent_id text,
+            slug text NOT NULL,
+            directory text NOT NULL,
+            title text NOT NULL,
+            version text NOT NULL,
+            cost real DEFAULT 0 NOT NULL,
+            time_created integer NOT NULL,
+            time_updated integer NOT NULL,
+            time_compacting integer,
+            time_archived integer
+          )
+        `)
+        yield* db.run(
+          sql`INSERT INTO session (id, project_id, slug, directory, title, version, time_created, time_updated) VALUES ('ses_old', 'project', 'old', '/tmp', 'Old', '1', 1, 2)`,
         )
-      })
+        yield* db.run(sql`CREATE INDEX session_project_idx ON session (project_id)`)
+        yield* db.run(sql`
+          CREATE TABLE session_v2 (
+            id text PRIMARY KEY,
+            project_id text NOT NULL,
+            workspace_id text,
+            parent_id text,
+            slug text NOT NULL,
+            directory text NOT NULL,
+            title text,
+            version text NOT NULL,
+            time_suspended integer,
+            time_trashed integer
+          )
+        `)
+        yield* db.run(
+          sql`INSERT INTO session_v2 (id, project_id, slug, directory, version) VALUES ('ses_old', 'project', 'old', '/tmp', '1')`,
+        )
+        yield* db.run(
+          sql`INSERT INTO session_v2 (id, project_id, slug, directory, version) VALUES ('ses_live', 'project', 'live', '/tmp', '1')`,
+        )
+        yield* db.run(sql`CREATE INDEX session_v2_project_idx ON session_v2 (project_id)`)
+        yield* db.run(
+          sql`CREATE TABLE message (id text PRIMARY KEY, session_id text NOT NULL REFERENCES session(id) ON DELETE CASCADE)`,
+        )
+        yield* db.run(sql`INSERT INTO message VALUES ('msg_old', 'ses_old')`)
+        yield* db.run(
+          sql`CREATE TABLE session_message (id text PRIMARY KEY, session_id text NOT NULL REFERENCES session_v2(id) ON DELETE CASCADE)`,
+        )
+        yield* db.run(sql`INSERT INTO session_message VALUES ('msg_live', 'ses_live')`)
+        yield* db.run(
+          sql`CREATE TABLE kv (key text PRIMARY KEY, value text NOT NULL, time_created integer NOT NULL, time_updated integer NOT NULL)`,
+        )
+        yield* db.run(sql`INSERT INTO kv VALUES ('migration.v1-v2', '{"phase":"completed"}', 1, 1)`)
 
+        yield* DatabaseMigration.apply(db)
+
+        expect(yield* db.all(sql`SELECT id FROM session ORDER BY id`)).toEqual([{ id: "ses_live" }, { id: "ses_old" }])
+        expect(yield* db.get(sql`SELECT id FROM session_v1_legacy`)).toEqual({ id: "ses_old" })
+        expect(yield* db.get(sql`SELECT id FROM message`)).toEqual({ id: "msg_old" })
+        expect(yield* db.get(sql`SELECT id FROM session_message`)).toEqual({ id: "msg_live" })
+        expect(yield* db.all<{ table: string }>(sql`PRAGMA foreign_key_list(message)`)).toContainEqual(
+          expect.objectContaining({ table: "session_v1_legacy" }),
+        )
+        expect(yield* db.all<{ table: string }>(sql`PRAGMA foreign_key_list(session_message)`)).toContainEqual(
+          expect.objectContaining({ table: "session" }),
+        )
+        expect(
+          (yield* db.all<{ name: string }>(
+            sql`SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'session' AND name NOT LIKE 'sqlite_%' ORDER BY name`,
+          )).map((row) => row.name),
+        ).toEqual([
+          "session_parent_idx",
+          "session_project_idx",
+          "session_time_suspended_idx",
+          "session_time_trashed_idx",
+          "session_workspace_idx",
+        ])
+        expect(
+          yield* db.all(
+            sql`SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'session_v1_legacy' AND name NOT LIKE 'sqlite_%'`,
+          ),
+        ).toEqual([])
+        expect(yield* db.all(sql`SELECT name FROM sqlite_master WHERE name LIKE 'session_v2%'`)).toEqual([])
+      }),
+    )
+  })
+
+  test("refuses to archive a legacy session table when the V1 migration is incomplete", async () => {
+    await run(
+      Effect.gen(function* () {
+        const db = yield* makeDb
+        yield* seedHistory(db)
+        yield* db.run(sql`
+          CREATE TABLE session (id text PRIMARY KEY, project_id text NOT NULL, workspace_id text, parent_id text, slug text NOT NULL, directory text NOT NULL, version text NOT NULL)
+        `)
+        yield* db.run(
+          sql`INSERT INTO session (id, project_id, slug, directory, version) VALUES ('ses_old', 'project', 'old', '/tmp', '1')`,
+        )
+        yield* db.run(sql`
+          CREATE TABLE session_v2 (id text PRIMARY KEY, project_id text, workspace_id text, parent_id text, time_suspended integer, time_trashed integer)
+        `)
+        yield* db.run(sql`INSERT INTO session_v2 (id) VALUES ('ses_live')`)
+        yield* db.run(
+          sql`CREATE TABLE kv (key text PRIMARY KEY, value text NOT NULL, time_created integer NOT NULL, time_updated integer NOT NULL)`,
+        )
+        yield* db.run(sql`INSERT INTO kv VALUES ('migration.v1-v2', '{"phase":"sessions","cursor":"ses_a"}', 1, 1)`)
+
+        const exit = yield* Effect.exit(DatabaseMigration.apply(db))
+        expect(exit._tag).toBe("Failure")
+        expect(yield* db.get(sql`SELECT id FROM session`)).toEqual({ id: "ses_old" })
+        expect(yield* db.get(sql`SELECT id FROM session_v2`)).toEqual({ id: "ses_live" })
+        expect(
+          yield* db.get(sql`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'session_v1_legacy'`),
+        ).toBeUndefined()
+        expect(yield* db.get(sql`SELECT id FROM migration WHERE id = '20261215090000_rename_session'`)).toBeUndefined()
+      }),
+    )
+
+    await run(
+      Effect.gen(function* () {
+        const db = yield* makeDb
+        yield* seedHistory(db)
+        yield* db.run(sql`
+          CREATE TABLE session (id text PRIMARY KEY, project_id text NOT NULL, workspace_id text, parent_id text, slug text NOT NULL, directory text NOT NULL, version text NOT NULL)
+        `)
+        yield* db.run(
+          sql`INSERT INTO session (id, project_id, slug, directory, version) VALUES ('ses_missing', 'project', 'old', '/tmp', '1')`,
+        )
+        yield* db.run(sql`
+          CREATE TABLE session_v2 (id text PRIMARY KEY, project_id text, workspace_id text, parent_id text, time_suspended integer, time_trashed integer)
+        `)
+        yield* db.run(
+          sql`CREATE TABLE kv (key text PRIMARY KEY, value text NOT NULL, time_created integer NOT NULL, time_updated integer NOT NULL)`,
+        )
+        yield* db.run(sql`INSERT INTO kv VALUES ('migration.v1-v2', '{"phase":"completed"}', 1, 1)`)
+
+        const exit = yield* Effect.exit(DatabaseMigration.apply(db))
+        expect(exit._tag).toBe("Failure")
+        expect(yield* db.get(sql`SELECT id FROM session`)).toEqual({ id: "ses_missing" })
+        expect(
+          yield* db.get(sql`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'session_v1_legacy'`),
+        ).toBeUndefined()
+        expect(yield* db.get(sql`SELECT id FROM migration WHERE id = '20261215090000_rename_session'`)).toBeUndefined()
+      }),
+    )
+  })
+
+  test("rejects legacy session tables that do not match the current schema", async () => {
     await run(
       Effect.gen(function* () {
         const db = yield* makeDb
@@ -177,21 +325,24 @@ describe("DatabaseMigration", () => {
         expect(yield* db.get(sql`SELECT id FROM migration WHERE id = '20261215090000_rename_session'`)).toBeUndefined()
       }),
     )
+  })
 
+  test("rejects ambiguous dual tables that both match the current schema", async () => {
     await run(
       Effect.gen(function* () {
         const db = yield* makeDb
         yield* seedHistory(db)
-        yield* db.run(sql`CREATE TABLE session (id text PRIMARY KEY)`)
-        yield* db.run(sql`CREATE TABLE session_v2 (id text PRIMARY KEY)`)
+        const columns =
+          "id text PRIMARY KEY, project_id text, workspace_id text, parent_id text, time_suspended integer, time_trashed integer"
+        yield* db.run(sql.raw(`CREATE TABLE session (${columns})`))
+        yield* db.run(sql.raw(`CREATE TABLE session_v2 (${columns})`))
+        yield* db.run(sql`INSERT INTO session (id) VALUES ('ses_current')`)
+        yield* db.run(sql`INSERT INTO session_v2 (id) VALUES ('ses_v2')`)
 
         const exit = yield* Effect.exit(DatabaseMigration.apply(db))
         expect(exit._tag).toBe("Failure")
-        expect(yield* db.get(sql`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'session_v2'`)).toEqual(
-          {
-            name: "session_v2",
-          },
-        )
+        expect(yield* db.get(sql`SELECT id FROM session`)).toEqual({ id: "ses_current" })
+        expect(yield* db.get(sql`SELECT id FROM session_v2`)).toEqual({ id: "ses_v2" })
         expect(yield* db.get(sql`SELECT id FROM migration WHERE id = '20261215090000_rename_session'`)).toBeUndefined()
       }),
     )

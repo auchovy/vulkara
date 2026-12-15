@@ -167,7 +167,9 @@ describe("Project.update canonical", () => {
       const to = path.join(tmp.path, "to")
       const nested = path.join(to, "nested")
       const sibling = `${from}-sibling`
-      yield* Effect.promise(() => Promise.all([fs.mkdir(from), fs.mkdir(sibling), fs.mkdir(nested, { recursive: true })]))
+      yield* Effect.promise(() =>
+        Promise.all([fs.mkdir(from), fs.mkdir(sibling), fs.mkdir(nested, { recursive: true })]),
+      )
       const db = (yield* Database.Service).db
       const project = yield* Project.Service
       const bus = yield* Bus.Service
@@ -236,10 +238,19 @@ describe("Project.update canonical", () => {
       const id = Project.ID.make("missing-target")
       yield* db
         .insert(ProjectTable)
-        .values({ id, worktree: abs("/missing-target"), sandboxes: [], time_created: 1, time_updated: 1, time_active: 1 })
+        .values({
+          id,
+          worktree: abs("/missing-target"),
+          sandboxes: [],
+          time_created: 1,
+          time_updated: 1,
+          time_active: 1,
+        })
         .run()
 
-      const error = yield* project.update({ projectID: id, canonical: abs("/vulkara-missing-directory") }).pipe(Effect.flip)
+      const error = yield* project
+        .update({ projectID: id, canonical: abs("/vulkara-missing-directory") })
+        .pipe(Effect.flip)
 
       expect(error._tag).toBe("Project.InvalidDirectoryError")
       expect((yield* project.get(id))?.canonical).toBe(abs("/missing-target"))
@@ -555,9 +566,7 @@ describe("Project.resolve", () => {
   it.live("keeps the registered project when its repository is renamed upstream", () =>
     Effect.gen(function* () {
       const tmp = yield* tmpdirScoped()
-      yield* Effect.promise(() =>
-        initRepo(tmp.path, { commit: true, remote: "git@github.com:owner/before.git" }),
-      )
+      yield* Effect.promise(() => initRepo(tmp.path, { commit: true, remote: "git@github.com:owner/before.git" }))
       const project = yield* Project.Service
       const bus = yield* Bus.Service
       const initial = yield* project.create(abs(tmp.path))
@@ -568,9 +577,7 @@ describe("Project.resolve", () => {
         Effect.forkScoped({ startImmediately: true }),
       )
 
-      yield* Effect.promise(() =>
-        $`git remote set-url origin git@github.com:owner/after.git`.cwd(tmp.path).quiet(),
-      )
+      yield* Effect.promise(() => $`git remote set-url origin git@github.com:owner/after.git`.cwd(tmp.path).quiet())
       const resolved = yield* project.resolve(abs(tmp.path))
       yield* Effect.yieldNow
 
@@ -809,7 +816,10 @@ describe("Project.resolve", () => {
         .insert(ProjectTable)
         .values({ id, worktree: abs(main), vcs: "git", sandboxes: [] })
         .run()
-      yield* db.insert(WorktreeTable).values({ project_id: id, directory: abs(main) }).run()
+      yield* db
+        .insert(WorktreeTable)
+        .values({ project_id: id, directory: abs(main) })
+        .run()
 
       const resolved = yield* project.resolve(abs(linked))
 
@@ -1035,11 +1045,7 @@ describe("Project.trash", () => {
       const project = yield* Project.Service
       const created = yield* project.create(abs(directory))
       const db = (yield* Database.Service).db
-      yield* db
-        .update(ProjectTable)
-        .set({ time_archived: 123 })
-        .where(eq(ProjectTable.id, created.id))
-        .run()
+      yield* db.update(ProjectTable).set({ time_archived: 123 }).where(eq(ProjectTable.id, created.id)).run()
       const bus = yield* Bus.Service
       const updates: Project.Info[] = []
       yield* bus.subscribe(ProjectSchema.Event.Updated).pipe(
@@ -1075,6 +1081,37 @@ describe("Project.trash", () => {
       const unknownOpened = yield* project.open(abs(unknown))
       expect(unknownOpened.directory).toBe(abs(unknown))
       expect(yield* db.select().from(ProjectTable).all()).toEqual(rows)
+    }),
+  )
+
+  it.live("open leaves a registered project unchanged when its directory is missing", () =>
+    Effect.gen(function* () {
+      const tmp = yield* tmpdirScoped()
+      const directory = path.join(tmp.path, "detached")
+      yield* Effect.promise(() => fs.mkdir(directory))
+      const project = yield* Project.Service
+      const db = (yield* Database.Service).db
+      const created = yield* project.create(abs(directory))
+      yield* db
+        .update(ProjectTable)
+        .set({ name: "Detached", vcs: "git", time_archived: 77 })
+        .where(eq(ProjectTable.id, created.id))
+        .run()
+      const before = yield* db.select().from(ProjectTable).where(eq(ProjectTable.id, created.id)).get()
+      yield* Effect.promise(() => fs.rm(directory, { recursive: true }))
+      const bus = yield* Bus.Service
+      const updates: Project.Info[] = []
+      yield* bus.subscribe(ProjectSchema.Event.Updated).pipe(
+        Stream.runForEach((event) => Effect.sync(() => updates.push(event.data))),
+        Effect.forkScoped({ startImmediately: true }),
+      )
+
+      const opened = yield* project.open(abs(directory))
+      yield* Effect.yieldNow
+
+      expect(opened.id).toBe(created.id)
+      expect(yield* db.select().from(ProjectTable).where(eq(ProjectTable.id, created.id)).get()).toEqual(before)
+      expect(updates).toEqual([])
     }),
   )
 
@@ -1122,5 +1159,4 @@ describe("Project.trash", () => {
       expect(owners).toHaveLength(2)
     }),
   )
-
 })
