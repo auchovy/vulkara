@@ -28,7 +28,7 @@ export const Plugin = define({
     yield* ctx.command.transform((editor) => {
       editor.add({
         name: "init",
-        description: "guided AGENTS.md setup",
+        description: "引导式 AGENTS.md 设置",
         execute: (input) =>
           ctx.session
             .prompt({
@@ -41,7 +41,7 @@ export const Plugin = define({
       })
       editor.add({
         name: "review",
-        description: "review changes [commit|branch|pr], defaults to uncommitted",
+        description: "审查改动 [commit|branch|pr]，默认未提交改动",
         execute: (input) =>
           ctx.session
             .prompt({
@@ -66,7 +66,7 @@ export const Plugin = define({
                   (prompt.arguments ?? []).map((argument, index) => [argument.name, args[index] ?? ""]),
                 ),
               })
-              if (!result) return yield* Effect.fail(new Error(`MCP prompt not found: ${prompt.server}:${prompt.name}`))
+              if (!result) return yield* Effect.fail(new Error(`MCP 提示未找到：${prompt.server}:${prompt.name}`))
               yield* ctx.session.prompt({
                 ...input.prompt,
                 sessionID: input.sessionID,

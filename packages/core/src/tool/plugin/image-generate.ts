@@ -37,38 +37,38 @@ const EXTENSIONS: Record<string, string> = {
 }
 
 export const description = [
-  "Generates a new image, or edits existing ones.",
-  "Only call this when the user asks you to create or edit an image. If you think an image would help but the user didn't ask for one, ask them first instead of generating it.",
-  "Images you pass are used as the source to edit, or as references for style and subject.",
-  "Each call makes one image. For several images, call it once per image.",
-  "It runs in the background: the call starts a job and returns right away, and you are notified automatically when the image is saved, with its path. Never poll, sleep, or check for the file while you wait.",
-  "Don't repeat a request unless the user asks.",
+  "生成新图片或编辑现有图片。",
+  "只在用户要求你创建或编辑图片时调用。如果你认为图片会有帮助但用户没有要求，请先询问用户，而不是直接生成。",
+  "传入的图片会作为编辑的源图，或作为风格和主体的参考。",
+  "每次调用生成一张图片。需要多张图片时，每张调用一次。",
+  "它在后台运行：调用会启动一个任务并立即返回，图片保存后你会自动收到通知，其中包含路径。等待时绝不要轮询、休眠或检查文件。",
+  "除非用户要求，否则不要重复请求。",
 ].join("\n")
 
 export const Input = Schema.Struct({
   prompt: Schema.String.check(Schema.isMinLength(1)).annotate({
     description:
-      "What to create, or for edits, what to change. Be specific about subject, style, composition and any text that should appear in the image.",
+      "要创建什么，或对于编辑，要修改什么。请具体说明主体、风格、构图以及图片中应出现的任何文字。",
   }),
   images: Schema.optionalKey(
     Schema.Array(Schema.String.check(Schema.isMinLength(1))).check(Schema.isMinLength(1), Schema.isMaxLength(8)),
   ).annotate({
     description:
-      "Images to edit, or to use as references for style and subject when creating a new image, in order. Local file paths (relative to the session directory or absolute) or http(s) URLs.",
+      "要编辑的图片，或创建新图片时用作风格和主体参考的图片，按顺序排列。可为本地文件路径（相对于会话目录或绝对路径）或 http(s) URL。",
   }),
   model: Schema.optionalKey(Schema.String).annotate({
     description:
-      'NEVER set this unless the user explicitly asks for a particular image model or variant. The value is written as "providerID/modelID", or "providerID/modelID#variant" to include a variant. Do not guess the ID: look it up with the models tool using type: "image", filtering to your own provider first.',
+      '除非用户明确要求某个图片模型或 variant，否则绝不要设置此项。值的格式为 "providerID/modelID"，或 "providerID/modelID#variant" 以包含 variant。不要猜测 ID：用 models 工具并设 type: "image" 查找，先过滤到你自己的 provider。',
   }),
   path: Schema.optionalKey(Schema.String).annotate({
     description:
-      "Where to save the image, relative to the session directory or absolute. The extension is replaced with the image's real format, and an existing file is overwritten. Defaults to a new file in the session's temp folder.",
+      "图片保存位置，相对于会话目录或绝对路径。扩展名会被替换为图片的真实格式，已存在的文件会被覆盖。默认保存为会话临时文件夹中的新文件。",
   }),
 })
 
 export const Output = Schema.Struct({
-  id: Schema.String.annotate({ description: "The image job's ID, repeated in its completion notice" }),
-  path: Schema.String.annotate({ description: "Where the image is saved, without its extension" }),
+  id: Schema.String.annotate({ description: "图片任务的 ID，会在完成通知中重复出现" }),
+  path: Schema.String.annotate({ description: "图片保存位置，不含扩展名" }),
   model: Schema.String.annotate({ description: "providerID/modelID" }),
 })
 
@@ -110,44 +110,44 @@ export const Plugin = {
         if (!model)
           return yield* new ToolFailure({
             message: images
-              ? "None of the available image models accept input images."
-              : "No image model is available.",
+              ? "可用的图片模型都不接受输入图片。"
+              : "没有可用的图片模型。",
           })
         if (!configured) return { model }
         const ref = `${configured.providerID}/${configured.model}${configured.variant ? `#${configured.variant}` : ""}`
         const reason = !preferred
-          ? "isn't available"
+          ? "不可用"
           : variantMissing
-            ? `has no variant "${configured.variant}"`
-            : "doesn't accept input images"
-        return { model, note: ` ${ref} ${reason}; used ${model.providerID}/${model.id}.` }
+            ? `没有 variant "${configured.variant}"`
+            : "不接受输入图片"
+        return { model, note: ` ${ref} ${reason}；已使用 ${model.providerID}/${model.id}。` }
       }
       const ref = yield* Effect.try({
         try: () => Model.Ref.parse(input),
         catch: () =>
           new ToolFailure({
-            message: `Invalid model "${input}". Use "providerID/modelID" or "providerID/modelID#variant".`,
+            message: `无效的模型 "${input}"。请使用 "providerID/modelID" 或 "providerID/modelID#variant"。`,
           }),
       })
       const model = available.find((model) => model.providerID === ref.providerID && model.id === ref.id)
       if (model === undefined)
         return yield* new ToolFailure({
-          message: `Model "${ref.providerID}/${ref.id}" is not an available image model. Use the models tool with type: "image" to see what is available.`,
+          message: `模型 "${ref.providerID}/${ref.id}" 不是可用的图片模型。请用 models 工具并设 type: "image" 查看可用模型。`,
         })
       if (ref.variant !== undefined && !model.variants.some((variant) => variant.id === ref.variant))
         return yield* new ToolFailure({
           message:
             model.variants.length === 0
-              ? `Model "${ref.providerID}/${ref.id}" has no variants. Omit the variant.`
-              : `Variant "${ref.variant}" is not available for "${ref.providerID}/${ref.id}". Available: ${model.variants.map((variant) => variant.id).join(", ")}.`,
+              ? `模型 "${ref.providerID}/${ref.id}" 没有 variant。请省略 variant。`
+              : `variant "${ref.variant}" 不适用于 "${ref.providerID}/${ref.id}"。可用：${model.variants.map((variant) => variant.id).join("、")}。`,
         })
       if (images && !acceptsImages(model)) {
         const capable = available.filter(acceptsImages).slice(0, 3)
         return yield* new ToolFailure({
           message:
             capable.length === 0
-              ? `Model "${ref.providerID}/${ref.id}" does not accept input images, and no available image model does.`
-              : `Model "${ref.providerID}/${ref.id}" does not accept input images. Image models that do: ${capable.map((model) => `${model.providerID}/${model.id}`).join(", ")}.`,
+              ? `模型 "${ref.providerID}/${ref.id}" 不接受输入图片，且没有可用的图片模型接受。`
+              : `模型 "${ref.providerID}/${ref.id}" 不接受输入图片。接受输入图片的模型：${capable.map((model) => `${model.providerID}/${model.id}`).join("、")}。`,
         })
       }
       return { model, variant: ref.variant }
@@ -174,14 +174,14 @@ export const Plugin = {
               return yield* collectBoundedResponseBody(
                 response,
                 MAX_INPUT_BYTES,
-                () => new ToolFailure({ message: `${source} is larger than 20 MiB.` }),
+                () => new ToolFailure({ message: `${source} 超过 20 MiB。` }),
               )
             }).pipe(
               Effect.timeoutOrElse({
                 duration: DOWNLOAD_TIMEOUT,
-                orElse: () => Effect.fail(new ToolFailure({ message: `Timed out downloading ${source}.` })),
+                orElse: () => Effect.fail(new ToolFailure({ message: `下载 ${source} 超时。` })),
               }),
-              Effect.mapError(toolFailure(`Unable to download ${source}`)),
+              Effect.mapError(toolFailure(`无法下载 ${source}`)),
             )
           })
         : yield* Effect.gen(function* () {
@@ -191,16 +191,16 @@ export const Plugin = {
               .pipe(
                 Effect.catchTag(
                   "Environment.NotFound",
-                  () => new ToolFailure({ message: `File not found: ${source}` }),
+                  () => new ToolFailure({ message: `文件未找到：${source}` }),
                 ),
               )
             if (info.size > MAX_INPUT_BYTES)
-              return yield* new ToolFailure({ message: `${source} is larger than 20 MiB.` })
+              return yield* new ToolFailure({ message: `${source} 超过 20 MiB。` })
             return (yield* environment.files.read(target.absolute)).bytes
           })
       const mime = Mime.detect(bytes)
       if (!INPUT_TYPES.includes(mime))
-        return yield* new ToolFailure({ message: `${source} is not a PNG, JPEG, WebP or GIF image.` })
+        return yield* new ToolFailure({ message: `${source} 不是 PNG、JPEG、WebP 或 GIF 图片。` })
       return { data: Buffer.from(bytes).toString("base64"), mime, name: path.basename(source) }
     })
 
@@ -211,7 +211,7 @@ export const Plugin = {
         yield* sessions.synthetic({
           id: input.notificationID,
           sessionID: input.sessionID,
-          description: "Image generation",
+          description: "图片生成",
           text: ImageNotice.text({
             id: input.id,
             state: info.status,
@@ -219,8 +219,8 @@ export const Plugin = {
               info.status === "completed"
                 ? (info.output ?? "")
                 : info.status === "error"
-                  ? (info.error ?? `Image request failed for ${input.file}.`)
-                  : `Image request for ${input.file} was cancelled.`,
+                  ? (info.error ?? `图片请求失败：${input.file}。`)
+                  : `${input.file} 的图片请求已取消。`,
           }),
           metadata: { source: name, jobID: input.id, state: info.status, path: input.file },
         })
@@ -309,11 +309,11 @@ export const Plugin = {
                   .pipe(
                     Effect.timeoutOrElse({
                       duration: GENERATE_TIMEOUT,
-                      orElse: () => Effect.fail(new Error("Image generation timed out after 30 minutes.")),
+                      orElse: () => Effect.fail(new Error("图片生成在 30 分钟后超时。")),
                     }),
                   )
                 const image = result.images[0]
-                if (!image) return yield* Effect.fail(new Error(`${ref} returned no image.`))
+                if (!image) return yield* Effect.fail(new Error(`${ref} 未返回图片。`))
                 const bytes = Buffer.from(image.data, "base64")
                 const file = stem + (EXTENSIONS[Mime.detect(bytes)] ?? ".png")
                 // The edit prompt covered the requested path. Replacing a different existing file needs its own
@@ -332,10 +332,10 @@ export const Plugin = {
                   yield* replaces ? permission.assert({ ...request, save: ["*"] }) : permission.assertNotDenied(request)
                 }
                 yield* environment.files.write(file, bytes)
-                return `Image request finished. Saved image: ${file} (${ref}).\nUse the read tool on this path to view the image.`
+                return `图片请求已完成。已保存图片：${file}（${ref}）。\n使用 read 工具读取此路径以查看图片。`
               }).pipe(
                 // The job keeps this text, so a restart can still deliver the outcome.
-                Effect.mapError((error) => new Error(`Image request failed for ${stem}: ${error.message}`)),
+                Effect.mapError((error) => new Error(`图片请求失败：${stem}：${error.message}`)),
               )
               const id = `image_${Identifier.create(false)}`
               const notificationID = SessionMessage.ID.create()
@@ -353,15 +353,15 @@ export const Plugin = {
               return {
                 output: { id, path: stem, model: ref },
                 content: [
-                  `Image job ${id} started in the background with ${ref}. It will be saved as ${stem} with the extension of its real format (.png, .jpg, .webp or .gif); the notice gives the exact path.${resolved.note ?? ""}`,
-                  "You will be notified automatically when it finishes or fails.",
-                  "DO NOT sleep, poll, check whether the file exists, or request the same image again while it runs.",
-                  "Work on other tasks, or briefly tell the user what you started and end your response.",
+                  `图片任务 ${id} 已使用 ${ref} 在后台启动。它将保存为 ${stem} 并带上真实格式的扩展名（.png、.jpg、.webp 或 .gif）；通知会给出准确路径。${resolved.note ?? ""}`,
+                  "它完成或失败时你会自动收到通知。",
+                  "不要休眠、轮询、检查文件是否存在，或在它运行期间再次请求同一图片。",
+                  "处理其他任务，或者简短告知用户你启动了图片任务，然后结束回复。",
                 ].join("\n"),
                 metadata: { path: stem, model: ref, jobID: id },
               }
             }).pipe(
-              Effect.mapError(toolFailure("Unable to generate image")),
+              Effect.mapError(toolFailure("无法生成图片")),
             ),
         })
       })

@@ -11,15 +11,15 @@ import DESCRIPTION from "../todowrite.txt"
 export const name = "todowrite"
 
 export const Info = Schema.Struct({
-  content: Schema.String.annotate({ description: "Brief description of the task" }),
+  content: Schema.String.annotate({ description: "任务的简要描述" }),
   status: Schema.Literals(["pending", "in_progress", "completed", "cancelled"]).annotate({
-    description: "Current status of the task: pending, in_progress, completed, cancelled",
+    description: "任务的当前状态：pending、in_progress、completed、cancelled",
   }),
 })
 export type Info = typeof Info.Type
 
 export const Input = Schema.Struct({
-  todos: Schema.Array(Info).annotate({ description: "The updated todo list" }),
+  todos: Schema.Array(Info).annotate({ description: "更新后的待办列表" }),
 })
 
 export const Output = Schema.Struct({
@@ -28,16 +28,18 @@ export const Output = Schema.Struct({
 export type Output = typeof Output.Type
 
 export const summarize = (todos: ReadonlyArray<Info>) => {
-  if (todos.length === 0) return "Todos cleared"
+  if (todos.length === 0) return "待办列表已清空"
   const count = (status: Info["status"]) => todos.filter((todo) => todo.status === status).length
   const counts = [
-    `${count("completed")}/${todos.length} completed`,
+    `已完成 ${count("completed")}/${todos.length}`,
     ...(["in_progress", "pending", "cancelled"] as const).flatMap((status) =>
-      count(status) ? [`${count(status)} ${status.replace("_", " ")}`] : [],
+      count(status)
+        ? [status === "in_progress" ? `${count(status)} 项进行中` : status === "pending" ? `${count(status)} 项待处理` : `${count(status)} 项已取消`]
+        : [],
     ),
   ].join(", ")
   const active = todos.filter((todo) => todo.status === "in_progress").map((todo) => JSON.stringify(todo.content))
-  return `Todos updated: ${counts}${active.length ? `. In progress: ${active.join(", ")}` : ""}`
+  return `待办列表已更新：${counts}${active.length ? `。进行中：${active.join("、")}` : ""}`
 }
 
 export const Plugin = {
@@ -68,7 +70,7 @@ export const Plugin = {
                 ...Permission.invocation(context),
               })
               .pipe(
-                Effect.mapError((error) => new ToolFailure({ message: "Unable to update todos", error })),
+                Effect.mapError((error) => new ToolFailure({ message: "无法更新待办列表", error })),
                 Effect.as({
                   output: { todos: input.todos },
                   content: summarize(input.todos),

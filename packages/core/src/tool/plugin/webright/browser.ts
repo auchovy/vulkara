@@ -106,19 +106,19 @@ async function start(state: State) {
   const chrome = chromePath()
   if (!chrome)
     throw new Error(
-      "Webright only drives the installed Google Chrome over CDP; Playwright's bundled Chromium is not used. " +
-        "Install Google Chrome, or set `cdp` to the endpoint of a Chrome started with --remote-debugging-port.",
+      "Webright 只通过 CDP 驱动系统安装的 Google Chrome；不使用 Playwright 捆绑的 Chromium。" +
+        "请安装 Google Chrome，或把 `cdp` 设为以 --remote-debugging-port 启动的 Chrome 端点。",
     )
   const { port, pid } = await startChrome(chrome, state.profile, state.options.headless === true)
   try {
     const browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`)
-    state.note = `No browser was running on this machine, so an isolated Chrome was started (profile ${state.profile}, debugging port ${port}).`
+    state.note = `此机器上没有正在运行的浏览器，因此启动了一个隔离的 Chrome（profile ${state.profile}，调试端口 ${port}）。`
     return adopt(state, browser, `chrome-cdp:${port}`, pid)
   } catch (error) {
     stopProcess(pid)
     throw new Error(
-      `Chrome started but refused the CDP connection on port ${port}: ${error instanceof Error ? error.message : String(error)}. ` +
-        `Close any Chrome already using ${state.profile} and try again.`,
+      `Chrome 已启动但拒绝在端口 ${port} 上进行 CDP 连接：${error instanceof Error ? error.message : String(error)}。` +
+        `请关闭任何正在使用 ${state.profile} 的 Chrome 后重试。`,
     )
   }
 }
@@ -246,11 +246,11 @@ function run(command: string, args: string[]) {
  */
 function blocked(running: string[]) {
   return new Error(
-    `Detected ${running.join(", ")}, but it is not listening on a CDP debugging port, so it cannot be taken over. ` +
-      "webright will not start another Chrome instance and will not close your browser. " +
-      "Restart Chrome with a separate user data directory and --remote-debugging-port=9222 (for example " +
-      `open -na "Google Chrome" --args --user-data-dir=/tmp/webright-cdp --remote-debugging-port=9222), ` +
-      "or configure that endpoint as the `cdp` option and retry.",
+    `检测到 ${running.join("、")}，但它没有监听 CDP 调试端口，因此无法接管。` +
+      "webright 不会启动另一个 Chrome 实例，也不会关闭你的浏览器。" +
+      "请用独立的 user data 目录和 --remote-debugging-port=9222 重启 Chrome（例如 " +
+      `open -na "Google Chrome" --args --user-data-dir=/tmp/webright-cdp --remote-debugging-port=9222），` +
+      "或者把该端点配置为 `cdp` 选项后重试。",
   )
 }
 
@@ -258,7 +258,7 @@ function adopt(state: State, browser: CdpBrowser, channel: string, pid?: number)
   const context = browser.contexts()[0]
   if (!context)
     throw new Error(
-      "The CDP browser has no default context. Start Chrome normally with --remote-debugging-port and make sure it has at least one window.",
+      "CDP 浏览器没有默认上下文。请以 --remote-debugging-port 正常启动 Chrome，并确保它至少有一个窗口。",
     )
   state.browser = browser
   state.pid = pid
@@ -320,8 +320,8 @@ async function startChrome(chrome: string, profile: string, headless: boolean) {
   }
   stopProcess(pid)
   throw new Error(
-    `Chrome did not expose a DevTools port within ${START_TIMEOUT_MS / 1_000}s. ` +
-      `If Chrome is already running with ${profile}, close it so Webright can start it with --remote-debugging-port.`,
+    `Chrome 在 ${START_TIMEOUT_MS / 1_000} 秒内没有暴露 DevTools 端口。` +
+      `如果已有使用 ${profile} 的 Chrome 在运行，请关闭它，以便 Webright 能以 --remote-debugging-port 启动。`,
   )
 }
 
@@ -373,7 +373,7 @@ async function page(state: State, id: number) {
     attach(state, item)
     if (state.tabs.get(item) === id) return item
   }
-  throw new Error(`No browser tab has id ${id}. Discard it and read webright.tabs.list; tab ids can change after a close.`)
+  throw new Error(`没有 id 为 ${id} 的浏览器标签页。请丢弃它并重新读取 webright.tabs.list；标签页关闭后 id 可能会变化。`)
 }
 
 async function tab(state: State, item: Page): Promise<Browser.Tab> {
@@ -1063,7 +1063,7 @@ export function create(options: Options) {
       try {
         const url = input.url?.trim()
         if (!url || isBlankUrl(url))
-          throw new Error("tabs.open needs an http(s) URL; about:blank tabs are not allowed")
+          throw new Error("tabs.open 需要 http(s) URL；不允许 about:blank 标签页")
         const { context } = await launch(state)
         // Reuse the blank page Chrome opened on startup instead of stacking another blank tab on top of it.
         const item = context.pages().find((page) => isBlankUrl(page.url())) ?? (await context.newPage())
@@ -1130,7 +1130,7 @@ export function create(options: Options) {
         const lines = result.content.split("\n").filter((line) => line.toLowerCase().includes(needle))
         const refs = lines.flatMap((line) => line.match(/\[(e[1-9][0-9]*)\]/u)?.[1] ?? []).length
         return {
-          content: lines.length > 0 ? lines.join("\n") : `No line contains ${JSON.stringify(text)}.`,
+          content: lines.length > 0 ? lines.join("\n") : `没有任何一行包含 ${JSON.stringify(text)}。`,
           truncated: result.truncated,
           refs,
           url: result.url,
@@ -1441,7 +1441,7 @@ export function create(options: Options) {
             input.text.toLowerCase(),
             { timeout },
           )
-        else throw new Error("webright.wait needs text or selector.")
+        else throw new Error("webright.wait 需要 text 或 selector。")
         return { ok: true }
       })
     },
@@ -1525,8 +1525,8 @@ function read(item: Page, input: { maxNodes: number; includeHidden: boolean }) {
       const tag = element.tagName.toLowerCase()
       const hint =
         tag === "canvas"
-          ? "— no DOM inside, use webright.canvas_text to read its characters, or use webright.surfaces and webright.click_at for coordinates"
-          : "— no DOM inside, use webright.surfaces and webright.click_at"
+          ? "— 内部没有 DOM，使用 webright.canvas_text 读取字符，或使用 webright.surfaces 和 webright.click_at 获取坐标"
+          : "— 内部没有 DOM，使用 webright.surfaces 和 webright.click_at"
       lines.push(
         `surface ${tag} ${Math.round(rect.width)}x${Math.round(rect.height)} at ${Math.round(rect.x)},${Math.round(rect.y)} ${hint}`,
       )

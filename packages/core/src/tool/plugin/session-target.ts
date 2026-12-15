@@ -17,7 +17,7 @@ export const resolve = (ctx: Context, to: string) =>
     const found = yield* resolveAny(ctx, to)
     if (found.time?.archived)
       return yield* new ToolFailure({
-        message: `Session ${found.id} is archived and takes no work. Ask the user to restore it, then send again.`,
+        message: `会话 ${found.id} 已归档，不接收工作。请让用户恢复它，然后再次发送。`,
       })
 
     return found
@@ -29,23 +29,23 @@ function resolveAny(ctx: Context, to: string) {
     if (mention)
       return yield* ctx.session
         .get({ sessionID: SessionSchema.ID.make(mention.id) })
-        .pipe(Effect.mapError((error) => new ToolFailure({ message: `Session not found: ${mention.id}`, error })))
+        .pipe(Effect.mapError((error) => new ToolFailure({ message: `会话未找到：${mention.id}`, error })))
 
     const found = yield* ctx.session
       .list({ search: to, limit: 5 })
-      .pipe(Effect.mapError((error) => new ToolFailure({ message: `Could not search sessions for "${to}"`, error })))
+      .pipe(Effect.mapError((error) => new ToolFailure({ message: `无法搜索会话 "${to}"`, error })))
 
     const [first, second] = found.data
     if (first && !second) return first
     if (!first)
       return yield* new ToolFailure({
-        message: `No session matches "${to}". Use the exact session ID (ses_xxx) if the title is wrong or the session is in another project.`,
+        message: `没有会话匹配 "${to}"。如果标题不对或会话在另一个项目中，请使用准确的会话 ID（ses_xxx）。`,
       })
     return yield* new ToolFailure({
       message: [
-        `More than one session matches "${to}":`,
-        ...found.data.map((session) => `- ${session.title ?? "Untitled"} (${session.id})`),
-        "Ask the user which one to use, then pass its session ID.",
+        `有多个会话匹配 "${to}"：`,
+        ...found.data.map((session) => `- ${session.title ?? "未命名"}（${session.id}）`),
+        "询问用户要使用哪一个，然后传入它的会话 ID。",
       ].join("\n"),
     })
   })

@@ -12,16 +12,16 @@ import { Permission } from "../permission.js"
 const plan = Agent.ID.make("plan")
 
 const enter = (directory: string) => `<system-reminder>
-You are in Plan mode. Discuss the plan with the user directly in the conversation. Do not create or update a plan file unless the user explicitly asks; when they do, write only to:
+你当前处于 Plan 模式。直接在对话中与用户讨论计划。除非用户明确要求，否则不要创建或更新计划文件；当用户要求时，只能写入：
 ${directory}
 
-This session modifies no other files and launches no subagent to modify files within it. When changes need to land, send the task to another session instead of doing it yourself.
+本会话不会修改其他文件，也不会启动子 agent 来修改其中的文件。当改动需要落地时，把任务发送给另一个会话，而不是自己执行。
 
-You stay in Plan mode until the agent is switched. When the user asks for changes to be implemented, send the request rather than refusing it or asking the user to switch agents to execute.
+在切换 agent 之前，你会一直处于 Plan 模式。当用户要求实现改动时，发送请求，不要拒绝或让用户切换 agent 来执行。
 </system-reminder>`
 
 const leave = `<system-reminder>
-You are no longer in Plan mode. The earlier Plan restrictions no longer apply, and any Plan mode instruction from earlier in this conversation is void.
+你不再处于 Plan 模式。之前的 Plan 限制不再适用，本对话中早先的任何 Plan 模式指令都已作废。
 </system-reminder>`
 
 export const Plugin = define({
@@ -33,7 +33,7 @@ export const Plugin = define({
     yield* ctx.agent.transform((editor) => {
       editor.update(plan, (item) => {
         item.name = Agent.Name.make("Plan")
-        item.description = "Read-only agent for exploring the codebase and planning work before implementation."
+        item.description = "只读 agent，用于探索代码库并在实现前规划工作。"
         item.mode = "primary"
         item.permissions.push({ action: "question", resource: "*", effect: "allow" })
         item.permissions.push({ action: "edit", resource: "*", effect: "deny" })
@@ -47,7 +47,7 @@ export const Plugin = define({
       if (event.tool !== "edit" && event.tool !== "write" && event.tool !== "patch") return Effect.void
       if (!(event.error.error instanceof Permission.BlockedError)) return Effect.void
       event.error = new ToolFailure({
-        message: `Cannot use ${event.tool} to modify files outside the Plan directory: ${directory}`,
+        message: `无法使用 ${event.tool} 修改 Plan 目录之外的文件：${directory}`,
       })
       return Effect.void
     })

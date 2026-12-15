@@ -14,31 +14,31 @@ import { Permission } from "../../permission.js"
 import { Worktree } from "../../worktree.js"
 
 export const RenameInput = Schema.Struct({
-  sessionID: Schema.optionalKey(Session.ID).annotate({ description: "Omit to rename the current session." }),
-  title: Schema.String.check(Schema.isMinLength(1)).annotate({ description: "New session title." }),
+  sessionID: Schema.optionalKey(Session.ID).annotate({ description: "省略则重命名当前会话。" }),
+  title: Schema.String.check(Schema.isMinLength(1)).annotate({ description: "新的会话标题。" }),
 })
 
 const RenameOutput = Schema.Struct({ sessionID: Session.ID, title: Schema.String })
 
 export const MoveInput = Schema.Struct({
-  sessionID: Schema.optionalKey(Session.ID).annotate({ description: "Omit to move the current session." }),
+  sessionID: Schema.optionalKey(Session.ID).annotate({ description: "省略则移动当前会话。" }),
   directory: AbsolutePath.check(Schema.isMinLength(1)).annotate({
-    description: "Destination directory, relative to the target session's directory or absolute. Supports ~.",
+    description: "目标目录，相对于目标会话所在目录或使用绝对路径。支持 ~。",
   }),
 })
 
 const MoveOutput = Schema.Struct({ sessionID: Session.ID, directory: AbsolutePath })
 
 export const WorktreeCreateInput = Schema.Struct({
-  name: Schema.Trim.check(Schema.isNonEmpty()).annotate({ description: "Worktree name." }),
+  name: Schema.Trim.check(Schema.isNonEmpty()).annotate({ description: "worktree 名称。" }),
 })
 
 export const WorktreeRemoveInput = Schema.Struct({
   directory: AbsolutePath.check(Schema.isMinLength(1)).annotate({
-    description: "Absolute path of the worktree to remove.",
+    description: "要移除的 worktree 的绝对路径。",
   }),
   force: Schema.optionalKey(Schema.Boolean).annotate({
-    description: "Discard modified and untracked files. Only set this when the user has confirmed forced removal.",
+    description: "丢弃已修改和未跟踪的文件。仅在用户确认强制移除时设置。",
   }),
 })
 
@@ -46,26 +46,26 @@ const WorktreeRemoveOutput = Schema.Struct({ directory: AbsolutePath, removed: S
 
 export const ModelsInput = Schema.Struct({
   query: Schema.optionalKey(Schema.String).annotate({
-    description: "Text to search for in model names and IDs.",
+    description: "在模型名称和 ID 中搜索的文本。",
   }),
   provider: Schema.optionalKey(Schema.String).annotate({
-    description: "Provider ID or name to filter by. Try your own provider first.",
+    description: "用于过滤的 provider ID 或名称。请先尝试你自己的 provider。",
   }),
   type: Schema.optionalKey(Schema.Literals(["chat", "image"])).annotate({
     description: [
-      'Which kind of model to list. Defaults to "chat".',
-      '"chat": a language model (LLM). Powers sessions, agents and subagents, and can call tools.',
-      '"image": generates or edits images from a prompt. It can\'t chat or call tools.',
+      '要列出的模型类型。默认为 "chat"。',
+      '"chat"：语言模型（LLM）。驱动会话、agent 和子 agent，并能调用工具。',
+      '"image"：根据提示生成或编辑图片。不能聊天或调用工具。',
     ].join("\n"),
   }),
   all: Schema.optionalKey(Schema.Boolean).annotate({
-    description: "Include older versions of each model family. By default only the newest version is listed.",
+    description: "包含每个模型系列的较旧版本。默认只列出最新版本。",
   }),
   limit: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 }))).annotate({
-    description: "Maximum number of models to return. Defaults to 20.",
+    description: "最多返回的模型数。默认为 20。",
   }),
   offset: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))).annotate({
-    description: "Number of models to skip, for paging through results.",
+    description: "要跳过的模型数量，用于分页浏览结果。",
   }),
 })
 
@@ -73,10 +73,10 @@ const ModelEntry = Schema.Struct({
   id: Schema.String.annotate({ description: "providerID/modelID" }),
   name: Schema.String,
   released: Model.Info.fields.time.fields.released.annotate({
-    description: "Release date as a Unix timestamp in milliseconds, or 0 when unknown.",
+    description: "发布日期，Unix 毫秒时间戳；未知时为 0。",
   }),
   variants: Schema.Array(Model.VariantID),
-  cost: Model.Info.fields.cost.annotate({ description: "Pricing in USD per million tokens." }),
+  cost: Model.Info.fields.cost.annotate({ description: "价格，单位为美元/百万 token。" }),
   status: Model.Info.fields.status,
 })
 
@@ -85,16 +85,16 @@ const ModelsOutput = Schema.Struct({
     Schema.Struct({
       id: Schema.String,
       name: Schema.String,
-      models: Schema.Array(ModelEntry).annotate({ description: "Newest first." }),
+      models: Schema.Array(ModelEntry).annotate({ description: "最新在前。" }),
     }),
-  ).annotate({ description: "Matching models grouped by provider. Your own provider comes first." }),
-  total: Schema.Int.annotate({ description: "Number of matching models across all pages." }),
-  next: Schema.NullOr(Schema.Int).annotate({ description: "Offset of the next page, or null on the last page." }),
+  ).annotate({ description: "按 provider 分组的匹配模型。你自己的 provider 排在最前。" }),
+  total: Schema.Int.annotate({ description: "所有分页中匹配模型的总数。" }),
+  next: Schema.NullOr(Schema.Int).annotate({ description: "下一页的偏移量；最后一页时为 null。" }),
 })
 
 export const McpInstructionsInput = Schema.Struct({
   server: Schema.String.annotate({
-    description: "MCP server name, exactly as listed in the MCP servers section of your instructions.",
+    description: "MCP 服务器名称，必须与指令中 MCP 服务器部分的名称完全一致。",
   }),
 })
 
@@ -102,10 +102,10 @@ const McpInstructionsOutput = Schema.Struct({
   server: Schema.String,
   loaded: Schema.Boolean.annotate({
     description:
-      "False when this server's instructions were already loaded in this session; the text is not repeated.",
+      "当此服务器的指令已在本会话中加载过时为 false；文本不会重复返回。",
   }),
   instructions: Schema.optionalKey(Schema.String).annotate({
-    description: "The server's instructions, present only when this call loaded them.",
+    description: "服务器的指令，仅在本次调用加载了它们时存在。",
   }),
 })
 
@@ -122,26 +122,26 @@ export const Plugin = {
         draft.namespace({
           name: "vulkara",
           description:
-            "Tools for managing Vulkara itself, such as working with sessions and worktrees, searching the available models, and reading MCP resources.",
+            "用于管理 Vulkara 自身的工具，例如操作会话和 worktree、搜索可用模型以及读取 MCP 资源。",
         })
         draft.add({
           name: "session_rename",
           icon: "tool-session_rename",
           description:
-            "Rename a session, or omit sessionID to rename the current session. Use a short, specific title that summarizes the work being done.",
+            "重命名会话，或省略 sessionID 重命名当前会话。使用简短、具体、能概括所进行工作的标题。",
           input: RenameInput,
           output: RenameOutput,
           options: { namespace: "vulkara", codemode: true },
           execute: (input, context) => {
             const sessionID = input.sessionID ?? context.sessionID
             const title = input.title.trim()
-            if (!title) return Effect.fail(new ToolFailure({ message: "Session title must not be empty" }))
+            if (!title) return Effect.fail(new ToolFailure({ message: "会话标题不能为空" }))
             return ctx.session.update({ sessionID, title }).pipe(
               Effect.as({
                 output: { sessionID, title },
-                content: `Renamed session ${sessionID} to ${title}.`,
+                content: `已将会话 ${sessionID} 重命名为 ${title}。`,
               }),
-              Effect.mapError((error) => new ToolFailure({ message: `Unable to rename session ${sessionID}`, error })),
+              Effect.mapError((error) => new ToolFailure({ message: `无法重命名会话 ${sessionID}`, error })),
             )
           },
         })
@@ -149,7 +149,7 @@ export const Plugin = {
           name: "session_move",
           icon: "tool-session_move",
           description:
-            "Move a session to another directory, or omit sessionID to move the current session. The current session moves at the next safe boundary; do not run destination-dependent tools in the same execute call.",
+            "把会话移动到另一个目录，或省略 sessionID 移动当前会话。当前会话会在下一个安全边界移动；不要在同一次 execute 调用中运行依赖目标目录的工具。",
           input: MoveInput,
           output: MoveOutput,
           options: { namespace: "vulkara", codemode: true, pinned: true },
@@ -163,47 +163,47 @@ export const Plugin = {
               })
               return {
                 output: { sessionID, directory: input.directory },
-                content: `Moved session ${sessionID} to ${input.directory}.`,
+                content: `已将会话 ${sessionID} 移动到 ${input.directory}。`,
               }
             }).pipe(
               Effect.mapError(
-                (error) => new ToolFailure({ message: `Unable to move session to ${input.directory}`, error }),
+                (error) => new ToolFailure({ message: `无法将会话移动到 ${input.directory}`, error }),
               ),
             ),
         })
         draft.add({
           name: "worktree_create",
           icon: "tool-worktree_create",
-          description: "Create a named worktree. Returns its directory.",
+          description: "创建具名 worktree。返回其目录。",
           input: WorktreeCreateInput,
           output: Worktree.Info,
           options: { namespace: "vulkara", codemode: true, pinned: true },
           execute: (input) =>
             ctx.worktree.create({ projectID: ctx.location.project.id, name: input.name }).pipe(
-              Effect.map((output) => ({ output, content: `Created worktree in ${output.directory}.` })),
+              Effect.map((output) => ({ output, content: `已在 ${output.directory} 创建 worktree。` })),
               Effect.mapError(
-                (error) => new ToolFailure({ message: `Unable to create worktree ${input.name}`, error }),
+                (error) => new ToolFailure({ message: `无法创建 worktree ${input.name}`, error }),
               ),
             ),
         })
         draft.add({
           name: "worktree_list",
           icon: "tool-worktree_list",
-          description: "List a repository's worktrees.",
+          description: "列出一个仓库的 worktree。",
           input: Schema.Struct({}),
           output: Schema.Struct({ worktrees: Worktree.List }),
           options: { namespace: "vulkara", codemode: true, pinned: true },
           execute: () =>
             ctx.worktree.list({ projectID: ctx.location.project.id }).pipe(
               Effect.map((worktrees) => ({ output: { worktrees } })),
-              Effect.mapError((error) => new ToolFailure({ message: "Unable to list worktrees", error })),
+              Effect.mapError((error) => new ToolFailure({ message: "无法列出 worktree", error })),
             ),
         })
         draft.add({
           name: "worktree_remove",
           icon: "tool-worktree_remove",
           description:
-            "Remove a worktree. The repository location selects configuration; directory identifies the worktree to remove.",
+            "移除 worktree。仓库位置用于选择配置；directory 指定要移除的 worktree。",
           input: WorktreeRemoveInput,
           output: WorktreeRemoveOutput,
           options: { namespace: "vulkara", codemode: true, pinned: true, permission: "edit" },
@@ -226,17 +226,17 @@ export const Plugin = {
                 .pipe(Effect.mapError((error) => new ToolFailure({ message: removeFailure(target.absolute, error) })))
               return {
                 output: { directory: target.absolute, removed: true },
-                content: `Removed worktree ${target.absolute}.`,
+                content: `已移除 worktree ${target.absolute}。`,
               }
             }).pipe(
-              Effect.mapError(toolFailure(`Unable to remove worktree ${input.directory}`)),
+              Effect.mapError(toolFailure(`无法移除 worktree ${input.directory}`)),
             ),
         })
         draft.add({
           name: "models",
           icon: "tool-models",
           description:
-            "Search the models available to use. Use this to turn a model name the user mentions into an exact reference for a tool that takes a model. Check your own provider first.",
+            "搜索可用的模型。用于把用户提到的模型名转换成接受模型参数的工具所需的准确引用。请先检查你自己的 provider。",
           input: ModelsInput,
           output: ModelsOutput,
           options: { namespace: "vulkara", codemode: true },
@@ -295,13 +295,13 @@ export const Plugin = {
                   next: offset + limit < matching.length ? offset + limit : null,
                 },
               }
-            }).pipe(Effect.mapError((error) => new ToolFailure({ message: "Unable to list models", error }))),
+            }).pipe(Effect.mapError((error) => new ToolFailure({ message: "无法列出模型", error }))),
         })
         draft.add({
           name: "mcp_instructions",
           icon: "tool-mcp_instructions",
           description:
-            "Load an MCP server's instructions by name. The text is returned once: asking again for a server already loaded returns nothing new, and a later change to its instructions arrives as a notice.",
+            "按名称加载 MCP 服务器的指令。文本只返回一次：再次请求已加载的服务器不会返回新内容，之后其指令发生变化时会以通知形式送达。",
           input: McpInstructionsInput,
           output: McpInstructionsOutput,
           options: { namespace: "vulkara", codemode: true },
@@ -311,13 +311,13 @@ export const Plugin = {
               if (!item)
                 return yield* Effect.fail(
                   new ToolFailure({
-                    message: `Unknown MCP server: ${input.server}.`,
+                    message: `未知的 MCP 服务器：${input.server}。`,
                   }),
                 )
               if (!item.loaded)
                 return {
                   output: { server: item.server, loaded: false },
-                  content: `MCP server "${item.server}" instructions are already loaded in this session, so they are not repeated.`,
+                  content: `MCP 服务器 "${item.server}" 的指令已在本会话中加载，因此不再重复。`,
                 }
               return {
                 output: { server: item.server, loaded: true, instructions: item.instructions },
@@ -335,12 +335,12 @@ export const Plugin = {
 // Worktree errors carry no model-facing message, and Git's own text suggests forcing removal.
 function removeFailure(directory: string, error: unknown) {
   if (error instanceof Worktree.DirectoryUnavailableError)
-    return `Unable to remove worktree ${directory}: the directory does not exist or is not a directory.`
+    return `无法移除 worktree ${directory}：目录不存在或不是目录。`
   if (error instanceof Worktree.InvalidDirectoryError)
-    return `Unable to remove ${directory}: it is not a worktree of this project. Use worktree_list to see the project's worktrees.`
+    return `无法移除 ${directory}：它不是本项目的 worktree。使用 worktree_list 查看本项目的 worktree。`
   if (error instanceof Worktree.StrategyUnavailableError)
-    return `Unable to remove worktree ${directory}: its worktree strategy ${error.strategy} is not available.`
+    return `无法移除 worktree ${directory}：其 worktree 策略 ${error.strategy} 不可用。`
   if ((error instanceof Git.WorktreeError || error instanceof Worktree.OperationError) && error.forceRequired)
-    return `Unable to remove worktree ${directory}: it has modified or untracked files.`
-  return `Unable to remove worktree ${directory}.`
+    return `无法移除 worktree ${directory}：它有已修改或未跟踪的文件。`
+  return `无法移除 worktree ${directory}。`
 }

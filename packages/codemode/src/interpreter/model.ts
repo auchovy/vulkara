@@ -66,7 +66,7 @@ export const uriError = failure("URIError")
 
 // Orient the agent rather than enumerate JavaScript; interpreter-support.md is the full matrix.
 export const supportedSyntaxMessage =
-  "This is a restricted JavaScript-like language. Supported: plain and async functions, data literals, destructuring, standard control flow, await and Promise, and built-ins such as Array, Object, Math, JSON, Date, RegExp, Map, Set, and URL. Unsupported: classes, getters/setters, BigInt, and custom Symbols. Use plain functions and data objects instead."
+  "这是一种受限的类 JavaScript 语言。支持：普通函数和异步函数、数据字面量、解构、标准控制流、await 和 Promise，以及 Array、Object、Math、JSON、Date、RegExp、Map、Set 和 URL 等内置对象。不支持：class、getter/setter、BigInt 和自定义 Symbol。请改用普通函数和数据对象。"
 
 export const unsupportedSyntax = (kind: string, node: AstNode): PendingThrow =>
   new PendingThrow(

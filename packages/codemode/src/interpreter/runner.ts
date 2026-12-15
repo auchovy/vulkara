@@ -372,7 +372,7 @@ export class Runner<R> {
       const failure = normalizeError(completion.error)
       this.unhandled.set(promise, {
         ...failure,
-        message: `Unhandled rejection from an un-awaited promise: ${failure.message}`,
+        message: `未等待的 promise 产生了未处理的拒绝：${failure.message}`,
       })
     }
     for (const reaction of reactions) this.enqueue(() => reaction(completion))
@@ -380,7 +380,7 @@ export class Runner<R> {
 
   private resolveWith(promise: PromiseObj, resolution: Value, site?: AstNode): void {
     if (resolution === promise) {
-      const cycle = typeError("Chaining cycle detected: a promise cannot resolve with itself.", site)
+      const cycle = typeError("检测到链式循环：promise 不能用自身 resolve。", site)
       return this.settle(promise, abrupt(cycle))
     }
     if (!(resolution instanceof Obj)) return this.settle(promise, normal(resolution))

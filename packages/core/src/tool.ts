@@ -309,14 +309,14 @@ const layer = Layer.effect(
               const requested = input.definitions?.get(event.tool)
               // Preserve session context removal and alias resolution, now after the repair hook.
               if (!requested && input.definitions && (direct.has(event.tool) || codeModeTool?.name === event.tool))
-                return yield* new Tool.Error({ message: `Tool is not available for this request: ${event.tool}` })
+                return yield* new Tool.Error({ message: `此请求不可用的工具：${event.tool}` })
               const name = requested?.name ?? event.tool
               if (name === "execute" && codeModeTool)
                 return yield* executeTool(codeModeTool, name, event.input, context)
               const tool = direct.get(name)
               if (tool) return yield* executeTool(tool, name, event.input, context)
               return yield* new Tool.Error({
-                message: `No tool named "${name}" is currently available. Please use a tool from the available tool list.`,
+                message: `当前没有名为 "${name}" 的可用工具。请使用可用工具列表中的工具。`,
               })
             }),
           }
@@ -326,7 +326,7 @@ const layer = Layer.effect(
         if (whollyDisabled("execute", input.permissions)) {
           return {
             ok: false,
-            error: { kind: "ExecutionFailure", message: "Code Mode is disabled for this agent" },
+            error: { kind: "ExecutionFailure", message: "此 agent 已禁用代码模式" },
             toolCalls: [],
           } satisfies CodeMode.Result
         }

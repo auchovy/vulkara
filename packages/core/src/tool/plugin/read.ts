@@ -18,12 +18,12 @@ import { Environment } from "../../environment/index.js"
 export const name = "read"
 const FILENAME = "AGENTS.md"
 const LocationInput = Schema.Struct({
-  path: Schema.String.annotate({ description: "File or directory to read" }),
+  path: Schema.String.annotate({ description: "要读取的文件或目录" }),
   offset: ReadToolFileSystem.PageInput.fields.offset.annotate({
-    description: "The line or directory entry to start reading from (1-based)",
+    description: "开始读取的行号或目录条目（从 1 开始）",
   }),
   limit: ReadToolFileSystem.PageInput.fields.limit.annotate({
-    description: "The maximum number of lines or directory entries to read (defaults to and capped at 2000)",
+    description: "最多读取的行数或目录条目数（默认 2000，上限 2000）",
   }),
 })
 export const Input = LocationInput
@@ -47,20 +47,20 @@ export const Plugin = {
           icon: "tool-read",
           options: { codemode: false },
           description:
-            "Read the contents of a file or directory. Supports text files, images, and PDFs. Images and PDFs are presented directly to the model. Each text line is prefixed by its 1-based line number as <line>: <content>. The prefix is for reference and is not part of the file content. Directory entries are returned one per line. Use offset and limit to read large files or directories in sections. Prefer one larger read over many small slices, and use grep to find specific content in large files.",
+            "读取文件或目录的内容。支持文本文件、图片和 PDF。图片和 PDF 会直接呈现给模型。每个文本行前会加上从 1 开始的行号，格式为 <line>: <content>。该前缀仅用于参考，不属于文件内容。目录条目每行返回一个。使用 offset 和 limit 分段读取大文件或目录。优先一次读取较大块，而不是拆成许多小片段；在大文件中用 grep 查找特定内容。",
           input: Input,
           output: Output,
           execute: (input, context) => {
             return Effect.gen(function* () {
               if (input.limit === 0)
-                return yield* new ToolFailure({ message: "Limit must be a positive integer" })
+                return yield* new ToolFailure({ message: "limit 必须是正整数" })
               if (Skill.isUri(input.path)) {
                 const parsed = parseSkillUri(input.path)
-                if (!parsed) return yield* new ToolFailure({ message: `File not found: ${input.path}` })
+                if (!parsed) return yield* new ToolFailure({ message: `文件未找到：${input.path}` })
                 const id = Skill.ID.make(parsed.id)
                 const skill = yield* skills.get(id)
                 if (!skill || !Skill.isUri(skill.path))
-                  return yield* new ToolFailure({ message: `File not found: ${input.path}` })
+                  return yield* new ToolFailure({ message: `文件未找到：${input.path}` })
                 const extra = yield* skills.files(id)
                 yield* permission.assert({
                   action: "skill",
@@ -88,7 +88,7 @@ export const Plugin = {
                 }).pipe(
                   Effect.catchIf(
                     (error) => error instanceof Environment.NotFound,
-                    () => Effect.fail(new ToolFailure({ message: `File not found: ${input.path}` })),
+                    () => Effect.fail(new ToolFailure({ message: `文件未找到：${input.path}` })),
                   ),
                 )
                 return { output, path: input.path }
@@ -168,7 +168,7 @@ export const Plugin = {
                   error instanceof ReadToolFileSystem.OffsetOutOfRangeError ||
                   error instanceof ReadToolFileSystem.PathKindError
                     ? error.message
-                    : `Unable to read ${input.path}`
+                    : `无法读取 ${input.path}`
                 return new ToolFailure({ message, error })
               }),
             )
@@ -220,16 +220,16 @@ export const Plugin = {
         if (found.type === "found") {
           const suggestions = similar(found.names, basename(child)).map((entry) => join(parent, entry))
           const message = [
-            `File not found: ${input}`,
-            `The folder ${child} does not exist. The nearest folder that does is ${parent}.`,
-            ...(suggestions.length === 0 ? [] : [`Did you mean one of these?\n${suggestions.join("\n")}`]),
+            `文件未找到：${input}`,
+            `目录 ${child} 不存在。最近存在的目录是 ${parent}。`,
+            ...(suggestions.length === 0 ? [] : [`你是指以下之一吗？\n${suggestions.join("\n")}`]),
           ].join("\n\n")
           return yield* new ToolFailure({ message })
         }
         child = parent
         parent = dirname(parent)
       }
-      return yield* new ToolFailure({ message: `File not found: ${input}` })
+      return yield* new ToolFailure({ message: `文件未找到：${input}` })
     })
 
     const missing = Effect.fn("ReadTool.missing")(function* (input: string, absolute: string) {
@@ -240,8 +240,8 @@ export const Plugin = {
         found.type === "found" ? similar(found.names, basename(input)).map((entry) => join(dirname(input), entry)) : []
       const message =
         suggestions.length === 0
-          ? `File not found: ${input}`
-          : `File not found: ${input}\n\nDid you mean one of these?\n${suggestions.join("\n")}`
+          ? `文件未找到：${input}`
+          : `文件未找到：${input}\n\n你是指以下之一吗？\n${suggestions.join("\n")}`
       return yield* new ToolFailure({ message })
     })
   }),
@@ -261,7 +261,7 @@ function parseSkillUri(value: string) {
 export const toModelContent = (path: string, offset: number | undefined, output: typeof Output.Type) => {
   if (output.type === "file" && output.encoding === "base64")
     return [
-      { type: "text", text: output.mime === "application/pdf" ? "PDF read successfully" : "Image read successfully" },
+      { type: "text", text: output.mime === "application/pdf" ? "PDF 读取成功" : "图片读取成功" },
       {
         type: "file",
         uri: `data:${output.mime};base64,${output.content}`,
@@ -274,12 +274,12 @@ export const toModelContent = (path: string, offset: number | undefined, output:
     const start = offset || 1
     const content = [
       output.entries.length === 0
-        ? `Read directory ${path}, 0 entries`
-        : `Read directory ${path}, entries ${start}-${start + output.entries.length - 1}`,
+        ? `读取目录 ${path}，0 个条目`
+        : `读取目录 ${path}，条目 ${start}-${start + output.entries.length - 1}`,
     ]
     output.entries.forEach((entry) => content.push(entry.path))
     if (output.truncated && output.next !== undefined)
-      content.push(`[Output truncated. Continue reading with offset: ${output.next}]`)
+      content.push(`[输出已截断。使用 offset: ${output.next} 继续读取]`)
     return content.join("\n")
   }
 
@@ -289,10 +289,10 @@ export const toModelContent = (path: string, offset: number | undefined, output:
   const empty = output.type === "text-page" ? output.lineCount === 0 : output.content === ""
   const lines = empty ? [] : text.split("\n")
   const content = [
-    lines.length === 0 ? `Read file ${path}, 0 lines` : `Read file ${path}, lines ${start}-${start + lines.length - 1}`,
+    lines.length === 0 ? `读取文件 ${path}，0 行` : `读取文件 ${path}，行 ${start}-${start + lines.length - 1}`,
   ]
   lines.forEach((line, index) => content.push(`${start + index}: ${line}`))
   if (output.type === "text-page" && output.truncated && output.next !== undefined)
-    content.push(`[Output truncated. Continue reading with offset: ${output.next}]`)
+    content.push(`[输出已截断。使用 offset: ${output.next} 继续读取]`)
   return content.join("\n")
 }

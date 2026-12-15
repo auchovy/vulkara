@@ -5,7 +5,7 @@ import type { Job } from "../job.js"
 import type { Session } from "../session.js"
 import type { SessionMessage } from "./message.js"
 
-export const NO_TEXT = "Subagent completed without a text response."
+export const NO_TEXT = "子 agent 已完成，但没有文本回复。"
 
 export function text(message: SessionMessage.Info | undefined) {
   if (message?.type !== "assistant") return NO_TEXT
@@ -32,8 +32,8 @@ export const deliver = Effect.fnUntraced(function* (
     input.status === "completed"
       ? (input.output ?? NO_TEXT)
       : input.status === "error"
-        ? (input.error ?? "Subagent failed")
-        : "Subagent cancelled"
+        ? (input.error ?? "子 agent 失败")
+        : "子 agent 已取消"
   yield* sessions.synthetic({
     ...(input.notificationID ? { id: input.notificationID } : {}),
     sessionID: recovery.parentSessionID,

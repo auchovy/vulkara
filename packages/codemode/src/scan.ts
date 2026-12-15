@@ -10,7 +10,7 @@ import { formatLocation } from "./interpreter/model.js"
  */
 export function scanTools(code: string): Result.Result<ReadonlyArray<string>, Diagnostic> {
   if (code.trim().length === 0) {
-    return Result.fail({ kind: "ParseError", message: "Code cannot be empty." })
+    return Result.fail({ kind: "ParseError", message: "代码不能为空。" })
   }
   const parsed = parseProgram(code)
   if (!parsed.ok) return Result.fail(parsed.error)
@@ -110,7 +110,7 @@ function readStaticToolCall(
     return {
       ok: false,
       node: parent.property,
-      reason: "Schedule checks must reference tools statically (e.g. tools.slack.read_thread), not with dynamic bracket expressions.",
+      reason: "定时任务检查必须静态引用工具（例如 tools.slack.read_thread），不能使用动态方括号表达式。",
     }
   }
 
@@ -119,7 +119,7 @@ function readStaticToolCall(
     return {
       ok: false,
       node: current,
-      reason: "Schedule checks must call tools directly as tools.<name>(...), not alias or pass the tools object.",
+      reason: "定时任务检查必须直接调用 tools.<name>(...)，不能给 tools 起别名或传递 tools 对象。",
     }
   }
   return { ok: true, path: segments.join(".") }

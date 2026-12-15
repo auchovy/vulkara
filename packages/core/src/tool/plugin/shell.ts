@@ -22,7 +22,7 @@ export const name = "shell"
 export const DEFAULT_TIMEOUT_MS = 2 * 60 * 1_000
 
 const BACKGROUND_INSTRUCTION =
-  "You will be notified automatically when the command finishes. The notification will include the command's output. Unless the user explicitly asks otherwise, DO NOT poll for completion, even if you need the final result to continue. Repeatedly sleeping and reading or searching the output file is polling, not useful work. You may read the current output if it lets you do useful work now, but do not repeatedly check it while waiting for the command to finish. Keep working on anything that does not depend on the result. If you have nothing else to do, end your response; you will be resumed automatically when the command finishes."
+  "命令结束后你会自动收到通知。通知会包含命令的输出。除非用户明确要求，否则不要轮询完成状态，即使你需要最终结果才能继续。反复休眠并读取或搜索输出文件属于轮询，不是有用的工作。如果当前输出能让你立即做有用的事，可以读取它，但不要在等待命令结束时反复检查。继续处理任何不依赖该结果的工作。如果没有其他事情可做，就结束你的回复；命令结束后你会被自动恢复。"
 const OS =
   process.platform === "darwin"
     ? "macOS"
@@ -33,28 +33,28 @@ const OS =
         : process.platform
 const description = (shell?: string) =>
   [
-    "Execute a shell command and return its output.",
-    ...(shell ? [`Commands run on ${OS} using ${shell}.`] : []),
-    "Quote file paths containing spaces or special characters.",
-    "Prefer dedicated tools over shell commands when possible.",
-    "When output is large, the full result is saved to a file and a truncated preview is returned.",
-    "Rely on automatic truncation unless filtering the output is more useful.",
-    "Commands accept an optional timeout, background commands have no timeout by default.",
-    "Background commands return immediately, and you will be notified when they complete.",
+    "执行 shell 命令并返回其输出。",
+    ...(shell ? [`命令在 ${OS} 上使用 ${shell} 运行。`] : []),
+    "包含空格或特殊字符的文件路径请加引号。",
+    "条件允许时，优先使用专用工具而不是 shell 命令。",
+    "输出较大时，完整结果会保存到文件，并返回截断后的预览。",
+    "除非过滤输出更有用，否则依赖自动截断。",
+    "命令接受可选的 timeout；后台命令默认没有超时。",
+    "后台命令会立即返回，完成时你会收到通知。",
   ].join(" ")
 
 export const Input = Schema.Struct({
-  command: Schema.String.annotate({ description: "Shell command string to execute" }),
+  command: Schema.String.annotate({ description: "要执行的 shell 命令字符串" }),
   workdir: Schema.optionalKey(Schema.String).annotate({
     description:
-      "Working directory to execute the command in. Defaults to the current working directory. When possible, avoid changing directories in the command and set the working directory here instead.",
+      "执行命令的工作目录。默认为当前工作目录。条件允许时，避免在命令中切换目录，而是在这里设置工作目录。",
   }),
   timeout: Schema.optionalKey(NonNegativeInt).annotate({
-    description: `Timeout in milliseconds. Set to 0 to disable the timeout. Defaults to ${DEFAULT_TIMEOUT_MS} for foreground commands. Background commands have no timeout by default.`,
+    description: `超时时间（毫秒）。设为 0 可禁用超时。前台命令默认 ${DEFAULT_TIMEOUT_MS}。后台命令默认没有超时。`,
   }),
   background: Schema.optionalKey(Schema.Boolean).annotate({
     description:
-      "Run the command in the background and return immediately (useful for dev servers and long-running builds). You do not need to use '&' at the end of the command when using this parameter. You will be notified when it completes. DO NOT poll for completion.",
+      "在后台运行命令并立即返回（适合开发服务器和长时间构建）。使用此参数时，不需要在命令末尾加 '&'。命令完成时你会收到通知。不要轮询完成状态。",
   }),
 })
 
@@ -92,7 +92,7 @@ const toolResult = (output: Output) => {
 }
 
 const backgroundResult = (shellID: string, file: string) => ({
-  output: `Command moved to the background (shell ID: ${shellID}).\nOutput is streaming to: ${file}`,
+  output: `命令已转入后台（shell ID：${shellID}）。\n输出正写入：${file}`,
   shellID,
   truncated: false,
   status: "running" as const,
@@ -133,11 +133,11 @@ export const Plugin = {
       // Approval can outlive the directory, so validate immediately before spawning.
       const workdir = yield* Environment.typeFollowing(environment.files, target.absolute).pipe(
         Effect.catchTag("Environment.NotFound", () =>
-          Effect.fail(new Error(`Working directory does not exist: ${target.absolute}`)),
+          Effect.fail(new Error(`工作目录不存在：${target.absolute}`)),
         ),
       )
       if (workdir !== "directory")
-        return yield* Effect.fail(new Error(`Working directory is not a directory: ${target.absolute}`))
+        return yield* Effect.fail(new Error(`工作目录不是目录：${target.absolute}`))
       return timeout
     })
 
@@ -155,8 +155,8 @@ export const Plugin = {
         const text = output
           ? resultMessages(output).join("\n\n")
           : info.status === "error"
-            ? (info.error ?? "Command failed")
-            : "Cancelled"
+            ? (info.error ?? "命令失败")
+            : "已取消"
         yield* sessions.synthetic({
           ...(info.notificationID ? { id: info.notificationID } : {}),
           sessionID,
@@ -215,7 +215,7 @@ export const Plugin = {
                 return {
                   ...output,
                   output: output.timeout
-                    ? `${output.output}\n\nCommand exceeded timeout of ${finalTimeout} ms. Retry with a larger timeout if the command is expected to take longer.`
+                    ? `${output.output}\n\n命令执行超过了 ${finalTimeout} 毫秒超时。如果命令预计需要更久，请用更大的 timeout 重试。`
                     : output.output,
                   status: "completed" as const,
                 }
@@ -254,14 +254,14 @@ export const Plugin = {
                 return backgroundResult(info.id, info.file)
               }
               if (result?.info.status === "error")
-                return yield* Effect.fail(new Error(result.info.error ?? "Command failed"))
-              if (result?.info.status === "cancelled") return yield* Effect.fail(new Error("Command cancelled"))
+                return yield* Effect.fail(new Error(result.info.error ?? "命令失败"))
+              if (result?.info.status === "cancelled") return yield* Effect.fail(new Error("命令已取消"))
 
               return yield* Deferred.await(settled)
             }).pipe(
               Effect.map(toolResult),
               Effect.mapError(
-                (error) => new ToolFailure({ message: `Unable to execute command: ${input.command}`, error }),
+                (error) => new ToolFailure({ message: `无法执行命令：${input.command}`, error }),
               ),
             ),
         }),

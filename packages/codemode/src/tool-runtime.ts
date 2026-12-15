@@ -132,7 +132,7 @@ const toolTrie = <R>(tools: Tools<R>): ToolNode<R> => {
     for (const [name, value] of Object.entries(group)) {
       let current = node
       for (const segment of name.split(".")) {
-        if (segment === "") throw new TypeError(`Tool name '${name}' contains an empty segment.`)
+        if (segment === "") throw new TypeError(`工具名 '${name}' 包含空段。`)
         const child = current.children.get(segment) ?? { children: new Map() }
         current.children.set(segment, child)
         current = child
@@ -242,7 +242,7 @@ const rank = (entries: ReadonlyArray<SearchEntry>, query: string): Array<SearchE
 
 const makeSearchTool = (searchIndex: ReadonlyArray<SearchEntry>): Tool => ({
   _tag: "CodeModeTool",
-  description: "Search available tools",
+  description: "搜索可用工具",
   input: SearchInput,
   output: SearchOutput,
   execute: (input) =>
@@ -328,7 +328,7 @@ const namespaceKeys = <R>(root: ToolNode<R>, path: ReadonlyArray<string>): Reado
   const segments = canonicalSegments(path)
   const node = lookup(root, segments)
   if (node === undefined) {
-    throw new ToolRuntimeError("UnknownTool", `Unknown tool namespace '${segments.join(".")}'.`)
+    throw new ToolRuntimeError("UnknownTool", `未知的工具命名空间 '${segments.join(".")}'。`)
   }
   return Array.from(node.children.keys())
 }
@@ -346,13 +346,13 @@ const resolve = <R>(root: ToolNode<R>, path: ReadonlyArray<string>, index: Reado
     throw new ToolRuntimeError(
       "UnknownTool",
       closest
-        ? `Unknown tool '${name}'. Did you mean ${toolExpression(closest.description.path)}?`
-        : `Unknown tool '${name}'.`,
-      ["Use search to find available tools."],
+        ? `未知工具 '${name}'。你是想用 ${toolExpression(closest.description.path)} 吗？`
+        : `未知工具 '${name}'。`,
+      ["使用 search 查找可用的工具。"],
     )
   }
   if (node.tool === undefined) {
-    throw new ToolRuntimeError("UnknownTool", `Tool '${segments.join(".")}' is not callable.`)
+    throw new ToolRuntimeError("UnknownTool", `工具 '${segments.join(".")}' 不可调用。`)
   }
   return node.tool
 }
@@ -394,7 +394,7 @@ export const make = <R>(
 
   const recordCall = (call: ToolCall): void => {
     if (maxToolCalls !== undefined && calls.length >= maxToolCalls) {
-      throw new ToolRuntimeError("ToolCallLimitExceeded", `Execution exceeded its tool-call limit of ${maxToolCalls}.`)
+      throw new ToolRuntimeError("ToolCallLimitExceeded", `执行超过了 ${maxToolCalls} 次工具调用的上限。`)
     }
     calls.push(call)
   }
@@ -403,14 +403,14 @@ export const make = <R>(
     Effect.gen(function* () {
       const normalized = args.length === 0 ? [{}] : args
       if (normalized.length !== 1)
-        throw new ToolRuntimeError("InvalidToolInput", `Tool '${name}' expects at most one input object.`)
+        throw new ToolRuntimeError("InvalidToolInput", `工具 '${name}' 最多接受一个输入对象。`)
       const input = yield* Effect.try({
         try: () => decodeToolInput(tool, normalized[0]),
         catch: (cause) =>
           new ToolRuntimeError(
             "InvalidToolInput",
-            `Invalid input for tool '${name}': ${String(cause)}`,
-            name === "search" ? [] : ["The signature may have changed. Use search to get the current signature."],
+            `工具 '${name}' 的输入无效：${String(cause)}`,
+            name === "search" ? [] : ["签名可能已改变。使用 search 获取当前签名。"],
           ),
       })
       yield* Effect.sync(() => recordCall({ name }))

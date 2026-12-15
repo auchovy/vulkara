@@ -436,11 +436,11 @@ export const connect = Effect.fnUntraced(function* (options: ConnectOptions) {
                     skipped.push({ tool: isRecord(tool) ? tool.name : undefined, reason })
                     return []
                   }
-                  if (!isRecord(tool)) return skip("not an object")
-                  if (typeof tool.name !== "string" || tool.name === "") return skip("name is not a non-empty string")
-                  if (!isRecord(tool.inputSchema)) return skip("inputSchema is not an object")
+                  if (!isRecord(tool)) return skip("不是对象")
+                  if (typeof tool.name !== "string" || tool.name === "") return skip("name 不是非空字符串")
+                  if (!isRecord(tool.inputSchema)) return skip("inputSchema 不是对象")
                   if (tool.inputSchema.type !== undefined && tool.inputSchema.type !== "object")
-                    return skip('inputSchema type is not "object"')
+                    return skip('inputSchema 的 type 不是 "object"')
                   const { properties, required, ...inputSchema } = tool.inputSchema
                   return [
                     {
@@ -544,7 +544,7 @@ export const connect = Effect.fnUntraced(function* (options: ConnectOptions) {
         )
       },
       onClose: (callback) => {
-        client.onclose = () => callback(lastError ? `Connection closed: ${lastError}` : "Connection closed")
+        client.onclose = () => callback(lastError ? `连接已关闭：${lastError}` : "连接已关闭")
       },
       onSessionExpired: (callback) => {
         session.expired = callback
@@ -567,7 +567,7 @@ export const connect = Effect.fnUntraced(function* (options: ConnectOptions) {
   if (error instanceof UnsupportedProtocolVersionError)
     return yield* new ConnectError({
       server,
-      message: `${error.message}; the server supports ${error.supported.join(", ")}. Set "protocol" for this server to one of those or to "legacy".`,
+      message: `${error.message}；服务器支持 ${error.supported.join("、")}。请把此服务器的 "protocol" 设为其中之一或 "legacy"。`,
     })
   return yield* new ConnectError({ server, message: explain(error), answered: !repeats(error) })
 })

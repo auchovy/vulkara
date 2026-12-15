@@ -20,9 +20,9 @@ export function make() {
   return {
     open: Effect.fn("BrowserTunnel.open")(function* (target: Browser.TunnelTarget) {
       const { createConnection } = yield* Effect.promise(() => import("node:net"))
-      if (disposed) return yield* Effect.fail(new Error("Browser attachment is closed."))
+      if (disposed) return yield* Effect.fail(new Error("浏览器连接已关闭。"))
       if (sockets.size >= 64)
-        return yield* Effect.fail(new Error("Browser attachment has reached its 64-connection limit."))
+        return yield* Effect.fail(new Error("浏览器连接已达到 64 个连接的上限。"))
       const socket = yield* Effect.try({
         try: () => createConnection({ ...target, allowHalfOpen: true }),
         catch: (cause) => (cause instanceof Error ? cause : new Error(String(cause))),
@@ -43,7 +43,7 @@ export function make() {
           cleanup()
           resume(Effect.fail(error))
         }
-        const closed = () => failed(entry.error ?? new Error("Browser tunnel closed while connecting."))
+        const closed = () => failed(entry.error ?? new Error("浏览器隧道在连接时已关闭。"))
         const cleanup = () => {
           socket.off("connect", connected)
           socket.off("error", failed)
@@ -58,7 +58,7 @@ export function make() {
       }).pipe(
         Effect.timeoutOrElse({
           duration: "10 seconds",
-          orElse: () => Effect.fail(new Error("Browser tunnel target connection timed out.")),
+          orElse: () => Effect.fail(new Error("浏览器隧道目标连接超时。")),
         }),
         Effect.onError(() => close(id)),
       )
@@ -66,8 +66,8 @@ export function make() {
     }),
     read: Effect.fn("BrowserTunnel.read")(function* (id: string) {
       const entry = sockets.get(id)
-      if (!entry) return yield* Effect.fail(new Error("Browser tunnel is closed or unknown."))
-      if (entry.reading) return yield* Effect.fail(new Error("Only one read may be pending per browser tunnel."))
+      if (!entry) return yield* Effect.fail(new Error("浏览器隧道已关闭或未知。"))
+      if (entry.reading) return yield* Effect.fail(new Error("每个浏览器隧道同时只能有一个待处理的读取。"))
       entry.reading = true
       return yield* Effect.callback<Browser.TunnelRead, Error>((resume) => {
         const done = (value: Effect.Effect<Browser.TunnelRead, Error>) => {
@@ -102,7 +102,7 @@ export function make() {
     write: Effect.fn("BrowserTunnel.write")(function* (id: string, data: Uint8Array, end: boolean = false) {
       const entry = sockets.get(id)
       if (!entry || entry.socket.destroyed || entry.socket.writableEnded)
-        return yield* Effect.fail(new Error("Browser tunnel is not writable."))
+        return yield* Effect.fail(new Error("浏览器隧道不可写。"))
       yield* Effect.callback<void, Error>((resume) => {
         const done = (error?: Error | null) => {
           entry.socket.off("error", failed)

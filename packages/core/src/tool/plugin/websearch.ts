@@ -10,19 +10,19 @@ import { Permission } from "../../permission.js"
 import { WebSearch } from "../../websearch.js"
 
 export const name = "websearch"
-export const NO_RESULTS = "No search results found. Please try a different query."
+export const NO_RESULTS = "未找到搜索结果。请换一个查询词试试。"
 const providerSelectionLock = Semaphore.makeUnsafe(1)
 const httpErrors = new Map([
-  [429, "Web search rate limited (HTTP 429)"],
-  [401, "Web search authentication failed (HTTP 401)"],
+  [429, "网页搜索被限流（HTTP 429）"],
+  [401, "网页搜索认证失败（HTTP 401）"],
 ])
 
-export const description = `Search the web using the user's selected search integration. Use this for current information beyond knowledge cutoff.
+export const description = `使用用户选择的搜索集成搜索网络。用于获取知识截止时间之后的当前信息。
 
-The current year is ${new Date().getFullYear()}. Use this year when searching for recent information or current events.`
+当前年份是 ${new Date().getFullYear()}。搜索近期信息或时事时请使用该年份。`
 
 export const Input = Schema.Struct({
-  query: Schema.String.annotate({ description: "Websearch query" }),
+  query: Schema.String.annotate({ description: "网页搜索查询词" }),
 })
 
 const Output = Schema.Struct({
@@ -78,26 +78,26 @@ export const Plugin = {
                           fields: [
                             {
                               key: "choice",
-                              description: "Allow Vulkara to search the web for up-to-date information?",
+                              description: "允许 Vulkara 搜索网络以获取最新信息？",
                               type: "string",
                               required: true,
                               custom: false,
                               options: [
                                 {
                                   value: "allow",
-                                  label: `Allow search via ${providers.map((provider) => provider.name).join(", ")}`,
+                                  label: `允许通过 ${providers.map((provider) => provider.name).join("、")} 搜索`,
                                 },
                                 {
                                   value: "choose",
-                                  label: "Choose another provider",
+                                  label: "选择其他提供商",
                                 },
-                                { value: "disable", label: "Disable web search" },
+                                { value: "disable", label: "禁用网络搜索" },
                               ],
                             },
                           ],
                         })
                         if (response.status === "cancelled")
-                          return yield* Effect.fail(new Error("Web search cancelled"))
+                          return yield* Effect.fail(new Error("网络搜索已取消"))
                         if (response.answer.choice === "disable") {
                           yield* websearch.select(false)
                           return yield* new WebSearch.DisabledError()
@@ -111,7 +111,7 @@ export const Plugin = {
                                 fields: [
                                   {
                                     key: "provider",
-                                    description: "Choose a provider for web search.",
+                                    description: "选择一个网络搜索提供商。",
                                     type: "string",
                                     required: true,
                                     custom: false,
@@ -124,7 +124,7 @@ export const Plugin = {
                               })
                             : undefined
                         if (selection?.status === "cancelled")
-                          return yield* Effect.fail(new Error("Web search cancelled"))
+                          return yield* Effect.fail(new Error("网络搜索已取消"))
                         const providerID = selection?.answer.provider ?? "random"
                         if (providerID === "random") {
                           yield* websearch.select("random")
@@ -139,7 +139,7 @@ export const Plugin = {
                     .pipe(
                       Effect.timeoutOrElse({
                         duration: "1 minute",
-                        orElse: () => Effect.fail(new Error("Web search cancelled")),
+                        orElse: () => Effect.fail(new Error("网络搜索已取消")),
                       }),
                       Effect.flatMap(search),
                     )
@@ -154,7 +154,7 @@ export const Plugin = {
                     .map((result) => {
                       const title = result.title ?? result.url
                       const published = result.time.published
-                        ? `\nPublished: ${new Date(result.time.published).toISOString()}`
+                        ? `\n发布时间：${new Date(result.time.published).toISOString()}`
                         : ""
                       return `## [${title}](${result.url})${published}${result.content ? `\n\n${result.content}` : ""}`
                     })
@@ -163,14 +163,14 @@ export const Plugin = {
               return { output, content, metadata: { provider: output.provider } }
             }).pipe(
               Effect.mapError((error) => {
-                const fallback = `Unable to search the web for ${input.query}`
+                const fallback = `无法搜索网络：${input.query}`
                 if (!Schema.is(WebSearch.RequestError)(error)) return new ToolFailure({ message: fallback, error })
                 const status = HttpClientError.isHttpClientError(error.cause) ? error.cause.response?.status : undefined
                 return new ToolFailure({
                   message:
                     status === undefined
                       ? fallback
-                      : (httpErrors.get(status) ?? `Web search request failed (HTTP ${status})`),
+                      : (httpErrors.get(status) ?? `网页搜索请求失败（HTTP ${status}）`),
                   error,
                   metadata: { provider: error.providerID },
                 })

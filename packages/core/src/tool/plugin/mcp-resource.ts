@@ -20,10 +20,10 @@ export const Plugin = {
           icon: "tool-list_mcp_resources",
           options: { namespace: "vulkara", codemode: true },
           description:
-            "List documents, records, and other data exposed by MCP servers. Use this when the user refers to something that is not a local file, such as a URI with a custom scheme, then load a match with read_mcp_resource. Each entry names the server to read it from. Templates are resources addressed by a parameter such as a record ID; fill in the uriTemplate placeholders before reading.",
+            "列出 MCP 服务器暴露的文档、记录和其他数据。当用户提到不是本地文件的内容（例如自定义 scheme 的 URI）时使用，然后用 read_mcp_resource 加载匹配项。每个条目都标明应从哪个服务器读取。模板是通过参数（例如记录 ID）寻址的资源；读取前先填充 uriTemplate 占位符。",
           input: Schema.Struct({
             server: Schema.optionalKey(
-              Schema.String.annotate({ description: "MCP server name as configured. Omit to list every server." }),
+              Schema.String.annotate({ description: "配置中的 MCP 服务器名称。省略则列出所有服务器。" }),
             ),
           }),
           output: Schema.Struct({
@@ -60,13 +60,13 @@ export const Plugin = {
           icon: "tool-read_mcp_resource",
           options: { namespace: "vulkara", codemode: true },
           description:
-            "Read one MCP resource by server and URI. Not for local files. Always return the full contents rather than slicing or filtering them; oversized output is truncated automatically and the full content is saved to a file you can read. Images and PDFs are shown to you directly.",
+            "按服务器和 URI 读取一个 MCP 资源。不能用于本地文件。始终返回完整内容，不要切片或过滤；过大的输出会自动截断，完整内容会保存到你能够读取的文件中。图片和 PDF 会直接展示给你。",
           input: Schema.Struct({
             server: Schema.String.annotate({
-              description: "The server field of the discovered resource.",
+              description: "发现资源中的 server 字段。",
             }),
             uri: Schema.String.annotate({
-              description: "Exact resource URI from discovery, an expanded uriTemplate, or the user.",
+              description: "来自发现的准确资源 URI、展开后的 uriTemplate，或用户提供的 URI。",
             }),
           }),
           output: Mcp.ResourceContent,
@@ -82,7 +82,7 @@ export const Plugin = {
               const resource = yield* mcp.readResource(input)
               if (!resource)
                 return yield* new ToolFailure({
-                  message: `MCP server "${input.server}" is not connected or does not expose resources`,
+                  message: `MCP 服务器 "${input.server}" 未连接或不提供资源`,
                 })
               return {
                 output: resource,
@@ -99,7 +99,7 @@ export const Plugin = {
                 error instanceof ToolFailure
                   ? error
                   : new ToolFailure({
-                      message: `Unable to read MCP resource ${input.server}:${input.uri}: ${error.message}`,
+                      message: `无法读取 MCP 资源 ${input.server}:${input.uri}：${error.message}`,
                       error,
                     }),
               ),

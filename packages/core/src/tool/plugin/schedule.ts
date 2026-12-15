@@ -31,12 +31,12 @@ export const View = Schema.Struct({
 export type View = typeof View.Type
 
 const ListOutput = Schema.Struct({
-  now: Schema.String.annotate({ description: "The current time, in UTC." }),
+  now: Schema.String.annotate({ description: "当前时间（UTC）。" }),
   schedules: Schema.Array(View),
 })
 
 export const IDInput = Schema.Struct({
-  id: Schedule.ID.annotate({ description: "Schedule id from schedule_list." }),
+  id: Schedule.ID.annotate({ description: "来自 schedule_list 的定时任务 id。" }),
 })
 
 const RemoveOutput = Schema.Struct({ id: Schedule.ID, removed: Schema.Boolean })
@@ -77,7 +77,7 @@ export const Plugin = {
           name: "schedule_create",
           icon: "tool-schedule_create",
           description:
-            "Schedule a prompt that wakes this session later: once after a delay, at a time, every interval, on a cron, or gated by an `if` / `until` shell (`{ run }`) or Code Mode (`{ code }`) check. Returns the schedule with its next run (or `done` immediately if `until` already matches).",
+            "安排一个稍后唤醒本会话的提示：延迟一次、指定时间、按间隔、按 cron，或由 `if` / `until` 的 shell（`{ run }`）或代码模式（`{ code }`）检查决定是否触发。返回定时任务及其下次运行时间（如果 `until` 已立即满足，则状态为 `done`）。",
           input: Schedule.Request,
           output: View,
           options: { namespace: "vulkara", codemode: true },
@@ -86,7 +86,7 @@ export const Plugin = {
               Effect.map((info) => {
                 const view = toView(info)
                 const prefix =
-                  view.status === "done" && view.until !== undefined ? "Matched immediately" : "Scheduled"
+                  view.status === "done" && view.until !== undefined ? "已立即匹配" : "已安排"
                 return { output: view, content: `${prefix}: ${summary(view)}` }
               }),
               Effect.mapError(failure),
@@ -95,7 +95,7 @@ export const Plugin = {
         editor.add({
           name: "schedule_list",
           icon: "tool-schedule_list",
-          description: "List this session's schedules with their status and next run, and the current time.",
+          description: "列出本会话的定时任务及其状态和下次运行时间，以及当前时间。",
           input: Schema.Struct({}),
           output: ListOutput,
           options: { namespace: "vulkara", codemode: true },
@@ -106,21 +106,21 @@ export const Plugin = {
               const list = (yield* schedules.list({ sessionID: context.sessionID })).map(toView)
               return {
                 output: { now, schedules: list },
-                content: [`Now: ${now}`, ...(list.length === 0 ? ["No schedules."] : list.map(summary))].join("\n"),
+                content: [`当前时间：${now}`, ...(list.length === 0 ? ["没有定时任务。"] : list.map(summary))].join("\n"),
               }
             }).pipe(Effect.mapError(failure)),
         })
         editor.add({
           name: "schedule_pause",
           icon: "tool-schedule_pause",
-          description: "Pause a schedule. It keeps its settings and does not fire until resumed.",
+          description: "暂停定时任务。它保留设置，恢复前不会触发。",
           input: IDInput,
           output: View,
           options: { namespace: "vulkara", codemode: true },
           execute: (input, context) =>
             owned(input.id, context.sessionID).pipe(
               Effect.andThen(schedules.pause(input.id)),
-              Effect.map((info) => ({ output: toView(info), content: `Paused: ${summary(toView(info))}` })),
+              Effect.map((info) => ({ output: toView(info), content: `已暂停：${summary(toView(info))}` })),
               Effect.mapError(failure),
             ),
         })
@@ -128,28 +128,28 @@ export const Plugin = {
           name: "schedule_resume",
           icon: "tool-schedule_resume",
           description:
-            "Resume a paused schedule. A one-shot that fell due while paused fires once now; a repeating one resumes at its next slot.",
+            "恢复已暂停的定时任务。暂停期间到期的一次性任务会立即触发一次；重复任务会在下一个时间槽恢复。",
           input: IDInput,
           output: View,
           options: { namespace: "vulkara", codemode: true },
           execute: (input, context) =>
             owned(input.id, context.sessionID).pipe(
               Effect.andThen(schedules.resume(input.id)),
-              Effect.map((info) => ({ output: toView(info), content: `Resumed: ${summary(toView(info))}` })),
+              Effect.map((info) => ({ output: toView(info), content: `已恢复：${summary(toView(info))}` })),
               Effect.mapError(failure),
             ),
         })
         editor.add({
           name: "schedule_delete",
           icon: "tool-schedule_delete",
-          description: "Delete a schedule for good.",
+          description: "永久删除定时任务。",
           input: IDInput,
           output: RemoveOutput,
           options: { namespace: "vulkara", codemode: true },
           execute: (input, context) =>
             owned(input.id, context.sessionID).pipe(
               Effect.andThen(schedules.remove(input.id)),
-              Effect.as({ output: { id: input.id, removed: true }, content: `Deleted schedule ${input.id}.` }),
+              Effect.as({ output: { id: input.id, removed: true }, content: `已删除定时任务 ${input.id}。` }),
               Effect.mapError(failure),
             ),
         })
@@ -160,7 +160,7 @@ export const Plugin = {
       if (!enabled()) return
       editor.add({
         name: "schedule",
-        description: "schedule a prompt for later, or list, pause and delete this session's schedules",
+        description: "安排稍后执行的提示，或列出、暂停和删除本会话的定时任务",
         execute: (input) =>
           ctx.session
             .prompt({
@@ -184,7 +184,7 @@ function formatCondition(condition: Schedule.Condition): string {
         .split("\n")
         .map((line) => line.trim())
         .find((line) => line.length > 0)
-      return `code ${JSON.stringify(first ? first.slice(0, 60) : "")}`
+      return `代码 ${JSON.stringify(first ? first.slice(0, 60) : "")}`
     }
   }
 }
@@ -194,26 +194,26 @@ function summary(view: View) {
   const when = view.when
   const trigger =
     when.type === "in"
-      ? `in ${when.in}`
+      ? `${when.in} 后`
       : when.type === "at"
-        ? `at ${when.at}`
+        ? `于 ${when.at}`
         : when.type === "every"
-          ? `every ${when.every}`
+          ? `每 ${when.every}`
           : `cron "${when.cron}"`
   const gate =
     view.until !== undefined
-      ? `until ${formatCondition(view.until)}`
+      ? `直到 ${formatCondition(view.until)}`
       : view.if !== undefined
-        ? `if ${formatCondition(view.if)}`
+        ? `如果 ${formatCondition(view.if)}`
         : undefined
   const prompt = view.prompt.length > 80 ? `${view.prompt.slice(0, 79)}…` : view.prompt
   return [
     `${view.id}${view.name ? ` "${view.name}"` : ""}: ${trigger} (${view.tz})`,
     gate,
     view.status,
-    view.nextDueAt && `next ${view.nextDueAt}`,
-    `prompt: ${JSON.stringify(prompt)}`,
-    view.lastOutput && `output: ${JSON.stringify(view.lastOutput)}`,
+    view.nextDueAt && `下次 ${view.nextDueAt}`,
+    `提示：${JSON.stringify(prompt)}`,
+    view.lastOutput && `输出：${JSON.stringify(view.lastOutput)}`,
   ]
     .filter(Boolean)
     .join(", ")

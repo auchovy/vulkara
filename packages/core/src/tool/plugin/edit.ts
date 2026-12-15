@@ -23,13 +23,13 @@ export const name = "edit"
 
 export const Input = Schema.Struct({
   path: Schema.String.annotate({
-    description: "File to edit",
+    description: "要编辑的文件",
   }),
-  oldString: Schema.String.annotate({ description: "Exact text to find and replace" }),
-  newString: Schema.String.annotate({ description: "Text to replace oldString with (must differ from oldString)" }),
+  oldString: Schema.String.annotate({ description: "要查找并替换的确切文本" }),
+  newString: Schema.String.annotate({ description: "用于替换 oldString 的文本（必须与 oldString 不同）" }),
   replaceAll: Schema.optionalKey(Schema.Boolean).annotate({
     description:
-      "Whether to replace every occurrence of oldString. When false, oldString must match exactly once. Defaults to false.",
+      "是否替换 oldString 的所有出现位置。为 false 时，oldString 必须恰好匹配一次。默认为 false。",
   }),
 })
 
@@ -200,7 +200,7 @@ const missHint = (source: string, oldString: string, newString: string) => {
   const view = source.replaceAll(crlf, "\n")
   const replacement = newString.replaceAll(crlf, "\n")
   if (replacement.trim().length >= 20 && normalizeForMatch(view).includes(normalizeForMatch(replacement)))
-    return "newString is already in the file, so this edit may already be applied."
+    return "newString 已在文件中，因此此编辑可能已经应用。"
   const key = (line: string) => normalizeForMatch(line).replace(/\s+/g, " ").trim()
   const distinct = (line: string) => /[\p{L}\p{N}]/u.test(line)
   const lines = view.split("\n")
@@ -230,7 +230,7 @@ const missHint = (source: string, oldString: string, newString: string) => {
   const from = matched[0]
   const to = Math.min(matched.at(-1)! + 1, from + hintLines)
   return [
-    "The closest lines in the file:",
+    "文件中最接近的行：",
     ...lines
       .slice(from, to)
       .map(
@@ -273,19 +273,19 @@ export const Plugin = {
           icon: "tool-edit",
           options: { codemode: false, permission: "edit" },
           description:
-            "Edit the contents of a file by finding and replacing exact text. When editing text from Read output, preserve the exact indentation (tabs or spaces) and omit the line-number prefix, such as `1: `. Never include the prefix in oldString or newString. Write line breaks as \\n; the file's existing CRLF or LF line endings are matched and preserved. To change line endings themselves, make oldString and newString differ only in \\r; that edit applies to the exact bytes. If there is no exact match, the edit retries while ignoring typographic quote, dash, and space variants, then trailing whitespace on each line. The edit fails if oldString is not found. By default, oldString must identify a UNIQUE location. Multiple matches FAIL unless replaceAll is true. Add more surrounding context to disambiguate, or set replaceAll to true to replace every occurrence. Use replaceAll when the change should apply to every occurrence, such as renaming a variable.",
+            "通过查找并替换确切文本来编辑文件内容。编辑 Read 输出中的文本时，保留确切的缩进（制表符或空格），并省略行号前缀，例如 `1: `。绝不要把前缀包含在 oldString 或 newString 中。换行写成 \\n；文件现有的 CRLF 或 LF 行尾会被匹配并保留。要更改行尾本身，让 oldString 和 newString 只在 \\r 上不同；该编辑会按确切字节生效。如果没有精确匹配，编辑会重试，依次忽略排版用引号、破折号和空格变体，以及每行末尾的空白。找不到 oldString 时编辑失败。默认情况下，oldString 必须唯一标识一个位置。除非 replaceAll 为 true，否则多处匹配会失败。添加更多上下文来消除歧义，或把 replaceAll 设为 true 替换所有出现位置。当改动应作用于所有出现位置时使用 replaceAll，例如重命名变量。",
           input: Input,
           output: Output,
           execute: (input, context) => {
             return Effect.gen(function* () {
               if (input.oldString === input.newString) {
                 return yield* new ToolFailure({
-                  message: "No changes to apply: oldString and newString are identical.",
+                  message: "无改动可应用：oldString 和 newString 相同。",
                 })
               }
               if (input.oldString === "") {
                 return yield* new ToolFailure({
-                  message: "oldString must not be empty. Use write to create or overwrite a file.",
+                  message: "oldString 不能为空。使用 write 创建或覆盖文件。",
                 })
               }
 
@@ -293,12 +293,12 @@ export const Plugin = {
 
               const original = yield* FileMutation.readText(environment.files, target.absolute).pipe(
                 Effect.catchTag("Environment.NotFound", () =>
-                  Effect.fail(new ToolFailure({ message: `File not found: ${input.path}` })),
+                  Effect.fail(new ToolFailure({ message: `文件未找到：${input.path}` })),
                 ),
                 Effect.catchTag("Environment.WrongKind", (error) =>
                   error.actual === "directory"
-                    ? Effect.fail(new ToolFailure({ message: `Path is a directory, not a file: ${input.path}` }))
-                    : Effect.fail(new ToolFailure({ message: `Unable to edit ${input.path}`, error })),
+                    ? Effect.fail(new ToolFailure({ message: `路径是目录，不是文件：${input.path}` }))
+                    : Effect.fail(new ToolFailure({ message: `无法编辑 ${input.path}`, error })),
                 ),
               )
               const source = original.text
@@ -330,19 +330,19 @@ export const Plugin = {
                 })
                 const hint = readable ? missHint(source, input.oldString, input.newString) : undefined
                 return yield* new ToolFailure({
-                  message: `Could not find oldString in ${input.path}. It must match exactly, including whitespace and indentation.${hint ? `\n\n${hint}` : ""}`,
+                  message: `在 ${input.path} 中找不到 oldString。它必须精确匹配，包括空白和缩进。${hint ? `\n\n${hint}` : ""}`,
                 })
               }
               if (replacements > 1 && input.replaceAll !== true) {
                 return yield* new ToolFailure({
-                  message: `Found ${replacements} matches for oldString, but expected exactly one. Add more surrounding context to make oldString unique, or set replaceAll to true to replace every occurrence.`,
+                  message: `oldString 找到了 ${replacements} 处匹配，但期望恰好一处。请添加更多上下文使 oldString 唯一，或把 replaceAll 设为 true 替换所有出现位置。`,
                 })
               }
               if (replaced === source) {
                 return yield* new ToolFailure({
                   message: endingsOnly
-                    ? `No changes to apply: ${input.path} already has those line endings.`
-                    : `No changes to apply: the edit leaves ${input.path} unchanged. Line endings follow the file; to change them, write \\r explicitly in oldString or newString.`,
+                    ? `无改动可应用：${input.path} 已经是这些行尾。`
+                    : `无改动可应用：此编辑未改变 ${input.path}。行尾跟随文件；要更改行尾，请在 oldString 或 newString 中显式写入 \\r。`,
                 })
               }
               const result = yield* fileWrite.commit(target, replaced)
@@ -356,10 +356,10 @@ export const Plugin = {
               fileMutation.withLock([FileAccess.resolvePath(location.directory, input.path)]),
               Effect.map((output) => ({
                 output,
-                content: `Edited ${output.files[0]?.file} (${output.replacements} replacement${output.replacements === 1 ? "" : "s"})`,
+                content: `已编辑 ${output.files[0]?.file}（共 ${output.replacements} 处替换）`,
                 metadata: { files: output.files },
               })),
-              Effect.mapError(toolFailure(`Unable to edit ${input.path}`)),
+              Effect.mapError(toolFailure(`无法编辑 ${input.path}`)),
             )
           },
         }),

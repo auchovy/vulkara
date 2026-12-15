@@ -16,9 +16,9 @@ export const name = "write"
 // TODO: Revisit whether model-facing mutation schemas should prefer absolute `filePath` naming for trained-in compatibility after evaluating model behavior.
 export const Input = Schema.Struct({
   path: Schema.String.annotate({
-    description: "Path to the file to write to",
+    description: "要写入的文件路径",
   }),
-  content: Schema.String.annotate({ description: "Content to write to the file" }),
+  content: Schema.String.annotate({ description: "要写入文件的内容" }),
 })
 
 export const Output = Schema.Struct({
@@ -30,7 +30,7 @@ export const Output = Schema.Struct({
 export type Output = typeof Output.Type
 
 export const toModelContent = (output: Output) =>
-  `${output.existed ? "Wrote" : "Created"} file successfully: ${output.resource}`
+  `${output.existed ? "已写入" : "已创建"}文件：${output.resource}`
 
 /** Deferred write UX integrations remain visible at the model-facing seam. */
 // TODO: Publish watcher/file-edit events after watcher integration exists.
@@ -49,7 +49,7 @@ export const Plugin = {
           icon: "tool-write",
           options: { codemode: false, permission: "edit" },
           description:
-            "Writes a file to the local filesystem, overwriting if one exists.\n\nMissing parent directories are created automatically.\n\nUse this tool to create new files or overwrite existing files. For partial changes, use the edit tool instead.",
+            "将文件写入本地文件系统；如果文件已存在则覆盖。\n\n缺少的父目录会自动创建。\n\n用此工具创建新文件或覆盖现有文件。对于局部修改，请改用 edit 工具。",
           input: Input,
           output: Output,
           execute: (input, context) =>
@@ -63,7 +63,7 @@ export const Plugin = {
               }
             }).pipe(
               Effect.map((output) => ({ output, content: toModelContent(output) })),
-              Effect.mapError((error) => new ToolFailure({ message: `Unable to write ${input.path}`, error })),
+              Effect.mapError((error) => new ToolFailure({ message: `无法写入 ${input.path}`, error })),
             ),
         }),
       )

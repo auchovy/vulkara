@@ -18,11 +18,11 @@ const fetch = (input: string | URL, init: Init = {}) =>
   Effect.gen(function* () {
     // Rules are matched against the URL that is requested, so `HTTPS://EVIL.COM` meets a rule for `https://evil.com/*`.
     const parsed = URL.parse(String(input))
-    if (parsed === null) return yield* Effect.fail(new TypeError(`fetch received an invalid URL: ${String(input)}`))
-    if (parsed.protocol === "file:") return yield* Effect.fail(new Error("fetch cannot be used for filesystem access."))
+    if (parsed === null) return yield* Effect.fail(new TypeError(`fetch 收到了无效的 URL：${String(input)}`))
+    if (parsed.protocol === "file:") return yield* Effect.fail(new Error("fetch 不能用于文件系统访问。"))
     // Rules match the URL, so `https://user@evil.com` would slip past a rule for `https://evil.com/*`.
     if (parsed.username || parsed.password)
-      return yield* Effect.fail(new TypeError("fetch cannot be used with credentials in the URL."))
+      return yield* Effect.fail(new TypeError("fetch 不能在 URL 中携带凭据。"))
     // The fragment is never sent, and would keep a rule for the exact URL from matching.
     parsed.hash = ""
     const url = parsed.href
@@ -43,7 +43,7 @@ const fetch = (input: string | URL, init: Init = {}) =>
       .pipe(
         // The feedback is the user talking to the model, so it must reach the program as the error's message.
         Effect.catchTag("Permission.CorrectedError", (error) =>
-          Effect.fail(new Error(`The user rejected fetching ${url}: ${error.feedback}`)),
+          Effect.fail(new Error(`用户拒绝了获取 ${url}：${error.feedback}`)),
         ),
       )
     // Redirects are followed here so each new URL meets the same deny rules as the webfetch tool's hops.
@@ -71,12 +71,12 @@ const fetch = (input: string | URL, init: Init = {}) =>
           if (!redirectStatuses.has(response.status) || location === null)
             return Effect.succeed({ response, url: target, redirects })
           if (redirects >= MAX_REDIRECTS)
-            return Effect.fail(new Error(`Too many redirects (more than ${MAX_REDIRECTS})`))
+            return Effect.fail(new Error(`重定向过多（超过 ${MAX_REDIRECTS} 次）`))
           const next = new URL(location, target)
           if (next.protocol !== "http:" && next.protocol !== "https:")
-            return Effect.fail(new Error(`fetch cannot follow a redirect to ${next.protocol} URLs.`))
+            return Effect.fail(new Error(`fetch 不能跟随重定向到 ${next.protocol} URL。`))
           if (next.username || next.password)
-            return Effect.fail(new Error("fetch cannot follow a redirect with credentials in the URL."))
+            return Effect.fail(new Error("fetch 不能跟随在 URL 中携带凭据的重定向。"))
           next.hash = ""
           return check(next.href).pipe(
             Effect.andThen(follow(next.href, redirected(request, response.status, target, next), redirects + 1)),

@@ -17,24 +17,24 @@ export const name = "grep"
 
 export const Input = Schema.Struct({
   pattern: FileSystem.GrepInput.fields.pattern
-    .check(Schema.isMinLength(1, { message: "Pattern must not be empty" }))
+    .check(Schema.isMinLength(1, { message: "pattern 不能为空" }))
     .annotate({
-      description: "Regular expression or literal text to match in file contents.",
+      description: "要在文件内容中匹配的正则表达式或字面文本。",
     }),
   path: Schema.optionalKey(RelativePath).annotate({
-    description: "File or directory to search. Defaults to the current working directory.",
+    description: "要搜索的文件或目录。默认为当前工作目录。",
   }),
   include: FileSystem.GrepInput.fields.include.annotate({
-    description: 'Glob pattern to filter files (for example, "*.js" or "*.{ts,tsx}")',
+    description: '用于过滤文件的 glob 模式（例如 "*.js" 或 "*.{ts,tsx}"）',
   }),
   literal: FileSystem.GrepInput.fields.literal.annotate({
-    description: "Treat `pattern` as exact text instead of a regular expression (default: false).",
+    description: "把 `pattern` 当作字面文本而不是正则表达式（默认：false）。",
   }),
   caseSensitive: FileSystem.GrepInput.fields.caseSensitive.annotate({
-    description: "Use case-sensitive matching (default: true).",
+    description: "是否区分大小写（默认：true）。",
   }),
   limit: FileSystem.GrepInput.fields.limit.annotate({
-    description: `Maximum number of matching lines to return (default: ${FileSystem.DEFAULT_SEARCH_LIMIT})`,
+    description: `最多返回的匹配行数（默认：${FileSystem.DEFAULT_SEARCH_LIMIT}）`,
   }),
 })
 
@@ -43,7 +43,7 @@ type EncodedOutput = typeof Output.Encoded
 
 /** Format raw search matches into concise model content. */
 export const toModelContent = (matches: EncodedOutput, truncated = false) => {
-  const lines = matches.length === 0 ? ["No matches found"] : [`Found ${matches.length} matches`]
+  const lines = matches.length === 0 ? ["未找到匹配项"] : [`找到 ${matches.length} 处匹配`]
   let current = ""
   for (const match of matches) {
     if (current !== match.entry.path) {
@@ -51,12 +51,12 @@ export const toModelContent = (matches: EncodedOutput, truncated = false) => {
       current = match.entry.path
       lines.push(`${match.entry.path}:`)
     }
-    lines.push(`  Line ${match.line}: ${match.text}`)
+    lines.push(`  第 ${match.line} 行：${match.text}`)
   }
   if (truncated)
     lines.push(
       "",
-      `(Results are truncated: showing first ${matches.length} results. Consider using a more specific path or pattern.)`,
+      `（结果已截断：仅显示前 ${matches.length} 条结果。请考虑使用更具体的路径或模式。）`,
     )
   return lines.join("\n")
 }
@@ -78,7 +78,7 @@ export const Plugin = {
           icon: "tool-grep",
           options: { codemode: false },
           description:
-            "Search file contents using ripgrep's regular expression syntax or literal text matching. Use it to locate specific code, symbols, or text patterns, and narrow searches with `path` or `include`. Returns matching file paths, line numbers, and line previews.",
+            "使用 ripgrep 的正则表达式语法或字面文本匹配搜索文件内容。用于定位特定代码、符号或文本模式，并通过 `path` 或 `include` 缩小搜索范围。返回匹配的文件路径、行号和行预览。",
           input: Input,
           output: Output,
           execute: (input, context) =>
@@ -141,8 +141,8 @@ export const Plugin = {
                 error instanceof ToolFailure
                   ? error
                   : error instanceof Ripgrep.InvalidPatternError
-                    ? new ToolFailure({ message: `Invalid regex pattern: ${error.message}` })
-                    : new ToolFailure({ message: `Unable to grep for ${input.pattern}`, error }),
+                    ? new ToolFailure({ message: `无效的正则表达式模式：${error.message}` })
+                    : new ToolFailure({ message: `无法在文件中搜索 ${input.pattern}`, error }),
               ),
             ),
         }),

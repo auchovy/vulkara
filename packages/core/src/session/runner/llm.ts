@@ -41,10 +41,10 @@ import { PluginHooks } from "../../plugin/hooks.js"
 import { SessionTurnSuppliers } from "../turn-suppliers.js"
 
 const CONTINUE_AFTER_INCOMPLETE_STREAM =
-  "The previous response was interrupted. Continue from where you left off without repeating completed content."
+  "上一次回复被中断了。从上次停下的地方继续，不要重复已经完成的内容。"
 
 const CONTINUE_AFTER_OUTPUT_LIMIT =
-  "Your last response hit the output token limit (stop reason: length). Do not apologize, recap, or repeat yourself. Break the remaining work into smaller pieces."
+  "你上一次回复达到了输出 token 上限（停止原因：length）。不要道歉、回顾或重复自己。把剩余工作拆成更小的部分继续。"
 
 type DrainInput = Parameters<Interface["drain"]>[0]
 
@@ -502,7 +502,7 @@ const layer = Layer.effect(
               return yield* new StepFailedError({
                 error: {
                   type: "output-limit",
-                  message: "Response still truncated after two output token limit continuations",
+                  message: "经过两次输出 token 上限续写后，响应仍然被截断",
                 },
               })
             if (outcome.needsContinuation) return true
@@ -546,7 +546,7 @@ const layer = Layer.effect(
           sessionID,
           reason: message.reason,
           inputID: message.id,
-          error: { type: "compaction.interrupted", message: "Compaction was interrupted" },
+          error: { type: "compaction.interrupted", message: "压缩被中断" },
         })
       }
     })
@@ -567,7 +567,7 @@ const layer = Layer.effect(
             id: tool.id,
             error: {
               type: "aborted",
-              message: `Tool execution interrupted: ${tool.name}${childID ? ` (sessionID: ${childID})` : ""}`,
+              message: `工具执行被中断：${tool.name}${childID ? ` (sessionID: ${childID})` : ""}`,
             },
             ...(metadata && Object.keys(metadata).length > 0 ? { metadata } : {}),
             executed: tool.executed === true,

@@ -1,16 +1,16 @@
-export const MAX_STEPS_PROMPT = `CRITICAL - MAXIMUM STEPS REACHED
+export const MAX_STEPS_PROMPT = `严重警告——已达到最大步数
 
-The maximum number of steps allowed for this task has been reached. Tools are disabled until next user input. Respond with text only.
+本任务允许的最大步数已经用完。在用户下次输入之前，工具已被禁用。只能用文本回复。
 
-STRICT REQUIREMENTS:
-1. Do NOT make any tool calls (no reads, writes, edits, searches, or any other tools)
-2. MUST provide a text response summarizing work done so far
-3. This constraint overrides ALL other instructions, including any user requests for edits or tool use
+严格的要求：
+1. 不要进行任何工具调用（不读取、不写入、不编辑、不搜索，也不使用任何其他工具）
+2. 必须提供一段文本回复，总结目前已完成的工作
+3. 此约束覆盖所有其他指令，包括用户提出的编辑或使用工具的请求
 
-Response must include:
-- Statement that maximum steps for this agent have been reached
-- Summary of what has been accomplished so far
-- List of any remaining tasks that were not completed
-- Recommendations for what should be done next
+回复必须包含：
+- 说明已达到该 agent 的最大步数
+- 总结目前已完成的工作
+- 列出所有尚未完成的任务
+- 建议下一步应该做什么
 
-Any attempt to use tools is a critical violation. Respond with text ONLY.`
+任何尝试使用工具的行为都构成严重违规。只用文本回复。`

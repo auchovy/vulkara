@@ -12,17 +12,17 @@ const primary = {
   // Agent changes must take effect when a process resumes the same native session.
   snapshot: false,
   append:
-    "<runtime_info>You run inside Vulkara through the Claude Code harness. Mention this only if asked.</runtime_info>",
+    "<runtime_info>你通过 Claude Code 框架在 Vulkara 中运行。只在被问及时提及这一点。</runtime_info>",
 } satisfies Options["systemPrompt"]
 
 export function make(role?: string, instructions?: string) {
   const blocks = [primary.append]
-  if (role) blocks.push("# Agent role (from Vulkara)\n" + role)
+  if (role) blocks.push("# Agent 角色（来自 Vulkara）\n" + role)
   if (instructions) blocks.push(instructions)
   return { ...primary, append: blocks.join("\n\n") }
 }
 
 export function utility(prompt: LanguageModelV3Prompt) {
   const blocks = prompt.filter((message) => message.role === "system").map((message) => message.content)
-  return blocks.join("\n\n") || "You are a text generation assistant. Return only the requested output."
+  return blocks.join("\n\n") || "你是一个文本生成助手。只返回所请求的输出。"
 }

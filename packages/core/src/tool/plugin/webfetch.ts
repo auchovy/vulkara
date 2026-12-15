@@ -15,19 +15,19 @@ export const MAX_RESPONSE_BYTES = MAX_MARKDOWN_BYTES
 export const DEFAULT_TIMEOUT_SECONDS = 30
 export const MAX_TIMEOUT_SECONDS = 120
 
-export const description = `Fetch content from an HTTP or HTTPS URL and return it as text, markdown, or HTML. Markdown is the default.
+export const description = `从 HTTP 或 HTTPS URL 获取内容，并以 text、markdown 或 HTML 格式返回。默认使用 markdown。
 
-Use a more targeted tool when one is available. This tool is read-only. Large text results may be replaced with a preview while the complete output is retained in managed storage.`
+有更合适的专用工具时请优先使用。此工具是只读的。较大的文本结果可能会被替换为预览，完整输出仍保留在托管存储中。`
 
 const Timeout = Schema.Finite.check(Schema.isGreaterThan(0), Schema.isLessThanOrEqualTo(MAX_TIMEOUT_SECONDS))
 
 export const Input = Schema.Struct({
-  url: Schema.String.annotate({ description: "The HTTP or HTTPS URL to fetch content from" }),
+  url: Schema.String.annotate({ description: "要获取内容的 HTTP 或 HTTPS URL" }),
   format: Schema.Literals(["text", "markdown", "html"])
-    .annotate({ description: "The format to return the content in. Defaults to markdown." })
+    .annotate({ description: "返回内容的格式。默认为 markdown。" })
     .pipe(Schema.withDecodingDefaultKey(Effect.succeed("markdown" as const))),
   timeout: Schema.optionalKey(Timeout).annotate({
-    description: `Optional timeout in seconds (maximum: ${MAX_TIMEOUT_SECONDS})`,
+    description: `可选的超时时间（秒，最大：${MAX_TIMEOUT_SECONDS}）`,
   }),
 })
 
@@ -69,9 +69,9 @@ const request = (url: string, format: Format, userAgent = vulkaraUserAgent) =>
   HttpClientRequest.get(url).pipe(HttpClientRequest.setHeaders(headers(format, userAgent)))
 
 const assertHttpUrl = (url: URL) => {
-  if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error("URL must use http:// or https://")
+  if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error("URL 必须使用 http:// 或 https://")
   // Rules match the URL, so `https://user@evil.com` would slip past a rule for `https://evil.com/*`.
-  if (url.username || url.password) throw new Error("URL must not include credentials")
+  if (url.username || url.password) throw new Error("URL 不能包含凭据")
 }
 
 export const MAX_REDIRECTS = 10
@@ -91,7 +91,7 @@ const execute = (
     Effect.flatMap((response) => {
       const location = response.headers.location
       if (!redirectStatuses.has(response.status) || !location) return HttpClientResponse.filterStatusOk(response)
-      if (redirects >= MAX_REDIRECTS) return Effect.fail(new Error(`Too many redirects (more than ${MAX_REDIRECTS})`))
+      if (redirects >= MAX_REDIRECTS) return Effect.fail(new Error(`重定向过多（超过 ${MAX_REDIRECTS} 次）`))
       return Effect.gen(function* () {
         const next = yield* Effect.try({
           try: () => {
@@ -112,7 +112,7 @@ const collectBody = (response: HttpClientResponse.HttpClientResponse) =>
   collectBoundedResponseBody(
     response,
     MAX_RESPONSE_BYTES,
-    () => new Error(`Response too large (exceeds ${MAX_RESPONSE_BYTES} byte limit)`),
+    () => new Error(`响应过大（超过 ${MAX_RESPONSE_BYTES} 字节上限）`),
   )
 
 const mimeFrom = (contentType: string) => contentType.split(";", 1)[0]?.trim().toLowerCase() ?? ""
@@ -177,14 +177,14 @@ export const Plugin = {
                 const contentType = response.headers["content-type"] || ""
                 const mime = mimeFrom(contentType)
                 if (isImageAttachment(mime))
-                  return yield* Effect.fail(new Error(`Unsupported fetched image content type: ${mime}`))
+                  return yield* Effect.fail(new Error(`不支持的已获取图片内容类型：${mime}`))
                 if (!Mime.isTextual(mime))
-                  return yield* Effect.fail(new Error(`Unsupported fetched file content type: ${mime}`))
+                  return yield* Effect.fail(new Error(`不支持的已获取文件内容类型：${mime}`))
                 return { body: yield* collectBody(response), contentType }
               }).pipe(
                 Effect.timeoutOrElse({
                   duration: Duration.seconds(input.timeout ?? DEFAULT_TIMEOUT_SECONDS),
-                  orElse: () => Effect.fail(new Error("Request timed out")),
+                  orElse: () => Effect.fail(new Error("请求超时")),
                 }),
               )
               const content = new TextDecoder().decode(body)
@@ -199,7 +199,7 @@ export const Plugin = {
                 output,
               }
               return { output: result, content: result.output, metadata: { contentType: result.contentType } }
-            }).pipe(Effect.mapError((error) => new ToolFailure({ message: `Unable to fetch ${input.url}`, error }))),
+            }).pipe(Effect.mapError((error) => new ToolFailure({ message: `无法获取 ${input.url}`, error }))),
         }),
       )
       .pipe(Effect.orDie)

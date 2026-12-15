@@ -4,15 +4,15 @@ import { Schema } from "effect"
 import { optional } from "./schema.js"
 
 const Option = Schema.Struct({
-  label: Schema.String.annotate({ description: "Display text (1-5 words, concise)" }),
-  description: Schema.String.annotate({ description: "Explanation of choice" }),
+  label: Schema.String.annotate({ description: "显示文本（1-5 个词，简洁）" }),
+  description: Schema.String.annotate({ description: "选项说明" }),
 })
 
 const base = {
-  question: Schema.String.annotate({ description: "Complete question" }),
-  header: Schema.String.annotate({ description: "Very short label (max 30 chars)" }),
-  options: Schema.Array(Option).annotate({ description: "Available choices" }),
-  multiple: Schema.Boolean.pipe(optional).annotate({ description: "Allow selecting multiple choices" }),
+  question: Schema.String.annotate({ description: "完整的问题" }),
+  header: Schema.String.annotate({ description: "很短的标签（最多 30 个字符）" }),
+  options: Schema.Array(Option).annotate({ description: "可选的选项" }),
+  multiple: Schema.Boolean.pipe(optional).annotate({ description: "允许选择多个选项" }),
 }
 
 export const Prompt = Schema.Struct(base).annotate({ identifier: "Question.Prompt" })

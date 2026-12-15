@@ -14,11 +14,11 @@ import { ShellResult } from "../../shell/result.js"
 import { SubagentCompletion } from "../subagent-completion.js"
 
 const CONTINUE_AFTER_SERVER_RESTART =
-  "The server restarted while you were working. Continue from where you left off without repeating completed work."
+  "你工作期间服务器重启了。从上次停下的地方继续，不要重复已经完成的工作。"
 
 const RESUME_EXHAUSTED = {
   type: "aborted",
-  message: "Execution was interrupted repeatedly and will not be resumed automatically.",
+  message: "执行被反复中断，不会自动恢复。",
 } as const
 
 export interface Options {

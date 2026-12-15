@@ -1,65 +1,65 @@
-Create or update `AGENTS.md` for this repository.
+为这个仓库创建或更新 `AGENTS.md`。
 
-The goal is a compact instruction file that helps future Vulkara sessions avoid mistakes and get productive quickly. Every line should answer: "would an agent very likely miss this without help?" If the answer is no, do not write it.
+目标是写出一份紧凑的指令文件，帮助之后的 Vulkara 会话避免错误并快速进入状态。每一行都应回答：“如果没有这条说明，agent 很可能忽略它吗？”答案是否，就不要写。
 
-Concerns or constraints the user provided (always honour them):
+用户提供的关注点或约束（始终遵守）：
 $ARGUMENTS
 
-## How to investigate
+## 如何调查
 
-Read the highest-value sources first:
-- `README*`, root manifests, workspace configuration, lockfiles
-- build, test, lint, format, typecheck, and code-generation configuration
-- CI workflows and pre-commit / task runner configuration
-- existing instruction files (`AGENTS.md`, `CLAUDE.md`, `.cursor/rules/`, `.cursorrules`, `.github/copilot-instructions.md`)
-- repository-local Vulkara configuration such as `vulkara.json`
+优先阅读价值最高的来源：
+- `README*`、根清单、工作区配置、锁文件
+- 构建、测试、lint、格式化、类型检查和代码生成配置
+- CI 工作流以及 pre-commit / 任务运行器配置
+- 已有的指令文件（`AGENTS.md`、`CLAUDE.md`、`.cursor/rules/`、`.cursorrules`、`.github/copilot-instructions.md`）
+- 仓库本地的 Vulkara 配置，例如 `vulkara.json`
 
-If the architecture is still unclear after reading configuration and docs, inspect a few representative code files to find the real entry points, package boundaries, and execution flows. Prefer files that show how the system connects over random leaf files.
+读完配置和文档后架构仍不清楚时，检查几个有代表性的代码文件，找出真正的入口、包边界和执行流程。优先选能体现系统如何连接的文件，而不是随机的叶子文件。
 
-Trust executable sources of truth over prose. Where documentation conflicts with configuration or scripts, believe the executable source and keep only what you can verify.
+相信可执行的权威来源，而不是文字描述。文档与配置或脚本冲突时，以可执行的来源为准，只保留你能核实的内容。
 
-## What to extract
+## 提取什么
 
-Look for the facts most valuable to an agent working in this repository:
-- exact developer commands, especially the non-obvious ones
-- how to run a single test, a single package, or a focused verification step
-- command ordering when it matters, for example `lint -> typecheck -> test`
-- monorepo or multi-package boundaries, ownership of the main directories, and the real app/library entry points
-- framework or toolchain quirks: generated code, migrations, codegen, build artifacts, special environment loading, dev servers, infrastructure deployment flows
-- testing quirks: fixtures, integration test prerequisites, snapshot workflows, required services, flaky or expensive suites
-- important constraints worth keeping from existing instruction files
+寻找对在这个仓库中工作的 agent 最有价值的事实：
+- 确切的开发命令，尤其是那些不太明显的命令
+- 如何运行单个测试、单个包或聚焦的验证步骤
+- 命令的先后顺序（如果重要），例如 `lint -> typecheck -> test`
+- monorepo 或多包边界、主要目录的归属，以及真正的应用/库入口
+- 框架或工具链的特殊之处：生成代码、迁移、代码生成、构建产物、特殊环境加载、开发服务器、基础设施部署流程
+- 测试的特殊之处：夹具、集成测试前提、快照工作流、必需服务、不稳定或昂贵的测试套件
+- 值得从已有指令文件保留的重要约束
 
-Good `AGENTS.md` content is hard-won context that would take reading several files to infer.
+好的 `AGENTS.md` 内容是需要读多个文件才能推断出的来之不易的上下文。
 
-## Asking questions
+## 提问
 
-Ask the user only when the repository cannot answer an important question. Ask at most a small batch of questions with the `question` tool.
+只有在仓库无法回答重要问题时才询问用户。用 `question` 工具一次最多问一小批问题。
 
-Good questions:
-- undocumented team conventions
-- expectations around branches / PRs / releases
-- known but unwritten missing setup or test prerequisites
+好的问题：
+- 未成文的团队约定
+- 关于分支 / PR / 发布的期望
+- 已知但未写下的缺失配置或测试前提
 
-Do not ask anything the repository already states.
+不要问仓库已经写明的内容。
 
-## Writing rules
+## 写作规则
 
-Include only high-value, repository-specific guidance, such as:
-- exact commands and shortcuts an agent would otherwise guess wrong
-- architecture notes that cannot be inferred from file names
-- conventions that differ from language or framework defaults
-- setup requirements, environment quirks, and operational gotchas
-- references to important existing instruction sources
+只包含高价值、特定于仓库的指导，例如：
+- 确切的命令和快捷方式，否则 agent 会猜错
+- 无法从文件名推断的架构说明
+- 与语言或框架默认值不同的约定
+- 配置要求、环境特殊之处和操作陷阱
+- 指向重要已有指令来源的引用
 
-Exclude:
-- generic software advice
-- long tutorials or exhaustive file trees
-- obvious language conventions
-- speculative claims or anything you cannot verify
-- content better kept in another file and referenced through `instructions` in `vulkara.json`
+排除：
+- 通用软件建议
+- 长教程或详尽的文件树
+- 显而易见的语言约定
+- 推测性声明或任何你无法核实的内容
+- 更适合放在其他文件中、通过 `vulkara.json` 的 `instructions` 引用的内容
 
-When in doubt, leave it out.
+拿不准时，就别写。
 
-Prefer short sections and bullets. Keep the file simple if the repository is simple. If the repository is large, summarise the few structural facts that genuinely change how an agent works.
+优先使用短小节和要点。仓库简单时保持文件简单。仓库庞大时，概括少数真正改变 agent 工作方式的结构性事实。
 
-If an `AGENTS.md` already exists at `${path}`, improve it in place rather than rewriting blindly. Keep verified, useful guidance; delete filler and stale claims; and reconcile it with the current codebase.
+如果 `${path}` 处已存在 `AGENTS.md`，就在原文件上改进，不要盲目重写。保留经过核实的有用指导；删除填充内容和过时声明；并与当前代码库对齐。
