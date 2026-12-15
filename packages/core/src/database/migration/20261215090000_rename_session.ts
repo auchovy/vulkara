@@ -63,6 +63,9 @@ const migration: DatabaseMigration.Migration = {
       if (missing.length)
         return yield* Effect.die(new Error(`Legacy ${source} table is missing required columns: ${missing.join(", ")}`))
 
+      // Partial indexes whose WHERE clause qualifies the table column abort ALTER TABLE RENAME
+      // because SQLite does not rewrite table-qualified names there, so drop the legacy indexes first.
+      for (const index of legacyIndexes) yield* tx.run(`DROP INDEX IF EXISTS \`${index}\`;`)
       // SQLite only rewrites child REFERENCES clauses on ALTER TABLE RENAME when
       // foreign keys are enabled. The connection sets PRAGMA foreign_keys = ON;
       // fail and roll back instead of committing dangling child references.
@@ -84,7 +87,6 @@ const migration: DatabaseMigration.Migration = {
           new Error(`Foreign key references to session_v2 were not rewritten in: ${stale.join(", ")}`),
         )
 
-      for (const index of legacyIndexes) yield* tx.run(`DROP INDEX IF EXISTS \`${index}\`;`)
       yield* tx.run(`CREATE INDEX IF NOT EXISTS \`session_project_idx\` ON \`session\` (\`project_id\`);`)
       yield* tx.run(`CREATE INDEX IF NOT EXISTS \`session_workspace_idx\` ON \`session\` (\`workspace_id\`);`)
       yield* tx.run(`CREATE INDEX IF NOT EXISTS \`session_parent_idx\` ON \`session\` (\`parent_id\`);`)

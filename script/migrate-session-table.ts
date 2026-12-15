@@ -95,8 +95,10 @@ try {
       for (const index of legacySessionIndexes) db.exec(`DROP INDEX IF EXISTS \`${index.name}\``)
       db.exec(`ALTER TABLE \`session\` RENAME TO \`${legacyArchiveTable}\``)
     }
-    if (source === "session_v2") db.exec("ALTER TABLE `session_v2` RENAME TO `session`")
+    // Partial indexes whose WHERE clause qualifies the table column abort ALTER TABLE RENAME
+    // because SQLite does not rewrite table-qualified names there, so drop the legacy indexes first.
     for (const index of legacyIndexes) db.exec(`DROP INDEX IF EXISTS \`${index}\``)
+    if (source === "session_v2") db.exec("ALTER TABLE `session_v2` RENAME TO `session`")
     db.exec("CREATE INDEX IF NOT EXISTS `session_project_idx` ON `session` (`project_id`)")
     db.exec("CREATE INDEX IF NOT EXISTS `session_workspace_idx` ON `session` (`workspace_id`)")
     db.exec("CREATE INDEX IF NOT EXISTS `session_parent_idx` ON `session` (`parent_id`)")

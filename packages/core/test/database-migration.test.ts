@@ -142,6 +142,9 @@ describe("DatabaseMigration", () => {
         yield* db.run(sql`INSERT INTO session_v2 (id, title) VALUES ('ses_existing', 'Existing')`)
         yield* db.run(sql`INSERT INTO message (id, session_id) VALUES ('msg_existing', 'ses_existing')`)
         yield* db.run(sql`CREATE INDEX session_v2_project_idx ON session_v2 (project_id)`)
+        yield* db.run(
+          sql`CREATE INDEX session_v2_time_suspended_idx ON session_v2 (time_suspended) WHERE "session_v2"."time_suspended" is not null`,
+        )
 
         yield* DatabaseMigration.apply(db)
 
