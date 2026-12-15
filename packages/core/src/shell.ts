@@ -162,7 +162,15 @@ const layer = () =>
             command.timeoutFiber = undefined
             command.timeout = undefined
             command.removed = true
-            if (command.kill) yield* command.kill()
+            // 只终止仍在运行且未收尾的命令；已退出并保留在 exitOrder 的历史命令不应再向已退出的 PID 发信号。
+            if (
+              command.info.status === "running" &&
+              command.kill &&
+              command.settled &&
+              !Deferred.isDoneUnsafe(command.settled)
+            ) {
+              yield* command.kill()
+            }
             if (command.settled) yield* Deferred.await(command.settled)
             // Teardown interrupts pending commands; it is not a terminal command failure.
             yield* Deferred.interrupt(command.done)
@@ -185,36 +193,47 @@ const layer = () =>
         if (!command) return
         if (command.removing) return yield* Deferred.await(command.removing)
 
-        if (command.info.status !== "running" || !command.settled || !command.kill) {
-          // 已结束命令的输出流已经关闭，可以直接删除文件并发布删除事件。
-          if (commands.get(id) === command) commands.delete(id)
-          if (command.timeoutFiber) yield* Fiber.interrupt(command.timeoutFiber)
-          command.timeoutFiber = undefined
-          command.timeout = undefined
-          yield* Effect.promise(() => unlink(command.file).catch(() => {}))
-          yield* bus.publish(Shell.Event.Deleted, { id })
-          return
+        const kill = command.kill
+        const settled = command.settled
+        if (command.info.status !== "running" || !settled || !kill) {
+          // 已结束命令的输出流已经关闭，可以直接删除文件并发布删除事件。移除开始后不可中断，
+          // 避免调用方 fiber 被取消后留下未清理的文件或只发布了一半状态。
+          return yield* Effect.uninterruptible(
+            Effect.gen(function* () {
+              if (commands.get(id) === command) commands.delete(id)
+              if (command.timeoutFiber) yield* Fiber.interrupt(command.timeoutFiber)
+              command.timeoutFiber = undefined
+              command.timeout = undefined
+              yield* Effect.promise(() => unlink(command.file).catch(() => {}))
+              yield* bus.publish(Shell.Event.Deleted, { id })
+            }),
+          )
         }
 
         // 运行中的命令：先标记移除并终止进程，等待进程退出和输出流关闭后再删文件、发布终态；
         // 这样 Windows 上不会在句柄仍打开时删除失败，监听者也不会在输出写完前收到终态。
         const removing = Deferred.makeUnsafe<void>()
-        command.removing = removing
-        command.removed = true
-        command.timeout = undefined
-        if (command.timeoutFiber) yield* Fiber.interrupt(command.timeoutFiber)
-        command.timeoutFiber = undefined
-        yield* command.kill()
-        yield* Deferred.await(command.settled)
+        // 移除一旦开始就必须完成：若在 kill 或等待 settled 时被取消，removing 永远无法完成，
+        // 后续 remove 会一直等待，文件也不会删除。kill 自带 forceKillAfter 上界，不会无限挂起。
+        yield* Effect.uninterruptible(
+          Effect.gen(function* () {
+            command.removing = removing
+            command.removed = true
+            command.timeout = undefined
+            if (command.timeoutFiber) yield* Fiber.interrupt(command.timeoutFiber)
+            command.timeoutFiber = undefined
+            yield* kill()
+            yield* Deferred.await(settled)
 
-        if (commands.get(id) === command) commands.delete(id)
-        // Unblock any wait still pending when the command is removed before it terminated.
-        if (!Deferred.isDoneUnsafe(command.done)) yield* Deferred.fail(command.done, new NotFoundError({ id }))
-        yield* Effect.promise(() => unlink(command.file).catch(() => {}))
-        // Every shell reports exactly one exit; removing a running one ends it as killed.
-        yield* bus.publish(Shell.Event.Exited, { id, status: "killed" })
-        yield* bus.publish(Shell.Event.Deleted, { id })
-        yield* Deferred.succeed(removing, undefined)
+            if (commands.get(id) === command) commands.delete(id)
+            // Unblock any wait still pending when the command is removed before it terminated.
+            if (!Deferred.isDoneUnsafe(command.done)) yield* Deferred.fail(command.done, new NotFoundError({ id }))
+            yield* Effect.promise(() => unlink(command.file).catch(() => {}))
+            // Every shell reports exactly one exit; removing a running one ends it as killed.
+            yield* bus.publish(Shell.Event.Exited, { id, status: "killed" })
+            yield* bus.publish(Shell.Event.Deleted, { id })
+          }).pipe(Effect.ensuring(Deferred.succeed(removing, undefined))),
+        )
       })
 
       const remove = Effect.fn("Shell.remove")(function* (id: Shell.ID) {
@@ -345,13 +364,19 @@ const layer = () =>
             Effect.gen(function* () {
               // 先打开输出文件再启动进程：文件打开失败时不会留下无人回收的子进程。
               const writer = createOutputWriter(createWriteStream(file))
+              let spawned = false
+              // 打开失败、启动失败或作用域被中断时都销毁写流、等待文件句柄关闭并删除从未写入过的空文件；
+              // 启动成功后输出文件归命令所有，保留给 get/output 读取。
+              yield* Effect.addFinalizer(() =>
+                Effect.promise(async () => {
+                  await writer.abort()
+                  if (!spawned) await unlink(file).catch(() => {})
+                }),
+              )
               const openError = yield* Effect.promise(() => writer.open())
               if (openError) {
-                yield* Effect.promise(() => writer.abort())
                 return yield* new AppProcess.AppProcessError({ command: invocation.command, cause: openError })
               }
-              // 无论后续启动失败还是作用域被中断，都保证输出写流被销毁、文件句柄被释放。
-              yield* Effect.addFinalizer(() => Effect.promise(() => writer.abort()))
               const handle = yield* environment.spawner
                 .spawn(
                   ChildProcess.make(invocation.shell, args, {
@@ -365,6 +390,7 @@ const layer = () =>
                 .pipe(
                   Effect.mapError((cause) => new AppProcess.AppProcessError({ command: invocation.command, cause })),
                 )
+              spawned = true
 
               const killHandle = handle
                 .kill({ forceKillAfter: Duration.seconds(3) })

@@ -1,8 +1,10 @@
 import { expect } from "bun:test"
-import { Cause, Deferred, Effect, Exit, Fiber, Layer, Sink, Stream } from "effect"
+import { Cause, Deferred, Effect, Exit, Fiber, Layer, PlatformError, Sink, Stream } from "effect"
 import { ChildProcessSpawner } from "effect/process"
 import { ExitCode, makeHandle, ProcessId } from "effect/process/ChildProcessSpawner"
 import fs from "node:fs/promises"
+import path from "node:path"
+import { AppProcess } from "@vulkara/util/process"
 import { AppNodeBuilder } from "@vulkara/core/effect/app-node-builder"
 import { Bus } from "@vulkara/core/bus"
 import { Config } from "@vulkara/core/config"
@@ -156,5 +158,129 @@ it.live("captures large output through writer backpressure before reporting exit
       expect(page.output).toHaveLength(total)
       expect(page.output.replaceAll("x", "")).toBe("")
     }).pipe(Effect.provide(shellLayer(environment)))
+  }),
+)
+
+it.live("cancelling a removal still finishes cleanup and unblocks duplicate removal", () =>
+  Effect.gen(function* () {
+    const exited = yield* Deferred.make<ExitCode>()
+    const killStarted = yield* Deferred.make<void>()
+    const killGate = yield* Deferred.make<void>()
+    const state = { killed: 0 }
+    const environment = makeEnvironment(
+      ChildProcessSpawner.make(() =>
+        Effect.succeed(
+          makeHandle({
+            pid: ProcessId(1),
+            exitCode: Deferred.await(exited),
+            isRunning: Deferred.isDone(exited).pipe(Effect.map((done) => !done)),
+            kill: () =>
+              Effect.gen(function* () {
+                state.killed++
+                yield* Deferred.succeed(killStarted, undefined)
+                yield* Deferred.await(killGate)
+                yield* Deferred.succeed(exited, ExitCode(0))
+              }),
+            stdin: Sink.drain,
+            stdout: Stream.empty,
+            stderr: Stream.empty,
+            all: Stream.fromIterable([Buffer.from("hello\n")]),
+            getInputFd: () => Sink.drain,
+            getOutputFd: () => Stream.empty,
+            unref: Effect.succeed(Effect.void),
+          }),
+        ),
+      ),
+    )
+
+    yield* Effect.gen(function* () {
+      const shell = yield* Shell.Service
+      const info = yield* shell.create({ shell: "sh", command: "hello", timeout: 0 })
+      const removal = yield* shell.remove(info.id).pipe(Effect.forkScoped({ startImmediately: true }))
+      yield* Deferred.await(killStarted)
+      const duplicate = yield* shell.remove(info.id).pipe(Effect.forkScoped({ startImmediately: true }))
+      yield* Effect.yieldNow
+      expect(removal.pollUnsafe()).toBeUndefined()
+      expect(duplicate.pollUnsafe()).toBeUndefined()
+
+      const cancelling = yield* Fiber.interrupt(removal).pipe(Effect.forkScoped({ startImmediately: true }))
+      yield* Effect.yieldNow
+      // 移除已进入不可中断区：取消要等终止和清理完成，不能把 removing 留在未完成状态。
+      expect(cancelling.pollUnsafe()).toBeUndefined()
+      expect(duplicate.pollUnsafe()).toBeUndefined()
+
+      yield* Deferred.succeed(killGate, undefined)
+      yield* Fiber.join(cancelling)
+      yield* Fiber.join(duplicate)
+      expect(Exit.isFailure(yield* Fiber.await(removal))).toBe(true)
+      expect(yield* exists(info.file)).toBe(false)
+      expect(yield* shell.list()).toEqual([])
+      expect(yield* shell.remove(info.id).pipe(Effect.flip)).toBeInstanceOf(Shell.NotFoundError)
+      expect(state.killed).toBe(1)
+    }).pipe(Effect.provide(shellLayer(environment)))
+  }),
+)
+
+it.live("service teardown does not signal commands that already exited", () =>
+  Effect.gen(function* () {
+    const state = { killed: 0 }
+    const environment = makeEnvironment(
+      ChildProcessSpawner.make(() =>
+        Effect.succeed(
+          makeHandle({
+            pid: ProcessId(1),
+            exitCode: Effect.succeed(ExitCode(0)),
+            isRunning: Effect.succeed(false),
+            kill: () =>
+              Effect.sync(() => {
+                state.killed++
+              }),
+            stdin: Sink.drain,
+            stdout: Stream.empty,
+            stderr: Stream.empty,
+            all: Stream.fromIterable([Buffer.from("done\n")]),
+            getInputFd: () => Sink.drain,
+            getOutputFd: () => Stream.empty,
+            unref: Effect.succeed(Effect.void),
+          }),
+        ),
+      ),
+    )
+
+    yield* Effect.gen(function* () {
+      const shell = yield* Shell.Service
+      const info = yield* shell.create({ shell: "sh", command: "done", timeout: 0 })
+      expect((yield* shell.wait(info.id)).status).toBe("exited")
+    }).pipe(Effect.provide(shellLayer(environment)))
+    expect(state.killed).toBe(0)
+  }),
+)
+
+it.live("removes the empty output file when process spawn fails", () =>
+  Effect.gen(function* () {
+    const environment = makeEnvironment(
+      ChildProcessSpawner.make(() =>
+        Effect.fail(PlatformError.systemError({ _tag: "Busy", module: "ChildProcess", method: "spawn" })),
+      ),
+    )
+    const layer = AppNodeBuilder.build(
+      LayerNode.group([Shell.node, Bus.node, Global.node, Location.node]),
+      [
+        Location.node.replace(tempLocationLayer),
+        Global.node.replace(tempGlobalLayer),
+        Config.node.replace(Config.testLayer()),
+        Environment.node.replace(environment),
+      ],
+    )
+    yield* Effect.gen(function* () {
+      const shell = yield* Shell.Service
+      const global = yield* Global.Service
+      const location = yield* Location.Service
+      const output = path.join(global.data, "shell", location.project.id)
+      const result = yield* shell.create({ shell: "sh", command: "missing", timeout: 0 }).pipe(Effect.exit)
+      expect(Exit.isFailure(result)).toBe(true)
+      if (Exit.isFailure(result)) expect(Cause.squash(result.cause)).toBeInstanceOf(AppProcess.AppProcessError)
+      expect(yield* Effect.promise(() => fs.readdir(output))).toEqual([])
+    }).pipe(Effect.provide(layer))
   }),
 )
