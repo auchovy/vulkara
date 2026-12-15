@@ -1,7 +1,8 @@
 export * as Shell from "./shell.js"
 
 import path from "path"
-import { Context, Deferred, Duration, Effect, Fiber, Latch, Layer, Schema, Schedule, Stream } from "effect"
+import type { WriteStream } from "node:fs"
+import { Cause, Context, Deferred, Duration, Effect, Exit, Fiber, Layer, Schema, Schedule, Stream } from "effect"
 import { ChildProcess } from "effect/process"
 import { produce } from "immer"
 import { Shell } from "@vulkara/schema/shell"
@@ -49,10 +50,18 @@ type Active = {
   done: Deferred.Deferred<Info, NotFoundError>
   timeoutFiber?: Fiber.Fiber<void>
   timeout?: (duration: number) => Effect.Effect<void>
+  // 由管理 fiber 填充：终止正在运行的进程并等待其关闭。
+  kill?: () => Effect.Effect<void>
+  // 进程退出且输出文件描述符关闭后完成；移除要等到它完成后再删文件、发布终态。
+  settled?: Deferred.Deferred<void>
+  // 移除开始时置位，退出处理据此跳过正常终态发布。
+  removed?: boolean
+  // 正在进行的移除收尾，重复调用等待同一结果。
+  removing?: Deferred.Deferred<void>
 }
 
 type Ended = {
-  status: "exited" | "timeout"
+  status: "exited" | "timeout" | "killed"
   exit?: number
   signal?: string
   completed: number
@@ -150,6 +159,11 @@ const layer = () =>
         Effect.gen(function* () {
           for (const command of commands.values()) {
             if (command.timeoutFiber) yield* Fiber.interrupt(command.timeoutFiber)
+            command.timeoutFiber = undefined
+            command.timeout = undefined
+            command.removed = true
+            if (command.kill) yield* command.kill()
+            if (command.settled) yield* Deferred.await(command.settled)
             // Teardown interrupts pending commands; it is not a terminal command failure.
             yield* Deferred.interrupt(command.done)
           }
@@ -169,14 +183,38 @@ const layer = () =>
         const index = exitOrder.indexOf(id)
         if (index !== -1) exitOrder.splice(index, 1)
         if (!command) return
-        commands.delete(id)
+        if (command.removing) return yield* Deferred.await(command.removing)
+
+        if (command.info.status !== "running" || !command.settled || !command.kill) {
+          // 已结束命令的输出流已经关闭，可以直接删除文件并发布删除事件。
+          if (commands.get(id) === command) commands.delete(id)
+          if (command.timeoutFiber) yield* Fiber.interrupt(command.timeoutFiber)
+          command.timeoutFiber = undefined
+          command.timeout = undefined
+          yield* Effect.promise(() => unlink(command.file).catch(() => {}))
+          yield* bus.publish(Shell.Event.Deleted, { id })
+          return
+        }
+
+        // 运行中的命令：先标记移除并终止进程，等待进程退出和输出流关闭后再删文件、发布终态；
+        // 这样 Windows 上不会在句柄仍打开时删除失败，监听者也不会在输出写完前收到终态。
+        const removing = Deferred.makeUnsafe<void>()
+        command.removing = removing
+        command.removed = true
+        command.timeout = undefined
         if (command.timeoutFiber) yield* Fiber.interrupt(command.timeoutFiber)
+        command.timeoutFiber = undefined
+        yield* command.kill()
+        yield* Deferred.await(command.settled)
+
+        if (commands.get(id) === command) commands.delete(id)
         // Unblock any wait still pending when the command is removed before it terminated.
-        yield* Deferred.fail(command.done, new NotFoundError({ id }))
+        if (!Deferred.isDoneUnsafe(command.done)) yield* Deferred.fail(command.done, new NotFoundError({ id }))
         yield* Effect.promise(() => unlink(command.file).catch(() => {}))
         // Every shell reports exactly one exit; removing a running one ends it as killed.
-        if (command.info.status === "running") yield* bus.publish(Shell.Event.Exited, { id, status: "killed" })
+        yield* bus.publish(Shell.Event.Exited, { id, status: "killed" })
         yield* bus.publish(Shell.Event.Deleted, { id })
+        yield* Deferred.succeed(removing, undefined)
       })
 
       const remove = Effect.fn("Shell.remove")(function* (id: Shell.ID) {
@@ -300,12 +338,20 @@ const layer = () =>
         }
 
         // Spawn through the Environment and stream combined output to the file. The handle is scope-bound, so
-        // the managing fiber keeps its scope open until the command terminates (it awaits `done` at the
-        // end). `create` returns once `ready` resolves with the registered command.
+        // 管理 fiber 保持作用域到进程退出且输出流关闭（末尾等待 `settled`）。`create` 在 `ready` 拿到命令后返回。
         const ready = Deferred.makeUnsafe<Active, AppProcess.AppProcessError>()
         runFork(
           Effect.scoped(
             Effect.gen(function* () {
+              // 先打开输出文件再启动进程：文件打开失败时不会留下无人回收的子进程。
+              const writer = createOutputWriter(createWriteStream(file))
+              const openError = yield* Effect.promise(() => writer.open())
+              if (openError) {
+                yield* Effect.promise(() => writer.abort())
+                return yield* new AppProcess.AppProcessError({ command: invocation.command, cause: openError })
+              }
+              // 无论后续启动失败还是作用域被中断，都保证输出写流被销毁、文件句柄被释放。
+              yield* Effect.addFinalizer(() => Effect.promise(() => writer.abort()))
               const handle = yield* environment.spawner
                 .spawn(
                   ChildProcess.make(invocation.shell, args, {
@@ -319,6 +365,13 @@ const layer = () =>
                 .pipe(
                   Effect.mapError((cause) => new AppProcess.AppProcessError({ command: invocation.command, cause })),
                 )
+
+              const killHandle = handle
+                .kill({ forceKillAfter: Duration.seconds(3) })
+                .pipe(Effect.catch(() => Effect.void))
+              const ended = Deferred.makeUnsafe<Ended>()
+              const settled = Deferred.makeUnsafe<void>()
+              const output = Deferred.makeUnsafe<void>()
               const command: Active = {
                 info: produce(info, (draft) => {
                   draft.pid = handle.pid
@@ -327,50 +380,51 @@ const layer = () =>
                 size: 0,
                 newlines: 0,
                 done: Deferred.makeUnsafe<Info, NotFoundError>(),
+                settled,
+                kill: () => killHandle,
               }
               commands.set(id, command)
 
-              const stream = createWriteStream(file)
-              const outputDone = Latch.makeUnsafe()
-              const pump = handle.all.pipe(
-                Stream.runForEach((chunk: Uint8Array) =>
-                  Effect.sync(() => {
-                    stream.write(chunk)
-                    command.size += chunk.length
-                    // Count while streaming so truncation notices never rescan the output file.
-                    for (let index = chunk.indexOf(10); index !== -1; index = chunk.indexOf(10, index + 1))
-                      command.newlines++
-                  }),
-                ),
-              )
-              runFork(
-                Effect.gen(function* () {
-                  yield* pump.pipe(Effect.catch(() => Effect.void))
-                  yield* Effect.promise(
-                    () =>
-                      new Promise<void>((resolve) => {
-                        stream.end(() => resolve())
-                      }),
-                  )
-                  yield* outputDone.open
-                }),
-              )
-              yield* Effect.promise(
-                () =>
-                  new Promise<void>((resolve) => {
-                    stream.once("open", () => resolve())
-                    stream.once("error", () => resolve())
-                  }),
-              )
-
-              // The process exit and the timeout race to record how the command ended; the first wins.
-              const ended = Deferred.makeUnsafe<Ended>()
               const end = (outcome: Omit<Ended, "completed">) =>
                 Effect.suspend(() => Deferred.succeed(ended, { ...outcome, completed: Date.now() }))
 
+              // 写入必须等待背压并在结束或失败时等到文件描述符关闭；否则移除/淘汰时可能删不掉仍在写的文件，
+              // 写流错误也会变成未捕获事件或让命令永远停在 running。
+              runFork(
+                Effect.gen(function* () {
+                  const capture = Effect.gen(function* () {
+                    yield* handle.all.pipe(
+                      Stream.runForEach((chunk: Uint8Array) =>
+                        Effect.gen(function* () {
+                          const writeError = yield* Effect.promise(() => writer.write(chunk))
+                          if (writeError) return yield* Effect.fail(writeError)
+                          command.size += chunk.length
+                          // Count while streaming so truncation notices never rescan the output file.
+                          for (let index = chunk.indexOf(10); index !== -1; index = chunk.indexOf(10, index + 1))
+                            command.newlines++
+                        }),
+                      ),
+                    )
+                    const endError = yield* Effect.promise(() => writer.end())
+                    if (endError) return yield* Effect.fail(endError)
+                  })
+                  const exit = yield* Effect.exit(capture)
+                  if (Exit.isSuccess(exit)) return yield* Deferred.succeed(output, undefined)
+                  yield* Effect.promise(() => writer.abort())
+                  if (Cause.hasInterruptsOnly(exit.cause)) return yield* Deferred.succeed(output, undefined)
+                  const cause = Cause.squash(exit.cause)
+                  const error = cause instanceof Error ? cause : new Error(String(cause))
+                  yield* Effect.logWarning("shell output capture failed", { id, error: error.message })
+                  yield* end({ status: "killed" })
+                  yield* killHandle
+                  yield* Deferred.succeed(output, undefined)
+                }),
+              )
+
+              // The process exit and the timeout race to record how the command ended; the first wins.
               command.timeout = (duration) =>
                 Effect.gen(function* () {
-                  if (Deferred.isDoneUnsafe(ended)) return
+                  if (Deferred.isDoneUnsafe(ended) || command.removed) return
                   if (command.timeoutFiber) yield* Fiber.interrupt(command.timeoutFiber)
                   command.timeoutFiber = undefined
                   if (duration === 0) return
@@ -380,10 +434,9 @@ const layer = () =>
                       // timer (retime, remove, teardown) neither cancels it nor waits for the process to die.
                       Effect.andThen(
                         Effect.gen(function* () {
+                          if (command.removed) return
                           if (!(yield* end({ status: "timeout" }))) return
-                          runFork(
-                            handle.kill({ forceKillAfter: Duration.seconds(3) }).pipe(Effect.catch(() => Effect.void)),
-                          )
+                          runFork(killHandle)
                         }).pipe(Effect.uninterruptible),
                       ),
                     ),
@@ -392,7 +445,8 @@ const layer = () =>
 
               yield* command.timeout(invocation.timeout)
 
-              // The process exits even after a timeout kill, so this fiber always publishes the outcome.
+              // 进程退出即使发生在超时终止之后也总能走到这里；发布终态、保留淘汰都在同一 fiber 中，
+              // 持有 exitCode 的 fiber 加入后即可等待整个退出流程结束。
               runFork(
                 Effect.gen(function* () {
                   yield* handle.exitCode.pipe(
@@ -406,11 +460,11 @@ const layer = () =>
                     ),
                   )
                   const outcome = yield* Deferred.await(ended)
-                  // Report the terminal status only once captured output is complete, so a reader that
-                  // sees it never reads a partial file.
-                  yield* outputDone.await
-                  // A removed command already failed its waiters and published its exit and deletion.
-                  if (commands.get(id) !== command) return
+                  // 等到输出捕获结束（文件描述符已关闭）后再发布终态，读者不会读到半截输出。
+                  yield* Deferred.await(output)
+                  yield* Deferred.succeed(settled, undefined)
+                  // 被移除的命令已经由移除流程失败等待者并发布过退出与删除事件。
+                  if (command.removed || commands.get(id) !== command) return
                   command.info = produce(command.info, (draft) => {
                     draft.status = outcome.status
                     if (outcome.exit !== undefined) draft.exit = outcome.exit
@@ -441,9 +495,8 @@ const layer = () =>
 
               yield* bus.publish(Shell.Event.Created, { info })
               yield* Deferred.succeed(ready, command)
-              // Hold the handle's scope open until the command terminates; closing it earlier would
-              // release (kill) the process before its exit is observed.
-              yield* Deferred.await(command.done).pipe(Effect.catch(() => Effect.void))
+              // 等待进程退出且输出流关闭后再释放句柄作用域；提前释放会在观察到退出前终止进程。
+              yield* Deferred.await(settled)
             }),
           ).pipe(Effect.catchTag("AppProcessError", (error) => Deferred.fail(ready, error))),
         )
@@ -471,3 +524,102 @@ export const node = makeLocationNode({
     cleanupNode,
   ],
 })
+
+/**
+ * 管理命令输出写流：记录异步错误、在写满时等待 drain，并在结束/中止时等到文件句柄真正关闭。
+ * 所有方法都返回错误而不是挂在未处理的 error 事件上，也不会在流失败后永远等待 end 回调。
+ */
+function createOutputWriter(stream: WriteStream) {
+  let failure: Error | undefined
+  let closed = false
+  const pending = new Set<{ settle: (error?: Error) => void }>()
+  const closeWaiters = new Set<() => void>()
+
+  const notify = (drain: boolean) => {
+    for (const waiter of [...pending]) {
+      if (failure) waiter.settle(failure)
+      else if (closed) waiter.settle(new Error("Output file closed while writing"))
+      else if (drain) waiter.settle()
+    }
+  }
+  const waitClosed = () =>
+    new Promise<void>((resolve) => {
+      if (closed) return resolve()
+      closeWaiters.add(resolve)
+    })
+
+  stream.on("drain", () => notify(true))
+  stream.on("error", (error) => {
+    failure ??= error
+    notify(false)
+  })
+  stream.on("close", () => {
+    closed = true
+    notify(false)
+    for (const resolve of [...closeWaiters]) resolve()
+    closeWaiters.clear()
+  })
+
+  return {
+    open: () =>
+      new Promise<Error | undefined>((resolve) => {
+        if (failure) return resolve(failure)
+        if (closed) return resolve(new Error("Output file closed before it opened"))
+        const finish = (error?: Error) => {
+          stream.off("open", onOpen)
+          stream.off("error", onError)
+          stream.off("close", onClose)
+          resolve(error)
+        }
+        const onOpen = () => finish()
+        const onError = (error: Error) => finish(failure ?? error)
+        const onClose = () => finish(new Error("Output file closed before it opened"))
+        stream.once("open", onOpen)
+        stream.once("error", onError)
+        stream.once("close", onClose)
+      }),
+    write: (chunk: Uint8Array) =>
+      new Promise<Error | undefined>((resolve) => {
+        if (failure) return resolve(failure)
+        if (closed) return resolve(new Error("Output file closed while writing"))
+        let done = false
+        const waiter = {
+          settle: (error?: Error) => {
+            if (done) return
+            done = true
+            pending.delete(waiter)
+            stream.off("drain", onDrain)
+            resolve(error)
+          },
+        }
+        const onDrain = () => waiter.settle()
+        pending.add(waiter)
+        try {
+          if (stream.write(chunk)) waiter.settle()
+          else stream.once("drain", onDrain)
+        } catch (error) {
+          failure ??= error instanceof Error ? error : new Error(String(error))
+          waiter.settle(failure)
+        }
+      }),
+    end: () =>
+      new Promise<Error | undefined>((resolve) => {
+        if (closed) return resolve(failure)
+        void waitClosed().then(() => resolve(failure))
+        if (failure) {
+          stream.destroy()
+          return
+        }
+        try {
+          stream.end()
+        } catch (error) {
+          failure ??= error instanceof Error ? error : new Error(String(error))
+          stream.destroy()
+        }
+      }),
+    abort: () => {
+      if (!closed) stream.destroy()
+      return waitClosed()
+    },
+  }
+}
