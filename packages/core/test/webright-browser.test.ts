@@ -131,3 +131,49 @@ test("dispose waits for an in-flight launch, closes its connection and refuses f
   expect(after.error).toContain("disposed")
   expect(connectOverCDP).toHaveBeenCalledTimes(1)
 })
+
+test("stops an owned browser when adopting a different existing endpoint", async () => {
+  const ownedBrowser = browser([context()])
+  const userBrowser = browser([context()])
+  let stops = 0
+  let starts = 0
+  let probed: number[] = []
+  const owned = {
+    pid: 4333,
+    port: 9333,
+    stop: async () => {
+      stops += 1
+    },
+  }
+  connectOverCDP.mockImplementation(async (endpoint: string) => {
+    if (endpoint.endsWith(":9333")) return ownedBrowser
+    if (endpoint.endsWith(":9222")) return userBrowser
+    throw new Error(`unexpected endpoint ${endpoint}`)
+  })
+  const instance = BrowserRuntime.create(
+    { profile },
+    {
+      probePorts: async () => probed,
+      runningBrowsers: async () => [],
+      chromePath: () => "/fake/chrome",
+      startChrome: async () => {
+        starts += 1
+        return { port: 9333, owned }
+      },
+    },
+  )
+  expect(await instance.status()).toMatchObject({ ready: true, browser: "chrome-cdp:9333" })
+  expect(starts).toBe(1)
+
+  ownedBrowser.disconnect()
+  probed = [9222, 9333]
+  expect(await instance.status()).toMatchObject({ ready: true, browser: "chrome-cdp:9222" })
+  // 接入用户浏览器前应停止并清掉自有进程，避免引用被覆盖后留下孤儿进程。
+  expect(stops).toBe(1)
+  expect(starts).toBe(1)
+
+  await instance.dispose()
+  expect(userBrowser.closeCount()).toBe(1)
+  expect(ownedBrowser.closeCount()).toBe(0)
+  expect(stops).toBe(1)
+})

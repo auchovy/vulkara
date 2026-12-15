@@ -27,9 +27,22 @@ type OwnedProcess = {
   readonly stop: () => Promise<void>
 }
 
+/** 浏览器运行时依赖的进程与端口探测能力；默认实现访问真实系统，测试可注入替身。 */
+type RuntimeDeps = {
+  readonly probePorts: (profile: string) => Promise<number[]>
+  readonly runningBrowsers: () => Promise<string[]>
+  readonly chromePath: () => string | undefined
+  readonly startChrome: (
+    chrome: string,
+    profile: string,
+    headless: boolean,
+  ) => Promise<{ port: number; owned: OwnedProcess }>
+}
+
 type State = {
   readonly profile: string
   readonly options: Options
+  readonly deps: RuntimeDeps
   disposed?: boolean
   launching?: Promise<{ context: BrowserContext; channel: string }>
   browser?: CdpBrowser
@@ -110,20 +123,16 @@ async function start(state: State) {
   // Attaching to a browser the user already has open is always preferred. Only when nothing at all is running may
   // this tool start its own Chrome: a second Chrome window appearing behind the user's back is not acceptable.
   // A process this tool started but could no longer drive is stale: clean it up before judging what is running.
-  if (state.owned) {
-    const stale = state.owned
-    state.owned = undefined
-    await stale.stop()
-  }
-  const running = await runningBrowsers()
+  await releaseOwned(state)
+  const running = await state.deps.runningBrowsers()
   if (running.length > 0) throw blocked(running)
-  const chrome = chromePath()
+  const chrome = state.deps.chromePath()
   if (!chrome)
     throw new Error(
       "Webright only drives the installed Google Chrome over CDP; Playwright's bundled Chromium is not used. " +
         "Install Google Chrome, or set `cdp` to the endpoint of a Chrome started with --remote-debugging-port.",
     )
-  const { port, owned } = await startChrome(chrome, state.profile, state.options.headless === true)
+  const { port, owned } = await state.deps.startChrome(chrome, state.profile, state.options.headless === true)
   try {
     const browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`)
     state.note = `No browser was running on this machine, so an isolated Chrome was started (profile ${state.profile}, debugging port ${port}).`
@@ -150,23 +159,32 @@ const PROBE_TIMEOUT_MS = 800
  * Attach to an already running browser that exposes a debugging port, including the one this tool started in an
  * earlier session (its port is recorded in the profile). Returns undefined when no reachable endpoint exists.
  */
-async function connectExisting(state: State, chromium: Playwright["chromium"]) {
-  const own = readDevToolsPort(join(state.profile, "DevToolsActivePort"))
+async function probeConfiguredPorts(profile: string) {
+  const own = readDevToolsPort(join(profile, "DevToolsActivePort"))
   const ports = [...new Set([...CDP_PORT_CANDIDATES, ...(own === undefined ? [] : [own])])]
-  for (const port of await probeAll(ports)) {
+  return probeAll(ports)
+}
+
+async function releaseOwned(state: State) {
+  const owned = state.owned
+  if (!owned) return
+  state.owned = undefined
+  await owned.stop()
+}
+
+async function connectExisting(state: State, chromium: Playwright["chromium"]) {
+  for (const port of await state.deps.probePorts(state.profile)) {
     const browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`).catch(() => undefined)
     if (!browser) continue
     // A browser with no window has no context to drive; leave it alone instead of failing the whole call.
     if (browser.contexts().length === 0) {
       await browser.close().catch(() => {})
-      if (state.owned?.port === port) {
-        const abandoned = state.owned
-        state.owned = undefined
-        await abandoned.stop()
-      }
+      if (state.owned?.port === port) await releaseOwned(state)
       continue
     }
     const owned = state.owned?.port === port ? state.owned : undefined
+    // 接入用户已有的浏览器前，先停止并清掉本工具遗留的自有进程，避免引用被覆盖后变成孤儿进程。
+    if (!owned && state.owned) await releaseOwned(state)
     return await adopt(state, browser, `chrome-cdp:${port}`, owned)
   }
   return undefined
@@ -1101,10 +1119,18 @@ async function locator(state: State, id: number, ref: string) {
   return { item, found }
 }
 
-export function create(options: Options) {
+const defaultDeps: RuntimeDeps = {
+  probePorts: probeConfiguredPorts,
+  runningBrowsers: runningBrowsers,
+  chromePath,
+  startChrome,
+}
+
+export function create(options: Options, overrides: Partial<RuntimeDeps> = {}) {
   const state: State = {
     profile: profilePath(options),
     options,
+    deps: { ...defaultDeps, ...overrides },
     channel: "",
     tabs: new Map(),
     next: 1,
