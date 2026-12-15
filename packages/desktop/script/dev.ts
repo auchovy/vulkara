@@ -37,9 +37,15 @@ async function prepareSdk() {
 }
 
 async function prepareDesktop() {
+  // `resources/icons` is a shared repository asset; a sandbox only reads it unless the tree has never been
+  // prepared, so it does not rewrite the directory a concurrent dev instance starts its windows from.
+  const iconsReady = process.env.VULKARA_DESKTOP_SANDBOX === "1" && existsSync(join(import.meta.dirname, "../resources/icons"))
+
   await Promise.all([
     $`bun run install-electron`,
-    $`bun ./script/copy-icons.ts ${process.env.VULKARA_CHANNEL ?? "dev"}`,
+    iconsReady
+      ? Promise.resolve()
+      : $`bun ./script/copy-icons.ts ${process.env.VULKARA_CHANNEL ?? "dev"}`,
   ])
 
   if (process.platform === "darwin")
@@ -74,7 +80,8 @@ export async function prepareEmbedding() {
     (await readyCopy(cache, name)) ??
     (await stageCopy(source, target, join(cache, `${name}.build-${crypto.randomUUID()}`)))
 
-  await pruneCopies(cache, target, dest)
+  // A sandbox only reads this shared runtime cache; pruning belongs to the dev instance that owns it.
+  if (process.env.VULKARA_DESKTOP_SANDBOX !== "1") await pruneCopies(cache, target, name)
 
   const server = join(dest, serverFileName(process.platform))
 
@@ -105,13 +112,15 @@ async function readyCopy(cache: string, name: string) {
 }
 
 // A runtime a previous dev server still runs cannot be replaced on Windows, so each build gets a directory of its
-// own. Older versions and interrupted builds are removed best effort; one still in use is retried on the next run.
-async function pruneCopies(cache: string, target: string, keep: string) {
+// own. Copies of the current version stay: another dev or sandbox instance may have selected one or still be
+// staging one, and removing it would break its next spawn. Only older versions are removed best effort.
+async function pruneCopies(cache: string, target: string, name: string) {
   const entries = await readdir(cache).catch(() => [])
+  const current = (entry: string) => entry === name || entry.startsWith(`${name}.`)
 
   await Promise.all(
     entries
-      .filter((entry) => entry.startsWith(`${target}-`) && join(cache, entry) !== keep)
+      .filter((entry) => entry.startsWith(`${target}-`) && !current(entry))
       .map((entry) =>
         rm(join(cache, entry), { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }).catch(() => undefined),
       ),
@@ -159,7 +168,11 @@ function selectOptions(): DevOptions {
 async function prepareServer(source: ServerSource) {
   if (source.type === "download")
     return downloadCliToResources(source.version, windowsify("resources/vulkara-cli-dev"))
-  buildWebUi()
+
+  // The pairing web UI is built into the repository's shared `packages/app/dist`; a sandbox is a
+  // throwaway world and must not rewrite the tree a concurrent dev instance serves.
+  if (process.env.VULKARA_DESKTOP_SANDBOX !== "1") buildWebUi()
+
   process.env.VULKARA_DESKTOP_BUN = process.execPath
   process.env.VULKARA_DESKTOP_CLI_DEV = join(import.meta.dirname, "../../cli")
 

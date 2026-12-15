@@ -172,20 +172,16 @@ export const mainWindows = Effect.fn("Window.make")(function* () {
       manageWindowState(win, getStore(), id, state, displays)
     }
 
-    // A sandbox runs while another app may cover the screen, and it has to stay watchable and drivable over
-    // CDP. An occluded window is reported as hidden with its frames stopped, so a driver waits forever for an
-    // element to become stable, and macOS never presents a window created on another app's fullscreen Space.
-    // Pinning to every Space (over fullscreen apps too) and never throttling is what keeps it visible.
+    // A sandbox stays on its own Space and never pulls itself forward: the developer's dev window may be
+    // fullscreen, and covering it or stealing its focus interrupts their work. It is still driven over CDP,
+    // so it keeps drawing while another window covers it (the Chromium switches are in configure.ts).
     const sandbox = process.env.VULKARA_DESKTOP_SANDBOX === "1"
 
-    if (sandbox) {
-      win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
-      win.webContents.setBackgroundThrottling(false)
-    }
+    if (sandbox) win.webContents.setBackgroundThrottling(false)
 
     // macOS needs `steal` to activate from another app, which is what pulls a covered window forward.
     const bringForward = () => {
-      if (!sandbox && (app.isPackaged || process.env.VULKARA_TEST_ONBOARDING !== "1")) return
+      if (sandbox || app.isPackaged || process.env.VULKARA_TEST_ONBOARDING !== "1") return
 
       focusWindow(win, app)
     }
@@ -194,7 +190,10 @@ export const mainWindows = Effect.fn("Window.make")(function* () {
       early: !!early,
       show: (reason) => {
         if (win.isDestroyed()) return
-        win.show()
+
+        if (sandbox) win.showInactive()
+        else win.show()
+
         bringForward()
         runFork(Effect.logInfo("main window visible", reason === "ready" ? { window: id } : { window: id, reason }))
       },

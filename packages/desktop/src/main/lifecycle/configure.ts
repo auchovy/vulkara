@@ -36,6 +36,14 @@ export function configureApplication() {
   // ignore the switch.
   if (process.platform === "darwin") app.commandLine.appendSwitch("force-high-performance-gpu")
 
+  // A sandbox must stay off the developer's fullscreen window, so it is not pinned above other apps and
+  // never activates itself (see windows/index.ts). It still has to render while covered for a CDP driver:
+  // these switches keep an occluded window out of Chromium's background state.
+  if (process.env.VULKARA_DESKTOP_SANDBOX === "1") {
+    app.commandLine.appendSwitch("disable-backgrounding-occluded-windows")
+    app.commandLine.appendSwitch("disable-renderer-backgrounding")
+  }
+
   const build = { packaged: app.isPackaged, channel: CHANNEL }
   const debugPort = remoteDebuggingPort(build, process.env.VULKARA_DESKTOP_REMOTE_DEBUGGING_PORT)
 
@@ -49,7 +57,9 @@ export function configureApplication() {
     app.commandLine.appendSwitch("enable-precise-memory-info")
 
   const testRoot = createTestRoot()
+
   if (!testRoot) migrateLegacyData(app.getPath("appData"))
+
   app.setPath("userData", testRoot ? path.join(testRoot, "desktop") : path.join(app.getPath("appData"), APP_ID))
 
   if (testRoot) {
@@ -69,34 +79,38 @@ export function acquireApplicationLock() {
   return false
 }
 
-const legacyAppIDs: Record<string, string> = {
+const legacyAppIDs = {
   local: "ai.vulkara.desktop.dev",
   dev: "ai.vulkara.desktop.dev",
   beta: "ai.vulkara.desktop.beta",
   prod: "ai.vulkara.desktop",
-}
+} as const satisfies Record<typeof CHANNEL, string>
 
 // The product rename moved every data root. Move the previous roots once, before anything reads or
 // recreates them, so an upgrade keeps installed plugins, configuration and session history.
 function migrateLegacyData(appData: string) {
   const home = homedir()
   const base = (value: string | undefined, fallback: string) => value || path.join(home, fallback)
+
   const roots = [
     base(process.env.XDG_DATA_HOME, ".local/share"),
     base(process.env.XDG_CACHE_HOME, ".cache"),
     base(process.env.XDG_CONFIG_HOME, ".config"),
     base(process.env.XDG_STATE_HOME, ".local/state"),
   ]
+
   const userData = path.join(appData, APP_ID)
+
   const pairs: [string, string][] = [
     [path.join(home, ".opencode"), path.join(home, ".vulkara")],
     ...roots.map((root): [string, string] => [path.join(root, "opencode"), path.join(root, "vulkara")]),
-    [path.join(appData, legacyAppIDs[CHANNEL] ?? legacyAppIDs.dev), userData],
+    [path.join(appData, legacyAppIDs[CHANNEL]), userData],
     [path.join(userData, "opencode.settings"), path.join(userData, "vulkara.settings")],
   ]
 
   for (const [from, to] of pairs) {
     if (existsSync(to) || !existsSync(from)) continue
+
     try {
       renameSync(from, to)
     } catch {}
@@ -110,7 +124,9 @@ function migrateLegacyData(appData: string) {
   for (const name of readdirSync(dataRoot)) {
     if (!/^opencode.*\.db(?:-(?:wal|shm))?$/.test(name)) continue
     const next = `vulkara${name.slice("opencode".length)}`
+
     if (existsSync(path.join(dataRoot, next))) continue
+
     try {
       renameSync(path.join(dataRoot, name), path.join(dataRoot, next))
     } catch {}

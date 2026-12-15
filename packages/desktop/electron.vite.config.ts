@@ -25,6 +25,10 @@ const outputRoot = process.env.VULKARA_DESKTOP_OUT_DIR
 const outputDir = (scope: "main" | "preload" | "renderer") =>
   outputRoot === undefined ? {} : { outDir: path.resolve(outputRoot, scope) }
 
+// Vite keeps its dependency cache under the package's `node_modules/.vite` by default. A sandbox build
+// gives it a cache beside its own output instead.
+const cacheDir = outputRoot === undefined ? {} : { cacheDir: path.resolve(outputRoot, ".vite") }
+
 // Every module the entry reaches through static imports lands in one chunk. Automatic splitting
 // otherwise fragments the initial graph into ~50 files shared with lazy routes, and each file costs
 // the renderer a main-thread request round trip through the main process before first paint.
@@ -123,6 +127,7 @@ export default defineConfig(async ({ command }) => {
       },
     },
     renderer: {
+      ...cacheDir,
       experimental: {
         bundledDev: true,
       },

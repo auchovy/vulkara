@@ -79,13 +79,16 @@ export function createEarlyWindow() {
   // On Windows, maximize() on a hidden window shows it with SW_SHOWMAXIMIZED, so it never paints at
   // its normal bounds first. macOS does not reliably enter fullscreen while hidden, so it shows first.
   const deferReveal = process.platform === "win32" && state.isMaximized
+  // A sandbox must never activate over the developer's fullscreen window: it shows without taking focus
+  // and keeps drawing while covered so it can still be driven over CDP.
+  const sandbox = process.env.VULKARA_DESKTOP_SANDBOX === "1"
 
   const win = new BrowserWindow({
     x: state.x,
     y: state.y,
     width: state.width,
     height: state.height,
-    show: !deferReveal,
+    show: !deferReveal && !sandbox,
     autoHideMenuBar: true,
     title: "Vulkara",
     icon: path.join(icons, `icon.${process.platform === "win32" ? "ico" : "png"}`),
@@ -95,6 +98,7 @@ export function createEarlyWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      backgroundThrottling: !sandbox,
       // The renderer boots in this window, so it starts at the saved zoom instead of jumping to it later.
       zoomFactor: zoom,
       additionalArguments: windowArguments(id),
@@ -103,7 +107,8 @@ export function createEarlyWindow() {
 
   manageWindowState(win, store, id, state, displays)
 
-  if (deferReveal) win.show()
+  if (sandbox) win.showInactive()
+  else if (deferReveal) win.show()
 
   const entry: EarlyWindow = { id, win, state, shownAt: Date.now() }
 

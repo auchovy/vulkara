@@ -37,15 +37,25 @@ export const preferApplicationEnvironment = Effect.gen(function* () {
   // `bun run dev:desktop` sees whatever `bun run sdk` last built.
   const resources = app.isPackaged ? process.resourcesPath : (yield* DesktopPaths.resolve).developmentResourcesRoot
   const plugin = pluginEnvironment({ resources, exists: existsSync })
+  // A sandbox is a closed world: the developer's shell must not point it back at the real profile or ports
+  // through an exported VULKARA_* or XDG_* variable. Everything else from the shell (PATH, proxies) still applies.
+  const sandbox = process.env.VULKARA_DESKTOP_SANDBOX === "1"
+
+  const inheritedEnv =
+    shellEnv && sandbox
+      ? Object.fromEntries(
+          Object.entries(shellEnv).filter(([name]) => !name.startsWith("VULKARA_") && !name.startsWith("XDG_")),
+        )
+      : shellEnv
 
   yield* Effect.sync(() => {
-    if (!shellEnv?.XDG_STATE_HOME) delete process.env.XDG_STATE_HOME
+    if (!sandbox && !shellEnv?.XDG_STATE_HOME) delete process.env.XDG_STATE_HOME
 
     // 插件 SDK 随应用发布，因为 `@vulkara/vkx` 不在 npm 上。侧车继承这个环境，
     // 插件作者按 creator 技能说明就能找到本机的 tarball。自身安装根始终优先于继承的 shell / 进程环境，
     // 否则多个 channel 并存时会拿到另一个 channel 的 SDK。
     const environment = {
-      ...shellEnv,
+      ...inheritedEnv,
       ...plugin,
       VULKARA_EXPERIMENTAL_ICON_DISCOVERY: "true",
       VULKARA_EXPERIMENTAL_FILEWATCHER: "true",
