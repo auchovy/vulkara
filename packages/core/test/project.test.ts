@@ -328,8 +328,8 @@ describe("Project archiving", () => {
       expect(updates).toEqual([archived!])
 
       yield* Effect.promise(() => fs.mkdir(removed))
-      yield* project.resolve(abs(removed))
-      yield* project.resolve(abs(removed))
+      yield* project.ensureOwner(abs(removed))
+      yield* project.ensureOwner(abs(removed))
       yield* Effect.yieldNow
 
       const restored = (yield* project.list()).find((item) => item.id === removedProject.id)
@@ -354,8 +354,8 @@ describe("Project archiving", () => {
       })
       const project = yield* Project.Service
       const initial = yield* project.create(abs(main))
-      yield* project.resolve(abs(linked))
-      yield* project.resolve(abs(clone))
+      yield* project.ensureOwner(abs(linked))
+      yield* project.ensureOwner(abs(clone))
       yield* idle()
 
       yield* Effect.promise(() => fs.rm(main, { recursive: true }))
@@ -537,7 +537,7 @@ describe("Project.resolve", () => {
       )
 
       yield* Effect.promise(() => fs.rename(before, after))
-      const renamed = yield* project.resolve(abs(after))
+      const renamed = yield* project.ensureOwner(abs(after))
       yield* Effect.yieldNow
 
       expect(renamed.id).toBe(initial.id)
@@ -1027,4 +1027,78 @@ describe("Project.trash", () => {
       expect((yield* project.list({ trashed: true })).map((item) => item.id)).toEqual([fresh])
     }),
   )
+  it.live("resolve observes project state without writing rows or events", () =>
+    Effect.gen(function* () {
+      const tmp = yield* tmpdirScoped()
+      const directory = path.join(tmp.path, "observed")
+      yield* Effect.promise(() => fs.mkdir(directory))
+      const project = yield* Project.Service
+      const created = yield* project.create(abs(directory))
+      const db = (yield* Database.Service).db
+      yield* db
+        .update(ProjectTable)
+        .set({ time_archived: 123 })
+        .where(eq(ProjectTable.id, created.id))
+        .run()
+      const bus = yield* Bus.Service
+      const updates: Project.Info[] = []
+      yield* bus.subscribe(ProjectSchema.Event.Updated).pipe(
+        Stream.runForEach((event) => Effect.sync(() => updates.push(event.data))),
+        Effect.forkScoped({ startImmediately: true }),
+      )
+
+      const resolved = yield* project.resolve(abs(directory))
+      yield* Effect.yieldNow
+
+      expect(resolved.id).toBe(created.id)
+      expect((yield* project.get(created.id))?.time.archived).toBe(123)
+      expect(updates).toEqual([])
+    }),
+  )
+
+  it.live("ensureOwner replaces replaced owners without touching unrelated worktrees", () =>
+    Effect.gen(function* () {
+      const tmp = yield* tmpdirScoped()
+      const directory = path.join(tmp.path, "repo")
+      yield* Effect.promise(async () => {
+        await fs.mkdir(directory)
+        await initRepo(directory, { commit: true, remote: "git@github.com:owner/fresh.git" })
+      })
+      const db = (yield* Database.Service).db
+      const project = yield* Project.Service
+      yield* Effect.promise(() => Bun.write(path.join(directory, ".git", "vulkara"), "previous-owner"))
+      const id = remoteID("github.com/owner/fresh")
+      const previous = Project.ID.make("previous-owner")
+      const other = Project.ID.make("other")
+      yield* db
+        .insert(ProjectTable)
+        .values([
+          { id: Project.ID.global, worktree: abs("/global"), sandboxes: [] },
+          { id, worktree: abs(directory), sandboxes: [] },
+          { id: previous, worktree: abs("/previous"), sandboxes: [] },
+          { id: other, worktree: abs("/other"), sandboxes: [] },
+        ])
+        .run()
+      yield* db
+        .insert(WorktreeTable)
+        .values([
+          { project_id: Project.ID.global, directory: abs(directory) },
+          { project_id: previous, directory: abs(directory) },
+          { project_id: other, directory: abs(directory) },
+        ])
+        .run()
+
+      const resolved = yield* project.ensureOwner(abs(directory))
+      const owners = yield* db
+        .select({ projectID: WorktreeTable.project_id })
+        .from(WorktreeTable)
+        .where(eq(WorktreeTable.directory, abs(directory)))
+        .all()
+
+      expect(resolved.id).toBe(id)
+      expect(owners).toEqual(expect.arrayContaining([{ projectID: id }, { projectID: other }]))
+      expect(owners).toHaveLength(2)
+    }),
+  )
+
 })

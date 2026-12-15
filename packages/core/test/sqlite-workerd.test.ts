@@ -92,7 +92,7 @@ describe("sqlite.workerd", () => {
       .toArray()
       .map((row) => row.name)
     expect(names).toContain("migration")
-    expect(names).toContain("session_v2")
+    expect(names).toContain("session")
     expect(() => storage.sql.exec("PRAGMA foreign_keys = OFF")).toThrow("not authorized")
 
     await run(

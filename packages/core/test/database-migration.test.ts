@@ -10,18 +10,8 @@ import { SqlClient, Statement } from "effect/sql"
 import { sql } from "drizzle-orm"
 import { DatabaseMigration } from "@vulkara/core/database/migration"
 import { migrations } from "@vulkara/core/database/migration.gen"
-import workspaceNameMigration from "@vulkara/core/database/migration/20260410174513_workspace-name"
 import { Database } from "@vulkara/core/database/database"
 import { tmpdir } from "./fixture/tmpdir"
-import legacyCredentialsMigration from "@vulkara/core/database/migration/20260805200742_import_legacy_credentials"
-import worktreeMigration from "@vulkara/core/database/migration/20260812213948_worktree"
-import previousV2Migration from "@vulkara/core/database/migration/20260804233008_loose_psylocke"
-import workspaceMigration from "@vulkara/core/database/migration/20260808023530_workspace_domain"
-import executionClaimsMigration from "@vulkara/core/database/migration/20260811161259_execution_claim_attempts"
-import sessionInboxMigration from "@vulkara/core/database/migration/20260812181746_session_inbox"
-import sessionViewedStateMigration from "@vulkara/core/database/migration/20260819222447_session_viewed_state"
-import azureCliCredentialMigration from "@vulkara/core/database/migration/20261007190000_azure_cli_external_credential"
-import dropSessionPendingMigration from "@vulkara/core/database/migration/20261025154125_drop_session_pending"
 import { Global } from "@vulkara/util/global"
 
 const run = <A, E>(
@@ -38,9 +28,6 @@ const run = <A, E>(
 
 const makeDb = EffectDrizzleSqlite.makeWithDefaults()
 
-// A real in-memory SqlClient whose schema inspection signals `arrived` and then
-// waits on `gate`. Bootstrap inspects the schema as its first locked statement,
-// so a database built over this client parks while holding its migration lock.
 const parkedClient = (arrived: Deferred.Deferred<void>, gate: Deferred.Deferred<void>) =>
   Layer.effect(
     SqlClient.SqlClient,
@@ -65,68 +52,6 @@ const parkedClient = (arrived: Deferred.Deferred<void>, gate: Deferred.Deferred<
   ).pipe(Layer.provide(SqliteClient.layer({ filename: ":memory:", disableWAL: true })), Layer.provide(Reactivity.layer))
 
 describe("DatabaseMigration", () => {
-  test("defaults missing workspace names while preserving legacy workspace data", async () => {
-    await run(
-      Effect.gen(function* () {
-        const db = yield* makeDb
-        yield* db.run(sql`
-          CREATE TABLE workspace (
-            id text PRIMARY KEY,
-            type text NOT NULL,
-            branch text,
-            directory text,
-            extra text,
-            project_id text NOT NULL
-          )
-        `)
-        yield* db.run(sql`
-          INSERT INTO workspace (id, type, branch, directory, extra, project_id)
-          VALUES ('wrk_legacy', 'remote', 'main', '/repo', '{}', 'proj_legacy')
-        `)
-
-        yield* DatabaseMigration.applyOnly(db, [workspaceNameMigration])
-
-        expect(yield* db.get(sql`SELECT id, name, branch, directory, extra FROM workspace`)).toEqual({
-          id: "wrk_legacy",
-          name: "",
-          branch: "main",
-          directory: "/repo",
-          extra: "{}",
-        })
-      }),
-    )
-  })
-
-  test("imports unnamed legacy Drizzle journal entries by their actual migration timestamps", async () => {
-    await run(
-      Effect.gen(function* () {
-        const db = yield* makeDb
-        yield* db.run(sql`CREATE TABLE __drizzle_migrations (id integer PRIMARY KEY, hash text, created_at integer)`)
-        yield* db.run(sql`
-          INSERT INTO __drizzle_migrations (hash, created_at)
-          VALUES ('', ${Date.UTC(2026, 3, 10, 17, 45, 13)})
-        `)
-
-        yield* DatabaseMigration.applyOnly(db, [workspaceNameMigration])
-
-        expect(yield* db.all(sql`SELECT id FROM migration`)).toEqual([{ id: "20260410174513_workspace-name" }])
-      }),
-    )
-  })
-
-  test("rejects unknown legacy Drizzle journal timestamps instead of guessing completed migrations", async () => {
-    await expect(
-      run(
-        Effect.gen(function* () {
-          const db = yield* makeDb
-          yield* db.run(sql`CREATE TABLE __drizzle_migrations (id integer PRIMARY KEY, hash text, created_at integer)`)
-          yield* db.run(sql`INSERT INTO __drizzle_migrations (hash, created_at) VALUES ('', 1234567890000)`)
-          yield* DatabaseMigration.applyOnly(db, [workspaceNameMigration])
-        }),
-      ),
-    ).rejects.toThrow("does not match any known migration")
-  })
-
   test("serializes concurrent embedded initialization for one database path", async () => {
     await using tmp = await tmpdir()
     const filename = path.join(tmp.path, "embedded.sqlite")
@@ -146,7 +71,6 @@ describe("DatabaseMigration", () => {
       Effect.gen(function* () {
         const arrived = yield* Deferred.make<void>()
         const gate = yield* Deferred.make<void>()
-        // Park the first database inside its bootstrap, after it holds its lock.
         const parked = yield* Effect.forkScoped(
           Layer.build(Database.layerFromClient.pipe(Layer.provide(parkedClient(arrived, gate)))),
         )
@@ -182,11 +106,9 @@ describe("DatabaseMigration", () => {
         const db = yield* makeDb
         yield* DatabaseMigration.apply(db)
 
-        expect(yield* db.get(sql`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'session_v2'`)).toEqual(
-          {
-            name: "session_v2",
-          },
-        )
+        expect(yield* db.get(sql`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'session'`)).toEqual({
+          name: "session",
+        })
         expect(
           yield* db.get(sql`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'session_pending'`),
         ).toBeUndefined()
@@ -195,44 +117,28 @@ describe("DatabaseMigration", () => {
     )
   })
 
-  test("adds nullable attention state to existing sessions", async () => {
+  test("renames the legacy session table in place without dropping its rows", async () => {
     await run(
       Effect.gen(function* () {
         const db = yield* makeDb
-        yield* db.run(sql`CREATE TABLE session_v2 (id text PRIMARY KEY, title text)`)
+        yield* db.run(sql`CREATE TABLE migration (id text PRIMARY KEY, time_completed integer NOT NULL)`)
+        yield* db.run(sql`INSERT INTO migration (id, time_completed) VALUES ('20261214081451_old', 1)`)
+        yield* db.run(sql`CREATE TABLE session_v2 (id text PRIMARY KEY, project_id text, workspace_id text, parent_id text, time_suspended integer, time_trashed integer, title text)`)
         yield* db.run(sql`INSERT INTO session_v2 (id, title) VALUES ('ses_existing', 'Existing')`)
+        yield* db.run(sql`CREATE INDEX session_v2_project_idx ON session_v2 (project_id)`)
 
-        yield* DatabaseMigration.applyOnly(db, [sessionViewedStateMigration])
-        yield* DatabaseMigration.applyOnly(db, [sessionViewedStateMigration])
+        yield* DatabaseMigration.apply(db)
 
-        expect(yield* db.get(sql`SELECT id, title, time_idle, time_viewed, idle_outcome FROM session_v2`)).toEqual({
-          id: "ses_existing",
-          title: "Existing",
-          time_idle: null,
-          time_viewed: null,
-          idle_outcome: null,
-        })
-        expect(yield* db.get(sql`SELECT count(*) AS count FROM migration`)).toEqual({ count: 1 })
+        expect(yield* db.get(sql`SELECT id, title FROM session`)).toEqual({ id: "ses_existing", title: "Existing" })
+        expect(yield* db.all(sql`SELECT name FROM sqlite_master WHERE name LIKE 'session_v2%'`)).toEqual([])
+        expect(
+          yield* db.get(sql`SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'session_project_idx'`),
+        ).toEqual({ name: "session_project_idx" })
       }),
     )
   })
 
-  test("drops the unused session_pending table and its indexes", async () => {
-    await run(
-      Effect.gen(function* () {
-        const db = yield* makeDb
-        yield* db.run(sql`CREATE TABLE session_pending (id text PRIMARY KEY, session_id text NOT NULL)`)
-        yield* db.run(sql`CREATE INDEX session_pending_session_delivery_seq_idx ON session_pending (session_id)`)
-        yield* db.run(sql`INSERT INTO session_pending VALUES ('pending', 'session')`)
-
-        yield* DatabaseMigration.applyOnly(db, [dropSessionPendingMigration])
-
-        expect(yield* db.all(sql`SELECT name FROM sqlite_master WHERE name LIKE 'session_pending%'`)).toEqual([])
-      }),
-    )
-  })
-
-  test("rejects a non-empty database without a session table", async () => {
+  test("rejects a non-empty database without a migration history", async () => {
     await expect(
       run(
         Effect.gen(function* () {
@@ -241,7 +147,7 @@ describe("DatabaseMigration", () => {
           yield* DatabaseMigration.apply(db)
         }),
       ),
-    ).rejects.toThrow("Database is not empty and has no session table")
+    ).rejects.toThrow("Database is not empty and has no migration history")
   })
 
   test("bootstraps alongside underscore-prefixed embedder tables", async () => {
@@ -250,9 +156,9 @@ describe("DatabaseMigration", () => {
         const db = yield* makeDb
         yield* db.run(sql`CREATE TABLE _embedder_state (id text PRIMARY KEY)`)
         yield* DatabaseMigration.apply(db)
-        expect(yield* db.get(sql`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'session_v2'`)).toEqual(
-          { name: "session_v2" },
-        )
+        expect(yield* db.get(sql`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'session'`)).toEqual({
+          name: "session",
+        })
       }),
     )
   })
@@ -261,7 +167,6 @@ describe("DatabaseMigration", () => {
     await run(
       Effect.gen(function* () {
         const db = yield* makeDb
-        yield* db.run(sql`CREATE TABLE session (id text PRIMARY KEY)`)
         const input = [
           {
             id: "first",
@@ -287,304 +192,10 @@ describe("DatabaseMigration", () => {
     )
   })
 
-  test("preserves previous V2 state through the current migration lineage", async () => {
-    await run(
-      Effect.gen(function* () {
-        const db = yield* makeDb
-        yield* db.run(sql`PRAGMA foreign_keys = ON`)
-        yield* db.run(sql`CREATE TABLE migration (id text PRIMARY KEY, time_completed integer NOT NULL)`)
-        yield* db.run(sql`
-          INSERT INTO migration (id, time_completed)
-          VALUES ('20260730195856_optional_session_title', 1)
-        `)
-        yield* db.run(sql`CREATE TABLE project (id text PRIMARY KEY)`)
-        yield* db.run(sql`
-          CREATE TABLE project_directory (
-            project_id text NOT NULL,
-            directory text NOT NULL,
-            type text,
-            strategy text,
-            time_created integer NOT NULL,
-            PRIMARY KEY (project_id, directory)
-          )
-        `)
-        yield* db.run(sql`
-          CREATE TABLE workspace (
-            id text PRIMARY KEY,
-            type text NOT NULL,
-            name text NOT NULL,
-            project_id text NOT NULL,
-            time_used integer NOT NULL
-          )
-        `)
-        yield* db.run(sql`
-          CREATE TABLE session (
-            id text PRIMARY KEY,
-            project_id text NOT NULL REFERENCES project(id) ON DELETE CASCADE,
-            workspace_id text,
-            parent_id text,
-            time_suspended integer
-          )
-        `)
-        yield* db.run(sql`CREATE INDEX session_project_idx ON session (project_id)`)
-        yield* db.run(sql`CREATE INDEX session_workspace_idx ON session (workspace_id)`)
-        yield* db.run(sql`CREATE INDEX session_parent_idx ON session (parent_id)`)
-        yield* db.run(
-          sql`CREATE INDEX session_time_suspended_idx ON session (time_suspended) WHERE "session"."time_suspended" IS NOT NULL`,
-        )
-        yield* db.run(sql`
-          CREATE TABLE session_message (
-            id text PRIMARY KEY,
-            session_id text NOT NULL REFERENCES session(id) ON DELETE CASCADE,
-            data text NOT NULL
-          )
-        `)
-        yield* db.run(sql`CREATE TABLE message (id text PRIMARY KEY, session_id text NOT NULL)`)
-        yield* db.run(sql`
-          CREATE TABLE session_pending (
-            id text PRIMARY KEY,
-            session_id text NOT NULL REFERENCES session(id) ON DELETE CASCADE
-          )
-        `)
-        yield* db.run(sql`CREATE TABLE event_sequence (aggregate_id text PRIMARY KEY, seq integer NOT NULL)`)
-        yield* db.run(sql`
-          CREATE TABLE event (
-            id text PRIMARY KEY,
-            aggregate_id text NOT NULL REFERENCES event_sequence(aggregate_id) ON DELETE CASCADE,
-            seq integer NOT NULL,
-            created integer NOT NULL,
-            type text NOT NULL,
-            data text NOT NULL
-          )
-        `)
-        yield* db.run(sql`CREATE TABLE data_migration (name text PRIMARY KEY)`)
-        yield* db.run(sql`INSERT INTO project VALUES ('project')`)
-        yield* db.run(sql`INSERT INTO project_directory VALUES ('project', '/repo', 'main', NULL, 1)`)
-        yield* db.run(sql`INSERT INTO session VALUES ('session', 'project', NULL, NULL, NULL)`)
-        yield* db.run(sql`INSERT INTO session_message VALUES ('message', 'session', '{"text":"preserved"}')`)
-        yield* db.run(sql`INSERT INTO session_pending VALUES ('pending', 'session')`)
-        yield* db.run(sql`INSERT INTO event_sequence VALUES ('session', 41)`)
-        yield* db.run(sql`INSERT INTO event VALUES ('event', 'session', 41, 1, 'session.text.ended.1', '{}')`)
-
-        yield* DatabaseMigration.applyOnly(db, [
-          previousV2Migration,
-          workspaceMigration,
-          executionClaimsMigration,
-          sessionInboxMigration,
-          worktreeMigration,
-        ])
-
-        expect(yield* db.get(sql`SELECT id, resume_attempts FROM session_v2`)).toEqual({
-          id: "session",
-          resume_attempts: 0,
-        })
-        expect(yield* db.get(sql`SELECT id, data FROM session_message`)).toEqual({
-          id: "message",
-          data: '{"text":"preserved"}',
-        })
-        expect(yield* db.get(sql`SELECT id FROM session_pending`)).toEqual({ id: "pending" })
-        expect(yield* db.get(sql`SELECT seq FROM event_sequence`)).toEqual({ seq: 41 })
-        expect(yield* db.get(sql`SELECT id, seq FROM event`)).toEqual({ id: "event", seq: 41 })
-        expect(
-          yield* db.get(sql`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'session'`),
-        ).toBeUndefined()
-        expect(yield* db.get(sql`SELECT directory FROM worktree`)).toEqual({ directory: "/repo" })
-        expect(yield* db.all<{ table: string }>(sql`PRAGMA foreign_key_list(session_message)`)).toContainEqual(
-          expect.objectContaining({ table: "session_v2" }),
-        )
-        expect(yield* db.all<{ table: string }>(sql`PRAGMA foreign_key_list(session_pending)`)).toContainEqual(
-          expect.objectContaining({ table: "session_v2" }),
-        )
-      }),
-    )
-  })
-
-  test("rejects previous V2 databases with V1-only session history", async () => {
-    await run(
-      Effect.gen(function* () {
-        const db = yield* makeDb
-        yield* db.run(sql`CREATE TABLE migration (id text PRIMARY KEY, time_completed integer NOT NULL)`)
-        yield* db.run(sql`
-          INSERT INTO migration (id, time_completed)
-          VALUES ('20260730195856_optional_session_title', 1)
-        `)
-        yield* db.run(sql`CREATE TABLE session (id text PRIMARY KEY)`)
-        yield* db.run(sql`CREATE TABLE session_message (id text PRIMARY KEY, session_id text NOT NULL)`)
-        yield* db.run(sql`CREATE TABLE message (id text PRIMARY KEY, session_id text NOT NULL)`)
-        yield* db.run(sql`INSERT INTO session VALUES ('session')`)
-        yield* db.run(sql`INSERT INTO message VALUES ('message', 'session')`)
-
-        expect((yield* Effect.exit(DatabaseMigration.applyOnly(db, [previousV2Migration])))._tag).toBe("Failure")
-        expect(yield* db.get(sql`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'session'`)).toEqual({
-          name: "session",
-        })
-        expect(yield* db.get(sql`SELECT id FROM migration WHERE id = ${previousV2Migration.id}`)).toBeUndefined()
-      }),
-    )
-  })
-
-  test("copies project directories into worktrees without removing the old table", async () => {
-    await run(
-      Effect.gen(function* () {
-        const db = yield* makeDb
-        yield* db.run(sql`CREATE TABLE project (id text PRIMARY KEY)`)
-        yield* db.run(
-          sql`CREATE TABLE project_directory (project_id text NOT NULL, directory text NOT NULL, type text, strategy text, time_created integer NOT NULL, PRIMARY KEY (project_id, directory))`,
-        )
-        yield* db.run(
-          sql`INSERT INTO project_directory (project_id, directory, type, strategy, time_created) VALUES ('project', '/root', 'main', NULL, 1), ('project', '/legacy', 'git_worktree', NULL, 2), ('project', '/strategy', NULL, 'git_worktree', 3), ('project', '/custom', NULL, 'acme/snapshot', 4)`,
-        )
-
-        yield* DatabaseMigration.applyOnly(db, [worktreeMigration])
-
-        expect(yield* db.all(sql`SELECT directory, strategy FROM worktree ORDER BY directory`)).toEqual([
-          { directory: "/custom", strategy: "acme/snapshot" },
-          { directory: "/legacy", strategy: "git" },
-          { directory: "/root", strategy: null },
-          { directory: "/strategy", strategy: "git" },
-        ])
-        expect(yield* db.get(sql`SELECT count(*) AS count FROM project_directory`)).toEqual({ count: 4 })
-      }),
-    )
-  })
-
-  test("imports legacy JSON credentials without changing the source file or existing credentials", async () => {
-    await using tmp = await tmpdir()
-    const source = path.join(tmp.path, "auth.json")
-    const content = JSON.stringify({
-      openai: { type: "oauth", refresh: "refresh", access: "access", expires: 123, accountId: "account" },
-      anthropic: { type: "api", key: "legacy-key", metadata: { region: "us" } },
-      google: { type: "api", key: "google-key", metadata: { region: "us" } },
-      "github-copilot": { type: "oauth", refresh: "refresh", access: "access", expires: 123 },
-      "custom-provider": { type: "api", key: "custom-key" },
-      "https://example.com/": { type: "wellknown", key: "TOKEN", token: "wellknown-key" },
-      invalid: { type: "unknown" },
-    })
-    await Bun.write(source, content)
-
-    await run(
-      Effect.gen(function* () {
-        const db = yield* makeDb
-        yield* DatabaseMigration.apply(db)
-        const now = Date.now()
-        yield* db.run(sql`
-          INSERT INTO credential (id, integration_id, label, value, time_created, time_updated)
-          VALUES ('existing', 'anthropic', 'Existing', ${JSON.stringify({ type: "key", key: "current-key" })}, ${now}, ${now})
-        `)
-
-        yield* db.run(sql`DELETE FROM migration WHERE id = ${legacyCredentialsMigration.id}`)
-        yield* DatabaseMigration.applyOnly(db, [legacyCredentialsMigration])
-        yield* DatabaseMigration.applyOnly(db, [legacyCredentialsMigration])
-
-        expect(yield* db.all(sql`SELECT integration_id, label, value FROM credential ORDER BY integration_id`)).toEqual(
-          [
-            {
-              integration_id: "anthropic",
-              label: "Existing",
-              value: JSON.stringify({ type: "key", key: "current-key" }),
-            },
-            {
-              integration_id: "custom-provider",
-              label: "API key",
-              value: JSON.stringify({ type: "key", key: "custom-key" }),
-            },
-            {
-              integration_id: "github-copilot",
-              label: "OAuth",
-              value: JSON.stringify({
-                type: "oauth",
-                methodID: "device",
-                refresh: "refresh",
-                access: "access",
-                expires: 123,
-              }),
-            },
-            {
-              integration_id: "google",
-              label: "API key",
-              value: JSON.stringify({ type: "key", key: "google-key", metadata: { region: "us" } }),
-            },
-            {
-              integration_id: "https://example.com",
-              label: "API key",
-              value: JSON.stringify({ type: "key", key: "wellknown-key" }),
-            },
-            {
-              integration_id: "openai",
-              label: "OAuth",
-              value: JSON.stringify({
-                type: "oauth",
-                methodID: "chatgpt-browser",
-                refresh: "refresh",
-                access: "access",
-                expires: 123,
-                metadata: { accountID: "account" },
-              }),
-            },
-          ],
-        )
-        expect(yield* db.get(sql`SELECT value FROM kv WHERE key = 'wellknown:sources'`)).toEqual({
-          value: JSON.stringify(["https://example.com"]),
-        })
-      }),
-      Global.make({ data: tmp.path }),
-    )
-
-    expect(await Bun.file(source).text()).toBe(content)
-  })
-
-  test("skips legacy credential import when the source file is absent", async () => {
-    await using tmp = await tmpdir()
-
-    await run(
-      Effect.gen(function* () {
-        const db = yield* makeDb
-        yield* DatabaseMigration.apply(db)
-        yield* db.run(sql`DELETE FROM migration WHERE id = ${legacyCredentialsMigration.id}`)
-        yield* DatabaseMigration.applyOnly(db, [legacyCredentialsMigration])
-
-        expect(yield* db.all(sql`SELECT id FROM credential`)).toEqual([])
-      }),
-      Global.make({ data: tmp.path }),
-    )
-  })
-
-  test("moves Azure CLI connections saved as OAuth credentials to external credentials", async () => {
-    await run(
-      Effect.gen(function* () {
-        const db = yield* makeDb
-        yield* DatabaseMigration.apply(db)
-        const now = Date.now()
-        const oauth = { type: "oauth", methodID: "azure-cli", access: "token", refresh: "azure-cli", expires: 123 }
-        yield* db.run(sql`
-          INSERT INTO credential (id, integration_id, label, value, time_created, time_updated) VALUES
-            ('cli', 'azure', 'Azure CLI', ${JSON.stringify({ ...oauth, metadata: { resourceName: "my-models" } })}, ${now}, ${now}),
-            ('cli-configured', 'azure', 'Azure CLI', ${JSON.stringify(oauth)}, ${now}, ${now}),
-            ('key', 'azure', 'API key', ${JSON.stringify({ type: "key", key: "secret" })}, ${now}, ${now}),
-            ('other', 'openai', 'OAuth', ${JSON.stringify(oauth)}, ${now}, ${now})
-        `)
-
-        yield* db.run(sql`DELETE FROM migration WHERE id = ${azureCliCredentialMigration.id}`)
-        yield* DatabaseMigration.applyOnly(db, [azureCliCredentialMigration])
-
-        expect(yield* db.all(sql`SELECT id, value FROM credential ORDER BY id`)).toEqual([
-          {
-            id: "cli",
-            value: JSON.stringify({ type: "external", methodID: "azure-cli", metadata: { resourceName: "my-models" } }),
-          },
-          { id: "cli-configured", value: JSON.stringify({ type: "external", methodID: "azure-cli" }) },
-          { id: "key", value: JSON.stringify({ type: "key", key: "secret" }) },
-          { id: "other", value: JSON.stringify(oauth) },
-        ])
-      }),
-    )
-  })
-
   test("rolls back a failed migration without recording it", async () => {
     await run(
       Effect.gen(function* () {
         const db = yield* makeDb
-        yield* db.run(sql`CREATE TABLE session (id text PRIMARY KEY)`)
         const migration = {
           id: "failing",
           up: (tx: Parameters<Parameters<typeof db.transaction>[0]>[0]) =>

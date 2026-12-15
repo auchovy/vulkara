@@ -15,6 +15,8 @@ import { LocationServiceMap } from "@vulkara/core/location-service-map"
 import type { LocationServices } from "@vulkara/core/location-services"
 import { Project } from "@vulkara/core/project"
 import { AbsolutePath } from "@vulkara/core/schema"
+import { eq } from "drizzle-orm"
+import { ProjectTable } from "@vulkara/core/project/sql"
 import { Session } from "@vulkara/core/session"
 import { SessionEvent } from "@vulkara/core/session/event"
 import { SessionExecution } from "@vulkara/core/session/execution"
@@ -78,9 +80,8 @@ const unavailableLocations = Layer.effect(
 )
 const itWithUnavailableDestination = testEffect(
   AppNodeBuilder.build(
-    LayerNode.group([Database.node, Bus.node, SessionProjector.node, SessionStore.node, Session.node]),
+    LayerNode.group([Database.node, Bus.node, SessionProjector.node, SessionStore.node, Session.node, Project.node]),
     [
-      Project.node.replace(globalProjectNode),
       SessionExecution.node.replace(SessionExecution.noopLayer),
       LocationServiceMap.node.replace(unavailableLocations),
     ],
@@ -457,12 +458,21 @@ describe("Session.move", () => {
           const destination = AbsolutePath.make(path.join(tmp.path, "destination"))
           yield* Effect.promise(() => Promise.all([mkdir(source), mkdir(destination)]))
           const created = yield* session.create({ location: Location.Ref.make({ directory: source }) })
+          const projects = yield* Project.Service
+          const db = (yield* Database.Service).db
+          const destinationProject = yield* projects.ensureOwner(destination)
+          yield* db
+            .update(ProjectTable)
+            .set({ time_archived: 42 })
+            .where(eq(ProjectTable.id, destinationProject.id))
+            .run()
 
           const error = yield* session.move({ sessionID: created.id, directory: destination }).pipe(Effect.flip)
 
           expect(error).toEqual(new Session.DestinationUnavailableError({ directory: destination }))
           expect((yield* session.get(created.id)).location.directory).toBe(source)
           expect(yield* session.inbox(created.id)).toEqual([])
+          expect((yield* projects.get(destinationProject.id))?.time.archived).toBe(42)
         }),
       ),
     ),

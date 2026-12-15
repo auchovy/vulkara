@@ -64,13 +64,6 @@
       "node": "./src/image/photon-wasm.node.ts",
       "default": "./src/image/photon-wasm.bun.ts"
     },
-    "#v1-migration": {
-      "types": "./src/database/v1-migration.bun.ts",
-      "bun": "./src/database/v1-migration.bun.ts",
-      "node": "./src/database/v1-migration.noop.ts",
-      "workerd": "./src/database/v1-migration.noop.ts",
-      "default": "./src/database/v1-migration.noop.ts"
-    },
     "#memory-embedding": {
       "types": "./src/memory/embedding.bun.ts",
       "bun": "./src/memory/embedding.bun.ts",

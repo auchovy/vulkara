@@ -347,7 +347,6 @@ import type {
   DebugLocationListOutput,
   DebugLocationEvictInput,
   DebugLocationEvictOutput,
-  ExperimentalMigrationV1StatusOutput,
   WebsearchProvidersInput,
   WebsearchProvidersOutput,
   WebsearchQueryInput,
@@ -2179,15 +2178,6 @@ const adaptGroupDebug = (raw: RawClient["server.debug"]) => ({
   location: { list: EndpointDebugLocationList(raw), evict: EndpointDebugLocationEvict(raw) },
 })
 
-const EndpointExperimentalMigrationV1Status = (raw: RawClient["server.migration"]) => () =>
-  preserveEffect<ExperimentalMigrationV1StatusOutput>()(
-    raw["migration.v1.status"]({}).pipe(Effect.mapError(mapClientError)),
-  )
-
-const adaptGroupExperimentalMigration = (raw: RawClient["server.migration"]) => ({
-  v1: { status: EndpointExperimentalMigrationV1Status(raw) },
-})
-
 const EndpointWebsearchProviders = (raw: RawClient["server.websearch"]) => (input?: WebsearchProvidersInput) =>
   preserveEffect<WebsearchProvidersOutput>()(
     raw["websearch.providers"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
@@ -2429,7 +2419,6 @@ const adaptClient = (raw: RawClient) => {
       project: adaptGroupExperimentalProject(raw["server.project"]),
       file: adaptGroupExperimentalFile(raw["server.fs"]),
       skill: adaptGroupExperimentalSkill(raw["server.skill"]),
-      migration: adaptGroupExperimentalMigration(raw["server.migration"]),
       config: adaptGroupExperimentalConfig(raw["server.config"]),
       "server.knowledge": adaptGroupExperimentalServerKnowledge(raw["server.knowledge"]),
     },
@@ -2590,14 +2579,6 @@ const adaptClient = (raw: RawClient) => {
       ...client.skill,
       /** @deprecated Use `client.experimental.skill.local`. Removed in the next minor. */
       local: client.experimental.skill.local,
-    },
-    /** @deprecated Use `client.experimental.migration`. Removed in the next minor. */
-    migration: {
-      /** @deprecated Use `client.experimental.migration.v1`. Removed in the next minor. */
-      v1: {
-        /** @deprecated Use `client.experimental.migration.v1.status`. Removed in the next minor. */
-        status: client.experimental.migration.v1.status,
-      },
     },
     config: {
       ...client.config,

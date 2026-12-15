@@ -18,7 +18,7 @@ import {
 } from "@vulkara/app/desktop"
 import { useTheme } from "@vulkara/ui/theme/context"
 import type { BaseRouterProps } from "@solidjs/router"
-import { createEffect, createMemo, createSignal, lazy, onCleanup, Show, Suspense, untrack } from "solid-js"
+import { createEffect, createMemo, createSignal, onCleanup, Show, untrack } from "solid-js"
 import type { ElectronAPI } from "./api-types"
 import { DesktopFirstLaunchOnboarding } from "./onboarding"
 import { createDesktopPlatform } from "./platform"
@@ -46,8 +46,6 @@ import { getLastActiveUrl } from "./window/route-storage"
 import { DesktopMemoryRouter } from "./window/router"
 
 const offline = { url: "http://127.0.0.1:0" }
-
-const MigrationStatus = lazy(() => import("./migration-status").then((module) => ({ default: module.MigrationStatus })))
 
 export function DesktopApp(props: { api: ElectronAPI; version: string }) {
   const windowState = { id: props.api.getWindowID(), version: props.version }
@@ -123,11 +121,6 @@ export function DesktopApp(props: { api: ElectronAPI; version: string }) {
               dispatch={startup.dispatch}
             />
             <DesktopEffects api={props.api} />
-            <Suspense fallback={null}>
-              <Show when={activeSidecar()} keyed>
-                {(server) => <MigrationStatus server={server} />}
-              </Show>
-            </Suspense>
           </AppInterface>
         </Show>
       </>

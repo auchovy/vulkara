@@ -26,7 +26,7 @@ type SessionMessageData = DistributiveOmit<
 export type SessionPartData = SessionMessage.AssistantContentEncoded
 
 export const SessionTable = sqliteTable(
-  "session_v2",
+  "session",
   {
     id: text().$type<SessionSchema.ID>().primaryKey(),
     project_id: text()
@@ -86,14 +86,14 @@ export const SessionTable = sqliteTable(
     resume_attempts: integer().notNull().default(0),
   },
   (table) => [
-    index("session_v2_project_idx").on(table.project_id),
-    index("session_v2_workspace_idx").on(table.workspace_id),
-    index("session_v2_parent_idx").on(table.parent_id),
-    index("session_v2_time_suspended_idx")
+    index("session_project_idx").on(table.project_id),
+    index("session_workspace_idx").on(table.workspace_id),
+    index("session_parent_idx").on(table.parent_id),
+    index("session_time_suspended_idx")
       .on(table.time_suspended)
       .where(sql`${table.time_suspended} is not null`),
     // The sweep runs hourly over the whole table; this keeps it from scanning every session ever created.
-    index("session_v2_time_trashed_idx")
+    index("session_time_trashed_idx")
       .on(table.time_trashed)
       .where(sql`${table.time_trashed} is not null`),
   ],

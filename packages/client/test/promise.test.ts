@@ -35,7 +35,6 @@ test("exposes every standard HTTP API group", () => {
     "config",
     "generate",
     "voice",
-    "migration",
     "usage",
   ])
   expect(Object.keys(client.debug)).toEqual(["heapDump", "location"])
@@ -63,7 +62,6 @@ test("exposes every standard HTTP API group", () => {
     "media",
     "schedule",
     "job",
-    "migration",
     "usage",
     "config",
   ])
@@ -153,7 +151,6 @@ test("nests a method under client.experimental exactly when its route is experim
     "mcp.connect",
     "mcp.disconnect",
     "mcp.remove",
-    "migration.v1.status",
     "session.export",
     "session.import",
     "session.instructions.entry.list",

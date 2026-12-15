@@ -13,6 +13,8 @@ import { EventTable } from "@vulkara/core/event/sql"
 import { Model } from "@vulkara/core/model"
 import { Project } from "@vulkara/core/project"
 import { ProjectTable } from "@vulkara/core/project/sql"
+import { WorktreeTable } from "@vulkara/core/worktree/sql"
+import { Location } from "@vulkara/core/location"
 import { Provider } from "@vulkara/core/provider"
 import { AbsolutePath, RelativePath } from "@vulkara/core/schema"
 import { Session } from "@vulkara/core/session"
@@ -126,6 +128,48 @@ const seedSession = (overrides?: Partial<typeof SessionTable.$inferInsert>) =>
   })
 
 describe("SessionProjector", () => {
+  it.effect("resolves a subdirectory move through the canonical worktree owner", () =>
+    Effect.gen(function* () {
+      const db = yield* seedSession()
+      const project = Project.ID.make("owner")
+      const stale = Project.ID.make("stale")
+      yield* db.insert(ProjectTable).values({ id: project, worktree: AbsolutePath.make("/repo"), sandboxes: [] }).run()
+      yield* db.insert(WorktreeTable).values({ project_id: project, directory: AbsolutePath.make("/repo") }).run()
+      const bus = yield* Bus.Service
+      const moved = yield* bus.publish(SessionEvent.Moved, {
+        sessionID,
+        location: Location.Ref.make({ directory: AbsolutePath.make("/repo/packages/app") }),
+        projectID: stale,
+        subpath: RelativePath.make("packages/app"),
+      })
+      expect(moved).toBeDefined()
+      const row = yield* db.select().from(SessionTable).where(eq(SessionTable.id, sessionID)).get().pipe(Effect.orDie)
+      expect(row?.project_id).toBe(project)
+      expect(
+        yield* db.select().from(ProjectTable).where(eq(ProjectTable.id, stale)).get().pipe(Effect.orDie),
+      ).toBeUndefined()
+    }),
+  )
+
+  it.effect("creates only the project row needed by the foreign key during recovery", () =>
+    Effect.gen(function* () {
+      const db = yield* seedSession()
+      const recovered = Project.ID.make("recovered")
+      const bus = yield* Bus.Service
+      yield* bus.publish(SessionEvent.Moved, {
+        sessionID,
+        location: Location.Ref.make({ directory: AbsolutePath.make("/recovered") }),
+        projectID: recovered,
+      })
+      const row = yield* db.select().from(SessionTable).where(eq(SessionTable.id, sessionID)).get().pipe(Effect.orDie)
+      expect(row?.project_id).toBe(recovered)
+      const project = yield* db.select().from(ProjectTable).where(eq(ProjectTable.id, recovered)).get().pipe(Effect.orDie)
+      expect(project?.worktree).toBe(AbsolutePath.make("/recovered"))
+      expect(project?.vcs).toBeNull()
+      expect(yield* db.select().from(WorktreeTable).all().pipe(Effect.orDie)).toEqual([])
+    }),
+  )
+
   it.effect("does not settle a pending manual compaction on an auto failure", () =>
     Effect.gen(function* () {
       const db = yield* seedSession()
@@ -153,7 +197,7 @@ describe("SessionProjector", () => {
         diff: "legacy patch",
         files: [{ path: "src/old.ts", status: "modified", additions: 1, deletions: 0, patch: "@@" }],
       })
-      yield* db.run(sql`update session_v2 set revert = ${legacy} where id = ${sessionID}`)
+      yield* db.run(sql`update session set revert = ${legacy} where id = ${sessionID}`)
       const stored = yield* db.select().from(SessionTable).where(eq(SessionTable.id, sessionID)).get()
       if (!stored) return yield* Effect.die("Session row missing")
       const storedRevert = fromRow(stored).revert

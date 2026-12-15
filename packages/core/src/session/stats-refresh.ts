@@ -9,7 +9,7 @@ import type { SessionSchema } from "./schema.js"
 import { SessionMessageTable, SessionPartTable, SessionTable } from "./sql.js"
 
 /**
- * Recomputes the session_v2 `stat_*` columns from projected message and part rows. Statistics stay
+ * Recomputes the session `stat_*` columns from projected message and part rows. Statistics stay
  * write-side because the composer status line must render them from the Session record alone, with
  * no transcript folding on the page. A single correlated statement, so the same SQL backs the
  * first-run migration backfill and every later refresh.

@@ -1,5 +1,4 @@
 import { Database } from "@vulkara/core/database/database"
-import { V1Migration } from "@vulkara/core/database/v1-migration"
 import { App } from "@vulkara/core/app"
 import { LayerNode } from "@vulkara/util/effect/layer-node"
 import { Node } from "@vulkara/util/effect/app-node"
@@ -208,7 +207,7 @@ function makeRoutes<AuthError, AuthServices>(
         Layer.provideMerge(services),
         Layer.provideMerge(HttpRouter.layer),
       )
-      return Layer.merge(api, V1Migration.layer.pipe(Layer.provide(services)))
+      return api
     }),
   )
 }

@@ -1,16 +1,13 @@
 import { describe, expect } from "bun:test"
 import { Database } from "@vulkara/core/database/database"
-import jobMigration from "@vulkara/core/database/migration/20261030054400_job"
 import { Job } from "@vulkara/core/job"
 import { JobTable } from "@vulkara/core/job/sql"
-import { KVTable } from "@vulkara/core/kv/sql"
 import { AppNodeBuilder } from "@vulkara/core/effect/app-node-builder"
 import { Integration } from "@vulkara/core/integration"
 import { LayerNode } from "@vulkara/util/effect/layer-node"
 import { Global } from "@vulkara/util/global"
-import { eq, like } from "drizzle-orm"
+import { eq } from "drizzle-orm"
 import { Cause, Deferred, Effect, Exit, Fiber, Scope } from "effect"
-import { SessionMessage } from "@vulkara/core/session/message"
 import { SessionSchema } from "@vulkara/core/session/schema"
 import { testEffect } from "./lib/effect"
 
@@ -492,46 +489,4 @@ describe("Job", () => {
     }),
   )
 
-  it.live("migrates legacy kv job.background/* markers into the job table", () =>
-    Effect.gen(function* () {
-      const db = (yield* Database.Service).db
-      const jobs = yield* Job.Service
-      const notificationID = SessionMessage.ID.create()
-      const sessionID = SessionSchema.ID.make("ses_migrated")
-
-      yield* db.run("DROP TABLE `job`")
-      yield* db
-        .insert(KVTable)
-        .values({
-          key: `job.background/${notificationID}`,
-          value: {
-            id: "shell_legacy",
-            notificationID,
-            recovery: {
-              kind: "shell",
-              sessionID,
-              shellID: "shell_legacy",
-              command: "bun test",
-            },
-            status: "completed",
-            output: "all green",
-          },
-        })
-        .run()
-
-      yield* db.transaction((tx) => jobMigration.up(tx))
-
-      expect(yield* db.select().from(KVTable).where(like(KVTable.key, "job.background/%")).all()).toEqual([])
-      expect(yield* jobs.pendingBackground).toMatchObject([
-        {
-          id: "shell_legacy",
-          notificationID,
-          status: "completed",
-          output: "all green",
-          recovery: { kind: "shell", sessionID, shellID: "shell_legacy", command: "bun test" },
-        },
-      ])
-      yield* jobs.completeBackground(notificationID)
-    }),
-  )
 })

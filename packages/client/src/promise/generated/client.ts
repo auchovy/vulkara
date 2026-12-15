@@ -347,7 +347,6 @@ import type {
   DebugLocationListOutput,
   DebugLocationEvictInput,
   DebugLocationEvictOutput,
-  ExperimentalMigrationV1StatusOutput,
   WebsearchProvidersInput,
   WebsearchProvidersOutput,
   WebsearchQueryInput,
@@ -1552,21 +1551,6 @@ export function make(options: ClientOptions) {
             },
             requestOptions,
           ),
-      },
-      migration: {
-        v1: {
-          status: (requestOptions?: RequestOptions) =>
-            request<ExperimentalMigrationV1StatusOutput>(
-              {
-                method: "GET",
-                path: `/api/experimental/migration/v1`,
-                successStatus: 200,
-                declaredStatuses: [400, 401],
-                empty: false,
-              },
-              requestOptions,
-            ),
-        },
       },
       config: {
         update: (input?: ExperimentalConfigUpdateInput, requestOptions?: RequestOptions) =>
@@ -3389,14 +3373,6 @@ export function make(options: ClientOptions) {
       ...client.skill,
       /** @deprecated Use `client.experimental.skill.local`. Removed in the next minor. */
       local: client.experimental.skill.local,
-    },
-    /** @deprecated Use `client.experimental.migration`. Removed in the next minor. */
-    migration: {
-      /** @deprecated Use `client.experimental.migration.v1`. Removed in the next minor. */
-      v1: {
-        /** @deprecated Use `client.experimental.migration.v1.status`. Removed in the next minor. */
-        status: client.experimental.migration.v1.status,
-      },
     },
     config: {
       ...client.config,

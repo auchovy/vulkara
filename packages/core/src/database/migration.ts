@@ -27,9 +27,11 @@ export function apply(db: Database) {
     const tables = yield* db.all<{ name: string }>(
       sql`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND substr(name, 1, 1) <> '_'`,
     )
-    if (tables.some((table) => table.name === "session" || table.name === "session_v2"))
-      return yield* applyOnly(db, migrations)
-    if (tables.length > 0) return yield* Effect.die(new Error("Database is not empty and has no session table"))
+    if (tables.length > 0) {
+      if (tables.some((table) => table.name === "migration" || table.name === "__drizzle_migrations"))
+        return yield* applyOnly(db, migrations)
+      return yield* Effect.die(new Error("Database is not empty and has no migration history"))
+    }
     const started = Date.now()
     yield* Effect.logInfo("database schema bootstrap started", { migrations: migrations.length })
     yield* db.transaction((tx) =>

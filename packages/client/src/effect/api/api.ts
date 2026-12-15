@@ -3206,26 +3206,6 @@ export interface DebugApi<E = never> {
   readonly location: { readonly list: DebugLocationListOperation<E>; readonly evict: DebugLocationEvictOperation<E> }
 }
 
-export type ExperimentalMigrationV1StatusOutput =
-  | { readonly status: "required" | "completed" }
-  | {
-      readonly status: "running"
-      readonly progress: {
-        readonly label: string
-        readonly numerator?: number | undefined
-        readonly denominator?: number | undefined
-      }
-    }
-  | { readonly status: "error"; readonly error: string }
-export type ExperimentalMigrationV1StatusOperation<E = never> = () => Effect.Effect<
-  ExperimentalMigrationV1StatusOutput,
-  E
->
-
-export interface ExperimentalMigrationApi<E = never> {
-  readonly v1: { readonly status: ExperimentalMigrationV1StatusOperation<E> }
-}
-
 export type WebsearchProvidersInput = { readonly location?: { readonly directory?: string | undefined } | undefined }
 export type WebsearchProvidersOutput = {
   readonly location: Location.PublicRef
@@ -4003,12 +3983,6 @@ export type SkillLocalOutput = ExperimentalSkillLocalOutput
 /** @deprecated Use `ExperimentalSkillLocalOperation`. Removed in the next minor. */
 export type SkillLocalOperation<E = never> = ExperimentalSkillLocalOperation<E>
 
-/** @deprecated Use `ExperimentalMigrationV1StatusOutput`. Removed in the next minor. */
-export type MigrationV1StatusOutput = ExperimentalMigrationV1StatusOutput
-
-/** @deprecated Use `ExperimentalMigrationV1StatusOperation`. Removed in the next minor. */
-export type MigrationV1StatusOperation<E = never> = ExperimentalMigrationV1StatusOperation<E>
-
 /** @deprecated Use `ExperimentalConfigUpdateInput`. Removed in the next minor. */
 export type ConfigUpdateInput = ExperimentalConfigUpdateInput
 
@@ -4183,9 +4157,6 @@ export type GenerateApi<E = never> = ExperimentalGenerateApi<E>
 /** @deprecated Use `ExperimentalVoiceApi`. Removed in the next minor. */
 export type VoiceApi<E = never> = ExperimentalVoiceApi<E>
 
-/** @deprecated Use `ExperimentalMigrationApi`. Removed in the next minor. */
-export type MigrationApi<E = never> = ExperimentalMigrationApi<E>
-
 /** @deprecated Use `ExperimentalServerKnowledgeApi`. Removed in the next minor. */
 export type ServerKnowledgeApi<E = never> = ExperimentalServerKnowledgeApi<E>
 
@@ -4205,7 +4176,6 @@ export interface AppApi<E = never> {
     readonly project: ExperimentalProjectApi<E>
     readonly file: ExperimentalFileApi<E>
     readonly skill: ExperimentalSkillApi<E>
-    readonly migration: ExperimentalMigrationApi<E>
     readonly config: ExperimentalConfigApi<E>
     readonly "server.knowledge": ExperimentalServerKnowledgeApi<E>
   }
@@ -4252,15 +4222,6 @@ export interface AppApi<E = never> {
 
     /** @deprecated Use `client.experimental.voice.session`. Removed in the next minor. */
     readonly session: ExperimentalVoiceSessionOperation<E>
-  }
-
-  /** @deprecated Use `client.experimental.migration`. Removed in the next minor. */
-  readonly migration: {
-    /** @deprecated Use `client.experimental.migration.v1`. Removed in the next minor. */
-    readonly v1: {
-      /** @deprecated Use `client.experimental.migration.v1.status`. Removed in the next minor. */
-      readonly status: ExperimentalMigrationV1StatusOperation<E>
-    }
   }
 
   /** @deprecated Use `client.experimental.server.knowledge`. Removed in the next minor. */

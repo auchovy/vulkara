@@ -5282,11 +5282,6 @@ export type DebugLocationEvictInput = { readonly location?: { readonly directory
 
 export type DebugLocationEvictOutput = void
 
-export type ExperimentalMigrationV1StatusOutput =
-  | { status: "required" | "completed" }
-  | { status: "running"; progress: { label: string; numerator?: number | undefined; denominator?: number | undefined } }
-  | { status: "error"; error: string }
-
 export type WebsearchProvidersInput = { readonly location?: { readonly directory?: string | undefined } | undefined }
 
 export type WebsearchProvidersOutput = { location: LocationPublicRef; data: Array<WebSearchProvider> }
@@ -5735,9 +5730,6 @@ export type SkillLocalInput = ExperimentalSkillLocalInput
 
 /** @deprecated Use `ExperimentalSkillLocalOutput`. Removed in the next minor. */
 export type SkillLocalOutput = ExperimentalSkillLocalOutput
-
-/** @deprecated Use `ExperimentalMigrationV1StatusOutput`. Removed in the next minor. */
-export type MigrationV1StatusOutput = ExperimentalMigrationV1StatusOutput
 
 /** @deprecated Use `ExperimentalConfigUpdateInput`. Removed in the next minor. */
 export type ConfigUpdateInput = ExperimentalConfigUpdateInput

@@ -20,6 +20,7 @@ import { Location } from "@vulkara/core/location"
 import { Model } from "@vulkara/core/model"
 import { Project } from "@vulkara/core/project"
 import { ProjectTable } from "@vulkara/core/project/sql"
+import { ProjectSchema } from "@vulkara/core/project/schema"
 import { Provider } from "@vulkara/core/provider"
 import { AbsolutePath, RelativePath } from "@vulkara/core/schema"
 import { Session } from "@vulkara/core/session"
@@ -301,6 +302,64 @@ describe("Session.create", () => {
           .all()
           .pipe(Effect.orDie)
         expect(announced.map((event) => event.type)).toEqual(["worktree.resolved.1"])
+      }),
+    ),
+  )
+
+
+  projectIt.live("does not resurrect a trashed markerless project when the directory gains an identity", () =>
+    withTmp((directory) =>
+      Effect.gen(function* () {
+        const session = yield* Session.Service
+        const projects = yield* Project.Service
+        const ref = Location.Ref.make({ directory: AbsolutePath.make(directory) })
+        const created = yield* session.create({ location: ref })
+        yield* projects.trash(created.projectID)
+
+        yield* Effect.promise(() => initGit(directory))
+        yield* Effect.promise(async () => {
+          await fs.writeFile(path.join(directory, "README.md"), "test\n")
+          await $`git add README.md`.cwd(directory)
+          await $`git commit -qm initial`.cwd(directory)
+          await $`git remote add origin git@github.com:owner/trashed.git`.cwd(directory)
+        })
+        const project = yield* projects.ensureOwner(ref.directory)
+
+        expect(project.id).not.toBe(created.projectID)
+        expect((yield* session.get(created.id)).projectID).toBe(created.projectID)
+        expect((yield* projects.list({ trashed: true })).map((item) => item.id)).toContain(created.projectID)
+        expect((yield* projects.list()).map((item) => item.id)).toContain(project.id)
+      }),
+    ),
+  )
+
+  projectIt.live("announces deleted markerless projects after adoption cleanup", () =>
+    withTmp((directory) =>
+      Effect.gen(function* () {
+        const session = yield* Session.Service
+        const projects = yield* Project.Service
+        const bus = yield* Bus.Service
+        const ref = Location.Ref.make({ directory: AbsolutePath.make(directory) })
+        const created = yield* session.create({ location: ref })
+        const deleted: string[] = []
+        yield* bus.subscribe(ProjectSchema.Event.Deleted).pipe(
+          Stream.runForEach((event) => Effect.sync(() => deleted.push(event.data.projectID))),
+          Effect.forkScoped({ startImmediately: true }),
+        )
+        yield* Effect.promise(() => initGit(directory))
+        yield* Effect.promise(async () => {
+          await fs.writeFile(path.join(directory, "README.md"), "test\n")
+          await $`git add README.md`.cwd(directory)
+          await $`git commit -qm initial`.cwd(directory)
+          await $`git remote add origin git@github.com:owner/cleanup.git`.cwd(directory)
+        })
+        const project = yield* projects.ensureOwner(ref.directory)
+        yield* Effect.yieldNow
+
+        expect(project.id).not.toBe(created.projectID)
+        expect((yield* session.get(created.id)).projectID).toBe(project.id)
+        expect(deleted).toContain(created.projectID)
+        expect((yield* projects.get(created.projectID))).toBeUndefined()
       }),
     ),
   )

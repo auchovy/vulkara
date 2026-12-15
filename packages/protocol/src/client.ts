@@ -36,7 +36,6 @@ export const ClientApi: ClientApiShape = makeDefaultApi({
 export const groupNames = {
   "server.server": "server",
   "server.debug": "debug",
-  "server.migration": "migration",
   "server.location": "location",
   "server.agent": "agent",
   "server.plugin": "plugin",

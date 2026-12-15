@@ -75,6 +75,7 @@ const forkTitle = (value: string | undefined, ordinal: number) => {
 
 // Session rows reference project(id). Producers ensure the accurate owner row; this guard keeps projection
 // safe for durable events already recorded before that invariant (and for concurrent Project removal).
+// It creates only the row the foreign key needs; worktree ownership comes from Worktree.Event.Resolved.
 function ensureProject(
   bus: Bus.Interface,
   db: DatabaseService,
@@ -118,13 +119,9 @@ function ensureProject(
         a.projectID.localeCompare(b.projectID),
     )[0]
     if (owner) return owner.projectID
+    // Only the Project row is required by the foreign key. Worktree ownership is recorded by
+    // Worktree.Event.Resolved so adoption and later identity discovery are not bypassed.
     yield* upsertProject(db, { id: event.data.projectID, canonical }).pipe(Effect.orDie)
-    yield* db
-      .insert(WorktreeTable)
-      .values({ project_id: event.data.projectID, directory: canonical })
-      .onConflictDoNothing()
-      .run()
-      .pipe(Effect.orDie)
     const row = yield* db
       .select()
       .from(ProjectTable)

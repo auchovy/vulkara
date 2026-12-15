@@ -263,6 +263,13 @@ const layer = Layer.effect(
           if (stored) return
           const directory = AbsolutePath.make(yield* fs.resolve(item.directory))
           const adopted = yield* adoptedMarkerless(item.projectID, directory)
+          const replaced = [
+            ...new Set(
+              [ID.global, project.previous].filter(
+                (owner): owner is ID => owner !== undefined && owner !== item.projectID,
+              ),
+            ),
+          ]
           yield* bus.publish(
             Worktree.Event.Resolved,
             {
@@ -273,43 +280,28 @@ const layer = Layer.effect(
             },
             {
               commit: () =>
-                db
-                  .delete(WorktreeTable)
-                  .where(
-                    and(eq(WorktreeTable.directory, item.directory), ne(WorktreeTable.project_id, item.projectID)),
-                  )
-                  .run()
-                  .pipe(
-                    Effect.andThen(
-                      db
-                        .insert(WorktreeTable)
-                        .values({ project_id: item.projectID, directory: item.directory, strategy: item.strategy })
-                        .onConflictDoNothing()
-                        .run(),
-                    ),
-                    Effect.orDie,
-                    Effect.asVoid,
-                  ),
+                Effect.gen(function* () {
+                  if (replaced.length)
+                    yield* db
+                      .delete(WorktreeTable)
+                      .where(
+                        and(
+                          eq(WorktreeTable.directory, item.directory),
+                          inArray(WorktreeTable.project_id, replaced),
+                        ),
+                      )
+                      .run()
+                  yield* db
+                    .insert(WorktreeTable)
+                    .values({ project_id: item.projectID, directory: item.directory, strategy: item.strategy })
+                    .onConflictDoNothing()
+                    .run()
+                }).pipe(Effect.orDie, Effect.asVoid),
             },
           )
         }).pipe(Effect.ensuring(Effect.sync(() => announcing.delete(key))))
       }
       return project
-    })
-
-    // Resolving an already known Project may refresh its canonical directory, metadata and archive state, but a
-    // directory that is not registered stays unregistered: only ensureOwner and explicit creation insert rows.
-    const persistExisting = Effect.fnUntraced(function* (project: Resolved) {
-      const row = yield* db
-        .select({ id: ProjectTable.id })
-        .from(ProjectTable)
-        .where(eq(ProjectTable.id, project.id))
-        .get()
-        .pipe(Effect.orDie)
-      if (!row) return project
-      // A missing directory must not unarchive or rewrite a Project that resolution only observed.
-      if (!(yield* fs.exists(project.directory).pipe(Effect.orElseSucceed(() => false)))) return project
-      return yield* persist(project)
     })
 
     const list = Effect.fn("Project.list")(function* (input?: ListInput) {
@@ -705,9 +697,9 @@ const layer = Layer.effect(
     })
 
     const resolve = Effect.fn("Project.resolve")(function* (input: AbsolutePath) {
-      // Resolving is how every location is opened, so it must not create rows on its own: only an already
-      // registered Project is refreshed.
-      return yield* persistExisting(yield* discover(input))
+      // Resolving is how every location is opened, so it observes identity without writing: durable updates
+      // belong to ensureOwner and explicit Project actions.
+      return yield* discover(input)
     })
 
     const ensureOwner = Effect.fn("Project.ensureOwner")(function* (input: AbsolutePath) {
