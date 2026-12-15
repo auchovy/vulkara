@@ -1,4 +1,3 @@
-import { ArtifactEndpoints } from "./artifact.js"
 import { DiagnosticsEndpoints } from "./diagnostics.js"
 import { FleetEndpoints } from "./fleet.js"
 import { JobEndpoints } from "./job.js"
@@ -12,7 +11,6 @@ export const ExperimentalGroup = PersistentPtyGroup.add(
   MediaGetEndpoint,
   ...ScheduleEndpoints,
   ...SearchEndpoints,
-  ...ArtifactEndpoints,
   ...FleetEndpoints,
   ...JobEndpoints,
   ...DiagnosticsEndpoints,

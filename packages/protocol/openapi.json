@@ -952,6 +952,221 @@
         "summary": "List local plugin bundles"
       }
     },
+    "/api/experimental/plugin/catalog": {
+      "get": {
+        "tags": ["plugin"],
+        "operationId": "experimental.plugin.catalog",
+        "parameters": [
+          {
+            "name": "location",
+            "in": "query",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "directory": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            "required": false,
+            "style": "deepObject",
+            "explode": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "location": {
+                      "$ref": "#/components/schemas/Location.PublicRef"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Plugin.LocalEntry"
+                      }
+                    }
+                  },
+                  "required": ["location", "data"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "InvalidRequestError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "LocationNotFoundError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationNotFoundErrorEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "Experimental: may change without compatibility guarantees. List this machine's plugin bundles merged with the ones the configured registry publishes. A version that the registry serves carries its download URL, sha256 and size; one that exists only here carries none.",
+        "summary": "List the plugin catalog"
+      }
+    },
+    "/api/experimental/plugin/readme": {
+      "get": {
+        "tags": ["plugin"],
+        "operationId": "experimental.plugin.readme",
+        "parameters": [
+          {
+            "name": "location",
+            "in": "query",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "directory": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            "required": false,
+            "style": "deepObject",
+            "explode": true
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/Plugin.ID"
+            },
+            "required": true
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "location": {
+                      "$ref": "#/components/schemas/Location.PublicRef"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "details": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["details"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["location", "data"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "InvalidRequestError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "PluginNotFoundError | LocationNotFoundError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/PluginNotFoundErrorEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/LocationNotFoundErrorEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ServiceUnavailableError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableErrorEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "Experimental: may change without compatibility guarantees. Read the README the registry published for one plugin, at its newest version unless a version is named. Fails with not found when the registry serves no such plugin or no README for it.",
+        "summary": "Read a published plugin's README"
+      }
+    },
     "/api/experimental/plugin/bundle": {
       "post": {
         "tags": ["plugin"],
@@ -1047,7 +1262,7 @@
             }
           }
         },
-        "description": "Experimental: may change without compatibility guarantees. Find a local .vkx bundle for this plugin id, verify its checksums, unpack it into the config plugins directory, and load it.",
+        "description": "Experimental: may change without compatibility guarantees. Install one plugin bundle. With `bundle` it is downloaded from that URL and checked against the given sha256 and size; without it the local discover directory is searched instead. Either way the bundle's own checksums are verified, it is unpacked into the config plugins directory, and loaded.",
         "summary": "Install a plugin bundle",
         "requestBody": {
           "content": {
@@ -1062,6 +1277,43 @@
                     "anyOf": [
                       {
                         "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "bundle": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "url": {
+                            "type": "string"
+                          },
+                          "sha256": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "size": {
+                            "anyOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": ["url"],
+                        "additionalProperties": false
                       },
                       {
                         "type": "null"
@@ -1856,6 +2108,15 @@
             "required": false
           },
           {
+            "name": "trashed",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["true", "false"]
+            },
+            "required": false
+          },
+          {
             "name": "subagent",
             "in": "query",
             "schema": {
@@ -2287,9 +2548,6 @@
                                   "items": {
                                     "type": "object",
                                     "properties": {
-                                      "layer": {
-                                        "type": "string"
-                                      },
                                       "kind": {
                                         "type": "string"
                                       },
@@ -2311,7 +2569,7 @@
                                         "type": "string"
                                       }
                                     },
-                                    "required": ["layer", "kind", "source", "bytes", "text"],
+                                    "required": ["kind", "source", "bytes", "text"],
                                     "additionalProperties": false
                                   }
                                 },
@@ -2320,9 +2578,6 @@
                                   "items": {
                                     "type": "object",
                                     "properties": {
-                                      "layer": {
-                                        "type": "string"
-                                      },
                                       "kind": {
                                         "type": "string"
                                       },
@@ -2344,7 +2599,7 @@
                                         "type": "string"
                                       }
                                     },
-                                    "required": ["layer", "kind", "source", "bytes", "text"],
+                                    "required": ["kind", "source", "bytes", "text"],
                                     "additionalProperties": false
                                   }
                                 },
@@ -2510,9 +2765,6 @@
                               "key": {
                                 "type": "string"
                               },
-                              "layer": {
-                                "type": "string"
-                              },
                               "text": {
                                 "type": "string"
                               },
@@ -2528,7 +2780,7 @@
                                 ]
                               }
                             },
-                            "required": ["key", "layer", "text", "bytes"],
+                            "required": ["key", "text", "bytes"],
                             "additionalProperties": false
                           }
                         },
@@ -2537,9 +2789,6 @@
                           "items": {
                             "type": "object",
                             "properties": {
-                              "layer": {
-                                "type": "string"
-                              },
                               "source": {
                                 "type": "string"
                               },
@@ -2553,9 +2802,6 @@
                                     "enum": ["Infinity", "-Infinity", "NaN"]
                                   }
                                 ]
-                              },
-                              "text": {
-                                "type": "string"
                               },
                               "items": {
                                 "type": "array",
@@ -2575,17 +2821,14 @@
                                           "enum": ["Infinity", "-Infinity", "NaN"]
                                         }
                                       ]
-                                    },
-                                    "text": {
-                                      "type": "string"
                                     }
                                   },
-                                  "required": ["name", "bytes", "text"],
+                                  "required": ["name", "bytes"],
                                   "additionalProperties": false
                                 }
                               }
                             },
-                            "required": ["layer", "source", "bytes", "text"],
+                            "required": ["source", "bytes"],
                             "additionalProperties": false
                           }
                         }
@@ -2700,17 +2943,24 @@
             }
           },
           "409": {
-            "description": "ConflictError",
+            "description": "ConflictError | SessionBusyError",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ConflictErrorEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ConflictErrorEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SessionBusyErrorEncoded"
+                    }
+                  ]
                 }
               }
             }
           }
         },
-        "description": "Import a projected session transcript at the requested location. Accepts transcripts exported by earlier releases. If parentID is supplied, the parent session must already exist; import parents before children.",
+        "description": "Import a projected session transcript at the requested location. Accepts transcripts exported by earlier releases. If parentID is supplied, the parent session must already exist; import parents before children. mode=replace updates an existing session instead of failing.",
         "summary": "Import session",
         "requestBody": {
           "content": {
@@ -2733,6 +2983,18 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "mode": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": ["reject", "replace"]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "What to do when the destination already has the session. reject (default) fails; replace overwrites it with the incoming transcript and preserves the discarded tail as a fork."
                   }
                 },
                 "required": ["info", "messages"],
@@ -3002,7 +3264,7 @@
             }
           }
         },
-        "description": "Delete a session and its child sessions.",
+        "description": "Delete a session and its child sessions for good.",
         "summary": "Delete session"
       },
       "patch": {
@@ -3139,6 +3401,114 @@
           },
           "required": true
         }
+      }
+    },
+    "/api/session/{sessionID}/trash": {
+      "post": {
+        "tags": ["session"],
+        "operationId": "session.trash",
+        "parameters": [
+          {
+            "name": "sessionID",
+            "in": "path",
+            "schema": {
+              "$ref": "#/components/schemas/Session.ID"
+            },
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "204": {
+            "description": "<No Content>"
+          },
+          "400": {
+            "description": "InvalidRequestError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "SessionNotFoundError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionNotFoundErrorEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "Move a session and its child sessions to the trash, where restoring them, a permanent delete, or seven days ends it. Running work stops.",
+        "summary": "Move session to trash"
+      }
+    },
+    "/api/session/{sessionID}/restore": {
+      "post": {
+        "tags": ["session"],
+        "operationId": "session.restore",
+        "parameters": [
+          {
+            "name": "sessionID",
+            "in": "path",
+            "schema": {
+              "$ref": "#/components/schemas/Session.ID"
+            },
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "204": {
+            "description": "<No Content>"
+          },
+          "400": {
+            "description": "InvalidRequestError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "SessionNotFoundError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionNotFoundErrorEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "Take a session and its child sessions back out of the trash.",
+        "summary": "Restore session"
       }
     },
     "/api/session/{sessionID}/fork": {
@@ -10212,6 +10582,232 @@
         "summary": "Delete project"
       }
     },
+    "/api/experimental/project": {
+      "post": {
+        "tags": ["project"],
+        "operationId": "experimental.project.create",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Project",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Project"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "InvalidRequestError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "Experimental: may change without compatibility guarantees. Registers a directory as a project. Resolving a directory never creates one.",
+        "summary": "Create project",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "directory": {
+                    "$ref": "#/components/schemas/AbsolutePath"
+                  }
+                },
+                "required": ["directory"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/api/experimental/project/trashed": {
+      "get": {
+        "tags": ["project"],
+        "operationId": "experimental.project.trashed",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Project"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "InvalidRequestError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "Experimental: may change without compatibility guarantees. List the projects waiting in the trash, most recently trashed first.",
+        "summary": "List trashed projects"
+      }
+    },
+    "/api/experimental/project/{projectID}": {
+      "delete": {
+        "tags": ["project"],
+        "operationId": "experimental.project.trash",
+        "parameters": [
+          {
+            "name": "projectID",
+            "in": "path",
+            "schema": {
+              "$ref": "#/components/schemas/Project.ID"
+            },
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Project",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Project"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "InvalidRequestError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ProjectNotFoundError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectNotFoundErrorEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "Experimental: may change without compatibility guarantees. Move a project and its sessions to the trash, where restoring them, a permanent delete, or seven days ends it. Sessions still running stop.",
+        "summary": "Move project to trash"
+      }
+    },
+    "/api/experimental/project/{projectID}/restore": {
+      "post": {
+        "tags": ["project"],
+        "operationId": "experimental.project.restore",
+        "parameters": [
+          {
+            "name": "projectID",
+            "in": "path",
+            "schema": {
+              "$ref": "#/components/schemas/Project.ID"
+            },
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Project",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Project"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "InvalidRequestError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ProjectNotFoundError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectNotFoundErrorEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "Experimental: may change without compatibility guarantees. Take a project and its sessions back out of the trash.",
+        "summary": "Restore project"
+      }
+    },
     "/api/form": {
       "get": {
         "tags": ["form"],
@@ -12035,6 +12631,8 @@
                     "session.viewed",
                     "session.archived",
                     "session.unarchived",
+                    "session.trashed",
+                    "session.restored",
                     "session.pinned",
                     "session.unpinned",
                     "session.usage.updated",
@@ -12105,7 +12703,6 @@
                     "form.replied",
                     "form.cancelled",
                     "websearch.updated",
-                    "artifact.updated",
                     "session.status",
                     "session.idle",
                     "tui.prompt.append",
@@ -12149,6 +12746,8 @@
                           "session.viewed",
                           "session.archived",
                           "session.unarchived",
+                          "session.trashed",
+                          "session.restored",
                           "session.pinned",
                           "session.unpinned",
                           "session.usage.updated",
@@ -12219,7 +12818,6 @@
                           "form.replied",
                           "form.cancelled",
                           "websearch.updated",
-                          "artifact.updated",
                           "session.status",
                           "session.idle",
                           "tui.prompt.append",
@@ -14548,33 +15146,11 @@
         "summary": "Search messages"
       }
     },
-    "/api/experimental/artifacts/providers": {
+    "/api/experimental/fleet/status": {
       "get": {
         "tags": ["experimental"],
-        "operationId": "experimental.artifacts.providers",
-        "parameters": [
-          {
-            "name": "location",
-            "in": "query",
-            "schema": {
-              "type": "object",
-              "properties": {
-                "directory": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                }
-              },
-              "additionalProperties": false
-            },
-            "required": false
-          }
-        ],
+        "operationId": "experimental.fleet.status",
+        "parameters": [],
         "security": [],
         "responses": {
           "200": {
@@ -14584,17 +15160,11 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "location": {
-                      "$ref": "#/components/schemas/Location.PublicRef"
-                    },
                     "data": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/Artifact.Provider"
-                      }
+                      "$ref": "#/components/schemas/Fleet.Status"
                     }
                   },
-                  "required": ["location", "data"],
+                  "required": ["data"],
                   "additionalProperties": false
                 }
               }
@@ -14619,576 +15189,17 @@
                 }
               }
             }
-          },
-          "403": {
-            "description": "ForbiddenError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ForbiddenErrorEncoded"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "LocationNotFoundError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LocationNotFoundErrorEncoded"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "ServiceUnavailableError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ServiceUnavailableErrorEncoded"
-                }
-              }
-            }
           }
         },
-        "description": "Return active artifact providers and default. Experimental: needs experimental.artifacts in the Location's config and may change without notice.",
-        "summary": "List artifact providers"
+        "description": "List the registered machines and the shares moving between them, as of the last heartbeat. Experimental: may change without notice.",
+        "summary": "Read fleet status"
       }
     },
-    "/api/experimental/artifacts": {
-      "get": {
-        "tags": ["experimental"],
-        "operationId": "experimental.artifacts.list",
-        "parameters": [
-          {
-            "name": "location",
-            "in": "query",
-            "schema": {
-              "type": "object",
-              "properties": {
-                "directory": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                }
-              },
-              "additionalProperties": false
-            },
-            "required": false
-          },
-          {
-            "name": "sessionID",
-            "in": "query",
-            "schema": {
-              "$ref": "#/components/schemas/Session.ID"
-            },
-            "required": false
-          },
-          {
-            "name": "provider",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            },
-            "required": false
-          }
-        ],
-        "security": [],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "location": {
-                      "$ref": "#/components/schemas/Location.PublicRef"
-                    },
-                    "data": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/Artifact.Info"
-                      }
-                    }
-                  },
-                  "required": ["location", "data"],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "InvalidRequestError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "UnauthorizedError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "ForbiddenError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ForbiddenErrorEncoded"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "SessionNotFoundError | LocationNotFoundError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/SessionNotFoundErrorEncoded"
-                    },
-                    {
-                      "$ref": "#/components/schemas/LocationNotFoundErrorEncoded"
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "ServiceUnavailableError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ServiceUnavailableErrorEncoded"
-                }
-              }
-            }
-          }
-        },
-        "description": "List published artifacts, newest update first. Experimental: needs experimental.artifacts in the Location's config and may change without notice.",
-        "summary": "List artifacts"
-      },
+    "/api/experimental/fleet/enabled": {
       "post": {
         "tags": ["experimental"],
-        "operationId": "experimental.artifacts.create",
-        "parameters": [
-          {
-            "name": "location",
-            "in": "query",
-            "schema": {
-              "type": "object",
-              "properties": {
-                "directory": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                }
-              },
-              "additionalProperties": false
-            },
-            "required": false
-          }
-        ],
-        "security": [],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "location": {
-                      "$ref": "#/components/schemas/Location.PublicRef"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/Artifact.Info"
-                    }
-                  },
-                  "required": ["location", "data"],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "InvalidRequestError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "UnauthorizedError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "ForbiddenError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ForbiddenErrorEncoded"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "ProviderNotFoundError | SessionNotFoundError | LocationNotFoundError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/ProviderNotFoundErrorEncoded"
-                    },
-                    {
-                      "$ref": "#/components/schemas/SessionNotFoundErrorEncoded"
-                    },
-                    {
-                      "$ref": "#/components/schemas/LocationNotFoundErrorEncoded"
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "ServiceUnavailableError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ServiceUnavailableErrorEncoded"
-                }
-              }
-            }
-          }
-        },
-        "description": "Publish a new artifact through the selected or default artifact provider. Experimental: needs experimental.artifacts in the Location's config and may change without notice.",
-        "summary": "Create artifact",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Artifact.CreateInput"
-              }
-            }
-          },
-          "required": true
-        }
-      }
-    },
-    "/api/experimental/artifacts/{artifactID}": {
-      "get": {
-        "tags": ["experimental"],
-        "operationId": "experimental.artifacts.get",
-        "parameters": [
-          {
-            "name": "artifactID",
-            "in": "path",
-            "schema": {
-              "$ref": "#/components/schemas/Artifact.ID"
-            },
-            "required": true
-          },
-          {
-            "name": "location",
-            "in": "query",
-            "schema": {
-              "type": "object",
-              "properties": {
-                "directory": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                }
-              },
-              "additionalProperties": false
-            },
-            "required": false
-          }
-        ],
-        "security": [],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "location": {
-                      "$ref": "#/components/schemas/Location.PublicRef"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/Artifact.Content"
-                    }
-                  },
-                  "required": ["location", "data"],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "InvalidRequestError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "UnauthorizedError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "ForbiddenError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ForbiddenErrorEncoded"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "ArtifactNotFoundError | LocationNotFoundError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/ArtifactNotFoundErrorEncoded"
-                    },
-                    {
-                      "$ref": "#/components/schemas/LocationNotFoundErrorEncoded"
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "ServiceUnavailableError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ServiceUnavailableErrorEncoded"
-                }
-              }
-            }
-          }
-        },
-        "description": "Read an artifact's metadata and file contents. Experimental: needs experimental.artifacts in the Location's config and may change without notice.",
-        "summary": "Read artifact"
-      },
-      "patch": {
-        "tags": ["experimental"],
-        "operationId": "experimental.artifacts.update",
-        "parameters": [
-          {
-            "name": "artifactID",
-            "in": "path",
-            "schema": {
-              "$ref": "#/components/schemas/Artifact.ID"
-            },
-            "required": true
-          },
-          {
-            "name": "location",
-            "in": "query",
-            "schema": {
-              "type": "object",
-              "properties": {
-                "directory": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                }
-              },
-              "additionalProperties": false
-            },
-            "required": false
-          }
-        ],
-        "security": [],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "location": {
-                      "$ref": "#/components/schemas/Location.PublicRef"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/Artifact.Info"
-                    }
-                  },
-                  "required": ["location", "data"],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "InvalidRequestError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "UnauthorizedError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "ForbiddenError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ForbiddenErrorEncoded"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "SessionNotFoundError | ArtifactNotFoundError | LocationNotFoundError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/SessionNotFoundErrorEncoded"
-                    },
-                    {
-                      "$ref": "#/components/schemas/ArtifactNotFoundErrorEncoded"
-                    },
-                    {
-                      "$ref": "#/components/schemas/LocationNotFoundErrorEncoded"
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "ServiceUnavailableError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ServiceUnavailableErrorEncoded"
-                }
-              }
-            }
-          }
-        },
-        "description": "Replace an artifact's files at the same ID and URL. Experimental: needs experimental.artifacts in the Location's config and may change without notice.",
-        "summary": "Update artifact",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Artifact.UpdateInput"
-              }
-            }
-          },
-          "required": true
-        }
-      },
-      "delete": {
-        "tags": ["experimental"],
-        "operationId": "experimental.artifacts.delete",
-        "parameters": [
-          {
-            "name": "artifactID",
-            "in": "path",
-            "schema": {
-              "$ref": "#/components/schemas/Artifact.ID"
-            },
-            "required": true
-          },
-          {
-            "name": "location",
-            "in": "query",
-            "schema": {
-              "type": "object",
-              "properties": {
-                "directory": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                }
-              },
-              "additionalProperties": false
-            },
-            "required": false
-          }
-        ],
+        "operationId": "experimental.fleet.setEnabled",
+        "parameters": [],
         "security": [],
         "responses": {
           "204": {
@@ -15213,93 +15224,56 @@
                 }
               }
             }
-          },
-          "403": {
-            "description": "ForbiddenError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ForbiddenErrorEncoded"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "ArtifactNotFoundError | LocationNotFoundError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/ArtifactNotFoundErrorEncoded"
-                    },
-                    {
-                      "$ref": "#/components/schemas/LocationNotFoundErrorEncoded"
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "ServiceUnavailableError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ServiceUnavailableErrorEncoded"
-                }
-              }
-            }
           }
         },
-        "description": "Remove an artifact and its stored files. Experimental: needs experimental.artifacts in the Location's config and may change without notice.",
-        "summary": "Delete artifact"
+        "description": "Start or stop registration and heartbeats for this server. The desktop app applies its cross-device switch here. Experimental: may change without notice.",
+        "summary": "Enable or disable fleet membership",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  }
+                },
+                "required": ["enabled"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        }
       }
     },
-    "/api/experimental/artifacts/{artifactID}/view/*": {
-      "get": {
+    "/api/experimental/fleet/share": {
+      "post": {
         "tags": ["experimental"],
-        "operationId": "experimental.artifacts.view",
-        "parameters": [
-          {
-            "name": "artifactID",
-            "in": "path",
-            "schema": {
-              "$ref": "#/components/schemas/Artifact.ID"
-            },
-            "required": true
-          },
-          {
-            "name": "location",
-            "in": "query",
-            "schema": {
-              "type": "object",
-              "properties": {
-                "directory": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                }
-              },
-              "additionalProperties": false
-            },
-            "required": false
-          }
-        ],
+        "operationId": "experimental.fleet.share",
+        "parameters": [],
         "security": [],
         "responses": {
           "200": {
             "description": "Success",
             "content": {
-              "application/octet-stream": {
+              "application/json": {
                 "schema": {
-                  "type": "string",
-                  "format": "binary"
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["id"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["data"],
+                  "additionalProperties": false
                 }
               }
             }
@@ -15324,32 +15298,12 @@
               }
             }
           },
-          "403": {
-            "description": "ForbiddenError",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ForbiddenErrorEncoded"
-                }
-              }
-            }
-          },
           "404": {
-            "description": "FileNotFoundError | ArtifactNotFoundError | LocationNotFoundError",
+            "description": "SessionNotFoundError",
             "content": {
               "application/json": {
                 "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/FileNotFoundErrorEncoded"
-                    },
-                    {
-                      "$ref": "#/components/schemas/ArtifactNotFoundErrorEncoded"
-                    },
-                    {
-                      "$ref": "#/components/schemas/LocationNotFoundErrorEncoded"
-                    }
-                  ]
+                  "$ref": "#/components/schemas/SessionNotFoundErrorEncoded"
                 }
               }
             }
@@ -15365,8 +15319,29 @@
             }
           }
         },
-        "description": "Serve HTML and static files from the local provider. Experimental: needs experimental.artifacts in the Location's config and may change without notice.",
-        "summary": "View local artifact"
+        "description": "Send a session, and the ancestors an importer needs, to another registered machine. The destination imports it, keeps its own location, and compacts it once. Experimental: may change without notice.",
+        "summary": "Share session",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "sessionID": {
+                    "$ref": "#/components/schemas/Session.ID"
+                  },
+                  "target": {
+                    "type": "string",
+                    "description": "Machine ID of the destination."
+                  }
+                },
+                "required": ["sessionID", "target"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        }
       }
     },
     "/api/experimental/job": {
@@ -17808,11 +17783,171 @@
             }
           }
         },
-        "description": "List every knowledge library this server has a copy of, with its index status and the model that indexed it. Experimental: may change without compatibility guarantees.",
+        "description": "List every knowledge library this server has a copy of, with its index status. `embeddedChunkCount` reports how many slices carry a vector; below `chunkCount`, search is running on keywords for the rest. Experimental: may change without compatibility guarantees.",
         "summary": "List knowledge libraries"
+      },
+      "post": {
+        "tags": ["experimental"],
+        "operationId": "experimental.knowledge.create",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Knowledge.Info",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Knowledge.Info"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "InvalidRequestError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "Create an empty library the server owns. The server assigns the id, so the desktop app holds no library record of its own. Experimental: may change without compatibility guarantees.",
+        "summary": "Create knowledge library",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Knowledge.CreateInput"
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/api/experimental/knowledge/library/{libraryID}": {
+      "get": {
+        "tags": ["experimental"],
+        "operationId": "experimental.knowledge.library",
+        "parameters": [
+          {
+            "name": "libraryID",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Knowledge.Info",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Knowledge.Info"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "InvalidRequestError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "One library with its index status, totals, folders and sources. Experimental: may change without compatibility guarantees.",
+        "summary": "Read knowledge library"
       }
     },
     "/api/experimental/knowledge/{libraryID}": {
+      "patch": {
+        "tags": ["experimental"],
+        "operationId": "experimental.knowledge.update",
+        "parameters": [
+          {
+            "name": "libraryID",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Knowledge.Info",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Knowledge.Info"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "InvalidRequestError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "Rename a library, edit its description, pin it, or record that it was opened. `null` clears a field; an omitted field is left alone. Experimental: may change without compatibility guarantees.",
+        "summary": "Update knowledge library",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Knowledge.UpdateInput"
+              }
+            }
+          },
+          "required": true
+        }
+      },
       "put": {
         "tags": ["experimental"],
         "operationId": "experimental.knowledge.sync",
@@ -17859,7 +17994,7 @@
             }
           }
         },
-        "description": "Replace a library's stored documents with the text the desktop app just read. Unchanged content keeps the current index; changed content rebuilds it in the background. Experimental: may change without compatibility guarantees.",
+        "description": "Replace a library's stored documents with the text the desktop app just read. Unchanged content keeps the current index; changed content rebuilds it in the background. Indexing reports `failed` when a configured embedding runtime cannot be reached. Experimental: may change without compatibility guarantees.",
         "summary": "Sync knowledge library",
         "requestBody": {
           "content": {
@@ -17913,6 +18048,448 @@
         },
         "description": "Delete the server copy of a library, including its documents, chunks, and assignments. Experimental: may change without compatibility guarantees.",
         "summary": "Remove knowledge library"
+      }
+    },
+    "/api/experimental/knowledge/{libraryID}/document-list": {
+      "get": {
+        "tags": ["experimental"],
+        "operationId": "experimental.knowledge.document-list",
+        "parameters": [
+          {
+            "name": "libraryID",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Knowledge.DocumentInfo"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "InvalidRequestError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "Everything a library holds, as list entries. The text stays on the server and is read one document at a time. Experimental: may change without compatibility guarantees.",
+        "summary": "List knowledge documents"
+      }
+    },
+    "/api/experimental/knowledge/{libraryID}/document-patch": {
+      "patch": {
+        "tags": ["experimental"],
+        "operationId": "experimental.knowledge.patch-documents",
+        "parameters": [
+          {
+            "name": "libraryID",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "204": {
+            "description": "<No Content>"
+          },
+          "400": {
+            "description": "InvalidRequestError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "Apply one change to the listed documents: file them into a folder, rename them, pin them, move them to the trash or restore them, or set and clear an import flag. Experimental: may change without compatibility guarantees.",
+        "summary": "Update knowledge documents",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Knowledge.DocumentPatch"
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/api/experimental/knowledge/{libraryID}/discards": {
+      "get": {
+        "tags": ["experimental"],
+        "operationId": "experimental.knowledge.discards",
+        "parameters": [
+          {
+            "name": "libraryID",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Knowledge.Discard"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "InvalidRequestError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "Every file an import left out, with the rule that dropped it or the document it matched. Experimental: may change without compatibility guarantees.",
+        "summary": "List knowledge discards"
+      }
+    },
+    "/api/experimental/knowledge/{libraryID}/folders": {
+      "post": {
+        "tags": ["experimental"],
+        "operationId": "experimental.knowledge.add-folder",
+        "parameters": [
+          {
+            "name": "libraryID",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "204": {
+            "description": "<No Content>"
+          },
+          "400": {
+            "description": "InvalidRequestError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "Add a folder the user files documents into. Experimental: may change without compatibility guarantees.",
+        "summary": "Create knowledge folder",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Knowledge.FolderInput"
+              }
+            }
+          },
+          "required": true
+        }
+      },
+      "delete": {
+        "tags": ["experimental"],
+        "operationId": "experimental.knowledge.remove-folder",
+        "parameters": [
+          {
+            "name": "libraryID",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "204": {
+            "description": "<No Content>"
+          },
+          "400": {
+            "description": "InvalidRequestError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "Remove a folder the user created. The documents stay. Experimental: may change without compatibility guarantees.",
+        "summary": "Remove knowledge folder",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Knowledge.FolderInput"
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/api/experimental/knowledge/document": {
+      "get": {
+        "tags": ["experimental"],
+        "operationId": "experimental.knowledge.document",
+        "parameters": [
+          {
+            "name": "libraryID",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "text": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["text"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "InvalidRequestError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "Return the stored text of one document, so the desktop app can preview or export it without a local copy. Experimental: may change without compatibility guarantees.",
+        "summary": "Read a knowledge document"
+      }
+    },
+    "/api/experimental/knowledge/documents": {
+      "delete": {
+        "tags": ["experimental"],
+        "operationId": "experimental.knowledge.documents",
+        "parameters": [
+          {
+            "name": "libraryID",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "204": {
+            "description": "<No Content>"
+          },
+          "400": {
+            "description": "InvalidRequestError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "Delete documents and their indexed slices from a library. The library itself stays. Experimental: may change without compatibility guarantees.",
+        "summary": "Remove knowledge documents",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "paths": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": ["paths"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/api/experimental/knowledge/{libraryID}/index": {
+      "post": {
+        "tags": ["experimental"],
+        "operationId": "experimental.knowledge.index",
+        "parameters": [
+          {
+            "name": "libraryID",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "204": {
+            "description": "<No Content>"
+          },
+          "400": {
+            "description": "InvalidRequestError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "Rebuild a library's index on the server: embed slices that are still missing a vector. Experimental: may change without compatibility guarantees.",
+        "summary": "Reindex knowledge library"
       }
     },
     "/api/experimental/knowledge/search": {
@@ -18087,7 +18664,7 @@
             }
           }
         },
-        "description": "Let a Project search a library. The first assignment indexes the library with the Project's free model. Experimental: may change without compatibility guarantees.",
+        "description": "Let a Project search a library. The first assignment indexes any slices that are still missing a vector. Experimental: may change without compatibility guarantees.",
         "summary": "Assign knowledge library"
       },
       "delete": {
@@ -18211,160 +18788,6 @@
           }
         },
         "required": ["_tag", "agentID", "message"],
-        "additionalProperties": false
-      },
-      "Artifact.Capability": {
-        "type": "string",
-        "enum": ["static", "server-code", "sqlite", "durable-objects"]
-      },
-      "Artifact.Content": {
-        "type": "object",
-        "properties": {
-          "info": {
-            "$ref": "#/components/schemas/Artifact.Info"
-          },
-          "files": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "string"
-            }
-          }
-        },
-        "required": ["info", "files"],
-        "additionalProperties": false
-      },
-      "Artifact.CreateInput": {
-        "type": "object",
-        "properties": {
-          "title": {
-            "type": "string"
-          },
-          "files": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "string"
-            }
-          },
-          "entry": {
-            "type": "string"
-          },
-          "provider": {
-            "type": "string"
-          },
-          "sessionID": {
-            "$ref": "#/components/schemas/Session.ID"
-          }
-        },
-        "required": ["title", "files"],
-        "additionalProperties": false
-      },
-      "Artifact.ID": {
-        "type": "string",
-        "pattern": "^art_"
-      },
-      "Artifact.Info": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "$ref": "#/components/schemas/Artifact.ID"
-          },
-          "provider": {
-            "$ref": "#/components/schemas/Artifact.ProviderIDEncoded"
-          },
-          "sessionID": {
-            "$ref": "#/components/schemas/Session.ID"
-          },
-          "title": {
-            "type": "string"
-          },
-          "entry": {
-            "type": "string"
-          },
-          "url": {
-            "type": "string"
-          },
-          "time": {
-            "$ref": "#/components/schemas/Artifact.Time"
-          }
-        },
-        "required": ["id", "provider", "title", "entry", "url", "time"],
-        "additionalProperties": false
-      },
-      "Artifact.Provider": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "$ref": "#/components/schemas/Artifact.ProviderIDEncoded"
-          },
-          "name": {
-            "type": "string"
-          },
-          "capabilities": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Artifact.Capability"
-            }
-          },
-          "default": {
-            "type": "boolean"
-          }
-        },
-        "required": ["id", "name", "capabilities", "default"],
-        "additionalProperties": false
-      },
-      "Artifact.ProviderIDEncoded": {
-        "type": "string"
-      },
-      "Artifact.Time": {
-        "type": "object",
-        "properties": {
-          "created": {
-            "type": "number"
-          },
-          "updated": {
-            "type": "number"
-          }
-        },
-        "required": ["created", "updated"],
-        "additionalProperties": false
-      },
-      "Artifact.UpdateInput": {
-        "type": "object",
-        "properties": {
-          "title": {
-            "type": "string"
-          },
-          "files": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "string"
-            }
-          },
-          "entry": {
-            "type": "string"
-          },
-          "sessionID": {
-            "$ref": "#/components/schemas/Session.ID"
-          }
-        },
-        "required": ["files"],
-        "additionalProperties": false
-      },
-      "ArtifactNotFoundErrorEncoded": {
-        "type": "object",
-        "properties": {
-          "_tag": {
-            "type": "string",
-            "enum": ["ArtifactNotFoundError"]
-          },
-          "artifactID": {
-            "type": "string"
-          },
-          "message": {
-            "type": "string"
-          }
-        },
-        "required": ["_tag", "artifactID", "message"],
         "additionalProperties": false
       },
       "Catalog.Category": {
@@ -19053,9 +19476,6 @@
                 ]
               },
               "schedules": {
-                "type": "boolean"
-              },
-              "artifacts": {
                 "type": "boolean"
               },
               "subagent_depth": {
@@ -20322,6 +20742,153 @@
           }
         },
         "required": ["path"],
+        "additionalProperties": false
+      },
+      "Fleet.Incoming": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "source": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "name"],
+            "additionalProperties": false
+          },
+          "sessionID": {
+            "$ref": "#/components/schemas/Session.ID"
+          },
+          "title": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": ["id", "source", "sessionID", "title", "createdAt"],
+        "additionalProperties": false
+      },
+      "Fleet.Machine": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "platform": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "lastSeen": {
+            "type": "string"
+          },
+          "online": {
+            "type": "boolean"
+          }
+        },
+        "required": ["id", "name", "platform", "version", "lastSeen", "online"],
+        "additionalProperties": false
+      },
+      "Fleet.Outgoing": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "target": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "name"],
+            "additionalProperties": false
+          },
+          "sessionID": {
+            "$ref": "#/components/schemas/Session.ID"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["pending", "imported", "failed"]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["id", "target", "sessionID", "title", "status"],
+        "additionalProperties": false
+      },
+      "Fleet.Status": {
+        "type": "object",
+        "properties": {
+          "machine": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "platform": {
+                "type": "string"
+              },
+              "version": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "name", "platform", "version"],
+            "additionalProperties": false
+          },
+          "reachable": {
+            "type": "boolean"
+          },
+          "machines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Fleet.Machine"
+            }
+          },
+          "incoming": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Fleet.Incoming"
+            }
+          },
+          "outgoing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Fleet.Outgoing"
+            }
+          }
+        },
+        "required": ["machine", "reachable", "machines", "incoming", "outgoing"],
         "additionalProperties": false
       },
       "ForbiddenErrorEncoded": {
@@ -22757,6 +23324,42 @@
         "required": ["started"],
         "additionalProperties": false
       },
+      "Knowledge.CreateInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      },
+      "Knowledge.Discard": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "$ref": "#/components/schemas/Knowledge.DiscardReason"
+          },
+          "path": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "matched": {
+            "type": "string"
+          }
+        },
+        "required": ["reason", "path", "name"],
+        "additionalProperties": false
+      },
+      "Knowledge.DiscardReason": {
+        "type": "string",
+        "enum": ["duplicate", "similar", "unsupported", "noise", "tooLarge", "empty"]
+      },
       "Knowledge.Document": {
         "type": "object",
         "properties": {
@@ -22774,16 +23377,208 @@
             "minimum": 0,
             "maximum": 9007199254740991
           },
+          "root": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "hash": {
+            "type": "string"
+          },
+          "signature": {
+            "type": "string"
+          },
+          "length": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
           "text": {
             "type": "string"
           }
         },
-        "required": ["path", "name", "kind", "size", "text"],
+        "required": ["path", "name", "kind", "size", "root", "source", "hash", "signature", "length", "text"],
+        "additionalProperties": false
+      },
+      "Knowledge.DocumentInfo": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/Knowledge.DocumentKind"
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "root": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "hash": {
+            "type": "string"
+          },
+          "signature": {
+            "type": "string"
+          },
+          "length": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "chunkCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "embeddedChunkCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "label": {
+            "type": "string"
+          },
+          "folder": {
+            "type": "string"
+          },
+          "favorite": {
+            "type": "boolean"
+          },
+          "openedAt": {
+            "type": "number"
+          },
+          "updatedAt": {
+            "type": "number"
+          },
+          "deletedAt": {
+            "type": "number"
+          },
+          "flag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "name",
+          "kind",
+          "size",
+          "root",
+          "source",
+          "hash",
+          "signature",
+          "length",
+          "favorite",
+          "updatedAt"
+        ],
         "additionalProperties": false
       },
       "Knowledge.DocumentKind": {
         "type": "string",
         "enum": ["document", "spreadsheet", "text"]
+      },
+      "Knowledge.DocumentPatch": {
+        "type": "object",
+        "properties": {
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "folder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "favorite": {
+            "type": "boolean"
+          },
+          "opened": {
+            "type": "boolean"
+          },
+          "deleted": {
+            "type": "boolean"
+          },
+          "flag": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["paths"],
+        "additionalProperties": false
+      },
+      "Knowledge.FolderInput": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": ["path"],
+        "additionalProperties": false
+      },
+      "Knowledge.ImportStats": {
+        "type": "object",
+        "properties": {
+          "scanned": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "kept": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "duplicates": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "similar": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "skipped": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": ["scanned", "kept", "duplicates", "similar", "skipped"],
+        "additionalProperties": false
       },
       "Knowledge.Info": {
         "type": "object",
@@ -22797,20 +23592,8 @@
           "description": {
             "type": "string"
           },
-          "summary": {
-            "type": "string"
-          },
-          "keywords": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
           "status": {
             "$ref": "#/components/schemas/Knowledge.Status"
-          },
-          "model": {
-            "type": "string"
           },
           "documentCount": {
             "type": "integer",
@@ -22822,8 +23605,34 @@
             "minimum": 0,
             "maximum": 9007199254740991
           },
+          "embeddedChunkCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
           "indexedAt": {
             "type": "number"
+          },
+          "favorite": {
+            "type": "boolean"
+          },
+          "openedAt": {
+            "type": "number"
+          },
+          "folders": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "stats": {
+            "$ref": "#/components/schemas/Knowledge.ImportStats"
           },
           "time": {
             "type": "object",
@@ -22839,7 +23648,19 @@
             "additionalProperties": false
           }
         },
-        "required": ["id", "name", "keywords", "status", "documentCount", "chunkCount", "time"],
+        "required": [
+          "id",
+          "name",
+          "status",
+          "documentCount",
+          "chunkCount",
+          "embeddedChunkCount",
+          "favorite",
+          "folders",
+          "sources",
+          "stats",
+          "time"
+        ],
         "additionalProperties": false
       },
       "Knowledge.SearchHit": {
@@ -22882,7 +23703,7 @@
       },
       "Knowledge.Status": {
         "type": "string",
-        "enum": ["empty", "indexing", "ready", "stale", "failed"]
+        "enum": ["empty", "indexing", "ready", "failed"]
       },
       "Knowledge.SyncInput": {
         "type": "object",
@@ -22898,9 +23719,49 @@
             "items": {
               "$ref": "#/components/schemas/Knowledge.Document"
             }
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "stats": {
+            "$ref": "#/components/schemas/Knowledge.ImportStats"
+          },
+          "discards": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Knowledge.Discard"
+            }
           }
         },
-        "required": ["name", "documents"],
+        "required": ["name", "documents", "sources", "stats", "discards"],
+        "additionalProperties": false
+      },
+      "Knowledge.UpdateInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "favorite": {
+            "type": "boolean"
+          },
+          "opened": {
+            "type": "boolean"
+          }
+        },
         "additionalProperties": false
       },
       "Location.PublicInfo": {
@@ -24186,6 +25047,12 @@
           "description": {
             "type": "string"
           },
+          "author": {
+            "type": "string"
+          },
+          "repository": {
+            "type": "string"
+          },
           "category": {
             "$ref": "#/components/schemas/Catalog.Category"
           },
@@ -24352,6 +25219,9 @@
           "display": {
             "$ref": "#/components/schemas/Plugin.Display"
           },
+          "details": {
+            "type": "string"
+          },
           "runtime": {
             "$ref": "#/components/schemas/Plugin.Runtime"
           }
@@ -24368,6 +25238,9 @@
           "display": {
             "$ref": "#/components/schemas/Plugin.Display"
           },
+          "details": {
+            "type": "string"
+          },
           "runtime": {
             "$ref": "#/components/schemas/PluginManifest.Runtime"
           },
@@ -24381,6 +25254,15 @@
                 },
                 "file": {
                   "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "sha256": {
+                  "type": "string"
+                },
+                "size": {
+                  "type": "number"
                 }
               },
               "required": ["version", "file"],
@@ -24531,6 +25413,9 @@
                 "enum": ["local"]
               },
               "path": {
+                "type": "string"
+              },
+              "version": {
                 "type": "string"
               }
             },
@@ -24718,6 +25603,11 @@
             "maximum": 9007199254740991
           },
           "archived": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "trashed": {
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991
@@ -26008,6 +26898,12 @@
             "$ref": "#/components/schemas/session.unarchived"
           },
           {
+            "$ref": "#/components/schemas/session.trashed"
+          },
+          {
+            "$ref": "#/components/schemas/session.restored"
+          },
+          {
             "$ref": "#/components/schemas/session.pinned"
           },
           {
@@ -26202,7 +27098,7 @@
       },
       "Session.Inbox.Delivery": {
         "type": "string",
-        "enum": ["steer", "queue"]
+        "enum": ["steer", "kinbox"]
       },
       "Session.Inbox.Info": {
         "anyOf": [
@@ -26536,6 +27432,9 @@
                 "type": "number"
               },
               "archived": {
+                "type": "number"
+              },
+              "trashed": {
                 "type": "number"
               },
               "pinned": {
@@ -28559,6 +29458,12 @@
             "$ref": "#/components/schemas/session.unarchived"
           },
           {
+            "$ref": "#/components/schemas/session.trashed"
+          },
+          {
+            "$ref": "#/components/schemas/session.restored"
+          },
+          {
             "$ref": "#/components/schemas/session.pinned"
           },
           {
@@ -28767,9 +29672,6 @@
           },
           {
             "$ref": "#/components/schemas/websearch.updated"
-          },
-          {
-            "$ref": "#/components/schemas/artifact.updated"
           },
           {
             "$ref": "#/components/schemas/SessionStatusUpdated"
@@ -29340,34 +30242,6 @@
           "type": {
             "type": "string",
             "enum": ["agent.updated"]
-          },
-          "location": {
-            "$ref": "#/components/schemas/Location.Ref"
-          },
-          "data": {
-            "not": {
-              "type": "null"
-            }
-          }
-        },
-        "required": ["id", "created", "type", "data"],
-        "additionalProperties": false
-      },
-      "artifact.updated": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "$ref": "#/components/schemas/Event.ID"
-          },
-          "created": {
-            "type": "number"
-          },
-          "metadata": {
-            "type": "object"
-          },
-          "type": {
-            "type": "string",
-            "enum": ["artifact.updated"]
           },
           "location": {
             "$ref": "#/components/schemas/Location.Ref"
@@ -32065,6 +32939,55 @@
         "required": ["id", "created", "type", "durable", "data"],
         "additionalProperties": false
       },
+      "session.restored": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Event.ID"
+          },
+          "created": {
+            "type": "number"
+          },
+          "metadata": {
+            "type": "object"
+          },
+          "type": {
+            "type": "string",
+            "enum": ["session.restored"]
+          },
+          "durable": {
+            "type": "object",
+            "properties": {
+              "aggregateID": {
+                "type": "string"
+              },
+              "seq": {
+                "$ref": "#/components/schemas/Event.Seq"
+              },
+              "version": {
+                "$ref": "#/components/schemas/Event.VersionEncoded_c77c5abcb68d"
+              }
+            },
+            "required": ["aggregateID", "seq", "version"],
+            "additionalProperties": false
+          },
+          "location": {
+            "$ref": "#/components/schemas/Location.Ref"
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "sessionID": {
+                "$ref": "#/components/schemas/Session.ID"
+              }
+            },
+            "required": ["sessionID"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["id", "created", "type", "durable", "data"],
+        "additionalProperties": false
+      },
       "session.retry.scheduled": {
         "type": "object",
         "properties": {
@@ -32748,7 +33671,12 @@
                       "minimum": 0,
                       "maximum": 9007199254740991
                     },
-                    "text": {
+                    "bytes": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "hash": {
                       "type": "string"
                     },
                     "items": {
@@ -32764,16 +33692,21 @@
                             "minimum": 0,
                             "maximum": 9007199254740991
                           },
-                          "text": {
+                          "bytes": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "hash": {
                             "type": "string"
                           }
                         },
-                        "required": ["name", "chars", "text"],
+                        "required": ["name", "chars", "bytes", "hash"],
                         "additionalProperties": false
                       }
                     }
                   },
-                  "required": ["key", "chars", "text"],
+                  "required": ["key", "chars", "bytes", "hash"],
                   "additionalProperties": false
                 }
               }
@@ -33475,6 +34408,55 @@
               }
             },
             "required": ["sessionID", "assistantMessageID", "id", "content", "executed"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["id", "created", "type", "durable", "data"],
+        "additionalProperties": false
+      },
+      "session.trashed": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Event.ID"
+          },
+          "created": {
+            "type": "number"
+          },
+          "metadata": {
+            "type": "object"
+          },
+          "type": {
+            "type": "string",
+            "enum": ["session.trashed"]
+          },
+          "durable": {
+            "type": "object",
+            "properties": {
+              "aggregateID": {
+                "type": "string"
+              },
+              "seq": {
+                "$ref": "#/components/schemas/Event.Seq"
+              },
+              "version": {
+                "$ref": "#/components/schemas/Event.VersionEncoded_c77c5abcb68d"
+              }
+            },
+            "required": ["aggregateID", "seq", "version"],
+            "additionalProperties": false
+          },
+          "location": {
+            "$ref": "#/components/schemas/Location.Ref"
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "sessionID": {
+                "$ref": "#/components/schemas/Session.ID"
+              }
+            },
+            "required": ["sessionID"],
             "additionalProperties": false
           }
         },

@@ -1,5 +1,4 @@
 export { Agent } from "./agent.js"
-export { Artifact } from "./artifact.js"
 export { Catalog } from "./catalog.js"
 export { Command } from "./command.js"
 export { Config } from "./config.js"

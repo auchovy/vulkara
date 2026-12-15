@@ -38,7 +38,6 @@ import type { Command } from "@vulkara/schema/command"
 import type { VulkaraEvent } from "@vulkara/protocol/groups/event"
 import type { Pty } from "@vulkara/schema/pty"
 import type { Schedule } from "@vulkara/schema/schedule"
-import type { Artifact } from "@vulkara/schema/artifact"
 import type { Job } from "@vulkara/schema/job"
 import type { Reference } from "@vulkara/schema/reference"
 import type { Worktree } from "@vulkara/schema/worktree"
@@ -2611,7 +2610,6 @@ export type EventSubscribeInput = {
         | "form.replied"
         | "form.cancelled"
         | "websearch.updated"
-        | "artifact.updated"
         | "session.status"
         | "session.idle"
         | "tui.prompt.append"
@@ -2920,74 +2918,6 @@ export type ExperimentalSearchMessagesOperation<E = never> = (
   input: ExperimentalSearchMessagesInput,
 ) => Effect.Effect<ExperimentalSearchMessagesOutput, E>
 
-export type ExperimentalArtifactsProvidersInput = {
-  readonly location?: { readonly directory?: string | undefined } | undefined
-}
-export type ExperimentalArtifactsProvidersOutput = {
-  readonly location: Location.PublicRef
-  readonly data: ReadonlyArray<Artifact.Provider>
-}
-export type ExperimentalArtifactsProvidersOperation<E = never> = (
-  input?: ExperimentalArtifactsProvidersInput,
-) => Effect.Effect<ExperimentalArtifactsProvidersOutput, E>
-
-export type ExperimentalArtifactsListInput = {
-  readonly location?: { readonly directory?: string | undefined } | undefined
-  readonly sessionID?: Session.ID | undefined
-  readonly provider?: Artifact.ProviderID | undefined
-}
-export type ExperimentalArtifactsListOutput = {
-  readonly location: Location.PublicRef
-  readonly data: ReadonlyArray<Artifact.Info>
-}
-export type ExperimentalArtifactsListOperation<E = never> = (
-  input?: ExperimentalArtifactsListInput,
-) => Effect.Effect<ExperimentalArtifactsListOutput, E>
-
-export type ExperimentalArtifactsCreateInput = {
-  readonly location?: { readonly directory?: string | undefined } | undefined
-  readonly title: string
-  readonly files: { readonly [x: string]: string }
-  readonly entry?: string | undefined
-  readonly provider?: Artifact.ProviderID | undefined
-  readonly sessionID?: Session.ID | undefined
-}
-export type ExperimentalArtifactsCreateOutput = { readonly location: Location.PublicRef; readonly data: Artifact.Info }
-export type ExperimentalArtifactsCreateOperation<E = never> = (
-  input: ExperimentalArtifactsCreateInput,
-) => Effect.Effect<ExperimentalArtifactsCreateOutput, E>
-
-export type ExperimentalArtifactsGetInput = {
-  readonly artifactID: Artifact.ID
-  readonly location?: { readonly directory?: string | undefined } | undefined
-}
-export type ExperimentalArtifactsGetOutput = { readonly location: Location.PublicRef; readonly data: Artifact.Content }
-export type ExperimentalArtifactsGetOperation<E = never> = (
-  input: ExperimentalArtifactsGetInput,
-) => Effect.Effect<ExperimentalArtifactsGetOutput, E>
-
-export type ExperimentalArtifactsUpdateInput = {
-  readonly artifactID: Artifact.ID
-  readonly location?: { readonly directory?: string | undefined } | undefined
-  readonly title?: string | undefined
-  readonly files: { readonly [x: string]: string }
-  readonly entry?: string | undefined
-  readonly sessionID?: Session.ID | undefined
-}
-export type ExperimentalArtifactsUpdateOutput = { readonly location: Location.PublicRef; readonly data: Artifact.Info }
-export type ExperimentalArtifactsUpdateOperation<E = never> = (
-  input: ExperimentalArtifactsUpdateInput,
-) => Effect.Effect<ExperimentalArtifactsUpdateOutput, E>
-
-export type ExperimentalArtifactsDeleteInput = {
-  readonly artifactID: Artifact.ID
-  readonly location?: { readonly directory?: string | undefined } | undefined
-}
-export type ExperimentalArtifactsDeleteOutput = void
-export type ExperimentalArtifactsDeleteOperation<E = never> = (
-  input: ExperimentalArtifactsDeleteInput,
-) => Effect.Effect<ExperimentalArtifactsDeleteOutput, E>
-
 export type ExperimentalFleetStatusOutput = {
   readonly machine: { readonly id: string; readonly name: string; readonly platform: string; readonly version: string }
   readonly reachable: boolean
@@ -3094,14 +3024,6 @@ export interface ExperimentalApi<E = never> {
     readonly delete: ExperimentalScheduleDeleteOperation<E>
   }
   readonly search: { readonly messages: ExperimentalSearchMessagesOperation<E> }
-  readonly artifacts: {
-    readonly providers: ExperimentalArtifactsProvidersOperation<E>
-    readonly list: ExperimentalArtifactsListOperation<E>
-    readonly create: ExperimentalArtifactsCreateOperation<E>
-    readonly get: ExperimentalArtifactsGetOperation<E>
-    readonly update: ExperimentalArtifactsUpdateOperation<E>
-    readonly delete: ExperimentalArtifactsDeleteOperation<E>
-  }
   readonly fleet: {
     readonly status: ExperimentalFleetStatusOperation<E>
     readonly setEnabled: ExperimentalFleetSetEnabledOperation<E>

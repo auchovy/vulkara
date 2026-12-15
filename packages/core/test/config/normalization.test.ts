@@ -604,6 +604,13 @@ describe("ConfigNormalize", () => {
     ).toEqual({ policies: [{ action: "provider.use", resource: "*", effect: "deny" }] })
   })
 
+  test("ignores a retired experimental.artifacts value without rejecting the config", () => {
+    const result = normalized({ experimental: { artifacts: true, todo: true } })
+    expect(result.diagnostics).toEqual([])
+    expect(result.encoded.experimental).toEqual({ todo: true })
+    expect(decoded({ experimental: { artifacts: true } })).toBeInstanceOf(Info)
+  })
+
   test("converts legacy prefixed integration.use statements from config and MDM files", () => {
     expect(
       normalized({

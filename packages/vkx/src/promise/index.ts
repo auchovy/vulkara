@@ -4,7 +4,6 @@ export type { MemoryDomain, MemoryEntry } from "./memory.js"
 export * as Plugin from "./plugin.js"
 
 export { Agent } from "@vulkara/schema/agent"
-export { Artifact } from "@vulkara/schema/artifact"
 export { Command } from "@vulkara/schema/command"
 export { Connection } from "@vulkara/schema/connection"
 export { Credential } from "@vulkara/schema/credential"

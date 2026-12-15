@@ -302,18 +302,6 @@ import type {
   ExperimentalScheduleDeleteOutput,
   ExperimentalSearchMessagesInput,
   ExperimentalSearchMessagesOutput,
-  ExperimentalArtifactsProvidersInput,
-  ExperimentalArtifactsProvidersOutput,
-  ExperimentalArtifactsListInput,
-  ExperimentalArtifactsListOutput,
-  ExperimentalArtifactsCreateInput,
-  ExperimentalArtifactsCreateOutput,
-  ExperimentalArtifactsGetInput,
-  ExperimentalArtifactsGetOutput,
-  ExperimentalArtifactsUpdateInput,
-  ExperimentalArtifactsUpdateOutput,
-  ExperimentalArtifactsDeleteInput,
-  ExperimentalArtifactsDeleteOutput,
   ExperimentalFleetStatusOutput,
   ExperimentalFleetSetEnabledInput,
   ExperimentalFleetSetEnabledOutput,
@@ -1961,63 +1949,6 @@ const EndpointExperimentalSearchMessages =
       ),
     )
 
-const EndpointExperimentalArtifactsProviders =
-  (raw: RawClient["server.experimental"]) => (input?: ExperimentalArtifactsProvidersInput) =>
-    preserveEffect<ExperimentalArtifactsProvidersOutput>()(
-      raw["artifacts.providers"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
-    )
-
-const EndpointExperimentalArtifactsList =
-  (raw: RawClient["server.experimental"]) => (input?: ExperimentalArtifactsListInput) =>
-    preserveEffect<ExperimentalArtifactsListOutput>()(
-      raw["artifacts.list"]({
-        query: { location: input?.["location"], sessionID: input?.["sessionID"], provider: input?.["provider"] },
-      }).pipe(Effect.mapError(mapClientError)),
-    )
-
-const EndpointExperimentalArtifactsCreate =
-  (raw: RawClient["server.experimental"]) => (input: ExperimentalArtifactsCreateInput) =>
-    preserveEffect<ExperimentalArtifactsCreateOutput>()(
-      raw["artifacts.create"]({
-        query: { location: input["location"] },
-        payload: {
-          title: input["title"],
-          files: input["files"],
-          entry: input["entry"],
-          provider: input["provider"],
-          sessionID: input["sessionID"],
-        },
-      }).pipe(Effect.mapError(mapClientError)),
-    )
-
-const EndpointExperimentalArtifactsGet =
-  (raw: RawClient["server.experimental"]) => (input: ExperimentalArtifactsGetInput) =>
-    preserveEffect<ExperimentalArtifactsGetOutput>()(
-      raw["artifacts.get"]({
-        params: { artifactID: input["artifactID"] },
-        query: { location: input["location"] },
-      }).pipe(Effect.mapError(mapClientError)),
-    )
-
-const EndpointExperimentalArtifactsUpdate =
-  (raw: RawClient["server.experimental"]) => (input: ExperimentalArtifactsUpdateInput) =>
-    preserveEffect<ExperimentalArtifactsUpdateOutput>()(
-      raw["artifacts.update"]({
-        params: { artifactID: input["artifactID"] },
-        query: { location: input["location"] },
-        payload: { title: input["title"], files: input["files"], entry: input["entry"], sessionID: input["sessionID"] },
-      }).pipe(Effect.mapError(mapClientError)),
-    )
-
-const EndpointExperimentalArtifactsDelete =
-  (raw: RawClient["server.experimental"]) => (input: ExperimentalArtifactsDeleteInput) =>
-    preserveEffect<ExperimentalArtifactsDeleteOutput>()(
-      raw["artifacts.delete"]({
-        params: { artifactID: input["artifactID"] },
-        query: { location: input["location"] },
-      }).pipe(Effect.mapError(mapClientError)),
-    )
-
 const EndpointExperimentalFleetStatus = (raw: RawClient["server.experimental"]) => () =>
   preserveEffect<ExperimentalFleetStatusOutput>()(
     raw["fleet.status"]({}).pipe(
@@ -2083,14 +2014,6 @@ const adaptGroupExperimental = (raw: RawClient["server.experimental"]) => ({
     delete: EndpointExperimentalScheduleDelete(raw),
   },
   search: { messages: EndpointExperimentalSearchMessages(raw) },
-  artifacts: {
-    providers: EndpointExperimentalArtifactsProviders(raw),
-    list: EndpointExperimentalArtifactsList(raw),
-    create: EndpointExperimentalArtifactsCreate(raw),
-    get: EndpointExperimentalArtifactsGet(raw),
-    update: EndpointExperimentalArtifactsUpdate(raw),
-    delete: EndpointExperimentalArtifactsDelete(raw),
-  },
   fleet: {
     status: EndpointExperimentalFleetStatus(raw),
     setEnabled: EndpointExperimentalFleetSetEnabled(raw),

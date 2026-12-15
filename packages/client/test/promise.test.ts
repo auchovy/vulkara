@@ -62,7 +62,6 @@ test("exposes every standard HTTP API group", () => {
     "persistentPty",
     "media",
     "schedule",
-    "artifacts",
     "job",
     "migration",
     "usage",

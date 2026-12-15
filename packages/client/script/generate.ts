@@ -8,7 +8,6 @@ import {
   promiseOmitEndpoints,
 } from "@vulkara/protocol/client"
 import { Agent } from "@vulkara/schema/agent"
-import { Artifact } from "@vulkara/schema/artifact"
 import { Command } from "@vulkara/schema/command"
 import { Config } from "@vulkara/schema/config"
 import { Credential } from "@vulkara/schema/credential"
@@ -66,7 +65,6 @@ const effectContract = compile(ClientApi, {
 })
 const effectTypeReferences = [
   ...namespaceTypes("Agent", "@vulkara/schema/agent", Agent),
-  ...namespaceTypes("Artifact", "@vulkara/schema/artifact", Artifact),
   ...namespaceTypes("Command", "@vulkara/schema/command", Command),
   ...namespaceTypes("Config", "@vulkara/schema/config", Config),
   ...namespaceTypes("Credential", "@vulkara/schema/credential", Credential),

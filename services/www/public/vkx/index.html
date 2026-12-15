@@ -1946,7 +1946,7 @@ Content-Type: application/json
         <tr><td><code>ctx.credential</code></td><td><code>activate</code></td><td>激活凭据。</td></tr>
         <tr><td><code>ctx.event</code></td><td><code>subscribe</code></td><td>订阅服务端事件。只用 <code>types</code> 过滤后的事件，见 <a href="#s4-15">4.15</a>。</td></tr>
         <tr><td><code>ctx.generate</code></td><td><code>text</code></td><td>已废弃，等价于 <code>ctx.experimental.generate.text</code>；新代码直接用 <code>ctx.experimental.generate</code>。</td></tr>
-        <tr><td><code>ctx.experimental</code></td><td><code>terminal.read</code>、<code>generate</code>（<code>text</code>、<code>image</code>、<code>decisions</code>）、<code>artifact</code></td><td>实验性能力。</td></tr>
+        <tr><td><code>ctx.experimental</code></td><td><code>terminal.read</code>、<code>generate</code>（<code>text</code>、<code>image</code>、<code>decisions</code>）</td><td>实验性能力。</td></tr>
         <tr><td><code>ctx.inbox</code></td><td><code>publish</code>、<code>publishMany</code>、<code>list</code>、<code>update</code>、<code>remove</code>、<code>markSeen</code>、<code>onSeen</code></td><td>往应用收件箱投递给用户看的事项，只作用于本插件自己的消息，见 <a href="#s4-18">4.18</a>。</td></tr>
         <tr><td><code>ctx.integration</code></td><td><code>transform</code>、<code>reload</code>、<code>connection</code></td><td>外部集成。</td></tr>
         <tr><td><code>ctx.mcp</code></td><td><code>transform</code>、<code>reload</code></td><td>MCP 服务器。</td></tr>

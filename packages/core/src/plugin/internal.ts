@@ -9,7 +9,6 @@ import { AppProcess } from "@vulkara/util/process"
 import { Context, Effect, Scope } from "effect"
 import { FetchHttpClient, HttpClient } from "effect/http"
 import { Agent } from "../agent.js"
-import { Artifact } from "../artifact.js"
 import { Model } from "../model.js"
 import { Provider } from "../provider.js"
 import { Command } from "../command.js"
@@ -86,7 +85,6 @@ import { VulkaraTools } from "../tool/plugin/vulkara.js"
 import { QuestionTool } from "../tool/plugin/question.js"
 import { ReadToolFileSystem } from "../tool/read-filesystem.js"
 import { ReadTool } from "../tool/plugin/read.js"
-import { ArtifactTools } from "../tool/plugin/artifact.js"
 import { ForkTool } from "../tool/plugin/fork.js"
 import { SendTool } from "../tool/plugin/send.js"
 import { SendInboxTool } from "../tool/plugin/sendinbox.js"
@@ -130,7 +128,6 @@ import { WellKnownPlugin } from "../wellknown/plugin.js"
 const services = [
   Agent.Service,
   FetchHttpClient.Fetch,
-  Artifact.Service,
   AppProcess.Service,
   Provider.Service,
   Model.Service,
@@ -192,7 +189,6 @@ export type Requirements = Context.Service.Identifier<(typeof services)[number]>
 
 export const requirements = LayerNode.group([
   Agent.node,
-  Artifact.node,
   AppProcess.node,
   Provider.node,
   Model.node,
@@ -280,7 +276,6 @@ const pre = [
   McpResourceTools.Plugin,
   QuestionTool.Plugin,
   ReadTool.Plugin,
-  ArtifactTools.Plugin,
   SendTool.Plugin,
   SendInboxTool.Plugin,
   SessionsTool.Plugin,

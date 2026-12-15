@@ -1,5 +1,4 @@
 import { Agent } from "@vulkara/core/agent"
-import { Artifact } from "@vulkara/core/artifact"
 import { AISDK } from "@vulkara/core/aisdk"
 import { Command } from "@vulkara/core/command"
 import { Config } from "@vulkara/core/config"
@@ -112,7 +111,6 @@ export const makePluginTestLayer = (permission = permissionLayer, generate = gen
       LayerNodePlatform.httpClient,
       Plugin.node,
       Agent.node,
-      Artifact.node,
       AISDK.node,
       Provider.node,
       Model.node,
