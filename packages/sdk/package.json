@@ -1,6 +1,6 @@
 {
   "$schema": "https://json.schemastore.org/package.json",
-  "version": "3.6.2",
+  "version": "3.6.3",
   "name": "@vulkara/sdk",
   "type": "module",
   "license": "MIT",
