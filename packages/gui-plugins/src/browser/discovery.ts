@@ -22,9 +22,6 @@ export type ProbeResult =
   | { readonly status: "timeout"; readonly detail: string }
   | { readonly status: "invalid"; readonly detail: string }
 
-/** The default endpoint a Chrome started with `--remote-debugging-port=9222` exposes. */
-export const DEFAULT_ENDPOINT = "http://127.0.0.1:9222/json/version"
-
 /** How long one probe may take before it counts as a timeout. */
 export const DEFAULT_PROBE_TIMEOUT_MS = 1_000
 

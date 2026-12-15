@@ -342,8 +342,6 @@ export function selectProviderConnectView(state: ProviderConnectState) {
   }
 }
 
-export type ProviderConnectView = ReturnType<typeof selectProviderConnectView>
-
 function screen(state: ProviderConnectState): ProviderConnectScreen {
   if (state.status === "choosing") return state.catalog.methods.length > 0 ? "methods" : "environment-only"
 

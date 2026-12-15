@@ -85,11 +85,3 @@ export function parse(value: string): Dialect | undefined {
 export function is(value: string): value is Dialect {
   return parse(value) !== undefined
 }
-
-export function isSql(dialect: Dialect): dialect is Sql {
-  return (SQL as readonly string[]).includes(dialect)
-}
-
-export function isHttp(dialect: Dialect): dialect is Http {
-  return (HTTP as readonly string[]).includes(dialect)
-}

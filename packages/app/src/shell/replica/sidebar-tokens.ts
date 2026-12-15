@@ -10,9 +10,6 @@ export const LIST = "flex flex-col gap-[2px]"
 // the traffic lights at its start. The start padding is set from CSS per platform, where the lights' room is known.
 export const HEADER = "flex h-[var(--sidebar-header-height)] shrink-0 items-center gap-1 pe-2"
 
-export const ICON_BUTTON =
-  "flex size-[30px] shrink-0 items-center justify-center rounded-[var(--radius-control)] text-[var(--color-icon-secondary)] hover:bg-[var(--color-hover)] hover:text-[var(--color-icon-primary)]"
-
 export const PRIMARY =
   "mx-2 flex h-[var(--sidebar-new-chat-height)] shrink-0 items-center gap-2 rounded-[var(--radius-row)] px-2 text-[14px] leading-5 text-[var(--color-text-primary)] hover:bg-[var(--color-hover)]"
 

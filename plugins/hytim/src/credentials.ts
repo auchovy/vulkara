@@ -105,19 +105,6 @@ function parseSaved(raw: string | undefined): SavedCredentials | undefined {
   }
 }
 
-/** 只读元数据：界面用它显示「已保存哪个账号」，拿不到密码。 */
-export async function describeSavedCredentials(dataDir: string) {
-  const saved = await readSavedCredentials(dataDir)
-  if (saved === undefined) return undefined
-  return {
-    userName: saved.userName,
-    account: saved.account,
-    displayName: saved.displayName,
-    env: saved.env,
-    savedAt: saved.savedAt,
-  }
-}
-
 /** 原子写入：先写临时文件再改名，避免登录过程中别的进程读到半截 JSON。 */
 export async function saveSavedCredentials(
   dataDir: string,

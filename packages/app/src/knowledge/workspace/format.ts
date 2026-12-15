@@ -6,8 +6,6 @@ type Language = ReturnType<typeof useLanguage>
 /** The format group a document belongs to, used by the type filter and the row badge. */
 export type FileTypeGroup = "markdown" | "pdf" | "office" | "html" | "other"
 
-export const FILE_TYPE_GROUPS: ReadonlyArray<FileTypeGroup> = ["markdown", "pdf", "office", "html", "other"]
-
 export function fileType(file: KnowledgeFile): FileTypeGroup {
   const name = (file.source || file.name).toLocaleLowerCase()
   const ext = name.slice(name.lastIndexOf(".") + 1)
@@ -37,15 +35,6 @@ export function statusLabelKey(status: KnowledgeFileStatus) {
   return `knowledge.workspace.status.${status}` as const
 }
 
-/** The three tones the prototype knows: settled, in progress, needs attention. */
-export function statusTone(status: KnowledgeFileStatus) {
-  if (status === "failed") return "flag"
-
-  if (status === "ready") return "ready"
-
-  return "busy"
-}
-
 export function fileChunks(file: KnowledgeFile) {
   return file.processing?.chunks ?? 0
 }
@@ -53,10 +42,6 @@ export function fileChunks(file: KnowledgeFile) {
 /** Slices of this document the server has already embedded. */
 export function fileVectors(file: KnowledgeFile) {
   return file.processing?.embedded ?? 0
-}
-
-export function fileProgress(file: KnowledgeFile) {
-  return file.processing?.progress ?? 0
 }
 
 /** The name a row shows: the library's own label when the user renamed it, otherwise the file name. */

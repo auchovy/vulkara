@@ -472,8 +472,6 @@ export function createActiveSessionRegion(input: {
   }
 }
 
-export type ActiveSessionRegionModel = ReturnType<typeof createActiveSessionRegion>
-
 export function ActiveSessionComposerRegion(props: {
   session: SessionModel
   /** The routed session as plugins see it, for their composer pills. */

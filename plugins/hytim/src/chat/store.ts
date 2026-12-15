@@ -115,15 +115,6 @@ export function searchMessages(
   return rows.map(toMessage)
 }
 
-export function countMessages(db: Database, sessionId: string) {
-  const row = db
-    .query<{ total: number }, [string]>(
-      `select count(*) as total from chatmsg where SessionId = ?1 and MsgType <> ${PRESENCE_MSGTYPE}`,
-    )
-    .get(sessionId)
-  return row?.total ?? 0
-}
-
 /** 未读来自消息表：客户端把收到的消息记 `ReadStatus = 0`，看过置 1；`lastmsg.UnReadCount` 会被清空。 */
 export function unreadCounts(db: Database, account: string) {
   return db

@@ -20,12 +20,6 @@ export const SelectedLineRange = Persistence.struct({
 
 export type SelectedLineRange = typeof SelectedLineRange.Type
 
-export type FileViewState = {
-  scrollTop?: number
-  scrollLeft?: number
-  selectedLines?: SelectedLineRange | null
-}
-
 type FileStateBase = { readonly path: string; readonly name: string }
 
 // The view `selectFileState` projects from the content machine. Each status fixes the plugin SDK's flags, so loaded

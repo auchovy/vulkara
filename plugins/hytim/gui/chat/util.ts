@@ -81,7 +81,3 @@ export const RAIL_MAX = 460
 export function shellBlank(state: { status: { phase: string }; sessions: readonly unknown[] } | undefined) {
   return state === undefined || state.status.phase !== "ready" || state.sessions.length === 0
 }
-
-export function isMentioned(message: { atMe: boolean }, toMe: boolean) {
-  return toMe && message.atMe
-}

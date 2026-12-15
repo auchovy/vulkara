@@ -229,8 +229,6 @@ export function selectServerConnectView(state: ServerConnectState, context: Serv
   }
 }
 
-export type ServerConnectView = ReturnType<typeof selectServerConnectView>
-
 const stop = { type: "timer.stop" } as const
 
 function initialDraft(target: ServerConnectTarget): ServerConnectDraft {

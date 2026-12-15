@@ -538,5 +538,3 @@ export function createPageCdp(input: {
     diagnostics,
   }
 }
-
-export type PageCdp = ReturnType<typeof createPageCdp>

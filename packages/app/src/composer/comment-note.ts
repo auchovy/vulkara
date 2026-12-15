@@ -104,27 +104,3 @@ export function formatCommentNote(input: { path: string; selection?: FileSelecti
 
   return `${prefix}做出了以下评论：${input.comment}`
 }
-
-export function parseCommentNote(text: string) {
-  const match = text.match(
-    /^用户对(?:文件 (.+?) | (.+?) 的第 (\d+) 行(?:至第 (\d+) 行)?)做出了以下评论：([\s\S]+)$/,
-  )
-
-  if (!match) return
-  const start = match[3] ? Number(match[3]) : undefined
-  const end = match[4] ? Number(match[4]) : start
-
-  return {
-    path: match[1] ?? match[2] ?? "",
-    selection:
-      start !== undefined && end !== undefined
-        ? {
-            startLine: start,
-            startChar: 0,
-            endLine: end,
-            endChar: 0,
-          }
-        : undefined,
-    comment: match[5],
-  } satisfies PromptComment
-}

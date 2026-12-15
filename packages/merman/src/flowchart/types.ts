@@ -1,4 +1,4 @@
-import type { DiagramAxis, DiagramBounds, DiagramDirection, DiagramPoint } from "../core/geometry.js"
+import type { DiagramAxis, DiagramBounds, DiagramPoint } from "../core/geometry.js"
 
 export type FlowchartDirection = "TB" | "TD" | "BT" | "LR" | "RL"
 export type FlowchartNodeShape = "box" | "rounded" | "database" | "decision" | "subroutine"
@@ -61,5 +61,3 @@ export interface FlowchartEdgeRoute {
   labelAxis?: DiagramAxis
   labelPoint?: FlowchartPoint
 }
-
-export type FlowchartEdgeDirection = DiagramDirection

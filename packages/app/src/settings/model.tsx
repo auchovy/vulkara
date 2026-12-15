@@ -21,10 +21,6 @@ export type TimelineWidth = Settings["general"]["timelineWidth"]
 
 export type ReduceMotion = Settings["appearance"]["reduceMotion"]
 
-export type NotificationSettings = Settings["notifications"]
-
-export type SoundSettings = Settings["sounds"]
-
 // Names a project for per-project settings: project IDs are only unique within one server.
 export function projectSettingsKey(scope: ServerScope, projectID: string | undefined) {
   return projectID ? ScopedKey.from(scope, projectID) : undefined

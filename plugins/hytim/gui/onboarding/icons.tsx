@@ -102,27 +102,6 @@ export function SceneIcon(props: { scene: string; size?: number }) {
   )
 }
 
-/** 交接章：虚线圆 + 一个勾，表示这份配置可以落章生效。 */
-export function Seal(props: { size?: number }) {
-  const size = props.size ?? 28
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 32 32"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="1.6"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      aria-hidden="true"
-    >
-      <circle cx="16" cy="16" r="12.5" stroke-dasharray="2 3" />
-      <path d="M10.5 16.4 14.3 20.2 21.8 12" />
-    </svg>
-  )
-}
-
 /** 每步一个大图形，替代上一版左栏的班次表。 */
 export function StepGlyph(props: { step: number; size?: number }) {
   const size = props.size ?? 36
@@ -164,15 +143,6 @@ export function StepGlyph(props: { step: number; size?: number }) {
           <circle cx="15" cy="11.2" r=".9" fill="currentColor" stroke="none" />
         </>
       )}
-    </svg>
-  )
-}
-
-export function CloseGlyph(props?: { size?: number }) {
-  const size = props?.size ?? 12
-  return (
-    <svg width={size} height={size} viewBox="0 0 12 12" fill="none" aria-hidden="true">
-      <path d="M2.5 2.5 9.5 9.5M9.5 2.5 2.5 9.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
     </svg>
   )
 }

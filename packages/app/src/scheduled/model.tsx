@@ -20,13 +20,6 @@ import { mergeRecurrence, recurrenceOfCron, whenOf } from "./recurrence"
 export { SCHEDULED_FILTERS }
 export type Filter = ScheduledFilter
 
-export const FILTER_LABELS: Record<Filter, string> = {
-  all: "scheduled.filter.all",
-  active: "scheduled.filter.active",
-  paused: "scheduled.filter.paused",
-  failed: "scheduled.filter.failed",
-}
-
 type RunLog = { id: string; at: number; text: string }
 
 type Logs = { status: "idle" } | { status: "loading" } | { status: "ready"; entries: RunLog[] } | { status: "failed" }

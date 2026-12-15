@@ -45,11 +45,6 @@ export function hasChatData(root: string, account: string) {
   return account.length > 0 && existsSync(chatDbPath(root, account))
 }
 
-/** bridge 只把人端口写进发现文件；这里只判断它是否在，不连它。 */
-export function bridgeRunning(root: string) {
-  return existsSync(join(root, "Config", "bridge.json"))
-}
-
 /** 会话列表：消息表聚合 + 群名 + lastmsg 未读 + 通讯录显示名。 */
 export function readSessions(root: string, account: string, marked: ReadonlyMap<string, number>): Omit<SessionRow, "pinned" | "muted">[] {
   const path = chatDbPath(root, account)
@@ -326,20 +321,6 @@ export function readSessionMembers(
     )
   } finally {
     address.close()
-  }
-}
-
-export function countSessions(root: string, account: string) {
-  const path = chatDbPath(root, account)
-  if (!existsSync(path)) return 0
-  const db = open(path)
-  try {
-    const row = db.prepare("select count(distinct SessionId) as total from chatmsg").get()
-    return row === undefined ? 0 : (numberOf(row.total) ?? 0)
-  } catch {
-    return 0
-  } finally {
-    db.close()
   }
 }
 

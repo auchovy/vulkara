@@ -1,14 +1,6 @@
 import { Socket } from "node:net"
-import type {
-  BridgeInfo,
-  Endpoint,
-  LoginParams,
-  LoginResult,
-  PingResult,
-  SendParams,
-  SendResult,
-} from "./protocol.js"
-import { METHODS, isNotification, isRecord, parseInbound, parseSendResult } from "./protocol.js"
+import type { Endpoint, SendParams, SendResult } from "./protocol.js"
+import { METHODS, isNotification, parseInbound, parseSendResult } from "./protocol.js"
 
 /**
  * 一个 bridge 连接：TCP + 换行分隔 JSON-RPC 2.0。
@@ -143,36 +135,6 @@ export function connectBridge(endpoint: Endpoint, options: ConnectOptions = {}):
   })
 }
 
-export async function pingBridge(client: BridgeClient): Promise<PingResult> {
-  const result = await client.request(METHODS.ping)
-  if (!isRecord(result) || typeof result.pong !== "boolean") throw new Error("bridge 没有返回合法的 ping 结果。")
-  return { pong: result.pong, ts: typeof result.ts === "number" ? result.ts : 0 }
-}
-
-export async function bridgeInfo(client: BridgeClient): Promise<BridgeInfo> {
-  const result = await client.request(METHODS.info)
-  if (!isRecord(result)) throw new Error("bridge 没有返回合法的 bridge.info。")
-  return {
-    name: text(result.name),
-    version: text(result.version),
-    runtime: text(result.runtime),
-    platform: text(result.platform),
-    pid: typeof result.pid === "number" ? result.pid : 0,
-    uptimeMs: typeof result.uptimeMs === "number" ? result.uptimeMs : 0,
-    chRoot: text(result.chRoot),
-  }
-}
-
-export async function loginBridge(client: BridgeClient, params: LoginParams): Promise<LoginResult> {
-  const result = await client.request(METHODS.login, params)
-  if (!isRecord(result)) throw new Error("bridge 没有返回合法的登录结果。")
-  return { ok: result.ok === true, account: text(result.account) }
-}
-
 export async function sendMessage(client: BridgeClient, params: SendParams): Promise<SendResult> {
   return parseSendResult(await client.request(METHODS.sendMessage, params))
-}
-
-function text(value: unknown) {
-  return typeof value === "string" ? value : ""
 }

@@ -195,8 +195,6 @@ export function selectServerIndicator(health: ServerHealth | undefined) {
   return health.type
 }
 
-export type ServerIndicator = ReturnType<typeof selectServerIndicator>
-
 function synced(state: ServerHealthState, servers: readonly ServerHealthInput[]): ServerHealthTransition {
   const steps = servers.map((input) => {
     const slot = state.entries.get(input.key)

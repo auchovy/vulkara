@@ -119,13 +119,6 @@ export interface Endpoint {
   readonly startedAt?: number
 }
 
-export interface RpcRequest {
-  readonly jsonrpc: "2.0"
-  readonly id: number
-  readonly method: string
-  readonly params?: unknown
-}
-
 export interface RpcError {
   readonly code: number
   readonly message: string
@@ -138,32 +131,6 @@ export interface RpcNotification {
   readonly params?: unknown
 }
 
-export interface PingResult {
-  readonly pong: boolean
-  readonly ts: number
-}
-
-export interface BridgeInfo {
-  readonly name: string
-  readonly version: string
-  readonly runtime: string
-  readonly platform: string
-  readonly pid: number
-  readonly uptimeMs: number
-  readonly chRoot: string
-}
-
-export interface LoginParams {
-  readonly userName: string
-  readonly password: string
-  readonly loginType?: string
-}
-
-export interface LoginResult {
-  readonly ok: boolean
-  readonly account: string
-}
-
 export interface SendParams {
   readonly sessionId: string
   readonly text: string
@@ -174,18 +141,6 @@ export interface SendResult {
   readonly msgId?: string
   /** 原生层给出的失败原因；成功时为空串。 */
   readonly error: string
-}
-
-export interface SessionListResult {
-  readonly sessions: readonly BridgeSession[]
-}
-
-export interface BridgeSession {
-  readonly sessionId: string
-  readonly title?: string
-  readonly type?: number
-  readonly unread?: number
-  readonly lastAt?: number
 }
 
 /** bridge.json 读取；文件缺失或字段不合法时返回 undefined。同时接受端口是字符串的写法。 */

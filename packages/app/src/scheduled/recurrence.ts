@@ -12,8 +12,6 @@ export type Recurrence =
   | { kind: "monthly"; day: number; time: string }
   | { kind: "cron"; cron: string }
 
-const HOUR = 60 * 60_000
-
 const MINUTE = { min: 0, max: 59 }
 const HOUR_FIELD = { min: 0, max: 23 }
 const DAY_OF_MONTH = { min: 1, max: 31 }
@@ -160,47 +158,6 @@ export function isValidCron(cron: string) {
   return parseCron(cron) !== undefined
 }
 
-/**
- * The next local instant this recurrence fires. `hourly` cannot be resolved from the cron alone, so it is
- * measured from `from`, which matches the interval the server starts counting at creation.
- */
-export function nextRun(recurrence: Recurrence, from: Date) {
-  if (recurrence.kind === "hourly") return new Date(from.getTime() + recurrence.hours * HOUR)
-
-  const start = new Date(from)
-  start.setSeconds(0, 0)
-  start.setMinutes(start.getMinutes() + 1)
-
-  const parsed = parseCron(cronOf(recurrence))
-
-  if (!parsed) return undefined
-
-  const hours = [...parsed.hours].sort((left, right) => left - right)
-  const minutes = [...parsed.minutes].sort((left, right) => left - right)
-
-  // Try the matching days in order and stop at the first instant in the future: a cron that fires today
-  // resolves on the first pass, while a yearly one still finishes without building every candidate date.
-  for (let offset = 0; offset < 366; offset++) {
-    const day = addDays(start, offset)
-
-    if (!matchesDay(parsed, day)) continue
-
-    for (const hour of hours) {
-      for (const minute of minutes) {
-        const date = new Date(day.getFullYear(), day.getMonth(), day.getDate(), hour, minute)
-
-        if (date.getTime() >= start.getTime()) return date
-      }
-    }
-  }
-
-  return undefined
-}
-
-function addDays(date: Date, days: number) {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days)
-}
-
 function plainNumber(field: string) {
   return /^\d+$/.test(field) ? Number(field) : undefined
 }
@@ -288,15 +245,3 @@ function readRange(body: string) {
   return { from: Number(fromText), to: Number(toText) }
 }
 
-function matchesDay(cron: ParsedCron, day: Date) {
-  if (!cron.months.has(day.getMonth() + 1)) return false
-
-  const dom = cron.daysOfMonth.has(day.getDate())
-  const dow = cron.daysOfWeek.has(day.getDay())
-
-  if (cron.anyDayOfMonth) return cron.anyDayOfWeek || dow
-  if (cron.anyDayOfWeek) return dom
-
-  // Standard cron treats a restricted day-of-month and day-of-week as "either", not "both".
-  return dom || dow
-}

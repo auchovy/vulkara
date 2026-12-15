@@ -11,7 +11,3 @@ export function pluginLabel(plugin: PluginInfo) {
 
   return plugin.source.type
 }
-
-export function pluginLabels(plugins: readonly PluginInfo[]) {
-  return plugins.flatMap((plugin) => (plugin.source.type === "builtin" ? [] : [pluginLabel(plugin)]))
-}

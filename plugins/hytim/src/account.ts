@@ -43,31 +43,6 @@ export function accountDirectory(root: string, account: string) {
   return join(root, account)
 }
 
-/**
- * login.db 里记住的账号，按最近登录排序。表或文件不存在时返回空数组，让调用方给出「未登录」的提示。
- * Password 不进入这个列表。
- */
-export function listLogins(root: string): LoginInfo[] {
-  const rows = readRows<LoginRow>(
-    join(root, "login.db"),
-    "select UserName, name, compId, ifAutoLogin from loginuser order by LoginTime desc",
-  )
-  return rows.flatMap((row) => {
-    const userName = typeof row.UserName === "string" ? row.UserName.trim() : ""
-    if (userName.length === 0) return []
-    const account = accountOf(userName)
-    return [
-      {
-        userName,
-        account,
-        displayName: typeof row.name === "string" && row.name.length > 0 ? row.name : account,
-        compId: typeof row.compId === "string" ? row.compId : "",
-        autoLogin: row.ifAutoLogin === 1,
-      },
-    ]
-  })
-}
-
 /** lastuser 是客户端最后使用的账号，账号目录以它为准。 */
 export function readLastUser(root: string): string | undefined {
   const rows = readRows<{ UserName: string | null }>(join(root, "login.db"), "select UserName from lastuser limit 1")

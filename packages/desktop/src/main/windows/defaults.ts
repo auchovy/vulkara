@@ -1,17 +1,11 @@
-import { resolveThemeVariant } from "@vulkara/ui/theme/resolve"
-import type { DesktopTheme } from "@vulkara/ui/theme/types"
 import { desktopZoomFactor, desktopZoomLevels } from "@vulkara/app/desktop-menu"
 import { nativeTheme, type BrowserWindowConstructorOptions } from "electron"
 import { Predicate } from "effect"
-import oc2ThemeJson from "../../../../ui/src/theme/themes/oc-2.json"
 import { BACKGROUND_COLOR_KEY, ZOOM_LEVEL_KEY } from "../storage/keys"
 import { getStore } from "../storage/store"
 
 // Frame defaults shared by the early window (created on ready, before the renderer exists) and the
 // full window setup in appearance.ts, so both draw the same frame.
-
-// SAFETY: oc-2.json is the bundled default theme, which the UI package loads as a DesktopTheme too.
-const oc2Theme = oc2ThemeJson as DesktopTheme
 
 // The Windows overlay that draws the caption buttons: 40px tall on screen, the band the reference desktop app gives
 // its caption row. It is a screen measurement, not a CSS one, so `titlebarOverlay` divides it by the window zoom; the
@@ -20,18 +14,6 @@ export const titlebarHeight = 40
 
 export function tone() {
   return nativeTheme.shouldUseDarkColors ? "dark" : "light"
-}
-
-// The colour the renderer reported on its last run, or the default theme's for the system tone, so
-// a window shown before the renderer paints already has the right background. Resolving a palette
-// costs tens of milliseconds before the first window, so it only happens when nothing is stored.
-export function storedBackgroundColor() {
-  const saved = savedBackgroundColor()
-
-  if (saved !== undefined) return saved
-  const dark = tone() === "dark"
-
-  return resolveThemeVariant(dark ? oc2Theme.dark : oc2Theme.light, dark)["background-base"]
 }
 
 // The colour the renderer reported on its last run, if it ever did.

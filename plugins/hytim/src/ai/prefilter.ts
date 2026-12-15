@@ -1,5 +1,5 @@
 import type { ChatMessage } from "../chat/message.js"
-import { isOutgoing, mentionsAll } from "../chat/message.js"
+import { isOutgoing } from "../chat/message.js"
 import type { HytimScene } from "../profile/schema.js"
 import { emojiCount, isEmojiOnly, isLinkOnly, normalizeText } from "../text.js"
 
@@ -115,11 +115,6 @@ export function isAtSelf(message: ChatMessage, selfAccount: string) {
   if (message.isAt) return true
   if (selfAccount.length === 0) return false
   return message.at.some((item) => item.account === selfAccount)
-}
-
-/** @所有人 不等于 @本人：值班消息里它只说明「通知了所有人」。 */
-export function atEveryone(message: ChatMessage) {
-  return mentionsAll(message.at, message.sessionId)
 }
 
 export function signalScore(text: string) {

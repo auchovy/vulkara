@@ -22,7 +22,6 @@ export type GeneratorRequestKind = "next" | "return" | "throw"
 
 export const AsyncIteratorSymbol: unique symbol = Symbol("codemode.async-iterator")
 export const IteratorSymbol: unique symbol = Symbol("codemode.iterator")
-export const IteratorSymbols = [AsyncIteratorSymbol, IteratorSymbol] as const
 
 export class Throw {
   constructor(readonly value: Value) {}

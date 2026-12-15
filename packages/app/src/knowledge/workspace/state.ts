@@ -137,5 +137,3 @@ export function createWorkspaceState() {
     openSearch,
   }
 }
-
-export type WorkspaceState = ReturnType<typeof createWorkspaceState>

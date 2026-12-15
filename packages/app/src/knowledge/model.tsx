@@ -2,8 +2,6 @@ import { Button } from "@vulkara/ui/button"
 import { useDialog } from "@vulkara/ui/context/dialog"
 import { ConfirmDialog } from "@vulkara/ui/confirm-dialog"
 import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitleGroup } from "@vulkara/ui/dialog"
-import { Icon } from "@vulkara/ui/icon"
-import { Loader } from "@vulkara/ui/loader"
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js"
 import { createStore } from "solid-js/store"
 import { useLanguage } from "@/runtime/i18n/language"
@@ -21,7 +19,7 @@ import { showToast } from "@/shell/notifications/toast"
 import { useLayout } from "@/shell/state/layout"
 import { DISCARD_GROUPS, discardGroup, type DiscardGroup } from "./display"
 import { importKnowledge, pickKnowledgeSources } from "./import"
-import { knowledgeImports, type KnowledgeImportJob } from "./import-status"
+import { knowledgeImports } from "./import-status"
 import { NewLibraryDialog } from "./new-library-dialog"
 import { previewPath, transition, type PreviewState } from "./preview-machine"
 import { useKnowledgeLibraries, type KnowledgeFile, type KnowledgeFlag, type KnowledgeLibrary } from "./store"
@@ -727,23 +725,6 @@ function discardCountKey(group: DiscardGroup) {
   return "knowledge.import.ignored" as const
 }
 
-/** A skipped-file chip opens the detail list when the library kept one; older libraries only have counts. */
-export function DiscardChip(props: { label: string; onOpen?: () => void }) {
-  return (
-    <Show when={props.onOpen} fallback={<span class="knowledge-chip">{props.label}</span>}>
-      {(onOpen) => {
-        const open = onOpen()
-
-        return (
-          <button type="button" class="knowledge-chip knowledge-chip-button" onClick={() => open()}>
-            {props.label}
-          </button>
-        )
-      }}
-    </Show>
-  )
-}
-
 /**
  * What one import left out, one list per reason. Duplicates name the library document they matched so the
  * user can tell a real copy from a re-export, and ignored files name the rule that dropped them.
@@ -923,103 +904,5 @@ function FlaggedFileDialog(props: { name: string; reason: string; onKeep: () => 
         </Button>
       </DialogFooter>
     </Dialog>
-  )
-}
-
-type ImportStage = "scan" | "convert" | "dedupe" | "upload"
-
-/** Shows the import pipeline: which step runs, the file being read and what has been kept so far. */
-export function ImportPanel(props: { job: KnowledgeImportJob }) {
-  const language = useLanguage()
-  const stage = () => (props.job.stage === "done" ? "scan" : props.job.stage)
-  const stageLabel = (id: ImportStage) => language.t(`knowledge.import.stage.${id}`)
-
-  const share = () => {
-    const total = props.job.total
-
-    if (!total) return undefined
-
-    return Math.min(1, props.job.processed / total)
-  }
-
-  return (
-    <div class="flex min-h-0 flex-1 items-center justify-center px-6 py-8">
-      <div class="knowledge-progress-card">
-        <div class="flex items-center gap-2">
-          <Loader class="size-4 shrink-0 text-v2-icon-icon-muted" />
-          <span class="min-w-0 flex-1 truncate text-[13px] leading-[var(--line-height-compact)] font-medium">
-            {stageLabel(stage())}
-          </span>
-          <Show when={share() !== undefined}>
-            {(value) => (
-              <span class="shrink-0 text-[12px] leading-[var(--line-height-compact)] text-v2-text-text-faint">
-                {language.t("knowledge.import.progress", {
-                  processed: props.job.processed,
-                  total: props.job.total,
-                })}
-              </span>
-            )}
-          </Show>
-        </div>
-
-        <div class="knowledge-progress-track" data-indeterminate={share() === undefined ? "" : undefined}>
-          <div
-            class="knowledge-progress-fill"
-            style={{ width: share() === undefined ? undefined : `${share()! * 100}%` }}
-          />
-        </div>
-
-        <div class="flex h-5 min-w-0 items-center gap-2">
-          <Show
-            when={props.job.current}
-            fallback={
-              <span class="text-[12px] leading-[var(--line-height-compact)] text-v2-text-text-faint">
-                {language.t("knowledge.import.stage.hint")}
-              </span>
-            }
-          >
-            {(name) => (
-              <>
-                <Icon name="file-document" size="small" class="shrink-0 text-v2-icon-icon-muted" />
-                <span dir="auto" class="min-w-0 flex-1 truncate text-[12px] leading-[var(--line-height-compact)]">
-                  {name()}
-                </span>
-              </>
-            )}
-          </Show>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-1.5">
-          <span class="knowledge-chip">
-            {language.plural("knowledge.import.added", props.job.kept, { count: props.job.kept })}
-          </span>
-          <Show when={props.job.duplicates}>
-            {(count) => (
-              <span class="knowledge-chip">
-                {language.plural("knowledge.import.duplicates", count(), { count: count() })}
-              </span>
-            )}
-          </Show>
-          <Show when={props.job.similar}>
-            {(count) => (
-              <span class="knowledge-chip">
-                {language.plural("knowledge.import.similar", count(), { count: count() })}
-              </span>
-            )}
-          </Show>
-          <Show when={props.job.skipped}>
-            {(count) => (
-              <span class="knowledge-chip">
-                {language.plural("knowledge.import.ignored", count(), { count: count() })}
-              </span>
-            )}
-          </Show>
-        </div>
-
-        <p class="text-[12px] leading-[var(--line-height-compact)] text-v2-text-text-faint">
-          {language.t("knowledge.import.hint")}
-        </p>
-      </div>
-    </div>
   )
 }
