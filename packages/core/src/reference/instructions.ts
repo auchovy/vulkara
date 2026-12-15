@@ -17,7 +17,7 @@ const entries = (references: ReadonlyArray<typeof Summary.Type>) =>
   references.map((reference) => `- ${reference.name}: ${reference.path}`)
 
 const render = (references: ReadonlyArray<typeof Summary.Type>) =>
-  ["# Reference directories", "", ...entries(references)].join("\n")
+  ["# 引用目录", "", ...entries(references)].join("\n")
 
 const update = Instructions.listUpdate<typeof Summary.Type>({
   key: (reference) => reference.name,
@@ -25,11 +25,10 @@ const update = Instructions.listUpdate<typeof Summary.Type>({
   entries,
   render,
   text: {
-    replaced: "The available reference directories have changed. This list supersedes the previous list.",
-    added: "New reference directories are available in addition to those previously listed:",
-    changed:
-      "The following reference directories have changed. Each entry replaces the previously listed directory with the same name:",
-    removed: (names) => `The following reference directories are no longer available and must not be used: ${names}.`,
+    replaced: "可用的引用目录已变更。本列表取代之前的列表。",
+    added: "除之前列出的引用目录外，还有新的引用目录可用：",
+    changed: "以下引用目录已变更。每项会以相同名称替换之前列出的目录：",
+    removed: (names) => `以下引用目录不再可用，禁止使用：${names}。`,
   },
 })
 
@@ -67,8 +66,7 @@ const layer = Layer.effect(
           render: {
             initial: render,
             changed: update,
-            removed: () =>
-              "Project reference guidance is no longer available. Do not use previously listed references.",
+            removed: () => "项目引用指引不再可用。不要使用之前列出的引用。",
           },
         })
       }),

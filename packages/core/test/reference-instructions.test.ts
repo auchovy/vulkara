@@ -16,7 +16,7 @@ describe("ReferenceInstructions", () => {
       const instructions = yield* ReferenceInstructions.Service
       const generation = yield* readInitial(yield* instructions.load())
 
-      expect(generation.text).toContain("# Reference directories")
+      expect(generation.text).toContain("# 引用目录")
       expect(generation.text).toContain("- docs: /docs")
     }).pipe(
       Effect.provide(
@@ -88,14 +88,12 @@ describe("ReferenceInstructions", () => {
       references = [reference("docs", "Use for product documentation"), reference("examples", "Use for examples")]
       const added = yield* readUpdate(yield* instructions.load(), initialized)
       expect(added.text).toBe(
-        ["New reference directories are available in addition to those previously listed:", "- examples: /examples"].join(
-          "\n",
-        ),
+        ["除之前列出的引用目录外，还有新的引用目录可用：", "- examples: /examples"].join("\n"),
       )
 
       references = [reference("examples", "Use for examples")]
       expect((yield* readUpdate(yield* instructions.load(), added)).text).toBe(
-        "The following reference directories are no longer available and must not be used: docs.",
+        "以下引用目录不再可用，禁止使用：docs。",
       )
     }).pipe(
       Effect.provide(instructionsLayer(Layer.mock(Reference.Service, { list: () => Effect.succeed(references) }))),
@@ -118,11 +116,11 @@ describe("ReferenceInstructions", () => {
       references = [reference("docs", "Use for API documentation"), reference("examples", "Use for examples")]
       expect((yield* readUpdate(yield* instructions.load(), initialized)).text).toBe(
         [
-          "New reference directories are available in addition to those previously listed:",
+          "除之前列出的引用目录外，还有新的引用目录可用：",
           "- examples: /examples",
-          "The following reference directories have changed. Each entry replaces the previously listed directory with the same name:",
+          "以下引用目录已变更。每项会以相同名称替换之前列出的目录：",
           "- docs: /docs",
-          "The following reference directories are no longer available and must not be used: legacy.",
+          "以下引用目录不再可用，禁止使用：legacy。",
         ].join("\n"),
       )
     }).pipe(

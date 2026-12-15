@@ -28,19 +28,19 @@ describe("CodeModeInstructions", () => {
     Effect.gen(function* () {
       const initialized = yield* readInitial(CodeModeInstructions.make({ tools: [] }))
       expect(initialized.text).toBe(
-        "No Code Mode tools are currently available. Later Code Mode catalog updates may add or remove tools. Do not call `execute` unless there is at least one available Code Mode tool.",
+        "当前没有可用的代码模式工具。后续代码模式目录更新可能会增加或移除工具。除非至少有一个可用的代码模式工具，否则不要调用 `execute`。",
       )
 
       const added = yield* readUpdate(CodeModeInstructions.make({ tools: [echo] }), initialized)
-      expect(added.text).toContain("New tool namespaces are available")
-      expect(added.text).toContain("- notes (1 tool)")
+      expect(added.text).toContain("有新的工具命名空间可用")
+      expect(added.text).toContain("- notes (1 个工具)")
       // The signature is the model's to fetch: the catalog names what exists.
       expect(added.text).not.toContain(echo.signature)
 
       expect(yield* readUpdate(CodeModeInstructions.make({ tools: [] }), { values: added.values })).toMatchObject({
         text:
-          "The Code Mode tool catalog has changed. This catalog supersedes the previous Code Mode tool catalog.\n\n" +
-          "No Code Mode tools are currently available. Later Code Mode catalog updates may add or remove tools. Do not call `execute` unless there is at least one available Code Mode tool.",
+          "代码模式工具目录已变更。本目录取代之前的代码模式工具目录。\n\n" +
+          "当前没有可用的代码模式工具。后续代码模式目录更新可能会增加或移除工具。除非至少有一个可用的代码模式工具，否则不要调用 `execute`。",
       })
     }),
   )
@@ -48,29 +48,28 @@ describe("CodeModeInstructions", () => {
   it.effect("renders namespaces and semantic deltas without inlining signatures", () =>
     Effect.gen(function* () {
       const initialized = yield* readInitial(CodeModeInstructions.make({ tools: [echo] }))
-      expect(initialized.text).toContain("The catalog lists what exists, not how to call it.")
-      expect(initialized.text).toContain("is native: call it directly in the response")
-      expect(initialized.text).toContain("## Code Mode tools (call only inside `execute`)")
-      expect(initialized.text).toContain("- notes (1 tool)")
+      expect(initialized.text).toContain("目录列出的是存在哪些工具，而不是如何调用。")
+      expect(initialized.text).toContain("都是原生工具：直接在回复中调用。")
+      expect(initialized.text).toContain("## 代码模式工具（只能在 `execute` 内调用）")
+      expect(initialized.text).toContain("- notes (1 个工具)")
       expect(initialized.text).not.toContain(echo.signature)
       expect(initialized.text).not.toContain("Echo text")
 
       // A second namespace appearing is announced by its own line, not by every tool inside it.
       const added = yield* readUpdate(CodeModeInstructions.make({ tools: [echo, lookup] }), initialized)
-      expect(added.text).toContain("The Code Mode tool catalog has changed.")
-      expect(added.text).toContain("New tool namespaces are available")
-      expect(added.text).toContain("- orders (1 tool)")
+      expect(added.text).toContain("代码模式工具目录已变更。")
+      expect(added.text).toContain("有新的工具命名空间可用")
+      expect(added.text).toContain("- orders (1 个工具)")
       expect(added.text).not.toContain(lookup.signature)
-      expect(added.text).not.toContain("## Code Mode tools (call only inside `execute`)")
+      expect(added.text).not.toContain("## 代码模式工具（只能在 `execute` 内调用）")
 
       const removed = yield* readUpdate(CodeModeInstructions.make({ tools: [echo] }), { values: added.values })
       expect(removed.text).toBe(
-        "The Code Mode tool catalog has changed.\n\n" +
-          "These tool namespaces are no longer available and must not be used: `orders`.",
+        "代码模式工具目录已变更。\n\n" + "以下工具命名空间不再可用，禁止使用：`orders`。",
       )
 
       expect(yield* readUpdate(CodeModeInstructions.make(), initialized)).toMatchObject({
-        text: "Code Mode tools are no longer available. Do not use any previously listed Code Mode tools.",
+        text: "代码模式工具不再可用。不要使用任何之前列出的代码模式工具。",
       })
     }),
   )
@@ -119,7 +118,7 @@ describe("CodeModeInstructions", () => {
         }),
       )
 
-      expect(initialized.text).toContain("- tools (2 tools) // Project utilities")
+      expect(initialized.text).toContain("- tools (2 个工具) // Project utilities")
       expect(reordered.changed).toBe(false)
       expect(reordered.text).toBe("")
     }).pipe(Effect.provide(layer))

@@ -70,6 +70,6 @@ story("shows injected memory as one entry, not one row per record id", async ({ 
   // Opened, it is the block the model read, rendered as markdown: the section header proves the body is the
   // real text rather than a list of record ids.
   await sources.locator("[data-disclosure-row]").click()
-  await expect(sources).toContainText("Relevant memory")
+  await expect(sources).toContainText("相关记忆")
   await expect(sources).not.toContainText("mem_0a1b")
 })

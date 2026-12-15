@@ -41,7 +41,7 @@ const setup = (sessionID: SessionSchema.ID) =>
     return db
   })
 
-const BLOCK = "## Relevant memory (retrieved for this turn)\n- 用户说 pp 表示提交并推送"
+const BLOCK = "## 相关记忆（本轮检索）\n- 用户说 pp 表示提交并推送"
 const record = { name: "mem_ec4aec2f", text: "用户说 pp 表示提交并推送", topic: ["pp"] }
 
 /** Writes the row settlement would append, so a later turn reads it back out of the transcript. */
@@ -195,13 +195,13 @@ describe("L6Settlement", () => {
         replacement: first.append ?? "",
       })
       expect(JSON.stringify(kept)).toContain('<mem id=\\"mem_ec4aec2f\\"')
-      expect(JSON.stringify(kept)).not.toContain("Relevant memory")
+      expect(JSON.stringify(kept)).not.toContain("相关记忆")
 
       // Once the transcript carries it, the request keeps only what the user typed.
       const dropped = L6Settlement.rewrite({ messages: plain(BLOCK), blocked: new Set([BLOCK]), replacement: "" })
       expect(dropped[0]?.content).toHaveLength(1)
       expect(JSON.stringify(dropped)).toContain("pp 是什么意思")
-      expect(JSON.stringify(dropped)).not.toContain("Relevant memory")
+      expect(JSON.stringify(dropped)).not.toContain("相关记忆")
     }),
   )
 })

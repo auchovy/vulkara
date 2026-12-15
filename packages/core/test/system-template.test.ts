@@ -33,7 +33,7 @@ describe("SessionSystemTemplate.resolve", () => {
 
   test("the template renders the tool guidance for the tools actually offered", () => {
     const rendered = SessionSystemTemplate.resolve({ agent: agentWithoutSystem, tools: ["shell"] })
-    expect(rendered).toContain("Prefer the dedicated tools over shell commands")
-    expect(rendered).not.toContain("Use the write tool")
+    expect(rendered).toContain("优先使用专用工具")
+    expect(rendered).not.toContain("使用 write 工具")
   })
 })

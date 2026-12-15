@@ -21,7 +21,7 @@ test("formats the model identity part", () => {
       name: "GPT-4o mini",
       ref: Model.Ref.make({ providerID: Provider.ID.make("openai"), id: Model.ID.make("gpt-4o-mini") }),
     }),
-  ).toBe(["# Your Model", "- Name: GPT-4o mini", "- Provider ID: openai", "- Model ID: gpt-4o-mini"].join("\n"))
+  ).toBe(["# 你的模型", "- 名称：GPT-4o mini", "- 提供方 ID：openai", "- 模型 ID：gpt-4o-mini"].join("\n"))
 })
 
 const context = (id: string): SessionHooks["context"] => ({
@@ -34,7 +34,7 @@ const context = (id: string): SessionHooks["context"] => ({
   options: {},
 })
 
-// P4 removed the identity session hook: the "# Your Model" block is an instruction-ledger source now
+// P4 removed the identity session hook: the "# 你的模型" block is an instruction-ledger source now
 // (instructions/model-identity.ts), rendered into the epoch baseline by SessionContext.select. The plugin
 // definition stays activated by internal.ts for compatibility but must register nothing and leave the
 // assembled system array untouched.

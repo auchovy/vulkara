@@ -47,7 +47,7 @@ describe("onTurn — mechanical per-turn retrieval", () => {
       const memory = await seeded()
       const turn = await memory.onTurn({ query, scopes: SCOPES })
       expect(turn.entries.map((record) => record.id)).toContain(expectId as string)
-      expect(turn.injectBlock).toContain("Relevant memory")
+      expect(turn.injectBlock).toContain("相关记忆")
     },
   )
 

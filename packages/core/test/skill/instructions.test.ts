@@ -57,9 +57,9 @@ describe("SkillInstructions", () => {
 
       expect(initialized.text).toBe(
         [
-          "Skills provide specialized instructions and workflows for specific tasks.",
-          "Use the skill tool to load a skill when a task matches its description.",
-          "The user may also invoke a skill directly. When that happens, its instructions appear in the conversation as a <skill_content> block, the same shape the skill tool returns. A skill that is already present this way does not need to be invoked again.",
+          "技能为特定任务提供专门的指令和工作流。",
+          "当任务匹配技能描述时，使用 skill 工具加载该技能。",
+          "用户也可能直接调用技能。发生这种情况时，技能指令会以 <skill_content> 块的形式出现在对话中，形状与 skill 工具返回的一致。已经以这种方式出现的技能不需要再次调用。",
           "<available_skills>",
           "  <skill>",
           "    <id>effect</id>",
@@ -76,7 +76,7 @@ describe("SkillInstructions", () => {
         yield* instructions
           .load(agent.permissions)
           .pipe(Effect.flatMap((context) => readUpdate(context, initialized))),
-      ).toMatchObject({ text: "Skill guidance is no longer available. Do not use any previously listed skill." })
+      ).toMatchObject({ text: "技能指引不再可用。不要使用任何之前列出的技能。" })
     }).pipe(Effect.provide(layer(() => skills)))
   })
 
@@ -100,7 +100,7 @@ describe("SkillInstructions", () => {
         .pipe(Effect.flatMap((context) => readUpdate(context, initialized)))
       expect(added.text).toBe(
         [
-          "New skills are available in addition to those previously listed:",
+          "除之前列出的技能外，还有新的技能可用：",
           "  <skill>",
           "    <id>debugging</id>",
           "    <name>Debugging</name>",
@@ -113,7 +113,7 @@ describe("SkillInstructions", () => {
       const removed = yield* instructions
         .load(agent.permissions)
         .pipe(Effect.flatMap((context) => readUpdate(context, added)))
-      expect(removed.text).toBe("The following skill IDs are no longer available and must not be used: effect.")
+      expect(removed.text).toBe("以下技能 ID 不再可用，禁止使用：effect。")
     }).pipe(Effect.provide(layer(() => skills)))
   })
 
@@ -130,7 +130,7 @@ describe("SkillInstructions", () => {
         .pipe(Effect.flatMap((context) => readUpdate(context, initialized)))
       expect(changed.text).toBe(
         [
-          "The following skills have changed. Each entry replaces the previously listed skill with the same ID:",
+          "以下技能已变更。每项会以相同 ID 替换之前列出的技能：",
           "  <skill>",
           "    <id>effect</id>",
           "    <name>Effect</name>",

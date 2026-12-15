@@ -64,6 +64,6 @@ describe("renderBlock", () => {
     expect(MemoryInject.PROTOCOL_SHORT.length).toBeLessThan(620)
     // The policy is one fixed block: a save rule and the three steps that read a settled memory back.
     expect(MemoryInject.PROTOCOL_SHORT).toContain("<system-reminder>")
-    expect(MemoryInject.PROTOCOL_SHORT).toContain("highest seq")
+    expect(MemoryInject.PROTOCOL_SHORT).toContain("seq 最大")
   })
 })

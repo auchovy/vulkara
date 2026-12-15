@@ -36,17 +36,17 @@ const layer = Layer.effect(
               codec: Schema.toCodecJson(Schema.String),
               read: Effect.succeed(
                 [
-                  `Working directory: ${location.directory}`,
-                  `Session: ${session.id}`,
-                  `Temporary: ${global.tmp}`,
-                  `System: ${os.type()} ${os.release()}`,
+                  `工作目录：${location.directory}`,
+                  `会话：${session.id}`,
+                  `临时目录：${global.tmp}`,
+                  `系统：${os.type()} ${os.release()}`,
                 ].join("\n"),
               ),
               render: {
                 initial: (environment) => environment,
                 // The baseline stays frozen for the epoch, so a change is stated once as an L4 notice
                 // instead of rewriting L1 every step. The next compaction bakes it into the baseline.
-                changed: (_previous, environment) => ["You are running in a new environment:", environment].join("\n"),
+                changed: (_previous, environment) => ["你现在运行在一个新的环境中：", environment].join("\n"),
               },
             }),
             Instructions.make({
@@ -68,8 +68,8 @@ const layer = Layer.effect(
               codec: Schema.toCodecJson(Schema.String),
               read: Effect.map(DateTime.now, (date) => DateTime.formatIsoDate(date)),
               render: {
-                initial: (date) => `Today's date: ${date}`,
-                changed: (_previous, date) => `Today's date is now: ${date}`,
+                initial: (date) => `今天的日期：${date}`,
+                changed: (_previous, date) => `今天的日期现在是：${date}`,
               },
             }),
           ]),

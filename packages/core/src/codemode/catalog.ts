@@ -85,7 +85,6 @@ function flatten(entries: ReadonlyArray<Tool | Namespace>, path: ReadonlyArray<s
 }
 
 export function namespaceLine(namespace: typeof NamespaceSummary.Type) {
-  const count = namespace.count === 1 ? "1 tool" : `${namespace.count} tools`
-  return `- ${namespace.name} (${count})${namespace.description === undefined ? "" : ` // ${namespace.description}`}`
+  return `- ${namespace.name} (${namespace.count} 个工具)${namespace.description === undefined ? "" : ` // ${namespace.description}`}`
 }
 

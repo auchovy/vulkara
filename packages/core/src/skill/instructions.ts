@@ -24,11 +24,11 @@ const entries = (skills: ReadonlyArray<Summary>) =>
 
 const render = (skills: ReadonlyArray<Summary>) =>
   [
-    "Skills provide specialized instructions and workflows for specific tasks.",
-    "Use the skill tool to load a skill when a task matches its description.",
-    "The user may also invoke a skill directly. When that happens, its instructions appear in the conversation as a <skill_content> block, the same shape the skill tool returns. A skill that is already present this way does not need to be invoked again.",
+    "技能为特定任务提供专门的指令和工作流。",
+    "当任务匹配技能描述时，使用 skill 工具加载该技能。",
+    "用户也可能直接调用技能。发生这种情况时，技能指令会以 <skill_content> 块的形式出现在对话中，形状与 skill 工具返回的一致。已经以这种方式出现的技能不需要再次调用。",
     ...(skills.length === 0
-      ? ["No skills are currently available."]
+      ? ["当前没有可用的技能。"]
       : ["<available_skills>", ...entries(skills), "</available_skills>"]),
   ].join("\n")
 
@@ -38,10 +38,10 @@ const update = Instructions.listUpdate<Summary>({
   entries,
   render,
   text: {
-    replaced: "The available skills have changed. This list supersedes the previous available skills list.",
-    added: "New skills are available in addition to those previously listed:",
-    changed: "The following skills have changed. Each entry replaces the previously listed skill with the same ID:",
-    removed: (ids) => `The following skill IDs are no longer available and must not be used: ${ids}.`,
+    replaced: "可用的技能已变更。本列表取代之前可用的技能列表。",
+    added: "除之前列出的技能外，还有新的技能可用：",
+    changed: "以下技能已变更。每项会以相同 ID 替换之前列出的技能：",
+    removed: (ids) => `以下技能 ID 不再可用，禁止使用：${ids}。`,
   },
 })
 
@@ -78,7 +78,7 @@ const layer = Layer.effect(
           render: {
             initial: render,
             changed: update,
-            removed: () => "Skill guidance is no longer available. Do not use any previously listed skill.",
+            removed: () => "技能指引不再可用。不要使用任何之前列出的技能。",
           },
         })
       }),
