@@ -27,6 +27,13 @@ const projectLayer = Layer.succeed(
         canonical: AbsolutePath.make("/main/repo"),
         vcs: { type: "git", store: AbsolutePath.make("/repo/.git") },
       }),
+    open: () =>
+      Effect.succeed({
+        id: Project.ID.make("project"),
+        directory: AbsolutePath.make("/repo"),
+        canonical: AbsolutePath.make("/main/repo"),
+        vcs: { type: "git", store: AbsolutePath.make("/repo/.git") },
+      }),
     ensureOwner: () => Effect.die("not implemented"),
     create: () => Effect.die("not implemented"),
   }),

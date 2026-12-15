@@ -10,6 +10,7 @@ import { SqlClient, Statement } from "effect/sql"
 import { sql } from "drizzle-orm"
 import { DatabaseMigration } from "@vulkara/core/database/migration"
 import { migrations } from "@vulkara/core/database/migration.gen"
+import workspaceNameMigration from "@vulkara/core/database/migration/20260410174513_workspace-name"
 import { Database } from "@vulkara/core/database/database"
 import { tmpdir } from "./fixture/tmpdir"
 import { Global } from "@vulkara/util/global"
@@ -121,19 +122,107 @@ describe("DatabaseMigration", () => {
     await run(
       Effect.gen(function* () {
         const db = yield* makeDb
+        yield* db.run(sql`PRAGMA foreign_keys = ON`)
         yield* db.run(sql`CREATE TABLE migration (id text PRIMARY KEY, time_completed integer NOT NULL)`)
-        yield* db.run(sql`INSERT INTO migration (id, time_completed) VALUES ('20261214081451_old', 1)`)
-        yield* db.run(sql`CREATE TABLE session_v2 (id text PRIMARY KEY, project_id text, workspace_id text, parent_id text, time_suspended integer, time_trashed integer, title text)`)
+        yield* Effect.forEach(
+          migrations.filter((item) => item.id !== "20261215090000_rename_session"),
+          (item) => db.run(sql`INSERT INTO migration (id, time_completed) VALUES (${item.id}, 1)`),
+        )
+        yield* db.run(
+          sql`CREATE TABLE session_v2 (id text PRIMARY KEY, project_id text, workspace_id text, parent_id text, time_suspended integer, time_trashed integer, title text)`,
+        )
+        yield* db.run(
+          sql`CREATE TABLE message (id text PRIMARY KEY, session_id text NOT NULL REFERENCES session_v2(id) ON DELETE CASCADE)`,
+        )
         yield* db.run(sql`INSERT INTO session_v2 (id, title) VALUES ('ses_existing', 'Existing')`)
+        yield* db.run(sql`INSERT INTO message (id, session_id) VALUES ('msg_existing', 'ses_existing')`)
         yield* db.run(sql`CREATE INDEX session_v2_project_idx ON session_v2 (project_id)`)
 
         yield* DatabaseMigration.apply(db)
 
         expect(yield* db.get(sql`SELECT id, title FROM session`)).toEqual({ id: "ses_existing", title: "Existing" })
+        expect(yield* db.get(sql`SELECT id FROM message`)).toEqual({ id: "msg_existing" })
+        expect(yield* db.all<{ table: string }>(sql`PRAGMA foreign_key_list(message)`)).toContainEqual(
+          expect.objectContaining({ table: "session" }),
+        )
         expect(yield* db.all(sql`SELECT name FROM sqlite_master WHERE name LIKE 'session_v2%'`)).toEqual([])
         expect(
           yield* db.get(sql`SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'session_project_idx'`),
         ).toEqual({ name: "session_project_idx" })
+      }),
+    )
+  })
+
+  test("rejects legacy session tables that do not match the current schema", async () => {
+    const seedHistory = (db: EffectDrizzleSqlite.EffectSQLiteDatabase) =>
+      Effect.gen(function* () {
+        yield* db.run(sql`PRAGMA foreign_keys = ON`)
+        yield* db.run(sql`CREATE TABLE migration (id text PRIMARY KEY, time_completed integer NOT NULL)`)
+        yield* Effect.forEach(
+          migrations.filter((item) => item.id !== "20261215090000_rename_session"),
+          (item) => db.run(sql`INSERT INTO migration (id, time_completed) VALUES (${item.id}, 1)`),
+        )
+      })
+
+    await run(
+      Effect.gen(function* () {
+        const db = yield* makeDb
+        yield* seedHistory(db)
+        yield* db.run(sql`CREATE TABLE session (id text PRIMARY KEY, title text)`)
+        yield* db.run(sql`INSERT INTO session VALUES ('ses_legacy', 'Legacy')`)
+
+        const exit = yield* Effect.exit(DatabaseMigration.apply(db))
+        expect(exit._tag).toBe("Failure")
+        expect(yield* db.get(sql`SELECT id FROM session`)).toEqual({ id: "ses_legacy" })
+        expect(yield* db.get(sql`SELECT id FROM migration WHERE id = '20261215090000_rename_session'`)).toBeUndefined()
+      }),
+    )
+
+    await run(
+      Effect.gen(function* () {
+        const db = yield* makeDb
+        yield* seedHistory(db)
+        yield* db.run(sql`CREATE TABLE session (id text PRIMARY KEY)`)
+        yield* db.run(sql`CREATE TABLE session_v2 (id text PRIMARY KEY)`)
+
+        const exit = yield* Effect.exit(DatabaseMigration.apply(db))
+        expect(exit._tag).toBe("Failure")
+        expect(yield* db.get(sql`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'session_v2'`)).toEqual(
+          {
+            name: "session_v2",
+          },
+        )
+        expect(yield* db.get(sql`SELECT id FROM migration WHERE id = '20261215090000_rename_session'`)).toBeUndefined()
+      }),
+    )
+  })
+
+  test("detects the Drizzle journal without a migration table", async () => {
+    await run(
+      Effect.gen(function* () {
+        const db = yield* makeDb
+        yield* db.run(sql`PRAGMA foreign_keys = ON`)
+        yield* db.run(
+          sql`CREATE TABLE session_v2 (id text PRIMARY KEY, project_id text, workspace_id text, parent_id text, time_suspended integer, time_trashed integer)`,
+        )
+        yield* db.run(sql`
+          CREATE TABLE __drizzle_migrations (id INTEGER PRIMARY KEY, hash text NOT NULL, created_at numeric, name text, applied_at TEXT)
+        `)
+        yield* Effect.forEach(
+          migrations.filter((item) => item.id !== "20261215090000_rename_session"),
+          (item) =>
+            db.run(sql`
+            INSERT INTO __drizzle_migrations (hash, created_at, name, applied_at)
+            VALUES ('hash', 1, ${item.id}, ${new Date().toISOString()})
+          `),
+        )
+
+        yield* DatabaseMigration.apply(db)
+
+        expect(yield* db.get(sql`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'session'`)).toEqual({
+          name: "session",
+        })
+        expect(yield* db.get(sql`SELECT count(*) AS count FROM migration`)).toEqual({ count: migrations.length })
       }),
     )
   })
@@ -244,6 +333,36 @@ describe("DatabaseMigration", () => {
         expect(yield* db.get<{ foreign_keys: number }>(sql`PRAGMA foreign_keys`)).toEqual({ foreign_keys: 1 })
       }),
     )
+  })
+
+  test("imports unnamed legacy Drizzle journal entries by their actual migration timestamps", async () => {
+    await run(
+      Effect.gen(function* () {
+        const db = yield* makeDb
+        yield* db.run(sql`CREATE TABLE __drizzle_migrations (id integer PRIMARY KEY, hash text, created_at integer)`)
+        yield* db.run(sql`
+          INSERT INTO __drizzle_migrations (hash, created_at)
+          VALUES ('', ${Date.UTC(2026, 3, 10, 17, 45, 13)})
+        `)
+
+        yield* DatabaseMigration.applyOnly(db, [workspaceNameMigration])
+
+        expect(yield* db.all(sql`SELECT id FROM migration`)).toEqual([{ id: "20260410174513_workspace-name" }])
+      }),
+    )
+  })
+
+  test("rejects unknown legacy Drizzle journal timestamps instead of guessing completed migrations", async () => {
+    await expect(
+      run(
+        Effect.gen(function* () {
+          const db = yield* makeDb
+          yield* db.run(sql`CREATE TABLE __drizzle_migrations (id integer PRIMARY KEY, hash text, created_at integer)`)
+          yield* db.run(sql`INSERT INTO __drizzle_migrations (hash, created_at) VALUES ('', 1234567890000)`)
+          yield* DatabaseMigration.applyOnly(db, [workspaceNameMigration])
+        }),
+      ),
+    ).rejects.toThrow("does not match any known migration")
   })
 
   test("imports an existing Drizzle migration journal once", async () => {

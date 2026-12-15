@@ -23,6 +23,10 @@ export const globalProjectNode = makeGlobalNode({
           const project = { id: Project.ID.global, directory, canonical: directory }
           return upsertProject(database.db, project).pipe(Effect.orDie, Effect.as(project))
         },
+        open: (directory) => {
+          const project = { id: Project.ID.global, directory, canonical: directory }
+          return upsertProject(database.db, project).pipe(Effect.orDie, Effect.as(project))
+        },
         ensureOwner: (directory) => {
           const project = { id: Project.ID.global, directory, canonical: directory }
           return upsertProject(database.db, project).pipe(Effect.orDie, Effect.as(project))

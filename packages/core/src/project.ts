@@ -118,11 +118,16 @@ export interface Interface {
   readonly activate: (projectID: ID, options?: ActivateOptions) => Effect.Effect<void>
   /** Resolves the owning Project without creating a row for an unregistered directory. */
   readonly resolve: (input: AbsolutePath) => Effect.Effect<Resolved>
+  /**
+   * Resolves a location opened by the user, refreshing an already-registered Project (unarchiving it and tracking a
+   * renamed canonical directory) without registering an unknown directory.
+   */
+  readonly open: (input: AbsolutePath) => Effect.Effect<Resolved>
   /** Resolves a location and guarantees its Project row exists; the single durability boundary for session placement. */
   readonly ensureOwner: (input: AbsolutePath) => Effect.Effect<Resolved>
   /** Registers a directory as a Project. Only user-initiated project creation should call this. */
   readonly create: (input: AbsolutePath) => Effect.Effect<Resolved>
-  /** Archives Projects whose known directories are all gone; resolving a Project unarchives it. */
+  /** Archives Projects whose known directories are all gone; opening a Project unarchives it. */
   readonly sweep: () => Effect.Effect<void>
 }
 
@@ -697,9 +702,23 @@ const layer = Layer.effect(
     })
 
     const resolve = Effect.fn("Project.resolve")(function* (input: AbsolutePath) {
-      // Resolving is how every location is opened, so it observes identity without writing: durable updates
-      // belong to ensureOwner and explicit Project actions.
+      // Resolving observes identity without writing: durable updates belong to open, ensureOwner and explicit
+      // Project actions.
       return yield* discover(input)
+    })
+
+    const open = Effect.fn("Project.open")(function* (input: AbsolutePath) {
+      const resolved = yield* discover(input)
+      const stored = yield* db
+        .select({ id: ProjectTable.id })
+        .from(ProjectTable)
+        .where(eq(ProjectTable.id, resolved.id))
+        .get()
+        .pipe(Effect.orDie)
+      if (!stored) return resolved
+      // Opening an existing Project brings it back from the archive and tracks its canonical directory, while an
+      // unregistered directory stays read-only until an explicit Project or Session placement owns it.
+      return yield* persist(resolved)
     })
 
     const ensureOwner = Effect.fn("Project.ensureOwner")(function* (input: AbsolutePath) {
@@ -783,7 +802,20 @@ const layer = Layer.effect(
       )
     })
 
-    return Service.of({ list, get, update, remove, trash, restore, activate, resolve, ensureOwner, create, sweep })
+    return Service.of({
+      list,
+      get,
+      update,
+      remove,
+      trash,
+      restore,
+      activate,
+      resolve,
+      open,
+      ensureOwner,
+      create,
+      sweep,
+    })
   }),
 )
 

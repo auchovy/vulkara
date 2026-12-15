@@ -107,6 +107,7 @@ describe("node build", () => {
           activate: () => Effect.void,
           sweep: () => Effect.void,
           resolve: (directory) => Effect.succeed({ id: Project.ID.global, directory, canonical: directory }),
+          open: (directory) => Effect.succeed({ id: Project.ID.global, directory, canonical: directory }),
           ensureOwner: (directory) => Effect.succeed({ id: Project.ID.global, directory, canonical: directory }),
           create: (directory) => Effect.succeed({ id: Project.ID.global, directory, canonical: directory }),
         })

@@ -297,7 +297,7 @@ describe("Project archiving", () => {
     }),
   )
 
-  it.live("archives projects whose directories are gone and unarchives them on resolve", () =>
+  it.live("archives projects whose directories are gone and unarchives them when opened", () =>
     Effect.gen(function* () {
       const tmp = yield* tmpdirScoped()
       const kept = path.join(tmp.path, "kept")
@@ -328,8 +328,8 @@ describe("Project archiving", () => {
       expect(updates).toEqual([archived!])
 
       yield* Effect.promise(() => fs.mkdir(removed))
-      yield* project.ensureOwner(abs(removed))
-      yield* project.ensureOwner(abs(removed))
+      yield* project.open(abs(removed))
+      yield* project.open(abs(removed))
       yield* Effect.yieldNow
 
       const restored = (yield* project.list()).find((item) => item.id === removedProject.id)
@@ -537,7 +537,7 @@ describe("Project.resolve", () => {
       )
 
       yield* Effect.promise(() => fs.rename(before, after))
-      const renamed = yield* project.ensureOwner(abs(after))
+      const renamed = yield* project.open(abs(after))
       yield* Effect.yieldNow
 
       expect(renamed.id).toBe(initial.id)
@@ -1053,6 +1053,28 @@ describe("Project.trash", () => {
       expect(resolved.id).toBe(created.id)
       expect((yield* project.get(created.id))?.time.archived).toBe(123)
       expect(updates).toEqual([])
+    }),
+  )
+
+  it.live("open refreshes registered projects without registering unknown directories", () =>
+    Effect.gen(function* () {
+      const tmp = yield* tmpdirScoped()
+      const registered = path.join(tmp.path, "registered")
+      const unknown = path.join(tmp.path, "unknown")
+      yield* Effect.promise(() => Promise.all([fs.mkdir(registered), fs.mkdir(unknown)]))
+      const project = yield* Project.Service
+      const db = (yield* Database.Service).db
+      const created = yield* project.create(abs(registered))
+      yield* db.update(ProjectTable).set({ time_archived: 42 }).where(eq(ProjectTable.id, created.id)).run()
+
+      const opened = yield* project.open(abs(registered))
+
+      expect(opened.id).toBe(created.id)
+      expect((yield* project.get(created.id))?.time.archived).toBeUndefined()
+      const rows = yield* db.select().from(ProjectTable).all()
+      const unknownOpened = yield* project.open(abs(unknown))
+      expect(unknownOpened.directory).toBe(abs(unknown))
+      expect(yield* db.select().from(ProjectTable).all()).toEqual(rows)
     }),
   )
 

@@ -22,8 +22,8 @@ const layer = (ref: Ref) =>
     Service,
     Effect.gen(function* () {
       const project = yield* Project.Service
-      // Opening a location must not create a Project; only explicit creation registers one.
-      const resolved = yield* project.resolve(ref.directory)
+      // Opening a location refreshes an existing Project but must not create one; only explicit creation registers it.
+      const resolved = yield* project.open(ref.directory)
       return Service.of({
         directory: ref.directory,
         workspaceID: ref.workspaceID,

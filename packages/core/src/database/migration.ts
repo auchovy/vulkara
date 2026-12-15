@@ -24,10 +24,13 @@ export function apply(db: Database) {
   return Effect.gen(function* () {
     // Vulkara owns the unprefixed table namespace. Embedders sharing this
     // database may own underscore-prefixed tables, which bootstrap ignores.
+    // Inspect history before filtering underscore tables because the legacy
+    // Drizzle journal `__drizzle_migrations` is Vulkara's own history.
     const tables = yield* db.all<{ name: string }>(
-      sql`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND substr(name, 1, 1) <> '_'`,
+      sql`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'`,
     )
-    if (tables.length > 0) {
+    const owned = tables.filter((table) => !table.name.startsWith("_"))
+    if (owned.length > 0) {
       if (tables.some((table) => table.name === "migration" || table.name === "__drizzle_migrations"))
         return yield* applyOnly(db, migrations)
       return yield* Effect.die(new Error("Database is not empty and has no migration history"))
