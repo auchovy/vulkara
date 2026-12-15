@@ -60,6 +60,68 @@ test("cancelled reads release their listener and attachment disposal closes sock
   }
 }, 15_000)
 
+test("returns EOF after a graceful close even when the close lands between reads", async () => {
+  const server = createServer({ allowHalfOpen: true }, (socket) => {
+    socket.once("end", () => socket.end("tail"))
+  })
+  await once(server.listen(0, "127.0.0.1"), "listening")
+  const address = server.address()
+  if (!address || typeof address === "string") throw new Error("No TCP address")
+  const tunnel = BrowserTunnel.make()
+  try {
+    const id = await Effect.runPromise(tunnel.open({ host: "127.0.0.1", port: address.port }))
+    await Effect.runPromise(tunnel.write(id, new Uint8Array(), true))
+    const first = await Effect.runPromise(tunnel.read(id))
+    expect(Buffer.from(first.data).toString()).toBe("tail")
+    await Bun.sleep(50)
+    expect((await Effect.runPromise(tunnel.read(id))).eof).toBe(true)
+  } finally {
+    tunnel.dispose()
+    await new Promise<void>((resolve) => server.close(() => resolve()))
+  }
+}, 15_000)
+
+test("releases the connection slot when the peer closes a tunnel", async () => {
+  const server = createServer((socket) => socket.resetAndDestroy())
+  await once(server.listen(0, "127.0.0.1"), "listening")
+  const address = server.address()
+  if (!address || typeof address === "string") throw new Error("No TCP address")
+  const tunnel = BrowserTunnel.make()
+  try {
+    for (let attempt = 0; attempt < 65; attempt++) {
+      const id = await Effect.runPromise(tunnel.open({ host: "127.0.0.1", port: address.port }))
+      await expect(Effect.runPromise(tunnel.read(id))).rejects.toThrow()
+    }
+  } finally {
+    tunnel.dispose()
+    await new Promise<void>((resolve) => server.close(() => resolve()))
+  }
+}, 15_000)
+
+test("a peer failure removes only its own tunnel", async () => {
+  const accepted: Socket[] = []
+  const server = createServer((socket) => {
+    accepted.push(socket)
+    socket.pipe(socket)
+  })
+  await once(server.listen(0, "127.0.0.1"), "listening")
+  const address = server.address()
+  if (!address || typeof address === "string") throw new Error("No TCP address")
+  const tunnel = BrowserTunnel.make()
+  try {
+    const first = await Effect.runPromise(tunnel.open({ host: "127.0.0.1", port: address.port }))
+    const second = await Effect.runPromise(tunnel.open({ host: "127.0.0.1", port: address.port }))
+    while (accepted.length < 2) await Bun.sleep(1)
+    accepted[0]?.resetAndDestroy()
+    await expect(Effect.runPromise(tunnel.read(first))).rejects.toThrow()
+    await Effect.runPromise(tunnel.write(second, new TextEncoder().encode("still works")))
+    expect(Buffer.from((await Effect.runPromise(tunnel.read(second))).data).toString()).toBe("still works")
+  } finally {
+    tunnel.dispose()
+    await new Promise<void>((resolve) => server.close(() => resolve()))
+  }
+}, 15_000)
+
 test("HTTP proxy requires local credentials and resolves targets only through its transport", async () => {
   const target = Bun.serve({
     hostname: "127.0.0.1",

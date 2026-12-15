@@ -8,13 +8,20 @@ export type Tunnels = ReturnType<typeof make>
 
 // One instance belongs to one desktop attachment. Socket buffers provide
 // backpressure; reads never collect an unbounded stream in application memory.
+type Entry = { socket: Socket; reading: boolean; error?: Error }
+
 export function make() {
-  const sockets = new Map<string, { socket: Socket; reading: boolean; error?: Error }>()
+  const sockets = new Map<string, Entry>()
+  // 对端关闭后的墓碑：仍允许最后一次 read 拿到缓冲数据后的 EOF 或错误，但不再占用 64 条连接额度。
+  const tombstones = new Map<string, { error?: Error }>()
+  const tombstoneLimit = 64
   let disposed = false
   const close = (id: string) =>
     Effect.sync(() => {
-      sockets.get(id)?.socket.destroy()
+      const entry = sockets.get(id)
       sockets.delete(id)
+      tombstones.delete(id)
+      entry?.socket.destroy()
     })
 
   return {
@@ -28,9 +35,19 @@ export function make() {
         catch: (cause) => (cause instanceof Error ? cause : new Error(String(cause))),
       })
       const id = crypto.randomUUID()
-      const entry = { socket, reading: false, error: undefined as Error | undefined }
+      const entry: Entry = { socket, reading: false }
       socket.on("error", (error) => {
         entry.error = error
+      })
+      socket.once("close", () => {
+        // 只清理自己这一条记录：close/dispose 可能已经先移除了它。
+        if (sockets.get(id) !== entry) return
+        sockets.delete(id)
+        if (tombstones.size >= tombstoneLimit) {
+          const oldest = tombstones.keys().next().value
+          if (oldest !== undefined) tombstones.delete(oldest)
+        }
+        tombstones.set(id, entry.error ? { error: entry.error } : {})
       })
       sockets.set(id, entry)
       yield* Effect.callback<void, Error>((resume) => {
@@ -66,7 +83,13 @@ export function make() {
     }),
     read: Effect.fn("BrowserTunnel.read")(function* (id: string) {
       const entry = sockets.get(id)
-      if (!entry) return yield* Effect.fail(new Error("Browser tunnel is closed or unknown."))
+      if (!entry) {
+        const ended = tombstones.get(id)
+        if (!ended) return yield* Effect.fail(new Error("Browser tunnel is closed or unknown."))
+        tombstones.delete(id)
+        if (ended.error) return yield* Effect.fail(ended.error)
+        return { data: new Uint8Array(), eof: true }
+      }
       if (entry.reading) return yield* Effect.fail(new Error("Only one read may be pending per browser tunnel."))
       entry.reading = true
       return yield* Effect.callback<Browser.TunnelRead, Error>((resume) => {
@@ -104,24 +127,38 @@ export function make() {
       if (!entry || entry.socket.destroyed || entry.socket.writableEnded)
         return yield* Effect.fail(new Error("Browser tunnel is not writable."))
       yield* Effect.callback<void, Error>((resume) => {
+        let settled = false
         const done = (error?: Error | null) => {
+          if (settled) return
+          settled = true
           entry.socket.off("error", failed)
+          entry.socket.off("close", onClose)
           resume(error ? Effect.fail(error) : Effect.void)
         }
         const failed = (error: Error) => done(error)
+        const onClose = () => done(entry.error ?? new Error("Browser tunnel closed before the write completed."))
         entry.socket.once("error", failed)
-        if (end) entry.socket.end(data, () => done())
-        if (!end) entry.socket.write(data, done)
+        entry.socket.once("close", onClose)
+        try {
+          if (end) entry.socket.end(data, () => done())
+          else entry.socket.write(data, done)
+        } catch (error) {
+          done(error instanceof Error ? error : new Error(String(error)))
+        }
         return Effect.sync(() => {
+          settled = true
           entry.socket.off("error", failed)
+          entry.socket.off("close", onClose)
         })
       }).pipe(Effect.onInterrupt(() => close(id)))
     }),
     close,
     dispose() {
       disposed = true
-      sockets.forEach((entry) => entry.socket.destroy())
+      const active = [...sockets.values()]
       sockets.clear()
+      tombstones.clear()
+      active.forEach((entry) => entry.socket.destroy())
     },
   }
 }
