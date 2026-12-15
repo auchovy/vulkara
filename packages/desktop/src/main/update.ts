@@ -1,10 +1,7 @@
 import { app, shell } from "electron"
-import { createWriteStream, existsSync } from "node:fs"
-import { randomUUID } from "node:crypto"
-import { mkdir, rename, rm } from "node:fs/promises"
-import path from "node:path"
 import type { UpdateState } from "../shared/ipc-rpc/update"
 import { REGISTRY_URL } from "./constants"
+import { downloadInstaller, type Release } from "./update-download"
 
 /**
  * The installer this build can move to, read from the distribution service. A packaged app launched from Finder has
@@ -19,15 +16,6 @@ const CHANNEL = "latest"
 
 /** A store that is down must not turn into a visible error; the next check tries again. */
 const STALE = 5 * 60_000
-
-type Release = {
-  platform: string
-  channel?: string
-  version: string
-  file: string
-  url: string
-  size?: number
-}
 
 let state: UpdateState = { status: "idle" }
 
@@ -89,67 +77,14 @@ export async function download(): Promise<UpdateState> {
   running = true
   state = { status: "downloading", version: release.version, percent: 0 }
 
-  let watchdog: ReturnType<typeof setInterval> | undefined
-
   try {
-    // A fixed total timeout cuts a large installer on a slow link; a transfer that stops moving is the real failure.
-    const controller = new AbortController()
-    let lastByteAt = Date.now()
+    const result = await downloadInstaller(app.getPath("downloads"), release, {
+      onProgress: (percent) => {
+        if (state.status === "downloading") state = { ...state, percent }
+      },
+    })
 
-    watchdog = setInterval(() => {
-      if (Date.now() - lastByteAt > 60_000) controller.abort()
-    }, 5_000)
-
-    const response = await fetch(release.url, { signal: controller.signal })
-
-    if (!response.ok || !response.body) throw new Error(`the store answered ${response.status}`)
-
-    const total = Number(response.headers.get("content-length")) || release.size || 0
-    const directory = app.getPath("downloads")
-    await mkdir(directory, { recursive: true })
-
-    // An installer that an earlier download started may still be open, and Windows will not replace it. A taken
-    // name gets a unique one instead, so nothing that exists is ever removed.
-    const { name, ext } = path.parse(release.file)
-
-    const file = existsSync(path.join(directory, release.file))
-      ? `${name}-${randomUUID().slice(0, 8)}${ext}`
-      : release.file
-
-    const destination = path.join(directory, file)
-    const partial = `${destination}.part`
-    const stream = createWriteStream(partial)
-    const reader = response.body.getReader()
-
-    let received = 0
-
-    try {
-      for (;;) {
-        const { done, value } = await reader.read()
-
-        if (done) break
-
-        lastByteAt = Date.now()
-        received += value.byteLength
-
-        // Without a length there is no honest percentage, so the state keeps the last one it could measure.
-        if (total > 0) state = { ...state, percent: Math.min(100, Math.round((received / total) * 100)) }
-
-        if (!stream.write(value)) await new Promise<void>((resolve) => stream.once("drain", () => resolve()))
-      }
-
-      await new Promise<void>((resolve, reject) =>
-        stream.end((error?: Error | null) => (error ? reject(error) : resolve())),
-      )
-    } catch (error) {
-      stream.destroy()
-      await rm(partial, { force: true })
-      throw error
-    }
-
-    await rename(partial, destination)
-
-    installer = destination
+    installer = result.path
 
     return (state = { status: "ready", version: release.version, percent: 100 })
   } catch (error) {
@@ -157,7 +92,6 @@ export async function download(): Promise<UpdateState> {
 
     return (state = { status: "error", error: error instanceof Error ? error.message : String(error) })
   } finally {
-    clearInterval(watchdog)
     running = false
   }
 }
