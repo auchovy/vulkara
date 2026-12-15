@@ -7,6 +7,7 @@ import { App } from "../../app.js"
 import { Credential } from "../../credential.js"
 import { Integration } from "../../integration.js"
 import { OauthCallbackPage } from "../../oauth/page.js"
+import { OauthCallbackServer } from "../../oauth/server.js"
 import { Provider } from "../../provider.js"
 import { SessionAffinity } from "../../session/affinity.js"
 import type { PluginInternal } from "../internal.js"
@@ -65,9 +66,7 @@ const browser = (app: App.Info) =>
         const pkce = yield* Effect.promise(generatePKCE)
         const state = base64UrlEncode(crypto.getRandomValues(new Uint8Array(32)).buffer)
         const code = yield* Deferred.make<string, Error>()
-        // Lazy so runtimes without a loopback listener (workerd) never evaluate node:http.
-        const { createServer } = yield* Effect.promise(() => import("node:http"))
-        const server = createServer((request, response) => {
+        const server = yield* OauthCallbackServer.acquire((request, response) => {
           const url = new URL(request.url ?? "/", "http://localhost")
           if (url.pathname !== "/auth/callback") {
             response.writeHead(404).end("Not found")
@@ -96,7 +95,6 @@ const browser = (app: App.Info) =>
             .end(OauthCallbackPage.success({ provider: "ChatGPT" }))
         })
         const port = yield* listen(server)
-        yield* Effect.addFinalizer(() => Effect.sync(() => server.close()))
         const redirect = `http://localhost:${port}/auth/callback`
         return {
           mode: "auto" as const,
@@ -112,7 +110,7 @@ const browser = (app: App.Info) =>
   }) satisfies IntegrationOAuthMethodRegistration
 
 function listen(server: Server) {
-  return bind(server, callbackPort).pipe(
+  return OauthCallbackServer.listen(server, { host: "localhost", port: callbackPort }).pipe(
     Effect.as(callbackPort),
     Effect.catchIf(addressInUse, () =>
       cancel(callbackPort).pipe(
@@ -138,23 +136,13 @@ function listen(server: Server) {
 }
 
 function bindWithRetry(server: Server, port: number, attempts: number): Effect.Effect<void, Error> {
-  return bind(server, port).pipe(
+  return OauthCallbackServer.listen(server, { host: "localhost", port }).pipe(
+    Effect.asVoid,
     Effect.catchIf(
       (error) => addressInUse(error) && attempts > 1,
       () => Effect.sleep(callbackBindRetryDelay).pipe(Effect.andThen(bindWithRetry(server, port, attempts - 1))),
     ),
   )
-}
-
-function bind(server: Server, port: number) {
-  return Effect.callback<void, Error>((resume) => {
-    const onError = (error: Error) => resume(Effect.fail(error))
-    server.once("error", onError)
-    server.listen(port, "localhost", () => {
-      server.off("error", onError)
-      resume(Effect.void)
-    })
-  })
 }
 
 function cancel(port: number) {

@@ -5,6 +5,7 @@ import type { ServerResponse } from "node:http"
 import { Credential } from "../../credential.js"
 import { Integration } from "../../integration.js"
 import { OauthCallbackPage } from "../../oauth/page.js"
+import { OauthCallbackServer } from "../../oauth/server.js"
 
 const integrationID = Integration.ID.make("poe")
 const methodID = Integration.MethodID.make("browser")
@@ -46,9 +47,7 @@ export const PoePlugin = define({
             ).toString("base64url")
             const state = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url")
             const callback = yield* Deferred.make<{ code: string; response: ServerResponse }, Error>()
-            const { createServer } = yield* Effect.promise(() => import("node:http"))
-            const { EventEmitter } = yield* Effect.promise(() => import("node:events"))
-            const server = createServer((request, response) => {
+            const server = yield* OauthCallbackServer.acquire((request, response) => {
               const url = new URL(request.url ?? "/", "http://127.0.0.1")
               if (request.method !== "GET" || url.pathname !== "/callback") {
                 response.writeHead(404).end()
@@ -65,17 +64,8 @@ export const PoePlugin = define({
               if (!Effect.runSync(Deferred.succeed(callback, { code: url.searchParams.get("code") ?? "", response })))
                 response.writeHead(409).end("OAuth callback already received")
             })
-            yield* Effect.addFinalizer(() =>
-              Effect.sync(() => {
-                server.close()
-                server.closeAllConnections()
-              }),
-            )
-            yield* Effect.tryPromise(() => EventEmitter.once(server.listen(0, "127.0.0.1"), "listening"))
-            const address = server.address()
-            if (!address || typeof address === "string")
-              return yield* Effect.fail(new Error("Missing OAuth callback port"))
-            const redirect = `http://127.0.0.1:${address.port}/callback`
+            const port = yield* OauthCallbackServer.listen(server, { host: "127.0.0.1", port: 0 })
+            const redirect = `http://127.0.0.1:${port}/callback`
             return {
               mode: "auto" as const,
               url: `${issuer}/oauth/authorize?${new URLSearchParams({

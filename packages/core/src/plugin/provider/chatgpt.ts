@@ -4,13 +4,14 @@ import { define } from "@vulkara/vkx/effect/plugin"
 // import { Deferred, Duration, Effect, Option, Schema, Semaphore, Stream } from "effect"
 import { Deferred, Effect, Equal, Option, Schema, Semaphore } from "effect"
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http"
-import type { Server, ServerResponse } from "node:http"
+import type { ServerResponse } from "node:http"
 import { App } from "../../app.js"
 import { Credential } from "../../credential.js"
 import { Integration } from "../../integration.js"
 // import { IntegrationConnection } from "../../integration/connection.js"
 import { Model } from "../../model.js"
 import { OauthCallbackPage } from "../../oauth/page.js"
+import { OauthCallbackServer } from "../../oauth/server.js"
 import { Provider } from "../../provider.js"
 import { SessionAffinity } from "../../session/affinity.js"
 import type { PluginInternal } from "../internal.js"
@@ -110,9 +111,7 @@ const signIn = (app: App.Info, savedClientID: () => string | undefined, storage:
         const nonce = randomValue()
         const savedID = savedClientID()
         const received = yield* Deferred.make<{ code: string; clientID?: string; response: ServerResponse }, Error>()
-        // Lazy so runtimes without a loopback listener (workerd) never evaluate node:http.
-        const { createServer } = yield* Effect.promise(() => import("node:http"))
-        const server = createServer((request, response) => {
+        const server = yield* OauthCallbackServer.acquire((request, response) => {
           const url = new URL(request.url ?? "/", "http://127.0.0.1")
           if (url.pathname !== "/auth/callback") {
             response.writeHead(404).end("Not found")
@@ -146,8 +145,7 @@ const signIn = (app: App.Info, savedClientID: () => string | undefined, storage:
           )
             response.writeHead(409).end("OAuth callback already received")
         })
-        const port = yield* listen(server)
-        yield* Effect.addFinalizer(() => Effect.sync(() => server.close()))
+        const port = yield* OauthCallbackServer.listen(server, { host: "127.0.0.1", port: 0 })
         const redirect = `http://127.0.0.1:${port}/auth/callback`
         return {
           mode: "auto" as const,
@@ -194,19 +192,6 @@ const signIn = (app: App.Info, savedClientID: () => string | undefined, storage:
       }),
     refresh: (value) => refresh(value, app),
   }) satisfies IntegrationOAuthMethodRegistration
-
-function listen(server: Server) {
-  return Effect.callback<number, Error>((resume) => {
-    const onError = (error: Error) => resume(Effect.fail(error))
-    server.once("error", onError)
-    server.listen(0, "127.0.0.1", () => {
-      server.off("error", onError)
-      const address = server.address()
-      if (!address || typeof address === "string") return resume(Effect.fail(new Error("Missing OAuth callback port")))
-      resume(Effect.succeed(address.port))
-    })
-  })
-}
 
 export const ChatGPTPlugin = define({
   id: "vulkara.provider.chatgpt",

@@ -6,6 +6,7 @@ import { App } from "../../app.js"
 import { Credential } from "../../credential.js"
 import { Integration } from "../../integration.js"
 import { OauthCallbackPage } from "../../oauth/page.js"
+import { OauthCallbackServer } from "../../oauth/server.js"
 import { Provider } from "../../provider.js"
 import { configuredSettings } from "./configured.js"
 import { ProviderRefresh } from "./refresh.js"
@@ -110,9 +111,7 @@ export const SnowflakeCortexPlugin = define({
             ).toString("base64url")
             const state = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url")
             const code = yield* Deferred.make<string, Error>()
-            const { createServer } = yield* Effect.promise(() => import("node:http"))
-            const { EventEmitter } = yield* Effect.promise(() => import("node:events"))
-            const server = createServer((request, response) => {
+            const server = yield* OauthCallbackServer.acquire((request, response) => {
               const url = new URL(request.url ?? "/", "http://127.0.0.1")
               if (url.pathname !== "/") {
                 response.writeHead(404).end()
@@ -134,12 +133,8 @@ export const SnowflakeCortexPlugin = define({
                     : OauthCallbackPage.success({ provider: "Snowflake" }),
                 )
             })
-            yield* Effect.addFinalizer(() => Effect.sync(() => server.close()))
-            yield* Effect.tryPromise(() => EventEmitter.once(server.listen(0, "127.0.0.1"), "listening"))
-            const address = server.address()
-            if (!address || typeof address === "string")
-              return yield* Effect.fail(new Error("Missing OAuth callback port"))
-            const redirect = `http://127.0.0.1:${address.port}/`
+            const port = yield* OauthCallbackServer.listen(server, { host: "127.0.0.1", port: 0 })
+            const redirect = `http://127.0.0.1:${port}/`
             return {
               mode: "auto" as const,
               url: `${issuer(account)}/oauth/authorize?${new URLSearchParams({

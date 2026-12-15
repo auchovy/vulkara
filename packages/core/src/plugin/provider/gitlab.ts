@@ -2,7 +2,7 @@ import os from "os"
 import { App } from "../../app.js"
 import { Clock, Deferred, Effect, Equal, Exit, Option, Schema, Semaphore } from "effect"
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http"
-import type { Server, ServerResponse } from "node:http"
+import type { ServerResponse } from "node:http"
 import { define } from "@vulkara/vkx/effect/plugin"
 import { Form } from "@vulkara/schema/form"
 import type { DiscoveredWorkflowModel } from "gitlab-ai-provider"
@@ -11,6 +11,7 @@ import { Integration } from "../../integration.js"
 import { IntegrationConnection } from "../../integration/connection.js"
 import { Model } from "../../model.js"
 import { OauthCallbackPage } from "../../oauth/page.js"
+import { OauthCallbackServer } from "../../oauth/server.js"
 import { Provider } from "../../provider.js"
 import type { PluginInternal } from "../internal.js"
 import { credentialSettings, metadataSettings } from "./credential-settings.js"
@@ -190,8 +191,7 @@ export const GitLabPlugin = define({
             const state = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url")
 
             const callback = yield* Deferred.make<{ code: string; response: ServerResponse }, Error>()
-            const { createServer } = yield* Effect.promise(() => import("node:http"))
-            const server = createServer((request, response) => {
+            const server = yield* OauthCallbackServer.acquire((request, response) => {
               const url = new URL(request.url ?? "/", `http://${callbackHost}`)
               if (request.method !== "GET" || url.pathname !== "/callback") {
                 response.writeHead(404).end()
@@ -208,13 +208,16 @@ export const GitLabPlugin = define({
               if (!Effect.runSync(Deferred.succeed(callback, { code: url.searchParams.get("code") ?? "", response })))
                 response.writeHead(409).end("OAuth callback already received")
             })
-            yield* Effect.addFinalizer(() =>
-              Effect.sync(() => {
-                server.close()
-                server.closeAllConnections()
-              }),
-            )
-            yield* listen(server)
+            yield* OauthCallbackServer.listen(server, {
+              host: callbackHost,
+              port: callbackPort,
+              mapError: (cause) =>
+                "code" in cause && cause.code === "EADDRINUSE"
+                  ? new Error(
+                      `GitLab login needs local port ${callbackPort}, but it is already in use. Stop the process using that port and try again.`,
+                    )
+                  : cause,
+            })
 
             return {
               mode: "auto" as const,
@@ -470,24 +473,4 @@ function callbackError(params: URLSearchParams, state: string) {
   if (params.get("state") !== state) return "Invalid OAuth state"
   if (params.has("error")) return params.get("error_description") || params.get("error") || "Authorization denied"
   return params.get("code")?.trim() ? undefined : "Missing authorization code"
-}
-
-// GitLab matches redirect_uri exactly, so the port cannot be ephemeral.
-function listen(server: Server) {
-  return Effect.callback<void, Error>((resume) => {
-    const onError = (error: Error) => resume(Effect.fail(error))
-    server.once("error", onError)
-    server.listen(callbackPort, callbackHost, () => {
-      server.off("error", onError)
-      resume(Effect.void)
-    })
-  }).pipe(
-    Effect.mapError((cause) =>
-      "code" in cause && cause.code === "EADDRINUSE"
-        ? new Error(
-            `GitLab login needs local port ${callbackPort}, but it is already in use. Stop the process using that port and try again.`,
-          )
-        : cause,
-    ),
-  )
 }

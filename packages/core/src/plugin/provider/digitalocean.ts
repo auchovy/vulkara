@@ -2,13 +2,13 @@ import type { IntegrationOAuthMethodRegistration } from "@vulkara/vkx/effect/int
 import { define } from "@vulkara/vkx/effect/plugin"
 import { Clock, Deferred, Effect, Option, Schema } from "effect"
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http"
-import type { Server } from "node:http"
 import { App } from "../../app.js"
 import { Credential } from "../../credential.js"
 import { Integration } from "../../integration.js"
 import { IntegrationConnection } from "../../integration/connection.js"
 import { Model } from "../../model.js"
 import { OauthCallbackPage } from "../../oauth/page.js"
+import { OauthCallbackServer } from "../../oauth/server.js"
 import { Provider } from "../../provider.js"
 import { SharedCache } from "../../shared-cache.js"
 import type { PluginInternal } from "../internal.js"
@@ -52,9 +52,7 @@ const oauth = {
     Effect.gen(function* () {
       const state = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url")
       const token = yield* Deferred.make<{ access: string; expiresIn: number }, Error>()
-      // Lazy so runtimes without a loopback listener (workerd) never evaluate node:http.
-      const { createServer } = yield* Effect.promise(() => import("node:http"))
-      const server = createServer((request, response) => {
+      const server = yield* OauthCallbackServer.acquire((request, response) => {
         const url = new URL(request.url ?? "/", "http://localhost")
         if (request.method === "GET" && url.pathname === callbackPath) {
           response
@@ -88,8 +86,16 @@ const oauth = {
         }
         response.writeHead(404).end("Not found")
       })
-      const port = yield* listen(server)
-      yield* Effect.addFinalizer(() => Effect.sync(() => server.close()))
+      const port = yield* OauthCallbackServer.listen(server, {
+        host: "localhost",
+        port: callbackPort,
+        mapError: (cause) =>
+          "code" in cause && cause.code === "EADDRINUSE"
+            ? new Error(
+                `DigitalOcean login needs local port ${callbackPort}, but it is already in use. Stop the process using that port and try again.`,
+              )
+            : cause,
+      })
       const redirect = `http://localhost:${port}${callbackPath}`
       return {
         mode: "auto" as const,
@@ -176,22 +182,3 @@ export const DigitalOceanPlugin = define({
     })
   }),
 } satisfies PluginInternal.InternalPlugin)
-
-function listen(server: Server) {
-  return Effect.callback<number, Error>((resume) => {
-    const onError = (error: Error) => resume(Effect.fail(error))
-    server.once("error", onError)
-    server.listen(callbackPort, "localhost", () => {
-      server.off("error", onError)
-      resume(Effect.succeed(callbackPort))
-    })
-  }).pipe(
-    Effect.mapError((cause) =>
-      "code" in cause && cause.code === "EADDRINUSE"
-        ? new Error(
-            `DigitalOcean login needs local port ${callbackPort}, but it is already in use. Stop the process using that port and try again.`,
-          )
-        : cause,
-    ),
-  )
-}
