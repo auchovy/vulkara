@@ -38,6 +38,11 @@ export const preferApplicationEnvironment = Effect.gen(function* () {
   yield* Effect.sync(() => {
     if (!shellEnv?.XDG_STATE_HOME) delete process.env.XDG_STATE_HOME
 
+    // The plugin SDK ships beside the app because `@vulkara/vkx` is not on npm. The sidecar inherits this, so a
+    // plugin author's shell finds the tarballs the same way the creator skill describes. A value already present in
+    // the user's shell wins, matching the registry overrides below.
+    const sdk = path.join(resources, "sdk")
+
     const environment = {
       ...shellEnv,
       VULKARA_EXPERIMENTAL_ICON_DISCOVERY: "true",
@@ -45,16 +50,23 @@ export const preferApplicationEnvironment = Effect.gen(function* () {
       VULKARA_CLIENT: "desktop",
     }
 
+    if (existsSync(sdk)) {
+      Object.assign(environment, {
+        VULKARA_SDK_ROOT: shellEnv?.VULKARA_SDK_ROOT ?? process.env.VULKARA_SDK_ROOT ?? sdk,
+      })
+    }
+
+    if (app.isPackaged) {
+      Object.assign(environment, {
+        VULKARA_DIR_ROOT:
+          shellEnv?.VULKARA_DIR_ROOT ?? process.env.VULKARA_DIR_ROOT ?? path.dirname(process.resourcesPath),
+      })
+    }
+
     // Built-in plugins live in the binary; their file assets (skills, Python scripts) ship beside it.
     const builtin = path.join(process.resourcesPath, "builtin")
 
     if (app.isPackaged && existsSync(builtin)) Object.assign(environment, { VULKARA_BUILTIN_ASSETS: builtin })
-
-    // The plugin SDK ships beside the app because `@vulkara/vkx` is not on npm. The sidecar inherits this, so a
-    // plugin author's shell finds the tarballs the same way the creator skill describes.
-    const sdk = path.join(resources, "sdk")
-
-    if (existsSync(sdk)) Object.assign(environment, { VULKARA_SDK_ROOT: sdk })
 
     Object.assign(process.env, environment)
   })

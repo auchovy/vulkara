@@ -1513,31 +1513,36 @@ console.log(`built ${manifest.id} ${manifest.version} -&gt; ${dist}`)</code></pr
         产物里的 <code>METAINF</code> 不需要改：<code>entry.server</code> 仍是 <code>server/main</code>，扩展名由宿主补。
       </div>
 
-      <h3 id="s2-12">2.12 create-vkx 脚手架（计划中）</h3>
+      <h3 id="s2-12">2.12 vkx init 脚手架</h3>
 
       <p>
-        <b>当前仓库没有可运行的脚手架。</b>下面的命令是规划中的入口，先以「插件创造」技能（<code>packages/core/src/plugin/skill/creator.md</code>）
-        生成的工程骨架为准；本节描述脚手架就绪后的行为。
+        不想手写目录与清单时，用安装版自带的 <code>vkx</code> 生成一个符合 <a href="#s2-0">2.0</a> 的独立插件工程，
+        并直接绑定本机安装的插件 SDK。
       </p>
 
-      <p>
-        不想手写目录与清单时，用仓库内的脚手架生成一个符合 <a href="#s2-0">2.0</a> 的工程骨架。
-      </p>
-
-      <pre><span class="path">shell</span><code>bun packages/create-vkx/src/cli.ts &lt;directory&gt; [-t server|gui|tui] [-n "显示名"]</code></pre>
+      <pre><span class="path">shell</span><code>vkx init my-project [-t server|gui|tui] [-n "显示名"]</code></pre>
 
       <table>
         <tr><th>选项</th><th>说明</th></tr>
+        <tr><td><code>&lt;directory&gt;</code></td><td>必填。目标目录必须不存在或为空；非空目录和文件路径会被拒绝，避免覆盖已有文件。</td></tr>
         <tr><td><code>-t, --template</code></td><td><code>server</code>（默认）、<code>gui</code>、<code>tui</code>，决定额外生成哪些部件。</td></tr>
         <tr><td><code>-n, --name</code></td><td>显示名；省略时从目录名推导。</td></tr>
       </table>
+
+      <p>
+        Windows 与 Linux 安装器会把安装目录写入持久化环境变量 <code>VULKARA_DIR_ROOT</code>，把 SDK 目录写入
+        <code>VULKARA_SDK_ROOT</code>：Windows 写入用户环境变量并把安装目录加入 <code>PATH</code>（<code>vkx.cmd</code> 位于安装目录），
+        Linux 写入 <code>/etc/profile.d</code> 并把 <code>/usr/bin/vkx</code> 链接到安装目录的 shim。
+        应用运行时也会为子进程与终端设置这两个值，命令行则依次从 <code>VULKARA_SDK_ROOT</code>、CLI 同级的
+        <code>sdk</code>、<code>VULKARA_DIR_ROOT/resources/sdk</code> 查找带 <code>sdk.json</code> 的 SDK。
+      </p>
 
       <h4>生成的文件</h4>
       <table>
         <tr><th>模板</th><th>文件</th></tr>
         <tr>
           <td>全部</td>
-          <td><code>METAINF</code>、<code>package.json</code>、<code>tsconfig.json</code>、<code>server/main.ts</code>、<code>README.md</code>、<code>.gitignore</code></td>
+          <td><code>METAINF</code>、<code>package.json</code>、<code>tsconfig.json</code>、<code>server/main.ts</code>、<code>README.md</code>、<code>.gitignore</code>、<code>script/build.ts</code>、<code>script/pack.ts</code></td>
         </tr>
         <tr><td><code>gui</code></td><td>额外 <code>gui/main.tsx</code> + <code>vite.config.ts</code></td></tr>
         <tr><td><code>tui</code></td><td>额外 <code>tui/main.tsx</code></td></tr>
@@ -1545,25 +1550,31 @@ console.log(`built ${manifest.id} ${manifest.version} -&gt; ${dist}`)</code></pr
 
       <p>
         生成的 <code>METAINF</code> 直接符合入口标准：<code>server/main</code>，gui / tui 各写
-        <code>gui/main</code>、<code>tui/main</code>，<code>externals</code> 含 <code>@vulkara/vkx</code>。
-        它<b>不生成</b> <code>runtime</code> 字段——需要 Python 就自己加，见 <a href="#s2-1">2.1</a>。
+        <code>gui/main</code>、<code>tui/main</code>，<code>externals</code> 含 <code>effect</code>、<code>@vulkara/vkx</code>、
+        <code>@vulkara/schema</code>。它<b>不生成</b> <code>runtime</code> 字段——需要 Python 就自己加，见 <a href="#s2-1">2.1</a>。
       </p>
-      <pre><span class="path">生成后</span><code>packages/plugins/my-plugin/
-├── METAINF      # entry: { server: "server/main" }
-├── package.json       # workspace:* / catalog: 依赖
+      <pre><span class="path">生成后</span><code>my-project/
+├── METAINF              # entry: { server: "server/main" }
+├── package.json         # 绝对 file: SDK tarball 依赖 + overrides
 ├── tsconfig.json
 ├── server/main.ts
+├── script/build.ts
+├── script/pack.ts
 ├── README.md
 └── .gitignore</code></pre>
 
-      <div class="warn">
-        脚手架只写 <code>workspace:*</code> 与 <code>catalog:</code> 依赖，所以<b>只能在 vulkara 仓库内</b>
-        （<code>packages/</code> 下）生成。目录在仓库外会直接报错，而不是生成一个装不上依赖的工程。
-      </div>
+      <p>
+        <code>package.json</code> 把每个 <code>@vulkara/*</code> 依赖写成指向 SDK 目录的绝对 <code>file:</code> 路径
+        （Windows 使用正斜杠），并在 <code>overrides</code> 中重复同一组路径；<code>effect</code> 固定为 SDK 记录的精确版本。
+        这与 <code>$VULKARA_SDK_ROOT/README.md</code> 的说明一致，工程可以在任意目录独立运行 <code>bun install</code>、
+        <code>bun run typecheck</code>、<code>bun run build</code>、<code>bun run pack</code>。
+      </p>
 
       <p>
         GUI 模板的 <code>vite.config.ts</code> 用 <code>@vulkara/vkx/gui/vite</code> 的 <code>gui()</code>，
-        构建输出 <code>dist/gui/main.cjs</code>——就是宿主用 <code>eval</code> 执行的那个 CommonJS bundle。
+        <code>bun run build</code> 先构建服务端再调用 <code>vite build</code>，输出 <code>dist/gui/main.cjs</code>——
+        就是宿主用 <code>eval</code> 执行的那个 CommonJS bundle。TUI 模板的 <code>script/build.ts</code> 会把
+        <code>tui/main.tsx</code> 原样复制到 <code>dist/tui/main.tsx</code>，TUI 宿主直接加载该源码入口。
       </p>
 
       <h2 id="s3">3. 打包与分发</h2>
@@ -3658,7 +3669,7 @@ ctx.add(InboxContent, {
       <ul>
         <li>把 <code>BrowserWindow</code> 或 <code>webContents</code> 实例直接交给插件：无法撤销，插件重载后窗口残留。</li>
         <li>为插件新增独立 HTML 入口：插件 bundle 的求值依赖应用的模块白名单，独立入口会绕开它。</li>
-        <li>清单字段 <code>entry.gui</code> / <code>entry.tui</code> / <code>entry.rpc</code> 的自动消费：当前安装器只读 <code>entry.server</code>，写这些字段不会产生任何效果。</li>
+        <li>在 Web 客户端加载 GUI 插件 bundle：<code>entry.gui</code> 只在桌面宿主消费，<code>entry.tui</code> 由 TUI 宿主消费。</li>
       </ul>
 
       <h4>卸载回调的边界</h4>

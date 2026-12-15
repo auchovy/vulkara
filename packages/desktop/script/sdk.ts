@@ -25,6 +25,8 @@ await mkdir(npm, { recursive: true })
 
 const versions: string[] = []
 
+const sdkPackages: Record<string, { version: string; tarball: string }> = {}
+
 for (const name of packages) {
   const directory = path.join(repo, "packages", name)
   const manifest = await Bun.file(path.join(directory, "package.json")).json()
@@ -35,6 +37,7 @@ for (const name of packages) {
 
   await cp(path.join(repo, "dist", "npm", file), path.join(npm, file))
   versions.push(`| \`${manifest.name}\` | \`${manifest.version}\` | \`npm/${file}\` |`)
+  sdkPackages[manifest.name] = { version: manifest.version, tarball: `npm/${file}` }
   console.log(`packed ${file}`)
 }
 
@@ -46,12 +49,31 @@ const version = root.version
 
 const effect = root.workspaces.catalog.effect
 
+const toolchain = {
+  vite: root.workspaces.catalog.vite,
+  "vite-plugin-solid": root.workspaces.catalog["vite-plugin-solid"],
+  "solid-js": root.workspaces.catalog["solid-js"],
+  "@opentui/core": root.workspaces.catalog["@opentui/core"],
+  "@opentui/solid": root.workspaces.catalog["@opentui/solid"],
+  "@tsconfig/bun": root.workspaces.catalog["@tsconfig/bun"],
+  "@types/bun": root.workspaces.catalog["@types/bun"],
+  typescript: root.workspaces.catalog.typescript,
+}
+
+// Machine-readable index for `vkx init`: the tarball names depend on the built version, so the CLI reads them here
+// instead of guessing.
+await Bun.write(
+  path.join(out, "sdk.json"),
+  JSON.stringify({ version, effect, packages: sdkPackages, toolchain }, null, 2) + "\n",
+)
+
 await Bun.write(
   path.join(out, "README.md"),
   `# Vulkara plugin SDK ${version}
 
 The development kit for Vulkara plugins. It ships with the app and matches its version, so the declarations here are
-the API the app actually runs.
+the API the app actually runs. Run \`vkx init <directory>\` to create a standalone plugin project against this tree;
+\`sdk.json\` carries the same versions and tarball paths in machine-readable form.
 
 ## Packages
 

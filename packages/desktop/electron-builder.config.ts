@@ -29,6 +29,13 @@ const rpmNoBuildIdLinksFpm = "--rpm-rpmbuild-define=_build_id_links none"
 const metainfoFpm = (appId: string) =>
   `${path.join(packageDir, "resources", `${appId}.metainfo.xml`)}=/usr/share/metainfo/${appId}.metainfo.xml`
 
+// Debian and RPM post-install scripts persist VULKARA_DIR_ROOT / VULKARA_SDK_ROOT via profile.d and link `vkx` into
+// /usr/bin. Resolved relative to packages/desktop by app-builder-lib's FpmTarget.
+const linuxVkxScripts = {
+  afterInstall: "resources/linux/after-install.sh",
+  afterRemove: "resources/linux/after-remove.sh",
+}
+
 // Dev and beta package every commit, so they trade about 5% (deb) and 17% (rpm) larger files for xz -1, which
 // compresses the payload about 3x faster than the deb default (-3) and 5x faster than the rpm default (-9).
 const previewCompressionFpm = (target: "deb" | "rpm") => [`--${target}-compression-level`, "1"]
@@ -103,6 +110,7 @@ const getBase = (appId: string): Configuration => {
       "resources/**/*",
       "!resources/distribution{,/**/*}",
       "!resources/vulkara-cli*",
+      "!resources/vkx{,/**/*}",
       // The embedding runtime is ~70 MB of native binaries and model data; like the CLI it stays
       // out of the asar and rides extraResources as plain files.
       "!resources/embedding{,/**/*}",
@@ -159,6 +167,8 @@ const getBase = (appId: string): Configuration => {
         ? [{ from: "resources/embedding", to: "embedding", filter: [...rootFileNames(), `${bundle}/**/*`] }]
         : []),
     ],
+    // The `vkx` shim sits in the install root (Contents on macOS, $INSTDIR on Windows) beside resources/.
+    extraFiles: [{ from: "resources/vkx", to: ".", filter: ["vkx", "vkx.cmd"] }],
     afterPack: async (context) => {
       const arch = Arch[context.arch]
 
@@ -176,6 +186,23 @@ const getBase = (appId: string): Configuration => {
       const version = path.join(path.dirname(cli), "vulkara-cli.version")
 
       if ((await stat(version)).size === 0) throw new Error(`Bundled CLI version must be a non-empty file: ${version}`)
+
+      // `vkx` resolves the CLI and SDK relative to its own install root, so both the shim and SDK index must ship.
+      const platformRoot =
+        context.electronPlatformName === "darwin" ? path.join(context.appOutDir, "Contents") : context.appOutDir
+
+      const shim = path.join(platformRoot, context.electronPlatformName === "win32" ? "vkx.cmd" : "vkx")
+      const shimFile = await stat(shim).catch(() => undefined)
+
+      if (!shimFile?.isFile() || shimFile.size === 0)
+        throw new Error(`Bundled vkx shim must be a non-empty file: ${shim}`)
+
+      if (context.electronPlatformName !== "win32") await chmod(shim, 0o755)
+
+      const sdkManifest = path.join(resources, "sdk", "sdk.json")
+
+      if (!existsSync(sdkManifest) || (await stat(sdkManifest)).size === 0)
+        throw new Error(`Bundled plugin SDK must carry sdk.json: ${sdkManifest}`)
 
       // With an Icon Composer mac.icon, electron-builder bundles the ICNS that actool generates as the pre-macOS 26
       // fallback. That one tops out at 256px and draws a light ring around the squircle, so ship ours instead.
@@ -323,9 +350,10 @@ export function getConfig() {
           url: "https://vulk.auchovy.com/update/api/dev/desktop/vulkara/",
           channel: "latest",
         },
-        deb: { fpm: [...previewCompressionFpm("deb"), metainfoFpm(appId)] },
+        deb: { ...linuxVkxScripts, fpm: [...previewCompressionFpm("deb"), metainfoFpm(appId)] },
         rpm: {
           packageName: "vulkara-dev",
+          ...linuxVkxScripts,
           fpm: [rpmNoBuildIdLinksFpm, ...previewCompressionFpm("rpm"), metainfoFpm(appId)],
         },
       }
@@ -343,9 +371,10 @@ export function getConfig() {
           url: "https://vulk.auchovy.com/update/api/beta/desktop/vulkara/",
           channel: "latest",
         },
-        deb: { fpm: [...previewCompressionFpm("deb"), metainfoFpm(appId)] },
+        deb: { ...linuxVkxScripts, fpm: [...previewCompressionFpm("deb"), metainfoFpm(appId)] },
         rpm: {
           packageName: "vulkara-beta",
+          ...linuxVkxScripts,
           fpm: [rpmNoBuildIdLinksFpm, ...previewCompressionFpm("rpm"), metainfoFpm(appId)],
         },
       }
@@ -368,8 +397,12 @@ export function getConfig() {
           url: "https://vulk.auchovy.com/update/api/latest/desktop/vulkara/",
           channel: "latest",
         },
-        deb: { fpm: [metainfoFpm(appId), legacyDesktopEntryFpm] },
-        rpm: { packageName: "vulkara", fpm: [rpmNoBuildIdLinksFpm, metainfoFpm(appId), legacyDesktopEntryFpm] },
+        deb: { ...linuxVkxScripts, fpm: [metainfoFpm(appId), legacyDesktopEntryFpm] },
+        rpm: {
+          packageName: "vulkara",
+          ...linuxVkxScripts,
+          fpm: [rpmNoBuildIdLinksFpm, metainfoFpm(appId), legacyDesktopEntryFpm],
+        },
       }
     }
   }

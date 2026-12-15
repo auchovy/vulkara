@@ -27,11 +27,11 @@ echo "$VULKARA_SDK_ROOT"
 ls "$VULKARA_SDK_ROOT/npm"
 ```
 
-`VULKARA_SDK_ROOT` is set for every process the app starts, including your shell. When it is empty, the same
-directory sits beside the app's own resources — `/Applications/Vulkara.app/Contents/Resources/sdk` on macOS,
-`resources\sdk` inside the install directory on Windows, `resources/sdk` beside the executable on Linux — but the
-variable is the source of truth. If neither exists, this build has no SDK: tell the user and stop. Do not pull
-`@vulkara/*` from the network.
+`VULKARA_SDK_ROOT` is set for every process the app starts, including your shell on Windows and Linux installs.
+When it is empty, the same directory sits beside the app's own resources — `/Applications/Vulkara.app/Contents/Resources/sdk`
+on macOS, `resources\sdk` inside `VULKARA_DIR_ROOT` (the installation directory) on Windows, `resources/sdk` beside
+the executable on Linux — but the variable is the source of truth. If none exists, this build has no SDK: tell the
+user and stop. Do not pull `@vulkara/*` from the network.
 
 The tree holds tarballs for `@vulkara/vkx`, `@vulkara/schema`, `@vulkara/protocol`, `@vulkara/client`,
 `@vulkara/ai` and `@vulkara/util`. `$VULKARA_SDK_ROOT/README.md` lists their exact versions; they match the running
@@ -48,14 +48,16 @@ Check `bun --version` first. When Bun is missing, install it with the official i
 start a new shell so `bun` is on `PATH`.
 
 ```bash
-SDK="${VULKARA_SDK_ROOT:?}"
-ls "$SDK/npm"
-
-mkdir -p acme-notes/{server,script}
+vkx init acme-notes --template server --name "Acme Notes"
 cd acme-notes
 ```
 
-Write the project from the templates below. `package.json` depends on every workspace tarball through absolute
+`vkx` ships with the app on Windows and Linux; `--template` accepts `server`, `gui` or `tui`. When `vkx` is not on
+`PATH` (macOS, or a shell that has not reloaded), create the project from the templates below instead. The command
+writes the manifest, package files, entries, and build/pack scripts with absolute SDK tarball paths.
+
+Write the project from the templates below when scaffolding by hand: start with
+`mkdir -p acme-notes/{server,script} && cd acme-notes`, then check `SDK="${VULKARA_SDK_ROOT:?}"; ls "$SDK/npm"`. `package.json` depends on every workspace tarball through absolute
 `file:` paths, and repeats them under `overrides`: without the overrides, Bun resolves the tarballs' transitive
 `@vulkara/*` requirements from npm and fails, because those versions were never published.
 

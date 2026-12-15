@@ -59,6 +59,7 @@ LangString appCannotBeClosed \${LANG_ENGLISH} "cannot close"
 !define APP_FILENAME "@vulkaradesktop"
 !define UNINSTALL_FILENAME "Uninstall Vulkara.exe"
 !define UNINSTALL_REGISTRY_KEY "${uninstallKey}"
+!define VULKARA_ENV_REGISTRY_KEY "${uninstallKey}\\Environment"
 !define SHORTCUT_NAME "Vulkara Installer Test"
 !define APP_64 "${path.join(dir, "app.7z")}"
 !define APP_64_HASH "${payloadHash}"
@@ -121,6 +122,61 @@ windows(
       expect(await acl(".")).toBe(parent)
       expect(await acl("unrelated.txt")).toBe(unrelated)
     } finally {
+      await installer.run(["reg.exe", "delete", `HKCU\\${uninstallKey}`, "/f"])
+      await installer.cleanup()
+    }
+  },
+  120_000,
+)
+
+windows(
+  "persists the plugin environment and removes only its own values on uninstall",
+  async () => {
+    const installer = await harness()
+    const envKey = `HKCU\\${uninstallKey}\\Environment`
+
+    const query = async (value: string) => {
+      const result = await installer.run(["reg.exe", "query", envKey, "/v", value])
+
+      if (result.code !== 0) return undefined
+
+      return result.stdout.match(new RegExp(`REG_\\w+\\s+(.*?)\\r?$`, "m"))?.[1]
+    }
+
+    try {
+      const install = path.join(installer.dir, "app")
+      const sdk = path.join(install, "resources", "sdk")
+      await mkdir(sdk, { recursive: true })
+      await Bun.write(path.join(sdk, "sdk.json"), "{}")
+      await installer.run(["reg.exe", "add", envKey, "/v", "Path", "/d", "C:\\Existing;D:\\Tools", "/f"])
+
+      const installExe = await installer.compile(
+        "env-install",
+        `  StrCpy $INSTDIR "$EXEDIR\\app"
+  !insertmacro customInstall`,
+      )
+
+      expect((await installer.run([installExe])).code).toBe(0)
+      expect(await query("VULKARA_DIR_ROOT")).toBe(install)
+      expect(await query("VULKARA_SDK_ROOT")).toBe(sdk)
+      expect(await query("Path")).toBe(`C:\\Existing;D:\\Tools;${install}`)
+
+      // A second install keeps PATH free of duplicates.
+      expect((await installer.run([installExe])).code).toBe(0)
+      expect(await query("Path")).toBe(`C:\\Existing;D:\\Tools;${install}`)
+
+      const uninstallExe = await installer.compile(
+        "env-uninstall",
+        `  StrCpy $INSTDIR "$EXEDIR\\app"
+  !insertmacro customUnInstall`,
+      )
+
+      expect((await installer.run([uninstallExe])).code).toBe(0)
+      expect(await query("VULKARA_DIR_ROOT")).toBeUndefined()
+      expect(await query("VULKARA_SDK_ROOT")).toBeUndefined()
+      expect(await query("Path")).toBe("C:\\Existing;D:\\Tools")
+    } finally {
+      await installer.run(["reg.exe", "delete", `HKCU\\${uninstallKey}`, "/f"])
       await installer.cleanup()
     }
   },
@@ -279,12 +335,16 @@ windows(
         expect(await Bun.file(path.join(installer.dir, "instdir.txt")).text(), item.name).toBe(
           path.join(root, item.expected),
         )
+
         const left = (await readdir(from, { recursive: true, withFileTypes: true }).catch(() => undefined))
           ?.filter((entry) => entry.isFile())
           .map((entry) => path.relative(from, path.join(entry.parentPath, entry.name)).replaceAll("\\", "/"))
           .toSorted()
+
         expect(left, item.name).toEqual(item.left)
+
         const query = await installer.run(["reg.exe", "query", `HKCU\\${uninstallKey}`, "/v", "UninstallString"])
+
         expect(query.code === 0, item.name).toBe(item.uninstallKept)
       }
     } finally {

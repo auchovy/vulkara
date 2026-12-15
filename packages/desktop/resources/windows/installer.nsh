@@ -7,6 +7,82 @@
   Var /GLOBAL sharedInstallDir
 !endif
 
+; The per-user environment variables live under HKCU\Environment. The installer tests override the key so a
+; compiled test harness never touches the developer's real environment.
+!ifndef VULKARA_ENV_REGISTRY_KEY
+  !define VULKARA_ENV_REGISTRY_KEY "Environment"
+!endif
+
+; Appends DIR to the user's PATH unless it is already present as a whole entry (StrCmp ignores case).
+!macro vulkaraAddPath DIR
+  ReadRegStr $0 HKCU "${VULKARA_ENV_REGISTRY_KEY}" Path
+  StrCpy $1 "$0;"
+  StrCpy $2 ""
+  ${Do}
+    StrCpy $3 $1 1
+    StrCpy $6 $1 ${NSIS_MAX_STRLEN} 1
+    StrCpy $1 $6
+    ${If} $3 == ";"
+      ${If} $2 == "${DIR}"
+        StrCpy $2 "__vulkara_found__"
+        ${ExitDo}
+      ${EndIf}
+      StrCpy $2 ""
+    ${Else}
+      StrCpy $2 "$2$3"
+    ${EndIf}
+    ${If} $1 == ""
+      ${ExitDo}
+    ${EndIf}
+  ${Loop}
+  ${If} $2 != "__vulkara_found__"
+    ${If} $0 == ""
+      WriteRegStr HKCU "${VULKARA_ENV_REGISTRY_KEY}" Path "${DIR}"
+    ${Else}
+      WriteRegStr HKCU "${VULKARA_ENV_REGISTRY_KEY}" Path "$0;${DIR}"
+    ${EndIf}
+  ${EndIf}
+!macroend
+
+; Removes DIR from the user's PATH, keeping every other entry and dropping the value when nothing is left.
+!macro vulkaraRemovePath DIR
+  ReadRegStr $0 HKCU "${VULKARA_ENV_REGISTRY_KEY}" Path
+  StrCpy $1 "$0;"
+  StrCpy $2 ""
+  StrCpy $4 ""
+  ${Do}
+    StrCpy $3 $1 1
+    StrCpy $6 $1 ${NSIS_MAX_STRLEN} 1
+    StrCpy $1 $6
+    ${If} $3 == ";"
+      ${If} $2 != ""
+      ${AndIf} $2 != "${DIR}"
+        ${If} $4 == ""
+          StrCpy $4 "$2"
+        ${Else}
+          StrCpy $4 "$4;$2"
+        ${EndIf}
+      ${EndIf}
+      StrCpy $2 ""
+    ${Else}
+      StrCpy $2 "$2$3"
+    ${EndIf}
+    ${If} $1 == ""
+      ${ExitDo}
+    ${EndIf}
+  ${Loop}
+  ${If} $4 == ""
+    DeleteRegValue HKCU "${VULKARA_ENV_REGISTRY_KEY}" Path
+  ${ElseIf} $4 != $0
+    WriteRegStr HKCU "${VULKARA_ENV_REGISTRY_KEY}" Path "$4"
+  ${EndIf}
+!macroend
+
+; Tells Explorer and new shells to reload the environment; failures are irrelevant to the install.
+!macro vulkaraBroadcastEnvironment
+  System::Call 'user32::SendMessageTimeoutW(i 0xffff, i 0x001a, i 0, w "Environment", i 0x2, i 5000, i 0) i .r0'
+!macroend
+
 !macro customInit
   StrCpy $sharedInstallDir ""
   ${StdUtils.GetParentPath} $R0 $INSTDIR
@@ -31,6 +107,17 @@
   nsExec::ExecToLog '"$SYSDIR\icacls.exe" "$INSTDIR" /grant "*S-1-15-2-2:(OI)(CI)(RX)"'
   Pop $0
   !insertmacro leaveSharedInstall
+
+  ; Persist the install root and plugin SDK for `vkx` and developer terminals. The install directory is on PATH so
+  ; `vkx` resolves to the shim beside the app.
+  WriteRegStr HKCU "${VULKARA_ENV_REGISTRY_KEY}" VULKARA_DIR_ROOT "$INSTDIR"
+  ${If} ${FileExists} "$INSTDIR\resources\sdk\sdk.json"
+    WriteRegStr HKCU "${VULKARA_ENV_REGISTRY_KEY}" VULKARA_SDK_ROOT "$INSTDIR\resources\sdk"
+  ${Else}
+    DeleteRegValue HKCU "${VULKARA_ENV_REGISTRY_KEY}" VULKARA_SDK_ROOT
+  ${EndIf}
+  !insertmacro vulkaraAddPath "$INSTDIR"
+  !insertmacro vulkaraBroadcastEnvironment
 !macroend
 
 ; Removes this channel's files from the shared directory, and the directory with the files every
@@ -56,6 +143,17 @@
 !macro customUnInstall
   ${IfNot} ${isUpdated}
     !insertmacro removeStagedUpdates $INSTDIR
+    ; Only remove values that still point at this install, so another channel's values survive.
+    ReadRegStr $0 HKCU "${VULKARA_ENV_REGISTRY_KEY}" VULKARA_DIR_ROOT
+    ${If} $0 == "$INSTDIR"
+      DeleteRegValue HKCU "${VULKARA_ENV_REGISTRY_KEY}" VULKARA_DIR_ROOT
+    ${EndIf}
+    ReadRegStr $0 HKCU "${VULKARA_ENV_REGISTRY_KEY}" VULKARA_SDK_ROOT
+    ${If} $0 == "$INSTDIR\resources\sdk"
+      DeleteRegValue HKCU "${VULKARA_ENV_REGISTRY_KEY}" VULKARA_SDK_ROOT
+    ${EndIf}
+    !insertmacro vulkaraRemovePath "$INSTDIR"
+    !insertmacro vulkaraBroadcastEnvironment
   ${EndIf}
 !macroend
 

@@ -93,6 +93,9 @@ const Handlers = Runtime.handlers(Commands, {
     set: () => import("./commands/handlers/service/set"),
     unset: () => import("./commands/handlers/service/unset"),
   },
+  vkx: {
+    init: () => import("./commands/handlers/vkx/init"),
+  },
   serve: () => import("./commands/handlers/serve"),
 })
 

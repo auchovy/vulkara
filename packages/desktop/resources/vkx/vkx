@@ -1,0 +1,30 @@
+#!/bin/sh
+# The plugin CLI entrypoint shipped with Vulkara. Symlinks (such as /usr/bin/vkx) resolve back to the
+# installation directory so `vkx init` finds the bundled CLI and SDK from anywhere.
+set -e
+
+self="$0"
+while [ -h "$self" ]; do
+  link=$(readlink "$self")
+  case "$link" in
+    /*) self="$link" ;;
+    *) self="$(dirname "$self")/$link" ;;
+  esac
+done
+root=$(cd "$(dirname "$self")" && pwd)
+cli="$root/resources/vulkara-cli"
+
+if [ ! -x "$cli" ]; then
+  echo "vkx: cannot find $cli" >&2
+  exit 127
+fi
+
+: "${VULKARA_DIR_ROOT:=$root}"
+export VULKARA_DIR_ROOT
+
+if [ -z "$VULKARA_SDK_ROOT" ] && [ -d "$root/resources/sdk" ]; then
+  VULKARA_SDK_ROOT="$root/resources/sdk"
+  export VULKARA_SDK_ROOT
+fi
+
+exec "$cli" vkx "$@"

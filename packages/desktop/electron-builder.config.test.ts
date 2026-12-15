@@ -49,7 +49,7 @@ function trimFilter(dir: string, config: Configuration) {
   ]).createFilter()
 }
 
-test.each(channels)("channel identity for $channel", ({ channel, appId, feed }) => {
+test.each(channels)("channel identity for $channel", async ({ channel, appId, feed }) => {
   const config = load(channel)
   expect(config.appId).toBe(appId)
   // Every published channel updates from its own feed on the update service.
@@ -80,6 +80,20 @@ test.each(channels)("channel identity for $channel", ({ channel, appId, feed }) 
   // fpm rejects flags after the first src=dest mapping, so the flag must come first.
   expect(config.rpm?.fpm?.[0]).toBe("--rpm-rpmbuild-define=_build_id_links none")
   expect(config.deb?.fpm).not.toContain("--rpm-rpmbuild-define=_build_id_links none")
+
+  // Debian and RPM installers persist the plugin environment and link `vkx` into /usr/bin.
+  for (const scripts of [config.deb, config.rpm]) {
+    expect(scripts?.afterInstall).toBe("resources/linux/after-install.sh")
+    expect(scripts?.afterRemove).toBe("resources/linux/after-remove.sh")
+  }
+
+  expect(await Bun.file(path.join(import.meta.dirname, "resources/linux/after-install.sh")).text()).toContain(
+    "VULKARA_DIR_ROOT",
+  )
+
+  expect(await Bun.file(path.join(import.meta.dirname, "resources/linux/after-remove.sh")).text()).toContain(
+    "/usr/bin/vkx",
+  )
 })
 
 test("legacy Linux launcher stays hidden", async () => {
@@ -127,7 +141,9 @@ test("shared packaging defaults", async () => {
   expect(config.nsis?.include).toBe(include)
   expect(await Bun.file(include).exists()).toBe(true)
   expect(config.files).toContain("!resources/vulkara-cli*")
+  expect(config.files).toContain("!resources/vkx{,/**/*}")
   expect(config.files).toContain("!resources/embedding{,/**/*}")
+  expect(config.extraFiles).toEqual([{ from: "resources/vkx", to: ".", filter: ["vkx", "vkx.cmd"] }])
   // Staging directories are optional at config time (channel and platform gate them), so the
   // expected table mirrors the conditions in the config itself.
 
@@ -140,6 +156,7 @@ test("shared packaging defaults", async () => {
     { from: "resources/", to: "", filter: ["vulkara-cli", "vulkara-cli.exe", "vulkara-cli.version"] },
     ...optional("distribution"),
     ...optional("builtin"),
+    ...optional("sdk"),
     // Each installer carries the shared model plus only its own embedding target directory.
     ...(embedding && existsSync(path.join(import.meta.dirname, "resources", "embedding"))
       ? [{ from: "resources/embedding", to: "embedding", filter: [...rootFileNames(), `${embedding}/**/*`] }]

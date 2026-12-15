@@ -576,6 +576,27 @@ const Root = Spec.make(typeof VULKARA_CLI_NAME === "string" ? VULKARA_CLI_NAME :
         ),
       },
     }),
+    Spec.make("vkx", {
+      description: "Build and manage Vulkara plugins",
+      commands: [
+        Spec.make("init", {
+          description: "Create a new plugin project",
+          params: {
+            directory: Argument.String("directory").pipe(Argument.withDescription("Directory to create")),
+            template: Flag.Literals("template", ["server", "gui", "tui"]).pipe(
+              Flag.withAlias("t"),
+              Flag.withDescription("Plugin template: server, gui, or tui"),
+              Flag.withDefault("server"),
+            ),
+            name: Flag.String("name").pipe(
+              Flag.withAlias("n"),
+              Flag.withDescription("Display name (defaults to the directory name)"),
+              Flag.optional,
+            ),
+          },
+        }),
+      ],
+    }),
     Spec.make("serve", {
       description: "Start the v2 API and web server",
       params: {
