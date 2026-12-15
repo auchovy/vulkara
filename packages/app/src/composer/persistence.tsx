@@ -1,6 +1,6 @@
 import { base64Encode } from "@vulkara/util/encode"
 import { createSimpleContext } from "@vulkara/ui/context"
-import { useParams, useSearchParams } from "@solidjs/router"
+import { useParams } from "@solidjs/router"
 import { createMemo, createResource, createRoot, getOwner, onCleanup } from "solid-js"
 import { requireServerKey } from "@/shell/routes/session"
 import { ServerConnection } from "@/runtime/server/registry"
@@ -58,7 +58,6 @@ export const { use: useComposerState, provider: ComposerPersistenceProvider } = 
   init: (props: { draftID?: string }) => {
     const params = useParams<{ serverKey?: string; id?: string }>()
     const sdk = useWorkspaceLocation()
-    const [search] = useSearchParams<{ draftId?: string }>()
     const serverSDK = useServerSDK()
     const tabs = useTabs()
     const cache = new Map<string, ComposerCacheEntry>()
@@ -88,12 +87,10 @@ export const { use: useComposerState, provider: ComposerPersistenceProvider } = 
 
     // 草稿页写明了它显示的是哪份草稿，作用域就以它为准：首页地址没有 draftId，点“新会话”只改变地址时不能让
     // composer 的状态在 workspace 与草稿之间切换，否则资源会重新加载、输入内容也会落到另一个持久化键上。
+    // 不能兜底读实时的 search.draftId：会话层被外壳保留后仍会读到这里，跳到 /new-session 时会把所有旧会话层的
+    // composer 作用域都切到同一份草稿上。
     const scope = (): PromptScope =>
-      props.draftID
-        ? { draftID: props.draftID }
-        : search.draftId
-          ? { draftID: search.draftId }
-          : { dir: base64Encode(sdk().directory), id: params.id }
+      props.draftID ? { draftID: props.draftID } : { dir: base64Encode(sdk().directory), id: params.id }
 
     const load = (scope: PromptScope, target?: { server?: ServerConnection.Key; scope: ServerScope }) => {
       const current = selectPromptTab(tabs.store, scope, target?.server ?? serverKey())

@@ -10,6 +10,7 @@ import {
   holdRoute,
   pageMessagesFrom,
   project,
+  provider,
   seed,
   session,
   sessionHref,
@@ -2084,6 +2085,57 @@ test("a deep-linked session that is slow to load shows a skeleton until its data
   await expect(page.locator('[data-component="session-pending-skeleton"]')).toHaveCount(0)
   await expect(page.locator('[data-component="composer-editor"]')).toBeEditable()
   await expectPath(page, sessionHref(target.id))
+})
+
+// 保留的会话层被外壳藏在 DOM 里，跳到草稿路由时它们的 composer 仍必须留在各自会话的作用域。
+test("a new session draft keeps each retained session's composer on its own model", async ({ page }) => {
+  const sessions = [
+    { id: "ses_scope_a", title: "Model A", model: { id: "model-a", providerID: "opencode" } },
+    { id: "ses_scope_b", title: "Model B", model: { id: "model-b", providerID: "opencode" } },
+  ]
+
+  const errors: string[] = []
+  page.on("pageerror", (error) => errors.push(error.stack ?? error.message))
+
+  await mockWorkspace(page, {
+    name: "DraftModelScope",
+    provider: provider({ id: "model-a", name: "Model A" }, { id: "model-b", name: "Model B" }),
+    sessions,
+  })
+
+  const [first, second] = sessions
+  const layer = (id: string) => page.locator(`[data-session-layer$=":${id}"]`)
+  const row = (id: string) => page.locator(`[data-slot="replica-row"][data-session-id="${id}"]`)
+  const model = (id: string) => layer(id).locator('[data-action="composer-model"]')
+
+  await page.goto(sessionHref(first!.id))
+  await expect(layer(first!.id).locator('[data-component="composer-editor"]')).toBeEditable()
+  await expect(model(first!.id)).toHaveText("Model A")
+
+  await row(second!.id).click()
+  await expectPath(page, sessionHref(second!.id))
+  await expect(layer(second!.id).locator('[data-component="composer-editor"]')).toBeEditable()
+  await expect(model(second!.id)).toHaveText("Model B")
+
+  const newSession = page.locator('[data-slot="replica-new-session"]')
+
+  for (let i = 0; i < 3; i++) {
+    await newSession.click()
+    await expect(page).toHaveURL(/\/new-session\?draftId=/)
+    await expect(page.locator('[data-component="new-session"] [data-component="composer-editor"]')).toBeEditable()
+
+    await row(first!.id).click()
+    await expectPath(page, sessionHref(first!.id))
+    await expect(layer(first!.id).locator('[data-component="composer-editor"]')).toBeEditable()
+    await expect(model(first!.id)).toHaveText("Model A")
+
+    await row(second!.id).click()
+    await expectPath(page, sessionHref(second!.id))
+    await expect(layer(second!.id).locator('[data-component="composer-editor"]')).toBeEditable()
+    await expect(model(second!.id)).toHaveText("Model B")
+  }
+
+  expect(errors).toEqual([])
 })
 
 // Auto-accept is on and every reply to session B's permission fails. The first reply waits for `release()`; then it
