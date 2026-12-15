@@ -664,11 +664,11 @@ describe("ReadTool", () => {
       for (const [error, message] of [
         [
           new ReadToolFileSystem.OffsetOutOfRangeError({ offset: 10, lines: 3 }),
-          "Offset 10 is out of range for this file (3 lines)",
+          "偏移 10 超出了此文件的范围（共 3 行）",
         ],
         [
-          new ReadToolFileSystem.PathKindError({ resource: "socket", expected: "a file" }),
-          "Path is not a file: socket",
+          new ReadToolFileSystem.PathKindError({ resource: "socket", expected: "文件" }),
+          "路径不是文件：socket",
         ],
       ] as const) {
         readFailure = error

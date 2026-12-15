@@ -98,7 +98,7 @@ export class SessionExpiredError extends Schema.TaggedError<SessionExpiredError>
   server: Schema.String,
 }) {
   override get message() {
-    return `MCP server session expired: ${this.server}`
+    return `MCP 服务器会话已过期：${this.server}`
   }
 }
 
@@ -382,7 +382,7 @@ export const connect = Effect.fnUntraced(function* (options: ConnectOptions) {
           yield* Effect.tryPromise({ try: () => transport.terminateSession(), catch: toError }).pipe(
             Effect.timeoutOrElse({
               duration: TERMINATE_TIMEOUT,
-              orElse: () => Effect.fail(new Error(`Timed out after ${TERMINATE_TIMEOUT}ms`)),
+              orElse: () => Effect.fail(new Error(`在 ${TERMINATE_TIMEOUT}ms 后超时`)),
             }),
             Effect.tapError((error) =>
               Effect.logWarning("failed to terminate MCP session", { server, error: error.message }),

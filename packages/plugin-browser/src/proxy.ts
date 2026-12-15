@@ -36,7 +36,7 @@ export async function make(transport: Transport) {
     return actual.length === expected.length && timingSafeEqual(actual, expected)
   }
   const connect = async (target: Browser.TunnelTarget, signal: AbortSignal) => {
-    if (closed) throw new Error("Browser proxy is closed")
+    if (closed) throw new Error("浏览器代理已关闭")
     const abort = new AbortController()
     const cancel = () => abort.abort()
     signal.addEventListener("abort", cancel, { once: true })
@@ -47,7 +47,7 @@ export async function make(transport: Transport) {
       const socket = new TunnelSocket(transport, id)
       if (closed || abort.signal.aborted) {
         socket.destroy()
-        throw new Error("Browser proxy connection was cancelled")
+        throw new Error("浏览器代理连接已取消")
       }
       tunnels.add(socket)
       socket.once("close", () => tunnels.delete(socket))
@@ -139,7 +139,7 @@ export async function make(transport: Transport) {
     })
   })
   const address = server.address()
-  if (!address || typeof address === "string") throw new Error("Browser proxy did not bind a TCP address")
+  if (!address || typeof address === "string") throw new Error("浏览器代理未绑定 TCP 地址")
   let closing: Promise<void> | undefined
   return {
     url: `http://127.0.0.1:${address.port}`,

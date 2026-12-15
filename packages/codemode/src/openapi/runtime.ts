@@ -42,7 +42,7 @@ export const invoke = (plan: Plan, input: unknown): Effect.Effect<unknown, unkno
             ? `${rendered.slice(0, maxErrorBodyChars)}...`
             : rendered
       return yield* Effect.fail(
-        toolError(`${plan.operation.method} ${plan.operation.path} failed with HTTP ${response.status}: ${summary}`),
+        toolError(`${plan.operation.method} ${plan.operation.path} 失败，HTTP ${response.status}：${summary}`),
       )
     }
     if (json && Option.isNone(decoded)) {

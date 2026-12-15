@@ -51,11 +51,11 @@ const walk = <R>(
   const visit = function* (holder: Obj, key: string, depth: number): Eval<Json | undefined> {
     // Shared references expand into a tree, so the work is not bounded by the value's size or depth.
     if (ctx.runner.tick()) yield Slice
-    if (depth > MAX_VALUE_DEPTH) throw rangeError(`Value exceeds the maximum depth of ${MAX_VALUE_DEPTH}.`)
+    if (depth > MAX_VALUE_DEPTH) throw rangeError(`值超过了最大深度 ${MAX_VALUE_DEPTH}。`)
     const raw = get(holder, key)
     if (raw instanceof PromiseObj && !boundary) {
       throw invalidData(
-        "JSON.stringify received an un-awaited Promise; await it first - e.g. `const result = await tools.ns.tool(...)`.",
+        "JSON.stringify 收到了未 await 的 Promise；请先 await 它——例如 `const result = await tools.ns.tool(...)`。",
       )
     }
     const settled = raw instanceof PromiseObj ? yield* ctx.awaitValue(raw) : raw
@@ -68,13 +68,13 @@ const walk = <R>(
     if (!(value instanceof Obj)) return {}
     if (boundary && value instanceof Bytes) {
       throw invalidData(
-        "A Uint8Array cannot cross to the host; pass text instead, e.g. `new TextDecoder().decode(bytes)` or `bytes.toBase64()`.",
+        "Uint8Array 不能传到宿主；请改为传递文本，例如 `new TextDecoder().decode(bytes)` 或 `bytes.toBase64()`。",
       )
     }
     if (boundary && value instanceof URLSearchParamsObj) return value.params.toString()
     if (value instanceof HeadersObj) return Object.fromEntries(value.headers)
     const target = boundary && value instanceof SetObj ? new Arr(ctx.builtins.Array, [...value.set]) : value
-    if (stack.has(target)) throw typeError("Converting circular structure to JSON.")
+    if (stack.has(target)) throw typeError("无法将循环结构转换为 JSON。")
     stack.add(target)
     if (target instanceof Arr) {
       const items: Array<Json> = []

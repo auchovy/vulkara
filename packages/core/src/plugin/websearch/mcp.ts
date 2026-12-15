@@ -56,14 +56,14 @@ export const call = <F extends Schema.Struct.Fields, R extends Schema.Struct.Fie
       const body = yield* collectBoundedResponseBody(
         response,
         MAX_RESPONSE_BYTES,
-        () => new Error(`${tool} response exceeded ${MAX_RESPONSE_BYTES} bytes`),
+        () => new Error(`${tool} 响应超过了 ${MAX_RESPONSE_BYTES} 字节`),
       )
       return yield* parseResponse(body.toString("utf8"), schema.output)
     }).pipe(
       Effect.scoped,
       Effect.timeoutOrElse({
         duration: Duration.seconds(25),
-        orElse: () => Effect.fail(new Error(`${tool} request timed out`)),
+        orElse: () => Effect.fail(new Error(`${tool} 请求超时`)),
       }),
     )
   })
