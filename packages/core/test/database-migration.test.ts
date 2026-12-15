@@ -281,7 +281,9 @@ describe("DatabaseMigration", () => {
         expect(yield* db.get(sql`SELECT id FROM migration WHERE id = '20261215090000_rename_session'`)).toBeUndefined()
       }),
     )
+  })
 
+  test("archives a completed v1 session table even when session_v2 has deleted rows", async () => {
     await run(
       Effect.gen(function* () {
         const db = yield* makeDb
@@ -290,23 +292,27 @@ describe("DatabaseMigration", () => {
           CREATE TABLE session (id text PRIMARY KEY, project_id text NOT NULL, workspace_id text, parent_id text, slug text NOT NULL, directory text NOT NULL, version text NOT NULL)
         `)
         yield* db.run(
-          sql`INSERT INTO session (id, project_id, slug, directory, version) VALUES ('ses_missing', 'project', 'old', '/tmp', '1')`,
+          sql`INSERT INTO session (id, project_id, slug, directory, version) VALUES ('ses_deleted', 'project', 'old', '/tmp', '1')`,
         )
         yield* db.run(sql`
           CREATE TABLE session_v2 (id text PRIMARY KEY, project_id text, workspace_id text, parent_id text, time_suspended integer, time_trashed integer)
         `)
+        yield* db.run(sql`INSERT INTO session_v2 (id) VALUES ('ses_live')`)
         yield* db.run(
           sql`CREATE TABLE kv (key text PRIMARY KEY, value text NOT NULL, time_created integer NOT NULL, time_updated integer NOT NULL)`,
         )
         yield* db.run(sql`INSERT INTO kv VALUES ('migration.v1-v2', '{"phase":"completed"}', 1, 1)`)
 
-        const exit = yield* Effect.exit(DatabaseMigration.apply(db))
-        expect(exit._tag).toBe("Failure")
-        expect(yield* db.get(sql`SELECT id FROM session`)).toEqual({ id: "ses_missing" })
+        yield* DatabaseMigration.apply(db)
+
+        expect(yield* db.all(sql`SELECT id FROM session`)).toEqual([{ id: "ses_live" }])
+        expect(yield* db.all(sql`SELECT id FROM session_v1_legacy`)).toEqual([{ id: "ses_deleted" }])
         expect(
-          yield* db.get(sql`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'session_v1_legacy'`),
+          yield* db.get(sql`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'session_v2'`),
         ).toBeUndefined()
-        expect(yield* db.get(sql`SELECT id FROM migration WHERE id = '20261215090000_rename_session'`)).toBeUndefined()
+        expect(yield* db.get(sql`SELECT id FROM migration WHERE id = '20261215090000_rename_session'`)).toEqual({
+          id: "20261215090000_rename_session",
+        })
       }),
     )
   })

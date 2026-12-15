@@ -48,13 +48,6 @@ const migration: DatabaseMigration.Migration = {
           return yield* Effect.die(
             new Error("Legacy session table remains after an incomplete V1 migration; refusing to archive it"),
           )
-        const unimported = yield* tx.get(
-          sql`SELECT id FROM session WHERE id NOT IN (SELECT id FROM session_v2) LIMIT 1`,
-        )
-        if (unimported)
-          return yield* Effect.die(
-            new Error("Legacy session table contains rows missing from session_v2; refusing to archive it"),
-          )
         if (yield* findTable(legacyArchiveTable))
           return yield* Effect.die(new Error(`Archive table ${legacyArchiveTable} already exists`))
         const legacySessionIndexes = yield* tx.all<{ name: string }>(

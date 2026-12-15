@@ -73,11 +73,6 @@ try {
       throw new Error(
         `Legacy session table remains in ${filename} after an incomplete V1 migration; refusing to archive it`,
       )
-    const unimported = db.query("SELECT id FROM session WHERE id NOT IN (SELECT id FROM session_v2) LIMIT 1").get()
-    if (unimported)
-      throw new Error(
-        `Legacy session table in ${filename} contains rows missing from session_v2; refusing to archive it`,
-      )
     if (hasTable(legacyArchiveTable))
       throw new Error(`Archive table ${legacyArchiveTable} already exists in ${filename}`)
     archiveLegacy = true
