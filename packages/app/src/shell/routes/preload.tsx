@@ -10,8 +10,6 @@ import { lazyRoute } from "./lazy-route"
  */
 export const File = lazy(() => import("@vulkara/session-ui/file").then((module) => ({ default: module.File })))
 
-export const DraftRoute = lazy(() => import("@/new-session/route").then((module) => ({ default: module.DraftRoute })))
-
 export const SettingsScreen = lazy(() =>
   import("@/settings/shell").then((module) => ({ default: module.SettingsScreen })),
 )
@@ -45,7 +43,7 @@ export const SessionLayerRoute = lazyRoute(loadSessionRoute)
 export function preloadRoute(url: string) {
   const pathname = url.split(/[?#]/, 1)[0]
 
-  if (pathname === "/new-session") return DraftRoute.preload().then(() => undefined)
+  if (pathname === "/new-session") return import("@/new-session/route").then(() => undefined)
 
   if (pathname === "/settings") return SettingsScreen.preload().then(() => undefined)
 

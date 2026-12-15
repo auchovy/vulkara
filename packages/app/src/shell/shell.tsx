@@ -29,8 +29,8 @@ import { useGlobal } from "@/runtime/server/runtime"
 import { ServerConnection } from "@/runtime/server/registry"
 import { useTabs, type DraftTab } from "@/shell/tabs/tabs"
 import { SessionStage } from "@/shell/session-stage"
-import { useLayout } from "@/shell/state/layout"
-import { useLocation, useNavigate } from "@solidjs/router"
+import { useCurrentRoute, useLayout } from "@/shell/state/layout"
+import { Navigate, useLocation, useNavigate } from "@solidjs/router"
 import { ResizeHandle } from "@vulkara/ui/resize-handle"
 import { DestinationToggle } from "@/shell/titlebar/destination-toggle"
 import { createSessionInbox } from "@/shell/titlebar/inbox-model"
@@ -70,24 +70,30 @@ export default function Layout(props: ParentProps) {
 }
 
 /**
- * Home is the new-chat page itself: the welcome header and the composer, rendered in place instead of a
- * separate welcome screen. It opens the most recent draft, or starts one when none is open.
+ * 首页与 `/new-session` 共用的新会话页。
+ *
+ * 首页展示的本来就是最近一份草稿，点“新会话”只是把地址切到 `/new-session?draftId=…` 指向同一份草稿。过去两个路由分支
+ * 各自挂载一份 `DraftPage`，这一步会把 provider、composer 和编辑器整套卸载再重建。和会话阶段一样，草稿页放在外壳里、
+ * 不随路由切换重建：路由只决定显示哪份草稿，不决定页面是否存在。
  */
-function HomeNewChat() {
+function DraftStage() {
+  const route = useCurrentRoute()
   const tabs = useTabs()
   const global = useGlobal()
-  const [draft, setDraft] = createSignal<DraftTab>()
 
-  createEffect(() => {
-    if (!tabs.ready()) return
+  const draft = createMemo(() => {
+    const current = route()
 
-    const open = tabs.store.findLast((tab): tab is DraftTab => tab.type === "draft")
-
-    if (open) {
-      setDraft(open)
-
-      return
+    if (current.type === "draft") {
+      return tabs.store.find((tab): tab is DraftTab => tab.type === "draft" && tab.draftID === current.draftID)
     }
+
+    return tabs.store.findLast((tab): tab is DraftTab => tab.type === "draft")
+  })
+
+  // 首页打开最近一份草稿；没有就新建一份。
+  createEffect(() => {
+    if (route().type !== "home" || !tabs.ready() || draft()) return
 
     const conn = global.servers.list()[0]
 
@@ -101,13 +107,18 @@ function HomeNewChat() {
 
     if (!directory) return
 
-    void tabs
-      .newDraft({ server: ServerConnection.key(conn), directory }, undefined, undefined, { navigate: false })
-      .then((tab) => setDraft(tab))
+    void tabs.newDraft({ server: ServerConnection.key(conn), directory }, undefined, undefined, { navigate: false })
   })
 
+  // 草稿已经离开标签页、但仍在一次未提交的提升里时，不能回首页，否则会和会话路由争抢同一次跳转。
+  const missing = () => {
+    const current = route()
+
+    return current.type === "draft" && tabs.ready() && !tabs.promotionHoldsDraft(current.draftID) && <Navigate href="/" />
+  }
+
   return (
-    <Show when={draft()}>
+    <Show when={draft()} fallback={missing()}>
       {(value) => (
         <Suspense>
           <DraftPage draft={value()} />
@@ -465,13 +476,15 @@ function ReplicaLayer(props: ParentProps) {
                 a visit to Home or Settings, or coming back would rebuild the session it was meant to keep. */}
             <SessionStage />
 
-            <Show when={welcome()}>
-              <div class="flex min-h-0 min-w-0 flex-1 flex-col">
-                <HomeNewChat />
-              </div>
+            <Show when={empty()}>
+              <PluginServerCover>
+                <div class="flex min-h-0 min-w-0 flex-1 flex-col">
+                  <DraftStage />
+                </div>
+              </PluginServerCover>
             </Show>
 
-            <Show when={!welcome()}>
+            <Show when={!empty()}>
               <PluginServerCover>{page()}</PluginServerCover>
             </Show>
           </div>

@@ -1,4 +1,3 @@
-import { Navigate, useSearchParams } from "@solidjs/router"
 import { createMemo, ErrorBoundary, Show, type ParentProps } from "solid-js"
 import { CommentsProvider } from "@/composer/comments"
 import { FileProvider } from "@/workspaces/files/model"
@@ -16,25 +15,7 @@ import { ServerSignedOutPanel, ServerUnavailablePanel } from "@/session/server-u
 import { ErrorPage } from "@/shell/errors/error"
 import { SessionPanelFrame, SessionRouteFrame } from "@/session/session-frame"
 
-export function DraftRoute() {
-  const [search] = useSearchParams<{ draftId?: string }>()
-  const tabs = useTabs()
-
-  // A promoted draft leaves the store before the session navigation prepareSession commits. Navigating
-  // Home inside that window races the session route for the router's single transition slot and can strand
-  // the view on Home with the session URL, so only a draft no promotion still claims falls back.
-  return (
-    <Show
-      when={tabs.store.find((tab): tab is DraftTab => tab.type === "draft" && tab.draftID === search.draftId)}
-      keyed
-      fallback={tabs.ready() && !tabs.promotionHoldsDraft(search.draftId) && <Navigate href="/" />}
-    >
-      {(draft) => <DraftPage draft={draft} />}
-    </Show>
-  )
-}
-
-/** The draft page with its server and data providers, for the route and for Home, which shows it in place. */
+/** 带服务器和数据 provider 的草稿页；外壳的草稿阶段让它在首页与草稿路由之间保持同一个实例。 */
 export function DraftPage(props: { draft: DraftTab }) {
   const global = useGlobal()
   const conn = createMemo(() => global.servers.list().find((item) => ServerConnection.key(item) === props.draft.server))

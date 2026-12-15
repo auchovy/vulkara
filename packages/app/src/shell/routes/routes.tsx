@@ -9,7 +9,6 @@ import { SettingsSurfaceProvider } from "@/settings/surface"
 import Shell from "@/shell/shell"
 import { PluginAttachment } from "@/runtime/plugin/root"
 import {
-  DraftRoute,
   ExploreScreen,
   InboxScreen,
   KnowledgeScreen,
@@ -45,15 +44,19 @@ export function AppRoutes() {
         path="/server/:serverKey/session/:id"
         /* A conversation paints in the shell's session stage, which keeps its DOM across switches; the route only
            has to match so the stage knows which layer is the routed one. */
-        component={SessionStageRoute}
+        component={StageRoute}
       />
-      <Route path="/new-session" component={DraftRoute} />
+      <Route
+        path="/new-session"
+        /* 草稿画在外壳的草稿阶段里，首页和这条路由共用同一份页面实例；路由只负责匹配，让阶段读出要显示哪份草稿。 */
+        component={StageRoute}
+      />
       {ComponentsLab && <Route path="/components" component={ComponentsLab} />}
     </Route>
   )
 }
 
-function SessionStageRoute() {
+function StageRoute() {
   return null
 }
 
