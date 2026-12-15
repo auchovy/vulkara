@@ -8,7 +8,7 @@ import { FileSystem } from "../filesystem.js"
 export const pathType = (files: Environment.Files, absolute: string, display: string) =>
   Environment.typeFollowing(files, absolute).pipe(
     Effect.catchTag("Environment.NotFound", () =>
-      Effect.fail(new ToolFailure({ message: `搜索路径不存在：${display}` })),
+      Effect.fail(new ToolFailure({ message: `Search path does not exist: ${display}` })),
     ),
   )
 
@@ -20,7 +20,7 @@ export const bounded = <A, E, R>(limit: number, search: (limit: number) => Effec
       orElse: () =>
         Effect.fail(
           new ToolFailure({
-            message: `搜索在 ${FileSystem.DEFAULT_SEARCH_TIMEOUT_MS / 1_000} 秒后超时。请考虑使用更具体的路径或模式。`,
+            message: `Search timed out after ${FileSystem.DEFAULT_SEARCH_TIMEOUT_MS / 1_000} seconds. Consider using a more specific path or pattern.`,
           }),
         ),
     }),

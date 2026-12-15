@@ -36,7 +36,7 @@ const serverBlock = (value: Loaded) =>
 const changedBlock = (value: Loaded) =>
   [
     `<mcp_instructions server="${value.server}" changed="true">`,
-    "以下指令取代此服务器之前的文本。",
+    "The instructions below supersede the previous text for this server.",
     "",
     value.instructions,
     "</mcp_instructions>",
@@ -48,15 +48,15 @@ const changedBlock = (value: Loaded) =>
  */
 const guidance = (servers: ReadonlyArray<Server>) =>
   servers.length === 0
-    ? "本会话可访问的所有 MCP 服务器指令均已加载。"
+    ? "Every MCP server reachable in this Session has had its instructions loaded already."
     : [
-        "# MCP 服务器",
+        "# MCP servers",
         "",
-        "这些服务器在本会话中可访问。它们的指令按需加载：调用 `vulkara.mcp_instructions` 并传入服务器名即可读取。已加载的服务器会从列表中移除，之后其指令发生变化时会以通知形式送达。",
+        "These servers are reachable in this Session. Their instructions are loaded on demand: call `vulkara.mcp_instructions` with a server name to read one. A loaded server drops off this list, and a later change to its instructions arrives as a notice.",
         "",
         ...servers.map(
           (entry) =>
-            `- ${entry.server}: ${entry.tools} 个工具，位于 \`${entry.namespace}\`${entry.codemode ? "" : "（直接工具）"}`,
+            `- ${entry.server}: ${entry.tools} ${entry.tools === 1 ? "tool" : "tools"} in \`${entry.namespace}\`${entry.codemode ? "" : " (direct tools)"}`,
         ),
       ].join("\n")
 
@@ -151,7 +151,7 @@ export const layer = Layer.effect(
               render: {
                 initial: guidance,
                 changed: (_previous, current) => guidance(current),
-                removed: () => "MCP 服务器指令不再可用。",
+                removed: () => "MCP server instructions are no longer available.",
               },
             }),
           ])
@@ -181,7 +181,7 @@ export const layer = Layer.effect(
                   // that first delivered this text has been folded into history, so it returns to the prefix.
                   initial: serverBlock,
                   changed: (_previous, current) => changedBlock(current),
-                  removed: () => `MCP 服务器 "${item.server}" 的指令不再可用。`,
+                  removed: () => `Instructions for MCP server "${item.server}" are no longer available.`,
                 },
               }),
             ),

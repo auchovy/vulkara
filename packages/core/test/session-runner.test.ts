@@ -134,7 +134,7 @@ const testModel = (id: string, limit: ModelLimit = defaultModelLimit) => {
 const model = testModel("fake-model")
 const defaultSystem = SessionSystemPrompt.make([])
 const identity = (providerID: string, id: string) =>
-  ["# 你的模型", `- 名称：${id}`, `- 提供方 ID：${providerID}`, `- 模型 ID：${id}`].join("\n")
+  ["# Your Model", `- Name: ${id}`, `- Provider ID: ${providerID}`, `- Model ID: ${id}`].join("\n")
 const fakeIdentity = identity("fake", "fake-model")
 const replacementIdentity = identity("fake", "replacement")
 const gptIdentity = identity("openai", "gpt-5")
@@ -1661,7 +1661,7 @@ describe("SessionRunnerLLM", () => {
     // settled so the snapshot is built against the steady baseline.
     yield* s.runPrompt("Warmup")
     yield* s.runPrompt("First")
-    expect(s.requests.at(-1)?.system.some((part) => part.text.includes("# 项目指令"))).toBe(false)
+    expect(s.requests.at(-1)?.system.some((part) => part.text.includes("# Project instructions"))).toBe(false)
 
     // The fixture directory is virtual, so Location resolves it without persisting a row. Persist it here to model a
     // real Project, then set the prompt on every row the test could read.
@@ -1674,7 +1674,7 @@ describe("SessionRunnerLLM", () => {
     const frozen = s.requests.at(-1)!
     expect(frozen.system.some((part) => part.text.includes("Prefer bun over npm."))).toBe(false)
     expect(l4Sources(frozen).some((source) => source.key === "core/project")).toBe(true)
-    expect(l4Texts(frozen).some((text) => text.includes("项目指令已变更"))).toBe(true)
+    expect(l4Texts(frozen).some((text) => text.includes("The project instructions changed"))).toBe(true)
     expect(systemTexts(frozen)).toEqual([])
 
     yield* s.db
@@ -1687,7 +1687,7 @@ describe("SessionRunnerLLM", () => {
     expect(
       s.requests
         .at(-1)!
-        .system.some((part) => part.text.includes("# 项目指令") && part.text.includes("Prefer bun over npm.")),
+        .system.some((part) => part.text.includes("# Project instructions") && part.text.includes("Prefer bun over npm.")),
     ).toBe(true)
   })
 
@@ -1742,7 +1742,7 @@ describe("SessionRunnerLLM", () => {
     yield* s.runPrompt("Second")
     const frozen = s.requests.at(-1)!
     expect(frozen.system.some((part) => part.text.includes("Prefer bun over npm."))).toBe(false)
-    expect(l4Texts(frozen).some((text) => text.includes("项目指令已变更"))).toBe(true)
+    expect(l4Texts(frozen).some((text) => text.includes("The project instructions changed"))).toBe(true)
 
     const advanced = yield* s.session.advanceContext(sessionID).pipe(Effect.orDie)
     expect(advanced.rebuiltAt).toBe("pending")
@@ -1756,7 +1756,7 @@ describe("SessionRunnerLLM", () => {
     const promoted = s.requests.at(-1)!
     expect(
       promoted.system.some(
-        (part) => part.text.includes("# 项目指令") && part.text.includes("Prefer bun over npm."),
+        (part) => part.text.includes("# Project instructions") && part.text.includes("Prefer bun over npm."),
       ),
     ).toBe(true)
     expect(l4Texts(promoted)).toEqual([])

@@ -27,7 +27,7 @@ export const Result = Schema.Struct({
   content: Schema.String.pipe(optional),
   time: Schema.Struct({
     published: Schema.Finite.pipe(optional).annotate({
-      description: "发布时间，Unix 毫秒时间戳",
+      description: "Publication time in milliseconds since the Unix epoch",
     }),
   }),
 }).annotate({ identifier: "WebSearch.Result" })

@@ -35,7 +35,7 @@ const Verdict = Schema.Struct({
 type Verdict = typeof Verdict.Type
 const decodeVerdict = Schema.decodeUnknownOption(Schema.fromJsonString(Verdict))
 
-const USAGE = "用法：/goal <目标> | pause | resume | clear"
+const USAGE = "Usage: /goal <objective> | pause | resume | clear"
 
 export const Plugin = define({
   id: "vulkara.goal",
@@ -110,14 +110,14 @@ export const Plugin = define({
         objective: escape(goal.objective),
         background:
           shells.length === 0
-            ? "当前没有后台 shell 在运行。"
+            ? "No background shells are running."
             : [
-                "仍在运行的后台 shell：",
+                "Background shells still running:",
                 ...shells.map((command) => `- ${command}`),
                 "",
-                '只有当目标需要其中一个 shell 的结果时才回答 "wait"。绝不要等待长期运行的服务器，例如开发服务器。',
+                'Answer "wait" only when the objective needs the result of one of these shells. Never wait on a long-running server, such as a dev server.',
               ].join("\n"),
-        wait: shells.length === 0 ? "" : '{"verdict":"wait","reason":"<目标所需且正在运行的 shell>"}\n',
+        wait: shells.length === 0 ? "" : '{"verdict":"wait","reason":"<the running shell the objective needs>"}\n',
       })
       const attempt = ctx.session.generate({ sessionID, prompt }).pipe(
         Effect.map((result) => {
@@ -143,7 +143,7 @@ export const Plugin = define({
       const goal = yield* read(sessionID)
       if (goal?.status !== "active") return
       if (goal.boot !== boot())
-        return yield* settle(sessionID, goal, "paused", "目标处于活跃状态时服务器重启了")
+        return yield* settle(sessionID, goal, "paused", "The server restarted while the goal was active")
       // The Session's own running subagent or image job wakes it with its notice, and the hook runs again then. A
       // grandchild reports to its own parent, so it would never wake this Session.
       if (
@@ -151,7 +151,7 @@ export const Plugin = define({
       )
         return
       if (goal.rounds >= goal.maxRounds)
-        return yield* settle(sessionID, goal, "paused", `已达到 ${goal.maxRounds} 轮的上限`)
+        return yield* settle(sessionID, goal, "paused", `Reached the limit of ${goal.maxRounds} rounds`)
 
       // Only the Session's own shells wake it when they finish. A subagent's leftover shell wakes the subagent, so
       // waiting on it would leave this Session idle until the wait limit pauses the goal.
@@ -167,7 +167,7 @@ export const Plugin = define({
         const key = `${latest.id}:${latest.rounds}`
         if (compacted.get(sessionID) === key) {
           compacted.delete(sessionID)
-          return yield* settle(sessionID, latest, "paused", "目标审查者的请求对模型来说太大了")
+          return yield* settle(sessionID, latest, "paused", "The goal reviewer's request is too large for the model")
         }
         compacted.set(sessionID, key)
         // The runner compacts before going idle, then runs this hook again on the smaller history.
@@ -175,7 +175,7 @@ export const Plugin = define({
         return
       }
       if (verdict === undefined)
-        return yield* settle(sessionID, latest, "paused", "目标审查者没有给出可用的判定")
+        return yield* settle(sessionID, latest, "paused", "The goal reviewer gave no usable verdict")
       if (verdict.verdict === "wait") return
       if (verdict.verdict === "done") return yield* settle(sessionID, latest, "complete", verdict.reason)
       if (verdict.verdict !== "continue") return yield* settle(sessionID, latest, "paused", verdict.reason)
@@ -183,7 +183,7 @@ export const Plugin = define({
       const stalled = sameReason(latest.reason, verdict.reason) || !(yield* usedTools(sessionID, latest.id))
       const stalls = stalled ? (latest.stalls ?? 0) + 1 : 0
       if (stalls >= MAX_STALLS)
-        return yield* settle(sessionID, latest, "paused", `没有进展：${verdict.reason}`)
+        return yield* settle(sessionID, latest, "paused", `Not making progress: ${verdict.reason}`)
 
       const next = {
         ...latest,
@@ -196,7 +196,7 @@ export const Plugin = define({
       // No description: timelines hide the continuation, and the pinned goal shows that the loop is still running.
       yield* ctx.session.synthetic({
         sessionID,
-        text: continuation(next, [verdict.reason, verdict.next_step && `下一步：${verdict.next_step}`]),
+        text: continuation(next, [verdict.reason, verdict.next_step && `Next step: ${verdict.next_step}`]),
         metadata: { source: "goal", goalID: next.id },
       })
     })
@@ -207,7 +207,7 @@ export const Plugin = define({
           Cause.hasInterruptsOnly(cause)
             ? Effect.interrupt
             : Effect.logWarning("goal continuation failed", { sessionID: event.sessionID, cause }).pipe(
-                Effect.andThen(pauseActive(event.sessionID, "目标在出错后停止")),
+                Effect.andThen(pauseActive(event.sessionID, "The goal stopped after an error")),
                 Effect.catchCause(() => Effect.void),
               ),
         ),
@@ -249,7 +249,7 @@ export const Plugin = define({
                       sessionID,
                       goal,
                       "paused",
-                      `目标等待后台工作时，已有 ${Duration.toMinutes(WAIT_LIMIT)} 分钟没有任务运行`,
+                      `Nothing ran for ${Duration.toMinutes(WAIT_LIMIT)} minutes while the goal waited on background work`,
                     ),
                   ),
                   Effect.catchCause((cause) =>
@@ -304,8 +304,8 @@ export const Plugin = define({
           if (event.type === "session.execution.interrupted" && event.data.reason !== "user") return Effect.void
           const reason =
             event.type === "session.execution.failed"
-              ? `会话失败：${event.data.error.message}`
-              : "被用户停止"
+              ? `The session failed: ${event.data.error.message}`
+              : "Stopped by the user"
           return pauseActive(event.data.sessionID, reason).pipe(
             Effect.catchCause((cause) =>
               Effect.logWarning("failed to pause goal", { sessionID: event.data.sessionID, cause }),
@@ -333,7 +333,7 @@ export const Plugin = define({
               if (Option.isNone(session)) return yield* ctx.storage.remove(entry.key)
               const goal = Option.getOrUndefined(decodeState(entry.value))
               if (goal?.status !== "active" || goal.boot === boot()) return
-              yield* settle(session.value.id, goal, "paused", "目标处于活跃状态时服务器重启了")
+              yield* settle(session.value.id, goal, "paused", "The server restarted while the goal was active")
             }),
           { discard: true },
         )
@@ -347,7 +347,7 @@ export const Plugin = define({
     yield* ctx.command.transform((editor) => {
       editor.add({
         name: "goal",
-        description: "持续工作直到达成目标 [pause|resume|clear]",
+        description: "keep working until an objective is met [pause|resume|clear]",
         execute: (input) =>
           Effect.gen(function* () {
             const text = unquote(input.prompt.text.trim())
@@ -356,17 +356,17 @@ export const Plugin = define({
             if (text === "") return yield* Effect.fail(new Error(goal ? `${describe(goal)}\n${USAGE}` : USAGE))
 
             if (control === "pause") {
-              if (goal?.status !== "active") return yield* Effect.fail(new Error("没有可暂停的活跃目标。"))
+              if (goal?.status !== "active") return yield* Effect.fail(new Error("No active goal to pause."))
               // The user's command wins over the loop, so it writes without the loop's guard.
               return yield* write(input.sessionID, {
                 ...goal,
                 status: "paused",
-                reason: "被用户暂停",
+                reason: "Paused by the user",
                 updatedAt: yield* Clock.currentTimeMillis,
               })
             }
             if (control === "resume") {
-              if (goal?.status !== "paused") return yield* Effect.fail(new Error("没有可恢复的暂停目标。"))
+              if (goal?.status !== "paused") return yield* Effect.fail(new Error("No paused goal to resume."))
               const resumed: State = {
                 id: goal.id,
                 objective: goal.objective,
@@ -380,18 +380,18 @@ export const Plugin = define({
               yield* write(input.sessionID, resumed)
               return yield* ctx.session.synthetic({
                 sessionID: input.sessionID,
-                text: continuation(resumed, ["用户恢复了目标。"]),
+                text: continuation(resumed, ["The user resumed the goal."]),
                 metadata: { source: "goal", goalID: resumed.id },
               })
             }
             if (control === "clear") {
-              if (!goal) return yield* Effect.fail(new Error("没有设置目标。"))
+              if (!goal) return yield* Effect.fail(new Error("No goal is set."))
               return yield* write(input.sessionID, undefined)
             }
 
             if (text.length > MAX_OBJECTIVE)
               return yield* Effect.fail(
-                new Error(`目标内容限制为 ${MAX_OBJECTIVE} 个字符（当前 ${text.length} 个）。`),
+                new Error(`A goal objective is limited to ${MAX_OBJECTIVE} characters (got ${text.length}).`),
               )
             const created: State = {
               id: crypto.randomUUID(),
@@ -430,7 +430,7 @@ export const Plugin = define({
             yield* ctx.session.synthetic({
               sessionID: input.sessionID,
               text: kickoff,
-              description: `目标：${truncate(text, 120)}`,
+              description: `Goal: ${truncate(text, 120)}`,
               metadata,
               delivery: input.delivery,
             })
@@ -462,7 +462,7 @@ function sameReason(previous: string | undefined, next: string) {
 }
 
 function describe(goal: State) {
-  const status = goal.status === "active" ? "目标进行中" : goal.status === "paused" ? "目标已暂停" : "目标已达成"
+  const status = goal.status === "active" ? "Goal active" : goal.status === "paused" ? "Goal paused" : "Goal achieved"
   return [`${status}: ${goal.objective}`, goal.reason].filter(Boolean).join("\n")
 }
 

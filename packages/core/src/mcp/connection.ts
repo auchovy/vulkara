@@ -166,7 +166,7 @@ export function make(input: Input): Connection {
       // Checked before the OAuth provider is built, which parses the URL too.
       if (input.config.type === "remote" && !URL.canParse(input.config.url))
         return yield* input.events.failed(
-          { status: "failed", error: `无效的 MCP 服务器 URL：${input.config.url}` },
+          { status: "failed", error: `Invalid MCP server URL: ${input.config.url}` },
           false,
         )
       const scope = yield* Scope.fork(input.scope)

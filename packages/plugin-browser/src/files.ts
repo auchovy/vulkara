@@ -16,10 +16,10 @@ export const read = Effect.fn("BrowserFiles.read")((paths: readonly string[], di
           try {
             const stat = await file.stat()
             if (!stat.isFile())
-              throw new Error("上传路径必须指向文件，而不是目录。请选择一个服务器本地文件。")
+              throw new Error("Upload paths must name files, not directories. Select a server-local file.")
             if (stat.size > Browser.MAX_FILE_BYTES)
               throw new Error(
-                `上传文件为 ${stat.size} 字节；上限是 ${Browser.MAX_FILE_BYTES} 字节（5 MiB）。请选择更小的文件；不要重试同一上传。`,
+                `Upload is ${stat.size} bytes; the limit is ${Browser.MAX_FILE_BYTES} bytes (5 MiB). Select a smaller file; do not retry the same upload.`,
               )
             return {
               id: Browser.FileID.make(`file_${crypto.randomUUID()}`),
@@ -34,7 +34,7 @@ export const read = Effect.fn("BrowserFiles.read")((paths: readonly string[], di
       )
       if (files.reduce((size, file) => size + file.data.byteLength, 0) > Browser.MAX_FILE_BYTES)
         throw new Error(
-          "选中的上传文件总计超过 5 MiB。请发送更少或更小的文件；拆成一批并不能绕过总上限。",
+          "The selected upload files exceed 5 MiB in total. Send fewer or smaller files; splitting them into one batch does not bypass the total limit.",
         )
       return files
     },
@@ -64,7 +64,7 @@ export const save = Effect.fn("BrowserFiles.save")((files: readonly Browser.File
       if (files.length === 0) return []
       if (files.reduce((size, file) => size + file.data.byteLength, 0) > Browser.MAX_FILE_BYTES)
         throw new Error(
-          "捕获文件超过了 5 MiB 的总传输上限。请使用更小的截图、更短的 trace/profile，或更小的页面进行堆捕获；不要重试相同捕获。",
+          "Capture files exceed the 5 MiB total transfer limit. Use a smaller screenshot, a shorter trace/profile, or a smaller page for heap capture; do not retry the identical capture.",
         )
       const { mkdtemp, mkdir, writeFile } = await import("node:fs/promises")
       const { join } = await import("node:path")
@@ -100,10 +100,10 @@ function failure(operation: "read" | "save", error: unknown) {
       : ""
   const recovery =
     operation === "save"
-      ? "浏览器可能已经完成捕获，但无法确认服务器本地导出。请检查服务器上的可用空间和写入权限。使用 browser.files.list({tabID}) 和 browser.files.get({tabID,fileID}) 获取已有的已完成捕获，而不是重复其浏览器操作。"
-      : "上传路径位于服务器上，而不是桌面端。请检查每个路径在服务器上存在、是文件且可读；修正路径或选择更小的文件后再重试。"
+      ? "The browser may have completed the capture, but no server-local export is confirmed. Check free space and write access on the server. Use browser.files.list({tabID}) and browser.files.get({tabID,fileID}) to retrieve an existing completed capture instead of repeating its browser action."
+      : "Upload paths are on the server, not the desktop. Check that each path exists, is a file, and is readable on the server; correct paths or select smaller files before retrying."
   return new Tool.Error({
-    message: `无法在服务器上${operation === "save" ? "保存" : "读取"}浏览器文件。${recovery} 详情：${code}${detail}`,
+    message: `Cannot ${operation} browser files on the server. ${recovery} Details: ${code}${detail}`,
     error,
   })
 }

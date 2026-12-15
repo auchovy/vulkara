@@ -52,7 +52,7 @@ describe("resolveSettings — one validation at the boundary that owns it", () =
   })
 
   test("a budget that cannot fit the header reports a floor of zero", () => {
-    expect(injectionFloor({ ...DEFAULT_SETTINGS, maxInjectedChars: 20 }, MemoryInject.SECTION_HEADER_CHARS)).toBe(0)
+    expect(injectionFloor({ ...DEFAULT_SETTINGS, maxInjectedChars: 40 }, MemoryInject.SECTION_HEADER_CHARS)).toBe(0)
     expect(injectionFloor(DEFAULT_SETTINGS, MemoryInject.SECTION_HEADER_CHARS)).toBe(DEFAULT_SETTINGS.maxInjectedChars)
   })
 
@@ -60,6 +60,6 @@ describe("resolveSettings — one validation at the boundary that owns it", () =
     expect(MemoryInject.PROTOCOL_SHORT.length).toBeLessThan(620)
     // The policy is one fixed block: a save rule and the three steps that read a settled memory back.
     expect(MemoryInject.PROTOCOL_SHORT).toContain("<system-reminder>")
-    expect(MemoryInject.PROTOCOL_SHORT).toContain("seq 最大")
+    expect(MemoryInject.PROTOCOL_SHORT).toContain("highest seq")
   })
 })

@@ -45,14 +45,14 @@ describe("InstructionBuiltIns", () => {
 
       expect(initialized.text).toBe(
         [
-          `工作目录：${directory}`,
-          `会话：${session.id}`,
-          `临时目录：${temporary}`,
-          `系统：${os.type()} ${os.release()}`,
+          `Working directory: ${directory}`,
+          `Session: ${session.id}`,
+          `Temporary: ${temporary}`,
+          `System: ${os.type()} ${os.release()}`,
           "",
           PROTOCOL_SHORT,
           "",
-          `今天的日期：${localDate(timestamp)}`,
+          `Today's date: ${localDate(timestamp)}`,
         ].join("\n"),
       )
     }),
@@ -67,7 +67,7 @@ describe("InstructionBuiltIns", () => {
       yield* TestClock.setTime(timestamp + 24 * 60 * 60 * 1000)
       const refreshed = yield* readUpdate(yield* context.load(session), initialized)
 
-      expect(refreshed.text).toBe(`今天的日期现在是：${localDate(timestamp + 24 * 60 * 60 * 1000)}`)
+      expect(refreshed.text).toBe(`Today's date is now: ${localDate(timestamp + 24 * 60 * 60 * 1000)}`)
     }),
   )
 

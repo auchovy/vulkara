@@ -49,16 +49,16 @@ const INPUT_FAILURES = {
   malformed: {
     type: "tool.input-json",
     message:
-      "工具输入无法解析为 JSON，因此该调用未执行。请使用有效的 JSON 参数重新发起调用。",
+      "The tool input could not be parsed as JSON, so the call was not executed. Reissue the call with valid JSON arguments.",
   },
   length: {
     type: "tool.input-incomplete",
     message:
-      "在补全参数之前达到了输出 token 上限（停止原因：length），因此该工具调用未执行。请把大的负载拆成更小的工具调用，并带上完整参数重新发起调用。",
+      "The tool call was not executed because the output token limit (stop reason: length) was reached before you could complete the arguments. Break large payloads into smaller tool calls and reissue the call with complete arguments.",
   },
   incomplete: {
     type: "tool.input-incomplete",
-    message: "工具调用参数未补全，因此未执行。请带上完整参数重新发起调用。",
+    message: "Tool call arguments were not completed and were not executed. Reissue the call with complete arguments.",
   },
 } satisfies Record<InputFailureReason, SessionError.Error>
 

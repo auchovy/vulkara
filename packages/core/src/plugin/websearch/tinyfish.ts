@@ -107,11 +107,11 @@ const initialize = (http: HttpClient.HttpClient, headers: Record<string, string>
     yield* collectBoundedResponseBody(
       response,
       WebSearchMcp.MAX_RESPONSE_BYTES,
-      () => new Error(`初始化响应超过了 ${WebSearchMcp.MAX_RESPONSE_BYTES} 字节`),
+      () => new Error(`initialize response exceeded ${WebSearchMcp.MAX_RESPONSE_BYTES} bytes`),
     )
     const session = response.headers["mcp-session-id"]
     if (session === undefined)
-      return yield* Effect.fail(new Error("TinyFish MCP 初始化没有返回 Mcp-Session-Id 头"))
+      return yield* Effect.fail(new Error("TinyFish MCP initialize did not return an Mcp-Session-Id header"))
     const notification = yield* HttpClientRequest.post(endpoint).pipe(
       HttpClientRequest.accept("application/json, text/event-stream"),
       HttpClientRequest.setHeaders({ ...headers, "Mcp-Session-Id": session }),
@@ -126,6 +126,6 @@ const initialize = (http: HttpClient.HttpClient, headers: Record<string, string>
     Effect.scoped,
     Effect.timeoutOrElse({
       duration: Duration.seconds(25),
-      orElse: () => Effect.fail(new Error("TinyFish 初始化请求超时")),
+      orElse: () => Effect.fail(new Error("TinyFish initialize request timed out")),
     }),
   )

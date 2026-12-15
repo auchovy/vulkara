@@ -7,8 +7,8 @@ import { Effect, Schema } from "effect"
 import { Knowledge as KnowledgeService } from "../../knowledge.js"
 
 const Input = Schema.Struct({
-  query: Schema.String.annotate({ description: "要在项目知识库中查找的内容" }),
-  limit: Schema.Number.pipe(Schema.optional).annotate({ description: "最多返回的段落数，1-20。默认为 6。" }),
+  query: Schema.String.annotate({ description: "What to look up in the project's knowledge libraries" }),
+  limit: Schema.Number.pipe(Schema.optional).annotate({ description: "Maximum passages to return, 1-20. Defaults to 6." }),
 })
 
 const Output = Schema.Struct({
@@ -29,7 +29,7 @@ export const Plugin = {
         name: "knowledge_search",
         icon: "tool-knowledge_search",
         description:
-          "搜索分配给本项目的知识库，返回最匹配的段落及其文档路径。用它让回答以项目知识为依据。",
+          "Search the knowledge libraries assigned to this Project and return the best matching passages with their document paths. Use it to ground an answer in project knowledge.",
         input: Input,
         output: Output,
         options: { codemode: false },
@@ -44,7 +44,7 @@ export const Plugin = {
               return yield* Effect.fail(
                 new ToolFailure({
                   message:
-                    "本项目未分配任何知识库。请在知识工作区中打开知识库的项目访问对话框并启用本项目。",
+                    "No knowledge library is assigned to this project. Open the library's Project access dialog in the knowledge workspace and enable this project.",
                 }),
               )
 
@@ -57,11 +57,11 @@ export const Plugin = {
               output: { hits },
               content:
                 hits.length === 0
-                  ? "未找到匹配的知识段落。"
+                  ? "No matching knowledge passages."
                   : hits
                       .map(
                         (hit) =>
-                          `[${hit.libraryName}] ${hit.path}（第 ${hit.ordinal + 1} 部分）\n${hit.text}`,
+                          `[${hit.libraryName}] ${hit.path} (part ${hit.ordinal + 1})\n${hit.text}`,
                       )
                       .join("\n\n"),
             }

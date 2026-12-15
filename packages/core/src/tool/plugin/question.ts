@@ -9,19 +9,19 @@ import { Question } from "@vulkara/schema/question"
 
 export const name = "question"
 
-export const description = `当你在执行过程中需要向用户提问时使用此工具。它可以让你：
-1. 收集用户偏好或需求
-2. 澄清模糊的指令
-3. 在工作过程中就实现选择获得决策
-4. 就前进方向向用户提供选项。
+export const description = `Use this tool when you need to ask the user questions during execution. This allows you to:
+1. Gather user preferences or requirements
+2. Clarify ambiguous instructions
+3. Get decisions on implementation choices as you work
+4. Offer choices to the user about what direction to take.
 
-用法说明：
-- 会自动添加“输入自己的回答”选项；不要为自由回答单独添加选项
-- 设置 \`multiple: true\` 允许选择多个选项
-- 如果你推荐某个选项，把它放在列表第一位，并在标签末尾加上“（推荐）”`
+Usage notes:
+- A "Type your own answer" option is added automatically; don't include a separate option for free form answers
+- Set \`multiple: true\` to allow selecting more than one option
+- If you recommend a specific option, make that the first option in the list and add "(Recommended)" at the end of the label`
 
 export const Input = Schema.Struct({
-  questions: Schema.Array(Question.Prompt).check(Schema.isNonEmpty()).annotate({ description: "要提问的问题" }),
+  questions: Schema.Array(Question.Prompt).check(Schema.isNonEmpty()).annotate({ description: "Questions to ask" }),
 })
 
 export const Output = Schema.Struct({
@@ -31,7 +31,7 @@ export type Output = typeof Output.Type
 
 export class CancelledError extends Schema.TaggedError<CancelledError>()("QuestionTool.CancelledError", {}) {
   override get message() {
-    return "用户关闭了这个问题"
+    return "The user dismissed this question"
   }
 }
 
@@ -39,10 +39,10 @@ export const toModelContent = (questions: ReadonlyArray<Question.Prompt>, answer
   const formatted = questions
     .map(
       (question, index) =>
-        `"${question.question}"="${answers[index]?.length ? answers[index].join("、") : "未回答"}"`,
+        `"${question.question}"="${answers[index]?.length ? answers[index].join(", ") : "Unanswered"}"`,
     )
     .join(", ")
-  return `用户已回答你的问题：${formatted}。现在可以结合用户的回答继续。`
+  return `User has answered your questions: ${formatted}. You can now continue with the user's answers in mind.`
 }
 
 export const Plugin = {
@@ -68,7 +68,7 @@ export const Plugin = {
                 ...Permission.invocation(context),
               })
               .pipe(
-                Effect.mapError((error) => new ToolFailure({ message: "权限被拒绝：question", error })),
+                Effect.mapError((error) => new ToolFailure({ message: "Permission denied: question", error })),
                 Effect.andThen(
                   forms
                     .ask({

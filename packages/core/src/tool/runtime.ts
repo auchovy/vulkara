@@ -52,7 +52,7 @@ export const execute = (tool: Tool.Info<any, any>, input: unknown, context: Tool
         ...(result.metadata === undefined ? {} : { metadata: result.metadata }),
       }
     }
-    if (!("output" in result)) return yield* new Tool.Error({ message: "工具没有返回其声明的输出" })
+    if (!("output" in result)) return yield* new Tool.Error({ message: "Tool did not return its declared output" })
     const output = yield* encodeOutput(tool.output, result.output)
     return {
       output,
@@ -96,8 +96,8 @@ const formatInputIssues = (tool: string, issues: ReadonlyArray<StandardSchemaV1.
       }, "") || "root"
     return `- ${path}: ${issue.message}`
   })
-  if (issues.length > 5) details.push(`- ...还有 ${issues.length - 5} 个问题`)
-  return `工具 "${tool}" 的参数无效：\n${details.join("\n")}\n\n提供的参数：\n${JSON.stringify(value, null, 2)}\n\n请修改参数后重新调用该工具。`
+  if (issues.length > 5) details.push(`- ...and ${issues.length - 5} more ${issues.length === 6 ? "issue" : "issues"}`)
+  return `Invalid arguments for tool "${tool}":\n${details.join("\n")}\n\nArguments provided:\n${JSON.stringify(value, null, 2)}\n\nUpdate the arguments and call the tool again.`
 }
 
 const jsonSchema = (schema: JsonSchema.JsonSchema) => {
@@ -113,7 +113,7 @@ const encodeOutput = (schema: Tool.ValueSchema<any>, value: unknown) => {
     return Schema.encodeEffect(schema)(value).pipe(
       Effect.mapError(
         (error) =>
-          new Tool.Error({ message: `工具为其输出 schema 返回了无效值：${error.message}` }),
+          new Tool.Error({ message: `Tool returned an invalid value for its output schema: ${error.message}` }),
       ),
     )
   if (isStandardSchema(schema))
@@ -121,14 +121,14 @@ const encodeOutput = (schema: Tool.ValueSchema<any>, value: unknown) => {
       Effect.flatMap((result) =>
         result.issues
           ? new Tool.Error({
-              message: `工具为其输出 schema 返回了无效值：${result.issues.map((issue) => issue.message).join(", ")}`,
+              message: `Tool returned an invalid value for its output schema: ${result.issues.map((issue) => issue.message).join(", ")}`,
             })
           : Effect.succeed(result.value),
       ),
     )
   return Schema.decodeUnknownEffect(Schema.Json)(value).pipe(
     Effect.mapError(
-      (error) => new Tool.Error({ message: `工具为其输出 schema 返回了非 JSON 值：${error.message}` }),
+      (error) => new Tool.Error({ message: `Tool returned a non-JSON value for its output schema: ${error.message}` }),
     ),
   )
 }
@@ -169,7 +169,7 @@ const outputJsonSchema = (schema: Tool.ValueSchema<any>): JsonSchema.JsonSchema 
 const standardJsonSchema = (schema: StandardSchemaV1<any, any>, io: "input" | "output"): JsonSchema.JsonSchema => {
   if (isStandardJSONSchema(schema)) return schema["~standard"].jsonSchema[io]({ target: "draft-2020-12" })
   if (schema instanceof $ZodType) return toJSONSchema(schema, { target: "draft-2020-12", io })
-  throw new Error(`Schema 供应方 "${schema["~standard"].vendor}" 不支持 JSON Schema 转换`)
+  throw new Error(`Schema vendor "${schema["~standard"].vendor}" does not support JSON Schema conversion`)
 }
 
 const toJsonSchema = (schema: Schema.Top): JsonSchema.JsonSchema => {

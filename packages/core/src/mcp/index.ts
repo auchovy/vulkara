@@ -71,7 +71,7 @@ export class NotFoundError extends Schema.TaggedError<NotFoundError>()("MCP.NotF
   server: ServerName,
 }) {
   override get message() {
-    return `MCP 服务器未找到：${this.server}`
+    return `MCP server not found: ${this.server}`
   }
 }
 
@@ -84,13 +84,13 @@ export class ToolCallError extends Schema.TaggedError<ToolCallError>()("MCP.Tool
 const unavailable = (server: ServerName, status: Status) => {
   switch (status.status) {
     case "failed":
-      return `MCP 服务器 "${server}" 未连接：${status.error}。请从 /mcps 重新连接。`
+      return `MCP server "${server}" is not connected: ${status.error}. Reconnect it from /mcps.`
     case "needs_auth":
-      return `MCP 服务器 "${server}" 需要身份验证：${status.error}。请从 /mcps 登录。`
+      return `MCP server "${server}" needs authentication: ${status.error}. Sign in from /mcps.`
     case "disabled":
-      return `MCP 服务器 "${server}" 已禁用。`
+      return `MCP server "${server}" is disabled.`
     default:
-      return `MCP 服务器 "${server}" 未连接。`
+      return `MCP server "${server}" is not connected.`
   }
 }
 
@@ -617,7 +617,7 @@ export const layer = (options?: Options) =>
         const register = Effect.gen(function* () {
           if (closed) {
             yield* Scope.close(scope, Exit.void)
-            return yield* new McpClient.ConnectError({ server: name, message: "连接已关闭" })
+            return yield* new McpClient.ConnectError({ server: name, message: "Connection closed" })
           }
           const entry: AttachedEntry = { scope, client: result.connection, tools: toAttachedTools(name, result.tools) }
           attached.set(name, [...(attached.get(name) ?? []), entry])
@@ -818,7 +818,7 @@ export const layer = (options?: Options) =>
                 new ToolCallError({
                   server,
                   tool: input.name,
-                  message: `MCP 工具 "${input.name}"（${owner} "${server}"）失败：${error.message}`,
+                  message: `MCP tool "${input.name}" on ${owner} "${server}" failed: ${error.message}`,
                 }),
             )
           // An attached client owns the tools it lists, even when a configured server shares its name, and

@@ -37,12 +37,12 @@ export const invoke = (plan: Plan, input: unknown): Effect.Effect<unknown, unkno
       const rendered = typeof parsed === "string" ? parsed : (JSON.stringify(parsed) ?? "")
       const summary =
         rendered === "" || rendered === "null"
-          ? "无响应体"
+          ? "no response body"
           : rendered.length > maxErrorBodyChars
             ? `${rendered.slice(0, maxErrorBodyChars)}...`
             : rendered
       return yield* Effect.fail(
-        toolError(`${plan.operation.method} ${plan.operation.path} 失败，HTTP ${response.status}：${summary}`),
+        toolError(`${plan.operation.method} ${plan.operation.path} failed with HTTP ${response.status}: ${summary}`),
       )
     }
     if (json && Option.isNone(decoded)) {
@@ -93,7 +93,7 @@ const buildRequest = (
       HttpClientRequest.bodyJson(request, value).pipe(
         Effect.map((next) => HttpClientRequest.setHeader(next, "content-type", mediaType)),
         Effect.mapError((cause) =>
-          toolError(`无效的 JSON 请求体（${plan.operation.method} ${plan.operation.path}）。`, cause),
+          toolError(`Invalid JSON body for ${plan.operation.method} ${plan.operation.path}.`, cause),
         ),
       )
     if (plan.body?.mode === "value") {
@@ -214,12 +214,12 @@ const buildUrl = (plan: Plan, input: Readonly<Record<string, unknown>>): string 
     if (fieldValue instanceof ToolError) return fieldValue
     // URL normalization collapses encoded `.` and `..`, which could retarget the request.
     if (fieldValue === "" || fieldValue === "." || fieldValue === "..") {
-      return toolError(`无效的路径参数 '${field.inputName}'。`)
+      return toolError(`Invalid path parameter '${field.inputName}'.`)
     }
     url = url.replaceAll(`{${field.name}}`, fieldValue)
   }
   const unresolved = url.match(/\{[^{}]+\}/)
-  if (unresolved !== null) return toolError(`未解析的路径参数 ${unresolved[0]}。`)
+  if (unresolved !== null) return toolError(`Unresolved path parameter ${unresolved[0]}.`)
   return url
 }
 

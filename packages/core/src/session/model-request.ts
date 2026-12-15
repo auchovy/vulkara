@@ -54,7 +54,7 @@ import type { SessionMessage } from "./message.js"
 const IMAGE_BYTES_TRIGGER = 25 * 1024 * 1024 // 25 MiB
 const IMAGE_BYTES_TARGET = 15 * 1024 * 1024 // 15 MiB
 const IMAGE_REMOVED =
-  "[此图片已被移除以减小请求体积，现已不可见。不要凭记忆对其内容下结论。如有需要，请用可用工具重新获取，或请用户重新附加。]"
+  "[This image was removed to reduce the request size and is no longer visible. Do not make claims about its contents from memory. If needed, retrieve it again with an available tool or ask the user to attach it again.]"
 // Used when the catalog has no output limit for the model.
 const OUTPUT_TOKEN_FALLBACK = 32_000
 // No reply needs more, however much the model allows.
@@ -340,10 +340,10 @@ const gatedEntry = (frozen: ReadonlyArray<ContextEntry>, index: number, part: Sy
 
 const sessionBlock = (prompt: string) =>
   [
-    "# 会话指令",
+    "# Session instructions",
     "",
-    "用户写下了这些仅适用于本会话的指令。",
-    "只要本会话在运行，这些指令就叠加在项目指令之上生效。",
+    "The user wrote these instructions for this session only.",
+    "They apply on top of the project's instructions for as long as this session runs.",
     "",
     prompt,
   ].join("\n")
@@ -490,7 +490,7 @@ export const layer = Layer.effect(
       const scope = { sessionID: session.id, agent: input.agent, model: model.ref, kind }
       const tools = input.tools ?? {
         definitions: [],
-        execute: () => new Tool.Error({ message: "此请求不可使用工具" }),
+        execute: () => new Tool.Error({ message: "Tools are not available for this request" }),
       }
       // Remember which tool each definition object came from. Hooks rename a tool by moving
       // its definition to a new key, so after the hook we find the tool by object identity.

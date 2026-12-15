@@ -19,7 +19,7 @@ export const executeProgram = <R>(
   if (code.trim().length === 0) {
     return Effect.succeed({
       ok: false,
-      error: { kind: "ParseError", message: "代码不能为空。" },
+      error: { kind: "ParseError", message: "Code cannot be empty." },
       toolCalls: [],
     })
   }
@@ -69,7 +69,7 @@ export const executeProgram = <R>(
                   if (returned === undefined) {
                     return {
                       ok: false,
-                      error: { kind: "TimeoutExceeded", message: `执行在 ${timeoutMs}ms 后超时。` },
+                      error: { kind: "TimeoutExceeded", message: `Execution timed out after ${timeoutMs}ms.` },
                       ...logged(),
                       toolCalls: tools.calls,
                     } satisfies Result
@@ -81,7 +81,7 @@ export const executeProgram = <R>(
                     warnings: [
                       {
                         kind: "TimeoutExceeded",
-                        message: `程序已返回，但在 ${timeoutMs}ms 超时时仍有后台工作运行并被中断。请等待所有已启动的 promise。`,
+                        message: `The program returned, but background work was still running at the ${timeoutMs}ms timeout and was interrupted. Await all started promises.`,
                       },
                       ...returned.runner.diagnostics(),
                     ],
@@ -128,7 +128,7 @@ export const parseProgram = (code: string): { ok: true; program: Program } | { o
         ok: false,
         error: {
           kind: "ParseError",
-          message: `SyntaxError: 不支持导出。请改用 return 返回结果。${formatLocation(location)}`,
+          message: `SyntaxError: Exports aren't available. Return the result instead.${formatLocation(location)}`,
           location,
         },
       }
@@ -152,7 +152,7 @@ const decodeAcornError = Schema.decodeUnknownOption(AcornError)
 const parseDiagnostic = (error: typeof AcornError.Type): Diagnostic => {
   const location = { line: error.loc.line, column: error.loc.column + 1 }
   const reason = error.message.replace(/ \(\d+:\d+\)$/, "")
-  const text = `${reason.endsWith(".") ? reason : `${reason}.`} 代码必须是作为程序主体编写的纯 JavaScript。`
+  const text = `${reason.endsWith(".") ? reason : `${reason}.`} Code must be plain JavaScript written as a program body.`
   return { kind: "ParseError", message: `SyntaxError: ${text}${formatLocation(location)}`, location }
 }
 
@@ -177,7 +177,7 @@ const boundOutput = (result: Result, maxOutputBytes: number): Result => {
     const bytes = utf8ByteLength(serialized)
     if (bytes > maxOutputBytes) {
       truncated = true
-      value = `${utf8Truncate(serialized, maxOutputBytes)} [结果已截断：${bytes} 字节超过了 ${maxOutputBytes} 字节的输出上限；请返回更小的值]`
+      value = `${utf8Truncate(serialized, maxOutputBytes)} [result truncated: ${bytes} bytes exceeds the ${maxOutputBytes}-byte output limit; return a smaller value]`
       valueBytes = maxOutputBytes
     } else {
       value = result.value
@@ -198,7 +198,7 @@ const boundOutput = (result: Result, maxOutputBytes: number): Result => {
     truncated = true
     keptWarnings.push({
       kind: "Truncated",
-      message: `因输出上限省略了另外 ${warnings.length - keptWarnings.length} 条警告。`,
+      message: `${warnings.length - keptWarnings.length} additional warnings omitted by the output limit.`,
     })
   }
 
@@ -214,7 +214,7 @@ const boundOutput = (result: Result, maxOutputBytes: number): Result => {
   }
   if (kept.length < logs.length) {
     truncated = true
-    kept.push(`[日志已截断：显示 ${logs.length} 行中的 ${kept.length} 行]`)
+    kept.push(`[logs truncated: showing ${kept.length} of ${logs.length} lines]`)
   }
 
   if (!truncated) return result

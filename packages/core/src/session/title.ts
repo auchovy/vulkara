@@ -46,7 +46,7 @@ function withForkSuffix(session: SessionSchema.Info, base: string) {
 }
 // Framing the input as text to name keeps models from answering or carrying out the request instead.
 const messagePrompt = (text: string) =>
-  `以下是对话的第一条消息：\n\n<message>\n${text}\n</message>\n\n只回复标题。`
+  `Here is the first message of the conversation:\n\n<message>\n${text}\n</message>\n\nReply with only the title.`
 // P4 keeps the title flow on the shared assembly conventions: the agent prompt enters as one system part
 // tagged like `SessionModelRequest.assembleSystem` tags its agent volatile part (metadata.context.sources
 // under the key "system"), so the Step transcript reports title requests in the same shape. The tag helper
@@ -61,7 +61,7 @@ const titleSystem = (agentSystem: string): Array<SystemPart> =>  agentSystem
       ]
     : []
 const conversationPrompt = (text: string) =>
-  `以下是目前的对话：\n\n<conversation>\n${text}\n</conversation>\n\n只回复标题。`
+  `Here is the conversation so far:\n\n<conversation>\n${text}\n</conversation>\n\nReply with only the title.`
 export const isUntitled = (session: SessionSchema.Info) =>
   isExactRootFallback({
     title: session.title,

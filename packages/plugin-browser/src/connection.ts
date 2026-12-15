@@ -85,7 +85,7 @@ export const make = Effect.fn("BrowserConnection.make")(function* (
     const browser = browsers.get(input.sessionID)
     return browser?.connectionID === input.connectionID
       ? Effect.succeed(browser.tunnels)
-      : Effect.fail(new Error("浏览器连接不可用；其网络连接已关闭。"))
+      : Effect.fail(new Error("Browser attachment is unavailable; its network connections were closed."))
   }
   const rpc: RpcRegistration<typeof Browser.Definition> = yield* ctx.rpc
     .register(Browser.Definition, {
@@ -93,12 +93,12 @@ export const make = Effect.fn("BrowserConnection.make")(function* (
         Effect.gen(function* () {
           const session = yield* ctx.session
             .get({ sessionID: input.sessionID })
-            .pipe(Effect.mapError(() => call.error("unavailable", "会话未找到。", {})))
+            .pipe(Effect.mapError(() => call.error("unavailable", "Session not found.", {})))
           if (session.location.directory !== ctx.location.directory)
-            return yield* Effect.fail(call.error("unavailable", "会话属于另一个位置。", {}))
+            return yield* Effect.fail(call.error("unavailable", "Session belongs to another location.", {}))
           const browser = yield* Effect.acquireRelease(
             Effect.gen(function* () {
-              if (!active) return yield* Effect.fail(call.error("unavailable", "浏览器不可用。", {}))
+              if (!active) return yield* Effect.fail(call.error("unavailable", "Browser is unavailable.", {}))
               yield* close(input.sessionID, "replaced")
               const browser: Attachment = {
                 connectionID: input.connectionID,
@@ -122,7 +122,7 @@ export const make = Effect.fn("BrowserConnection.make")(function* (
         Effect.gen(function* () {
           const browser = browsers.get(input.sessionID)
           if (!browser || browser.connectionID !== input.connectionID)
-            return yield* Effect.fail(call.error("unavailable", "浏览器不可用。", {}))
+            return yield* Effect.fail(call.error("unavailable", "Browser is unavailable.", {}))
           // The first state is the inventory a panel restores while the user only opens it; enabling the
           // tools then would rewrite the catalog and the prompt prefix for nothing. Only a page that
           // appears after that inventory is a real use.
@@ -138,14 +138,14 @@ export const make = Effect.fn("BrowserConnection.make")(function* (
           const pending =
             browser?.connectionID === input.connectionID ? browser.pending.get(input.requestID) : undefined
           if (!pending)
-            return yield* Effect.fail(call.error("unavailable", "浏览器请求已不再可用。", {}))
+            return yield* Effect.fail(call.error("unavailable", "Browser request is no longer available.", {}))
           return pending.command
         }),
       result: (input, call) =>
         Effect.gen(function* () {
           const browser = browsers.get(input.sessionID)
           if (!browser || browser.connectionID !== input.connectionID)
-            return yield* Effect.fail(call.error("unavailable", "浏览器不可用。", {}))
+            return yield* Effect.fail(call.error("unavailable", "Browser is unavailable.", {}))
           const pending = browser.pending.get(input.requestID)
           if (!pending) return
           if (input.outcome.type === "failure")
@@ -188,13 +188,13 @@ export const make = Effect.fn("BrowserConnection.make")(function* (
       if (!browser)
         return yield* new Tool.Error({
           message:
-            "[browser.disconnected] 此会话没有连接桌面浏览器。请在桌面应用中打开此会话并等待连接。然后调用 browser.tabs.list({})。断开连接时重复浏览器操作不会有帮助。",
+            "[browser.disconnected] No desktop browser is connected to this session. Open this session in the desktop app and wait for it to connect. Then call browser.tabs.list({}). Repeating browser actions while disconnected will not help.",
         })
       const tab = "tabID" in action ? browser.state.tabs.find((tab) => tab.id === action.tabID) : undefined
       if ("tabID" in action && !tab)
         return yield* new Tool.Error({
           message:
-            "[browser.tab_unavailable] 此标签页已关闭或不属于已连接的会话。调用 browser.tabs.list({}) 并使用返回的准确 tabID。如果没有标签页，请使用 browser.tabs.open({})。绝不要用请求 ID、文件 ID 或元素引用代替 tabID。",
+            "[browser.tab_unavailable] This tab is closed or does not belong to the connected session. Call browser.tabs.list({}) and use an exact returned tabID. If no tabs exist, use browser.tabs.open({}). Never substitute a request ID, file ID, or element ref for tabID.",
         })
       // Keep the selected attachment and document, even while permissions or file IO wait.
       return {
@@ -208,7 +208,7 @@ export const make = Effect.fn("BrowserConnection.make")(function* (
                   message:
                     error instanceof Tool.Error
                       ? error.message
-                      : "浏览器返回了无效的目标元数据。请检查桌面端/插件版本；未授权任何操作。",
+                      : "Browser returned invalid target metadata. Check desktop/plugin versions; no action was authorized.",
                   error,
                 }),
             ),
@@ -242,7 +242,7 @@ const request = Effect.fn("BrowserConnection.request")(function* (
     Effect.mapError(
       (error) =>
         new Tool.Error({
-          message: `无法分派 browser.${action.type}。请检查桌面连接，并在决定是否重试前调用 browser.tabs.list({})。`,
+          message: `Could not dispatch browser.${action.type}. Check the desktop connection and call browser.tabs.list({}) before deciding whether to retry.`,
           error,
         }),
     ),
@@ -252,7 +252,7 @@ const request = Effect.fn("BrowserConnection.request")(function* (
         Effect.andThen(
           new Tool.Error({
             message:
-              "[browser.disconnected] 浏览器连接已关闭；该操作可能已经执行。请在桌面应用中重新连接此会话，调用 browser.tabs.list({})，并用 browser.snapshot({tabID}) 检查目标标签页。在确认结果之前，不要重复点击、提交、上传或求值。",
+              "[browser.disconnected] Browser connection closed; the action may already have run. Reconnect this session in the desktop app, call browser.tabs.list({}), and inspect the target tab with browser.snapshot({tabID}). Do not repeat clicks, submissions, uploads, or evaluations until their outcome is known.",
           }),
         ),
       ),
@@ -264,7 +264,7 @@ const request = Effect.fn("BrowserConnection.request")(function* (
       duration: "60 seconds",
       orElse: () =>
         new Tool.Error({
-          message: `[browser.timeout] browser.${action.type} 未在 60 秒内完成；结果未知。请检查桌面连接，调用 browser.tabs.list({})，并检查标签页或 browser.files.list({tabID}) 是否已完成工作。不要盲目重复变更操作或启动另一个录制。`,
+          message: `[browser.timeout] browser.${action.type} did not finish within 60 seconds; its outcome is unknown. Check the desktop connection, call browser.tabs.list({}), and inspect the tab or browser.files.list({tabID}) for completed work. Do not blindly repeat a mutating action or start another recording.`,
         }),
     }),
     Effect.ensuring(Effect.sync(() => browser.pending.delete(requestID))),

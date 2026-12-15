@@ -12,19 +12,19 @@ import { Delivery } from "./delivery.js"
 export const name = "sendinbox"
 
 export const description = [
-  "在另一个会话的收件箱中排队一条消息。它不会注入当前工作：目标会先完成当前步骤，然后按到达顺序运行排队的消息。不会提前投递任何内容。",
-  "当顺序或时机很重要时使用：工作必须严格接在目标当前工作之后、几条消息必须按固定顺序运行，或用户明确要求把消息排队稍后处理。",
-  "不要用它发送目标必须立即接收的更正或新方向：请用 `send`，它会在目标的下一个步骤边界送达。如果用户只是提及、引用或比较另一个会话，或本会话能完成工作，或目标不明确，或没有什么可说，就不要使用。绝不要用它和用户说话：你的回复才是回答用户的方式。会话不能给自己发送消息。",
-  '`intent` 默认为 "request"，要求目标执行工作并用 "reply" 回答。用 "note" 发送无需回答的背景信息，用 "handoff" 移交任务所有权。回答消息通常应使用 `send`；只有当回复必须等目标完成当前工作时才排队，并传入 `replyTo`，包含所回答的 sessionID 和 messageID。',
-  "`to` 是会话地址：`ses_xxx`、`@session:ses_xxx`，或本项目中的准确会话标题。标题有歧义时会返回候选列表并失败；请询问用户是哪一个，不要猜测。",
-  "如果排错了内容，在目标读取前用 `recall` 撤回。排队的消息不会自动取消。",
-  "`files` 将工作区文件附加到消息。传入相对于当前项目目录的路径，或项目目录内的绝对路径；项目目录之外的路径会被拒绝。",
+  "Queue a message in another session's inbox. It is not injected into the current work: the target finishes its current step first, then runs queued messages in arrival order. Nothing is delivered early.",
+  "Use it when order or timing matters: the work must strictly follow what the target is already doing, several messages must run in a fixed order, or the user explicitly asks to queue a message for later.",
+  "Do not use it for a correction or a new direction the target must pick up now: use `send`, which reaches the target at its next step boundary. Do not use it when the user only mentions, cites, or compares another session, when this session can finish the work, when the target is unclear, or when there is nothing to say. Never use it to talk to the user: your reply is the way to answer them. A session cannot send to itself.",
+  '`intent` defaults to "request", which asks the target to do the work and answer with "reply". Use "note" for background information that needs no answer, and "handoff" to transfer ownership of a task. Answering a message usually belongs in `send`; queue a reply only when it must wait for the target to finish its current work, and then pass `replyTo` with the sessionID and messageID it answers.',
+  "`to` is a session address: `ses_xxx`, `@session:ses_xxx`, or the exact title of a session in this project. An ambiguous title fails with the candidates; ask the user which one instead of guessing.",
+  "If you queued the wrong thing, withdraw it with `recall` before the target reads it. Queued messages are never cancelled automatically.",
+  "`files` attaches workspace files to the message. Pass paths relative to the current project directory or absolute paths inside it; a path outside the project directory is rejected.",
 ].join("\n")
 
 export const Input = Schema.Struct({
   ...Delivery.MessageInput.fields,
   resume: Schema.optionalKey(Schema.Boolean).annotate({
-    description: "空闲的目标是否应立即开始工作。默认为 true。",
+    description: "Whether an idle target should start working immediately. Defaults to true.",
   }),
 })
 
@@ -75,14 +75,14 @@ export const Plugin = {
                   pendingFromHere,
                 },
                 content: [
-                  `已为 @${title}（${target.id}）排队；它会在目标完成当前工作后按到达顺序运行。`,
+                  `Queued for @${title} (${target.id}); it runs after the target finishes its current work, in arrival order.`,
                   `messageID: ${admitted.id}`,
                   ...(prepared.attachments?.length
-                    ? [`已附加：${prepared.attachments.map((file) => file.name).join("、")}`]
+                    ? [`attached: ${prepared.attachments.map((file) => file.name).join(", ")}`]
                     : []),
                   pendingFromHere > 0
-                    ? `本会话有 ${pendingFromHere} 条更早的消息仍在目标中待处理。它们保持原样；如果旧计划不应执行，请用此目标调用 recall 撤回。`
-                    : "本会话没有更早的消息在目标中待处理。",
+                    ? `${pendingFromHere} earlier message from this session is still pending in the target. It was left in place; call recall with this target to withdraw it if the old plan must not run.`
+                    : "No earlier message from this session is pending in the target.",
                 ].join("\n"),
                 metadata: { sessionID: target.id, messageID: admitted.id, intent: prepared.intent },
               }

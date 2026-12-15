@@ -66,13 +66,13 @@ describe("CodeModeInstructions.render", () => {
   test("lists namespaces and points at search instead of inlining signatures", () => {
     const instructions = render([lookup])
 
-    expect(instructions).toContain("## 代码模式工具（只能在 `execute` 内调用）")
-    expect(instructions).toContain("- orders (1 个工具)")
+    expect(instructions).toContain("## Code Mode tools (call only inside `execute`)")
+    expect(instructions).toContain("- orders (1 tool)")
     // The signature is reachable through `search`, so the catalog must not carry it.
     expect(instructions).not.toContain(lookup.signature)
     expect(instructions).not.toContain("Look up an order by ID")
     expect(instructions).toContain("- search({")
-    expect(instructions).toContain("目录列出的是存在哪些工具，而不是如何调用。")
+    expect(instructions).toContain("The catalog lists what exists, not how to call it.")
   })
 
   test("says the same thing for one namespace and for many", () => {
@@ -81,15 +81,15 @@ describe("CodeModeInstructions.render", () => {
     const one = render([lookup])
     const many = render([lookup, entry("beta.other", "Other")])
 
-    expect(one).toContain("目录列出的是存在哪些工具")
-    expect(many).toContain("目录列出的是存在哪些工具")
+    expect(one).toContain("The catalog lists what exists")
+    expect(many).toContain("The catalog lists what exists")
     expect(one).not.toContain("The catalog is partial")
     expect(one).not.toContain("The catalog is complete")
   })
 
   test("renders only the no-tools notice for an empty catalog", () => {
     expect(render([])).toBe(
-      "当前没有可用的代码模式工具。后续代码模式目录更新可能会增加或移除工具。除非至少有一个可用的代码模式工具，否则不要调用 `execute`。",
+      "No Code Mode tools are currently available. Later Code Mode catalog updates may add or remove tools. Do not call `execute` unless there is at least one available Code Mode tool.",
     )
   })
 })
@@ -100,9 +100,9 @@ describe("CodeModeInstructions.update", () => {
   test("announces a namespace that appeared, and nothing else", () => {
     const text = update([echo], [echo, entry("browser.open", "Open a tab"), entry("browser.close", "Close")])
 
-    expect(text).toContain("代码模式工具目录已变更。")
-    expect(text).toContain("有新的工具命名空间可用")
-    expect(text).toContain("- browser (2 个工具)")
+    expect(text).toContain("The Code Mode tool catalog has changed.")
+    expect(text).toContain("New tool namespaces are available")
+    expect(text).toContain("- browser (2 tools)")
     // The namespace that did not change is not restated.
     expect(text).not.toContain("- notes")
   })
@@ -110,15 +110,15 @@ describe("CodeModeInstructions.update", () => {
   test("announces a namespace that changed size", () => {
     const text = update([echo], [echo, entry("notes.list", "List")])
 
-    expect(text).toContain("`notes` 现在有 2 个工具")
-    expect(text).toContain("重新搜索")
+    expect(text).toContain("`notes` now has 2 tools")
+    expect(text).toContain("search them again")
   })
 
   test("announces a namespace that disappeared", () => {
     const text = update([echo, entry("gone.one", "Gone")], [echo])
 
     expect(text).toContain("`gone`")
-    expect(text).toContain("不再可用")
+    expect(text).toContain("no longer available")
   })
 
   test("stays silent when a tool is added inside an existing namespace without changing its line", () => {
@@ -126,7 +126,7 @@ describe("CodeModeInstructions.update", () => {
     // catalog where nothing visible moved must not restate the block.
     const text = update([echo], [echo])
 
-    expect(text).toContain("本目录取代之前的代码模式工具目录。")
+    expect(text).toContain("This catalog supersedes the previous Code Mode tool catalog.")
   })
 
   test("keeps a large removal to the namespace line instead of restating the catalog", () => {
@@ -138,7 +138,7 @@ describe("CodeModeInstructions.update", () => {
     ]
     const text = update(previous, [echo])
 
-    expect(text).toContain("以下工具命名空间不再可用")
+    expect(text).toContain("These tool namespaces are no longer available")
     expect(text).toContain("`bulk`")
     expect(text.length).toBeLessThan(400)
     expect(text).not.toContain("tools.bulk.tool0(")

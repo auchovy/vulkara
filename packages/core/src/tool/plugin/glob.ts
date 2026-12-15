@@ -17,15 +17,15 @@ import { Permission } from "../../permission.js"
 export const name = "glob"
 
 export const Input = Schema.Struct({
-  pattern: FileSystem.GlobInput.fields.pattern.annotate({ description: "用于匹配文件的 glob 模式" }),
+  pattern: FileSystem.GlobInput.fields.pattern.annotate({ description: "Glob pattern to match files against" }),
   path: Schema.optionalKey(RelativePath).annotate({
-    description: "要搜索的目录。默认为当前工作目录。",
+    description: "Directory to search. Defaults to the current working directory.",
   }),
   hidden: FileSystem.GlobInput.fields.hidden.annotate({
-    description: "是否包含隐藏文件和目录（默认：false）。",
+    description: "Include hidden files and directories (default: false).",
   }),
   limit: FileSystem.GlobInput.fields.limit.annotate({
-    description: `最多返回的匹配文件数（默认：${FileSystem.DEFAULT_SEARCH_LIMIT}）`,
+    description: `Maximum number of matching files to return (default: ${FileSystem.DEFAULT_SEARCH_LIMIT})`,
   }),
 })
 
@@ -34,11 +34,11 @@ type EncodedOutput = typeof Output.Encoded
 
 /** Format raw search results into the concise line-oriented output models expect. */
 export const toModelContent = (entries: EncodedOutput, truncated = false) => {
-  const lines = entries.length === 0 ? ["未找到文件"] : entries.map((item) => item.path)
+  const lines = entries.length === 0 ? ["No files found"] : entries.map((item) => item.path)
   if (truncated)
     lines.push(
       "",
-      `（结果已截断：仅显示前 ${entries.length} 条结果。请考虑使用更具体的路径或模式。）`,
+      `(Results are truncated: showing first ${entries.length} results. Consider using a more specific path or pattern.)`,
     )
   return lines.join("\n")
 }
@@ -59,7 +59,7 @@ export const Plugin = {
           name,
           icon: "tool-glob",
           options: { codemode: false },
-          description: '使用 glob 模式搜索文件路径（示例："**/*.ts"、"src/**/*.tsx"）。',
+          description: 'Search file paths using a glob pattern (examples: "**/*.ts", "src/**/*.tsx").',
           input: Input,
           output: Output,
           execute: (input, context) =>
@@ -82,7 +82,7 @@ export const Plugin = {
               const type = yield* ToolSearch.pathType(environment.files, target.absolute, searchPath ?? ".")
               if (type !== "directory")
                 return yield* Effect.fail(
-                  new ToolFailure({ message: `搜索路径不是目录：${searchPath ?? "."}` }),
+                  new ToolFailure({ message: `Search path is not a directory: ${searchPath ?? "."}` }),
                 )
               const root = target.absolute
               const result = yield* ToolSearch.bounded(input.limit ?? FileSystem.DEFAULT_SEARCH_LIMIT, (limit) =>
@@ -106,7 +106,7 @@ export const Plugin = {
                 ),
                 metadata: { count: result.entries.length, truncated: result.truncated },
               })),
-              Effect.mapError(toolFailure(`无法找到匹配 ${input.pattern} 的文件`)),
+              Effect.mapError(toolFailure(`Unable to find files matching ${input.pattern}`)),
             ),
         }),
       )

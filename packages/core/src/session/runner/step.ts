@@ -62,9 +62,9 @@ interface Input {
   readonly toolIcon?: (name: string) => string | undefined
 }
 
-const TOOLS_INTERRUPTED = { type: "aborted", message: "工具执行被中断" } as const
-const STEP_INTERRUPTED = { type: "aborted", message: "步骤被中断" } as const
-const RESULT_MISSING = { type: "tool.result-missing", message: "供应商没有返回工具结果" } as const
+const TOOLS_INTERRUPTED = { type: "aborted", message: "Tool execution interrupted" } as const
+const STEP_INTERRUPTED = { type: "aborted", message: "Step interrupted" } as const
+const RESULT_MISSING = { type: "tool.result-missing", message: "Provider did not return a tool result" } as const
 
 /** Captures Location-scoped dependencies without introducing another service or execution loop. */
 export const make = Effect.gen(function* () {
@@ -101,7 +101,7 @@ export const make = Effect.gen(function* () {
     const interruptTools = Effect.suspend(() => Fiber.interruptAll(toolRuns.map((run) => run.fiber)))
     const executeTool = (call: ToolCall) => {
       if (input.prepared.request.toolChoice?.type === "none")
-        return new Tool.Error({ message: "达到最大 agent 步数后工具已停用" })
+        return new Tool.Error({ message: "Tools are disabled after the maximum agent steps" })
       return input.prepared.executeTool({
         sessionID: input.sessionID,
         agent: input.agent,
@@ -179,7 +179,7 @@ export const make = Effect.gen(function* () {
           Exit.isSuccess(stream) && recorded.finish?.finish === "unknown"
             ? new AIError({
                 reason: new InvalidProviderOutputError({
-                  message: "供应商响应以未知的结束原因终止。",
+                  message: "The provider response ended with an unknown finish reason.",
                   classification: "incomplete-stream",
                 }),
               })
@@ -226,10 +226,10 @@ export const make = Effect.gen(function* () {
           yield* publisher.failTool(decline.call.id, {
             type: "aborted",
             message: input.isLocationClosed()
-              ? "因为位置关闭，交互已取消"
+              ? "Interaction cancelled because the location shut down"
               : decline.reason._tag === "QuestionTool.CancelledError"
                 ? decline.reason.message
-                : "用户拒绝了这个工具调用",
+                : "The user declined this tool call",
           })
         const interrupted = tools.declines.length > 0 || streamInterrupted || tools.interrupted
         const toolFailure = interrupted

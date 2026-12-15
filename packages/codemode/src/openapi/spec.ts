@@ -325,11 +325,11 @@ const operationParameters = (
   >()
   for (const raw of [...asArray(pathItem.parameters), ...asArray(operation.parameters)]) {
     const resolved = resolve(document, raw)
-    if (!isRecord(resolved)) return { ok: false, reason: "参数声明无效或未解析" }
+    if (!isRecord(resolved)) return { ok: false, reason: "parameter declaration is invalid or unresolved" }
     const name = nonEmptyString(resolved.name)
     const location = nonEmptyString(resolved.in)
     if (name === undefined || location === undefined)
-      return { ok: false, reason: "参数声明缺少 name 或位置" }
+      return { ok: false, reason: "parameter declaration is missing name or location" }
     declared.set(`${location}:${name}`, { name, location, parameter: resolved })
   }
   const unordered: Array<PlannedField> = []
@@ -337,9 +337,9 @@ const operationParameters = (
     const name = item.name
     const location = item.location
     const resolved = item.parameter
-    if (location === "cookie") return { ok: false, reason: `不支持 cookie 参数 '${name}'` }
+    if (location === "cookie") return { ok: false, reason: `cookie parameter '${name}' is not supported` }
     if (location !== "path" && location !== "query" && location !== "header") {
-      return { ok: false, reason: `参数 '${name}' 使用了不支持的位置 '${location}'` }
+      return { ok: false, reason: `parameter '${name}' uses unsupported location '${location}'` }
     }
     if (location === "header" && ignoredHeaderParameters.has(name.toLowerCase())) continue
     if (resolved.schema === undefined && resolved.content === undefined) {
@@ -510,7 +510,7 @@ const successfulResponses = (
   for (const [, value] of selected) {
     const resolved = resolve(document, value)
     if (!isRecord(resolved) || nonEmptyString(resolved.$ref) !== undefined) {
-      return { ok: false, reason: "成功响应声明无效或未解析" }
+      return { ok: false, reason: "successful response declaration is invalid or unresolved" }
     }
     responses.push(resolved)
   }
@@ -522,7 +522,7 @@ export const operationOutput = (
   operation: Record<string, unknown>,
   definitions: Readonly<Record<string, JsonSchema>>,
 ): Parsed<JsonSchema | undefined> => {
-  if (operation["x-websocket"] === true) return { ok: false, reason: "不支持 WebSocket 操作" }
+  if (operation["x-websocket"] === true) return { ok: false, reason: "WebSocket operations are not supported" }
   const responses = successfulResponses(document, operation)
   if (!responses.ok) return responses
   const streams = responses.value.some(
@@ -532,13 +532,13 @@ export const operationOutput = (
         (mediaType) => mediaType.split(";")[0]?.trim().toLowerCase() === "text/event-stream",
       ),
   )
-  if (streams) return { ok: false, reason: "不支持 SSE 操作" }
+  if (streams) return { ok: false, reason: "SSE operations are not supported" }
   const binary = responses.value.some(
     (response) =>
       isRecord(response.content) &&
       Object.entries(response.content).some(([mediaType, value]) => isBinaryMediaType(document, mediaType, value)),
   )
-  if (binary) return { ok: false, reason: "不支持二进制响应" }
+  if (binary) return { ok: false, reason: "binary responses are not supported" }
 
   const outcomes: Array<JsonSchema> = []
   for (const response of responses.value) {
@@ -632,9 +632,9 @@ const isOperationPathAvailable = (
 export const specServerUrl = (source: Record<string, unknown>): Parsed<string> => {
   const server = asArray(source.servers).find(isRecord)
   const url = server === undefined ? undefined : nonEmptyString(server.url)
-  if (url === undefined) return { ok: false, reason: "规范未声明服务器；请传入 baseUrl" }
+  if (url === undefined) return { ok: false, reason: "spec declares no servers; pass baseUrl" }
   if (/\{[^{}]+\}/.test(url)) {
-    return { ok: false, reason: `服务器 URL '${url}' 不是绝对 URL；请传入 baseUrl` }
+    return { ok: false, reason: `server URL '${url}' is not an absolute URL; pass baseUrl` }
   }
   return validateBaseUrl(url)
 }
@@ -653,16 +653,16 @@ export const validateBaseUrl = (value: string): Parsed<string> => {
 
 export const securityRequirements = (value: unknown): Parsed<ReadonlyArray<SecurityRequirement>> => {
   if (value === undefined) return { ok: true, value: [] }
-  if (!Array.isArray(value)) return { ok: false, reason: "security 声明不是数组" }
+  if (!Array.isArray(value)) return { ok: false, reason: "security declaration is not an array" }
   const requirements: Array<SecurityRequirement> = []
   for (const item of value) {
-    if (!isRecord(item)) return { ok: false, reason: "security 要求不是对象" }
+    if (!isRecord(item)) return { ok: false, reason: "security requirement is not an object" }
     const requirement = Object.create(null) as Record<string, ReadonlyArray<string>>
     for (const [name, scopes] of Object.entries(item)) {
-      if (!Array.isArray(scopes)) return { ok: false, reason: "security 要求的 scopes 不是字符串数组" }
+      if (!Array.isArray(scopes)) return { ok: false, reason: "security requirement scopes are not string arrays" }
       const parsed = scopes.filter((scope): scope is string => typeof scope === "string")
       if (parsed.length !== scopes.length) {
-        return { ok: false, reason: "security 要求的 scopes 不是字符串数组" }
+        return { ok: false, reason: "security requirement scopes are not string arrays" }
       }
       requirement[name] = parsed
     }

@@ -79,13 +79,13 @@ export type Inventory = {
 
 // Invariant model-facing guidance; the changing tool catalog is delivered through Instructions.
 const description = [
-  "在受限的代码模式运行时中运行 JavaScript，以脚本方式调用工具和 HTTP 请求并组合它们的结果。",
-  "`fetch` 可用于 HTTP 请求。导入、直接文件系统访问和定时器不可用：没有 `setTimeout` 或休眠。其他所有外部访问都通过 `tools` 进行。",
-  "在 `{ code }` 内，只有代码模式目录指令中明确列出或由 `search` 函数返回的工具可以调用。在 `{ code }` 内，忽略代码模式目录之外的任何工具。它们在代码模式运行时中不可用。",
-  "代码模式目录之外的任何工具都是原生工具。请在同一回复中直接调用它们，而不是通过 `{ code }` 里的 `tools` 调用：`tools.shell(...)` 及类似的原生工具名总是会以 `Unknown tool` 失败。",
-  '只能通过 `tools` 使用目录中的准确路径和签名调用工具。不要猜测或规范化工具名；保留方括号写法，例如 `tools.<namespace>["tool-name"](input)`。',
-  "优先使用显式 `return`；省略时，最后一个顶层表达式成为结果。",
-  "等待每个其完成很重要的调用；执行结束时仍在进行的调用会被中断。用 `Promise.allSettled` 并发运行相互独立的调用。",
+  "Run JavaScript in a confined Code Mode runtime to script tool calls and HTTP requests and compose their results.",
+  "`fetch` is available for HTTP requests. Imports, direct filesystem access, and timers are unavailable: there is no `setTimeout` or sleep. All other external access goes through `tools`.",
+  "Within `{ code }`, the only callable tools are those explicitly listed in the Code Mode catalog instructions or returned by the `search` function. Inside `{ code }`, ignore tools shown outside the Code Mode catalog. They are not available in the Code Mode runtime.",
+  "Tools outside the Code Mode catalog are native tools. Call them directly in the same response, not through `tools` inside `{ code }`: `tools.shell(...)` and similar native names always fail with `Unknown tool`.",
+  'Call tools through `tools` using only exact paths and signatures from the catalog. Do not infer or normalize tool names; preserve bracket notation such as `tools.<namespace>["tool-name"](input)`.',
+  "Prefer an explicit `return`; if omitted, the final top-level expression becomes the result.",
+  "Await every call whose completion matters; pending calls are interrupted when execution ends. Run independent calls concurrently with `Promise.allSettled`.",
 ].join("\n")
 
 export const create = (
@@ -431,8 +431,8 @@ function explainNativeTool(result: CodeMode.Result, nativeTools: ReadonlySet<str
       ...result,
       error: {
         ...result.error,
-        message: `\`${name}\` 是原生工具，不是代码模式工具。`,
-        suggestions: [`直接调用 ${name} 工具，不要在 execute 内通过 \`tools\` 调用。`],
+        message: `\`${name}\` is a native tool, not a Code Mode tool.`,
+        suggestions: [`Call the ${name} tool directly instead of through \`tools\` inside execute.`],
       },
     }
   }
@@ -441,9 +441,9 @@ function explainNativeTool(result: CodeMode.Result, nativeTools: ReadonlySet<str
     ...result,
     error: {
       ...result.error,
-      message: `没有 \`${name}\` 工具。`,
+      message: `There is no \`${name}\` tool.`,
       suggestions: [
-        "用 `glob` 查找路径、`grep` 搜索内容、`read` 打开文件，或用 `shell` 工具运行命令。",
+        "Use `glob` to find paths, `grep` to search contents, `read` to open a file, or the `shell` tool to run a command.",
       ],
     },
   }
@@ -457,9 +457,9 @@ function formatResult(result: CodeMode.Result) {
         .trim()
   const warnings =
     result.ok && result.warnings && result.warnings.length > 0
-      ? `警告：\n${result.warnings.map((item) => `- [${item.kind}] ${item.message}`).join("\n")}`
+      ? `Warnings:\n${result.warnings.map((item) => `- [${item.kind}] ${item.message}`).join("\n")}`
       : undefined
-  const logs = result.logs && result.logs.length > 0 ? `日志：\n${result.logs.join("\n")}` : undefined
+  const logs = result.logs && result.logs.length > 0 ? `Logs:\n${result.logs.join("\n")}` : undefined
   return [output, warnings, logs].filter((part) => part !== undefined && part !== "").join("\n\n")
 }
 

@@ -123,9 +123,9 @@ const jsdoc = (schema: JsonSchema, pad: string): string => {
   }
 
   // Document only the immediate contents; recursive labels obscure which level a constraint belongs to.
-  if (types.includes("array") && schema.items) append("每一项", schema.items)
+  if (types.includes("array") && schema.items) append("Each item", schema.items)
   if ((types.includes("object") || schema.properties) && typeof schema.additionalProperties === "object") {
-    const label = Object.keys(schema.properties ?? {}).length > 0 ? "每个额外值" : "每个值"
+    const label = Object.keys(schema.properties ?? {}).length > 0 ? "Each additional value" : "Each value"
     append(label, schema.additionalProperties)
   }
 

@@ -17,14 +17,14 @@ export const MAX_MEDIA_INGEST_BYTES = 20 * 1024 * 1024
 const FIRST_CHUNK = 256 * 1024
 const MAX_LINE_LENGTH = 2_000
 const TREE_BASE = 6
-const MAX_LINE_SUFFIX = `...（行已截断到 ${MAX_LINE_LENGTH} 个字符）`
+const MAX_LINE_SUFFIX = `... (line truncated to ${MAX_LINE_LENGTH} chars)`
 export const MEDIA_MIMES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp", "application/pdf"])
 
 export class BinaryFileError extends Schema.TaggedError<BinaryFileError>()("ReadTool.BinaryFileError", {
   resource: Schema.String,
 }) {
   override get message() {
-    return `无法读取二进制文件：${this.resource}`
+    return `Cannot read binary file: ${this.resource}`
   }
 }
 
@@ -36,7 +36,7 @@ export class MediaIngestLimitError extends Schema.TaggedError<MediaIngestLimitEr
   },
 ) {
   override get message() {
-    return `媒体超过了 ${this.maximumBytes} 字节的摄取上限：${this.resource}`
+    return `Media exceeds ${this.maximumBytes} byte ingestion limit: ${this.resource}`
   }
 }
 
@@ -45,16 +45,16 @@ export class OffsetOutOfRangeError extends Schema.TaggedError<OffsetOutOfRangeEr
   { offset: Schema.Number, lines: Schema.Number },
 ) {
   override get message() {
-    return `偏移 ${this.offset} 超出了此文件的范围（共 ${this.lines} 行）`
+    return `Offset ${this.offset} is out of range for this file (${this.lines} ${this.lines === 1 ? "line" : "lines"})`
   }
 }
 
 export class PathKindError extends Schema.TaggedError<PathKindError>()("ReadTool.PathKindError", {
   resource: Schema.String,
-  expected: Schema.Literals(["文件", "文件或目录"]),
+  expected: Schema.Literals(["a file", "a file or directory"]),
 }) {
   override get message() {
-    return `路径不是${this.expected}：${this.resource}`
+    return `Path is not ${this.expected}: ${this.resource}`
   }
 }
 
@@ -124,11 +124,11 @@ export const read = Effect.fn("ReadTool.read")(function* (
   const first = yield* files.read(input, { offset: 0, length: FIRST_CHUNK }).pipe(
     Effect.catchTag("Environment.WrongKind", (error) => {
       if (error.actual !== "directory")
-        return Effect.fail(new PathKindError({ resource, expected: "文件或目录" }))
+        return Effect.fail(new PathKindError({ resource, expected: "a file or directory" }))
       return files.list(input).pipe(
         Effect.map((entries) => list(entries, page, virtual ? "/" : path.sep)),
         Effect.catchTag("Environment.WrongKind", () =>
-          Effect.fail(new PathKindError({ resource, expected: "文件或目录" })),
+          Effect.fail(new PathKindError({ resource, expected: "a file or directory" })),
         ),
       )
     }),
@@ -241,7 +241,7 @@ const readFile = (
   files
     .read(input, range)
     .pipe(
-      Effect.catchTag("Environment.WrongKind", () => Effect.fail(new PathKindError({ resource, expected: "文件" }))),
+      Effect.catchTag("Environment.WrongKind", () => Effect.fail(new PathKindError({ resource, expected: "a file" }))),
     )
 
 const makeTextPage = Effect.fnUntraced(function* (

@@ -96,7 +96,7 @@ export const make = Effect.fnUntraced(function* (options: Options) {
     },
     stderr: null,
     start: () => {
-      if (state.phase !== "ready") return Promise.reject(new Error("Stdio 传输已启动"))
+      if (state.phase !== "ready") return Promise.reject(new Error("Stdio transport already started"))
       state.phase = "starting"
       startup = Effect.runPromise(
         Effect.gen(function* () {
@@ -124,10 +124,10 @@ export const make = Effect.fnUntraced(function* (options: Options) {
     },
     send: (message: JSONRPCMessage) =>
       state.phase !== "open"
-        ? Promise.reject(new Error("未连接"))
+        ? Promise.reject(new Error("Not connected"))
         : Effect.runPromise(
             Queue.offer(outgoing, serializeMessage(message)).pipe(
-              Effect.flatMap((offered) => (offered ? Effect.void : Effect.fail(new Error("未连接")))),
+              Effect.flatMap((offered) => (offered ? Effect.void : Effect.fail(new Error("Not connected")))),
             ),
           ),
     close,
@@ -158,7 +158,7 @@ export const make = Effect.fnUntraced(function* (options: Options) {
     if (text.trim() === "") return
     const message = Result.try({
       try: () => deserializeMessage(text),
-      catch: (cause) => new Error(`来自 ${options.server} 的无效 MCP stdio 消息：${cause}`, { cause }),
+      catch: (cause) => new Error(`Invalid MCP stdio message from ${options.server}: ${cause}`, { cause }),
     })
     if (Result.isFailure(message)) return transport.onerror?.(message.failure)
     transport.onmessage?.(message.success)
@@ -167,7 +167,7 @@ export const make = Effect.fnUntraced(function* (options: Options) {
   // Closing fails every pending request at once rather than leaving the one this line answered waiting.
   const oversized = () => {
     transport.onerror?.(
-      new Error(`MCP 服务器 ${options.server} 向 stdout 写入了超过 16 MiB 且没有消息边界`),
+      new Error(`MCP server ${options.server} wrote more than 16 MiB to stdout without a message boundary`),
     )
     void close()
   }
@@ -209,8 +209,8 @@ export const make = Effect.fnUntraced(function* (options: Options) {
                   Effect.orElseSucceed(() => Option.none()),
                 )
                 const exited = Option.match(code, {
-                  onNone: () => "MCP 服务器进程已退出",
-                  onSome: (code) => `MCP 服务器进程已退出，退出码 ${code}`,
+                  onNone: () => "MCP server process exited",
+                  onSome: (code) => `MCP server process exited with code ${code}`,
                 })
                 const output = stderr.trim()
                 transport.onerror?.(new Error(output ? `${exited}: ${output}` : exited))

@@ -73,19 +73,19 @@ export const normalizeError = (error: unknown): Diagnostic => {
     let message: string
     if (containsRuntimeReference(value)) {
       // Never expose runtime reference internals through thrown values.
-      message = "非数据值"
+      message = "a non-data value"
     } else if (typeof value === "string") {
       message = value
     } else {
       message = formatValue(value)
     }
-    return { kind: "ExecutionFailure", message: `未捕获：${message}` }
+    return { kind: "ExecutionFailure", message: `Uncaught: ${message}` }
   }
 
   if (error instanceof RangeError && /call stack|recursion/i.test(errorMessage(error))) {
     return {
       kind: "ExecutionFailure",
-      message: "执行超过了最大嵌套深度。",
+      message: "Execution exceeded the maximum nesting depth.",
     }
   }
 

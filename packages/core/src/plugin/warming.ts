@@ -29,7 +29,7 @@ const resolveModel = (ctx: Context, event: SessionHooks["context"]) =>
   })
 
 const defaults = {
-  prompt: "这是一条保活请求。不要执行任何工作，也不要使用工具。只回复：OK",
+  prompt: "This is a keep-alive request. Do not perform any work or use tools. Reply with exactly: OK",
   interval: Duration.minutes(4),
   duration: Duration.minutes(30),
 }

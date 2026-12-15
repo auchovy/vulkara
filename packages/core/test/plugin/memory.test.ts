@@ -170,7 +170,7 @@ describe("memory plugin injection", () => {
       yield* hooks.trigger("session", "context", first)
       const block = injectedTail(first, "msg_branch")
       expect(block).toContain("用短横线分隔")
-      expect(block).toContain("相关记忆")
+      expect(block).toContain("Relevant memory")
       // The hook owns retrieval only: the save rules ride the kernel's frozen baseline instruction
       // (`memory/protocol`), so nothing is pushed into the system array here.
       expect(first.system).toEqual([])

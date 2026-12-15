@@ -11,20 +11,20 @@ import { SessionTarget } from "./session-target.js"
 export const name = "recall"
 
 export const description = [
-  "撤回本会话发出但目标尚未读取的投递，避免目标执行已被替换或误发的指令。",
-  "只有当前会话发出的投递可以撤回。用户手动输入的消息、其他会话的投递，以及其他插件发布的任何内容都不会被触碰。",
-  "目标已经读取的投递无法撤回。它会报告为失败，而不是悄悄成功；请改用 `send` 发送更正。",
-  "撤回由发送消息的会话在此处执行：接收消息的会话无法从自己的收件箱移除它。",
-  "`to` 是会话地址：`ses_xxx`、`@session:ses_xxx`，或本项目中的准确会话标题。",
-  "`ids` 只撤回这些投递；省略则撤回本会话所有目标尚未读取的投递。",
+  "Withdraw deliveries this session sent that the target has not read yet, so it never acts on instructions that were replaced or sent by mistake.",
+  "Only deliveries from the current session are eligible. A message a person typed, a delivery from another session, or anything another plugin published is never touched.",
+  "A delivery the target has already read cannot be withdrawn. It is reported as failed rather than silently succeeding; correct one with `send` instead.",
+  "Withdrawing happens here, by the session that sent the message: a session that receives one cannot remove it from its own inbox.",
+  "`to` is a session address: `ses_xxx`, `@session:ses_xxx`, or an exact title of a session in this project.",
+  "`ids` withdraws only those deliveries; omit it to withdraw every delivery from this session that the target has not read.",
 ].join("\n")
 
 export const Input = Schema.Struct({
   to: Schema.String.check(Schema.isMinLength(1)).annotate({
-    description: "目标会话：ses_xxx、@session:ses_xxx，或本项目中的准确会话标题。",
+    description: "The target session: ses_xxx, @session:ses_xxx, or an exact session title in this project.",
   }),
   ids: Schema.optionalKey(Schema.Array(SessionMessage.ID)).annotate({
-    description: "要撤回的消息 ID。省略则撤回本会话所有待处理的投递。",
+    description: "Message IDs to withdraw. Omit to withdraw every pending delivery from this session.",
   }),
 })
 
@@ -65,8 +65,8 @@ export function planRecall(input: {
         plan.failed.push({
           id,
           reason: other.has(id)
-            ? "待处理，但不是本会话投递的。recall 只撤回本会话的投递。"
-            : "不在待处理状态：已投递或未知。请用 send 发送更正的消息。",
+            ? "Pending, but not delivered by this session. Recall only withdraws this session's deliveries."
+            : "Not pending: already delivered or unknown. Use send to send a corrected message.",
         })
 
       return plan
@@ -125,7 +125,7 @@ export const Plugin = {
                 .get({ sessionID: context.sessionID })
                 .pipe(
                   Effect.mapError(
-                    (error) => new ToolFailure({ message: `当前会话未找到：${context.sessionID}`, error }),
+                    (error) => new ToolFailure({ message: `Current session not found: ${context.sessionID}`, error }),
                   ),
                 )
               const target = yield* SessionTarget.resolve(ctx, input.to)
@@ -139,13 +139,13 @@ export const Plugin = {
                 })
                 .pipe(
                   Effect.mapError(
-                    (error) => new ToolFailure({ message: `不允许在 ${target.id} 中撤回`, error }),
+                    (error) => new ToolFailure({ message: `Recall in ${target.id} was not allowed`, error }),
                   ),
                 )
 
               const pending = yield* ctx.session.inbox.list({ sessionID: target.id }).pipe(
                 Effect.mapError(
-                  (error) => new ToolFailure({ message: `无法读取 ${target.id} 的队列`, error }),
+                  (error) => new ToolFailure({ message: `Could not read the queue of ${target.id}`, error }),
                 ),
               )
               const result = yield* run({
@@ -158,14 +158,14 @@ export const Plugin = {
               return {
                 output: result,
                 content: [
-                  `已从 @${target.title ?? target.id}（${target.id}）撤回 ${result.cancelled.length} 条待处理投递。`,
+                  `Withdrew ${result.cancelled.length} pending delivery(ies) from @${target.title ?? target.id} (${target.id}).`,
                   ...result.cancelled.map((id) => `- ${id}`),
                   ...(result.failed.length === 0
                     ? []
                     : [
-                        "未撤回：",
-                        ...result.failed.map((failure) => `- ${failure.id}：${failure.reason}`),
-                        "已投递的消息无法撤回。请改用 send 发送更正后的指令。",
+                        "Not withdrawn:",
+                        ...result.failed.map((failure) => `- ${failure.id}: ${failure.reason}`),
+                        "A delivered message cannot be withdrawn. Use send to send a corrected instruction instead.",
                       ]),
                 ].join("\n"),
                 metadata: { sessionID: target.id, cancelled: result.cancelled },

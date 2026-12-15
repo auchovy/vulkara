@@ -4,7 +4,7 @@ import { define } from "@vulkara/vkx/effect/plugin"
 import { Effect } from "effect"
 import { ModelIdentity } from "../instructions/model-identity.js"
 
-// P4 removed the session hook that spliced the "# 你的模型" block into the live system prefix at
+// P4 removed the session hook that spliced the "# Your Model" block into the live system prefix at
 // position 1. The block is an instruction-ledger source now (instructions/model-identity.ts), registered
 // by SessionContext.select, so it renders into the epoch baseline instead of riding an assembly-time
 // override channel. `identity` re-exports from there for existing callers; the plugin definition stays

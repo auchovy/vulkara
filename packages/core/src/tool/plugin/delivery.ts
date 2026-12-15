@@ -23,31 +23,31 @@ export type FileInput = { readonly path: string; readonly name?: string; readonl
 /** The message fields both cross-session tools send. `send` adds interruption; `sendinbox` adds nothing. */
 export const MessageInput = Schema.Struct({
   to: Schema.String.check(Schema.isMinLength(1)).annotate({
-    description: "目标会话：ses_xxx、@session:ses_xxx，或本项目中的准确会话标题。",
+    description: "The target session: ses_xxx, @session:ses_xxx, or an exact session title in this project.",
   }),
   text: Schema.String.check(Schema.isMinLength(1)).annotate({
-    description: "消息正文。写出目标会话行动所需的信息；它看不到本会话的历史。",
+    description: "The message body. Write what the target needs to act on; it cannot see this session's history.",
   }),
   files: Schema.optionalKey(
     Schema.Array(
       Schema.Struct({
         path: Schema.String.check(Schema.isMinLength(1)).annotate({
-          description: "项目目录内文件的工作区相对路径或绝对路径。",
+          description: "Workspace-relative or absolute path to a file inside the project directory.",
         }),
         name: Schema.optionalKey(Schema.String).annotate({
-          description: "显示名称。默认为文件的 basename。",
+          description: "Display name. Defaults to the file's basename.",
         }),
         description: Schema.optionalKey(Schema.String).annotate({
-          description: "关于该文件是什么的简短说明，显示在附件旁。",
+          description: "Short note about what the file is, shown beside the attachment.",
         }),
       }),
     ),
   ).annotate({
-    description: "要附加到消息的文件。每个文件都从源项目目录读取。",
+    description: "Files to attach to the message. Each file is read from the source project directory.",
   }),
   intent: Schema.optionalKey(Schema.Literals(["request", "reply", "note", "handoff"])).annotate({
     description:
-      '目标应如何处理这条消息。默认为 "request"。回答消息时使用 "reply" 并提供 replyTo。',
+      'What the target should do with the message. Defaults to "request". Use "reply" with replyTo to answer a message.',
   }),
   replyTo: Schema.optionalKey(
     Schema.Struct({
@@ -55,13 +55,13 @@ export const MessageInput = Schema.Struct({
       messageID: SessionMessage.ID,
     }),
   ).annotate({
-    description: "正在回答的消息。intent 为 reply 时必填。",
+    description: "The message being answered. Required for intent: reply.",
   }),
   expectsReply: Schema.optionalKey(Schema.Boolean).annotate({
-    description: "目标是否应回复。request 和 handoff 默认 true。",
+    description: "Whether the target should answer with a reply. Defaults to true for request and handoff.",
   }),
   deadline: Schema.optionalKey(Schema.String).annotate({
-    description: "期望回复的时间，可以是 ISO 日期或简短的人类可读描述。",
+    description: "When the reply is expected, as an ISO date or a short human description.",
   }),
 })
 
@@ -95,7 +95,7 @@ export type Envelope = {
 /** An `intent: "reply"` names the message it answers; without `replyTo` there is nothing to attach the answer to. */
 export const replyProblem = (input: MessageInput) =>
   (input.intent ?? "request") === "reply" && input.replyTo === undefined
-    ? 'intent "reply" 需要 replyTo，包含所回答消息的 sessionID 和 messageID。'
+    ? 'intent "reply" needs replyTo with the sessionID and messageID of the message it answers.'
     : undefined
 
 /**
@@ -113,13 +113,13 @@ export const assertTarget = Effect.fn("Delivery.assertTarget")(function* (input:
     .get({ sessionID: input.context.sessionID })
     .pipe(
       Effect.mapError(
-        (error) => new ToolFailure({ message: `当前会话未找到：${input.context.sessionID}`, error }),
+        (error) => new ToolFailure({ message: `Current session not found: ${input.context.sessionID}`, error }),
       ),
     )
   const target = yield* SessionTarget.resolve(input.ctx, input.to)
 
   if (target.id === from.id)
-    return yield* new ToolFailure({ message: "会话不能给自己发送消息。" })
+    return yield* new ToolFailure({ message: "A session cannot send a message to itself." })
 
   yield* input.permission
     .assert({
@@ -129,7 +129,7 @@ export const assertTarget = Effect.fn("Delivery.assertTarget")(function* (input:
       ...Permission.invocation(input.context),
     })
     .pipe(
-      Effect.mapError((error) => new ToolFailure({ message: `不允许向 ${target.id} 发送消息`, error })),
+      Effect.mapError((error) => new ToolFailure({ message: `Sending a message to ${target.id} was not allowed`, error })),
     )
 
   return { from, target }
@@ -153,19 +153,19 @@ export const resolveAttachments = Effect.fn("Delivery.resolveAttachments")(funct
       Effect.gen(function* () {
         const absolute = yield* fs
           .resolve(isAbsolute(file.path) ? file.path : join(directory, file.path))
-          .pipe(Effect.mapError(() => new ToolFailure({ message: `无法解析附件文件：${file.path}` })))
+          .pipe(Effect.mapError(() => new ToolFailure({ message: `Cannot resolve attached file: ${file.path}` })))
         if (!FSUtil.contains(root, absolute))
           return yield* new ToolFailure({
-            message: `无法附加 ${file.path}：它在项目目录之外。`,
+            message: `Cannot attach ${file.path}: it is outside the project directory.`,
           })
         const info = yield* fs
           .stat(absolute)
-          .pipe(Effect.mapError(() => new ToolFailure({ message: `附件文件未找到：${file.path}` })))
+          .pipe(Effect.mapError(() => new ToolFailure({ message: `Attached file not found: ${file.path}` })))
         if (info.type !== "File")
-          return yield* new ToolFailure({ message: `无法附加 ${file.path}：它不是文件。` })
+          return yield* new ToolFailure({ message: `Cannot attach ${file.path}: it is not a file.` })
         const bytes = yield* fs
           .readFile(absolute)
-          .pipe(Effect.mapError(() => new ToolFailure({ message: `无法读取附件文件：${file.path}` })))
+          .pipe(Effect.mapError(() => new ToolFailure({ message: `Cannot read attached file: ${file.path}` })))
         return {
           uri: pathToFileURL(absolute).href,
           name: file.name ?? basename(absolute),
@@ -215,26 +215,26 @@ export const assemble = Effect.fn("Delivery.assemble")(function* (input: {
 
   const arrival =
     input.mode === "steer"
-      ? "在目标的下一个步骤边界；目标的当前步骤会继续运行直到那时"
-      : "在目标完成当前工作之后，按到达顺序执行"
+      ? "at the target's next step boundary; its current step keeps running until then"
+      : "after the target finishes its current work, in arrival order"
   const text = [
-    "⟦跨会话消息⟧",
+    "⟦cross-session message⟧",
     `from: @${input.from.title ?? input.from.id} (${input.from.id})${input.from.agent ? ` · ${input.from.agent}` : ""}`,
     `project: ${input.from.location.directory}`,
     `delivery: ${arrival}`,
     `intent: ${intent}`,
-    `reply_to: ${replyTo ?? "无"}`,
-    `expects_reply: ${expectsReply ? "是" : "否"}${input.message.deadline ? `（截止 ${input.message.deadline}）` : ""}`,
+    `reply_to: ${replyTo ?? "none"}`,
+    `expects_reply: ${expectsReply ? "yes" : "no"}${input.message.deadline ? ` (by ${input.message.deadline})` : ""}`,
     ...(expectsReply
       ? [
           `reply_with: send({ to: "${input.from.id}", intent: "reply", replyTo: { sessionID: "${input.from.id}", messageID: "${messageID}" }, text: "..." })`,
         ]
       : []),
     `sent_at: ${sentAt}`,
-    "⟦消息⟧",
+    "⟦message⟧",
     input.message.text,
     ...(attachments?.length
-      ? ["⟦附件⟧", ...attachments.map((file) => `${file.name}: ${file.path}`)]
+      ? ["⟦attachments⟧", ...attachments.map((file) => `${file.name}: ${file.path}`)]
       : []),
   ].join("\n")
 
@@ -277,7 +277,7 @@ export const pendingFromHere = Effect.fn("Delivery.pendingFromHere")(function* (
 ) {
   const pending = yield* ctx.session
     .inbox.list({ sessionID: target })
-    .pipe(Effect.mapError((error) => new ToolFailure({ message: `无法读取 ${target} 的队列`, error })))
+    .pipe(Effect.mapError((error) => new ToolFailure({ message: `Could not read the queue of ${target}`, error })))
   return pending.filter((item) => SessionTarget.deliveredBy(item) === from).length
 })
 
@@ -319,6 +319,6 @@ export const admit = Effect.fn("Delivery.admit")(function* (
       resume: input.resume,
     })
     .pipe(
-      Effect.mapError((error) => new ToolFailure({ message: `发送消息到 ${input.target.id} 失败`, error })),
+      Effect.mapError((error) => new ToolFailure({ message: `Failed to send a message to ${input.target.id}`, error })),
     )
 })

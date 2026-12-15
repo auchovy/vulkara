@@ -14,29 +14,29 @@ const MAX_LIMIT = 200
 const DEFAULT_BASE = "lts/ocdev"
 
 export const description = [
-  "列出各会话及其运行所在的 worktree 和分支，一次调用即可回答谁在哪里、在做什么。",
-  "每一行包含会话 id、标题、agent、运行中或空闲状态、最近一次完成运行的结果、任务队列中等待的条目数、是否置顶或归档、时间戳、工作目录，以及它所在的 worktree：路径、分支、短 HEAD、脏状态，以及相对 `base` 领先和落后的提交数。",
-  "`base` 默认为 `lts/ocdev`，只从本地 git refs 读取：不会 fetch、checkout 或写入任何内容。",
-  "当目录不在 git worktree 内或无法读取仓库时，`worktree` 为 null。当会话未报告目录时，`directory` 为空。",
-  "结果按更新时间从新到旧排列，`limit`（默认 40，最大 200）会截断结果。`search` 匹配标题和 id。传入 `parentID: null` 只列出根会话。",
-  "这里只返回元数据。使用 `transcript` 读取会话实际说了什么。",
+  "List sessions with the worktree and branch each one runs in, so one call answers who is where and what they are doing.",
+  "Each row carries the session id, title, agent, running or idle status, the outcome of its last completed run, how many items wait in its task queue, whether it is pinned or archived, timestamps, working directory, and the worktree it lives in: path, branch, short HEAD, dirty state, and commits ahead and behind `base`.",
+  "`base` defaults to `lts/ocdev` and is read from local git refs only: nothing is fetched, checked out or written.",
+  "`worktree` is null when the directory is not inside a git worktree or the repository could not be read. `directory` is empty when the session does not report one.",
+  "Rows are newest first by update time and `limit` (default 40, maximum 200) truncates the result. `search` matches titles and ids. Pass `parentID: null` to list only root sessions.",
+  "This returns metadata only. Use `transcript` to read what a session actually said.",
 ].join("\n")
 
 export const Input = Schema.Struct({
   limit: Schema.optionalKey(
     Schema.Number.check(Schema.isInt(), Schema.isBetween({ minimum: 1, maximum: MAX_LIMIT })),
-  ).annotate({ description: "最多返回的行数。默认 40，最大 200。" }),
+  ).annotate({ description: "Maximum rows to return. Defaults to 40, maximum 200." }),
   search: Schema.optionalKey(Schema.String).annotate({
-    description: "按会话标题或 id 过滤。",
+    description: "Filter by session title or id.",
   }),
   parentID: Schema.optionalKey(Schema.NullOr(SessionSchema.ID)).annotate({
-    description: "按父会话过滤。null 只返回根会话。",
+    description: "Filter by parent session. Null returns only root sessions.",
   }),
   archived: Schema.optionalKey(Schema.Boolean).annotate({
-    description: "是否列出已归档会话。默认为 false。",
+    description: "Whether to list archived sessions. Defaults to false.",
   }),
   base: Schema.optionalKey(Schema.String).annotate({
-    description: "用于计算 ahead 和 behind 的分支。默认为 lts/ocdev。",
+    description: "Branch used for ahead and behind counts. Defaults to lts/ocdev.",
   }),
 })
 
@@ -100,7 +100,7 @@ export const Plugin = {
                 })
                 .pipe(
                   Effect.mapError(
-                    (error) => new ToolFailure({ message: "无法列出会话", error }),
+                    (error) => new ToolFailure({ message: "Could not list sessions", error }),
                   ),
                 )
               const sessions = listed.data.slice(0, limit)
@@ -113,7 +113,7 @@ export const Plugin = {
                     .pipe(
                       Effect.map((items) => items.length),
                       Effect.mapError(
-                        (error) => new ToolFailure({ message: "无法读取会话队列", error }),
+                        (error) => new ToolFailure({ message: "Could not read a session queue", error }),
                       ),
                     ),
                 { concurrency: 8 },
@@ -150,7 +150,7 @@ export const Plugin = {
 
                     worktrees.set(repository.worktree, {
                       path: repository.worktree,
-                      branch: branch ?? "（分离 HEAD）",
+                      branch: branch ?? "(detached)",
                       head: head?.slice(0, 7) ?? "",
                       dirty,
                       ahead: divergence?.ahead ?? 0,
@@ -184,20 +184,20 @@ export const Plugin = {
               return {
                 output: { sessions: rows },
                 content: [
-                  `会话（最新在前，显示 ${rows.length} 个，limit ${limit}，base ${base}）：`,
+                  `Sessions (newest first, ${rows.length} shown, limit ${limit}, base ${base}):`,
                   ...rows.map((row) => {
                     const agent = row.agent ? ` · ${row.agent}` : ""
                     const position = row.worktree
-                      ? `${row.worktree.branch} ${row.worktree.head}${row.worktree.dirty ? " 有修改" : ""} +${row.worktree.ahead}/-${row.worktree.behind}`
-                      : "无 worktree"
-                    const directory = row.directory || "（无目录）"
-                    const state = `${row.status}${row.outcome ? `（${row.outcome}）` : ""}${row.queue > 0 ? ` · 队列 ${row.queue}` : ""}${row.pinned ? " · 已置顶" : ""}${row.archived ? " · 已归档" : ""}`
+                      ? `${row.worktree.branch} ${row.worktree.head}${row.worktree.dirty ? " dirty" : ""} +${row.worktree.ahead}/-${row.worktree.behind}`
+                      : "no worktree"
+                    const directory = row.directory || "(no directory)"
+                    const state = `${row.status}${row.outcome ? ` (${row.outcome})` : ""}${row.queue > 0 ? ` · ${row.queue} queued` : ""}${row.pinned ? " · pinned" : ""}${row.archived ? " · archived" : ""}`
 
-                    return `- ${row.id} · ${row.title ?? "未命名"}${agent} · ${state} · ${position} · ${directory}`
+                    return `- ${row.id} · ${row.title ?? "Untitled"}${agent} · ${state} · ${position} · ${directory}`
                   }),
                   ...(missing.count > 0
                     ? [
-                        `${missing.count} 个 worktree 无法解析 ${base}（或 origin/${base}）；它们的 ahead 和 behind 报告为 0。`,
+                        `${missing.count} worktree(s) do not resolve ${base} (or origin/${base}); their ahead and behind are reported as 0.`,
                       ]
                     : []),
                 ].join("\n"),

@@ -20,30 +20,30 @@ const backgroundResult = (sessionID: SessionSchema.ID) => ({
   sessionID,
   status: "running" as const,
   output: [
-    `子 agent 正在后台工作（sessionID：${sessionID}）。它完成时你会自动收到通知。`,
-    "不要休眠、轮询进度、向子 agent 询问状态，或重复它的工作；避免处理它正在使用的文件和主题。",
-    "处理不重叠的任务，或者简短告知用户你启动了子 agent，然后结束回复。",
-    "它运行期间如需发送后续消息或更改指令，用此 sessionID 再次调用 subagent。",
+    `The subagent is working in the background (sessionID: ${sessionID}). You will be notified automatically when it finishes.`,
+    "DO NOT sleep, poll for progress, ask the subagent for status, or duplicate this subagent's work; avoid working with the same files or topics it is using.",
+    "Work on non-overlapping tasks, or briefly tell the user what you launched and end your response.",
+    "To send it follow-ups or change its instructions while it runs, call subagent again with this sessionID.",
   ].join("\n"),
 })
 
 export const Input = Schema.Struct({
   agent: Schema.String.annotate({
     description:
-      "用于此任务的专用 agent 类型。如果用户要求的子 agent 名称不在可用子 agent 之列，他们多半指的是一个模型：选择一个合适的 agent，并通过 model 参数传入该模型名。",
+      "The type of specialized agent to use for this task. If the user asks for a subagent by a name that is not one of the available subagents, they most likely mean a model: pick a suitable agent and pass the name through the model parameter instead.",
   }),
-  description: Schema.String.annotate({ description: "任务的简短标签（3-5 个词），显示给用户" }),
-  prompt: Schema.String.annotate({ description: "子 agent 要执行的任务" }),
+  description: Schema.String.annotate({ description: "A short 3-5 word label for the task, displayed to the user" }),
+  prompt: Schema.String.annotate({ description: "The task for the subagent to perform" }),
   model: Schema.optionalKey(Schema.String).annotate({
     description:
-      '除非用户明确要求某个模型或 variant，否则绝不要设置此项。它必须是聊天模型；图片模型和决策模型无法运行子 agent。值的格式为 "providerID/modelID"，或 "providerID/modelID#variant" 以包含 variant。不要猜测 ID：用 models 工具查找，先过滤到你自己的 provider。',
+      'NEVER set this unless the user explicitly asks for a particular model or variant. It must be a chat model; image and decision models can\'t run subagents. The value is written as "providerID/modelID", or "providerID/modelID#variant" to include a variant. Do not guess the ID: look the model up with the models tool, filtering to your own provider first.',
   }),
   sessionID: Schema.optionalKey(SessionSchema.ID).annotate({
-    description: "向现有子 agent 发送后续消息（运行中或已结束均可）。省略则启动一个新子 agent。",
+    description: "Send a follow-up to an existing subagent, running or finished. Omit to start a new one.",
   }),
   background: Schema.optionalKey(Schema.Boolean).annotate({
     description:
-      "在后台运行子 agent 并立即返回。它完成时你会收到通知。不要休眠、轮询或主动检查进度。",
+      "Run the subagent in the background and return immediately. You will be notified when it completes. DO NOT sleep, poll, or proactively check on its progress.",
   }),
 })
 
@@ -53,13 +53,13 @@ export const Output = Schema.Struct({
   output: Schema.String,
 })
 export const description = [
-  "在子会话中启动一个 agent 来执行指定任务。",
-  "输出包含一个 sessionID，你可以稍后传回以继续与该子 agent 的特定对话。",
-  "新的子会话从全新上下文开始，因此不传 sessionID 时请包含所有相关上下文和指令。",
-  "前台模式（默认）会运行子 agent 直到完成并返回其最终回复。",
-  "后台模式（background=true）会异步启动并立即返回；完成时你会收到通知。",
-  "只把后台模式用于独立工作，即你可以在别处继续时同时运行的工作。",
-  "要纠正已经跑偏的子 agent，把它的 sessionID 传给 `send`；不要另起一个子 agent 替代它。",
+  "Spawns an agent in a child session to work on the specified task.",
+  "The output includes a sessionID you can pass back later to continue that specific conversation with the subagent.",
+  "New child sessions start with fresh context, so include all relevant context and instructions when you don't pass a sessionID.",
+  "Foreground (default) runs the subagent to completion and returns its final response.",
+  "Background mode (background=true) launches it asynchronously and returns immediately; you are notified when it finishes.",
+  "Use background only for independent work that can run while you continue elsewhere.",
+  "To correct a subagent that is already on the wrong path, pass its sessionID to `send`; do not spawn another subagent to replace it.",
 ].join("\n")
 
 export const Plugin = {
@@ -78,7 +78,7 @@ export const Plugin = {
         try: () => Model.Ref.parse(input),
         catch: () =>
           new ToolFailure({
-            message: `无效的模型 "${input}"。请使用 "providerID/modelID" 或 "providerID/modelID#variant"。`,
+            message: `Invalid model "${input}". Use "providerID/modelID" or "providerID/modelID#variant".`,
           }),
       })
       const model = (yield* models.available()).find(
@@ -90,16 +90,16 @@ export const Plugin = {
         )
         return yield* new ToolFailure({
           message: other
-            ? `模型 "${ref.providerID}/${ref.id}" 是${other.type === "image" ? "图片" : "决策"}模型；子 agent 需要聊天模型。请用 models 工具查找。`
-            : `模型 "${ref.providerID}/${ref.id}" 不可用。请用 models 工具查看可用模型。`,
+            ? `Model "${ref.providerID}/${ref.id}" is ${other.type === "image" ? "an image" : "a decision"} model; subagents need a chat model. Use the models tool to find one.`
+            : `Model "${ref.providerID}/${ref.id}" is not available. Use the models tool to see what is available.`,
         })
       }
       if (ref.variant !== undefined && !model.variants.some((variant) => variant.id === ref.variant))
         return yield* new ToolFailure({
           message:
             model.variants.length === 0
-              ? `模型 "${ref.providerID}/${ref.id}" 没有 variant。请省略 variant。`
-              : `variant "${ref.variant}" 不适用于 "${ref.providerID}/${ref.id}"。可用：${model.variants.map((variant) => variant.id).join("、")}。`,
+              ? `Model "${ref.providerID}/${ref.id}" has no variants. Omit the variant.`
+              : `Variant "${ref.variant}" is not available for "${ref.providerID}/${ref.id}". Available: ${model.variants.map((variant) => variant.id).join(", ")}.`,
         })
       return ref
     })
@@ -119,7 +119,7 @@ export const Plugin = {
                 .get(context.sessionID)
                 .pipe(
                   Effect.mapError(
-                    (error) => new ToolFailure({ message: `父会话未找到：${context.sessionID}`, error }),
+                    (error) => new ToolFailure({ message: `Parent session not found: ${context.sessionID}`, error }),
                   ),
                 )
               let current = parent
@@ -130,19 +130,19 @@ export const Plugin = {
                   .get(current.parentID)
                   .pipe(
                     Effect.mapError(
-                      (error) => new ToolFailure({ message: `父会话未找到：${current.parentID}`, error }),
+                      (error) => new ToolFailure({ message: `Parent session not found: ${current.parentID}`, error }),
                     ),
                   )
               }
               const limit = Config.latest(yield* config.entries(), "experimental")?.subagent_depth ?? 1
               if (depth >= limit)
                 return yield* new ToolFailure({
-                  message: `已达到子 agent 深度上限（${limit}）。如需允许嵌套子 agent，请增大 "experimental.subagent_depth"。`,
+                  message: `Subagent depth limit reached (${limit}). Increase "experimental.subagent_depth" to allow nested subagents.`,
                 })
               const agent = yield* agents.resolve(input.agent)
-              if (agent === undefined) return yield* new ToolFailure({ message: `未知 agent：${input.agent}` })
+              if (agent === undefined) return yield* new ToolFailure({ message: `Unknown agent: ${input.agent}` })
               if (agent.mode === "primary")
-                return yield* new ToolFailure({ message: `agent ${input.agent} 不能作为子 agent 运行` })
+                return yield* new ToolFailure({ message: `Agent ${input.agent} cannot run as a subagent` })
               yield* permission
                 .assert({
                   action: name,
@@ -150,7 +150,7 @@ export const Plugin = {
                   save: [agent.id],
                   ...Permission.invocation(context),
                 })
-                .pipe(Effect.mapError((error) => new ToolFailure({ message: `子 agent 被拒绝：${agent.id}`, error })))
+                .pipe(Effect.mapError((error) => new ToolFailure({ message: `Subagent denied: ${agent.id}`, error })))
 
               const existing =
                 input.sessionID === undefined
@@ -160,12 +160,12 @@ export const Plugin = {
                       .pipe(
                         Effect.mapError(
                           (error) =>
-                            new ToolFailure({ message: `子 agent 会话未找到：${input.sessionID}`, error }),
+                            new ToolFailure({ message: `Subagent session not found: ${input.sessionID}`, error }),
                         ),
                       )
               if (existing !== undefined && (existing.parentID !== context.sessionID || !existing.subagent))
                 return yield* new ToolFailure({
-                  message: `会话 ${existing.id} 不是当前会话的子 agent`,
+                  message: `Session ${existing.id} is not a subagent of the current session`,
                 })
               const override = input.model === undefined ? undefined : yield* resolveModel(input.model)
               // Continuing with a different agent switches the child, mirroring create semantics
@@ -178,7 +178,7 @@ export const Plugin = {
                   model === undefined ? Effect.void : sessions.switchModel({ sessionID: existing.id, model }),
                 ]).pipe(
                   Effect.mapError(
-                    (error) => new ToolFailure({ message: `切换子 agent 会话失败：${existing.id}`, error }),
+                    (error) => new ToolFailure({ message: `Failed to switch subagent session: ${existing.id}`, error }),
                   ),
                 )
               }
@@ -196,7 +196,7 @@ export const Plugin = {
                   })
                   .pipe(
                     Effect.mapError(
-                      (error) => new ToolFailure({ message: `父会话未找到：${context.sessionID}`, error }),
+                      (error) => new ToolFailure({ message: `Parent session not found: ${context.sessionID}`, error }),
                     ),
                   ))
 
@@ -210,13 +210,13 @@ export const Plugin = {
                   sessionID: child.id,
                   text:
                     existing === undefined
-                      ? ["你是由另一个会话创建的子 agent。", input.prompt].join("\n")
+                      ? ["You are a subagent created by another session.", input.prompt].join("\n")
                       : input.prompt,
                   ...(background && existing === undefined ? { resume: false } : {}),
                 })
                 .pipe(
                   Effect.mapError(
-                    (error) => new ToolFailure({ message: `向子 agent 发送提示失败：${child.id}`, error }),
+                    (error) => new ToolFailure({ message: `Failed to prompt subagent: ${child.id}`, error }),
                   ),
                 )
 
@@ -248,10 +248,10 @@ export const Plugin = {
               // Failure surfaces keep the sessionID visible so the model can continue the child.
               if (result?.info.status === "error")
                 return yield* new ToolFailure({
-                  message: `子 agent 失败（sessionID：${child.id}）：${result.info.error ?? "未知错误"}`,
+                  message: `Subagent failed (sessionID: ${child.id}): ${result.info.error ?? "unknown error"}`,
                 })
               if (result?.info.status === "cancelled")
-                return yield* new ToolFailure({ message: `子 agent 已取消（sessionID：${child.id}）` })
+                return yield* new ToolFailure({ message: `Subagent cancelled (sessionID: ${child.id})` })
               return {
                 sessionID: child.id,
                 status: "completed" as const,
@@ -300,10 +300,10 @@ export const Plugin = {
         tool.description = [
           tool.description,
           "",
-          "可用的子 agent：",
+          "Available subagents:",
           ...available.map(
             (agent) =>
-              `- ${agent.id}：${agent.description ?? "仅在明确要求时才应调用此子 agent。"}`,
+              `- ${agent.id}: ${agent.description ?? "This subagent should only be called when explicitly requested."}`,
           ),
         ].join("\n")
       })

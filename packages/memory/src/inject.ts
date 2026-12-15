@@ -13,7 +13,7 @@ export const MAX_ENTRY_CHARS = 400
  * Three parts, because the model needs all of them: when to write, how triggers work, and how to read.
  * The write half is judgement. The trigger half has no other home — tools only say what the field is, not
  * that matching is whole-form and that one form per array item is required. The read half covers both
- * shapes the model actually sees: the per-turn `相关记忆` block and the settled `<mem>` rows, where
+ * shapes the model actually sees: the per-turn `Relevant memory` block and the settled `<mem>` rows, where
  * `seq` picks the newest statement of an id and `state="removed"` retires one.
  *
  * Kept under 620 characters: this text rides every step inside the cached prefix, so it earns its bytes
@@ -21,16 +21,16 @@ export const MAX_ENTRY_CHARS = 400
  */
 export const PROTOCOL_SHORT = [
   "<system-reminder>",
-  "当用户纠正你且以后仍适用，或陈述了长期习惯、约定或重要事实时保存。个人习惯用 scope=global，其余用 project。先搜索；更新，不要重复。绝不保存密钥。",
-  "触发词：数组每项写一种精确形式；匹配是精确的，所以组合字符串什么都匹配不到。",
-  '读取：可能会出现“相关记忆”块——它是背景信息，当前请求优先。已结算的行形如 <mem id topic seq>；每个 id 取 seq 最大的。标有 state="removed" 的行没有正文，表示该记忆已被移除。',
+  "Save when the user corrects you where it applies again, or states a lasting habit, convention, or important fact. scope=global for personal habits, else project. Search first; update, never duplicate. Never store secrets.",
+  'Triggers: one exact form per array item; matching is exact, so a combined string matches nothing.',
+  'Read: a "Relevant memory" block may appear — background, the current request wins. Settled rows are <mem id topic seq>; take the highest seq per id. A row marked state="removed" carries no body and means the memory is gone.',
   "</system-reminder>",
 ].join("\n")
 
 const TURN_HEADER =
-  "## 相关记忆（本轮检索）\n可能已过时；如果与当前请求冲突，以当前请求为准。"
+  "## Relevant memory (retrieved for this turn)\nMay be out of date; where it conflicts with the current request, the current request wins."
 
-const SESSION_HEADER = "## 本会话中保存的记忆\n比检索窗口更新；只列出一次，让模型知道刚刚保存了什么。"
+const SESSION_HEADER = "## Saved in this session\nNewer than the retrieval window; listed once so the model knows what it just stored."
 
 /** The fixed cost a block pays before any entry fits; settings validation uses it to reject a
  *  budget that could never render. */
@@ -38,7 +38,7 @@ export const SECTION_HEADER_CHARS = TURN_HEADER.length
 
 export function entryLine(record: MemoryRecord): string {
   const text = record.text.length > MAX_ENTRY_CHARS ? `${record.text.slice(0, MAX_ENTRY_CHARS - 1)}…` : record.text
-  return record.tags.length > 0 ? `- ${text}（标签：${record.tags.join("、")}）` : `- ${text}`
+  return record.tags.length > 0 ? `- ${text} (tags: ${record.tags.join(", ")})` : `- ${text}`
 }
 
 export interface RenderedBlock {

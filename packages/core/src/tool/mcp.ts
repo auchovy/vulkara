@@ -79,7 +79,7 @@ export const layer = Layer.effect(
                       .pipe(
                         Effect.catchTags({
                           "MCP.NotFoundError": (error) =>
-                            new ToolFailure({ message: `MCP 服务器 "${error.server}" 不可用` }),
+                            new ToolFailure({ message: `MCP server "${error.server}" is not available` }),
                           "MCP.ToolCallError": (error) => new ToolFailure({ message: error.message }),
                         }),
                       )
@@ -89,7 +89,7 @@ export const layer = Layer.effect(
                           result.content
                             .flatMap((part) => (part.type === "text" ? [part.text] : []))
                             .join("\n")
-                            .trim() || "MCP 工具返回了错误",
+                            .trim() || "MCP tool returned an error",
                       })
                     const content = yield* Effect.forEach(result.content, (part) => toContent(part, toolOutput))
                     const text = content.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n")
@@ -112,7 +112,7 @@ export const layer = Layer.effect(
                         return new ToolFailure({ message: error.message, error })
                       if (error instanceof Permission.CorrectedError)
                         return new ToolFailure({ message: error.feedback, error })
-                      return new ToolFailure({ message: `无法执行 ${name(tool.server, tool.name)}`, error })
+                      return new ToolFailure({ message: `Unable to execute ${name(tool.server, tool.name)}`, error })
                     }),
                   ),
               })

@@ -22,12 +22,12 @@ export const durationMillis = (value: string) => decodeDuration(value).pipe(Opti
 /** A duration such as "90 seconds", "5 minutes" or "2 hours". The service validates it, since clients cannot run a custom check. */
 export const DurationString = Schema.String.annotate({
   identifier: "Schedule.Duration",
-  description: '时长字符串，例如 "90 seconds"、"5 minutes" 或 "2 hours"。',
+  description: 'A duration such as "90 seconds", "5 minutes" or "2 hours".',
 })
 
 const zone = {
   tz: Schema.String.pipe(optional).annotate({
-    description: "IANA 时区。默认为配置的时区，其后是服务器的本地时区。",
+    description: "IANA time zone. Defaults to the configured timezone, then the server's local zone.",
   }),
 }
 
@@ -173,26 +173,26 @@ export type WhenInput = typeof WhenInput.Type
 
 export const ShellConditionInput = Schema.Struct({
   run: Schema.String.check(Schema.isMinLength(1)).annotate({
-    description: "在会话目录中运行的 shell 命令。单独使用时，退出码为 0 即唤醒，并将 stdout 附加到消息中。",
+    description: "Shell command to run in the Session's directory. Alone, exit 0 wakes and stdout is appended.",
   }),
   is: Schema.String.pipe(optional).annotate({
-    description: "当退出码为 0 且去除首尾空白的 stdout 等于此值时唤醒。",
+    description: "Wake when exit is 0 and trimmed stdout equals this value.",
   }),
   matches: Schema.String.pipe(optional).annotate({
-    description: "当退出码为 0 且 stdout 匹配此正则表达式时唤醒。",
+    description: "Wake when exit is 0 and stdout matches this regular expression.",
   }),
   changes: Schema.Boolean.pipe(optional).annotate({
-    description: "当退出码为 0 且 stdout 与上一次检查不同时唤醒。",
+    description: "Wake when exit is 0 and stdout differs from the previous check.",
   }),
 }).annotate({ identifier: "Schedule.ShellConditionInput" })
 
 export const CodeConditionInput = Schema.Struct({
   code: Schema.String.check(Schema.isMinLength(1)).annotate({
     description: [
-      "代码模式 JavaScript 检查（无 fetch；30 秒、20 次工具调用、32 KB 输出上限）。",
-      '静态调用工具，例如 tools.<ns>.<tool>(...) 或 tools["ns-name"].tool(...)；每个工具在创建时授权一次，以便无人值守运行。',
-      "创建时以 state = null 运行一次（if 会建立 state 基线而不唤醒；until 若为 true 则立即匹配），全局变量为 state、now（epoch 毫秒）和 runs。",
-      "返回布尔值或 { wake, state?, message? }（message 会在唤醒时附加到提示中），例如：",
+      "Code Mode JavaScript check (no fetch; 30s, 20 tool calls, 32 KB output cap).",
+      'Call tools statically as tools.<ns>.<tool>(...) or tools["ns-name"].tool(...); each is authorized once at creation to run unattended.',
+      "Runs once at creation with state = null (if baselines state without waking; until matches immediately if true), with globals state, now (epoch ms) and runs.",
+      "Return a boolean or { wake, state?, message? } (message is appended to prompt on wake), e.g.:",
       'const t = await tools.slack.read_thread({ id }); return { wake: state !== null && t.count > state.count, state: { count: t.count }, message: "New reply" }',
     ].join(" "),
   }),
@@ -212,24 +212,24 @@ export type ConditionInput = typeof ConditionInput.Type
 
 /** A schedule as callers describe it: when it fires, optional condition, when it stops, and the prompt it sends. */
 export const Request = Schema.Struct({
-  name: Schema.String.pipe(optional).annotate({ description: "定时任务的简短标签。" }),
+  name: Schema.String.pipe(optional).annotate({ description: "A short label for the schedule." }),
   when: WhenInput.pipe(optional).annotate({
     description:
-      '触发时机：{ in: "20 minutes" }、{ at: "2026-10-27T09:00" }、{ every: "1 hour" } 或 { cron: "0 9 * * 1-5" }。与 `until` 一起时可省略（默认为 { every: "30 seconds" }）。',
+      'When it fires: { in: "20 minutes" }, { at: "2026-10-27T09:00" }, { every: "1 hour" } or { cron: "0 9 * * 1-5" }. Optional with `until` (defaults to { every: "30 seconds" }).',
   }),
   if: ConditionInput.pipe(optional).annotate({
     description:
-      "循环门控（{ run } shell 命令或 { code } 代码模式脚本）：每个时间槽检查一次，不调用模型；每次通过时都唤醒。",
+      "Recurring gate ({ run } shell command or { code } Code Mode script): check on each slot with no model call, and wake on every slot where it passes.",
   }),
   until: ConditionInput.pipe(optional).annotate({
     description:
-      '一次性门控（{ run } shell 命令或 { code } 代码模式脚本）：轮询检查，不调用模型；通过时唤醒一次并停止。ends.after 默认为 "24 hours"。',
+      'One-shot gate ({ run } shell command or { code } Code Mode script): poll with no model call, wake once when it passes, and stop. Defaults ends.after to "24 hours".',
   }),
   ends: Ends.pipe(optional).annotate({
-    description: '在达到第一个限制时停止重复计划：{ after: "8 hours" }、{ at }、{ times: 3 }。',
+    description: 'Stops a repeating schedule at the first limit reached: { after: "8 hours" }, { at }, { times: 3 }.',
   }),
   prompt: Schema.String.check(Schema.isMinLength(1)).annotate({
-    description: "定时任务唤醒时会话收到的消息。",
+    description: "The message the Session receives when the schedule wakes.",
   }),
 }).annotate({ identifier: "Schedule.Request" })
 export type Request = typeof Request.Type

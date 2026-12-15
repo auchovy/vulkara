@@ -58,7 +58,7 @@ export const Plugin = define<HttpClient.HttpClient | Scope.Scope>({
               Effect.scoped,
               Effect.timeoutOrElse({
                 duration: Duration.seconds(25),
-                orElse: () => Effect.fail(new Error("Tavily 网络搜索请求超时")),
+                orElse: () => Effect.fail(new Error("Tavily web search request timed out")),
               }),
             )
           return response.results.map((item) => ({

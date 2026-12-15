@@ -9,33 +9,33 @@ import { Config } from "../../config.js"
 import { ConfigEntryObserver } from "../../config/plugin/entry-observer.js"
 
 export const CreateToolInput = Schema.Struct({
-  title: Schema.String.annotate({ description: "人类可读的 artifact 标题。" }),
+  title: Schema.String.annotate({ description: "Human-readable artifact title." }),
   files: Schema.Record(Schema.String, Schema.String).annotate({
-    description: "以相对路径为键的 UTF-8 文件映射（例如 index.html 和 assets/app.js）。",
+    description: "UTF-8 file map keyed by relative path (for example index.html and assets/app.js).",
   }),
   entry: Schema.String.pipe(optional).annotate({
-    description: "相对于 artifact 根目录的入口文件路径。默认为 index.html、index.md，或唯一的文件。",
+    description: "Entry file path relative to the artifact root. Defaults to index.html, index.md, or the sole file.",
   }),
   provider: Schema.String.pipe(optional).annotate({
-    description: "用于覆盖本次请求默认提供方的 artifact 提供方 ID。",
+    description: "Artifact provider ID to override the default provider for this request.",
   }),
 })
 
 export const ReadToolInput = Schema.Struct({
-  id: Artifact.ID.annotate({ description: "要读取的 artifact ID（art_...）。" }),
+  id: Artifact.ID.annotate({ description: "Artifact ID (art_...) to read." }),
 })
 
 export const UpdateToolInput = Schema.Struct({
-  id: Artifact.ID.annotate({ description: "要更新的 artifact ID（art_...）。" }),
-  title: Schema.String.pipe(optional).annotate({ description: "新的标题；省略则保留当前标题。" }),
+  id: Artifact.ID.annotate({ description: "Artifact ID (art_...) to update." }),
+  title: Schema.String.pipe(optional).annotate({ description: "Updated title, or omit to keep the current title." }),
   files: Schema.Record(Schema.String, Schema.String).annotate({
-    description: "替换用的 UTF-8 文件映射，以相对路径为键。",
+    description: "Replacement UTF-8 file map keyed by relative path.",
   }),
-  entry: Schema.String.pipe(optional).annotate({ description: "新的入口文件路径。" }),
+  entry: Schema.String.pipe(optional).annotate({ description: "Updated entry file path." }),
 })
 
 export const DeleteToolInput = Schema.Struct({
-  id: Artifact.ID.annotate({ description: "要删除的 artifact ID（art_...）。" }),
+  id: Artifact.ID.annotate({ description: "Artifact ID (art_...) to delete." }),
 })
 
 const DeleteToolOutput = Schema.Struct({
@@ -87,7 +87,7 @@ export const Plugin = {
               .pipe(
                 Effect.map((info) => ({
                   output: info,
-                  content: `已发布 ${info.title}（${info.id}，通过 ${info.provider}）：${info.url}`,
+                  content: `Published ${info.title} (${info.id} via ${info.provider}): ${info.url}`,
                 })),
                 Effect.mapError(failure),
               ),
@@ -96,7 +96,7 @@ export const Plugin = {
         editor.add({
           name: "artifact_read",
           icon: "tool-artifact_read",
-          description: "读取 artifact 的元数据和文件内容，以便检查或更新它。",
+          description: "Read an artifact's metadata and file contents so you can inspect or update it.",
           input: ReadToolInput,
           output: Artifact.Content,
           options: { namespace: "vulkara", codemode: true },
@@ -104,7 +104,7 @@ export const Plugin = {
             artifacts.get(input.id).pipe(
               Effect.map((content) => ({
                 output: content,
-                content: `${content.info.title}（${content.info.id} · ${Object.keys(content.files).length} 个文件）`,
+                content: `${content.info.title} (${content.info.id} · ${Object.keys(content.files).length} files)`,
               })),
               Effect.mapError(failure),
             ),
@@ -113,7 +113,7 @@ export const Plugin = {
         editor.add({
           name: "artifact_update",
           icon: "tool-artifact_update",
-          description: "在相同的 ID 和 URL 下替换现有 artifact 的文件。",
+          description: "Replace an existing artifact's files at the same ID and URL.",
           input: UpdateToolInput,
           output: Artifact.Info,
           options: { namespace: "vulkara", codemode: true },
@@ -128,7 +128,7 @@ export const Plugin = {
               .pipe(
                 Effect.map((info) => ({
                   output: info,
-                  content: `已更新 ${info.title}（${info.id}）：${info.url}`,
+                  content: `Updated ${info.title} (${info.id}): ${info.url}`,
                 })),
                 Effect.mapError(failure),
               ),
@@ -137,7 +137,7 @@ export const Plugin = {
         editor.add({
           name: "artifact_delete",
           icon: "tool-artifact_delete",
-          description: "删除 artifact 并移除其存储副本。",
+          description: "Delete an artifact and remove its stored copy.",
           input: DeleteToolInput,
           output: DeleteToolOutput,
           options: { namespace: "vulkara", codemode: true },
@@ -145,7 +145,7 @@ export const Plugin = {
             artifacts.remove(input.id).pipe(
               Effect.map(() => ({
                 output: { id: input.id, deleted: true },
-                content: `已删除 ${input.id}`,
+                content: `Deleted ${input.id}`,
               })),
               Effect.mapError(failure),
             ),
@@ -159,12 +159,12 @@ function renderCreateDescription(artifacts: Artifact.Interface) {
   return artifacts.prompts().pipe(
     Effect.map(({ defaultProvider, others }) => {
       const lines = [
-        "将新 artifact 发布到默认的 artifact 提供方，或通过指定 provider 覆盖。",
-        `默认提供方（${defaultProvider.id} [${defaultProvider.capabilities.join(", ")}]）：${defaultProvider.prompt}`,
+        "Publish a new artifact to the default artifact provider or a named override.",
+        `Default provider (${defaultProvider.id} [${defaultProvider.capabilities.join(", ")}]): ${defaultProvider.prompt}`,
       ]
       if (others.length > 0) {
         lines.push(
-          `其他可用提供方（传入 provider 可覆盖）：${others.map((item) => `${item.id} [${item.capabilities.join(", ")}]`).join("、")}。`,
+          `Other active providers (pass provider to override): ${others.map((item) => `${item.id} [${item.capabilities.join(", ")}]`).join(", ")}.`,
         )
       }
       return lines.join("\n")

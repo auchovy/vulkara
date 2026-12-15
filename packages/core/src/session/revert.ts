@@ -80,10 +80,10 @@ export const clear = Effect.fn("SessionRevert.clear")(function* (session: Sessio
  * resolve, and "the previous message" is the only handle the model actually has.
  */
 const marker = [
-  "上一条消息已被用户强制撤回。",
-  "它不在你的上下文中：把它当作从未发送过的消息。",
-  "它不计入任何计数或序列，也不要引用、推断或总结它。",
-  "在剩余对话中，就当那条消息从未存在过。",
+  "The previous message was forcibly withdrawn by the user.",
+  "It is not in your context: treat it as if the user never sent that message.",
+  "It does not count toward any count or sequence, and it is not referenced, inferred from, or summarized.",
+  "For the rest of the conversation, act as if that message never existed.",
 ].join("\n")
 
 export const commit = Effect.fn("SessionRevert.commit")(function* (bus: Bus.Interface, session: SessionSchema.Info) {
