@@ -62,9 +62,9 @@ export function requirementHash(runtime: PluginManifest.Runtime) {
 }
 
 /**
- * An environment that satisfies the requirement, or undefined when none does. Every prepared environment lives in a
- * directory named after the requirement hash plus a unique suffix, so preparing a new one never touches the
- * directories a running plugin still executes from.
+ * An environment that satisfies the requirement, or undefined when none does. A healthy environment lives in the
+ * deterministic directory named after the requirement hash. A generation suffix is only used when that directory is
+ * unusable but a running plugin may still execute from it.
  */
 export function environment(input: {
   readonly home: string
@@ -72,10 +72,14 @@ export function environment(input: {
   readonly runtime: PluginManifest.Runtime
 }): string | undefined {
   const hash = requirementHash(input.runtime)
-  const entries = listDirectories(root(input)).filter((entry) => entry.startsWith(`${hash.slice(0, 16)}-`))
+  const base = root(input)
+  const prefix = hash.slice(0, 16)
+  const generations = listDirectories(base)
+    .filter((entry) => entry.startsWith(`${prefix}-`))
+    .sort()
 
-  for (const entry of entries) {
-    const directory = path.join(root(input), entry)
+  for (const entry of [prefix, ...generations]) {
+    const directory = path.join(base, entry)
     if (!existsSync(venvPython(directory))) continue
     if (markerOf(directory)?.hash !== hash) continue
     return directory
@@ -148,6 +152,14 @@ export const prepare = (input: {
 
     const hash = requirementHash(input.runtime)
     const runtimeRoot = root(input)
+    const existing = environment(input)
+
+    if (existing) {
+      await pruneEnvironment(input, existing)
+
+      return { status: "ready" }
+    }
+
     const staging = path.join(runtimeRoot, `.staging-${randomUUID()}`)
     await mkdir(runtimeRoot, { recursive: true })
 
@@ -195,13 +207,70 @@ export const prepare = (input: {
           2,
         ) + "\n",
       )
-      // The final name is unique, so this never replaces an environment a running plugin still executes from.
-      await rename(staging, path.join(runtimeRoot, `${hash.slice(0, 16)}-${randomUUID()}`))
+      const deterministic = path.join(runtimeRoot, hash.slice(0, 16))
+      let final: string
+
+      try {
+        // The deterministic name lets a healthy environment be reused without a lookup.
+        await rename(staging, deterministic)
+        final = deterministic
+      } catch {
+        // A broken environment with that name may still be held by a running plugin; a generation leaves it alone.
+        final = path.join(runtimeRoot, `${hash.slice(0, 16)}-${randomUUID()}`)
+        await rename(staging, final)
+      }
+
+      await pruneEnvironment(input, final)
+
       return { status: "ready" }
     } finally {
-      await rm(staging, { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined)
+      await rm(staging, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }).catch(() => undefined)
     }
   })
+
+/**
+ * Removes environments a manifest no longer asks for, leftover staging directories, and the old layout where the
+ * plugin root itself held the venv. A directory a running plugin still uses is left for the next prune.
+ */
+export async function prune(input: {
+  readonly home: string
+  readonly id: string
+  readonly runtime: PluginManifest.Runtime
+}) {
+  await pruneEnvironment(input, environment(input))
+}
+
+async function pruneEnvironment(input: { readonly home: string; readonly id: string }, keep: string | undefined) {
+  const base = root(input)
+  const current = keep === undefined ? undefined : path.basename(keep)
+  const legacy = new Set([
+    "bin",
+    "Scripts",
+    "lib",
+    "Lib",
+    "include",
+    "Include",
+    "lib64",
+    "pyvenv.cfg",
+    "runtime.json",
+  ])
+
+  for (const name of listEntries(base)) {
+    if (name === current) continue
+    if (!/^[0-9a-f]{16}(-[0-9a-f-]+)?$/.test(name) && !name.startsWith(".staging-") && !legacy.has(name)) continue
+    await rm(path.join(base, name), { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }).catch(
+      () => undefined,
+    )
+  }
+}
+
+function listEntries(directory: string) {
+  try {
+    return readdirSync(directory)
+  } catch {
+    return []
+  }
+}
 
 function failure(input: { readonly id: string }, error: string): Plugin.Runtime {
   return { status: "failed", error, ref: `err_${createHash("sha256").update(input.id + error).digest("hex").slice(0, 8)}` }

@@ -212,7 +212,7 @@ describe("PluginRuntime.prepare", () => {
     const directory = PluginRuntime.environment(input)
     expect(directory).toBeDefined()
     expect(path.dirname(directory!)).toBe(path.join(root.path, ".vulkara", "plugin-runtime", "acme.data"))
-    expect(path.basename(directory!)).toMatch(/^[0-9a-f]{16}-[0-9a-f-]+$/)
+    expect(path.basename(directory!)).toMatch(/^[0-9a-f]{16}$/)
     expect(existsSync(path.join(directory!, "bin", "python")) || existsSync(path.join(directory!, "Scripts", "python.exe"))).toBe(
       true,
     )
@@ -223,7 +223,7 @@ describe("PluginRuntime.prepare", () => {
     )
   }, 120_000)
 
-  it("prepares a changed requirement in a new directory and leaves the old one in place", async () => {
+  it("prepares a changed requirement in a new directory and prunes the old one", async () => {
     await using root = await home()
     const first = { home: root.path, id: "acme.data", runtime: { python: ">=3.9" } }
     const second = { home: root.path, id: "acme.data", runtime: { python: ">=3.10" } }
@@ -233,10 +233,27 @@ describe("PluginRuntime.prepare", () => {
     const next = PluginRuntime.environment(second)
     expect(next).toBeDefined()
     expect(next).not.toBe(old)
-    // A running plugin may still execute from the previous environment; preparing must not remove it.
-    expect(existsSync(old!)).toBe(true)
+    expect(existsSync(old!)).toBe(false)
     expect(await detect(second)).toBe("ready")
   }, 180_000)
+
+  it("prunes leftover staging, the old fixed layout, and a broken environment", async () => {
+    await using root = await home()
+    const base = PluginRuntime.root({ home: root.path, id: "acme.data" })
+    const input = { home: root.path, id: "acme.data", runtime: { python: ">=3.9" } }
+    await mkdir(path.join(base, ".staging-old"), { recursive: true })
+    await mkdir(path.join(base, "bin"), { recursive: true })
+    await writeFile(path.join(base, "pyvenv.cfg"), "old\n")
+    await mkdir(path.join(base, PluginRuntime.requirementHash(input.runtime).slice(0, 16)), { recursive: true })
+    await writeFile(path.join(base, PluginRuntime.requirementHash(input.runtime).slice(0, 16), "broken"), "x")
+    expect(await prepare(input)).toEqual({ status: "ready" })
+
+    expect(await Bun.file(path.join(base, "pyvenv.cfg")).exists()).toBe(false)
+    expect(existsSync(path.join(base, ".staging-old"))).toBe(false)
+    expect(existsSync(path.join(base, "bin"))).toBe(false)
+    expect(path.basename(PluginRuntime.environment(input)!)).toMatch(/^[0-9a-f]{16}-[0-9a-f-]+$/)
+    expect(await detect(input)).toBe("ready")
+  }, 120_000)
 
   it("installs the declared dependencies where the plugin can import them", async () => {
     await using root = await home()

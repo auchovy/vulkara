@@ -114,13 +114,18 @@ const layer = Layer.effect(
     })
     // Detect cheaply and synchronously; only the slow work (creating the venv, installing) runs in the background.
     const ensureRuntime = Effect.fn("Plugin.ensureRuntime")(function* (plugin: Generation & { readonly id: Plugin.ID }) {
-      if (!plugin.runtime) {
+      const runtime = plugin.runtime
+
+      if (!runtime) {
         runtimes.delete(plugin.id)
         return
       }
-      const status = yield* PluginRuntime.detect({ home: global.home, id: plugin.id, runtime: plugin.runtime })
+      const status = yield* PluginRuntime.detect({ home: global.home, id: plugin.id, runtime })
       if (status === "ready") {
         runtimes.set(plugin.id, { status: "ready" })
+        yield* Effect.promise(() => PluginRuntime.prune({ home: global.home, id: plugin.id, runtime })).pipe(
+          Effect.forkIn(scope),
+        )
         return
       }
       runtimes.set(plugin.id, { status: "preparing" })
@@ -499,9 +504,15 @@ type PendingFailure = {
 // Best effort: a directory a running plugin still executes from stays until the next launch, and it must not fail the
 // uninstall or the preparation that asked for its removal.
 const removeEnvironment = (directory: string, id: string) =>
-  Effect.tryPromise(() => rm(directory, { recursive: true, force: true, maxRetries: 5 })).pipe(
+  Effect.tryPromise(() =>
+    rm(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }),
+  ).pipe(
     Effect.catch((error) =>
-      Effect.logWarning("plugin directory still in use, left for the next launch", { "plugin.id": id, directory, error }),
+      Effect.logWarning("plugin directory is still in use and was not removed", {
+        "plugin.id": id,
+        directory,
+        error,
+      }),
     ),
   )
 
