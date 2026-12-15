@@ -113,7 +113,9 @@ export const prepare = (input: {
       )
 
     const venv = directory(input)
-    await rm(venv, { recursive: true, force: true })
+    // A venv a running plugin still executes from cannot be removed on Windows. Creating over it then fails, and that
+    // failure is reported as this plugin's error instead of an unhandled defect.
+    await rm(venv, { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined)
     await mkdir(path.dirname(venv), { recursive: true })
 
     // `uv --python` takes a version request, not a comparison, so it gets the constraint's minimum.

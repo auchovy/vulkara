@@ -1,9 +1,10 @@
 export * as PluginSecrets from "./secrets.js"
 
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto"
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises"
+import { mkdir, readFile, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { Effect } from "effect"
+import { renameLocked } from "../filesystem/locked.js"
 
 /**
  * Plugin secrets are encrypted with a machine-local key. This keeps them out of accidental commits, uploads, and
@@ -60,7 +61,7 @@ async function write(home: string, id: string, values: Ciphertext) {
   await mkdir(path.dirname(target), { recursive: true })
   const temporary = `${target}.${process.pid}.tmp`
   await writeFile(temporary, JSON.stringify(values), { mode: 0o600 })
-  await rename(temporary, target)
+  await renameLocked(temporary, target)
 }
 
 export function make(input: { readonly home: string; readonly id: string }) {

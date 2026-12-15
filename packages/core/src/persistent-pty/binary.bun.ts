@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto"
-import { chmod, lstat, mkdir, open, readFile, rename, rm } from "node:fs/promises"
+import { chmod, lstat, mkdir, open, readFile, rm } from "node:fs/promises"
 import path from "node:path"
+import { renameLocked } from "../filesystem/locked.js"
 import asset from "./pty-binding.js"
 
 export const available = true
@@ -36,7 +37,7 @@ async function install(
       await file.close()
     }
     await chmod(temporary, 0o755)
-    await rename(temporary, destination).catch(async (error) => {
+    await renameLocked(temporary, destination).catch(async (error) => {
       if (!(await validateIfPresent(destination, input.sha256))) throw error
     })
   } finally {

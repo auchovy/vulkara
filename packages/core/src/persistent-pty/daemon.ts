@@ -1,10 +1,11 @@
 import { spawn } from "node:child_process"
-import { mkdir, readFile, rename } from "node:fs/promises"
+import { mkdir, readFile } from "node:fs/promises"
 import net from "node:net"
 import path from "node:path"
 import { Cause, Data, Duration, Effect, Schema, Semaphore } from "effect"
 import type { Handoff } from "@vulkara/schema/persistent-pty"
 import { Session } from "@vulkara/schema/session"
+import { renameLocked } from "../filesystem/locked.js"
 
 const ProtocolVersion = 7
 const MaxFrameBytes = 8 * 1024 * 1024
@@ -449,8 +450,8 @@ const migrate = Effect.fn("PersistentPty.daemon.migrate")(function* (directory: 
   yield* Effect.tryPromise({
     try: async () => {
       await mkdir(target, { recursive: true, mode: 0o700 })
-      await rename(path.join(directory, "service.lock"), path.join(target, "service.lock"))
-      await rename(path.join(directory, "service.json"), path.join(target, "service.json"))
+      await renameLocked(path.join(directory, "service.lock"), path.join(target, "service.lock"))
+      await renameLocked(path.join(directory, "service.json"), path.join(target, "service.json"))
     },
     catch: (cause) => failure("registration", cause),
   })

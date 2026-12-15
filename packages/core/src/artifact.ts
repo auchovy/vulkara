@@ -2,6 +2,7 @@ export * as Artifact from "./artifact.js"
 
 import { randomUUID } from "node:crypto"
 import fs from "node:fs/promises"
+import { renameLocked } from "./filesystem/locked.js"
 import path from "node:path"
 import { lookup } from "mime-types"
 import {
@@ -585,11 +586,11 @@ function replaceDirectoryFiles(baseDir: string, files: Readonly<Record<string, U
         .stat(baseDir)
         .then(() => true)
         .catch(() => false)
-      if (hadExisting) await fs.rename(baseDir, backup)
+      if (hadExisting) await renameLocked(baseDir, backup)
       try {
-        await fs.rename(staging, baseDir)
+        await renameLocked(staging, baseDir)
       } catch (err) {
-        if (hadExisting) await fs.rename(backup, baseDir).catch(() => undefined)
+        if (hadExisting) await renameLocked(backup, baseDir).catch(() => undefined)
         throw err
       }
       if (hadExisting) await fs.rm(backup, { recursive: true, force: true }).catch(() => undefined)

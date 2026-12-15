@@ -95,9 +95,7 @@ const layer = Layer.effect(
       // Uninstall during preparation removes the environment, so finishing must not recreate it for a plugin that is
       // no longer loaded.
       if (!active.has(id)) {
-        yield* Effect.promise(() =>
-          rm(PluginRuntime.directory({ home: global.home, id }), { recursive: true, force: true }),
-        )
+        yield* removeEnvironment(PluginRuntime.directory({ home: global.home, id }), id)
         return
       }
       // A drive change leaves its rebuildable half behind. Only after the new environment is ready: a failed attempt
@@ -369,11 +367,9 @@ const layer = Layer.effect(
           yield* Scope.close(activation.scope, Exit.void)
           // `data` and `log` outlive the plugin; the rebuildable cache and interpreter environment do not.
           const paths = PluginPaths.make({ home: global.home, id })
-          yield* Effect.promise(() =>
-            Promise.all(
-              [paths.cache, paths.runtime].map((directory) => rm(directory, { recursive: true, force: true })),
-            ),
-          )
+          yield* Effect.forEach([paths.cache, paths.runtime], (directory) => removeEnvironment(directory, id), {
+            discard: true,
+          })
           inventory = snapshot()
           yield* publish(inventory)
         }),
@@ -499,6 +495,15 @@ type PendingFailure = {
   readonly ref: string
   readonly release: Effect.Effect<void>
 }
+
+// Best effort: a directory a running plugin still executes from stays until the next launch, and it must not fail the
+// uninstall or the preparation that asked for its removal.
+const removeEnvironment = (directory: string, id: string) =>
+  Effect.tryPromise(() => rm(directory, { recursive: true, force: true, maxRetries: 5 })).pipe(
+    Effect.catch((error) =>
+      Effect.logWarning("plugin directory still in use, left for the next launch", { "plugin.id": id, directory, error }),
+    ),
+  )
 
 function slotInfo(slot: Slot, runtime?: Plugin.Runtime): Plugin.Info {
   const failure = slot.activation?.failure ?? slot.error
