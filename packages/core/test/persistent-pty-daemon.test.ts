@@ -1,9 +1,9 @@
 import { expect } from "bun:test"
 import { spawn } from "node:child_process"
 import { existsSync } from "node:fs"
-import { mkdir, stat, writeFile } from "node:fs/promises"
+import { chmod, mkdir, stat, writeFile } from "node:fs/promises"
 import path from "node:path"
-import { Effect } from "effect"
+import { Effect, Fiber } from "effect"
 import { makeDaemonTransport } from "../src/persistent-pty/daemon"
 import { listen, pong, temporaryDirectory, terminal, writeRegistration } from "./fixture/persistent-pty-daemon"
 import { it } from "./lib/effect"
@@ -262,6 +262,84 @@ it.live("stops a discovered inherited daemon when adoption fails", () =>
     })
     expect(shutdowns).toBe(1)
   }),
+)
+
+it.live("destroys the subscription socket when acquiring the attachment is interrupted", () =>
+  Effect.gen(function* () {
+    const { root, directory } = yield* temporaryRuntime()
+    const socketPath = path.join(directory, "daemon.sock")
+    let received: (() => void) | undefined
+    let closed: Promise<void> | undefined
+    yield* listen(socketPath, (socket, request) => {
+      if (request.op === "ping") return pong
+      if (request.op !== "subscribe") return { type: "terminals", terminals: [] }
+      closed = new Promise<void>((resolve) => socket.once("close", resolve))
+      received?.()
+      return undefined
+    })
+    yield* Effect.promise(() => writeRegistration(directory, socketPath))
+    const daemon = yield* makeDaemonTransport(root, "daemon")
+    yield* daemon.request({ op: "list" })
+
+    const arrived = new Promise<void>((resolve) => {
+      received = resolve
+    })
+    const fiber = yield* Effect.forkChild(
+      daemon.subscribe(1, {
+        cursor: 0,
+        attachmentID: "attachment",
+        role: "observer",
+        onEvent: () => {},
+        onEnd: () => {},
+      }),
+    )
+    yield* Effect.promise(() => arrived).pipe(Effect.timeout("2 seconds"))
+    yield* Fiber.interrupt(fiber)
+    yield* Effect.promise(() => closed!).pipe(Effect.timeout("2 seconds"))
+  }),
+)
+
+it.live("stops a spawned daemon that ignores SIGTERM when startup is interrupted", () =>
+  Effect.gen(function* () {
+    const { root, directory } = yield* temporaryRuntime()
+    const marker = path.join(directory, "pid")
+    const executable = path.join(directory, "vulkara-pty")
+    yield* Effect.promise(() =>
+      writeFile(
+        executable,
+        [
+          "#!/bin/sh",
+          "trap '' TERM",
+          `echo $$ > "${marker}"`,
+          "while :; do sleep 1; done",
+          "",
+        ].join("\n"),
+      ),
+    )
+    yield* Effect.promise(() => chmod(executable, 0o755))
+    const daemon = yield* makeDaemonTransport(root, "fresh", () => Promise.resolve(executable))
+    const fiber = yield* Effect.forkChild(daemon.request({ op: "list" }, true))
+    const deadline = Date.now() + 5_000
+    while (!existsSync(marker) && Date.now() < deadline) yield* Effect.sleep(10)
+    expect(existsSync(marker)).toBe(true)
+    const pid = Number((yield* Effect.promise(() => Bun.file(marker).text())).trim())
+    yield* Effect.addFinalizer(() =>
+      Effect.sync(() => {
+        try {
+          process.kill(pid, "SIGKILL")
+        } catch {
+          // 已退出时无需处理。
+        }
+      }),
+    )
+
+    const started = Date.now()
+    yield* Fiber.interrupt(fiber)
+    // 忽略 SIGTERM 的子进程必须等宽限期结束后由 SIGKILL 终止，中断本身等到进程退出才返回。
+    expect(Date.now() - started).toBeGreaterThanOrEqual(2_900)
+    expect(() => process.kill(pid, 0)).toThrow()
+  }),
+  15_000,
 )
 
 function temporaryRuntime() {

@@ -2,13 +2,16 @@ import { spawn } from "node:child_process"
 import { mkdir, readFile } from "node:fs/promises"
 import net from "node:net"
 import path from "node:path"
-import { Cause, Data, Duration, Effect, Schema, Semaphore } from "effect"
+import { Cause, Data, Duration, Effect, Exit, Schema, Semaphore } from "effect"
 import type { Handoff } from "@vulkara/schema/persistent-pty"
 import { Session } from "@vulkara/schema/session"
 import { renameLocked } from "../filesystem/locked.js"
 
 const ProtocolVersion = 7
 const MaxFrameBytes = 8 * 1024 * 1024
+
+/** SIGTERM 之后等待守护进程自行退出的宽限期，超时升级为 SIGKILL。 */
+const KILL_GRACE_MS = 3_000
 
 const Lifecycle = Schema.Union([
   Schema.Struct({ status: Schema.Literal("running") }),
@@ -273,10 +276,11 @@ export const makeDaemonTransport = Effect.fn("PersistentPty.makeDaemonTransport"
         last ?? new DaemonError({ kind: "connect", message: "vulkara-pty did not become ready" }),
       )
     }).pipe(
-      Effect.onError(() =>
-        Effect.sync(() => {
-          child.kill("SIGTERM")
-        }),
+      // 启动失败或被取消时先 SIGTERM，宽限期后仍存活则 SIGKILL，并等待子进程真正退出，避免泄漏孤儿守护进程。
+      Effect.onExit((exit) =>
+        Exit.isSuccess(exit) || child.exitCode !== null || child.signalCode !== null
+          ? Effect.void
+          : Effect.promise(() => stopChild(child)),
       ),
     )
   })
@@ -405,9 +409,15 @@ export const makeDaemonTransport = Effect.fn("PersistentPty.makeDaemonTransport"
   ) {
     const attempt = withRegistration(false, (current) =>
       Effect.tryPromise({
-        try: () => subscribePromise(current, terminalID, input),
+        try: (signal) => subscribePromise(current, terminalID, input, signal),
         catch: (cause) => (cause instanceof DaemonError ? cause : failure("connect", cause)),
-      }),
+      }).pipe(
+        Effect.timeoutOrElse({
+          duration: Duration.seconds(5),
+          orElse: () =>
+            Effect.fail(new DaemonError({ kind: "response", message: "vulkara-pty subscribe timed out" })),
+        }),
+      ),
     )
     return yield* attempt.pipe(Effect.catch((error) => (error.kind === "registration" ? attempt : Effect.fail(error))))
   })
@@ -560,14 +570,21 @@ async function subscribePromise(
   registration: Registration,
   id: number,
   input: SubscribeInput,
+  signal: AbortSignal,
 ): Promise<DaemonAttachment> {
   const socket = net.createConnection(registration.socket)
   const frames = decoder(socket)
+  // 取消或超时都会中止 signal；销毁 socket 让连接与握手等待立即失败，不留下挂起的连接。
+  const abort = () => socket.destroy()
+  signal.addEventListener("abort", abort, { once: true })
+  if (signal.aborted) abort()
   try {
     await new Promise<void>((resolve, reject) => {
       socket.once("connect", resolve)
       socket.once("error", reject)
+      socket.once("close", () => reject(new Error("vulkara-pty closed before attachment")))
     })
+    if (signal.aborted) throw new Error("vulkara-pty subscription interrupted")
     socket.write(
       encode({
         token: registration.token,
@@ -582,6 +599,7 @@ async function subscribePromise(
       }),
     )
     const initial = await frames.next()
+    if (signal.aborted) throw new Error("vulkara-pty subscription interrupted")
     if (initial.done) throw new Error("vulkara-pty closed before attachment")
     const response = decode(initial.value)
     if (response.type === "error") throw responseError(response.message)
@@ -657,7 +675,41 @@ async function subscribePromise(
   } catch (error) {
     socket.destroy()
     throw error
+  } finally {
+    signal.removeEventListener("abort", abort)
   }
+}
+
+/** 终止一个启动失败或取消的子进程：先 SIGTERM，宽限期后仍存活则 SIGKILL，并等待退出。 */
+function stopChild(child: ReturnType<typeof spawn>) {
+  return new Promise<void>((resolve) => {
+    if (child.exitCode !== null || child.signalCode !== null) {
+      resolve()
+      return
+    }
+    let grace: ReturnType<typeof setTimeout> | undefined
+    let hard: ReturnType<typeof setTimeout> | undefined
+    const finish = () => {
+      clearTimeout(grace)
+      clearTimeout(hard)
+      resolve()
+    }
+    child.once("exit", finish)
+    try {
+      child.kill("SIGTERM")
+    } catch {
+      // 进程可能刚好退出；交给 exit 事件或后续检查收尾。
+    }
+    grace = setTimeout(() => {
+      try {
+        child.kill("SIGKILL")
+      } catch {
+        // 同上：进程已退出时无需再处理。
+      }
+      // SIGKILL 之后仍迟迟不触发 exit 的极端情况也不能让错误路径永久挂起。
+      hard = setTimeout(finish, 2_000)
+    }, KILL_GRACE_MS)
+  })
 }
 
 function encode(value: unknown) {
