@@ -8,7 +8,7 @@ import { Context, Effect, FileSystem, Layer, Option, Path, Schema } from "effect
 import { DesktopPaths } from "../paths"
 import { BUNDLED_CLI_VERSION_KEY } from "../storage/keys"
 import { getStore } from "../storage/store"
-import { parseCliVersion, stageMatches, stageName } from "./cli-version"
+import { parseCliVersion, stageDirectoryName } from "./cli-version"
 import { DesktopCliState } from "./desktop-cli-state"
 
 const execFileAsync = promisify(execFile)
@@ -153,35 +153,39 @@ const installCli = Effect.fn("DesktopCli.install")(function* (
 ) {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  // x64 and ARM64 installers share userData on Windows ARM64, so a same-version switch must not reuse the other copy.
-  const stage = stageName(version)
-  const directory = path.join(app.getPath("userData"), "cli", stage)
+  const cli = path.join(app.getPath("userData"), "cli")
+  // A repair never writes over the copy it is repairing: the server it might still run keeps that file.
+  const name = stageDirectoryName(version, identity)
+  const directory = path.join(cli, force ? `${name}-repair-${crypto.randomUUID()}` : name)
   const destination = path.join(directory, executableName())
-  const marker = path.join(directory, "identity")
 
-  if (!force && existsSync(destination) && stageMatches(stagedIdentity(marker), identity)) {
+  if (!force && existsSync(destination)) {
     yield* Effect.logInfo("v2 CLI staged executable reused", { path: destination, version })
 
     return destination
   }
 
-  const temp = destination + `.${process.pid}.tmp`
-  yield* fs.makeDirectory(directory, { recursive: true })
-  yield* fs.copyFile(source, temp)
+  // The copy is complete before it gets its final name, so a directory with that name is never half-written.
+  const staging = path.join(cli, `${name}.partial-${crypto.randomUUID()}`)
+  yield* fs.makeDirectory(staging, { recursive: true })
+  yield* fs.copyFile(source, path.join(staging, executableName()))
 
-  if (process.platform !== "win32") yield* fs.chmod(temp, 0o755)
+  if (process.platform !== "win32") yield* fs.chmod(path.join(staging, executableName()), 0o755)
+  // Another launch may have finished the same copy first; its directory is complete, so this one can be dropped.
   yield* fs
-    .rename(temp, destination)
-    .pipe(Effect.catch((error) => fs.remove(temp, { force: true }).pipe(Effect.andThen(Effect.fail(error)))))
-  yield* fs.writeFileString(marker, identity)
+    .rename(staging, directory)
+    .pipe(
+      Effect.catch((error) => (existsSync(destination) ? Effect.void : Effect.fail(error))),
+      Effect.ensuring(fs.remove(staging, { recursive: true, force: true }).pipe(Effect.ignore)),
+    )
   yield* Effect.logInfo("v2 CLI executable staged", { source, path: destination, version })
 
   return destination
 })
 
-// The staged copy is the only cache this app owns, and it can be unusable while its version and identity
-// marker both still match: a copy interrupted by a shutdown, or a build whose bundled runtime never
-// shipped. Rewriting it from the bundle is the one repair that does not depend on knowing what broke.
+// The staged copy is the only cache this app owns, and it can be unusable even though its name matches: a build
+// whose bundled runtime never shipped. Copying it again from the bundle into a new directory is the one repair that
+// does not depend on knowing what broke.
 const reinstallCli = Effect.fn("DesktopCli.reinstall")(function* (current: Resolved) {
   if (!current.source || !current.binary) return current
 
@@ -191,15 +195,6 @@ const reinstallCli = Effect.fn("DesktopCli.reinstall")(function* (current: Resol
 
   return { ...current, binary, command: [binary] } satisfies Resolved
 })
-
-// Synchronous for the same reason as the version file above: it sits on the path to the first window.
-const stagedIdentity = (marker: string) => {
-  try {
-    return readFileSync(marker, "utf8").trim()
-  } catch {
-    return ""
-  }
-}
 
 const run = Effect.fn("DesktopCli.run")(function* (binary: string, args: string[]) {
   yield* Effect.logInfo("v2 CLI command started", { binary, args })

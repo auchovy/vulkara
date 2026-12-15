@@ -9,10 +9,39 @@ import { cleanStages } from "./cli-stages"
 
 describe("cleanStages", () => {
   test.each([
-    { name: "upgrade", staged: ["2.0.18", "2.0.19", "2.0.20"], current: "2.0.20" },
-    { name: "downgrade", staged: ["2.0.18", "2.0.19", "2.0.20"], current: "2.0.18" },
-    { name: "prerelease", staged: ["2.0.20", "2.1.0-beta.1", "local"], current: "2.1.0-beta.1" },
-    { name: "adopted server", staged: ["2.0.18", "2.0.19", "2.0.20"], current: "2.0.20", keep: ["2.0.19"] },
+    {
+      name: "upgrade",
+      staged: ["2.0.18", "2.0.19", "2.0.20"],
+      current: "2.0.20",
+      kept: ["2.0.20"],
+    },
+    {
+      name: "downgrade",
+      staged: ["2.0.18", "2.0.19", "2.0.20"],
+      current: "2.0.18",
+      kept: ["2.0.18"],
+    },
+    {
+      name: "prerelease",
+      staged: ["2.0.20", "2.1.0-beta.1", "local"],
+      current: "2.1.0-beta.1",
+      kept: ["2.1.0-beta.1"],
+    },
+    {
+      name: "adopted server",
+      staged: ["2.0.18", "2.0.19", "2.0.20"],
+      current: "2.0.20",
+      keep: ["2.0.19"],
+      kept: ["2.0.19", "2.0.20"],
+    },
+    // A running server keeps every identity of its version, because a rebuilt copy can still be running.
+    {
+      name: "rebuilt adopted server",
+      staged: ["2.0.19-arm64-aaa", "2.0.19-arm64-bbb", "2.0.20-arm64-ccc", "2.0.190-arm64-ddd"],
+      current: "2.0.20-arm64-ccc",
+      keep: ["2.0.19-arm64"],
+      kept: ["2.0.19-arm64-aaa", "2.0.19-arm64-bbb", "2.0.20-arm64-ccc"],
+    },
   ])("keeps only the current and adopted staged CLIs after $name", async (input) => {
     const root = mkdtempSync(path.join(tmpdir(), "vulkara-cli-stages-"))
 
@@ -29,7 +58,7 @@ describe("cleanStages", () => {
         ),
       )
 
-      expect(readdirSync(root).sort()).toEqual([input.current, ...(input.keep ?? []), "unrelated"].sort())
+      expect(readdirSync(root).sort()).toEqual([...input.kept, "unrelated"].sort())
       expect(readdirSync(path.join(root, input.current))).toEqual(["vulkara-cli"])
     } finally {
       rmSync(root, { recursive: true, force: true })

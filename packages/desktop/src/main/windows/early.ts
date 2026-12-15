@@ -18,13 +18,7 @@ import { registerRendererProtocol } from "./protocol"
 import { persistedWindowIDs } from "./registry"
 import { loadWindow } from "./scheme"
 import { allowRendererPermissions, wireNavigationPolicy, wireRendererHeaders } from "./security"
-import {
-  manageWindowState,
-  readWindowState,
-  resolveWindowState,
-  windowStateFile,
-  type WindowState,
-} from "./window-state"
+import { manageWindowState, readWindowState, resolveWindowState, type WindowState } from "./window-state"
 
 export type EarlyWindow = {
   readonly id: string
@@ -76,8 +70,8 @@ const displays = {
 export function createEarlyWindow() {
   const id = persistedWindowIDs(getStore().get(WINDOW_IDS_KEY))[0] ?? randomUUID()
   const root = path.dirname(fileURLToPath(import.meta.url))
-  const file = path.join(app.getPath("userData"), windowStateFile(id))
-  const state = resolveWindowState(readWindowState(file), { width: 1280, height: 800 }, displays)
+  const store = getStore()
+  const state = resolveWindowState(readWindowState(store, id), { width: 1280, height: 800 }, displays)
   // The renderer boots at the saved level's factor, so it never paints at 100% and jumps to the level after.
   const zoom = storedZoomFactor()
   const icons = app.isPackaged ? path.join(process.resourcesPath, "icons") : path.join(root, "../../resources/icons")
@@ -107,7 +101,7 @@ export function createEarlyWindow() {
     },
   })
 
-  manageWindowState(win, file, state, displays)
+  manageWindowState(win, store, id, state, displays)
 
   if (deferReveal) win.show()
 

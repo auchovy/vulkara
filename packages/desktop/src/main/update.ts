@@ -1,5 +1,6 @@
 import { app, shell } from "electron"
-import { createWriteStream } from "node:fs"
+import { createWriteStream, existsSync } from "node:fs"
+import { randomUUID } from "node:crypto"
 import { mkdir, rename, rm } from "node:fs/promises"
 import path from "node:path"
 import type { UpdateState } from "../shared/ipc-rpc/update"
@@ -107,7 +108,15 @@ export async function download(): Promise<UpdateState> {
     const directory = app.getPath("downloads")
     await mkdir(directory, { recursive: true })
 
-    const destination = path.join(directory, release.file)
+    // An installer that an earlier download started may still be open, and Windows will not replace it. A taken
+    // name gets a unique one instead, so nothing that exists is ever removed.
+    const { name, ext } = path.parse(release.file)
+
+    const file = existsSync(path.join(directory, release.file))
+      ? `${name}-${randomUUID().slice(0, 8)}${ext}`
+      : release.file
+
+    const destination = path.join(directory, file)
     const partial = `${destination}.part`
     const stream = createWriteStream(partial)
     const reader = response.body.getReader()
@@ -138,7 +147,6 @@ export async function download(): Promise<UpdateState> {
       throw error
     }
 
-    await rm(destination, { force: true })
     await rename(partial, destination)
 
     installer = destination

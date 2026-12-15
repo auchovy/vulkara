@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto"
+
 export function parseCliVersion(output: string) {
   const marker = output.lastIndexOf(" v")
   const version = marker === -1 ? output : output.slice(marker + 2)
@@ -58,16 +60,18 @@ export function stageName(version: string, arch = process.arch) {
   return `${version}-${arch}`.replace(/[^a-zA-Z0-9._-]/g, "-")
 }
 
-// The version alone cannot decide whether a staged CLI is current: rebuilding the same version replaces the
-// bundled binary while the stage name stays the same, so the previous build's copy would be reused forever.
-export function stageMatches(staged: string, identity: string) {
-  return identity !== "" && staged === identity
+// A stage directory is named after the bundled executable it copies. A rebuild of the same version gets a new
+// directory instead of overwriting the old executable: Windows refuses to replace or delete an image that is still
+// running, and a detached server keeps running from its stage after the app quits.
+export function stageDirectoryName(version: string, identity: string, arch = process.arch) {
+  const digest = createHash("sha256").update(identity).digest("hex").slice(0, 16)
+
+  return `${stageName(version, arch)}-${digest}`
 }
 
+// Only the running server's stage is kept besides the bundled one; cleanStages matches these as name prefixes.
 export function keptStages(bundledVersion: string, runningVersion?: string, arch = process.arch) {
-  const stages = [stageName(bundledVersion, arch)]
+  if (!runningVersion || runningVersion === bundledVersion) return []
 
-  if (runningVersion && runningVersion !== bundledVersion) stages.push(stageName(runningVersion, arch))
-
-  return stages
+  return [stageName(runningVersion, arch)]
 }

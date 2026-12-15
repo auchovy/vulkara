@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto"
 import { app, BrowserWindow, screen } from "electron"
-import { Effect, FileSystem, Path } from "effect"
+import { Effect, Path } from "effect"
 import { openExternalURL } from "../files"
 import { scoped } from "../native/logging"
 import { DesktopPaths } from "../paths"
@@ -33,7 +33,7 @@ import { createWindowRegistry } from "./registry"
 import { windowRecovery } from "./recovery"
 import { createRevealDriver } from "./reveal-machine"
 import { restoreEarlyWindow, type EarlyWindow } from "./early"
-import { manageWindowState, readWindowState, resolveWindowState, windowStateFile } from "./window-state"
+import { manageWindowState, readWindowState, resolveWindowState, windowStateKey } from "./window-state"
 import { allowRendererPermissions, wireNavigationPolicy, wireRendererHeaders } from "./security"
 
 const revealDrivers = new WeakMap<BrowserWindow, ReturnType<typeof createRevealDriver>>()
@@ -129,7 +129,6 @@ export function setWindowThemeReady(win: BrowserWindow) {
 }
 
 export const mainWindows = Effect.fn("Window.make")(function* () {
-  const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const paths = yield* DesktopPaths.resolve
   const storage = yield* DesktopStorage.Service
@@ -146,8 +145,7 @@ export const mainWindows = Effect.fn("Window.make")(function* () {
     }).map((step) => create(step.id, step.kind === "adopt" ? step.entry : undefined))
 
   const create = (id: string = randomUUID(), early?: EarlyWindow) => {
-    const stateFile = path.join(app.getPath("userData"), windowStateFile(id))
-    const state = early?.state ?? resolveWindowState(readWindowState(stateFile), { width: 1280, height: 800 }, displays)
+    const state = early?.state ?? resolveWindowState(readWindowState(getStore(), id), { width: 1280, height: 800 }, displays)
     const appearance = windowAppearance(path, paths)
 
     const win =
@@ -171,7 +169,7 @@ export const mainWindows = Effect.fn("Window.make")(function* () {
       allowRendererPermissions(win)
       wireNavigationPolicy(win, (url) => runFork(openExternalURL(url)))
       wireRendererHeaders(win)
-      manageWindowState(win, stateFile, state, displays)
+      manageWindowState(win, getStore(), id, state, displays)
     }
 
     // A sandbox runs while another app may cover the screen, and it has to stay watchable and drivable over
@@ -250,7 +248,7 @@ export const mainWindows = Effect.fn("Window.make")(function* () {
       runFork(
         Effect.gen(function* () {
           yield* Effect.try(() => storage.state.clear(windowDataFile(id)))
-          yield* fs.remove(path.join(app.getPath("userData"), windowStateFile(id)), { force: true })
+          yield* Effect.try(() => getStore().delete(windowStateKey(id)))
         }).pipe(
           Effect.catch((error) => scoped("window", Effect.logError("failed to clean window state", { id, error }))),
         ),

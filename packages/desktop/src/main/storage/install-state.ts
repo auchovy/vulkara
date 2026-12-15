@@ -2,6 +2,8 @@ export function hasExistingAppState(entries: Array<{ name: string; directory: bo
   return entries.some((entry) => {
     if (entry.name === "opencode.settings" || entry.name === "vulkara.settings") return true
 
+    if (entry.name === "vulkara.settings.sqlite") return true
+
     if (entry.name.endsWith(".dat")) return true
 
     if (entry.name === "drafts.sqlite") return true

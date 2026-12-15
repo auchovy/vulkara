@@ -36,8 +36,11 @@ function writeStore(root: string, name: string, value: string, modified = now) {
 
 const listing = (root: string) => readdirSync(root).sort()
 
+// The import marks each file it read in the `$legacy` namespace; the renderer's rows are everything else.
 const rows = (db: ReturnType<typeof openDatabase>["db"]) =>
-  db.all<{ name: string; key: string; value: string }>(sql`SELECT name, key, value FROM state ORDER BY name, key`)
+  db.all<{ name: string; key: string; value: string }>(
+    sql`SELECT name, key, value FROM state WHERE name <> '$legacy' ORDER BY name, key`,
+  )
 
 const run = (db: ReturnType<typeof openDatabase>["db"], root: string) =>
   Effect.runPromise(
@@ -77,6 +80,21 @@ describe("legacy store import", () => {
     await run(database.db, root)
 
     expect(rows(database.db)).toEqual([{ name: "vulkara.global.dat", key: "model", value: "new" }])
+    expect(listing(root)).toEqual([])
+  })
+
+  test("a file whose removal failed is not imported again over a key the user deleted", async () => {
+    const root = tempRoot()
+    const database = openDatabase(":memory:")
+    writeStore(root, "vulkara.global.dat", JSON.stringify({ model: "m" }))
+    await run(database.db, root)
+    database.db.run(sql`DELETE FROM state WHERE name = 'vulkara.global.dat' AND key = 'model'`)
+
+    // The file survived the earlier removal, as it does while a scanner holds it.
+    writeStore(root, "vulkara.global.dat", JSON.stringify({ model: "m" }))
+    await run(database.db, root)
+
+    expect(rows(database.db)).toEqual([])
     expect(listing(root)).toEqual([])
   })
 

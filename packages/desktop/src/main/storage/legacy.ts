@@ -1,6 +1,10 @@
+import { eq } from "drizzle-orm"
 import { Effect, FileSystem, Option, Path, Schema } from "effect"
 import type { Database } from "./database"
 import { state } from "./schema"
+
+/** The namespace of one marker row per imported file; the renderer never asks for it. */
+const IMPORTED = "$legacy"
 
 const DRAFT_RETENTION_MS = 30 * 24 * 60 * 60 * 1000
 
@@ -53,8 +57,21 @@ export const importLegacyStores = Effect.fn("DesktopStorage.importLegacyStores")
 
   const candidates = files.filter((file) => !!file)
 
+  // A file imported earlier is only still here because its removal failed. Importing it again would bring back the
+  // keys the user has since deleted, so it is skipped.
+  const done = new Set(
+    db
+      .select({ key: state.key })
+      .from(state)
+      .where(eq(state.name, IMPORTED))
+      .all()
+      .map((row) => row.key),
+  )
+
+  const pending = candidates.filter((file) => !done.has(file.name))
+
   const kept = new Set(
-    candidates
+    pending
       .filter((file) => isDraft(file.name) && Object.keys(file.entries).length > 0)
       .filter((file) => Date.now() - file.modified <= DRAFT_RETENTION_MS)
       .sort((a, b) => b.modified - a.modified)
@@ -62,7 +79,7 @@ export const importLegacyStores = Effect.fn("DesktopStorage.importLegacyStores")
       .map((file) => file.name),
   )
 
-  const rows = candidates
+  const rows = pending
     .filter((file) => !isDraft(file.name) || kept.has(file.name))
     .flatMap((file) =>
       Object.entries(file.entries).map(([key, value]) => ({
@@ -73,17 +90,28 @@ export const importLegacyStores = Effect.fn("DesktopStorage.importLegacyStores")
       })),
     )
 
-  // Existing rows win: a file left behind by an interrupted import must not overwrite newer state.
-  if (rows.length > 0) {
-    db.transaction((tx) => {
-      rows.forEach((row) => tx.insert(state).values(row).onConflictDoNothing().run())
-    })
-  }
+  const markers = pending.map((file) => ({ name: IMPORTED, key: file.name, value: "", updated_at: Date.now() }))
 
-  yield* Effect.forEach(candidates, (file) => fs.remove(file.path, { force: true }), {
-    concurrency: "unbounded",
-    discard: true,
+  // Existing rows win: a file left behind by an interrupted import must not overwrite newer state.
+  db.transaction((tx) => {
+    rows.forEach((row) => tx.insert(state).values(row).onConflictDoNothing().run())
+    markers.forEach((marker) => tx.insert(state).values(marker).onConflictDoNothing().run())
   })
+
+  // Best effort: Windows can refuse to delete a file another process still holds, and the marker keeps the next launch
+  // from importing it again.
+  yield* Effect.forEach(
+    candidates,
+    (file) =>
+      fs
+        .remove(file.path, { force: true })
+        .pipe(
+          Effect.catch((error) =>
+            Effect.logWarning("legacy store is still in use, left for the next launch", { name: file.name, error }),
+          ),
+        ),
+    { concurrency: "unbounded", discard: true },
+  )
 
   return { imported: rows.length, removed: candidates.map((file) => file.name) }
 })

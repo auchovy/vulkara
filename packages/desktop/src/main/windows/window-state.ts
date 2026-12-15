@@ -1,10 +1,9 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
-import path from "node:path"
 import { Option, Schema } from "effect"
 import type { BrowserWindow, Rectangle } from "electron"
+import type { SettingsStore } from "../storage/store"
 
-// Remembers a window's bounds and maximized / fullscreen flags across launches in the same JSON
-// file electron-window-state wrote, so existing profiles restore where they were.
+// Remembers a window's bounds and maximized / fullscreen flags across launches, one settings row per window, so
+// existing profiles restore where they were.
 
 export type WindowState = {
   x?: number
@@ -22,19 +21,17 @@ export type Displays = {
   matching: (bounds: Rectangle) => Rectangle
 }
 
-const StateFile = Schema.fromJsonString(
-  Schema.Struct({
-    x: Schema.optional(Schema.Int),
-    y: Schema.optional(Schema.Int),
-    width: Schema.optional(Schema.Int),
-    height: Schema.optional(Schema.Int),
-    displayBounds: Schema.optional(
-      Schema.Struct({ x: Schema.Int, y: Schema.Int, width: Schema.Int, height: Schema.Int }),
-    ),
-    isMaximized: Schema.optional(Schema.Boolean),
-    isFullScreen: Schema.optional(Schema.Boolean),
-  }),
-)
+const StateFile = Schema.Struct({
+  x: Schema.optional(Schema.Int),
+  y: Schema.optional(Schema.Int),
+  width: Schema.optional(Schema.Int),
+  height: Schema.optional(Schema.Int),
+  displayBounds: Schema.optional(
+    Schema.Struct({ x: Schema.Int, y: Schema.Int, width: Schema.Int, height: Schema.Int }),
+  ),
+  isMaximized: Schema.optional(Schema.Boolean),
+  isFullScreen: Schema.optional(Schema.Boolean),
+})
 
 // Every launch opens maximized on every channel, so a saved window size never decides how the client
 // opens. `maximize` is not fullscreen: macOS keeps the traffic lights and stops at the Dock, Windows
@@ -105,19 +102,23 @@ function placeWindowState(
   }
 }
 
-export function windowStateFile(id: string) {
-  return `window-state-${id.replace(/[^a-zA-Z0-9._-]/g, "-")}.json`
+export function windowStateKey(id: string) {
+  return `windowState:${id}`
 }
 
-export function readWindowState(file: string) {
-  if (!existsSync(file)) return undefined
-
-  return Option.getOrUndefined(Schema.decodeUnknownOption(StateFile)(readFileSync(file, "utf8")))
+export function readWindowState(store: SettingsStore, id: string) {
+  return Option.getOrUndefined(Schema.decodeUnknownOption(StateFile)(store.get(windowStateKey(id))))
 }
 
 // Tracks the window until it closes and writes the final state then. Bounds are recorded while
 // the window is in its normal state so a maximized window restores to its previous size.
-export function manageWindowState(win: BrowserWindow, file: string, initial: WindowState, displays: Displays) {
+export function manageWindowState(
+  win: BrowserWindow,
+  store: SettingsStore,
+  id: string,
+  initial: WindowState,
+  displays: Displays,
+) {
   const state = { ...initial }
 
   if (state.isMaximized) win.maximize()
@@ -152,9 +153,8 @@ export function manageWindowState(win: BrowserWindow, file: string, initial: Win
     win.off("move", changed)
     win.off("close", update)
     win.off("closed", closed)
-    mkdirSync(path.dirname(file), { recursive: true })
-    writeFileSync(`${file}.tmp`, JSON.stringify(state))
-    renameSync(`${file}.tmp`, file)
+    // JSON drops the unset optional fields, and the store keeps JSON values only.
+    store.set(windowStateKey(id), JSON.parse(JSON.stringify(state)))
   }
 
   win.on("resize", changed)

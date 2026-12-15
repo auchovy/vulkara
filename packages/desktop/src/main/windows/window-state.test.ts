@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test"
-import { mkdtempSync, writeFileSync } from "node:fs"
+import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
-import { readWindowState, resolveWindowState } from "./window-state"
+import { createSettingsStore } from "../storage/store"
+import { readWindowState, resolveWindowState, windowStateKey } from "./window-state"
 
 const defaults = { width: 1280, height: 800 }
 
@@ -101,14 +102,11 @@ describe("window state", () => {
     expect(resolveWindowState({ isMaximized: true }, defaults, displays)).toEqual({ ...defaults, isMaximized: true })
   })
 
-  test("reads the file electron-window-state wrote and ignores an unreadable or non-object one", () => {
+  test("reads the window row a window saved and ignores a value that is not a window state", () => {
     const dir = mkdtempSync(path.join(tmpdir(), "vulkara-window-state-"))
-    const file = path.join(dir, "window-state-a.json")
-    writeFileSync(
-      file,
-      '{"width":1280,"height":800,"x":0,"y":0,"displayBounds":{"x":0,"y":0,"width":3440,"height":1440},"isMaximized":false,"isFullScreen":false}',
-    )
-    expect(readWindowState(file)).toEqual({
+    const store = createSettingsStore({ file: path.join(dir, "settings.sqlite"), legacy: path.join(dir, "settings") })
+
+    const saved = {
       width: 1280,
       height: 800,
       x: 0,
@@ -116,11 +114,15 @@ describe("window state", () => {
       displayBounds: { x: 0, y: 0, width: 3440, height: 1440 },
       isMaximized: false,
       isFullScreen: false,
-    })
-    writeFileSync(file, '"junk"')
-    expect(readWindowState(file)).toBeUndefined()
-    writeFileSync(file, "{oops")
-    expect(readWindowState(file)).toBeUndefined()
-    expect(readWindowState(path.join(dir, "missing.json"))).toBeUndefined()
+    }
+
+    store.set(windowStateKey("a"), saved)
+    expect(readWindowState(store, "a")).toEqual(saved)
+    store.set(windowStateKey("b"), "junk")
+    expect(readWindowState(store, "b")).toBeUndefined()
+    store.set(windowStateKey("c"), { width: "wide" })
+    expect(readWindowState(store, "c")).toBeUndefined()
+    expect(readWindowState(store, "missing")).toBeUndefined()
+    store.close()
   })
 })

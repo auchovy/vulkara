@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { heldServicePid, keptStages, serviceVersion, stageMatches, shouldRetryEnsure } from "./cli-version"
+import { heldServicePid, keptStages, serviceVersion, shouldRetryEnsure, stageDirectoryName } from "./cli-version"
 
 describe("cli-version", () => {
   test.each([
@@ -11,21 +11,22 @@ describe("cli-version", () => {
   })
 
   test.each([
-    { bundled: "0.0.0-beta-2", running: "0.0.0-beta-1", expected: ["0.0.0-beta-2-arm64", "0.0.0-beta-1-arm64"] },
-    { bundled: "0.0.0-beta-2", running: "0.0.0-beta-2", expected: ["0.0.0-beta-2-arm64"] },
-    { bundled: "2.0.32", running: undefined, expected: ["2.0.32-arm64"] },
+    { bundled: "0.0.0-beta-2", running: "0.0.0-beta-1", expected: ["0.0.0-beta-1-arm64"] },
+    { bundled: "0.0.0-beta-2", running: "0.0.0-beta-2", expected: [] },
+    { bundled: "2.0.32", running: undefined, expected: [] },
   ])("keptStages($bundled, $running)", (input) => {
     expect(keptStages(input.bundled, input.running, "arm64")).toEqual(input.expected)
   })
 
+  // A rebuild of the same version must land in a new directory: the old executable may still be running.
   test.each([
-    { staged: "242630608:1765000000000", identity: "242630608:1765000000000", expected: true },
-    // A rebuild of the same version leaves the stage name identical, so the identity has to reject the old copy.
-    { staged: "242630608:1765000000000", identity: "232631040:1765000100000", expected: false },
-    { staged: "", identity: "232631040:1765000100000", expected: false },
-    { staged: "", identity: "", expected: false },
-  ])("stageMatches($staged, $identity) -> $expected", (input) => {
-    expect(stageMatches(input.staged, input.identity)).toBe(input.expected)
+    { version: "2.0.32", identity: "242630608:1765000000000", other: "242630608:1765000000000", same: true },
+    { version: "2.0.32", identity: "242630608:1765000000000", other: "232631040:1765000100000", same: false },
+  ])("stageDirectoryName keeps a rebuild apart ($same)", (input) => {
+    const name = stageDirectoryName(input.version, input.identity, "arm64")
+
+    expect(name.startsWith("2.0.32-arm64-")).toBe(true)
+    expect(stageDirectoryName(input.version, input.other, "arm64") === name).toBe(input.same)
   })
 
   test.each([

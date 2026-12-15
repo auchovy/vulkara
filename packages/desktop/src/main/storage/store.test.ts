@@ -2,46 +2,92 @@ import { describe, expect, test } from "bun:test"
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
-import { createSettingsStore } from "./store"
+import { createSettingsStore, type SettingsStore } from "./store"
 
-const dir = () => mkdtempSync(path.join(tmpdir(), "vulkara-settings-"))
+// Each test owns its directory and closes what it opened, so Windows can remove the files afterwards.
+function settings() {
+  const dir = mkdtempSync(path.join(tmpdir(), "vulkara-settings-"))
+  const file = path.join(dir, "vulkara.settings.sqlite")
+  const legacy = path.join(dir, "vulkara.settings")
+  const opened: SettingsStore[] = []
+
+  const open = () => {
+    const store = createSettingsStore({ file, legacy })
+    opened.push(store)
+
+    return store
+  }
+
+  return { dir, file, legacy, open, close: () => opened.splice(0).forEach((store) => store.close()) }
+}
 
 describe("settings store", () => {
-  test("reads the tab-indented file electron-store wrote and rewrites it in the same shape", () => {
-    const file = path.join(dir(), "vulkara.settings")
-    writeFileSync(file, JSON.stringify({ windowIds: ["a"], backgroundColor: "#121212" }, null, "\t"))
-    const store = createSettingsStore(file)
-    expect(store.get("windowIds")).toEqual(["a"])
+  test("keeps every value across a reopen, replaces a key in place, and deletes it", () => {
+    const env = settings()
+    const store = env.open()
+    store.set("backgroundColor", "#121212")
     store.set("backgroundColor", "#ffffff")
-    expect(readFileSync(file, "utf8")).toBe(
-      JSON.stringify({ windowIds: ["a"], backgroundColor: "#ffffff" }, null, "\t"),
-    )
-    expect(createSettingsStore(file).get("backgroundColor")).toBe("#ffffff")
+    store.set("windowIds", ["a", "b"])
+    store.delete("windowIds")
+    env.close()
+
+    const reopened = env.open()
+    expect(reopened.get("backgroundColor")).toBe("#ffffff")
+    expect(reopened.get("windowIds")).toBeUndefined()
+    env.close()
   })
 
-  test("starts empty without a file, creates it on the first write, and refuses undefined", () => {
-    const file = path.join(dir(), "nested", "vulkara.updater")
-    const store = createSettingsStore(file)
+  test("starts empty without a legacy file, and refuses undefined", () => {
+    const env = settings()
+    const store = env.open()
     expect(store.get("ready")).toBeUndefined()
-    expect(existsSync(file)).toBe(false)
-    store.set("ready", { version: "1.0.0" })
-    // Like electron-store, undefined is refused instead of treated as a delete.
     // @ts-expect-error undefined is not a JSON value; an untyped caller still gets the TypeError.
     expect(() => store.set("ready", undefined)).toThrow(TypeError)
-    expect(store.get("ready")).toEqual({ version: "1.0.0" })
-    expect(JSON.parse(readFileSync(file, "utf8"))).toEqual({ ready: { version: "1.0.0" } })
-    store.delete("ready")
-    expect(store.get("ready")).toBeUndefined()
-    expect(readFileSync(file, "utf8")).toBe("{}")
+    env.close()
   })
 
-  test("sets an unreadable file aside instead of failing", () => {
-    const file = path.join(dir(), "vulkara.settings")
-    writeFileSync(file, "{ not json")
-    const store = createSettingsStore(file)
+  test("imports the JSON profile electron-store wrote, once, and removes it", () => {
+    const env = settings()
+    writeFileSync(env.legacy, JSON.stringify({ windowIds: ["a"], backgroundColor: "#121212" }, null, "\t"))
+    const store = env.open()
+    expect(store.get("windowIds")).toEqual(["a"])
+    expect(store.get("backgroundColor")).toBe("#121212")
+    expect(existsSync(env.legacy)).toBe(false)
+    env.close()
+  })
+
+  test("an existing row wins over the same key in a legacy file", () => {
+    const env = settings()
+    const first = env.open()
+    first.set("backgroundColor", "#ffffff")
+    env.close()
+    writeFileSync(env.legacy, JSON.stringify({ backgroundColor: "#121212", zoomLevel: 1 }))
+
+    const store = env.open()
+    expect(store.get("backgroundColor")).toBe("#ffffff")
+    expect(store.get("zoomLevel")).toBe(1)
+    env.close()
+  })
+
+  test("a legacy file that survives removal is not imported again over a deleted key", () => {
+    const env = settings()
+    writeFileSync(env.legacy, JSON.stringify({ spellcheckEnabled: true }))
+    env.open().delete("spellcheckEnabled")
+    env.close()
+
+    // Simulates a removal that failed on Windows: the file is still there on the next launch.
+    writeFileSync(env.legacy, JSON.stringify({ spellcheckEnabled: true }))
+    const store = env.open()
+    expect(store.get("spellcheckEnabled")).toBeUndefined()
+    env.close()
+  })
+
+  test("an unreadable legacy file is left in place and nothing is imported from it", () => {
+    const env = settings()
+    writeFileSync(env.legacy, "{ not json")
+    const store = env.open()
     expect(store.get("anything")).toBeUndefined()
-    expect(existsSync(`${file}.corrupt`)).toBe(true)
-    store.set("firstLaunchOnboardingComplete", true)
-    expect(JSON.parse(readFileSync(file, "utf8"))).toEqual({ firstLaunchOnboardingComplete: true })
+    expect(readFileSync(env.legacy, "utf8")).toBe("{ not json")
+    env.close()
   })
 })

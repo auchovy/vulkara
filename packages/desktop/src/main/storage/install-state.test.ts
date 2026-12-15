@@ -10,7 +10,7 @@ describe("hasExistingAppState", () => {
     expect(hasExistingAppState([])).toBe(false)
     expect(hasExistingAppState([file("Local State"), directory("Crashpad")])).toBe(false)
     expect(hasExistingAppState([file("vulkara.settings")])).toBe(true)
-    expect(hasExistingAppState([file("vulkara.settings")])).toBe(true)
+    expect(hasExistingAppState([file("vulkara.settings.sqlite")])).toBe(true)
     expect(hasExistingAppState([file("vulkara.global.dat")])).toBe(true)
     expect(hasExistingAppState([file("drafts.sqlite")])).toBe(true)
     expect(hasExistingAppState([file("window-state-abc.json")])).toBe(true)

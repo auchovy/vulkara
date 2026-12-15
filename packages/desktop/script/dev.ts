@@ -1,6 +1,6 @@
 import { $ } from "bun"
 import { existsSync } from "node:fs"
-import { chmod, copyFile, mkdir, readdir, rm, symlink } from "node:fs/promises"
+import { chmod, copyFile, mkdir, readdir, symlink } from "node:fs/promises"
 import { constants, setPriority } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -66,31 +66,52 @@ export async function prepareEmbedding() {
   if (!existsSync(join(source, target)))
     throw new Error(`embedding runtime missing for ${target}; stage it with bun run script/embedding-assets.ts`)
   const version = (await Bun.file(join(source, VERSION_FILE)).text()).trim()
-  const dest = join(import.meta.dirname, "../node_modules/.cache/vulkara-embedding", `${target}-${version}`)
+  const cache = join(import.meta.dirname, "../node_modules/.cache/vulkara-embedding")
+
+  const name = `${target}-${version}`
+
+  const dest =
+    (await readyCopy(cache, name)) ??
+    (await stageCopy(source, target, join(cache, `${name}.build-${crypto.randomUUID()}`)))
+
   const server = join(dest, serverFileName(process.platform))
-
-  if (!existsSync(join(dest, "ready"))) {
-    await rm(dest, { recursive: true, force: true })
-    await mkdir(dest, { recursive: true })
-    const shared = rootFileNames().filter((name) => existsSync(join(source, name)))
-    const runtime = await readdir(join(source, target))
-    await Promise.all([
-      ...shared.map((name) => copyFile(join(source, name), join(dest, name))),
-      ...runtime.map((name) => copyFile(join(source, target, name), join(dest, name))),
-    ])
-    const names = [...shared, ...runtime]
-    const links = compatLinks(target, names).filter((link) => !names.includes(link.link))
-    await Promise.all(links.map((link) => symlink(link.to, join(dest, link.link))))
-
-    // Windows checkouts lose the executable bit the sidecar spawn needs on unix; the dev cache is
-    // ours to rewrite, unlike the tracked resources directory.
-    if (process.platform !== "win32") await Promise.all(names.map((name) => chmod(join(dest, name), 0o755)))
-    await Bun.write(join(dest, "ready"), "")
-  }
 
   process.env.VULKARA_LLAMA_SERVER = server
   process.env.VULKARA_EMBED_MODEL = join(dest, MODEL_FILE)
   process.env.VULKARA_EMBED_MODEL_FALLBACK = join(dest, FALLBACK_MODEL_FILE)
+}
+
+// The newest copy is whichever one finished first. A copy only gets `ready` once every file is in place.
+async function readyCopy(cache: string, name: string) {
+  const entries = await readdir(cache).catch(() => [])
+
+  const found = entries.find(
+    (entry) => (entry === name || entry.startsWith(`${name}.build-`)) && existsSync(join(cache, entry, "ready")),
+  )
+
+  return found === undefined ? undefined : join(cache, found)
+}
+
+// A runtime a previous dev server still runs cannot be replaced on Windows, so each build gets a directory of its
+// own and the old ones are left alone.
+async function stageCopy(source: string, target: string, dest: string) {
+  await mkdir(dest, { recursive: true })
+  const shared = rootFileNames().filter((name) => existsSync(join(source, name)))
+  const runtime = await readdir(join(source, target))
+  await Promise.all([
+    ...shared.map((name) => copyFile(join(source, name), join(dest, name))),
+    ...runtime.map((name) => copyFile(join(source, target, name), join(dest, name))),
+  ])
+  const names = [...shared, ...runtime]
+  const links = compatLinks(target, names).filter((link) => !names.includes(link.link))
+  await Promise.all(links.map((link) => symlink(link.to, join(dest, link.link))))
+
+  // Windows checkouts lose the executable bit the sidecar spawn needs on unix; the dev cache is
+  // ours to rewrite, unlike the tracked resources directory.
+  if (process.platform !== "win32") await Promise.all(names.map((name) => chmod(join(dest, name), 0o755)))
+  await Bun.write(join(dest, "ready"), "")
+
+  return dest
 }
 
 function selectOptions(): DevOptions {
