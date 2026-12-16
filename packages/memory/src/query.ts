@@ -63,7 +63,9 @@ export async function vectorRank(
   query: string,
   scopes: readonly string[],
 ): Promise<Ranked> {
-  const embedding = await embedder.embed(query).then((value) => [value] as const, () => undefined)
+  const embedding = await embedder
+    .embed(MemoryTokens.embeddingQuery(query))
+    .then((value) => [value] as const, () => undefined)
   if (embedding === undefined) return { ranked: [], status: "failed" }
   const ranked = await scoreAgainst(store, embedding[0], embedder.version, scanLimit, scopes)
   if (ranked === undefined) return { ranked: [], status: "failed" }

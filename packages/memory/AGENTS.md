@@ -25,10 +25,13 @@ network, or a session lives in `@vulkara/core` adapters that implement the ports
   the fake: relevant query/entry pairs score 0.12-0.27 and the unrelated noise floor reaches
   ~0.20 on a bulk corpus. Never "fix" a test by moving `DEFAULT_SETTINGS` toward the fake's
   range — override `settings` locally instead, as `test/vector.test.ts` and the `test/metrics.test.ts`
-  sweep do. The real operating point is calibrated: `spike/real-vector.ts` against the primary
-  bge-base-zh-v1.5 (llama-server) keeps `vectorThreshold: 0.4` as the golden-set recall floor
-  (see `DEFAULT_SETTINGS`), and retrieval requires lexical corroboration (`TURN_MIN_EVIDENCE`)
-  because real homogeneous Chinese memory corpora inflate unrelated cosines to 0.5-0.63.
+  sweep do. The real auto-inject operating point is calibrated on the live 14-entry corpus:
+  `spike/real-eval.ts` replays real `memory_log` prompts through the running bge-base-zh-v1.5
+  (llama-server); the cosine cutoff `vectorThreshold: 0.38` is only auxiliary (positive floor
+  0.392, unrelated candidate sharing one bigram 0.373 — see `DEFAULT_SETTINGS`) because real
+  homogeneous Chinese memory corpora inflate unrelated cosines to 0.5-0.63, and auto-inject
+  additionally requires distinctive lexical evidence (`distinctiveEvidence`, see below).
+  `spike/real-vector.ts` remains the synthetic 421-entry golden spike.
 
 ## Acceptance Gate
 
@@ -95,28 +98,35 @@ network, or a session lives in `@vulkara/core` adapters that implement the ports
 - Injection defaults to zero: only trigger-exact hits and threshold-passing vector candidates
   reach the request. The old "every step, up to the budget" full-scan window is gone for good
   — do not reintroduce it.
-- The turn runs the vector channel first and falls back to trigger-exact only when it returns
-  nothing above `vectorThreshold`. A vector candidate participates in auto-injection only when
-  the query and entry share lexical evidence: `evidenceCount >= TURN_MIN_EVIDENCE` (one word
-  token or two distinct CJK bigrams) AND `tokenOverlap >= TURN_MIN_OVERLAP` (at least 20% of the
-  query's tokens appear in the entry); candidates that fail it are logged as `no_evidence`.
-  Explicit `search` does not apply this gate — semantic search stays lenient. This is the guard
-  for real homogeneous corpora where bge-base gives unrelated long Chinese sentences cosine
-  0.5-0.63 while golden relevant pairs start at 0.43 — a pure threshold either injects noise or
-  drops recall (live `memory_log`, 2026-12-16: seq 4250 injected 3 unrelated memories; measured
-  across all 716 logged vector-hit turns, gate cuts 673 turns to 41, mostly topic-relevant).
-  The fallback looks up the whole surface forms the query
-  carries (`surfaceForms`) in `memory_trigger`. A trigger exists only when the model declared
-  it on save or update: nothing is mined out of the entry's text, because an inferred form is a
-  promise the entry never made ("pp/cc" answered neither "pp" nor "cc"). Each declared form is
-  its own array item; a combined string such as `pp/cc` is rejected at the tool boundary. It
-  never tokenizes: tokenizing CJK is what made
-  "继续" a 1.0 match on every containing entry
-  and injected noise on every such turn (live `memory_log`, 2026-11-27). A CJK sentence that
-  is nobody's trigger therefore injects nothing — that is the intended trade.
-- The trigger fallback is not a semantic stand-in. Without an embedder, a natural-language
-  Chinese query injects nothing; only an entry whose declared triggers survive the query's
-  surface-form extraction does. Do not "improve" recall by tokenizing the turn again.
+- The turn runs trigger lookup and the vector channel independently and fuses
+  `[trigger, vector]` with trigger priority: a vector hit must never suppress a trigger hit.
+  Only candidates that actually passed their gate are returned — never pad to `vectorTopK`.
+  A vector candidate participates in auto-injection only when the query and entry share
+  distinctive lexical evidence: `distinctiveEvidence >= TURN_MIN_DISTINCTIVE` (a non-generic
+  word token weighs 2, a non-generic CJK bigram weighs 1, generic bigrams such as 「不要」「用户」
+  「服务」 weigh 0; the list is static, not corpus DF, because the live corpus has 14 entries and
+  DF cannot separate 「一个」 from 「文案」). Candidates above `vectorThreshold` that fail the
+  lexical gate are logged as `no_evidence`; candidates that pass but fall below the calibrated
+  `vectorThreshold` are logged as `below_threshold`. Explicit `search` does not apply the
+  lexical gate — semantic search stays lenient. This is the guard for real homogeneous corpora
+  where bge-base gives unrelated long Chinese sentences cosine 0.5-0.63 while relevant real
+  prompts can start at 0.392 — a pure threshold either injects noise or drops recall (live
+  `memory_log`, 2026-12-16: seq 4250 injected 3 unrelated memories; sparse positives sharing
+  only one bigram like 「文案」 or 「注释」 were dropped by the old coverage gate).
+  Trigger lookup uses the whole query and the surface forms it carries (`surfaceForms`) in
+  `memory_trigger`. A trigger exists only when the model declared it on save or update: nothing
+  is mined out of the entry's text, because an inferred form is a promise the entry never made
+  ("pp/cc" answered neither "pp" nor "cc"). Each declared form is its own array item; a combined
+  string such as `pp/cc` is rejected at the tool boundary. It never tokenizes: tokenizing CJK is
+  what made "继续" a 1.0 match on every containing entry and injected noise on every such turn
+  (live `memory_log`, 2026-11-27). A CJK sentence that is nobody's trigger therefore injects
+  nothing — that is the intended trade.
+- The query sent to the embedder is clipped to `EMBEDDING_QUERY_LIMIT` (450 Unicode code
+  points, safe under the 512-token bge window with the 19-token Chinese query prefix); trigger
+  lookup and lexical search keep the full normalized query.
+- Trigger lookup is not a semantic stand-in. Without an embedder, a natural-language Chinese
+  query injects nothing; only an entry whose declared triggers survive the query's surface-form
+  extraction does. Do not "improve" recall by tokenizing the turn again.
 - `search` keeps the lenient lexical channel (`Store.lexicalCandidates`, token index) because
   the user asked explicitly. A channel's candidate source is its index, never a recency
   window; `maxEntries` is only a page size for `list`. Measured 2026-11: sourcing lexical

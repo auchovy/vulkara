@@ -102,11 +102,12 @@ export const DEFAULT_SETTINGS: Settings = {
   lexicalScanLimit: 500,
   maxEntries: 200,
   vectorTopK: 3,
-  // 门槛是黄金集相关对的下界：2026-12-16 在 421 条黄金语料上用主模型 bge-base-zh-v1.5 复测，
-  // 相关对 0.383-0.750、无关查询最高 0.302，0.4 保持全召回。但真实库里同主题长中文记忆的余弦
-  // 基线会抬到 0.5-0.63（无关查询也能过），单靠阈值无法分开；因此自动注入的向量候选还要通过
-  // 词汇佐证门槛（evidenceCount 与 tokenOverlap），显式 search 不受此限制。
-  vectorThreshold: 0.4,
+  // 余弦门槛只作为自动注入的辅助：真实库 14 条 active 记忆上，通过区分度词汇证据的正例最低
+  // 0.392（seq 3738），仅共享「打包」的无关候选最高 0.373（seq 3933 对 5a3c0c24），
+  // 因此按真实数据校准为 0.38。原来的 0.4 来自 421 条合成黄金集，不适用于真实长句——真实库
+  // 无关长句的余弦基线能到 0.59，单靠余弦无法分开，自动注入还必须通过区分度词汇证据门槛
+  // （distinctiveEvidence），显式 search 只受此余弦阈值约束。
+  vectorThreshold: 0.38,
   vectorScanLimit: 10_000,
   sessionIndex: "off",
   nearDuplicateThreshold: 0.85,

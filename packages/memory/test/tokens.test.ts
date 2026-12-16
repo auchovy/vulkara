@@ -34,6 +34,32 @@ describe("tokenize", () => {
   })
 })
 
+describe("distinctiveEvidence", () => {
+  test("generic CJK bigrams carry no weight, distinctive ones do", () => {
+    expect(MemoryTokens.distinctiveEvidence(new Set(["不要", "一个", "用户", "文案"]), ["不要", "一个", "用户", "文案"]))
+      .toBe(1)
+  })
+
+  test("a word token is strong evidence, generic ASCII is not", () => {
+    expect(MemoryTokens.distinctiveEvidence(new Set(["pp"]), ["pp"])).toBe(2)
+    expect(MemoryTokens.distinctiveEvidence(new Set(["app"]), ["app"])).toBe(0)
+  })
+
+  test("a single distinctive CJK bigram clears the turn floor", () => {
+    expect(MemoryTokens.distinctiveEvidence(new Set(["注释"]), ["注释"])).toBe(MemoryTokens.TURN_MIN_DISTINCTIVE)
+  })
+})
+
+describe("embeddingQuery", () => {
+  test("keeps short text unchanged and clips long text at a code point boundary", () => {
+    expect(MemoryTokens.embeddingQuery("分支命名规范")).toBe("分支命名规范")
+    const long = "字".repeat(MemoryTokens.EMBEDDING_QUERY_LIMIT + 10)
+    expect([...MemoryTokens.embeddingQuery(long)]).toHaveLength(MemoryTokens.EMBEDDING_QUERY_LIMIT)
+    const emoji = "😀".repeat(MemoryTokens.EMBEDDING_QUERY_LIMIT + 1)
+    expect([...MemoryTokens.embeddingQuery(emoji)]).toEqual(Array.from({ length: MemoryTokens.EMBEDDING_QUERY_LIMIT }, () => "😀"))
+  })
+})
+
 describe("evidenceCount", () => {
   test("a typed digit carries no evidence, even though numbered entries tokenize to it", () => {
     expect(MemoryTokens.evidenceCount(new Set(["1"]), ["1", "2", "3"])).toBe(0)

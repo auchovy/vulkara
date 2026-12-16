@@ -3,7 +3,7 @@ import { MemoryInject } from "./inject.js"
 import { MemoryLifecycle } from "./lifecycle.js"
 import { MemoryQuery } from "./query.js"
 import { resolveSettings } from "./settings.js"
-import { MemoryTokens, TURN_MIN_EVIDENCE, TURN_MIN_OVERLAP } from "./tokens.js"
+import { MemoryTokens, TURN_MIN_DISTINCTIVE } from "./tokens.js"
 import type {
   BrowseFilter,
   ChannelStatus,
@@ -114,11 +114,12 @@ export function createSubsystem(options: SubsystemOptions): Subsystem {
     }
     const fuzzy = await fuzzyChannel(input.query, input.scopes)
     const split =
-      fuzzy.status === "ran"
-        ? MemoryQuery.applyThreshold(fuzzy.ranked, fuzzy.threshold, fuzzy.topK)
+      fuzzy.vector.status === "ran"
+        ? MemoryQuery.applyThreshold(fuzzy.confirmed, settings.vectorThreshold, settings.vectorTopK)
         : { hits: [] as Hit[], near: [] as Hit[] }
-    const eligible = split.hits.filter((hit) => MemoryLifecycle.isInjectable(hit.record.type))
-    const fused = MemoryQuery.fuse([eligible], fuzzy.topK)
+    const triggerEligible = fuzzy.trigger.ranked.filter((hit) => MemoryLifecycle.isInjectable(hit.record.type))
+    const vectorEligible = split.hits.filter((hit) => MemoryLifecycle.isInjectable(hit.record.type))
+    const fused = MemoryQuery.fuse([triggerEligible, vectorEligible], settings.vectorTopK)
     const rendered = MemoryInject.renderBlock(
       fused.map((hit) => hit.record),
       settings.maxInjectedChars,
@@ -131,14 +132,17 @@ export function createSubsystem(options: SubsystemOptions): Subsystem {
         mode: settings.inject,
         scope: input.scopes.join("+"),
         query: input.query,
-        channels: { trigger: fuzzy.trigger, vector: fuzzy.vector, lexical: fuzzy.lexical },
-        triggerHits: fuzzy.channel === "trigger" ? ids(eligible) : [],
-        vectorHits: fuzzy.channel === "vector" ? ids(eligible) : [],
+        channels: { trigger: fuzzy.trigger.status, vector: fuzzy.vector.status, lexical: "skipped" },
+        triggerHits: ids(triggerEligible),
+        vectorHits: ids(vectorEligible),
         lexicalHits: [],
         injected: rendered.injected.map((record) => record.id),
         skipped: [
           ...fuzzy.evidenceMisses.map((hit) => ({ id: hit.record.id, reason: "no_evidence" as const })),
           ...split.near.map((hit) => ({ id: hit.record.id, reason: "below_threshold" as const })),
+          ...fuzzy.trigger.ranked
+            .filter((hit) => !MemoryLifecycle.isInjectable(hit.record.type))
+            .map((hit) => ({ id: hit.record.id, reason: "auto_inject_type" as const })),
           ...split.hits
             .filter((hit) => !MemoryLifecycle.isInjectable(hit.record.type))
             .map((hit) => ({ id: hit.record.id, reason: "auto_inject_type" as const })),
@@ -323,83 +327,52 @@ export function createSubsystem(options: SubsystemOptions): Subsystem {
   }
 
   /**
-   * The fuzzy half of the turn. Vectors when an embedder is configured; the lexical index when
-   * there is none AND as the fallback when embedding broke — a missing binary must not cost the
-   * turn its retrieval. `trigger` mode turns the fuzzy half off entirely: nothing but an exact
-   * surface form reaches the request then.
+   * The fuzzy half of the turn. Trigger lookup and vectors run independently and are fused later:
+   * a vector hit must never drop a trigger hit. The lexical index stays search-only. `trigger`
+   * mode turns the vector half off entirely: nothing but an exact surface form reaches the
+   * request then. A missing embedder or a failed embedding still leaves the trigger channel to
+   * carry the turn.
    */
   async function fuzzyChannel(query: string, scopes: readonly string[]): Promise<Fuzzy> {
-    if (settings.inject === "trigger" || options.embedder === undefined) return triggerFuzzy(query, scopes, "skipped")
-    const vector = await MemoryQuery.vectorRank(store, options.embedder, settings.vectorScanLimit, query, scopes)
-    if (vector.status !== "ran") return triggerFuzzy(query, scopes, vector.status)
-    const corroborated = corroborate(vector.ranked, query)
-    const corroboratedIDs = new Set(corroborated.map((hit) => hit.record.id))
-    const evidenceMisses = vector.ranked
-      .filter((hit) => hit.score >= settings.vectorThreshold && !corroboratedIDs.has(hit.record.id))
-      .slice(0, settings.vectorTopK)
-    const split = MemoryQuery.applyThreshold(corroborated, settings.vectorThreshold, settings.vectorTopK)
-    if (split.hits.length > 0)
+    const triggerPromise = MemoryQuery.triggerRank(store, query, scopes)
+    if (settings.inject === "trigger" || options.embedder === undefined) {
       return {
-        ranked: corroborated,
-        status: "ran",
-        channel: "vector",
-        threshold: settings.vectorThreshold,
-        topK: settings.vectorTopK,
-        trigger: "skipped",
-        vector: "ran",
-        lexical: "skipped",
-        evidenceMisses,
+        trigger: await triggerPromise,
+        vector: { ranked: [], status: "skipped" },
+        confirmed: [],
+        evidenceMisses: [],
       }
-    // Semantic retrieval returned nothing above the cut. Fall back to a whole surface form
-    // rather than token overlap: "帮我pp一下" must hit `pp` without splitting the sentence,
-    // and a bare "继续" must not drag in every note that happens to contain it.
-    return triggerFuzzy(query, scopes, "ran", evidenceMisses)
-  }
-
-  /** The precise fallback: one exact surface form (`pp`, `push code`, a quoted term) and
-   *  nothing else. `inject: "trigger"` uses it as the only channel. */
-  async function triggerFuzzy(
-    query: string,
-    scopes: readonly string[],
-    vector: ChannelStatus,
-    evidenceMisses: readonly Hit[] = [],
-  ): Promise<Fuzzy> {
-    const trigger = await MemoryQuery.triggerRank(store, query, scopes)
-    return {
-      ranked: trigger.ranked,
-      status: trigger.status,
-      channel: "trigger",
-      threshold: 1,
-      topK: settings.vectorTopK,
-      trigger: trigger.status,
-      vector,
-      lexical: "skipped",
-      evidenceMisses,
     }
+    const [trigger, vector] = await Promise.all([
+      triggerPromise,
+      MemoryQuery.vectorRank(store, options.embedder, settings.vectorScanLimit, query, scopes),
+    ])
+    if (vector.status !== "ran") return { trigger, vector, confirmed: [], evidenceMisses: [] }
+    const confirmed = corroborate(vector.ranked, query)
+    const confirmedIDs = new Set(confirmed.map((hit) => hit.record.id))
+    const evidenceMisses = vector.ranked
+      .filter((hit) => hit.score >= settings.vectorThreshold && !confirmedIDs.has(hit.record.id))
+      .slice(0, settings.vectorTopK)
+    return { trigger, vector, confirmed, evidenceMisses }
   }
 }
 
 interface Fuzzy {
-  readonly ranked: readonly Hit[]
-  readonly status: ChannelStatus
-  readonly channel: "vector" | "trigger"
-  readonly threshold: number
-  readonly topK: number
-  readonly trigger: ChannelStatus
-  readonly vector: ChannelStatus
-  readonly lexical: ChannelStatus
+  readonly trigger: MemoryQuery.Ranked
+  readonly vector: MemoryQuery.Ranked
+  readonly confirmed: readonly Hit[]
   readonly evidenceMisses: readonly Hit[]
 }
 
-/** 自动注入的向量候选必须带有充分的词汇佐证：真实记忆库里同主题长中文文本的余弦基线偏高，
- *  bge-base 对无关查询也能给到 0.6 以上，单靠绝对阈值分不开噪声与无关内容；同时要求查询
- *  覆盖率，避免长句里零星命中几个通用 bigram 就注入。显式 search 不走这个门禁。 */
+/** 自动注入的向量候选必须带有区分度的词汇佐证：真实记忆库里同主题长中文文本的余弦基线偏高
+ *  （无关长句可达 0.42–0.59），单靠绝对阈值分不开噪声与无关内容；旧的查询覆盖率门槛又会
+ *  因真实查询与记忆共享词很稀疏（整句只共享「文案」或「注释」）而漏掉正例。现在要求
+ *  `distinctiveEvidence >= TURN_MIN_DISTINCTIVE`：词 token 权重 2，非通用 CJK bigram 权重 1，
+ *  通用 bigram 权重 0；余弦阈值作为辅助在 applyThreshold 中生效。显式 search 不走这个门禁。 */
 function corroborate(ranked: readonly Hit[], query: string): Hit[] {
   const tokens = new Set(MemoryTokens.tokenize(query))
   return ranked.filter(
-    (hit) =>
-      MemoryTokens.evidenceCount(tokens, hit.record.tokens) >= TURN_MIN_EVIDENCE &&
-      MemoryTokens.tokenOverlap(tokens, hit.record.tokens) >= TURN_MIN_OVERLAP,
+    (hit) => MemoryTokens.distinctiveEvidence(tokens, hit.record.tokens) >= TURN_MIN_DISTINCTIVE,
   )
 }
 

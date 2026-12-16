@@ -147,10 +147,10 @@ describe("memory plugin injection", () => {
       const turn = yield* Effect.promise(() => service.subsystem.onTurn({ query: "分支命名规范", scopes: ["global"] }))
       expect(turn.injectBlock).toContain("用短横线分隔")
       expect(turn.injectBlock.length).toBeLessThanOrEqual(400)
-      // The fuzzy half is trigger-then-vector. With the embedder reachable the vector channel
-      // wins and trigger reports skipped, so assert that exactly one of the two ran; the
-      // lexical channel is search-only and always reports skipped on a turn lookup.
-      expect([turn.decision.channels.trigger, turn.decision.channels.vector]).toContain("ran")
+      // Trigger and vector run independently now; the trigger channel always runs in
+      // trigger+vector mode, and the lexical channel is search-only and always skipped on a turn.
+      expect(turn.decision.channels.trigger).toBe("ran")
+      expect([turn.decision.channels.vector, "skipped"]).toContain(turn.decision.channels.vector)
       expect(turn.decision.channels.lexical).toBe("skipped")
       const miss = yield* Effect.promise(() => service.subsystem.onTurn({ query: "今天天气怎么样", scopes: ["global"] }))
       expect(miss.entries).toHaveLength(0)
@@ -243,6 +243,76 @@ describe("memory plugin injection", () => {
       yield* hooks.trigger("session", "context", synthetic)
       expect(synthetic.injected?.some((entry) => entry.key === "memory") ?? false).toBe(false)
       expect(injectedTail(synthetic, "msg_synthetic")).toBe("")
+    }),
+  )
+
+  it.effect("harness-generated prompts never become the retrieval query", () =>
+    Effect.gen(function* () {
+      const sessions = yield* Session.Service
+      const location = yield* Location.Service
+      const session = yield* sessions.create({ location: { directory: location.directory } })
+      const subagentSession = yield* sessions.create({ location: { directory: location.directory }, subagent: true })
+      const hooks = yield* PluginHooks.Service
+      yield* activate
+
+      const rpc = yield* Rpc.Service
+      const saved = (yield* rpc.call("vulkara.memory", "save", {
+        scope: "global",
+        projectID: null,
+        text: "分支命名规范：用短横线分隔，禁止斜杠和类型前缀",
+        tags: ["git"],
+      })) as { entry: { id: string } }
+      const service = yield* MemoryService.Service
+      yield* Effect.promise(() => service.subsystem.addTrigger(saved.entry.id, "分支命名规范"))
+
+      const cases: Array<{
+        readonly messageID: string
+        readonly sessionID: Session.ID
+        readonly text: string
+        readonly metadata?: Record<string, unknown>
+      }> = [
+        {
+          messageID: "msg_delivery",
+          sessionID: session.id,
+          text: "⟦cross-session message⟧ 分支命名规范",
+          metadata: { delivery: { kind: "session.delivery", id: "msg_x" } },
+        },
+        {
+          messageID: "msg_schedule",
+          sessionID: session.id,
+          text: "分支命名规范",
+          metadata: { schedule: { id: "sch_1" } },
+        },
+        {
+          messageID: "msg_goal",
+          sessionID: session.id,
+          text: "分支命名规范",
+          metadata: { source: "goal", goalID: "goal_1" },
+        },
+        {
+          messageID: "msg_subagent_session",
+          sessionID: subagentSession.id,
+          text: "分支命名规范",
+        },
+        {
+          messageID: "msg_subagent_prefix",
+          sessionID: session.id,
+          text: "You are a subagent created by another session. 分支命名规范",
+        },
+      ]
+      for (const item of cases) {
+        yield* hooks.trigger("session", "prompt", {
+          sessionID: item.sessionID,
+          messageID: SessionMessage.ID.make(item.messageID),
+          prompt: { text: item.text },
+          metadata: item.metadata,
+          delivery: "steer",
+        })
+        const turn = context(item.sessionID, item.messageID, item.text)
+        yield* hooks.trigger("session", "context", turn)
+        expect(turn.injected?.some((entry) => entry.key === "memory") ?? false).toBe(false)
+        expect(injectedTail(turn, item.messageID)).toBe("")
+      }
     }),
   )
 })

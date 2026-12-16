@@ -54,13 +54,13 @@ describe("vector channel — trigger+vector mode", () => {
     expect(turn.decision.vectorHits).toHaveLength(0)
   })
 
-  test("a vector hit is reported as a vector hit, not a trigger hit", async () => {
+  test("a trigger hit is reported alongside the vector channel instead of being replaced", async () => {
     const memory = await seeded({ embedder: true, settings: { ...FAKE, vectorThreshold: 0.05 } })
     const turn = await memory.onTurn({ query: "pp", scopes: SCOPES })
     expect(turn.entries.map((record) => record.id)).toContain("mem_pp")
-    // The vector channel answered first, so the trigger fallback did not run.
-    expect(turn.decision.vectorHits).toContain("mem_pp")
-    expect(turn.decision.triggerHits).toEqual([])
+    // Trigger lookup always runs in trigger+vector mode now; a non-empty vector list no longer
+    // hides it.
+    expect(turn.decision.triggerHits).toContain("mem_pp")
   })
 
   test("a high cosine without lexical evidence is skipped as no_evidence", async () => {

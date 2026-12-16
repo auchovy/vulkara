@@ -317,7 +317,11 @@ export const Plugin = define({
     // grew. Note: text captured pre-mutation, so a later prompt hook's edits don't reach here.
     const promptTexts = new Map<string, string>()
     yield* ctx.session.hook("prompt", (event) =>
-      Effect.sync(() => {
+      Effect.gen(function* () {
+        const session = yield* ctx.session
+          .get({ sessionID: event.sessionID })
+          .pipe(Effect.orElseSucceed(() => undefined))
+        if (session === undefined || isSyntheticPrompt(event, session)) return
         if (promptTexts.size > 200) promptTexts.clear()
         promptTexts.set(String(event.messageID), event.prompt.text)
       }),
@@ -394,6 +398,36 @@ export const Plugin = define({
  *  string is a dead entry. Reject it at the boundary instead of storing it. */
 function combinedTrigger(triggers: readonly string[] | undefined): string | undefined {
   return triggers?.find((trigger) => /[/,、;；]/.test(trigger))
+}
+
+/** Harness-generated prompts that arrive through the same hook as a human turn but carry no user
+ *  intent to retrieve against: cross-session deliveries, schedules, goal kickoffs, subagent
+ *  sessions, and conversation checkpoints. Metadata and `Session.subagent` are authoritative; the
+ *  text prefixes are only a fallback for callers that do not mark their synthetic prompt yet
+ *  (notably command-defined subagents). */
+const SYNTHETIC_PROMPT_PREFIXES = [
+  "You are a subagent created by another session.",
+  "⟦cross-session message⟧",
+  "⟦跨会话消息⟧",
+  "<conversation-checkpoint>",
+] as const
+
+function isSyntheticPrompt(
+  event: { readonly metadata?: Record<string, unknown>; readonly prompt: { readonly text: string } },
+  session: { readonly subagent?: boolean },
+): boolean {
+  if (session.subagent === true) return true
+  const metadata = event.metadata
+  if (metadata !== undefined) {
+    // A composer prompt carries displayText/comments/attachments/agent/model only; the harness
+    // marks cross-session envelopes with `delivery`, schedules with `schedule`, and goal/subagent
+    // kickoffs with `source`.
+    if (metadata.delivery !== undefined || metadata.schedule !== undefined) return true
+    if (typeof metadata.source === "string") return true
+    if (metadata.synthetic === true || metadata.system === true) return true
+  }
+  const text = event.prompt.text.trimStart()
+  return SYNTHETIC_PROMPT_PREFIXES.some((prefix) => text.startsWith(prefix))
 }
 
 function info(record: MemoryRecord): EntryInfo {
