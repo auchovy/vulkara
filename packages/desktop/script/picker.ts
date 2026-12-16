@@ -12,12 +12,13 @@ const clientPath = "/__vite_vulkara_picker_client.js"
 const virtualClient = "virtual:vulkara-picker/client"
 
 /**
- * A development-only element picker: press Cmd/Ctrl+Shift+K, hover any component, and copy the
- * selected element's source path and line to the clipboard.
+ * A development-only element picker: press Cmd/Ctrl+K to pick one element or Cmd/Ctrl+Shift+K to
+ * pick several, type a note, and copy each selected element's source path and line with that note
+ * to the clipboard.
  *
  * Every lowercase JSX element is tagged with its source path and line, so the client never needs the
  * dev service. The upstream OpenCode picker this replaced created agent sessions from a floating
- * card; this fork only ever copied the source marker, so the card, its endpoint and its session
+ * card; this fork only ever copied source markers, so the card, its endpoint and its session
  * bookkeeping are gone and nothing here talks to the network.
  */
 export function pickerPlugin() {
@@ -150,10 +151,181 @@ pointer.append(pointerDot);
 host.append(outline, label, pointer);
 document.body.append(host);
 
+const popupStyle = document.createElement("style");
+popupStyle.textContent = \`
+[data-vulkara-picker-note] {
+  position: fixed;
+  display: none;
+  z-index: 2147483647;
+  box-sizing: border-box;
+  width: 320px;
+  max-width: calc(100vw - 16px);
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 0;
+  border-radius: var(--radius-popover, 12px);
+  background: var(--v2-material-surface-strong, #1d1b23);
+  backdrop-filter: var(--v2-material-blur-thick, blur(30px) saturate(180%));
+  -webkit-backdrop-filter: var(--v2-material-blur-thick, blur(30px) saturate(180%));
+  box-shadow:
+    0 0 0 var(--hairline, 0.5px) var(--v2-border-border-base, rgba(255, 255, 255, 0.1)),
+    var(--v2-elevation-floating, 0 8px 16px rgba(0, 0, 0, 0.24));
+  color: var(--v2-text-text-base, #eeeaf5);
+  font-family: var(--font-family-sans, sans-serif);
+  pointer-events: auto;
+  cursor: default;
+  transform-origin: top left;
+  animation: vulkaraPickerNoteIn 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-vulkara-picker-note][data-open] {
+  display: flex;
+}
+[data-vulkara-picker-note] [data-slot="source"] {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-family: var(--font-family-mono, monospace);
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--v2-text-text-muted, #9b96a6);
+}
+[data-vulkara-picker-note] [data-slot="source"]::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill, 999px);
+  background: var(--v2-text-text-accent, #7c5cff);
+}
+[data-vulkara-picker-note] [data-slot="source-text"] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-vulkara-picker-note] [data-slot="input"] {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-lg, 12px);
+  background: var(--v2-background-bg-base, #141217);
+  box-shadow: var(--v2-elevation-input, 0 0 0 0.5px rgba(255, 255, 255, 0.16));
+  outline: 1px solid transparent;
+  outline-offset: -1px;
+  appearance: none;
+  color: var(--v2-text-text-base, #eeeaf5);
+  font-family: var(--font-family-sans, sans-serif);
+  font-size: 13px;
+  line-height: 20px;
+  transition:
+    outline-color 85ms ease-out,
+    box-shadow 85ms ease-out;
+}
+[data-vulkara-picker-note] [data-slot="input"]::placeholder {
+  color: var(--v2-text-text-faint, #6f6a79);
+}
+[data-vulkara-picker-note] [data-slot="input"]:focus {
+  outline-color: var(--v2-border-border-focus, #7c5cff);
+  box-shadow: none;
+}
+[data-vulkara-picker-note] [data-slot="footer"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--v2-text-text-faint, #6f6a79);
+  font-size: 11px;
+  line-height: 16px;
+}
+[data-vulkara-picker-note] [data-slot="status"]:empty {
+  display: none;
+}
+[data-vulkara-picker-note] [data-slot="hints"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+[data-vulkara-picker-note] kbd {
+  display: inline-block;
+  margin-inline-end: 4px;
+  padding: 0 4px;
+  border-radius: var(--radius-xs, 4px);
+  background: var(--v2-background-bg-layer-02, rgba(255, 255, 255, 0.08));
+  color: var(--v2-text-text-muted, #9b96a6);
+  font-family: var(--font-family-mono, monospace);
+  font-size: 11px;
+  line-height: 16px;
+}
+@keyframes vulkaraPickerNoteIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-vulkara-picker-note] {
+    animation: none;
+  }
+}
+\`;
+document.head.append(popupStyle);
+
+const kbd = (text) => {
+  const el = document.createElement("kbd");
+  el.textContent = text;
+  return el;
+};
+
+const popup = document.createElement("div");
+popup.setAttribute("data-vulkara-picker-note", "");
+
+const sourceText = document.createElement("span");
+sourceText.setAttribute("data-slot", "source-text");
+
+const sourceRow = document.createElement("div");
+sourceRow.setAttribute("data-slot", "source");
+sourceRow.append(sourceText);
+
+const input = document.createElement("input");
+input.setAttribute("data-slot", "input");
+input.placeholder = "添加说明…";
+
+const status = document.createElement("span");
+status.setAttribute("data-slot", "status");
+
+const enterHint = document.createElement("span");
+enterHint.append(kbd("Enter"), "复制");
+const escHint = document.createElement("span");
+escHint.append(kbd("Esc"), "取消");
+const hints = document.createElement("div");
+hints.setAttribute("data-slot", "hints");
+hints.append(enterHint, escHint);
+
+const footer = document.createElement("div");
+footer.setAttribute("data-slot", "footer");
+footer.append(status, hints);
+
+popup.append(sourceRow, input, footer);
+document.body.append(popup);
+
 const cursor = document.createElement("style");
 cursor.textContent = "* { cursor: none !important; }";
 
 let active = false;
+let mode = null;
+let pending = null;
+let entries = [];
+let suppressClick = false;
 
 const marker = (target) =>
   target instanceof Element ? target.closest("[" + attribute + "]") : undefined;
@@ -163,19 +335,48 @@ const hide = () => {
   label.style.display = "none";
 };
 
+const showPointer = () => {
+  host.style.display = "block";
+  pointer.style.display = "block";
+  if (!cursor.isConnected) document.head.append(cursor);
+};
+
+const hidePointer = () => {
+  pointer.style.display = "none";
+  cursor.remove();
+};
+
+const closePopup = () => {
+  popup.removeAttribute("data-open");
+};
+
 const deactivate = () => {
   active = false;
+  mode = null;
+  pending = null;
+  entries = [];
+  closePopup();
   host.style.display = "none";
   pointer.style.display = "none";
   cursor.remove();
   hide();
 };
 
-const activate = () => {
+const activate = (nextMode) => {
   active = true;
-  host.style.display = "block";
-  pointer.style.display = "block";
-  document.head.append(cursor);
+  mode = nextMode;
+  pending = null;
+  entries = [];
+  closePopup();
+  hide();
+  showPointer();
+};
+
+const resumePicking = () => {
+  pending = null;
+  closePopup();
+  hide();
+  showPointer();
 };
 
 const toast = (text) => {
@@ -228,48 +429,186 @@ window.addEventListener("pointermove", (event) => {
 
   pointer.style.left = event.clientX + "px";
   pointer.style.top = event.clientY + "px";
-  track(event);
+
+  if (pending === null) track(event);
 }, true);
 
-window.addEventListener("click", async (event) => {
-  if (!active) return;
+const ask = (event, source) => {
+  pending = source;
+  hidePointer();
+  host.style.display = "block";
+  sourceText.textContent = source;
+  status.textContent = mode === "batch" && entries.length > 0 ? "已选 " + entries.length + " 项" : "";
+  input.value = "";
+  popup.setAttribute("data-open", "");
 
+  const x = event.clientX || window.innerWidth / 2;
+  const y = event.clientY || window.innerHeight / 2;
+  const width = popup.offsetWidth;
+  const height = popup.offsetHeight;
+  let top = y + 14;
+  if (top + height > window.innerHeight - 8) top = y - height - 10;
+  popup.style.left = Math.max(8, Math.min(x, window.innerWidth - width - 8)) + "px";
+  popup.style.top = Math.max(8, Math.min(top, window.innerHeight - height - 8)) + "px";
+  input.focus();
+};
+
+const pick = (event) => {
   event.preventDefault();
   event.stopImmediatePropagation();
 
   const target = marker(event.target);
   const source = target?.getAttribute(attribute);
 
-  deactivate();
-
-  if (!source) {
+  if (!target || !source) {
+    if (mode === "single") deactivate();
     toast("No source marker on this element");
     return;
   }
 
+  track(event);
+  ask(event, source);
+};
+
+const copy = async (text, path) => {
   try {
-    await navigator.clipboard.writeText(source);
-    toast("Copied " + source);
+    await navigator.clipboard.writeText(text);
+    toast("Copied " + path);
   } catch {
-    toast("Could not copy " + source);
+    toast("Could not copy " + path);
   }
+};
+
+const commit = async () => {
+  if (pending === null) return;
+
+  const source = pending;
+  const single = mode === "single";
+
+  entries.push({ source, note: input.value });
+
+  const line = (entry) => "\`" + entry.source + "\`" + (entry.note ? ": " + entry.note : "");
+  const text =
+    entries.length === 1
+      ? line(entries[0])
+      : entries.map((entry, index) => index + 1 + ". " + line(entry)).join("\\n");
+  if (single) deactivate();
+  else resumePicking();
+
+  await copy(text, source);
+};
+
+const cancelPending = () => {
+  if (pending === null) return;
+
+  if (mode === "single") deactivate();
+  else resumePicking();
+};
+
+// Picking on pointerdown also reaches disabled controls, which receive pointer events but no click.
+window.addEventListener("pointerdown", (event) => {
+  if (!active) return;
+
+  if (event.target instanceof Node && popup.contains(event.target)) {
+    event.stopImmediatePropagation();
+    if (event.target !== input) {
+      event.preventDefault();
+      input.focus();
+    }
+    return;
+  }
+
+  if (pending !== null) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    input.focus();
+    return;
+  }
+
+  suppressClick = true;
+  pick(event);
 }, true);
 
+// An enabled control's click still dispatches after its pointerdown was canceled, so swallow it
+// once; a disabled control sends no click, and the timer drops the stale guard.
+window.addEventListener("pointerup", () => {
+  if (!suppressClick) return;
+
+  setTimeout(() => {
+    suppressClick = false;
+  }, 0);
+}, true);
+
+window.addEventListener("click", (event) => {
+  if (active && event.target instanceof Node && popup.contains(event.target)) {
+    event.stopImmediatePropagation();
+    return;
+  }
+
+  if (suppressClick) {
+    suppressClick = false;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    return;
+  }
+
+  if (!active) return;
+
+  if (pending !== null) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    return;
+  }
+
+  // Keyboard activation fires click without pointerdown.
+  pick(event);
+}, true);
+
+input.addEventListener("keydown", (event) => {
+  event.stopPropagation();
+
+  if (event.isComposing) return;
+
+  if (event.key === "Enter") {
+    event.preventDefault();
+    void commit();
+    return;
+  }
+
+  if (event.key === "Escape") {
+    event.preventDefault();
+    cancelPending();
+  }
+});
+
 window.addEventListener("keydown", (event) => {
-  if ((event.metaKey || event.ctrlKey) && event.shiftKey && event.code === "KeyK") {
+  if (pending !== null && event.target instanceof Node && popup.contains(event.target)) {
+    if (!event.isComposing && event.key === "Enter") {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      void commit();
+      return;
+    }
+  }
+
+  if ((event.metaKey || event.ctrlKey) && !event.altKey && event.code === "KeyK") {
     event.preventDefault();
     event.stopImmediatePropagation();
 
-    if (active) deactivate();
-    else activate();
+    const next = event.shiftKey ? "batch" : "single";
+
+    if (active && mode === next) deactivate();
+    else activate(next);
 
     return;
   }
 
-  if (event.key === "Escape" && active) {
+  if (event.key === "Escape" && active && !event.isComposing) {
     event.preventDefault();
     event.stopImmediatePropagation();
-    deactivate();
+
+    if (pending !== null) cancelPending();
+    else deactivate();
   }
 }, true);
 `

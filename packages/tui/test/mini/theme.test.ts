@@ -152,7 +152,7 @@ test.each(["light", "dark"] as const)("preserves %s monochrome terminal defaults
 
 test.each(["light", "dark"] as const)("uses shared %s defaults and named built-in themes", async (mode) => {
   const colors = terminalColors({}, mode)
-  for (const name of [undefined, "opencode"] as const) {
+  for (const name of [undefined, "vulkara"] as const) {
     const theme = await resolveRunTheme(renderer({ colors }), { name, mode })
     const expected = resolveThemeDocument(getVulkaraTheme(), mode)
     try {
@@ -348,7 +348,7 @@ test.each(["light", "dark"] as const)("follows physical %s mode over opposite co
   }
 })
 
-test.each(["system", "opencode"])(
+test.each(["system", "vulkara"])(
   "prefers a new renderer mode over cached %s colors after failed probes",
   async (name) => {
     const colors = terminalColors()
@@ -394,7 +394,7 @@ test("retains a usable system palette after background-only and empty probes", a
   }
 })
 
-test.each(["system", "opencode"])(
+test.each(["system", "vulkara"])(
   "retains and refreshes the %s scrollback palette across probe failures",
   async (name) => {
     const input = { fail: false, colors: terminalColors() }

@@ -25,7 +25,7 @@ let vulkaraTheme: (ThemeDocument & {
 
 export function getVulkaraTheme() {
   if (vulkaraTheme) return vulkaraTheme
-  const document = parseThemeDocument(vulkara, "opencode") as NonNullable<typeof vulkaraTheme>
+  const document = parseThemeDocument(vulkara, "vulkara") as NonNullable<typeof vulkaraTheme>
   vulkaraTheme = document
   return document
 }
