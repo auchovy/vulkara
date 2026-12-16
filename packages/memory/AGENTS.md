@@ -25,8 +25,10 @@ network, or a session lives in `@vulkara/core` adapters that implement the ports
   the fake: relevant query/entry pairs score 0.12-0.27 and the unrelated noise floor reaches
   ~0.20 on a bulk corpus. Never "fix" a test by moving `DEFAULT_SETTINGS` toward the fake's
   range — override `settings` locally instead, as `test/vector.test.ts` and the `test/metrics.test.ts`
-  sweep do. The real operating point is calibrated: `spike/real-vector.ts` against bge-small-zh-v1.5
-  (llama-server) sets `vectorThreshold: 0.4` (see `DEFAULT_SETTINGS`).
+  sweep do. The real operating point is calibrated: `spike/real-vector.ts` against the primary
+  bge-base-zh-v1.5 (llama-server) keeps `vectorThreshold: 0.4` as the golden-set recall floor
+  (see `DEFAULT_SETTINGS`), and retrieval requires lexical corroboration (`TURN_MIN_EVIDENCE`)
+  because real homogeneous Chinese memory corpora inflate unrelated cosines to 0.5-0.63.
 
 ## Acceptance Gate
 
@@ -47,10 +49,13 @@ network, or a session lives in `@vulkara/core` adapters that implement the ports
   stability 1.0; vector-equipped inject recall ≥ 2× the old key-ordered window (measured 0.889
   vs 0.33) and search recall ≥ 0.9 vs the old substring match (measured 0.12). Fake-calibrated
   vector gates (inject recall ≥ 0.66, search ≥ 0.9 — measured 0.889 / 1.0 at threshold 0.12):
-  the fake is not semantic, so no per-case semantic assertion rides on it. The real operating point was measured 2026-11-26 with `spike/real-vector.ts` (needs a
-  running `llama-server --embedding`, not part of `bun test`): recall 1.0, search@5 1.0, false
-  injection 0, mean 264 chars, byte stability 1.0 at threshold 0.4. Lowering a gate is a
-  decision, not a test fix: state the measured before/after.
+  the fake is not semantic, so no per-case semantic assertion rides on it. The real operating point was measured 2026-12-16 with `spike/real-vector.ts` on
+  bge-base-zh-v1.5 (needs a running `llama-server --embedding`, not part of `bun test`; the
+  script now includes `INJECT_GOLD` so semantic auto-inject cases count): recall 1.0, precision
+  0.9, search@5 1.0, false injection 0, mean 221 chars, byte stability 1.0 at threshold 0.4.
+  Threshold 0.45 drops semantic recall to 0.667, so 0.4 is the floor until a different model
+  or scoring normalization is calibrated. Lowering a gate is a decision, not a test fix:
+  state the measured before/after.
 - The bulk corpus must survive its own dedup: 400 fillers must yield 400 inserts (measured
   worst pair containment 0.70 vs the 0.85 gate). Repeating whole topic sentences inside filler
   text collapses the corpus (measured 400 → 153 and → 246 with earlier templates) and silently
@@ -61,9 +66,9 @@ network, or a session lives in `@vulkara/core` adapters that implement the ports
   when an embedder is configured. The semantic gate exists because containment is lexical:
   measured 2026-11 in the live corpus, six paraphrases of one "pp" habit saved by different
   models in different sessions each passed the 0.85 gate and all six injected on every turn.
-  The 0.92 default is a conservative placeholder, NOT yet calibrated against bge-small-zh —
-  the fake embedder is not semantic and dev runs carry no embedder. Calibrate with a spike
-  before moving it, same rule as `vectorThreshold`.
+  The 0.92 default is a conservative placeholder, NOT yet calibrated against the real bge
+  models — the fake embedder is not semantic and dev runs carry no embedder. Calibrate with a
+  spike before moving it, same rule as `vectorThreshold`.
 
 ## Layout
 
@@ -91,7 +96,16 @@ network, or a session lives in `@vulkara/core` adapters that implement the ports
   reach the request. The old "every step, up to the budget" full-scan window is gone for good
   — do not reintroduce it.
 - The turn runs the vector channel first and falls back to trigger-exact only when it returns
-  nothing above `vectorThreshold`. The fallback looks up the whole surface forms the query
+  nothing above `vectorThreshold`. A vector candidate participates in auto-injection only when
+  the query and entry share lexical evidence: `evidenceCount >= TURN_MIN_EVIDENCE` (one word
+  token or two distinct CJK bigrams) AND `tokenOverlap >= TURN_MIN_OVERLAP` (at least 20% of the
+  query's tokens appear in the entry); candidates that fail it are logged as `no_evidence`.
+  Explicit `search` does not apply this gate — semantic search stays lenient. This is the guard
+  for real homogeneous corpora where bge-base gives unrelated long Chinese sentences cosine
+  0.5-0.63 while golden relevant pairs start at 0.43 — a pure threshold either injects noise or
+  drops recall (live `memory_log`, 2026-12-16: seq 4250 injected 3 unrelated memories; measured
+  across all 716 logged vector-hit turns, gate cuts 673 turns to 41, mostly topic-relevant).
+  The fallback looks up the whole surface forms the query
   carries (`surfaceForms`) in `memory_trigger`. A trigger exists only when the model declared
   it on save or update: nothing is mined out of the entry's text, because an inferred form is a
   promise the entry never made ("pp/cc" answered neither "pp" nor "cc"). Each declared form is

@@ -1,10 +1,10 @@
 import { DEFAULT_SETTINGS, MemoryEvaluate, MemoryReference, MemorySubsystem } from "../src/index.js"
 import type { Embedder, Settings } from "../src/index.js"
-import { CORPUS, fixedClock, NO_MATCH_QUERIES, PROJECT, SCOPES, SEARCH_GOLD, TURN_GOLD } from "../test/fixtures.js"
+import { CORPUS, fixedClock, INJECT_GOLD, NO_MATCH_QUERIES, PROJECT, SCOPES, SEARCH_GOLD } from "../test/fixtures.js"
 import type { SeedInput } from "../test/fixtures.js"
 
 /**
- * Golden-set spike against the real bge-large-zh-v1.5 vectors (llama.cpp `llama-server
+ * Golden-set spike against the real bge-base-zh-v1.5 vectors (llama.cpp `llama-server
  * --embedding`, OpenAI-compatible /v1/embeddings). This is where the operating point comes
  * from: which vectorThreshold separates relevant from noise on a 421-entry corpus, and whether
  * trigger+vector injection alone reaches the recall gate or the block must fuse the lexical
@@ -39,8 +39,9 @@ async function request(inputs: readonly string[]): Promise<number[][]> {
   return out
 }
 
+// 注入召回必须把语义黄金集一起算进来，之前漏了 SEMANTIC_GOLD，门禁只测到 trigger 命中。
 const GOLD: MemoryEvaluate.GoldenCase[] = [
-  ...TURN_GOLD.map((item) => ({ query: item.query, expect: item.expect, via: item.via })),
+  ...INJECT_GOLD.map((item) => ({ query: item.query, expect: item.expect, via: item.via })),
   ...SEARCH_GOLD.map((item) => ({ query: item.query, expect: item.expect, autoInjectForbidden: true })),
 ]
 const OPTIONS: MemoryEvaluate.EvaluationOptions = { cases: GOLD, negatives: NO_MATCH_QUERIES, searchK: 5, repeats: 2 }

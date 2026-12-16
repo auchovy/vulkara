@@ -102,10 +102,10 @@ export const DEFAULT_SETTINGS: Settings = {
   lexicalScanLimit: 500,
   maxEntries: 200,
   vectorTopK: 3,
-  // Calibrated 2026-11-26 by `spike/real-vector.ts` on the 421-entry golden corpus with the
-  // real bge-small-zh-v1.5: gold query/entry pairs score 0.449-0.769, best unrelated pairs
-  // 0.379-0.553, and no unrelated query injects anything at this cut (recall 1.0, false
-  // injection 0, mean 264 chars). Raising it to 0.45 already loses a gold pair.
+  // 门槛是黄金集相关对的下界：2026-12-16 在 421 条黄金语料上用主模型 bge-base-zh-v1.5 复测，
+  // 相关对 0.383-0.750、无关查询最高 0.302，0.4 保持全召回。但真实库里同主题长中文记忆的余弦
+  // 基线会抬到 0.5-0.63（无关查询也能过），单靠阈值无法分开；因此自动注入的向量候选还要通过
+  // 词汇佐证门槛（evidenceCount 与 tokenOverlap），显式 search 不受此限制。
   vectorThreshold: 0.4,
   vectorScanLimit: 10_000,
   sessionIndex: "off",
@@ -186,7 +186,7 @@ export type ChannelStatus = "ran" | "skipped" | "failed"
 
 /** Why a retrieved candidate stayed out of this turn's block. `memory_log` attributes misses
  *  from these; only reasons the subsystem actually produces belong here. */
-export type MissReason = "below_threshold" | "auto_inject_type" | "budget"
+export type MissReason = "below_threshold" | "no_evidence" | "auto_inject_type" | "budget"
 
 export interface TurnDecision {
   readonly mode: Settings["inject"]

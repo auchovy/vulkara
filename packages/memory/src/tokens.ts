@@ -66,6 +66,11 @@ const CJK_TOKEN = /^[\p{Script=Han}]+$/u
  *  typed digit. Only tokens holding a letter or underscore count. */
 const WORD_TOKEN = /[\p{L}_]/u
 
+/** 回合自动注入的词汇佐证门槛：`evidenceCount` 排除单个 bigram 巧合，`tokenOverlap` 排除
+ *  长句里零星命中「用户」「会话」这类通用词——真实库中这类命中会把无关长句抬进注入块。 */
+export const TURN_MIN_EVIDENCE = 2
+export const TURN_MIN_OVERLAP = 0.2
+
 /**
  * Evidence toward turn auto-injection, not a ranking score. CJK runs tokenize to
  * segmentation-free bigrams, so one shared bigram ("继续" inside "…气泡下方继续") is a

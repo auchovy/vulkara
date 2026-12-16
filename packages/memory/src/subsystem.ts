@@ -3,7 +3,7 @@ import { MemoryInject } from "./inject.js"
 import { MemoryLifecycle } from "./lifecycle.js"
 import { MemoryQuery } from "./query.js"
 import { resolveSettings } from "./settings.js"
-import { MemoryTokens } from "./tokens.js"
+import { MemoryTokens, TURN_MIN_EVIDENCE, TURN_MIN_OVERLAP } from "./tokens.js"
 import type {
   BrowseFilter,
   ChannelStatus,
@@ -137,6 +137,7 @@ export function createSubsystem(options: SubsystemOptions): Subsystem {
         lexicalHits: [],
         injected: rendered.injected.map((record) => record.id),
         skipped: [
+          ...fuzzy.evidenceMisses.map((hit) => ({ id: hit.record.id, reason: "no_evidence" as const })),
           ...split.near.map((hit) => ({ id: hit.record.id, reason: "below_threshold" as const })),
           ...split.hits
             .filter((hit) => !MemoryLifecycle.isInjectable(hit.record.type))
@@ -331,10 +332,15 @@ export function createSubsystem(options: SubsystemOptions): Subsystem {
     if (settings.inject === "trigger" || options.embedder === undefined) return triggerFuzzy(query, scopes, "skipped")
     const vector = await MemoryQuery.vectorRank(store, options.embedder, settings.vectorScanLimit, query, scopes)
     if (vector.status !== "ran") return triggerFuzzy(query, scopes, vector.status)
-    const split = MemoryQuery.applyThreshold(vector.ranked, settings.vectorThreshold, settings.vectorTopK)
+    const corroborated = corroborate(vector.ranked, query)
+    const corroboratedIDs = new Set(corroborated.map((hit) => hit.record.id))
+    const evidenceMisses = vector.ranked
+      .filter((hit) => hit.score >= settings.vectorThreshold && !corroboratedIDs.has(hit.record.id))
+      .slice(0, settings.vectorTopK)
+    const split = MemoryQuery.applyThreshold(corroborated, settings.vectorThreshold, settings.vectorTopK)
     if (split.hits.length > 0)
       return {
-        ranked: vector.ranked,
+        ranked: corroborated,
         status: "ran",
         channel: "vector",
         threshold: settings.vectorThreshold,
@@ -342,16 +348,22 @@ export function createSubsystem(options: SubsystemOptions): Subsystem {
         trigger: "skipped",
         vector: "ran",
         lexical: "skipped",
+        evidenceMisses,
       }
     // Semantic retrieval returned nothing above the cut. Fall back to a whole surface form
     // rather than token overlap: "帮我pp一下" must hit `pp` without splitting the sentence,
     // and a bare "继续" must not drag in every note that happens to contain it.
-    return triggerFuzzy(query, scopes, "ran")
+    return triggerFuzzy(query, scopes, "ran", evidenceMisses)
   }
 
   /** The precise fallback: one exact surface form (`pp`, `push code`, a quoted term) and
    *  nothing else. `inject: "trigger"` uses it as the only channel. */
-  async function triggerFuzzy(query: string, scopes: readonly string[], vector: ChannelStatus): Promise<Fuzzy> {
+  async function triggerFuzzy(
+    query: string,
+    scopes: readonly string[],
+    vector: ChannelStatus,
+    evidenceMisses: readonly Hit[] = [],
+  ): Promise<Fuzzy> {
     const trigger = await MemoryQuery.triggerRank(store, query, scopes)
     return {
       ranked: trigger.ranked,
@@ -362,6 +374,7 @@ export function createSubsystem(options: SubsystemOptions): Subsystem {
       trigger: trigger.status,
       vector,
       lexical: "skipped",
+      evidenceMisses,
     }
   }
 }
@@ -375,6 +388,19 @@ interface Fuzzy {
   readonly trigger: ChannelStatus
   readonly vector: ChannelStatus
   readonly lexical: ChannelStatus
+  readonly evidenceMisses: readonly Hit[]
+}
+
+/** 自动注入的向量候选必须带有充分的词汇佐证：真实记忆库里同主题长中文文本的余弦基线偏高，
+ *  bge-base 对无关查询也能给到 0.6 以上，单靠绝对阈值分不开噪声与无关内容；同时要求查询
+ *  覆盖率，避免长句里零星命中几个通用 bigram 就注入。显式 search 不走这个门禁。 */
+function corroborate(ranked: readonly Hit[], query: string): Hit[] {
+  const tokens = new Set(MemoryTokens.tokenize(query))
+  return ranked.filter(
+    (hit) =>
+      MemoryTokens.evidenceCount(tokens, hit.record.tokens) >= TURN_MIN_EVIDENCE &&
+      MemoryTokens.tokenOverlap(tokens, hit.record.tokens) >= TURN_MIN_OVERLAP,
+  )
 }
 
 /** Alternates two ranked lists, preserving each list's internal order. */

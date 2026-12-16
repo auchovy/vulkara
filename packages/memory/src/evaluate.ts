@@ -24,7 +24,7 @@ export interface EvaluationOptions {
   readonly repeats?: number
 }
 
-export type Attribution = "hit" | "below_threshold" | "auto_inject_type" | "budget" | "never_sought"
+export type Attribution = "hit" | "below_threshold" | "no_evidence" | "auto_inject_type" | "budget" | "never_sought"
 
 export interface CaseResult {
   readonly query: string

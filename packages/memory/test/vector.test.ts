@@ -1,5 +1,5 @@
 ﻿import { describe, expect, test } from "bun:test"
-import { DEFAULT_SETTINGS, MemoryQuery, MemoryReference } from "../src/index.js"
+import { DEFAULT_SETTINGS, MemoryQuery, MemoryReference, MemorySubsystem } from "../src/index.js"
 import { SCOPES, seeded } from "./fixtures.js"
 
 /**
@@ -22,16 +22,29 @@ describe("vector channel — trigger+vector mode", () => {
 
   test("a non-injectable type found by vectors is skipped, not injected", async () => {
     const memory = await seeded({ embedder: true, settings: FAKE })
-    const turn = await memory.onTurn({ query: "重启应用", scopes: SCOPES })
+    const turn = await memory.onTurn({ query: "playwright 附着", scopes: SCOPES })
     expect(turn.entries.map((record) => record.id)).not.toContain("mem_cdp")
     expect(turn.decision.skipped).toContainEqual({ id: "mem_cdp", reason: "auto_inject_type" })
   })
 
   test("candidates under the threshold are reported as below_threshold — the calibration ledger", async () => {
-    const memory = await seeded({ embedder: true, settings: { ...FAKE, vectorThreshold: 0.18 } })
-    const turn = await memory.onTurn({ query: "颜色硬编码", scopes: SCOPES })
-    expect(turn.entries.map((record) => record.id)).toContain("mem_cssvars")
-    expect(turn.decision.skipped.some((skip) => skip.reason === "below_threshold")).toBe(true)
+    const store = MemoryReference.createStore()
+    const memory = MemorySubsystem.createSubsystem({
+      store,
+      embedder: {
+        dimensions: 2,
+        version: "fake-angled-1",
+        embed: async () => [1, 0],
+        embedAll: async (texts) => texts.map((text) => (text.includes("其他") ? [0.1, 0.995] : [1, 0])),
+      },
+      settings: { ...DEFAULT_SETTINGS, vectorThreshold: 0.4, nearDuplicateThreshold: 1 },
+      clock: () => "2026-12-16T00:00:00.000Z",
+    })
+    await memory.save({ scope: "global", type: "convention", text: "禁止硬编码颜色", tags: [] })
+    const low = await memory.save({ scope: "global", type: "convention", text: "禁止硬编码，其他条目", tags: [] })
+    const turn = await memory.onTurn({ query: "禁止硬编码颜色", scopes: ["global"] })
+    expect(turn.entries).toHaveLength(1)
+    expect(turn.decision.skipped).toContainEqual({ id: low.record.id, reason: "below_threshold" })
   })
 
   test("a query with no similarity anywhere injects nothing", async () => {
@@ -48,6 +61,48 @@ describe("vector channel — trigger+vector mode", () => {
     // The vector channel answered first, so the trigger fallback did not run.
     expect(turn.decision.vectorHits).toContain("mem_pp")
     expect(turn.decision.triggerHits).toEqual([])
+  })
+
+  test("a high cosine without lexical evidence is skipped as no_evidence", async () => {
+    const constant = async () => [1, 0]
+    const store = MemoryReference.createStore()
+    const memory = MemorySubsystem.createSubsystem({
+      store,
+      embedder: { dimensions: 2, version: "fake-constant-1", embed: constant, embedAll: async (texts) => texts.map(() => [1, 0]) },
+      settings: { ...DEFAULT_SETTINGS, vectorThreshold: 0.4 },
+      clock: () => "2026-12-16T00:00:00.000Z",
+    })
+    const saved = await memory.save({ scope: "global", type: "convention", text: "组件里禁止硬编码颜色", tags: [] })
+    const turn = await memory.onTurn({ query: "今天天气怎么样", scopes: ["global"] })
+    expect(turn.entries).toHaveLength(0)
+    expect(turn.decision.skipped).toContainEqual({ id: saved.record.id, reason: "no_evidence" })
+    expect(turn.decision.channels.vector).toBe("ran")
+    // 显式 search 不走自动注入的词汇门禁：用户主动搜语义相似就该能搜到。
+    const result = await memory.search({ query: "今天天气怎么样", scopes: ["global"] })
+    expect(result.records.map((record) => record.id)).toContain(saved.record.id)
+  })
+
+  test("a long query that merely shares a few common bigrams is skipped as no_evidence", async () => {
+    const constant = async () => [1, 0]
+    const store = MemoryReference.createStore()
+    const memory = MemorySubsystem.createSubsystem({
+      store,
+      embedder: { dimensions: 2, version: "fake-constant-1", embed: constant, embedAll: async (texts) => texts.map(() => [1, 0]) },
+      settings: { ...DEFAULT_SETTINGS, vectorThreshold: 0.4 },
+      clock: () => "2026-12-16T00:00:00.000Z",
+    })
+    const saved = await memory.save({
+      scope: "global",
+      type: "convention",
+      text: "组件里禁止硬编码颜色，不要写魔法数字",
+      tags: [],
+    })
+    const turn = await memory.onTurn({
+      query: "今天要不要出门散步，顺便买点水果，不要下雨就好了，颜色好看一点",
+      scopes: ["global"],
+    })
+    expect(turn.entries).toHaveLength(0)
+    expect(turn.decision.skipped).toContainEqual({ id: saved.record.id, reason: "no_evidence" })
   })
 
   test("identical queries stay byte-identical across turns with the vector channel on", async () => {
