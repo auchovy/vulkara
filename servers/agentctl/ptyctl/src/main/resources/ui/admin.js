@@ -837,20 +837,90 @@ function appView(app) {
 				heading,
 				meta),
 			state.me.admin
-				? h('div', { class: 'page-actions' }, deleteAppButton(app))
+				? h('div', { class: 'page-actions' },
+					settingsButton(app, heading),
+					deleteAppButton(app))
 				: null),
 		terminal.section,
 	];
 
 	if (state.me.admin) {
 		parts.push(servicesSection(app, terminal.refresh, updateMeta));
-		parts.push(descriptionSection(app, heading));
 	} else {
 		parts.push(readonlyServices(services));
 		parts.push(readonlyPrompt(app));
 	}
 
 	return parts;
+}
+
+function settingsButton(app, heading) {
+	return h('button', {
+		type: 'button',
+		class: 'btn small',
+		onclick: () => settingsDialog(app, heading),
+	}, '项目设置');
+}
+
+function settingsDialog(app, heading) {
+	const name = h('input', {
+		class: 'input',
+		value: app.name,
+		autocomplete: 'off',
+	});
+	const prompt = h('textarea', {
+		class: 'textarea code',
+		rows: 7,
+		value: app.prompt,
+	});
+	const error = h('p', { class: 'field-error', role: 'alert' });
+	const nameField = field('名称', name);
+
+	nameField.append(error);
+	name.addEventListener('input', () => {
+		error.textContent = '';
+		name.removeAttribute('data-invalid');
+	});
+
+	formDialog({
+		kicker: '项目',
+		title: '项目设置',
+		fields: [
+			nameField,
+			field('Prompt', prompt, 'agent 读取的项目说明，按 Markdown 编写。'),
+		],
+		submitText: '保存',
+		validate: () => {
+			if (name.value.trim()) {
+				error.textContent = '';
+				name.removeAttribute('data-invalid');
+				return true;
+			}
+
+			error.textContent = '名称不能为空。';
+			name.setAttribute('data-invalid', '');
+			name.focus();
+
+			return false;
+		},
+		onSubmit: async () => {
+			const updated = await api('/api/projects/' + app.id, {
+				method: 'PATCH',
+				body: { name: name.value.trim(), prompt: prompt.value },
+			});
+
+			app.name = updated.name;
+			app.prompt = updated.prompt;
+			heading.textContent = updated.name;
+			state.apps = state.apps.map((item) =>
+				item.id === app.id ? { ...item, name: updated.name } : item);
+			setTitle(updated.name);
+			drawNav();
+			toast('项目设置已保存');
+
+			return undefined;
+		},
+	});
 }
 
 function deleteAppButton(app) {
@@ -1384,102 +1454,6 @@ function serviceDialog(app, index, onSaved) {
 	draw();
 
 	return dlg;
-}
-
-function descriptionSection(app, heading) {
-	const name = h('input', { class: 'input', value: app.name });
-	const prompt = h('textarea', {
-		class: 'textarea code',
-		rows: 7,
-		value: app.prompt,
-	});
-	const error = h('p', { class: 'form-error', hidden: true, role: 'alert' });
-	const status = h('span', { class: 'save-state', role: 'status' });
-	const save = h('button', {
-		type: 'submit',
-		class: 'btn solid small',
-		disabled: true,
-	}, '保存');
-	const form = h('form', { class: 'section' },
-		sectionHead('CONFIG', '项目设置', status, save),
-		h('div', { class: 'panel pad form-panel' },
-			field('名称', name),
-			field('Prompt', prompt, 'agent 读取的项目说明，按 Markdown 编写。'),
-			error));
-
-	let saved = JSON.stringify([app.name, app.prompt]);
-
-	const sync = () => {
-		const dirty = JSON.stringify([name.value, prompt.value]) !== saved;
-
-		save.disabled = !dirty;
-
-		if (dirty) {
-			status.textContent = '未保存';
-			status.dataset.tone = 'dirty';
-			error.hidden = true;
-			name.removeAttribute('data-invalid');
-		} else if (status.textContent === '未保存') {
-			status.textContent = '';
-			delete status.dataset.tone;
-		}
-	};
-
-	name.addEventListener('input', sync);
-	prompt.addEventListener('input', sync);
-
-	form.addEventListener('submit', async (event) => {
-		event.preventDefault();
-
-		if (!name.value.trim()) {
-			error.hidden = false;
-			error.textContent = '名称不能为空。';
-			name.setAttribute('data-invalid', '');
-			name.focus();
-			return;
-		}
-
-		save.disabled = true;
-		status.textContent = '保存中';
-		status.dataset.tone = 'dirty';
-
-		try {
-			const updated = await api('/api/projects/' + app.id, {
-				method: 'PATCH',
-				body: { name: name.value.trim(), prompt: prompt.value },
-			});
-
-			app.name = updated.name;
-			app.prompt = updated.prompt;
-			name.value = updated.name;
-			prompt.value = updated.prompt;
-			saved = JSON.stringify([updated.name, updated.prompt]);
-			heading.textContent = updated.name;
-			state.apps = state.apps.map((item) =>
-				item.id === app.id ? { ...item, name: updated.name } : item);
-			setTitle(updated.name);
-			drawNav();
-			sync();
-			status.textContent = '已保存';
-			status.dataset.tone = 'ok';
-
-			setTimeout(() => {
-				if (status.isConnected && status.textContent === '已保存') {
-					status.textContent = '';
-					delete status.dataset.tone;
-				}
-			}, 2400);
-		} catch (failure) {
-			if (failure.expired)
-				return;
-
-			sync();
-			error.hidden = false;
-			error.textContent = failure.message;
-		}
-	});
-
-	return form;
 }
 
 function readonlyServices(services) {

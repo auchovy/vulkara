@@ -639,26 +639,6 @@ pre,
 	padding: 18px;
 }
 
-.form-panel {
-	display: flex;
-	flex-direction: column;
-	gap: 14px;
-	max-width: 780px;
-}
-
-.save-state {
-	font-size: 12px;
-	color: var(--muted);
-}
-
-.save-state[data-tone="dirty"] {
-	color: var(--warn);
-}
-
-.save-state[data-tone="ok"] {
-	color: var(--ok);
-}
-
 /* --------------------------------------------------------------- 控件 */
 
 .btn {
