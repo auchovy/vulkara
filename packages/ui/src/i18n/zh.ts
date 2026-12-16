@@ -534,6 +534,8 @@ export const dict = {
   "ui.messagePart.compaction.queued": "会话压缩已排队",
   "ui.messagePart.compaction.done": "已压缩",
   "ui.answer.command.copy": "复制输出",
+  "ui.imagePreview.previous": "上一张图片",
+  "ui.imagePreview.next": "下一张图片",
   "ui.imagePreview.zoomIn": "放大",
   "ui.imagePreview.zoomOut": "缩小",
   "ui.imagePreview.zoomToFit": "缩放至适合窗口",

@@ -15,7 +15,6 @@ import {
 import { createStore } from "solid-js/store"
 import { createMediaQuery } from "@solid-primitives/media"
 import { useData } from "../context"
-import { useDialog } from "@vulkara/ui/context/dialog"
 import { useI18n } from "@vulkara/ui/context/i18n"
 import { hasMarkdownSyntax, Markdown } from "../components/markdown"
 import { LinkedText } from "../components/linked-text"
@@ -23,7 +22,7 @@ import { HighlightedText } from "../components/highlighted-text"
 import { useSources } from "../context/sources"
 import { SourcesChip } from "../sources/sources-chip"
 import type { TurnSources } from "../sources/sources"
-import { ImagePreview } from "@vulkara/ui/image-preview"
+import { createImagePreview } from "../components/image-preview"
 import { getFilename } from "@vulkara/util/path"
 import { localImagePath } from "../components/markdown-image"
 import { AttachmentCard } from "./attachment-card"
@@ -298,7 +297,7 @@ export function CurrentUserMessageDisplay(props: {
   onExpandedChange?: (expanded: boolean) => void
 }) {
   const data = useData()
-  const dialog = useDialog()
+  const previewImages = createImagePreview()
   const i18n = useI18n()
 
   const fold = createDisclosure({
@@ -496,15 +495,16 @@ export function CurrentUserMessageDisplay(props: {
                     data-type="image"
                     data-clickable={url() ? "true" : undefined}
                     data-placeholder={url() ? undefined : "true"}
-                    onClick={(event) => {
-                      const src = url()
-                      const origin = event.currentTarget
-
-                      if (src) dialog.show(() => <ImagePreview src={src} alt={name()} origin={origin} />)
-                    }}
                   >
                     <Show when={url()}>
-                      {(src) => <img data-slot="user-message-attachment-image" src={src()} alt={name()} />}
+                      {(src) => (
+                        <img
+                          ref={previewImages}
+                          data-slot="user-message-attachment-image"
+                          src={src()}
+                          alt={name()}
+                        />
+                      )}
                     </Show>
                   </div>
                 }

@@ -171,6 +171,29 @@
     box-shadow: var(--v2-elevation-floating);
   }
 
+  /* Previous and next float at the sides of the image on the same glass as the toolbar, so a click moves through the
+     set without leaving the image. */
+  [data-slot="image-preview-nav"] {
+    position: absolute;
+    z-index: 1;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    padding: 2px;
+    border-radius: var(--radius-pill);
+    background: var(--v2-material-surface-strong);
+    backdrop-filter: var(--v2-material-blur-thick);
+    box-shadow: var(--v2-elevation-floating);
+
+    &[data-direction="previous"] {
+      inset-inline-start: 12px;
+    }
+
+    &[data-direction="next"] {
+      inset-inline-end: 12px;
+    }
+  }
+
   [data-slot="image-preview-zoom-level"] {
     min-width: 52px;
     justify-content: center;

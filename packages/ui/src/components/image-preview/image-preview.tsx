@@ -1,4 +1,5 @@
 import { Dialog as Kobalte, useDialogContext } from "@kobalte/core/dialog"
+import { useLocale } from "@kobalte/core/i18n"
 import { makeEventListener } from "@solid-primitives/event-listener"
 import { createResizeObserver } from "@solid-primitives/resize-observer"
 import { createEffect, createMemo, createSignal, on, onCleanup, Show } from "solid-js"
@@ -30,6 +31,13 @@ import {
   type ZoomView,
 } from "../image-zoom/image-zoom"
 
+export interface ImagePreviewItem {
+  src: string
+  alt?: string
+  /** The image on the page that the preview grows out of and shrinks back into. */
+  origin?: HTMLElement
+}
+
 export interface ImagePreviewProps {
   src: string
   alt?: string
@@ -40,6 +48,16 @@ export interface ImagePreviewProps {
    * flies out of its place and back, and returns it once the close lands.
    */
   video?: HTMLVideoElement
+  /**
+   * Images the preview can move between with the previous and next controls. `src`, `alt` and `origin` remain the
+   * single image the preview opens with; once the gallery is present, each item carries its own origin for the flight
+   * home.
+   */
+  gallery?: {
+    images: readonly ImagePreviewItem[]
+    /** Which image to show first. */
+    index: number
+  }
 }
 
 const STEP = Math.SQRT2
@@ -58,6 +76,7 @@ const CENTER = { x: 0, y: 0 }
 
 export function ImagePreview(props: ImagePreviewProps) {
   const i18n = useI18n()
+  const locale = useLocale()
   const dialog = useDialogContext()
   let root!: HTMLDivElement
   let scrim!: HTMLDivElement
@@ -74,6 +93,23 @@ export function ImagePreview(props: ImagePreviewProps) {
   // Nothing shows until the image has loaded and the preview knows where it lands; while flying, a stand-in image and
   // its shadow travel above the dialog in place of the real one.
   const [stage, setStage] = createSignal<"pending" | "flying" | "rest">("pending")
+
+  const [position, setPosition] = createSignal(
+    props.gallery?.images.length ? wrap(props.gallery.index, props.gallery.images.length) : 0,
+  )
+
+  const current = createMemo<ImagePreviewItem>(() => {
+    const images = props.gallery?.images
+
+    if (images?.length) return images[wrap(position(), images.length)]
+
+    return { src: props.src, alt: props.alt, origin: props.origin }
+  })
+
+  const total = () => props.gallery?.images.length ?? 1
+  const canBrowse = () => !props.video && total() > 1
+  const previousKey = () => (locale.direction() === "rtl" ? "ArrowRight" : "ArrowLeft")
+  const nextKey = () => (locale.direction() === "rtl" ? "ArrowLeft" : "ArrowRight")
 
   // The flight under way: where the stand-in is laid out (the flight only transforms and clips it), the springs, and
   // what happens when it lands.
@@ -396,9 +432,36 @@ export function ImagePreview(props: ImagePreviewProps) {
   }
 
   const scale = () => (props.video ? 1 : view().scale)
-  const home = () => holder ?? props.origin ?? props.video
-  const hideOrigin = () => home()?.setAttribute("data-image-preview-origin", "")
-  const showOrigin = () => home()?.removeAttribute("data-image-preview-origin")
+  const home = () => holder ?? current().origin ?? props.video
+  // The origin hidden while the preview is open. Tracked rather than read back from the preview's props so moving to
+  // another image reveals the previous thumbnail again and hides the new one.
+  let concealed: HTMLElement | undefined
+
+  const showOrigin = () => {
+    concealed?.removeAttribute("data-image-preview-origin")
+    concealed = undefined
+  }
+
+  const hideOrigin = () => {
+    const origin = home()
+    showOrigin()
+
+    if (!origin) return
+    origin.setAttribute("data-image-preview-origin", "")
+    concealed = origin
+  }
+
+  const move = (direction: -1 | 1) => {
+    const images = props.gallery?.images
+
+    if (!images || images.length < 2 || !dialog.isOpen() || props.video) return
+    showOrigin()
+    setPosition((value) => wrap(value + direction, images.length))
+    setDrag(undefined)
+    follow(FIT_VIEW)
+
+    if (stage() !== "pending") hideOrigin()
+  }
 
   onCleanup(() => {
     stop?.()
@@ -446,8 +509,11 @@ export function ImagePreview(props: ImagePreviewProps) {
 
   createEffect(
     on(
-      () => props.src,
-      () => follow(FIT_VIEW),
+      () => current().src,
+      () => {
+        setDrag(undefined)
+        follow(FIT_VIEW)
+      },
       { defer: true },
     ),
   )
@@ -556,6 +622,14 @@ export function ImagePreview(props: ImagePreviewProps) {
         return props.video.pause()
       }
 
+      if (bare && canBrowse() && (event.key === previousKey() || event.key === nextKey())) {
+        event.preventDefault()
+        event.stopPropagation()
+        move(event.key === previousKey() ? -1 : 1)
+
+        return
+      }
+
       const action = bare ? (event.key === "0" ? "fit" : undefined) : event.altKey ? undefined : shortcut(event.key)
 
       if (!action) return
@@ -620,8 +694,8 @@ export function ImagePreview(props: ImagePreviewProps) {
             fallback={
               <img
                 ref={(element) => (image = element)}
-                src={props.src}
-                alt={props.alt ?? i18n.t("ui.imagePreview.alt")}
+                src={current().src}
+                alt={current().alt ?? i18n.t("ui.imagePreview.alt")}
                 data-slot="image-preview-image"
                 draggable={false}
                 onLoad={() => {
@@ -642,6 +716,28 @@ export function ImagePreview(props: ImagePreviewProps) {
             )}
           </Show>
         </div>
+        <Show when={canBrowse()}>
+          <div data-slot="image-preview-nav" data-direction="previous">
+            <IconButton
+              data-slot="image-preview-previous"
+              icon={<Icon name="chevron-left" />}
+              variant="ghost"
+              size="large"
+              aria-label={i18n.t("ui.imagePreview.previous")}
+              onClick={() => move(-1)}
+            />
+          </div>
+          <div data-slot="image-preview-nav" data-direction="next">
+            <IconButton
+              data-slot="image-preview-next"
+              icon={<Icon name="chevron-right" />}
+              variant="ghost"
+              size="large"
+              aria-label={i18n.t("ui.imagePreview.next")}
+              onClick={() => move(1)}
+            />
+          </div>
+        </Show>
         <div data-slot="image-preview-controls">
           <IconButton
             data-slot="image-preview-zoom-out"
@@ -680,11 +776,15 @@ export function ImagePreview(props: ImagePreviewProps) {
       </Kobalte.Content>
       <div data-slot="image-preview-surface" ref={surface} />
       <Show when={!props.video}>
-        <img data-slot="image-preview-flight" src={props.src} alt="" aria-hidden="true" ref={standIn} />
+        <img data-slot="image-preview-flight" src={current().src} alt="" aria-hidden="true" ref={standIn} />
       </Show>
       <div data-slot="image-preview-edge" ref={edge} />
     </div>
   )
+}
+
+function wrap(index: number, length: number) {
+  return ((index % length) + length) % length
 }
 
 // The part of `origin` the page under `preview` shows: inside its clipping ancestors and the window, and clear of

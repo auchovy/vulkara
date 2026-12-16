@@ -11,11 +11,14 @@ Use for full-size image inspection; keep images optimized.
 
 ### API
 - Required: \`src\`.
-- Optional: \`alt\` text, \`origin\`, the image on the page that the preview grows out of and shrinks back into, and
-  \`video\`, a video on the page that the preview borrows and shows instead, still playing.
+- Optional: \`alt\` text, \`origin\`, the image on the page that the preview grows out of and shrinks back into,
+  \`video\`, a video on the page that the preview borrows and shows instead, still playing, and \`gallery\`, a set of
+  images with an initial index that adds previous and next controls. Each gallery item carries its own image, alt text
+  and origin for the flight home.
 
 ### Variants and states
-- Single layout: the image fills the window without a panel, with zoom controls and a close action in one strip under it.
+- Single layout: the image fills the window without a panel, with zoom controls and a close action in one floating strip
+  at the top end.
 
 ### Behavior
 - Intended to be used via \`useDialog().show\`.
@@ -24,9 +27,11 @@ Use for full-size image inspection; keep images optimized.
 - Double-click toggles between fit and 100%; Cmd/Ctrl + =, - and 0 zoom in, out and to fit, as do 0 and a first Escape.
 - A video zooms inside its own frame, under its controls; Space plays and pauses it.
 - A click on the backdrop around the image closes it, unless it ends a pan.
+- A gallery wraps at both ends: previous and next buttons sit at the inline ends of the image, and the left and right
+  arrow keys move through the set. Moving resets the zoom and changes where a close flies back to.
 
 ### Accessibility
-- Uses localized aria-label for close button.
+- Uses localized aria-labels for the close, previous and next buttons.
 
 ### Theming/tokens
 - Uses \`data-component="image-preview"\` and slot attributes.
@@ -113,6 +118,52 @@ export const FromMessage = {
           style={{ width: "100%", "border-radius": "8px", cursor: "zoom-in" }}
         />
         <p>The hills use the brand greens, and the date sits on the sun.</p>
+      </div>
+    )
+  },
+}
+
+// A gallery opens on the clicked image and moves between the set with the side controls or the arrow keys.
+export const Gallery = {
+  render: () => {
+    const dialog = useDialog()
+
+    const images = [
+      { src: poster(), alt: "Garden open day poster" },
+      { src: screenshot(), alt: "Editor screenshot" },
+    ]
+
+    const open = (index: number) => {
+      const item = images[index]
+      dialog.show(
+        () => (
+          <mod.ImagePreview
+            src={item.src}
+            alt={item.alt}
+            gallery={{ images: images.map((image) => ({ ...image })), index }}
+          />
+        ),
+      )
+    }
+
+    return (
+      <div style={{ width: "640px", margin: "48px auto", display: "flex", "flex-direction": "column", gap: "16px" }}>
+        <div style={{ display: "flex", gap: "16px" }}>
+          <img
+            data-story-image="gallery-first"
+            src={images[0].src}
+            alt={images[0].alt}
+            onClick={() => open(0)}
+            style={{ width: "50%", "border-radius": "8px", cursor: "zoom-in" }}
+          />
+          <img
+            data-story-image="gallery-second"
+            src={images[1].src}
+            alt={images[1].alt}
+            onClick={() => open(1)}
+            style={{ width: "50%", "border-radius": "8px", cursor: "zoom-in" }}
+          />
+        </div>
       </div>
     )
   },
