@@ -29,7 +29,7 @@ import java.util.concurrent.TimeUnit;
  * 控制台是单页应用（index.html / admin.css / admin.js），风格沿用官网：
  * 深色幕布、红色强调和等宽标签。接口分两类：
  *
- *   /projects/list  /info  /exec  给 agent 用的公共接口，Bearer 令牌
+ *   /projects/list  /prompts  /exec  给 agent 用的公共接口，Bearer 令牌
  *   /api/...                    给控制台用的管理接口，会话 Cookie
  *
  * 两类接口共用一套账号和授权；命令最终仍由 pty 按自己的策略放行，
@@ -187,8 +187,8 @@ final class Admin {
 			return;
 		}
 
-		if (path.equals("/info") && method.equals("GET")) {
-			info(ex);
+		if (path.equals("/prompts") && method.equals("GET")) {
+			prompts(ex);
 			return;
 		}
 
@@ -369,19 +369,19 @@ final class Admin {
 		sendJson(ex, 200, Map.of("projects", list));
 	}
 
-	private void info(HttpExchange ex) throws IOException {
+	private void prompts(HttpExchange ex) throws IOException {
 		Auth.Principal who = requirePrincipal(ex);
 		Apps.App app = visible(who, queryId(ex));
 
 		send(ex, "text/markdown; charset=utf-8",
-		     infoMarkdown(app).getBytes(StandardCharsets.UTF_8));
+		     promptsMarkdown(app).getBytes(StandardCharsets.UTF_8));
 	}
 
 	/*
 	 * 给 agent 读的项目说明。项目和服务各自的 prompt 由用户按 Markdown
 	 * 撰写，原样嵌进对应小节；节点键跟在服务小节下面。
 	 */
-	private static String infoMarkdown(Apps.App app) {
+	private static String promptsMarkdown(Apps.App app) {
 		StringBuilder out = new StringBuilder();
 
 		out.append("# ").append(app.name()).append("\n\n")

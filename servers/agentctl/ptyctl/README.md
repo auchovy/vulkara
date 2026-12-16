@@ -104,7 +104,7 @@ Projects this caller may use:
 {"projects":[{"id":1,"name":"订单系统"}]}
 ```
 
-### `GET /info?id=1`
+### `GET /prompts?id=1`
 
 One project as a `text/markdown` brief for agents. The project prompt and each
 service prompt are embedded as written; every service lists its node keys.
