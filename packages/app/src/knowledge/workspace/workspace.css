@@ -361,26 +361,6 @@
 
 .kb-card {
   position: relative;
-  animation: kb-rise 0.5s cubic-bezier(0.22, 0.68, 0.24, 1) both;
-}
-
-.kb-card:nth-child(2) {
-  animation-delay: 0.05s;
-}
-
-.kb-card:nth-child(3) {
-  animation-delay: 0.1s;
-}
-
-.kb-card:nth-child(4) {
-  animation-delay: 0.15s;
-}
-
-@keyframes kb-rise {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
 }
 
 .kb-card-open {
@@ -650,7 +630,7 @@
   align-items: center;
   justify-content: space-between;
   opacity: 0;
-  transition: opacity 0.3s 0.24s ease;
+  transition: opacity 0.16s ease;
 }
 
 .kb-reader[data-state="open"] .kb-reader-bar {
@@ -706,33 +686,24 @@
   height: 100%;
   margin: 0;
   opacity: 0;
-  transform: scale(0.94) translateY(24px);
-  transform-origin: center 60%;
   visibility: hidden;
   transition:
-    opacity 0.2s ease,
-    transform 0.3s cubic-bezier(0.22, 0.9, 0.3, 1),
-    visibility 0s 0.3s;
+    opacity 0.16s ease,
+    visibility 0s 0.16s;
 }
 
 .kb-reader[data-state="open"] .kb-book {
-  will-change: transform, opacity;
   opacity: 1;
-  transform: none;
   visibility: visible;
-  transition:
-    opacity 0.22s ease,
-    transform 0.34s cubic-bezier(0.22, 0.9, 0.3, 1);
+  transition: opacity 0.16s ease;
 }
 
 .kb-reader[data-state="closing"] .kb-book {
   opacity: 0;
-  transform: scale(0.94) translateY(24px);
   visibility: visible;
   transition:
-    opacity 0.2s ease,
-    transform 0.22s cubic-bezier(0.22, 0.9, 0.3, 1),
-    visibility 0s 0.22s;
+    opacity 0.16s ease,
+    visibility 0s 0.16s;
 }
 
 .kb-book::before {
