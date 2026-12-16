@@ -12,12 +12,10 @@ const ui = {
 	scrim: document.getElementById('scrim'),
 	side: document.getElementById('side'),
 	nav: document.getElementById('nav'),
-	apps: document.getElementById('apps'),
 	who: document.getElementById('who'),
 	role: document.getElementById('role'),
 	avatar: document.getElementById('avatar'),
 	logout: document.getElementById('logout'),
-	newApp: document.getElementById('new-app'),
 	menu: document.getElementById('menu'),
 	navClose: document.getElementById('nav-close'),
 	topbarTitle: document.getElementById('topbar-title'),
@@ -42,6 +40,9 @@ const state = {
 
 let seq = 0;
 let uid = 0;
+let liveTimer = null;
+
+const LATENCY_POLL_MS = 5000;
 
 /* --------------------------------------------------------------- 小工具 */
 
@@ -245,13 +246,7 @@ function openDialog({ kicker, title, description, body, footer, wide }) {
 			h('div', { class: 'dlg-heading' },
 				kicker ? h('p', { class: 'kicker', text: kicker }) : null,
 				h('h2', { class: 'dlg-title', text: title }),
-				description ? h('p', { class: 'dlg-desc', text: description }) : null),
-			h('button', {
-				type: 'button',
-				class: 'icon-btn',
-				'aria-label': '关闭',
-				onclick: () => dlg.close(),
-			}, '×')),
+				description ? h('p', { class: 'dlg-desc', text: description }) : null)),
 		body ? h('div', { class: 'dlg-body' }, body) : null,
 		footer ? h('div', { class: 'dlg-foot' }, footer) : null);
 
@@ -298,13 +293,7 @@ function formDialog({
 			h('div', { class: 'dlg-heading' },
 				kicker ? h('p', { class: 'kicker', text: kicker }) : null,
 				h('h2', { class: 'dlg-title', text: title }),
-				description ? h('p', { class: 'dlg-desc', text: description }) : null),
-			h('button', {
-				type: 'button',
-				class: 'icon-btn',
-				'aria-label': '关闭',
-				onclick: () => dlg.close(),
-			}, '×')),
+				description ? h('p', { class: 'dlg-desc', text: description }) : null)),
 		form);
 
 	document.body.append(dlg);
@@ -398,6 +387,7 @@ function showToken(value) {
 
 function showLogin() {
 	seq++;
+	stopLive();
 	state.me = null;
 	state.apps = [];
 	state.nodes = [];
@@ -430,8 +420,6 @@ async function enter() {
 
 	for (const link of ui.nav.querySelectorAll('[data-admin]'))
 		link.hidden = !state.me.admin;
-
-	ui.newApp.hidden = !state.me.admin;
 
 	if (!location.hash.startsWith('#/'))
 		history.replaceState(null, '', location.pathname + location.search + '#/overview');
@@ -485,26 +473,6 @@ function closeNav() {
 function drawNav() {
 	const current = state.current;
 
-	if (!state.apps.length) {
-		ui.apps.replaceChildren(h('p', { class: 'nav-empty', text: '还没有项目' }));
-	} else {
-		ui.apps.replaceChildren(...state.apps.map((app) => {
-			const active = current && current.kind === 'app' && current.id === app.id;
-
-			return h('a', {
-				class: 'nav-app',
-				href: '#/apps/' + app.id,
-				'aria-current': active ? 'page' : null,
-			},
-				h('span', { class: 'nav-app-dot' }),
-				h('span', { class: 'nav-app-name', text: app.name }),
-				h('span', {
-					class: 'nav-count',
-					text: String((app.services || []).length),
-				}));
-		}));
-	}
-
 	for (const link of ui.nav.querySelectorAll('[data-nav]')) {
 		const active = current && (current.kind === link.dataset.nav ||
 			(link.dataset.nav === 'apps' && current.kind === 'app'));
@@ -532,6 +500,13 @@ function renderError(message) {
 
 /* --------------------------------------------------------------- 路由 */
 
+function stopLive() {
+	if (liveTimer != null) {
+		clearInterval(liveTimer);
+		liveTimer = null;
+	}
+}
+
 function currentHash() {
 	return location.hash || '#/overview';
 }
@@ -545,6 +520,8 @@ function hashAppId() {
 async function render() {
 	if (!state.me)
 		return;
+
+	stopLive();
 
 	const ticket = ++seq;
 	const route = currentHash();
@@ -618,7 +595,7 @@ async function renderOverview(ticket) {
 	}
 
 	state.current = { kind: 'overview' };
-	setTitle('概览');
+	setTitle('仪表盘');
 	drawNav();
 
 	const totalServices = state.apps.reduce(
@@ -635,11 +612,12 @@ async function renderOverview(ticket) {
 				state.offline.length ? 'amber' : 'green']);
 	}
 
+	const latencyCells = new Map();
 	const parts = [
 		h('header', { class: 'page-head' },
 			h('div', { class: 'page-copy' },
-				h('p', { class: 'kicker', text: '控制台 / 概览' }),
-				h('h1', { text: '概览' }),
+				h('p', { class: 'kicker', text: '控制台 / 仪表盘' }),
+				h('h1', { text: '仪表盘' }),
 				h('p', { class: 'page-meta', text: '主机节点与项目服务状态' })),
 			state.me.admin
 				? h('div', { class: 'page-actions' },
@@ -658,7 +636,7 @@ async function renderOverview(ticket) {
 				h('a', { class: 'btn small', href: '#/nodes' }, '查看全部')),
 			h('div', { class: 'panel' },
 				state.nodes.length
-					? nodesTable(state.nodes)
+					? nodesTable(state.nodes, latencyCells)
 					: emptyState('∅', '没有在线主机。'))));
 	}
 
@@ -671,6 +649,9 @@ async function renderOverview(ticket) {
 				emptyState('∅', state.me.admin ? '还没有项目，先创建一个。' : '没有可用的项目。'))));
 
 	ui.view.replaceChildren(...parts);
+
+	if (state.me.admin)
+		liveLatencies(ticket, latencyCells);
 }
 
 function projectCard(app) {
@@ -1529,6 +1510,7 @@ async function renderNodes(ticket) {
 		'aria-label': '过滤主机',
 	});
 	const tableHost = h('div', { class: 'panel' });
+	const latencyCells = new Map();
 	const offlineBody = h('div');
 	const offlineSection = h('section', { class: 'section' },
 		sectionHead('OFFLINE', '离线别名'),
@@ -1543,8 +1525,9 @@ async function renderNodes(ticket) {
 		const offline = state.offline.filter((item) =>
 			matches(item.alias, item.key));
 
+		latencyCells.clear();
 		tableHost.replaceChildren(nodes.length
-			? nodesTable(nodes)
+			? nodesTable(nodes, latencyCells)
 			: emptyState('∅', query ? '没有匹配的在线主机。' : '没有在线主机。'));
 		offlineBody.replaceChildren(offlineTable(offline));
 		offlineSection.hidden = !offline.length;
@@ -1570,9 +1553,11 @@ async function renderNodes(ticket) {
 		]),
 		h('section', { class: 'section' }, tableHost),
 		offlineSection);
+
+	liveLatencies(ticket, latencyCells);
 }
 
-function nodesTable(nodes) {
+function nodesTable(nodes, latencyCells) {
 	return h('div', { class: 'table-wrap' },
 		h('table', { class: 'table wide' },
 			h('thead', {},
@@ -1580,17 +1565,24 @@ function nodesTable(nodes) {
 					h('th', { text: '主机键' }),
 					h('th', { text: '主机名' }),
 					h('th', { text: 'IP 地址' }),
+					h('th', { text: '延迟' }),
 					h('th', { text: '别名' }),
 					h('th', { text: '归属项目' }))),
-			h('tbody', {}, ...nodes.map(nodeRow))));
+			h('tbody', {}, ...nodes.map((node) => nodeRow(node, latencyCells)))));
 }
 
-function nodeRow(node) {
+function nodeRow(node, latencyCells) {
 	const names = (node.projects || []).map((id) => {
 		const app = state.apps.find((item) => item.id === id);
 
 		return app ? app.name : '#' + id;
 	});
+	const latency = h('span', { class: 'latency' });
+
+	setLatency(latency, node.latency_ms);
+
+	if (latencyCells)
+		latencyCells.set(node.key, latency);
 
 	return h('tr', {},
 		h('td', {},
@@ -1604,8 +1596,47 @@ function nodeRow(node) {
 				}, '复制'))),
 		h('td', { class: 'cell-mono', text: node.hostname }),
 		h('td', { class: 'cell-mono cell-muted', text: node.ip }),
+		h('td', {}, latency),
 		h('td', { class: 'cell-list', text: (node.aliases || []).join('、') || '-' }),
 		h('td', { class: 'cell-list', text: names.join('、') || '未引用' }));
+}
+
+function setLatency(element, ms) {
+	element.textContent = ms == null ? '测量中' : ms === 0 ? '<1 ms' : ms + ' ms';
+
+	if (ms == null)
+		element.dataset.tone = 'idle';
+	else if (ms < 50)
+		element.dataset.tone = 'good';
+	else if (ms < 150)
+		element.dataset.tone = 'warn';
+	else
+		element.dataset.tone = 'bad';
+}
+
+function liveLatencies(ticket, cells) {
+	liveTimer = setInterval(async () => {
+		try {
+			const data = await api('/api/nodes');
+
+			if (ticket !== seq)
+				return;
+
+			const latest = new Map((data.nodes || []).map((node) =>
+				[node.key, node.latency_ms]));
+
+			for (const node of state.nodes)
+				if (latest.has(node.key))
+					node.latency_ms = latest.get(node.key);
+
+			for (const [key, element] of cells)
+				if (latest.has(key))
+					setLatency(element, latest.get(key));
+		} catch (failure) {
+			if (failure.expired)
+				stopLive();
+		}
+	}, LATENCY_POLL_MS);
 }
 
 function offlineTable(offline) {
@@ -2146,8 +2177,6 @@ ui.loginForm.addEventListener('submit', async (event) => {
 		renderError(failure.message);
 	}
 });
-
-ui.newApp.addEventListener('click', newAppDialog);
 
 ui.logout.addEventListener('click', async () => {
 	try {

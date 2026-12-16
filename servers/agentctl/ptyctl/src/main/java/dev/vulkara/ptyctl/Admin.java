@@ -695,6 +695,7 @@ final class Admin {
 			one.put("key", node.key);
 			one.put("hostname", node.hostname);
 			one.put("ip", node.ip);
+			one.put("latency_ms", node.latencyMs());
 			one.put("aliases", byKey.getOrDefault(node.key,
 							      List.of()));
 			one.put("projects", apps.claimedBy(node.key));

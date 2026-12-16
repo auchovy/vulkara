@@ -58,6 +58,8 @@ final class Node {
 		new ConcurrentHashMap<>();
 	private final AtomicLong seq = new AtomicLong();
 	private volatile boolean closed;
+	private volatile long pingSent = -1;
+	private volatile long latencyMs = -1;
 
 	Node(Server server, Socket socket, Wire.LineReader in, OutputStream out,
 	     String hostname, String policy) {
@@ -87,6 +89,19 @@ final class Node {
 
 				if (line.isEmpty())
 					continue;
+
+				if (line.equals("PONG")) {
+					long sent = pingSent;
+
+					if (sent >= 0) {
+						pingSent = -1;
+						latencyMs = Math.max(0,
+							(System.nanoTime() - sent) /
+							1_000_000);
+					}
+
+					continue;
+				}
 
 				String[] parts = line.split(" ", 3);
 
@@ -248,7 +263,14 @@ final class Node {
 	}
 
 	void ping() throws IOException {
+		pingSent = System.nanoTime();
 		send("PING");
+	}
+
+	Long latencyMs() {
+		long value = latencyMs;
+
+		return value < 0 ? null : value;
 	}
 
 	void abort() {

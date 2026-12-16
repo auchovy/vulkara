@@ -33,6 +33,8 @@ final class Server {
 	private static final int READ_TIMEOUT_MS = 90_000;
 	/* 客户端执行命令期间每 10 秒发一次 PING；35 秒没动静就当作失联。 */
 	private static final int EXEC_IDLE_MS = 35_000;
+	/* 节点每 5 秒 ping 一次：既保活，也测 ptyctl 到节点的延迟。 */
+	private static final long NODE_PING_SECONDS = 5;
 
 	private final ConcurrentHashMap<String, Node> nodes = new ConcurrentHashMap<>();
 	private final AliasStore aliases;
@@ -77,7 +79,9 @@ final class Server {
 	}
 
 	void run() throws IOException {
-		heartbeat.scheduleAtFixedRate(this::pingAll, 30, 30, TimeUnit.SECONDS);
+		heartbeat.scheduleAtFixedRate(this::pingAll, NODE_PING_SECONDS,
+					      NODE_PING_SECONDS,
+					      TimeUnit.SECONDS);
 
 		System.err.println("ptyctl nodes:   " + address());
 		System.err.println("ptyctl aliases: " +
@@ -261,6 +265,7 @@ final class Server {
 
 		try {
 			Wire.writeLine(out, "OK " + Wire.b64(node.key));
+			node.ping();
 		} catch (IOException e) {
 			node.abort();
 			throw e;

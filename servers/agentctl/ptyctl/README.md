@@ -219,7 +219,7 @@ which one it is.
 | node → hub | `OUT <id> <data>` | output chunk |
 | node → hub | `DONE <id> <code>` | command finished |
 | node → hub | `ERR <id> <message>` | command could not start |
-| hub → node | `PING` / node → hub `PONG` | keepalive, every 30s |
+| hub → node | `PING` / node → hub `PONG` | keepalive and latency probe, every 5s |
 | client → hub | `AUTH <token>` | first line of every client connection |
 | client → hub | `LIST` / `LISTV` | list nodes |
 | client → hub | `ALIAS <name> <node>` | bind an alias |
