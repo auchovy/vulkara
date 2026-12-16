@@ -78,6 +78,9 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
     )
       return
 
+    // 按住平台修饰键（macOS 的 ⌘、其他平台的 Ctrl）点击时交给系统默认浏览器，内置面板只接普通点击。
+    if (mac ? event.metaKey : event.ctrlKey) return
+
     event.preventDefault()
     value.openURL(session, url.href)
   }
