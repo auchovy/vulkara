@@ -236,7 +236,7 @@ export function SessionActivityChips(props: {
             class="pointer-events-auto flex h-7 min-w-0 max-w-full items-center gap-2 rounded-[12px] border-[0.5px] border-v2-border-border-muted ps-2.5 pe-2.5 text-[15px] font-regular leading-text-compact tracking-[-0.04px] whitespace-nowrap tabular-nums text-v2-text-text-base shadow-[var(--v2-elevation-raised)] outline-none duration-150 ease-out motion-reduce:animate-none"
             classList={{ "animate-in fade-in": enter() }}
           >
-            <Spinner width={16} height={16} class="shrink-0 text-v2-icon-icon-muted" />
+            <Spinner variant="prism" width={20} height={20} class="shrink-0 text-v2-icon-icon-muted" />
             <span data-slot="session-activity-summary" class="flex min-w-0 items-center gap-2 overflow-hidden">
               {language.activitySummaryRich(counts(), (text) => (
                 <span class="truncate">
@@ -259,7 +259,7 @@ export function SessionActivityChips(props: {
                     <For each={props.subagents}>
                       {(item) => (
                         <Menu.Item {...row(item)}>
-                          <Spinner width={16} height={16} class="shrink-0 text-v2-icon-icon-muted" />
+                          <Spinner variant="prism" width={20} height={20} class="shrink-0 text-v2-icon-icon-muted" />
                           <span class="shrink-0 font-medium">
                             <bdi>
                               {item.agent

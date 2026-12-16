@@ -7,8 +7,8 @@ export function SessionProgressIndicatorV2(props: ComponentProps<typeof GlowOrb>
   return (
     <GlowOrb
       {...props}
-      width={props.width ?? 16}
-      height={props.height ?? 16}
+      width={props.width ?? 20}
+      height={props.height ?? 20}
       data-component="session-progress-indicator-v2"
       aria-hidden={props["aria-hidden"] ?? "true"}
     />

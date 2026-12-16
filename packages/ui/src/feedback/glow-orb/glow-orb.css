@@ -1,7 +1,7 @@
 /* Ported from uiverse.io/terenceodonoghue/rare-cow-16 (MIT). The four blurred copies and the core are sized as
    fractions of the orb so the 96px original keeps its proportions when the orb renders at 12–24px. */
 [data-slot="glow-orb"] {
-  --_size: var(--glow-orb-size, 16px);
+  --_size: var(--glow-orb-size, 20px);
   --_from: var(--glow-orb-from, var(--v2-purple-500));
   --_mid: var(--glow-orb-mid, var(--v2-blue-300));
   --_to: var(--glow-orb-to, var(--v2-cyan-400));

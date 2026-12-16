@@ -5,8 +5,8 @@ export function ActivityRing(props: ComponentProps<typeof Spinner>) {
   return (
     <Spinner
       {...props}
-      width={props.width ?? 14}
-      height={props.height ?? 14}
+      width={props.width ?? 20}
+      height={props.height ?? 20}
       data-component="activity-ring"
       aria-hidden={props["aria-hidden"] ?? "true"}
     />

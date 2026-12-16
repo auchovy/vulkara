@@ -5,7 +5,7 @@
   --_morph: calc(580ms * var(--_t)) cubic-bezier(0.22, 1.22, 0.36, 1);
   position: relative;
   display: block;
-  width: var(--spinner-width, 18px);
+  width: var(--spinner-width, 20px);
   height: var(--spinner-height, auto);
   aspect-ratio: 1;
   transform: translateZ(0);
@@ -329,6 +329,138 @@
   65% {
     opacity: 0.68;
     scale: 0.86;
+  }
+}
+
+/* Tri-Body Lemniscate ("Möbius"): three runners keep 120-degree spacing on one infinity track, each followed by its
+   fading comet tail. Every runner follows the same CSS motion path offset by its phase. */
+[data-slot="spinner-mobius-track"] {
+  opacity: 0.65;
+  transform: scale(1);
+  transform-origin: 50% 50%;
+  transition:
+    opacity calc(420ms * var(--_t)) ease,
+    transform var(--_morph);
+}
+
+[data-slot="spinner-dots"][data-state="loading"] [data-slot="spinner-mobius-track"] {
+  opacity: 0;
+  transform: scale(0.45);
+}
+
+[data-slot="spinner-mobius-orbit"] {
+  transition: opacity calc(420ms * var(--_t)) ease;
+}
+
+[data-slot="spinner-dots"][data-state="loading"] [data-slot="spinner-mobius-orbit"] {
+  opacity: 0;
+}
+
+[data-slot="spinner-mobius-runner"] {
+  offset-path: var(--_mobius-path);
+  offset-anchor: 0 0;
+  offset-rotate: 0deg;
+  offset-distance: calc(var(--_phase) * 100%);
+  animation: spinner-mobius-run calc(1.85s * var(--_t)) linear infinite;
+  animation-delay: calc(-1.85s * var(--_t) * var(--_phase));
+}
+
+[data-slot="spinner-dots"][data-state="loading"] [data-slot="spinner-mobius-runner"] {
+  animation-play-state: paused;
+}
+
+[data-slot="spinner-mobius-load"] {
+  opacity: 0;
+  transition: opacity calc(420ms * var(--_t)) ease;
+}
+
+[data-slot="spinner-dots"][data-state="loading"] [data-slot="spinner-mobius-load"] {
+  opacity: 1;
+}
+
+/* Loading dots leapfrog over each other, matching the concept's three-slot arc. */
+[data-slot="spinner-mobius-load-dot"] {
+  animation: spinner-mobius-load calc(1.935s * var(--_t)) linear infinite;
+}
+
+[data-slot="spinner-mobius-load-dot"][data-index="0"] {
+  transform: translate(3.7px, 8px);
+}
+
+[data-slot="spinner-mobius-load-dot"][data-index="1"] {
+  transform: translate(8px, 8px);
+  animation-delay: calc(-1.29s * var(--_t));
+}
+
+[data-slot="spinner-mobius-load-dot"][data-index="2"] {
+  transform: translate(12.3px, 8px);
+  animation-delay: calc(-0.645s * var(--_t));
+}
+
+[data-slot="spinner-dots"][data-state="working"] [data-slot="spinner-mobius-load-dot"] {
+  animation-play-state: paused;
+}
+
+@keyframes spinner-mobius-run {
+  from {
+    offset-distance: 0%;
+  }
+  to {
+    offset-distance: 100%;
+  }
+}
+
+@keyframes spinner-mobius-load {
+  0.000% {
+    transform: translate(3.7px, 8px);
+  }
+  4.167% {
+    transform: translate(4.07px, 7.583px);
+  }
+  8.333% {
+    transform: translate(5.044px, 6.539px);
+  }
+  12.500% {
+    transform: translate(6.421px, 5.402px);
+  }
+  16.667% {
+    transform: translate(8px, 4.9px);
+  }
+  20.833% {
+    transform: translate(9.579px, 5.402px);
+  }
+  25.000% {
+    transform: translate(10.956px, 6.539px);
+  }
+  29.167% {
+    transform: translate(11.93px, 7.583px);
+  }
+  33.333% {
+    transform: translate(12.3px, 8px);
+  }
+  41.667% {
+    transform: translate(11.628px, 8px);
+  }
+  50.000% {
+    transform: translate(10.15px, 8px);
+  }
+  58.333% {
+    transform: translate(8.672px, 8px);
+  }
+  66.667% {
+    transform: translate(8px, 8px);
+  }
+  75.000% {
+    transform: translate(7.328px, 8px);
+  }
+  83.333% {
+    transform: translate(5.85px, 8px);
+  }
+  91.667% {
+    transform: translate(4.372px, 8px);
+  }
+  100% {
+    transform: translate(3.7px, 8px);
   }
 }
 
