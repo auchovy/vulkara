@@ -68,8 +68,9 @@ final class Apps {
 
 	synchronized App create(String name, String prompt,
 				List<Service> services) throws IOException {
-		App app = build(next++, name, prompt, services);
+		App app = build(next, name, prompt, services);
 
+		next++;
 		map.put(app.id(), app);
 		save();
 

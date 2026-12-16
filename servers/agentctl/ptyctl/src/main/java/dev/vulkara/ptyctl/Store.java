@@ -3,8 +3,11 @@ package dev.vulkara.ptyctl;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.FileTime;
 import java.nio.file.attribute.GroupPrincipal;
 import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFilePermission;
@@ -23,6 +26,25 @@ final class Store {
 		       PosixFilePermission.OWNER_WRITE);
 
 	private Store() {
+	}
+
+	/*
+	 * 文件身份快照。mtime 在粗粒度文件系统上可能相同，所以同时比较大小和
+	 * fileKey（原子改名后 inode 会变），避免一次快速改写被漏掉。
+	 */
+	record Stamp(FileTime modified, long size, Object key) {
+	}
+
+	static Stamp stamp(Path path) throws IOException {
+		try {
+			BasicFileAttributes attr = Files.readAttributes(path,
+								       BasicFileAttributes.class);
+
+			return new Stamp(attr.lastModifiedTime(), attr.size(),
+					 attr.fileKey());
+		} catch (NoSuchFileException e) {
+			return null;
+		}
 	}
 
 	static void write(Path path, String text) throws IOException {

@@ -12,6 +12,7 @@ import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /*
  * agent 令牌表。
@@ -30,38 +31,47 @@ final class Tokens {
 
 	private final Path path;
 	private final Map<String, Token> map = new LinkedHashMap<>();
-	private long lastModified;
+	private Store.Stamp stamp;
 
 	Tokens(Path path) throws IOException {
 		this.path = path;
+		stamp = Store.stamp(path);
 		load();
-		lastModified = modified();
 	}
 
 	Path path() {
 		return path;
 	}
 
-	/* 和账号表一样按 mtime 重读，token add 之后不必重启服务。 */
+	/* 和账号表一样按文件身份重读，token add 之后不必重启服务。 */
 	private void refresh() {
 		try {
-			long mtime = modified();
+			Store.Stamp next = Store.stamp(path);
 
-			if (mtime == lastModified)
+			if (Objects.equals(next, stamp))
 				return;
 
 			load();
-			lastModified = mtime;
+			stamp = next;
 		} catch (IOException ignored) {
 			// 先用手里的副本
 		}
 	}
 
-	private long modified() throws IOException {
-		if (!Files.exists(path))
-			return lastModified;
+	static boolean validLabel(String label) {
+		if (label == null)
+			return false;
 
-		return Files.getLastModifiedTime(path).toMillis();
+		String clean = label.strip();
+
+		if (clean.isEmpty() || clean.length() > 64)
+			return false;
+
+		for (int i = 0; i < clean.length(); i++)
+			if (Character.isISOControl(clean.charAt(i)))
+				return false;
+
+		return true;
 	}
 
 	synchronized List<Token> all() {
@@ -72,6 +82,10 @@ final class Tokens {
 
 	/* 生成新令牌，返回明文；调用方只有这一次机会看到它。 */
 	synchronized String create(String label, String user) throws IOException {
+		if (!validLabel(label))
+			throw new IllegalArgumentException(
+				"label must be 1-64 printable characters");
+
 		refresh();
 
 		byte[] raw = new byte[16];
@@ -81,7 +95,7 @@ final class Tokens {
 		String value = PREFIX + HEX.formatHex(raw);
 		String id = HEX.formatHex(randomBytes(4));
 
-		map.put(id, new Token(id, label, user, digest(value),
+		map.put(id, new Token(id, label.strip(), user, digest(value),
 				      System.currentTimeMillis() / 1000));
 		save();
 
@@ -130,8 +144,11 @@ final class Tokens {
 		List<String> lines = Files.exists(path) ?
 			Files.readAllLines(path, StandardCharsets.UTF_8) :
 			List.of();
+		int lineNo = 0;
 
 		for (String raw : lines) {
+			lineNo++;
+
 			String line = raw.strip();
 
 			if (line.isEmpty() || line.startsWith("#"))
@@ -139,16 +156,43 @@ final class Tokens {
 
 			String[] f = line.split("\t", -1);
 
-			if (f.length < 4)
-				continue;
+			if (f.length != 5 || !isHex(f[0], 8) ||
+			    !validLabel(f[1]) || !Users.validName(f[2]) ||
+			    !isHex(f[3], 64))
+				throw new IOException(path + ":" + lineNo +
+						      ": malformed token record");
+
+			long created;
+
+			try {
+				created = Long.parseLong(f[4]);
+			} catch (NumberFormatException e) {
+				throw new IOException(path + ":" + lineNo +
+						      ": bad created time");
+			}
 
 			parsed.put(f[0], new Token(f[0], f[1], f[2], f[3],
-						   f.length > 4 ?
-						   Long.parseLong(f[4]) : 0));
+						   created));
 		}
 
 		map.clear();
 		map.putAll(parsed);
+	}
+
+	private static boolean isHex(String value, int length) {
+		if (value.length() != length)
+			return false;
+
+		for (int i = 0; i < value.length(); i++) {
+			char c = value.charAt(i);
+
+			if (!((c >= '0' && c <= '9') ||
+			      (c >= 'a' && c <= 'f') ||
+			      (c >= 'A' && c <= 'F')))
+				return false;
+		}
+
+		return true;
 	}
 
 	private void save() throws IOException {
@@ -163,7 +207,7 @@ final class Tokens {
 			  .append(t.created()).append('\n');
 
 		Store.write(path, sb.toString());
-		lastModified = modified();
+		stamp = Store.stamp(path);
 	}
 
 	private static byte[] randomBytes(int n) {

@@ -2,7 +2,6 @@ package dev.vulkara.ptyctl;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
-import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
@@ -32,6 +31,8 @@ import java.util.concurrent.TimeUnit;
  */
 final class Server {
 	private static final int READ_TIMEOUT_MS = 90_000;
+	/* 客户端执行命令期间每 10 秒发一次 PING；35 秒没动静就当作失联。 */
+	private static final int EXEC_IDLE_MS = 35_000;
 
 	private final ConcurrentHashMap<String, Node> nodes = new ConcurrentHashMap<>();
 	private final AliasStore aliases;
@@ -104,24 +105,31 @@ final class Server {
 		try {
 			socket.setSoTimeout(30_000);
 
-			BufferedReader in = Wire.reader(
+			Wire.LineReader in = Wire.reader(
 				new BufferedInputStream(socket.getInputStream()));
 			OutputStream out = new BufferedOutputStream(
 				socket.getOutputStream());
-			String line = Wire.readLine(in);
+			String line = in.readLine(Wire.HELLO_LINE_MAX);
 
 			if (line == null)
 				return;
 
-			String[] parts = line.split(" ", 5);
+			line = line.strip();
 
-			if (parts[0].equals("HELLO")) {
-				register(socket, in, out, parts);
-				owned = true;
+			if (line.isEmpty()) {
+				Wire.writeLine(out, "ERR " + Wire.b64(
+					"empty request"));
 				return;
 			}
 
-			Auth.Principal who = identify(in, out, parts);
+			String[] parts = line.split(" ", 5);
+
+			if (parts[0].equals("HELLO")) {
+				owned = register(socket, in, out, parts);
+				return;
+			}
+
+			Auth.Principal who = identify(out, parts);
 
 			if (who == null) {
 				drain(in, socket);
@@ -131,15 +139,23 @@ final class Server {
 			String[] request = parts;
 
 			if (parts[0].equals("AUTH")) {
-				String next = Wire.readLine(in);
+				String next = in.readLine();
 
 				if (next == null)
 					return;
 
+				next = next.strip();
+
+				if (next.isEmpty()) {
+					Wire.writeLine(out, "ERR " + Wire.b64(
+						"empty request"));
+					return;
+				}
+
 				request = next.split(" ", 5);
 			}
 
-			socket.setSoTimeout(0);
+			socket.setSoTimeout(READ_TIMEOUT_MS);
 
 			switch (request[0]) {
 			case "LIST" -> list(who, out, false);
@@ -158,12 +174,15 @@ final class Server {
 				else
 					removeAlias(out, request);
 			}
-			case "EXEC" -> execute(who, in, out, request);
+			case "EXEC" -> {
+				socket.setSoTimeout(EXEC_IDLE_MS);
+				execute(who, in, out, request);
+			}
 			default -> Wire.writeLine(out, "ERR " + Wire.b64(
 				"unknown request: " + request[0]));
 			}
-		} catch (IOException ignored) {
-			// 对端断开，连接到此为止
+		} catch (IOException | IllegalArgumentException ignored) {
+			// 对端断开或协议数据坏掉，连接到此为止
 		} finally {
 			if (!owned) {
 				try {
@@ -179,7 +198,7 @@ final class Server {
 	 * 客户端把 AUTH 和请求一起写出来。直接关掉带未读数据的连接会发
 	 * RST，客户端就看不到 ERR，只报 Broken pipe。
 	 */
-	private static void drain(BufferedReader in, Socket socket) {
+	private static void drain(Wire.LineReader in, Socket socket) {
 		try {
 			socket.setSoTimeout(1000);
 			in.readLine();
@@ -189,8 +208,8 @@ final class Server {
 	}
 
 	/* 首行必须是 AUTH <token>；返回 null 表示已经回过错误。 */
-	private Auth.Principal identify(BufferedReader in, OutputStream out,
-					String[] parts) throws IOException {
+	private Auth.Principal identify(OutputStream out, String[] parts)
+		throws IOException {
 		if (!parts[0].equals("AUTH")) {
 			Wire.writeLine(out, "ERR " + Wire.b64(
 				"AUTH <token> required"));
@@ -213,29 +232,41 @@ final class Server {
 		return who;
 	}
 
-	private void register(Socket socket, BufferedReader in, OutputStream out,
-			      String[] parts) throws IOException {
+	private boolean register(Socket socket, Wire.LineReader in,
+				 OutputStream out, String[] parts)
+		throws IOException {
 		if (parts.length < 4) {
 			Wire.writeLine(out, "ERR " + Wire.b64("bad hello"));
-			return;
+			return false;
 		}
 
 		String token = parts.length > 4 ? Wire.unb64String(parts[4]) : null;
 
 		if (!hello(socket, out, parts[1], token))
-			return;
+			return false;
 
 		socket.setSoTimeout(READ_TIMEOUT_MS);
 
 		Node node = new Node(this, socket, in, out,
 				     Wire.unb64String(parts[2]),
 				     Wire.unb64String(parts[3]));
-		Node previous = nodes.put(node.key, node);
 
-		if (previous != null)
-			previous.abort();
+		if (nodes.putIfAbsent(node.key, node) != null) {
+			Wire.writeLine(out, "ERR " + Wire.b64(
+				"node already connected: " + node.key));
+			return false;
+		}
 
-		Wire.writeLine(out, "OK " + Wire.b64(node.key));
+		node.start();
+
+		try {
+			Wire.writeLine(out, "OK " + Wire.b64(node.key));
+		} catch (IOException e) {
+			node.abort();
+			throw e;
+		}
+
+		return true;
 	}
 
 	private boolean hello(Socket socket, OutputStream out, String version,
@@ -346,7 +377,7 @@ final class Server {
 
 	/* ---------------------------------------------------------------- 执行 */
 
-	private void execute(Auth.Principal who, BufferedReader in, OutputStream out,
+	private void execute(Auth.Principal who, Wire.LineReader in, OutputStream out,
 			     String[] parts) throws IOException {
 		if (parts.length < 3) {
 			Wire.writeLine(out, "ERR " + Wire.b64(
@@ -377,16 +408,14 @@ final class Server {
 
 		Thread.ofVirtual().start(() -> {
 			try {
-				while (Wire.readLine(in) != null) {
+				while (in.readLine() != null) {
 					// 只用来发现客户端断开
 				}
 			} catch (IOException ignored) {
-				// 连接已断
+				// 连接已断或心跳超时
 			}
 
-			request.cancelled = true;
-
-			if (request.started && !request.finished)
+			if (request.cancel())
 				node.abort();
 		});
 
@@ -396,7 +425,7 @@ final class Server {
 			code = node.run(command, data -> Wire.writeLine(out,
 				"OUT " + Wire.b64(data)), request);
 		} catch (IOException e) {
-			if (request.started)
+			if (request.wasStarted())
 				node.abort();
 
 			Wire.writeLine(out, "ERR " + Wire.b64(e.getMessage()));
@@ -428,9 +457,7 @@ final class Server {
 				return;
 			}
 
-			request.cancelled = true;
-
-			if (request.started && !request.finished)
+			if (request.cancel())
 				node.abort();
 		});
 

@@ -40,7 +40,14 @@ ptyctl: admin password: 4fqwf3vmwevu8yvsgt
 
 Change it in the console, or reset it on the hub host with
 `java -jar ptyctl.jar passwd admin`. Data files are written atomically with mode
-0600.
+0600. A malformed record in `users.conf` or `tokens.conf` is reported as
+`file:line` and makes `serve` exit with status 1 instead of silently skipping
+it.
+
+Logins are limited to 4 concurrent password checks; after 10 failures for the
+same source IP or username within 5 minutes, `POST /api/login` returns 429.
+Passwords must be 8–256 characters. Token labels must be 1–64 printable
+characters (control characters such as tab and newline are rejected).
 
 ### Nodes
 
@@ -56,12 +63,14 @@ token 0123456789abcdef0123456789abcdef
 
 Start pty there with `--register`. Nodes appear as `hostname@source-ip`; the IP
 comes from the connection, not from the node, so a DHCP change makes it a new
+node. If a node with the same key is already connected, the new connection is
+refused and the existing one stays up; reconnect storms cannot evict a healthy
 node.
 
 ## Console
 
-`http://hub:7718/` is a single page, styled like the rest of the site: monospace,
-black and white, no framework.
+`http://hub:7718/` is a single page, styled after the Vulkara website: dark
+curtain, red accents, monospace labels, no framework.
 
 - **项目** — create a project, write the prompt agents will read, and give each
   service a prompt and a set of node keys. The node picker lists connected
@@ -215,7 +224,9 @@ which one it is.
 A client that sends anything before `AUTH` is rejected. A node that sends
 nothing for 90 seconds is dropped. While a command runs the node keeps answering
 `PING`; if a client disappears mid-command, the hub closes the node connection,
-and pty kills the command's process group and reconnects.
+and pty kills the command's process group and reconnects. Protocol lines are
+bounded at 4 MiB (256 KiB for the first line); an oversized line closes the
+connection before it can exhaust memory.
 
 ## Security
 
@@ -232,3 +243,6 @@ and pty kills the command's process group and reconnects.
 - Commands run as the pty user. Do not run pty as root, and keep its policy as
   narrow as the job allows: an entry for `cat` means every file that user can
   read.
+- Data files (`users.conf`, `tokens.conf`, `apps.json`, `aliases.conf`) are
+  replaced atomically with mode 0600; account and token updates are validated
+  in full before anything is written.

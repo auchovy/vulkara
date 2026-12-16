@@ -13,9 +13,12 @@ is decorative: `$(...)`, `env`, `sh -c`, `xargs`, `find -exec` all get through.
 - every simple command's `argv[0]` is checked, including commands produced by
   `$(...)` and `` `...` ``, which are parsed and executed recursively through
   the same checker;
-- `argv[0]` may not contain `/` (`./ls` and `/tmp/ls` are rejected);
-- lookup uses a fixed PATH (`PTY_PATH` from the startup environment overrides
-  it), not the caller's PATH;
+- a command word with `/` is resolved with `realpath(3)` and must match a path
+  rule in the policy; `./ls` and `/tmp/ls` are rejected unless that exact
+  resolved path is allowed;
+- bare names are looked up in the fixed `PTY_PATH` (or the built-in default),
+  not the caller's `PATH`; a directory or executable that is not owned by root
+  or the current user, or is writable by group or others, is skipped;
 - expansion happens first, so `"r"m`, `\rm` and `$VAR` are all checked after
   they resolve to a name;
 - an assignment prefix (`FOO=bar cmd`) is rejected: it would `setenv` into the
@@ -159,8 +162,17 @@ word are resolved with `realpath(3)` before they are compared, so with
 `/opt/tools/foo` in the policy, `cd /opt/tools && ./foo` runs it, while the same
 word in another directory resolves elsewhere and is denied. A path entry must
 exist when the policy is read, and an entry with a slash but no leading `/` is
-rejected. Bare names still go through the PATH search. The entry trusts the file
-at that path, so point it at a directory the agent cannot write.
+rejected. Bare names are searched only in `PTY_PATH` (default
+`/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin`); empty entries and directories
+or files owned by another user or writable by group/others are skipped. On
+systems where a local package manager made `/usr/local/bin` group-writable,
+point `PTY_PATH` at a trusted directory or tighten that directory. The entry
+trusts the file at that path, so point it at a directory the agent cannot
+write. A policy line may use CRLF; `\r` is treated as whitespace.
+
+A syntax error prints `pty: ...`, returns status 2, and in the REPL returns to
+the prompt instead of exiting. An assignment-only statement takes the status
+of its last command substitution (`X=$(false)` leaves `$?` at 1).
 
 Keep out of the policy anything that can execute another program (`sh`, `env`,
 `sudo`, `xargs`, `awk`, `perl`, `python`, ...). `find` is the exception: with

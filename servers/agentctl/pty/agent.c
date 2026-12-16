@@ -159,8 +159,9 @@ void agent_new_token(const char *path)
         struct regconfig cfg = read_config(path);
         unsigned char raw[16];
         char token[33];
-        size_t n = strlen(path) + 5;
+        size_t n = strlen(path) + 12;
         char *tmp = xmalloc(n);
+        int fd;
         FILE *f;
 
         fill_random(raw, sizeof(raw));
@@ -171,26 +172,51 @@ void agent_new_token(const char *path)
         }
 
         token[32] = '\0';
-        snprintf(tmp, n, "%s.tmp", path);
+        snprintf(tmp, n, "%s.tmp.XXXXXX", path);
 
-        f = fopen(tmp, "w");
+        fd = mkstemp(tmp);
 
-        if (!f)
-                die("cannot write %s: %s", tmp, strerror(errno));
+        if (fd < 0)
+                die("cannot create %s: %s", tmp, strerror(errno));
 
-        fprintf(f,
-                "# ptyctl 地址与 node token\n%s\ntoken %s\n",
-                cfg.target,
-                token);
-
-        if (fclose(f) != 0)
-                die("cannot write %s: %s", tmp, strerror(errno));
-
-        if (chmod(tmp, 0600) != 0)
+        if (fchmod(fd, 0600) != 0)
                 warnx("chmod %s: %s", tmp, strerror(errno));
 
-        if (rename(tmp, path) != 0)
-                die("cannot replace %s: %s", path, strerror(errno));
+        f = fdopen(fd, "w");
+
+        if (!f) {
+                int saved = errno;
+                close(fd);
+                unlink(tmp);
+                free(tmp);
+                free(cfg.target);
+                free(cfg.token);
+                die("cannot open %s: %s", path, strerror(saved));
+        }
+
+        if (fprintf(f,
+                    "# ptyctl 地址与 node token\n%s\ntoken %s\n",
+                    cfg.target,
+                    token) < 0 ||
+            fclose(f) != 0) {
+                int saved = errno;
+
+                unlink(tmp);
+                free(tmp);
+                free(cfg.target);
+                free(cfg.token);
+                die("cannot write %s: %s", path, strerror(saved));
+        }
+
+        if (rename(tmp, path) != 0) {
+                int saved = errno;
+
+                unlink(tmp);
+                free(tmp);
+                free(cfg.target);
+                free(cfg.token);
+                die("cannot replace %s: %s", path, strerror(saved));
+        }
 
         free(tmp);
         free(cfg.target);
@@ -421,8 +447,18 @@ static char *b64_decode(const char *src, size_t *out_len)
                 int v = b64_value(*p);
 
                 if (v < 0) {
-                        if (*p == '=')
+                        if (*p == '=') {
+                                int pad = 0;
+
+                                for (; *p; p++) {
+                                        if (*p != '=' || ++pad > 2) {
+                                                free(out);
+                                                return NULL;
+                                        }
+                                }
+
                                 break;
+                        }
 
                         free(out);
                         return NULL;

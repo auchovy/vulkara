@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -94,10 +93,6 @@ final class AliasStore {
 		if (dir != null)
 			Files.createDirectories(dir);
 
-		Path tmp = path.resolveSibling(path.getFileName() + ".tmp");
-
-		Files.writeString(tmp, sb.toString(), StandardCharsets.UTF_8);
-		Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING,
-			   StandardCopyOption.ATOMIC_MOVE);
+		Store.write(path, sb.toString());
 	}
 }

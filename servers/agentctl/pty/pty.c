@@ -73,31 +73,78 @@ static const char *exec_path(void)
         return p && *p ? p : "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin";
 }
 
-static void
-exec_command(const char *name, char *const argv[], char *const envp[])
+/*
+ * PATH 目录和其中的可执行文件必须由 root 或当前用户拥有，且组、其他用户
+ * 不可写。裸命令只从这样的目录里解析，避免 PATH 前面出现可被第三方替换的
+ * 目录时绕过策略。
+ */
+static bool trusted_path_entry(const char *dir, const struct stat *file)
 {
-        if (strchr(name, '/')) {
-                execve(name, argv, envp);
+        uid_t euid = geteuid();
+        bool dir_ok;
+        bool file_ok;
+        char *resolved = realpath(dir, NULL);
+        struct stat dst;
 
-                warnx("cannot execute %s: %s", name, strerror(errno));
-                _exit(127);
-        }
+        if (!resolved)
+                return false;
 
+        dir_ok = stat(resolved, &dst) == 0 && S_ISDIR(dst.st_mode) &&
+                 (dst.st_uid == 0 || dst.st_uid == euid) &&
+                 (dst.st_mode & (S_IWGRP | S_IWOTH)) == 0;
+        free(resolved);
+
+        if (!dir_ok)
+                return false;
+
+        file_ok = S_ISREG(file->st_mode) &&
+                  (file->st_uid == 0 || file->st_uid == euid) &&
+                  (file->st_mode & (S_IWGRP | S_IWOTH)) == 0;
+
+        return file_ok;
+}
+
+static char *resolve_bare_name(const char *name)
+{
         char *path = xstrdup(exec_path());
         char *save = NULL;
+        char *found = NULL;
 
+        /* strtok_r 会跳过空项，相当于不接受 PATH 里隐含的当前目录。 */
         for (char *dir = strtok_r(path, ":", &save); dir;
              dir = strtok_r(NULL, ":", &save)) {
                 struct strbuf candidate;
+                struct stat st;
 
                 str_init(&candidate);
                 str_puts(&candidate, dir);
-                str_putc(&candidate, '/');
+                if (candidate.len == 0 ||
+                    candidate.buf[candidate.len - 1] != '/')
+                        str_putc(&candidate, '/');
                 str_puts(&candidate, name);
-                execve(candidate.buf, argv, envp);
+
+                if (stat(candidate.buf, &st) == 0 &&
+                    trusted_path_entry(dir, &st) &&
+                    access(candidate.buf, X_OK) == 0) {
+                        found = str_take(&candidate);
+                        break;
+                }
+
+                free(str_take(&candidate));
         }
 
-        warnx("cannot execute %s: %s", name, strerror(errno));
+        free(path);
+
+        return found;
+}
+
+/* 调用前已经把所有命令解析成绝对路径，这里只负责执行。 */
+static void
+exec_command(const char *path, char *const argv[], char *const envp[])
+{
+        execve(path, argv, envp);
+
+        warnx("cannot execute %s: %s", path, strerror(errno));
         _exit(127);
 }
 
@@ -142,6 +189,8 @@ static void var_set(const char *name, const char *value)
 }
 
 static int g_last_status;
+static int g_subst_status;
+static bool g_subst_seen;
 static int g_depth;
 
 /* 节点模式下整行在独立子进程里跑，所有后代必须留在同一个进程组，
@@ -199,10 +248,21 @@ static char *capture_command(const char *src)
 
         close(fds[0]);
 
-        int st;
+        int st = 0;
+        int status = 1;
 
-        while (waitpid(pid, &st, 0) < 0 && errno == EINTR)
-                continue;
+        while (waitpid(pid, &st, 0) < 0) {
+                if (errno != EINTR)
+                        break;
+        }
+
+        if (WIFEXITED(st))
+                status = WEXITSTATUS(st);
+        else if (WIFSIGNALED(st))
+                status = 128 + WTERMSIG(st);
+
+        g_subst_status = status;
+        g_subst_seen = true;
 
         while (out.len > 0 && out.buf[out.len - 1] == '\n')
                 out.buf[--out.len] = '\0';
@@ -563,6 +623,9 @@ static void expand_cmd(struct command *cmd, struct expanded *ex)
 {
         struct wordlist wl = {0};
         int start = 0;
+
+        g_subst_seen = false;
+        g_subst_status = 0;
 
         /* 只有命令前的赋值不参与通配，和 shell 一致：FOO=* 是字面量的星号，
          * 而 echo A=* 里的星号照常展开。
@@ -1095,7 +1158,7 @@ static int exec_pipeline(struct pipeline *pl, bool child_mode)
                         for (int j = 0; j < start; j++)
                                 run_assignment(ex[i].argv[j]);
 
-                        status = 0;
+                        status = g_subst_seen ? g_subst_status : 0;
                         goto out;
                 }
 
@@ -1175,6 +1238,18 @@ static int exec_pipeline(struct pipeline *pl, bool child_mode)
 
                         status = run_cd(ex[i].argv, ex[i].argc);
                         goto out;
+                }
+
+                if (!strchr(name, '/')) {
+                        direct[i] = resolve_bare_name(name);
+
+                        if (!direct[i]) {
+                                warnx("denied: cannot find %s in a trusted "
+                                      "PATH directory",
+                                      name);
+                                status = 126;
+                                goto out;
+                        }
                 }
         }
 
@@ -1398,6 +1473,12 @@ static int run_node(struct node *n, bool child_mode)
 static int run_source(const char *src, bool child_mode)
 {
         struct node *n = syntax_parse(src);
+
+        if (!n) {
+                g_last_status = 2;
+                return 2;
+        }
+
         int status = run_node(n, child_mode);
 
         syntax_free(n);

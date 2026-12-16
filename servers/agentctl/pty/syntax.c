@@ -4,12 +4,85 @@
  */
 
 #include <ctype.h>
+#include <setjmp.h>
+#include <stdarg.h>
 #include <stdbool.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "syntax.h"
 #include "util.h"
+
+
+static jmp_buf g_parse_jmp;
+static bool g_parse_active;
+static void **g_allocs;
+static size_t g_nallocs;
+static size_t g_alloc_cap;
+
+static void alloc_track(void *p)
+{
+        if (g_nallocs == g_alloc_cap) {
+                g_alloc_cap = g_alloc_cap ? g_alloc_cap * 2 : 64;
+                g_allocs = xrealloc(g_allocs, sizeof(*g_allocs) * g_alloc_cap);
+        }
+
+        g_allocs[g_nallocs++] = p;
+}
+
+static void *s_malloc(size_t n)
+{
+        void *p = xmalloc(n);
+
+        alloc_track(p);
+
+        return p;
+}
+
+static void *s_realloc(void *old, size_t n)
+{
+        void *p = xrealloc(old, n);
+
+        for (size_t i = 0; i < g_nallocs; i++) {
+                if (g_allocs[i] == old) {
+                        g_allocs[i] = p;
+                        return p;
+                }
+        }
+
+        alloc_track(p);
+
+        return p;
+}
+
+static char *s_strndup(const char *s, size_t n)
+{
+        char *p = xstrndup(s, n);
+
+        alloc_track(p);
+
+        return p;
+}
+
+static void syntax_fail(const char *fmt, ...)
+        __attribute__((noreturn, format(printf, 1, 2)));
+
+static void syntax_fail(const char *fmt, ...)
+{
+        va_list ap;
+
+        va_start(ap, fmt);
+        fputs("pty: ", stderr);
+        vfprintf(stderr, fmt, ap);
+        fputc('\n', stderr);
+        va_end(ap);
+
+        if (g_parse_active)
+                longjmp(g_parse_jmp, 1);
+
+        exit(2);
+}
 
 struct token {
         enum token_kind kind;
@@ -215,7 +288,7 @@ static void lex_next(struct lexer *l)
                 if (fd >= 0 && kind != T_REDIR_OUT && kind != T_REDIR_APPEND &&
                     kind != T_REDIR_IN && kind != T_REDIR_DUP_OUT &&
                     kind != T_REDIR_DUP_IN) {
-                        die("unexpected %d before operator", fd);
+                        syntax_fail("unexpected %d before operator", fd);
                 }
 
                 /*
@@ -223,7 +296,7 @@ static void lex_next(struct lexer *l)
                  * 语言。描述符复制仍然保留：2>&1 不写任何文件。
                  */
                 if (kind == T_REDIR_OUT || kind == T_REDIR_APPEND)
-                        die("output redirection is disabled");
+                        syntax_fail("output redirection is disabled");
 
                 l->tok = (struct token){.kind = kind, .fd = fd};
                 l->p = p + len;
@@ -251,28 +324,28 @@ static void lex_next(struct lexer *l)
                 if (c == '\'') {
                         p = skip_squote(p + 1);
                         if (!p)
-                                die("unterminated single quote");
+                                syntax_fail("unterminated single quote");
                         continue;
                 }
 
                 if (c == '"') {
                         p = skip_dquote(p + 1);
                         if (!p)
-                                die("unterminated double quote");
+                                syntax_fail("unterminated double quote");
                         continue;
                 }
 
                 if (c == '$' && p[1] == '(') {
                         p = syntax_skip_paren(p + 2);
                         if (!p)
-                                die("unterminated command substitution");
+                                syntax_fail("unterminated command substitution");
                         continue;
                 }
 
                 if (c == '`') {
                         p = syntax_skip_backtick(p + 1);
                         if (!p)
-                                die("unterminated backquote");
+                                syntax_fail("unterminated backquote");
                         continue;
                 }
 
@@ -280,7 +353,7 @@ static void lex_next(struct lexer *l)
         }
 
         l->tok = (struct token){.kind = T_WORD,
-                                .text = xstrndup(start, (size_t)(p - start)),
+                                .text = s_strndup(start, (size_t)(p - start)),
                                 .fd = -1};
         l->p = p;
 }
@@ -315,7 +388,7 @@ static bool at_stop(const struct lexer *l, const char *const *stops, int nstops)
 
 static struct node *node_new(enum node_kind kind)
 {
-        struct node *n = xmalloc(sizeof(*n));
+        struct node *n = s_malloc(sizeof(*n));
 
         memset(n, 0, sizeof(*n));
         n->kind = kind;
@@ -326,7 +399,7 @@ static struct node *node_new(enum node_kind kind)
 static void list_append(struct node *list, struct node *item, int conn)
 {
         list->u.list.items =
-                xrealloc(list->u.list.items,
+                s_realloc(list->u.list.items,
                          sizeof(struct node_item) * (size_t)(list->u.list.n + 1));
         list->u.list.items[list->u.list.n++] =
                 (struct node_item){.node = item, .conn = conn};
@@ -346,7 +419,7 @@ static struct node *parse_pipeline_node(struct lexer *l)
                        l->tok.kind == T_REDIR_DUP_OUT ||
                        l->tok.kind == T_REDIR_DUP_IN) {
                         if (l->tok.kind == T_WORD) {
-                                cmd.argv = xrealloc(
+                                cmd.argv = s_realloc(
                                         cmd.argv,
                                         sizeof(char *) *
                                                 (size_t)(cmd.argc + 1));
@@ -367,10 +440,10 @@ static struct node *parse_pipeline_node(struct lexer *l)
                         lex_next(l);
 
                         if (l->tok.kind != T_WORD)
-                                die("redirection is missing a target");
+                                syntax_fail("redirection is missing a target");
 
                         cmd.redirs =
-                                xrealloc(cmd.redirs,
+                                s_realloc(cmd.redirs,
                                          sizeof(struct redir) *
                                                  (size_t)(cmd.nredirs + 1));
                         cmd.redirs[cmd.nredirs++] = (struct redir){
@@ -378,11 +451,11 @@ static struct node *parse_pipeline_node(struct lexer *l)
                         lex_next(l);
                 }
 
-                cmd.argv = xrealloc(cmd.argv,
+                cmd.argv = s_realloc(cmd.argv,
                                     sizeof(char *) * (size_t)(cmd.argc + 1));
                 cmd.argv[cmd.argc] = NULL;
 
-                pl.cmds = xrealloc(pl.cmds,
+                pl.cmds = s_realloc(pl.cmds,
                                    sizeof(struct command) *
                                            (size_t)(pl.ncmds + 1));
                 pl.cmds[pl.ncmds++] = cmd;
@@ -419,10 +492,10 @@ static struct node *parse_for(struct lexer *l)
         lex_next(l); /* 吃掉 for */
 
         if (l->tok.kind != T_WORD)
-                die("for: missing loop variable");
+                syntax_fail("for: missing loop variable");
 
         if (!is_name(l->tok.text))
-                die("for: invalid loop variable '%s'", l->tok.text);
+                syntax_fail("for: invalid loop variable '%s'", l->tok.text);
 
         node->u.for_.var = l->tok.text;
         lex_next(l);
@@ -432,7 +505,7 @@ static struct node *parse_for(struct lexer *l)
 
                 while (l->tok.kind == T_WORD) {
                         node->u.for_.words =
-                                xrealloc(node->u.for_.words,
+                                s_realloc(node->u.for_.words,
                                          sizeof(char *) *
                                                  (size_t)(node->u.for_.nwords + 1));
                         node->u.for_.words[node->u.for_.nwords++] = l->tok.text;
@@ -441,19 +514,19 @@ static struct node *parse_for(struct lexer *l)
         }
 
         if (l->tok.kind != T_SEMI && l->tok.kind != T_NEWLINE)
-                die("for: expected ';' or newline before 'do'");
+                syntax_fail("for: expected ';' or newline before 'do'");
 
         while (l->tok.kind == T_SEMI || l->tok.kind == T_NEWLINE)
                 lex_next(l);
 
         if (!tok_is(l, "do"))
-                die("for: expected 'do'");
+                syntax_fail("for: expected 'do'");
 
         lex_next(l);
         node->u.for_.body = parse_list(l, stops, 1);
 
         if (!tok_is(l, "done"))
-                die("for: missing 'done'");
+                syntax_fail("for: missing 'done'");
 
         lex_next(l);
 
@@ -471,7 +544,7 @@ static struct node *parse_else_chain(struct lexer *l)
                 node->u.if_.cond = parse_list(l, then_stops, 1);
 
                 if (!tok_is(l, "then"))
-                        die("elif: expected 'then'");
+                        syntax_fail("elif: expected 'then'");
 
                 lex_next(l);
                 node->u.if_.then_body = parse_list(l, body_stops, 3);
@@ -502,14 +575,14 @@ static struct node *parse_if(struct lexer *l)
         node->u.if_.cond = parse_list(l, then_stops, 1);
 
         if (!tok_is(l, "then"))
-                die("if: expected 'then'");
+                syntax_fail("if: expected 'then'");
 
         lex_next(l);
         node->u.if_.then_body = parse_list(l, body_stops, 3);
         node->u.if_.else_body = parse_else_chain(l);
 
         if (!tok_is(l, "fi"))
-                die("if: missing 'fi'");
+                syntax_fail("if: missing 'fi'");
 
         lex_next(l);
 
@@ -543,7 +616,7 @@ static struct node *parse_list(struct lexer *l, const char *const *stops,
                         break;
 
                 if (l->tok.kind == T_AND || l->tok.kind == T_OR)
-                        die("unexpected operator");
+                        syntax_fail("unexpected operator");
 
                 list_append(list, parse_statement(l), conn);
                 conn = CONN_ALWAYS;
@@ -563,7 +636,7 @@ static struct node *parse_list(struct lexer *l, const char *const *stops,
                 if (l->tok.kind == T_EOF || at_stop(l, stops, nstops))
                         break;
 
-                die("unexpected token");
+                syntax_fail("unexpected token");
         }
 
         return list;
@@ -572,10 +645,24 @@ static struct node *parse_list(struct lexer *l, const char *const *stops,
 struct node *syntax_parse(const char *src)
 {
         struct lexer l = {.src = src, .p = src};
+        struct node *n;
 
+        if (setjmp(g_parse_jmp)) {
+                for (size_t i = 0; i < g_nallocs; i++)
+                        free(g_allocs[i]);
+
+                g_nallocs = 0;
+                g_parse_active = false;
+                return NULL;
+        }
+
+        g_parse_active = true;
         lex_next(&l);
+        n = parse_list(&l, NULL, 0);
+        g_nallocs = 0;
+        g_parse_active = false;
 
-        return parse_list(&l, NULL, 0);
+        return n;
 }
 
 /* 语法树独占每个 T_WORD 的文本，节点析构时一并释放。for/do/done 这类保留字

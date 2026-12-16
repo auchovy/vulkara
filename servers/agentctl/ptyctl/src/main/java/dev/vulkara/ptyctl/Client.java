@@ -1,10 +1,10 @@
 package dev.vulkara.ptyctl;
 
 import java.io.BufferedInputStream;
-import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.Socket;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /*
  * 一次性客户端：一条连接，一个请求。首行永远是 AUTH <token>。
@@ -21,21 +21,25 @@ final class Client {
 	static int exec(Address address, String token, String target,
 			String command) throws IOException {
 		try (Socket socket = open(address, token)) {
-			BufferedReader in = Wire.reader(
+			Wire.LineReader in = Wire.reader(
 				new BufferedInputStream(socket.getInputStream()));
 			OutputStream out = socket.getOutputStream();
-			java.util.concurrent.atomic.AtomicBoolean done =
-				new java.util.concurrent.atomic.AtomicBoolean();
+			AtomicBoolean done = new AtomicBoolean();
 
 			Wire.writeLine(out, "EXEC " + Wire.b64(target) + " " +
 				Wire.b64(command));
 			startHeartbeat(out, done);
 
 			for (;;) {
-				String line = Wire.readLine(in);
+				String line = in.readLine();
 
 				if (line == null)
 					return fail("ptyctl closed the connection");
+
+				line = line.strip();
+
+				if (line.isEmpty())
+					continue;
 
 				String[] parts = line.split(" ", 3);
 
@@ -61,17 +65,22 @@ final class Client {
 	static int list(Address address, String token, boolean verbose)
 		throws IOException {
 		try (Socket socket = open(address, token)) {
-			BufferedReader in = Wire.reader(
+			Wire.LineReader in = Wire.reader(
 				new BufferedInputStream(socket.getInputStream()));
 			OutputStream out = socket.getOutputStream();
 
 			Wire.writeLine(out, verbose ? "LISTV" : "LIST");
 
 			for (;;) {
-				String line = Wire.readLine(in);
+				String line = in.readLine();
 
 				if (line == null)
 					return fail("ptyctl closed the connection");
+
+				line = line.strip();
+
+				if (line.isEmpty())
+					continue;
 
 				String[] parts = line.split(" ", 6);
 
@@ -79,7 +88,9 @@ final class Client {
 					return 0;
 
 				if (parts[0].equals("ERR"))
-					return fail(Wire.unb64String(parts[1]));
+					return fail(parts.length > 1 ?
+						    Wire.unb64String(parts[1]) :
+						    "request failed");
 
 				if (parts[0].equals("NODE"))
 					printNode(parts, verbose);
@@ -115,15 +126,20 @@ final class Client {
 	private static int simple(Address address, String token, String request)
 		throws IOException {
 		try (Socket socket = open(address, token)) {
-			BufferedReader in = Wire.reader(
+			Wire.LineReader in = Wire.reader(
 				new BufferedInputStream(socket.getInputStream()));
 			OutputStream out = socket.getOutputStream();
 
 			Wire.writeLine(out, request);
 
-			String line = Wire.readLine(in);
+			String line = in.readLine();
 
 			if (line == null)
+				return fail("ptyctl closed the connection");
+
+			line = line.strip();
+
+			if (line.isEmpty())
 				return fail("ptyctl closed the connection");
 
 			String[] parts = line.split(" ", 2);
@@ -136,8 +152,7 @@ final class Client {
 		}
 	}
 
-	private static void startHeartbeat(OutputStream out,
-					   java.util.concurrent.atomic.AtomicBoolean done) {
+	private static void startHeartbeat(OutputStream out, AtomicBoolean done) {
 		Thread.ofVirtual().start(() -> {
 			try {
 				while (!done.get()) {

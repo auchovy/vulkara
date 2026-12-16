@@ -39,7 +39,8 @@ final class Auth {
 	Principal login(String name, String password) {
 		Users.Account account = users.get(name);
 
-		if (account == null || !users.verify(name, password)) {
+		if (account == null || password.length() > Users.MAX_PASSWORD ||
+		    !users.verify(name, password)) {
 			LockSupport.parkNanos(FAIL_DELAY_NS);
 			return null;
 		}

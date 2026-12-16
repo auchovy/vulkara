@@ -82,6 +82,11 @@ static void policy_parse_maxargs(struct policy_rule *rule, const char *p,
                 rule->maxargs = (int)n;
 }
 
+static bool policy_blank(char c)
+{
+        return c == ' ' || c == '\t' || c == '\r';
+}
+
 /*
  * 解析一条规则：第一个 token 是命令名，其后的 token 是它绝不能收到的
  * flag 或 maxargs=N 上限。策略文件的一行和内联规则串的一段走同一条路径。
@@ -91,14 +96,14 @@ static void policy_parse_rule(char *p)
         struct policy_rule *rule;
         char *end;
 
-        while (*p == ' ' || *p == '\t')
+        while (policy_blank(*p))
                 p++;
 
         if (*p == '#' || *p == '\n' || *p == '\0')
                 return;
 
         end = p;
-        while (*end && *end != '\n' && *end != ' ' && *end != '\t')
+        while (*end && *end != '\n' && !policy_blank(*end))
                 end++;
 
         char saved = *end;
@@ -134,14 +139,14 @@ static void policy_parse_rule(char *p)
 
         /* 命令之后的 token 是它绝不能收到的 flag，或者 maxargs=N 上限。 */
         for (;;) {
-                while (*p == ' ' || *p == '\t')
+                while (policy_blank(*p))
                         p++;
 
                 if (*p == '#' || *p == '\n' || *p == '\0')
                         break;
 
                 end = p;
-                while (*end && *end != '\n' && *end != ' ' && *end != '\t')
+                while (*end && *end != '\n' && !policy_blank(*end))
                         end++;
 
                 if (*p == '-') {

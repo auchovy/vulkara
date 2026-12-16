@@ -16,15 +16,18 @@ import java.util.List;
 import java.util.TreeSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 
 /*
  * 管理面：浏览器控制台和 agent API。
  *
- * 控制台是两张纸上的单页应用（index.html / admin.css / admin.js），
- * 和网站一样是黑白等宽风格。接口分两类：
+ * 控制台是单页应用（index.html / admin.css / admin.js），风格沿用官网：
+ * 深色幕布、红色强调和等宽标签。接口分两类：
  *
  *   /projects/list  /info  /exec  给 agent 用的公共接口，Bearer 令牌
  *   /api/...                    给控制台用的管理接口，会话 Cookie
@@ -39,6 +42,12 @@ final class Admin {
 	private static final int MAX_OUTPUT = 1 << 20;
 	private static final long DEFAULT_TIMEOUT_MS = 300_000;
 	private static final long MAX_TIMEOUT_MS = 3_600_000;
+	private static final int LOGIN_FAILURE_LIMIT = 10;
+	private static final long LOGIN_WINDOW_MS = 5 * 60_000L;
+	private static final int LOGIN_CONCURRENCY = 4;
+
+	private record Attempt(int count, long since) {
+	}
 
 	private static final class HttpError extends RuntimeException {
 		final int status;
@@ -91,6 +100,9 @@ final class Admin {
 	private final byte[] page;
 	private final byte[] css;
 	private final byte[] js;
+	private final Semaphore loginSlots = new Semaphore(LOGIN_CONCURRENCY);
+	private final ConcurrentHashMap<String, Attempt> loginFailures =
+		new ConcurrentHashMap<>();
 
 	Admin(InetSocketAddress bind, Server server, Apps apps, Users users,
 	      Tokens tokens, Auth auth) throws IOException {
@@ -124,6 +136,8 @@ final class Admin {
 			sendJson(ex, e.status, error(e.getMessage()));
 		} catch (Json.ParseError e) {
 			sendJson(ex, 400, error("bad json: " + e.getMessage()));
+		} catch (IllegalArgumentException e) {
+			sendJson(ex, 400, error(String.valueOf(e.getMessage())));
 		} catch (IOException e) {
 			// 对端断开
 		} catch (RuntimeException e) {
@@ -227,12 +241,49 @@ final class Admin {
 
 	private void login(HttpExchange ex) throws IOException {
 		Map<String, Object> body = readJson(ex);
-		Auth.Principal who = auth.login(Json.string(body.get("user"), ""),
-					       Json.string(body.get("password"),
-							   ""));
+		String user = Json.string(body.get("user"), "");
+		String password = Json.string(body.get("password"), "");
 
-		if (who == null)
+		if (user.length() > 128 || password.length() > Users.MAX_PASSWORD)
 			throw new HttpError(401, "wrong user or password");
+
+		long now = System.currentTimeMillis();
+		String host = clientHost(ex);
+		String keyHost = "host:" + host;
+		String keyUser = "user:" + user;
+
+		if (throttled(keyHost, now) || throttled(keyUser, now))
+			throw new HttpError(429, "too many failed logins");
+
+		boolean slot;
+
+		try {
+			slot = loginSlots.tryAcquire(250,
+						     TimeUnit.MILLISECONDS);
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			throw new HttpError(503, "login busy");
+		}
+
+		if (!slot)
+			throw new HttpError(429, "too many login attempts");
+
+		Auth.Principal who;
+
+		try {
+			who = auth.login(user, password);
+		} finally {
+			loginSlots.release();
+		}
+
+		if (who == null) {
+			recordFailure(keyHost, now);
+			recordFailure(keyUser, now);
+			throw new HttpError(401, "wrong user or password");
+		}
+
+		loginFailures.remove(keyHost);
+		loginFailures.remove(keyUser);
 
 		String sid = auth.start(who.name());
 
@@ -240,6 +291,41 @@ final class Admin {
 					    "; Path=/; HttpOnly; SameSite=Strict; "
 					    + "Max-Age=" + SESSION_SECONDS);
 		sendJson(ex, 200, me(who));
+	}
+
+	private static String clientHost(HttpExchange ex) {
+		if (ex.getRemoteAddress() == null)
+			return "unknown";
+
+		if (ex.getRemoteAddress().getAddress() != null)
+			return ex.getRemoteAddress().getAddress()
+				.getHostAddress();
+
+		return ex.getRemoteAddress().getHostString();
+	}
+
+	private boolean throttled(String key, long now) {
+		Attempt attempt = loginFailures.get(key);
+
+		return attempt != null &&
+		       now - attempt.since() < LOGIN_WINDOW_MS &&
+		       attempt.count() >= LOGIN_FAILURE_LIMIT;
+	}
+
+	private void recordFailure(String key, long now) {
+		loginFailures.compute(key, (k, old) -> {
+			if (old == null || now - old.since() >= LOGIN_WINDOW_MS)
+				return new Attempt(1, now);
+
+			return new Attempt(old.count() + 1, old.since());
+		});
+
+		if (loginFailures.size() > 4096) {
+			long cutoff = now - LOGIN_WINDOW_MS;
+
+			loginFailures.entrySet().removeIf(
+				e -> e.getValue().since() < cutoff);
+		}
 	}
 
 	private void logout(HttpExchange ex) throws IOException {
@@ -670,19 +756,17 @@ final class Admin {
 		if (method.equals("PATCH")) {
 			Map<String, Object> body = readJson(ex);
 
-			if (body.get("password") instanceof String password)
-				users.setPassword(name, password);
-
-			if (body.get("role") instanceof String role)
-				users.setRole(name, role);
-
-			if (body.containsKey("projects"))
-				users.setApps(name, appIds(body.get("projects")));
-
-			Users.Account a = users.get(name);
-
-			if (a == null)
+			if (users.get(name) == null)
 				throw new HttpError(404, "no such user");
+
+			String password = body.get("password") instanceof String p ?
+				p : null;
+			String role = body.get("role") instanceof String r ?
+				r : null;
+			Set<Long> projects = body.containsKey("projects") ?
+				appIds(body.get("projects")) : null;
+			Users.Account a = users.update(name, password, role,
+						       projects);
 
 			sendJson(ex, 200, userJson(a));
 			return;
@@ -752,8 +836,9 @@ final class Admin {
 
 		String label = Json.string(body.get("label"), "token").strip();
 
-		if (label.isEmpty() || label.length() > 64)
-			throw new HttpError(400, "label must be 1-64 characters");
+		if (!Tokens.validLabel(label))
+			throw new HttpError(400,
+					    "label must be 1-64 printable characters");
 
 		String value = tokens.create(label, user);
 		Map<String, Object> out = new LinkedHashMap<>();

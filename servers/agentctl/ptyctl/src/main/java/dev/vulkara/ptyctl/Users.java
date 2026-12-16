@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -27,6 +28,7 @@ import javax.crypto.spec.PBEKeySpec;
 final class Users {
 	static final String ADMIN = "admin";
 	static final String USER = "user";
+	static final int MAX_PASSWORD = 256;
 
 	private static final int ITERATIONS = 210_000;
 	private static final int KEY_BITS = 256;
@@ -49,12 +51,12 @@ final class Users {
 
 	private final Path path;
 	private final Map<String, Account> map = new TreeMap<>();
-	private long lastModified;
+	private Store.Stamp stamp;
 
 	Users(Path path) throws IOException {
 		this.path = path;
+		stamp = Store.stamp(path);
 		load();
-		lastModified = modified();
 	}
 
 	Path path() {
@@ -63,27 +65,20 @@ final class Users {
 
 	/*
 	 * ptyctl passwd 和 token add 直接改文件，服务进程不重启也要看到。
-	 * 按 mtime 重读；文件暂时读不到就继续用内存里的副本。
+	 * 按文件身份重读；文件暂时读不到就继续用内存里的副本。
 	 */
 	private void refresh() {
 		try {
-			long mtime = modified();
+			Store.Stamp next = Store.stamp(path);
 
-			if (mtime == lastModified)
+			if (Objects.equals(next, stamp))
 				return;
 
 			load();
-			lastModified = mtime;
+			stamp = next;
 		} catch (IOException ignored) {
 			// 先用手里的副本
 		}
-	}
-
-	private long modified() throws IOException {
-		if (!Files.exists(path))
-			return lastModified;
-
-		return Files.getLastModifiedTime(path).toMillis();
 	}
 
 	synchronized Account get(String name) {
@@ -156,9 +151,7 @@ final class Users {
 		if (!role.equals(ADMIN) && !role.equals(USER))
 			throw new IllegalArgumentException("bad role: " + role);
 
-		if (password.length() < 8)
-			throw new IllegalArgumentException(
-				"password must be at least 8 characters");
+		requirePassword(password);
 
 		byte[] salt = new byte[SALT_BYTES];
 
@@ -177,49 +170,51 @@ final class Users {
 
 	synchronized void setPassword(String name, String password)
 		throws IOException {
-		refresh();
-
-		Account a = require(name);
-
-		if (password.length() < 8)
-			throw new IllegalArgumentException(
-				"password must be at least 8 characters");
-
-		byte[] salt = new byte[SALT_BYTES];
-
-		RANDOM.nextBytes(salt);
-		map.put(name, new Account(a.name(), a.role(), ITERATIONS, salt,
-					 hash(password.toCharArray(), salt,
-					      ITERATIONS), a.apps()));
-		save();
+		update(name, password, null, null);
 	}
 
-	synchronized void setRole(String name, String role) throws IOException {
+	/*
+	 * 一次更新多个字段：所有校验先做完，再一次性替换并落盘，
+	 * 避免中途失败留下改了一半的账号。
+	 */
+	synchronized Account update(String name, String password, String role,
+				    Set<Long> apps) throws IOException {
 		refresh();
 
 		Account a = require(name);
+		String nextRole = role != null ? role : a.role();
 
-		if (!role.equals(ADMIN) && !role.equals(USER))
-			throw new IllegalArgumentException("bad role: " + role);
+		if (!nextRole.equals(ADMIN) && !nextRole.equals(USER))
+			throw new IllegalArgumentException("bad role: " + nextRole);
 
-		if (a.admin() && !role.equals(ADMIN) && admins() == 1)
+		if (a.admin() && !nextRole.equals(ADMIN) && admins() == 1)
 			throw new IllegalArgumentException(
 				"cannot demote the last admin");
 
-		map.put(name, new Account(a.name(), role, a.iterations(),
-					 a.salt(), a.hash(), a.apps()));
+		Account next;
+
+		if (password != null) {
+			requirePassword(password);
+
+			byte[] salt = new byte[SALT_BYTES];
+
+			RANDOM.nextBytes(salt);
+			next = new Account(a.name(), nextRole, ITERATIONS, salt,
+					   hash(password.toCharArray(), salt,
+						ITERATIONS),
+					   apps != null ? new TreeSet<>(apps) :
+					   a.apps());
+		} else {
+			next = new Account(a.name(), nextRole, a.iterations(),
+					   a.salt(), a.hash(),
+					   apps != null ? new TreeSet<>(apps) :
+					   a.apps());
+		}
+
+		map.put(name, next);
 		save();
-	}
 
-	synchronized void setApps(String name, Set<Long> apps) throws IOException {
-		refresh();
-
-		Account a = require(name);
-
-		map.put(name, new Account(a.name(), a.role(), a.iterations(),
-					 a.salt(), a.hash(),
-					 new TreeSet<>(apps)));
-		save();
+		return next;
 	}
 
 	synchronized void remove(String name) throws IOException {
@@ -294,8 +289,11 @@ final class Users {
 		List<String> lines = Files.exists(path) ?
 			Files.readAllLines(path, StandardCharsets.UTF_8) :
 			List.of();
+		int lineNo = 0;
 
 		for (String raw : lines) {
+			lineNo++;
+
 			String line = raw.strip();
 
 			if (line.isEmpty() || line.startsWith("#"))
@@ -303,19 +301,36 @@ final class Users {
 
 			String[] f = line.split("\t", -1);
 
-			if (f.length < 5)
-				continue;
+			if (f.length < 5 || f.length > 6 || !validName(f[0]) ||
+			    !(f[1].equals(ADMIN) || f[1].equals(USER)) ||
+			    f[3].length() != SALT_BYTES * 2 ||
+			    f[4].length() != KEY_BITS / 8 * 2)
+				throw new IOException(path + ":" + lineNo +
+						      ": malformed account record");
 
 			Set<Long> apps = new TreeSet<>();
 
-			if (f.length > 5 && !f[5].isBlank())
-				for (String id : f[5].split(","))
-					apps.add(Long.parseLong(id.strip()));
+			try {
+				int iterations = Integer.parseInt(f[2]);
 
-			parsed.put(f[0], new Account(f[0], f[1],
-						     Integer.parseInt(f[2]),
-						     HEX.parseHex(f[3]),
-						     HEX.parseHex(f[4]), apps));
+				if (iterations < 1)
+					throw new NumberFormatException();
+
+				if (f.length > 5 && !f[5].isBlank())
+					for (String id : f[5].split(","))
+						apps.add(Long.parseLong(
+							id.strip()));
+
+				Account a = new Account(f[0], f[1], iterations,
+							HEX.parseHex(f[3]),
+							HEX.parseHex(f[4]),
+							apps);
+
+				parsed.put(f[0], a);
+			} catch (IllegalArgumentException e) {
+				throw new IOException(path + ":" + lineNo +
+						      ": malformed account record");
+			}
 		}
 
 		map.clear();
@@ -341,7 +356,18 @@ final class Users {
 		}
 
 		Store.write(path, sb.toString());
-		lastModified = modified();
+		stamp = Store.stamp(path);
+	}
+
+	private static void requirePassword(String password) {
+		if (password.length() < 8)
+			throw new IllegalArgumentException(
+				"password must be at least 8 characters");
+
+		if (password.length() > MAX_PASSWORD)
+			throw new IllegalArgumentException(
+				"password must be at most " + MAX_PASSWORD +
+				" characters");
 	}
 
 	private static byte[] hash(char[] password, byte[] salt, int iterations) {
