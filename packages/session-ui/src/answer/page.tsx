@@ -1116,8 +1116,8 @@ function RunningStatus(props: { elapsedMs?: number; state: SpinnerState }) {
       class="relative flex min-h-[33px] min-w-0 w-full flex-col items-start justify-center border-b-[0.5px] border-v2-border-border-muted pb-2 text-[length:var(--content-font-size,14px)] leading-[24px]"
     >
       <div class="flex h-[24px] min-w-0 items-center gap-[6px]" style={{ color: "var(--answer-ink-secondary)" }}>
-        <span class="grid size-[18px] shrink-0 place-items-center overflow-hidden [&_svg]:size-[18px] [&_svg]:translate-y-[0.5px]">
-          <Spinner width={18} height={18} class="size-[18px]" state={props.state} />
+        <span class="grid size-[20px] shrink-0 place-items-center overflow-hidden [&_svg]:size-[20px] [&_svg]:translate-y-[0.5px]">
+          <Spinner width={20} height={20} class="size-[20px]" state={props.state} />
         </span>
         <span class="min-w-0 shrink-0 overflow-hidden leading-[24px]">
           <TextShimmer text={label()} active />
@@ -2359,7 +2359,7 @@ function RetryRow(props: { attempt: number; text: string }) {
       class="flex min-w-0 items-center gap-[6px] text-[length:var(--content-font-size,14px)] leading-[calc(var(--content-font-size,14px)+6px)]"
       style={{ color: "var(--answer-ink-secondary)" }}
     >
-      <Spinner width={18} height={18} class="size-[18px] shrink-0" state="loading" />
+      <Spinner width={20} height={20} class="size-[20px] shrink-0" state="loading" />
       <span class="shrink-0 font-medium">
         <TextShimmer text={i18n.t("ui.answer.retry", { attempt: props.attempt })} active />
       </span>
@@ -2956,9 +2956,9 @@ function ReasoningRow(props: {
         <Show when={streaming()} fallback={<FlowIcon name="answer-thinking" />}>
           <span
             data-slot="answer-reasoning-spinner"
-            class="grid size-[18px] shrink-0 place-items-center overflow-hidden [&_svg]:size-[18px] [&_svg]:translate-y-[0.5px]"
+            class="grid size-[20px] shrink-0 place-items-center overflow-hidden [&_svg]:size-[20px] [&_svg]:translate-y-[0.5px]"
           >
-            <Spinner width={18} height={18} class="size-[18px]" />
+            <Spinner width={20} height={20} class="size-[20px]" />
           </span>
         </Show>
       }
@@ -3106,12 +3106,12 @@ function ToolRow(props: {
         <Show when={running()} fallback={<FlowIcon name={icon()} />}>
           <span
             data-slot="answer-tool-spinner"
-            class="grid size-[18px] shrink-0 place-items-center overflow-hidden [&_svg]:size-[18px] [&_svg]:translate-y-[0.5px]"
+            class="grid size-[20px] shrink-0 place-items-center overflow-hidden [&_svg]:size-[20px] [&_svg]:translate-y-[0.5px]"
           >
             <Spinner
-              width={18}
-              height={18}
-              class="size-[18px]"
+              width={20}
+              height={20}
+              class="size-[20px]"
               state={props.tool.state.status === "streaming" ? "loading" : "working"}
             />
           </span>

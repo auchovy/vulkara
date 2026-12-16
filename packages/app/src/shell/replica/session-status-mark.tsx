@@ -30,6 +30,12 @@ export function StatusMark(props: { status: InboxStatus }) {
     return STATUS_LABEL[value]
   }
 
+  const dot = () => {
+    if (props.status === "ready" || props.status === "working") return
+
+    return DOT[props.status]
+  }
+
   return (
     <Show when={label()}>
       {(key) => (
@@ -37,13 +43,10 @@ export function StatusMark(props: { status: InboxStatus }) {
           <Show
             when={props.status === "working"}
             fallback={
-              <span
-                aria-hidden="true"
-                class={`size-[6px] shrink-0 rounded-full ${DOT[props.status as Exclude<InboxStatus, "ready" | "working">]}`}
-              />
+              <span aria-hidden="true" class={`size-[6px] shrink-0 rounded-full ${dot()}`} />
             }
           >
-            <ActivityRing class="size-3.5 shrink-0 text-[var(--color-icon-secondary)]" />
+            <ActivityRing width={20} height={20} class="size-5 shrink-0 text-[var(--color-text-secondary)]" />
           </Show>
           <span class="sr-only">{language.t(key())}</span>
         </span>

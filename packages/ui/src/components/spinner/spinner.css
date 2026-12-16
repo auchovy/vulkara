@@ -30,7 +30,7 @@
 /* Tilted orbital tracks matching the `answer-thinking` icon (`+-45deg`): hidden in `loading`, expanding into place in
    `working`. */
 [data-slot="spinner-tracks"] {
-  opacity: 0.42;
+  opacity: 0.65;
   transform: scale(1);
   transform-origin: 50% 50%;
   transition:
