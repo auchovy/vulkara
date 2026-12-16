@@ -166,10 +166,13 @@ All nodes run in parallel and the response keeps their order:
 ```
 
 `error` is set instead of a result when the node is offline, not authorized, or
-timed out. `truncated` means the output hit the 1 MiB cap. A timeout aborts the
-node connection, so pty kills the command's process group and reconnects.
+timed out. `truncated` means the output hit the 1 MiB cap. A timeout cancels
+just that command: pty kills its process group, and the node connection stays
+up.
 
-A node runs one command at a time; concurrent requests for the same key wait.
+Commands are multiplexed over one node connection by id, so a long-running
+command does not block other commands on the same node; at most 32 commands run
+at once per node.
 
 ## CLI
 
@@ -212,8 +215,10 @@ which one it is.
 | node → hub | `HELLO 1 <hostname> <policy>` | register, accepted only without `--node-token` |
 | hub → node | `OK <key>` | accepted |
 | hub → node | `EXEC <id> <command>` | run a command |
+| hub → node | `CANCEL <id>` | kill the process group of a running command |
 | node → hub | `OUT <id> <data>` | output chunk |
 | node → hub | `DONE <id> <code>` | command finished |
+| node → hub | `ERR <id> <message>` | command could not start |
 | hub → node | `PING` / node → hub `PONG` | keepalive, every 30s |
 | client → hub | `AUTH <token>` | first line of every client connection |
 | client → hub | `LIST` / `LISTV` | list nodes |
@@ -222,9 +227,11 @@ which one it is.
 | client → hub | `EXEC <node> <command>` | run through the hub |
 
 A client that sends anything before `AUTH` is rejected. A node that sends
-nothing for 90 seconds is dropped. While a command runs the node keeps answering
-`PING`; if a client disappears mid-command, the hub closes the node connection,
-and pty kills the command's process group and reconnects. Protocol lines are
+nothing for 90 seconds is dropped. While commands run the node keeps answering
+`PING`. If a client disappears mid-command or a request times out, the hub sends
+`CANCEL <id>` and pty kills that command's process group; the node connection
+stays up. If the node connection itself drops, pty kills every running process
+group and reconnects. Protocol lines are
 bounded at 4 MiB (256 KiB for the first line); an oversized line closes the
 connection before it can exhaust memory.
 

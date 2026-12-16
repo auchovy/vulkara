@@ -401,8 +401,8 @@ final class Server {
 		}
 
 		/*
-		 * 客户端断开时立刻停掉命令；但如果请求还在等节点锁，不能去关
-		 * 节点连接——那会打断另一个客户端正在跑的命令。
+		 * 客户端断开时只取消这一条命令，节点连接和同一节点上的
+		 * 其他命令不受影响。
 		 */
 		Node.Request request = new Node.Request();
 
@@ -415,8 +415,7 @@ final class Server {
 				// 连接已断或心跳超时
 			}
 
-			if (request.cancel())
-				node.abort();
+			request.cancel();
 		});
 
 		int code;
@@ -425,9 +424,6 @@ final class Server {
 			code = node.run(command, data -> Wire.writeLine(out,
 				"OUT " + Wire.b64(data)), request);
 		} catch (IOException e) {
-			if (request.wasStarted())
-				node.abort();
-
 			Wire.writeLine(out, "ERR " + Wire.b64(e.getMessage()));
 			return;
 		}
@@ -435,7 +431,7 @@ final class Server {
 		Wire.writeLine(out, "DONE " + code);
 	}
 
-	/* 供管理面调用：一次一条命令，超时就断开节点（pty 会杀掉进程组）。 */
+	/* 供管理面调用：超时只取消这一条命令，pty 会杀掉对应进程组。 */
 	record Result(int code, String error) {
 	}
 
@@ -457,8 +453,7 @@ final class Server {
 				return;
 			}
 
-			if (request.cancel())
-				node.abort();
+			request.cancel();
 		});
 
 		try {

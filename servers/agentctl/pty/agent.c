@@ -34,6 +34,8 @@
 
 #define AGENT_PORT "7717"
 #define AGENT_MAX_LINE (4 * 1024 * 1024)
+#define AGENT_MAX_JOBS 32
+#define AGENT_MAX_ID 20
 
 struct lines {
         char *buf;
@@ -41,16 +43,28 @@ struct lines {
         size_t cap;
 };
 
-static volatile sig_atomic_t g_active_pid;
+struct job {
+        char id[AGENT_MAX_ID + 1];
+        pid_t pid;
+        int fd;
+        bool pipe_eof;
+};
+
+static struct job g_jobs[AGENT_MAX_JOBS];
+static volatile sig_atomic_t g_job_pids[AGENT_MAX_JOBS];
 
 /*
- * ptyctl 断开或 pty 被终止时，子进程活在自己的进程组里，不会跟着死。
- * 这里先杀掉整组再退出，避免留下还在往管道里写的孤儿。
+ * ptyctl 断开或 pty 被终止时，每个命令子进程活在自己的进程组里，不会
+ * 跟着死。这里先杀掉所有进程组再退出，避免留下还在往管道里写的孤儿。
  */
 static void on_signal(int sig)
 {
-        if (g_active_pid > 0)
-                kill(-(pid_t)g_active_pid, SIGKILL);
+        for (size_t i = 0; i < AGENT_MAX_JOBS; i++) {
+                pid_t pid = (pid_t)g_job_pids[i];
+
+                if (pid > 0)
+                        kill(-pid, SIGKILL);
+        }
 
         _exit(128 + sig);
 }
@@ -328,52 +342,63 @@ static int send_all(int fd, const char *p, size_t n)
 }
 
 /*
- * 成功返回 0，连接结束返回 -1，行过长返回 -2。调用者负责 free(*out)。
- * 剩余字节留在 l 里，命令执行期间继续读控制消息时不会丢半行。
+ * 从缓冲区取出一条完整行，成功返回 true，调用者负责 free(*out)。
+ * 没有换行时返回 false，剩余字节留在缓冲区里等待下一次读取。
  */
-static int read_line(int fd, struct lines *l, char **out)
+static bool take_line(struct lines *l, char **out)
 {
-        for (;;) {
-                char *nl = memchr(l->buf, '\n', l->len);
+        char *nl = memchr(l->buf, '\n', l->len);
+        size_t n;
+        size_t rest;
+        char *copy;
 
-                if (nl) {
-                        size_t n = (size_t)(nl - l->buf);
-                        size_t rest;
-                        char *copy;
+        if (!nl)
+                return false;
 
-                        if (n > 0 && l->buf[n - 1] == '\r')
-                                n--;
+        n = (size_t)(nl - l->buf);
 
-                        copy = xstrndup(l->buf, n);
-                        rest = l->len - (size_t)(nl - l->buf) - 1;
-                        memmove(l->buf, nl + 1, rest);
-                        l->len = rest;
-                        *out = copy;
+        if (n > 0 && l->buf[n - 1] == '\r')
+                n--;
 
-                        return 0;
-                }
+        copy = xstrndup(l->buf, n);
+        rest = l->len - (size_t)(nl - l->buf) - 1;
+        memmove(l->buf, nl + 1, rest);
+        l->len = rest;
+        *out = copy;
 
-                if (l->len >= AGENT_MAX_LINE)
-                        return -2;
+        return true;
+}
 
-                if (l->len == l->cap) {
-                        l->cap = l->cap ? l->cap * 2 : 4096;
-                        l->buf = xrealloc(l->buf, l->cap + 1);
-                }
+/* 只在 poll 报告可读之后调用，读到多少算多少，不等待整行。 */
+static int read_socket(int fd, struct lines *l)
+{
+        ssize_t n;
 
-                ssize_t n = read(fd, l->buf + l->len, l->cap - l->len);
+        if (l->len >= AGENT_MAX_LINE)
+                return -2;
 
-                if (n < 0) {
-                        if (errno == EINTR)
-                                continue;
-                        return -1;
-                }
+        if (l->len == l->cap) {
+                l->cap = l->cap ? l->cap * 2 : 4096;
 
-                if (n == 0)
-                        return -1;
+                if (l->cap > AGENT_MAX_LINE)
+                        l->cap = AGENT_MAX_LINE;
 
-                l->len += (size_t)n;
+                l->buf = xrealloc(l->buf, l->cap + 1);
         }
+
+        do {
+                n = read(fd, l->buf + l->len, l->cap - l->len);
+        } while (n < 0 && errno == EINTR);
+
+        if (n < 0)
+                return -1;
+
+        if (n == 0)
+                return -1;
+
+        l->len += (size_t)n;
+
+        return 0;
 }
 
 /* --------------------------------------------------------------- base64 */
@@ -525,25 +550,120 @@ static int send_done(int fd, const char *id, int status)
 
 /* --------------------------------------------------------------- 执行 */
 
-/* 连接仍在时收到的控制消息。命令没跑完时，EXEC 不应出现。 */
-static void handle_control(int fd, const char *line)
+static bool valid_id(const char *id)
 {
-        if (strcmp(line, "PING") == 0)
-                send_all(fd, "PONG\n", 5);
+        size_t n = strlen(id);
+
+        if (n == 0 || n > AGENT_MAX_ID)
+                return false;
+
+        for (const char *p = id; *p; p++)
+                if (*p < '0' || *p > '9')
+                        return false;
+
+        return true;
 }
 
-static int run_remote(int fd, struct lines *in, const char *id, const char *src)
+static int wait_status(int st)
 {
+        if (WIFEXITED(st))
+                return WEXITSTATUS(st);
+
+        if (WIFSIGNALED(st))
+                return 128 + WTERMSIG(st);
+
+        return 1;
+}
+
+static void clear_job(size_t slot)
+{
+        struct job *job = &g_jobs[slot];
+
+        if (job->fd >= 0)
+                close(job->fd);
+
+        memset(job, 0, sizeof(*job));
+        job->fd = -1;
+        g_job_pids[slot] = 0;
+}
+
+/* 连接断开或退出前，把所有还在跑的命令进程组一起杀掉并回收。 */
+static void stop_all_jobs(void)
+{
+        for (size_t i = 0; i < AGENT_MAX_JOBS; i++)
+                if (g_jobs[i].pid > 0)
+                        kill(-g_jobs[i].pid, SIGKILL);
+
+        for (size_t i = 0; i < AGENT_MAX_JOBS; i++) {
+                struct job *job = &g_jobs[i];
+                int st;
+
+                if (job->pid <= 0)
+                        continue;
+
+                while (waitpid(job->pid, &st, 0) < 0) {
+                        if (errno != EINTR)
+                                break;
+                }
+
+                clear_job(i);
+        }
+}
+
+static bool send_err(int fd, const char *id, const char *msg)
+{
+        size_t len = 0;
+        char *enc = b64_encode(msg, strlen(msg), &len);
+        struct strbuf s;
+        bool ok;
+
+        str_init(&s);
+        str_puts(&s, "ERR ");
+        str_puts(&s, id);
+        str_putc(&s, ' ');
+        str_puts(&s, enc);
+        str_putc(&s, '\n');
+
+        ok = send_all(fd, s.buf, s.len) == 0;
+
+        free(s.buf);
+        free(enc);
+
+        return ok;
+}
+
+/*
+ * 收到一条 EXEC 就起一个独立子进程执行，不等待它结束。id 原样带回
+ * OUT/DONE/ERR 帧，ptyctl 靠它在同一条连接上区分多条并发命令。
+ */
+static bool start_job(int fd, const char *id, const char *src)
+{
+        size_t slot = AGENT_MAX_JOBS;
         int fds[2];
         pid_t pid;
-        int st = 0;
-        bool eof = false;
-        bool lost = false;
+
+        for (size_t i = 0; i < AGENT_MAX_JOBS; i++) {
+                if (g_jobs[i].pid <= 0) {
+                        if (slot == AGENT_MAX_JOBS)
+                                slot = i;
+
+                        continue;
+                }
+
+                if (strcmp(g_jobs[i].id, id) == 0)
+                        return send_err(fd, id, "duplicate command id");
+        }
+
+        if (slot == AGENT_MAX_JOBS)
+                return send_err(fd, id, "too many running commands");
 
         if (pipe(fds) != 0) {
                 warnx("pipe: %s", strerror(errno));
-                return -1;
+                return send_err(fd, id, "pipe failed");
         }
+
+        fcntl(fds[0], F_SETFD, FD_CLOEXEC);
+        fcntl(fds[1], F_SETFD, FD_CLOEXEC);
 
         pid = fork();
 
@@ -551,7 +671,7 @@ static int run_remote(int fd, struct lines *in, const char *id, const char *src)
                 warnx("fork: %s", strerror(errno));
                 close(fds[0]);
                 close(fds[1]);
-                return -1;
+                return send_err(fd, id, "fork failed");
         }
 
         if (pid == 0) {
@@ -566,11 +686,22 @@ static int run_remote(int fd, struct lines *in, const char *id, const char *src)
 
                 close(fd);
 
+                for (size_t i = 0; i < AGENT_MAX_JOBS; i++)
+                        if (g_jobs[i].fd >= 0)
+                                close(g_jobs[i].fd);
+
+                /* 别继承父进程的收尾信号处理，那里杀的是整批命令。 */
+                signal(SIGINT, SIG_DFL);
+                signal(SIGTERM, SIG_DFL);
+                signal(SIGHUP, SIG_DFL);
+
                 devnull = open("/dev/null", O_RDONLY);
 
                 if (devnull >= 0) {
                         dup2(devnull, STDIN_FILENO);
-                        close(devnull);
+
+                        if (devnull > STDERR_FILENO)
+                                close(devnull);
                 }
 
                 setpgid(0, 0);
@@ -579,100 +710,88 @@ static int run_remote(int fd, struct lines *in, const char *id, const char *src)
 
         close(fds[1]);
         setpgid(pid, pid);
-        g_active_pid = pid;
 
-        for (;;) {
-                struct pollfd pfd[2];
-
-                pfd[0].fd = eof ? -1 : fds[0];
-                pfd[0].events = POLLIN;
-                pfd[1].fd = fd;
-                pfd[1].events = POLLIN;
-
-                if (poll(pfd, 2, -1) < 0) {
-                        if (errno == EINTR)
-                                continue;
-
-                        lost = true;
-                        break;
-                }
-
-                if (pfd[1].revents & (POLLIN | POLLHUP | POLLERR)) {
-                        char *line = NULL;
-                        int rc = read_line(fd, in, &line);
-
-                        if (rc < 0) {
-                                lost = true;
-                                break;
-                        }
-
-                        handle_control(fd, line);
-                        free(line);
-                }
-
-                if (pfd[0].revents & (POLLIN | POLLHUP | POLLERR)) {
-                        char buf[4096];
-                        ssize_t n = read(fds[0], buf, sizeof(buf));
-
-                        if (n < 0) {
-                                if (errno == EINTR)
-                                        continue;
-
-                                eof = true;
-                                break;
-                        }
-
-                        if (n == 0) {
-                                eof = true;
-                                break;
-                        }
-
-                        if (send_out(fd, id, buf, (size_t)n) != 0) {
-                                lost = true;
-                                break;
-                        }
-                }
-        }
-
-        close(fds[0]);
-
-        if (lost)
-                kill(-pid, SIGKILL);
-
-        while (waitpid(pid, &st, 0) < 0) {
-                if (errno != EINTR)
-                        break;
-        }
-
-        g_active_pid = 0;
-
-        if (lost)
-                return -1;
-
-        if (WIFEXITED(st))
-                return WEXITSTATUS(st);
-
-        if (WIFSIGNALED(st))
-                return 128 + WTERMSIG(st);
-
-        return 1;
-}
-
-static bool valid_id(const char *id)
-{
-        size_t n = strlen(id);
-
-        if (n == 0 || n > 20)
-                return false;
-
-        for (const char *p = id; *p; p++)
-                if (*p < '0' || *p > '9')
-                        return false;
+        snprintf(g_jobs[slot].id, sizeof(g_jobs[slot].id), "%s", id);
+        g_jobs[slot].pid = pid;
+        g_jobs[slot].fd = fds[0];
+        g_jobs[slot].pipe_eof = false;
+        g_job_pids[slot] = (sig_atomic_t)pid;
 
         return true;
 }
 
-static bool handle_line(int fd, struct lines *in, char *line)
+static bool pump_job(int fd, struct job *job)
+{
+        char buf[4096];
+        ssize_t n;
+
+        do {
+                n = read(job->fd, buf, sizeof(buf));
+        } while (n < 0 && errno == EINTR);
+
+        if (n < 0) {
+                if (errno == EAGAIN || errno == EWOULDBLOCK)
+                        return true;
+
+                warnx("read job %s: %s", job->id, strerror(errno));
+                close(job->fd);
+                job->fd = -1;
+                job->pipe_eof = true;
+
+                return true;
+        }
+
+        if (n == 0) {
+                close(job->fd);
+                job->fd = -1;
+                job->pipe_eof = true;
+
+                return true;
+        }
+
+        return send_out(fd, job->id, buf, (size_t)n) == 0;
+}
+
+static bool reap_jobs(int fd)
+{
+        for (size_t i = 0; i < AGENT_MAX_JOBS; i++) {
+                struct job *job = &g_jobs[i];
+                char id[AGENT_MAX_ID + 1];
+                int st;
+                pid_t r;
+                int code;
+
+                if (job->pid <= 0 || !job->pipe_eof)
+                        continue;
+
+                r = waitpid(job->pid, &st, WNOHANG);
+
+                if (r == 0)
+                        continue;
+
+                if (r < 0 && errno != ECHILD)
+                        continue;
+
+                code = r == job->pid ? wait_status(st) : 1;
+                memcpy(id, job->id, sizeof(id));
+                clear_job(i);
+
+                if (send_done(fd, id, code) != 0)
+                        return false;
+        }
+
+        return true;
+}
+
+static void cancel_job(const char *id)
+{
+        for (size_t i = 0; i < AGENT_MAX_JOBS; i++)
+                if (g_jobs[i].pid > 0 &&
+                    strcmp(g_jobs[i].id, id) == 0)
+                        kill(-g_jobs[i].pid, SIGKILL);
+}
+
+static bool handle_line(int fd, char *line)
 {
         char *save = NULL;
         char *verb = strtok_r(line, " ", &save);
@@ -680,13 +799,22 @@ static bool handle_line(int fd, struct lines *in, char *line)
         char *arg;
         char *src;
         size_t len = 0;
-        int status;
+        bool ok;
 
         if (!verb)
                 return true;
 
         if (strcmp(verb, "PING") == 0)
                 return send_all(fd, "PONG\n", 5) == 0;
+
+        if (strcmp(verb, "CANCEL") == 0) {
+                id = strtok_r(NULL, " ", &save);
+
+                if (id && valid_id(id))
+                        cancel_job(id);
+
+                return true;
+        }
 
         if (strcmp(verb, "EXEC") != 0)
                 return true;
@@ -702,13 +830,10 @@ static bool handle_line(int fd, struct lines *in, char *line)
         if (!src)
                 return true;
 
-        status = run_remote(fd, in, id, src);
+        ok = start_job(fd, id, src);
         free(src);
 
-        if (status < 0)
-                return false;
-
-        return send_done(fd, id, status) == 0;
+        return ok;
 }
 
 /* --------------------------------------------------------------- 注册 */
@@ -778,20 +903,85 @@ static void agent_loop(int fd, const char *token)
         }
 
         for (;;) {
-                char *line = NULL;
-                int rc = read_line(fd, &in, &line);
+                struct pollfd pfds[1 + AGENT_MAX_JOBS];
+                size_t slots[1 + AGENT_MAX_JOBS];
+                char *line;
+                bool ok = true;
+                int nfds = 1;
+                int rc;
 
-                if (rc < 0)
+                while (take_line(&in, &line)) {
+                        ok = handle_line(fd, line);
+                        free(line);
+
+                        if (!ok)
+                                break;
+                }
+
+                if (!ok)
                         break;
 
-                bool alive = handle_line(fd, &in, line);
+                if (in.len >= AGENT_MAX_LINE &&
+                    !memchr(in.buf, '\n', in.len))
+                        break;
 
-                free(line);
+                pfds[0].fd = fd;
+                pfds[0].events = POLLIN;
+                pfds[0].revents = 0;
 
-                if (!alive)
+                for (size_t i = 0; i < AGENT_MAX_JOBS; i++) {
+                        if (g_jobs[i].pid <= 0 || g_jobs[i].pipe_eof)
+                                continue;
+
+                        pfds[nfds].fd = g_jobs[i].fd;
+                        pfds[nfds].events = POLLIN;
+                        pfds[nfds].revents = 0;
+                        slots[nfds] = i;
+                        nfds++;
+                }
+
+                /* 超时只为检查已关闭管道的子进程是否已经退出。 */
+                rc = poll(pfds, (nfds_t)nfds, 100);
+
+                if (rc < 0) {
+                        if (errno == EINTR)
+                                continue;
+
+                        break;
+                }
+
+                if (rc > 0) {
+                        if (pfds[0].revents &
+                            (POLLIN | POLLHUP | POLLERR)) {
+                                if (pfds[0].revents & POLLIN) {
+                                        if (read_socket(fd, &in) < 0)
+                                                break;
+                                } else {
+                                        break;
+                                }
+                        }
+
+                        for (int k = 1; k < nfds; k++) {
+                                if (!(pfds[k].revents &
+                                      (POLLIN | POLLHUP | POLLERR)))
+                                        continue;
+
+                                if (!pump_job(fd,
+                                              &g_jobs[slots[k]])) {
+                                        ok = false;
+                                        break;
+                                }
+                        }
+
+                        if (!ok)
+                                break;
+                }
+
+                if (!reap_jobs(fd))
                         break;
         }
 
+        stop_all_jobs();
         free(in.buf);
 }
 
@@ -799,6 +989,9 @@ void agent_run(const char *path)
 {
         struct sigaction sa;
         struct regconfig cfg = read_config(path);
+
+        for (size_t i = 0; i < AGENT_MAX_JOBS; i++)
+                g_jobs[i].fd = -1;
 
         memset(&sa, 0, sizeof(sa));
         sa.sa_handler = on_signal;

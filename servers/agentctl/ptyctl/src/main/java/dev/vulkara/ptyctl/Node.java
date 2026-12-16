@@ -5,21 +5,25 @@ import java.io.OutputStream;
 import java.net.Socket;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.concurrent.locks.ReentrantLock;
 
 /*
  * 一条已注册的 pty 连接。
  *
- * 读线程把 OUT/DONE 放进队列，调用者在 execLock 下逐条发命令并消费队列。
- * ptyctl 同一时刻只给一个节点发一条命令；队列有界，客户端读得慢时会把
- * 背压传回 pty，而不是在内存里堆输出。
+ * 同一条连接承载多条并发命令：每条命令带一个递增 id，pty 按 id 回传
+ * OUT/DONE/ERR，读线程按 id 把帧投递给对应请求。单条命令取消或超时
+ * 只给 pty 发 CANCEL id，不影响同一节点上的其他命令。
+ *
+ * 每个请求的队列有界，客户端读得慢时背压会回到 pty，而不是在内存里
+ * 堆输出。
  */
 final class Node {
 	private static final int OUT = 1;
 	private static final int DONE = 2;
 	private static final int LOST = 3;
+	private static final int ERR = 4;
 	private static final long DELIVER_WAIT_MS = 200;
 
 	/* 输出落到哪里：TCP 客户端包成帧，HTTP 客户端写进缓冲区。 */
@@ -27,7 +31,18 @@ final class Node {
 		void write(byte[] data) throws IOException;
 	}
 
-	private record Frame(int kind, byte[] data, int code) {
+	private record Frame(int kind, byte[] data, int code, String error) {
+	}
+
+	private static final class Pending {
+		final long id;
+		final BlockingQueue<Frame> inbox =
+			new ArrayBlockingQueue<>(256);
+		volatile boolean gone;
+
+		Pending(long id) {
+			this.id = id;
+		}
 	}
 
 	final String key;
@@ -39,8 +54,8 @@ final class Node {
 	private final Socket socket;
 	private final Wire.LineReader in;
 	private final OutputStream out;
-	private final BlockingQueue<Frame> inbox = new ArrayBlockingQueue<>(256);
-	private final ReentrantLock exec = new ReentrantLock();
+	private final ConcurrentHashMap<Long, Pending> pending =
+		new ConcurrentHashMap<>();
 	private final AtomicLong seq = new AtomicLong();
 	private volatile boolean closed;
 
@@ -73,20 +88,34 @@ final class Node {
 				if (line.isEmpty())
 					continue;
 
-				String[] parts = line.split(" ", 4);
+				String[] parts = line.split(" ", 3);
 
 				if (parts.length < 3)
 					continue;
 
+				long id = Long.parseLong(parts[1]);
+				Pending target = pending.get(id);
+
+				/* 已取消或已结束请求的迟到帧直接丢掉。 */
+				if (target == null)
+					continue;
+
 				if (parts[0].equals("OUT")) {
-					if (!deliver(new Frame(OUT,
+					if (!deliver(target, new Frame(OUT,
 							       Wire.unb64(parts[2]),
-							       0)))
+							       0, null)))
 						break;
 				} else if (parts[0].equals("DONE")) {
-					if (!deliver(new Frame(DONE, null,
+					if (!deliver(target, new Frame(DONE, null,
 							       Wire.intOr(parts[2],
-									  1))))
+									  1),
+							       null)))
+						break;
+				} else if (parts[0].equals("ERR")) {
+					if (!deliver(target, new Frame(ERR, null,
+							       0,
+							       Wire.unb64String(
+								       parts[2]))))
 						break;
 				}
 			}
@@ -94,90 +123,85 @@ final class Node {
 			 IllegalArgumentException ignored) {
 			// 连接断开、协议错误或线程中断，下面统一收尾
 		} finally {
-			inbox.clear();
-			inbox.offer(new Frame(LOST, null, 0));
-			server.remove(this);
 			close();
+			server.remove(this);
+
+			for (Pending target : pending.values()) {
+				target.inbox.clear();
+				target.inbox.offer(new Frame(LOST, null, 0,
+							     "node disconnected"));
+			}
+
+			pending.clear();
 		}
 	}
 
 	/*
-	 * 只要连接还开着就继续投递；队列满时按小块等待，让 abort() 关连接后
-	 * 读线程能在一次等待内退出，不会卡死在入队上。
+	 * 只要连接还开着就继续投递；队列满时按小块等待，让请求取消或
+	 * abort() 能在一次等待内退出，不会卡死在入队上。
 	 */
-	private boolean deliver(Frame frame) throws InterruptedException {
+	private boolean deliver(Pending target, Frame frame)
+		throws InterruptedException {
 		while (!closed) {
-			if (inbox.offer(frame, DELIVER_WAIT_MS, TimeUnit.MILLISECONDS))
+			if (target.gone)
+				return true;
+
+			if (target.inbox.offer(frame, DELIVER_WAIT_MS,
+					       TimeUnit.MILLISECONDS))
 				return true;
 		}
 
 		return false;
 	}
 
+	/*
+	 * 取消请求只置标记；正在等帧的 run() 会看到并给 pty 发 CANCEL，
+	 * 不影响同一节点上其他命令。
+	 */
 	static final class Request {
-		private volatile boolean started;
 		volatile boolean cancelled;
-		private volatile boolean finished;
 
-		/*
-		 * 标记命令即将发出。取消和开始在同一把锁上判定，要么这之前已经
-		 * 取消、命令不发，要么取消方看到 started 并收掉节点连接。
-		 */
-		synchronized boolean begin() {
-			if (cancelled)
-				return false;
-
-			started = true;
-
-			return true;
-		}
-
-		boolean wasStarted() {
-			return started;
-		}
-
-		/*
-		 * 返回是否需要在途命令立刻中止。完成和取消在同一把锁上
-		 * 判定，避免命令刚结束时被迟到的心跳/断连线程杀掉节点连接。
-		 */
-		synchronized boolean cancel() {
-			cancelled = true;
-
-			return started && !finished;
-		}
-
-		synchronized void finish() {
-			finished = true;
+		void cancel() {
+			this.cancelled = true;
 		}
 	}
 
 	int run(String command, Sink sink, Request request) throws IOException {
-		boolean locked = false;
+		if (closed)
+			throw new IOException("node disconnected");
+
+		if (request.cancelled)
+			throw new IOException("cancelled");
+
+		long id = seq.incrementAndGet();
+		Pending target = new Pending(id);
+		boolean finished = false;
+
+		pending.put(id, target);
 
 		try {
-			while (!locked) {
+			if (closed)
+				throw new IOException("node disconnected");
+
+			try {
+				send("EXEC " + id + " " + Wire.b64(command));
+			} catch (IOException e) {
+				abort();
+				throw e;
+			}
+
+			for (;;) {
 				if (request.cancelled)
 					throw new IOException("cancelled");
 
-				if (exec.tryLock(200, TimeUnit.MILLISECONDS)) {
-					locked = true;
-					break;
-				}
-			}
-
-			if (!request.begin())
-				throw new IOException("cancelled");
-
-			long id = seq.incrementAndGet();
-
-			send("EXEC " + id + " " + Wire.b64(command));
-
-			for (;;) {
-				Frame frame = inbox.poll(200, TimeUnit.MILLISECONDS);
+				Frame frame = target.inbox.poll(
+					200, TimeUnit.MILLISECONDS);
 
 				if (frame == null) {
-					if (request.cancelled)
-						throw new IOException("cancelled");
+					if (closed)
+						throw new IOException(
+							"node disconnected");
+
 					continue;
 				}
 
@@ -187,8 +211,13 @@ final class Node {
 				}
 
 				if (frame.kind() == DONE) {
-					request.finish();
+					finished = true;
 					return frame.code();
+				}
+
+				if (frame.kind() == ERR) {
+					finished = true;
+					throw new IOException(frame.error());
 				}
 
 				throw new IOException("node disconnected");
@@ -197,10 +226,24 @@ final class Node {
 			Thread.currentThread().interrupt();
 			throw new IOException("interrupted");
 		} finally {
-			request.finish();
+			target.gone = true;
+			pending.remove(id, target);
 
-			if (locked)
-				exec.unlock();
+			/* 没拿到 DONE 就离开（取消、超时或写客户端失败）时，
+			 * 通知节点杀掉这一条命令的进程组。 */
+			if (!finished)
+				cancel(id);
+		}
+	}
+
+	private void cancel(long id) {
+		if (closed)
+			return;
+
+		try {
+			send("CANCEL " + id);
+		} catch (IOException e) {
+			abort();
 		}
 	}
 
