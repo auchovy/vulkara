@@ -1479,7 +1479,6 @@ export const dict = {
   "replica.workspace.locate": "定位到当前会话",
   "replica.newChat": "新聊天",
   "replica.rail.settings": "设置",
-  "replica.account.connected": "已连接",
   "replica.account.reconnecting": "正在连接…",
   "sidebar.inbox.status.approval": "待批准",
   "sidebar.inbox.status.input": "待回答",

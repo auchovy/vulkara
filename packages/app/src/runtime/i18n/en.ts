@@ -1830,7 +1830,6 @@ export const dict = {
   "replica.workspace.locate": "Locate current session",
   "replica.newChat": "New chat",
   "replica.rail.settings": "Settings",
-  "replica.account.connected": "Connected",
   "replica.account.reconnecting": "Connecting…",
   "replica.session.createdBy": "Created by {{title}}",
   "replica.session.bulkArchive": "Bulk archive",

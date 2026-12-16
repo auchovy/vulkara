@@ -194,7 +194,7 @@ export function ReplicaPrimaryFooter() {
 
     if (!item || !healthy()) return language.t("replica.account.reconnecting")
 
-    return language.t("replica.account.connected")
+    return servers.label(item)
   }
 
   return (
