@@ -36,12 +36,9 @@ import { SessionSettingsDialog } from "@/session/settings-dialog"
 import { sessionTreeIDs } from "@/session/requests/session-request-tree"
 import { useTabs } from "@/shell/tabs/tabs"
 import { useLayout, type LocalProject } from "@/shell/state/layout"
-import { homeProjectDirectories } from "@/shell/layout/helpers"
-import { addProjects } from "@/home/projects/add"
 import { createProjectActions } from "@/home/projects/actions"
 import { fileManagerApp } from "@/home/projects/file-manager"
 import { useRenameProject } from "@/home/projects/rename"
-import { useDirectoryPicker } from "@/workspaces/selection/picker"
 import { showToast } from "@/shell/notifications/toast"
 import { sessionHref } from "@/shell/routes/session"
 import { createWorktree } from "@/workspaces/create"
@@ -970,7 +967,6 @@ function ConversationNav() {
   const servers = useServers()
   const pins = usePinnedSessions()
   const dialog = useDialog()
-  const pickDirectory = useDirectoryPicker()
   const settings = useSettings()
   const share = createSessionShare({ enabled: () => settings.experimental.crossDeviceShare() })
 
@@ -982,22 +978,6 @@ function ConversationNav() {
     void import("@/shell/commands/session-search").then(({ DialogSessionSearch }) =>
       dialog.show(() => <DialogSessionSearch />),
     )
-
-  const addProject = () => {
-    const conn = global.servers.list()[0]
-
-    if (!conn) return
-    const key = ServerConnection.key(conn)
-    const ctx = global.serverCtx(key)
-
-    if (!ctx) return
-    pickDirectory({
-      server: conn,
-      title: language.t("command.project.open"),
-      multiple: true,
-      onSelect: (result) => void addProjects(ctx, homeProjectDirectories(result)),
-    })
-  }
 
   /** Hands the session to another machine; the store delivers it on that machine's next heartbeat. */
   const shareTo = async (entry: InboxEntry, machine: FleetMachine) => {
@@ -1462,6 +1442,62 @@ function ConversationNav() {
     return !!tab && tab.type === "session" && tab.server === entry.server && tab.sessionId === entry.session.id
   }
 
+  /**
+   * Brings the row of the conversation this window has open back into view. A folded project unfolds first, so the
+   * row is not scrolled to while its panel is still clipped shut; a row that is not listed (an archived session with
+   * the archive hidden) has nowhere to go and the click does nothing.
+   */
+  const locate = () => {
+    const tab = currentTab()
+
+    if (tab?.type !== "session") return
+
+    const row = list()?.querySelector<HTMLElement>(
+      `[data-slot="replica-row"][data-session-server="${CSS.escape(tab.server)}"][data-session-id="${CSS.escape(tab.sessionId)}"]`,
+    )
+
+    if (!row) return
+
+    const group = projectGroups().find((item) =>
+      item.entries.some((entry) => entry.server === tab.server && entry.session.id === tab.sessionId),
+    )
+
+    const reduceMotion = () => document.documentElement.dataset.motion === "reduce"
+    const reveal = () => row.scrollIntoView({ block: "center", behavior: reduceMotion() ? "auto" : "smooth" })
+
+    if (!group || !foldedProjects().has(group.key)) {
+      reveal()
+
+      return
+    }
+
+    setFoldedProjects((current) => {
+      const next = new Set(current)
+
+      next.delete(group.key)
+
+      return next
+    })
+
+    // The panel's rows animate open; scrolling into the still-short list would clamp at its current end.
+    if (reduceMotion()) {
+      reveal()
+
+      return
+    }
+
+    const panel = row.closest<HTMLElement>(".replica-project-sessions")
+    const timer = setTimeout(finish, 250)
+
+    function finish() {
+      clearTimeout(timer)
+      panel?.removeEventListener("transitionend", finish)
+      reveal()
+    }
+
+    panel?.addEventListener("transitionend", finish)
+  }
+
   /** The project that holds the open session, so its folder can brighten without tinting the whole tree. */
   const activeProjectKeys = createMemo(() => {
     const keys = new Set<string>()
@@ -1623,15 +1659,16 @@ function ConversationNav() {
               <Icon name="archive-box" size="small" />
             </button>
           </Tooltip>
-          <Tooltip placement="top" openDelay={400} value={language.t("replica.workspace.newProject")}>
+          <Tooltip placement="top" openDelay={400} value={language.t("replica.workspace.locate")}>
             <button
               type="button"
               data-replica-control
-              aria-label={language.t("replica.workspace.newProject")}
-              class={HEAD_BUTTON}
-              onClick={addProject}
+              aria-label={language.t("replica.workspace.locate")}
+              class={`${HEAD_BUTTON} disabled:pointer-events-none disabled:opacity-40`}
+              disabled={currentTab()?.type !== "session"}
+              onClick={locate}
             >
-              <Icon name="folder-plus" size="small" />
+              <Icon name="locate" size="small" />
             </button>
           </Tooltip>
         </div>

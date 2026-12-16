@@ -1476,7 +1476,7 @@ export const dict = {
   "replica.workspace.archive.show": "显示归档",
   "replica.workspace.archive.hide": "隐藏归档",
   "replica.workspace.archive.empty": "没有归档会话",
-  "replica.workspace.newProject": "新建项目",
+  "replica.workspace.locate": "定位到当前会话",
   "replica.newChat": "新聊天",
   "replica.rail.settings": "设置",
   "replica.account.connected": "已连接",

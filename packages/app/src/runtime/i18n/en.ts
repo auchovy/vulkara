@@ -1827,7 +1827,7 @@ export const dict = {
   "replica.workspace.archive.show": "Show archived",
   "replica.workspace.archive.hide": "Hide archived",
   "replica.workspace.archive.empty": "No archived sessions",
-  "replica.workspace.newProject": "New project",
+  "replica.workspace.locate": "Locate current session",
   "replica.newChat": "New chat",
   "replica.rail.settings": "Settings",
   "replica.account.connected": "Connected",
