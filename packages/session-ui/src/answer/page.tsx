@@ -1635,6 +1635,14 @@ function RepeatRow(props: {
   const expanded = () => rows?.open(props.item.key) ?? props.defaultOpen ?? false
   const first = createMemo(() => props.snapshot.nodes.get(props.item.members[0]))
 
+  // A folded run keeps the tool mark its members carry, so it reads at the same weight as the heading and single rows.
+  const icon = (): IconName => {
+    const payload = first()?.payload
+    const declared = payload?.kind === "tool" ? toolMark(payload.tool) : undefined
+
+    return declared && isIconName(declared) ? declared : ACTIVITY_ICONS[props.item.activity]
+  }
+
   const count = () => i18n.t("ui.answer.repeat.count", { count: String(props.item.members.length) })
 
   const summary = () => {
@@ -1667,7 +1675,7 @@ function RepeatRow(props: {
       summaryDanger={state() === "error"}
       state={state()}
       expanded={expanded()}
-      leading={<FlowIcon name={ACTIVITY_ICONS[props.item.activity]} />}
+      leading={<FlowIcon name={icon()} />}
       onToggle={() => rows?.toggle(props.item.key, !expanded())}
     >
       <div class="answer-tree answer-tree-nested flex flex-col gap-1">
