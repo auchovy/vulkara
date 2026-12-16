@@ -849,6 +849,7 @@
    spinners that cost the scroll frames sit in the sidebar rows, outside the scrolling element; a spinner only reports
    that work is happening, so a short stop keeps the meaning and gives the scroll the frames.
    `SCROLL_ANIMATION_IDLE` in `answer-timeline.tsx` clears the mark once scrolling rests. */
-:root[data-timeline-scrolling] [data-slot="spinner-dots"] {
+:root[data-timeline-scrolling] [data-slot="spinner-dots"],
+:root[data-timeline-scrolling] [data-slot="spinner-dots"] * {
   animation: none !important;
 }

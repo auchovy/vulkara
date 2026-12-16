@@ -1,35 +1,42 @@
-import { Spinner } from "./spinner"
+import { Spinner, type SpinnerState } from "./spinner"
 
 const docs = `### Overview
-Rotating ring for AI activity: a running session, turn, subagent or tool. Busy session tabs, \`ActivityRing\`
-and the session progress indicator render it. Other loading states use \`Loader\`.
+Orbital Capture indicator for AI activity: a running session, turn, subagent or tool. Busy session tabs,
+\`ActivityRing\` and the session timeline render it. Non-AI loading states use \`Loader\`.
 
 ### Variants and states
-- One thin ring: a quarter arc turns over a faint track.
+- \`state="loading"\`: three particles in a low-entropy sine breath while waiting for first output or retrying.
+- \`state="working"\` (default): the center particle collapses into a pulsing atomic nucleus while the outer two
+  capture into orthogonal-tilt 3D elliptical electron orbits with comet tails.
 
 ### Behavior
-- CSS animation only. Every ring shares one loop, and \`syncSpinPhase\` pins every instance to the same start, so
-  spinners on screen stay in phase.
-- Reduced motion freezes it on a still pose.
+- Compositor-only CSS animations (\`rotate\`, \`translate\`, \`scale\`, \`opacity\`). \`syncSpinPhase\` pins every visible
+  loop to the shared document timeline origin, and changing \`state\` morphs the particles continuously in place.
+- Reduced motion freezes on a clean three-dot pose (\`loading\`) or a posed dual-orbit atom (\`working\`).
 
 ### Accessibility
-- Use alongside text or aria-live regions to convey loading state.
+- Decorative (\`aria-hidden\`); pair with status copy or \`aria-live\` regions.
 `
 
-type Args = { speed: number; size: number }
+type Args = { state: SpinnerState; speed: number; size: number }
 
 export default {
   title: "UI/Spinner",
   id: "components-spinner",
   component: Spinner,
   tags: ["autodocs"],
-  args: { speed: 1, size: 16 },
+  // SAFETY: the literal is a valid SpinnerState.
+  args: { state: "working" as SpinnerState, speed: 1, size: 16 },
   argTypes: {
+    state: { control: { type: "inline-radio" }, options: ["loading", "working"] },
     speed: { control: { type: "range", min: 0.25, max: 2, step: 0.05 } },
-    size: { control: { type: "range", min: 12, max: 48, step: 1 } },
+    size: { control: { type: "range", min: 12, max: 64, step: 1 } },
   },
   render: (args: Args) => (
-    <Spinner style={{ width: `${args.size}px`, height: `${args.size}px`, "--spinner-time": String(1 / args.speed) }} />
+    <Spinner
+      state={args.state}
+      style={{ width: `${args.size}px`, height: `${args.size}px`, "--spinner-time": String(1 / args.speed) }}
+    />
   ),
   parameters: {
     docs: {
@@ -40,4 +47,9 @@ export default {
   },
 }
 
-export const SoftRadar = {}
+export const OrbitalCapture = {}
+
+export const LoadingDots = {
+  // SAFETY: the literal is a valid SpinnerState.
+  args: { state: "loading" as SpinnerState },
+}

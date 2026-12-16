@@ -1,17 +1,14 @@
 /* `width` and `height` props arrive as variables, so classes and other CSS still size the spinner over them, as they
    did over an SVG's attributes. */
 [data-slot="spinner-dots"] {
+  --_t: var(--spinner-time, 1);
+  --_morph: calc(580ms * var(--_t)) cubic-bezier(0.22, 1.22, 0.36, 1);
   position: relative;
   display: block;
   width: var(--spinner-width, 18px);
   height: var(--spinner-height, auto);
   aspect-ratio: 1;
-  /* The ring turns on this box, not on the SVG inside it. An animated transform on an SVG child keeps the ring on the
-     main thread every frame; rotating the HTML box leaves the ring itself static and only moves the box. The rotation
-     uses the independent `rotate` property so `transform` stays free for the 3D hint that asks for a layer, and
-     `--spinner-time` still scales the loop for the story's speed control. */
   transform: translateZ(0);
-  animation: spinner-ring calc(0.9s * var(--spinner-time, 1)) linear infinite;
 }
 
 [data-component="spinner"] {
@@ -19,27 +16,331 @@
   flex-shrink: 0;
 }
 
-[data-slot="spinner-dots"] > svg {
+/* Every layer fills the box regardless of ancestor `[&_svg]:size-*` rules; shared ancestor `translate` still nudges
+   all layers together for optical alignment. */
+[data-slot="spinner-dots"] svg {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
+  width: 100% !important;
+  height: 100% !important;
   overflow: visible;
+  pointer-events: none;
 }
 
-@keyframes spinner-ring {
-  to {
-    rotate: 360deg;
+/* Tilted orbital tracks matching the `answer-thinking` icon (`+-45deg`): hidden in `loading`, expanding into place in
+   `working`. */
+[data-slot="spinner-tracks"] {
+  opacity: 0.42;
+  transform: scale(1);
+  transform-origin: 50% 50%;
+  transition:
+    opacity calc(420ms * var(--_t)) ease,
+    transform var(--_morph);
+}
+
+[data-slot="spinner-dots"][data-state="loading"] [data-slot="spinner-tracks"] {
+  opacity: 0;
+  transform: scale(0.45);
+}
+
+/* Center particle: breathes in line with the outer two dots during `loading`, then ignites into the atomic nucleus. */
+[data-slot="spinner-core-bob"] {
+  position: absolute;
+  inset: 0;
+  translate: 0 0;
+  transition: translate calc(420ms * var(--_t)) ease-out;
+}
+
+[data-slot="spinner-dots"][data-state="loading"] [data-slot="spinner-core-bob"] {
+  animation: spinner-load-bob calc(1.5s * var(--_t)) ease-in-out calc(-0.26s * var(--_t)) infinite;
+}
+
+[data-slot="spinner-core"] {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  /* Working nucleus diameter: 3.7 / 16 = 23.125%. Loading scales it by 0.73 -> 2.7 / 16 (r = 1.35). */
+  width: 23.125%;
+  height: 23.125%;
+  border-radius: var(--radius-pill);
+  background: currentColor;
+  transform: translate(-50%, -50%) scale(1);
+  transition: transform var(--_morph);
+  animation: spinner-core-pulse calc(1.15s * var(--_t)) ease-in-out infinite;
+}
+
+[data-slot="spinner-core"]::after {
+  content: "";
+  position: absolute;
+  inset: -45%;
+  border-radius: var(--radius-pill);
+  background: currentColor;
+  opacity: 0.15;
+  transition: opacity calc(420ms * var(--_t)) ease;
+}
+
+[data-slot="spinner-dots"][data-state="loading"] [data-slot="spinner-core"] {
+  transform: translate(-50%, -50%) scale(0.73);
+  animation: spinner-load-fade calc(1.5s * var(--_t)) ease-in-out calc(-0.26s * var(--_t)) infinite;
+}
+
+[data-slot="spinner-dots"][data-state="loading"] [data-slot="spinner-core"]::after {
+  opacity: 0;
+}
+
+/* Outer particles / orbital planes: parked at +-4.4/16 (+-27.5%) during `loading`, captured to origin with +-45deg
+   tilt during `working`. */
+[data-slot="spinner-orbit"] {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 50%;
+  transition: transform var(--_morph);
+}
+
+[data-slot="spinner-orbit"][data-orbit="a"] {
+  transform: translateX(0%) rotate(-45deg);
+}
+
+[data-slot="spinner-orbit"][data-orbit="b"] {
+  transform: translateX(0%) rotate(45deg);
+}
+
+[data-slot="spinner-dots"][data-state="loading"] [data-slot="spinner-orbit"][data-orbit="a"] {
+  transform: translateX(-27.5%) rotate(0deg);
+}
+
+[data-slot="spinner-dots"][data-state="loading"] [data-slot="spinner-orbit"][data-orbit="b"] {
+  transform: translateX(27.5%) rotate(0deg);
+}
+
+/* Comet tail along the tilted ellipse (`ry / rx = 2.3 / 6.2 = 0.37097`). Only the HTML rotor spins. */
+[data-slot="spinner-tail"] {
+  position: absolute;
+  inset: 0;
+  transform: scaleY(0.37097);
+  transform-origin: 50% 50%;
+  opacity: 1;
+  transition: opacity calc(380ms * var(--_t)) ease;
+}
+
+[data-slot="spinner-dots"][data-state="loading"] [data-slot="spinner-tail"] {
+  opacity: 0;
+}
+
+[data-slot="spinner-tail-rotor"] {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 50%;
+}
+
+[data-orbit="a"] [data-slot="spinner-tail-rotor"] {
+  rotate: 24deg;
+  animation: spinner-orbit-a-major calc(1.4s * var(--_t)) linear infinite;
+}
+
+[data-orbit="b"] [data-slot="spinner-tail-rotor"] {
+  rotate: 144deg;
+  animation: spinner-orbit-b-major calc(1.75s * var(--_t)) linear infinite;
+}
+
+/* Vertical sine bob active only in `loading`; transitions smoothly back to 0 when captured into orbit. */
+[data-slot="spinner-bob"] {
+  position: absolute;
+  inset: 0;
+  translate: 0 0;
+  transition: translate calc(420ms * var(--_t)) ease-out;
+}
+
+[data-slot="spinner-dots"][data-state="loading"] [data-orbit="a"] [data-slot="spinner-bob"] {
+  animation: spinner-load-bob calc(1.5s * var(--_t)) ease-in-out infinite;
+}
+
+[data-slot="spinner-dots"][data-state="loading"] [data-orbit="b"] [data-slot="spinner-bob"] {
+  animation: spinner-load-bob calc(1.5s * var(--_t)) ease-in-out calc(-0.52s * var(--_t)) infinite;
+}
+
+/* Tusi-couple decomposition (`R1 = (6.2 + 2.3) / 32 = 26.5625%`, `R2 = (6.2 - 2.3) / 32 = 12.1875%`) traces the
+   exact `6.2 x 2.3` ellipse using pure rotations so the electron dot stays circular at every angle. */
+[data-slot="spinner-arm-major"],
+[data-slot="spinner-arm-minor"] {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 50%;
+  transition: transform var(--_morph);
+}
+
+[data-slot="spinner-arm-major"] {
+  transform: translateX(26.5625%);
+}
+
+[data-slot="spinner-arm-minor"] {
+  transform: translateX(12.1875%);
+}
+
+[data-slot="spinner-dots"][data-state="loading"] [data-slot="spinner-arm-major"],
+[data-slot="spinner-dots"][data-state="loading"] [data-slot="spinner-arm-minor"] {
+  transform: translateX(0%);
+}
+
+[data-orbit="a"] [data-slot="spinner-arm-major"] {
+  rotate: 24deg;
+  animation: spinner-orbit-a-major calc(1.4s * var(--_t)) linear infinite;
+}
+
+[data-orbit="a"] [data-slot="spinner-arm-minor"] {
+  rotate: -48deg;
+  animation: spinner-orbit-a-minor calc(1.4s * var(--_t)) linear infinite;
+}
+
+[data-orbit="b"] [data-slot="spinner-arm-major"] {
+  rotate: 144deg;
+  animation: spinner-orbit-b-major calc(1.75s * var(--_t)) linear infinite;
+}
+
+[data-orbit="b"] [data-slot="spinner-arm-minor"] {
+  rotate: -288deg;
+  animation: spinner-orbit-b-minor calc(1.75s * var(--_t)) linear infinite;
+}
+
+/* Round electron particle: 3D depth shading (`sin(theta)`) in `working`, matching 2.7/16 dot in `loading`. */
+[data-slot="spinner-electron"] {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  /* Base diameter 2.7 / 16 = 16.875% (r = 1.35 in 16-unit space). */
+  width: 16.875%;
+  height: 16.875%;
+  border-radius: var(--radius-pill);
+  background: currentColor;
+  transform: translate(-50%, -50%);
+}
+
+[data-orbit="a"] [data-slot="spinner-electron"] {
+  animation: spinner-depth-a calc(1.4s * var(--_t)) linear infinite;
+}
+
+[data-orbit="b"] [data-slot="spinner-electron"] {
+  animation: spinner-depth-b calc(1.75s * var(--_t)) linear infinite;
+}
+
+[data-slot="spinner-dots"][data-state="loading"] [data-orbit="a"] [data-slot="spinner-electron"] {
+  animation: spinner-load-fade calc(1.5s * var(--_t)) ease-in-out infinite;
+}
+
+[data-slot="spinner-dots"][data-state="loading"] [data-orbit="b"] [data-slot="spinner-electron"] {
+  animation: spinner-load-fade calc(1.5s * var(--_t)) ease-in-out calc(-0.52s * var(--_t)) infinite;
+}
+
+@keyframes spinner-load-bob {
+  0%,
+  100% {
+    translate: 0 9.0625%;
+  }
+  50% {
+    translate: 0 -9.0625%;
   }
 }
 
-/* syncSpinPhase marks spinners out of view; `!important` beats the animation the ring carries. */
-[data-slot="spinner-dots"][data-offscreen] {
+@keyframes spinner-load-fade {
+  0%,
+  50%,
+  100% {
+    opacity: 0.54;
+  }
+  25%,
+  75% {
+    opacity: 1;
+  }
+}
+
+@keyframes spinner-core-pulse {
+  0%,
+  100% {
+    scale: 0.94;
+  }
+  50% {
+    scale: 1.06;
+  }
+}
+
+@keyframes spinner-orbit-a-major {
+  from {
+    rotate: 24deg;
+  }
+  to {
+    rotate: 384deg;
+  }
+}
+
+@keyframes spinner-orbit-a-minor {
+  from {
+    rotate: -48deg;
+  }
+  to {
+    rotate: -768deg;
+  }
+}
+
+@keyframes spinner-orbit-b-major {
+  from {
+    rotate: 144deg;
+  }
+  to {
+    rotate: -216deg;
+  }
+}
+
+@keyframes spinner-orbit-b-minor {
+  from {
+    rotate: -288deg;
+  }
+  to {
+    rotate: 432deg;
+  }
+}
+
+/* Front of tilted orbit (`theta = 90deg`) peaks at 18.3% for orbit A (`24deg + 66deg`) and 15% for orbit B (`144deg - 54deg`). */
+@keyframes spinner-depth-a {
+  0%,
+  100% {
+    opacity: 0.88;
+    scale: 1;
+  }
+  18.3% {
+    opacity: 1;
+    scale: 1.12;
+  }
+  68.3% {
+    opacity: 0.68;
+    scale: 0.86;
+  }
+}
+
+@keyframes spinner-depth-b {
+  0%,
+  100% {
+    opacity: 0.9;
+    scale: 1.02;
+  }
+  15% {
+    opacity: 1;
+    scale: 1.12;
+  }
+  65% {
+    opacity: 0.68;
+    scale: 0.86;
+  }
+}
+
+/* syncSpinPhase marks spinners out of view; `!important` beats every child loop. */
+[data-slot="spinner-dots"][data-offscreen],
+[data-slot="spinner-dots"][data-offscreen] * {
   animation-play-state: paused !important;
 }
 
-:root[data-motion="reduce"] [data-slot="spinner-dots"] {
-  /* Beats the animation the ring carries; the ring stays as a still arc. */
+:root[data-motion="reduce"] [data-slot="spinner-dots"],
+:root[data-motion="reduce"] [data-slot="spinner-dots"] * {
+  /* Freezes on a still three-dot ellipsis (`loading`) or a posed dual-orbit atom (`working`). */
   animation: none !important;
-  transform: none;
+  transition: none !important;
 }

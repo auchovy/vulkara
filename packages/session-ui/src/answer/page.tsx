@@ -33,7 +33,7 @@ import { isIconName, type IconName } from "@vulkara/ui/icons/catalog"
 import { IconButton } from "@vulkara/ui/icon-button"
 import { Tooltip } from "@vulkara/ui/tooltip"
 import { TextShimmer } from "@vulkara/ui/text-shimmer"
-import { Spinner } from "@vulkara/ui/spinner"
+import { Spinner, type SpinnerState } from "@vulkara/ui/spinner"
 import { useI18n, type UiI18nOrdinaryKey } from "@vulkara/ui/context/i18n"
 import { hasMarkdownSyntax, Markdown } from "../components/markdown"
 import { HighlightedText } from "../components/highlighted-text"
@@ -1104,7 +1104,7 @@ export function AnswerPage(props: AnswerPageProps) {
   )
 }
 
-function RunningStatus(props: { elapsedMs?: number }) {
+function RunningStatus(props: { elapsedMs?: number; state: SpinnerState }) {
   const i18n = useI18n()
 
   const label = () => i18n.t("ui.answer.workingPrefix")
@@ -1117,7 +1117,7 @@ function RunningStatus(props: { elapsedMs?: number }) {
     >
       <div class="flex h-[24px] min-w-0 items-center gap-[6px]" style={{ color: "var(--answer-ink-secondary)" }}>
         <span class="grid size-[18px] shrink-0 place-items-center overflow-hidden [&_svg]:size-[18px] [&_svg]:translate-y-[0.5px]">
-          <Spinner width={18} height={18} class="size-[18px]" />
+          <Spinner width={18} height={18} class="size-[18px]" state={props.state} />
         </span>
         <span class="min-w-0 shrink-0 overflow-hidden leading-[24px]">
           <TextShimmer text={label()} active />
@@ -1200,6 +1200,24 @@ function FoldRow(props: {
   const elapsedMs = () =>
     props.closing && props.turn.status === "open" ? runningElapsed(props.turn, props.now) : props.turn.elapsedMs
 
+  // The turn is still waiting for its first model output while this stretch holds only injected context or notices.
+  const hasOutput = () =>
+    props.stretch.some((child) => {
+      if (child.kind === "node") {
+        const kind = props.snapshot.nodes.get(child.key)?.payload.kind
+
+        return kind === "reasoning" || kind === "tool" || kind === "assistant"
+      }
+
+      return (
+        props.snapshot.groups.get(child.key)?.members.some((key) => {
+          const kind = props.snapshot.nodes.get(key)?.payload.kind
+
+          return kind === "reasoning" || kind === "tool" || kind === "assistant"
+        }) ?? false
+      )
+    })
+
   // 放在 getter 外计算，避免 JSX 编译器把 `&&` 左侧编译成 getter 内的 memo()
   const defaultOpen = () => props.view === "verbose" && props.turn.status === "open"
 
@@ -1211,7 +1229,7 @@ function FoldRow(props: {
   return (
     <section data-slot="answer-fold" data-turn={props.turn.turn} data-state={state()} class="flex flex-col">
       <Show when={props.closing && props.turn.status === "open"}>
-        <RunningStatus elapsedMs={elapsedMs()} />
+        <RunningStatus elapsedMs={elapsedMs()} state={hasOutput() ? "working" : "loading"} />
       </Show>
       <Show when={!props.closing || props.turn.status !== "open"}>
         <RunHeader
@@ -2341,7 +2359,7 @@ function RetryRow(props: { attempt: number; text: string }) {
       class="flex min-w-0 items-center gap-[6px] text-[length:var(--content-font-size,14px)] leading-[calc(var(--content-font-size,14px)+6px)]"
       style={{ color: "var(--answer-ink-secondary)" }}
     >
-      <Spinner width={18} height={18} class="size-[18px] shrink-0" />
+      <Spinner width={18} height={18} class="size-[18px] shrink-0" state="loading" />
       <span class="shrink-0 font-medium">
         <TextShimmer text={i18n.t("ui.answer.retry", { attempt: props.attempt })} active />
       </span>
@@ -3090,7 +3108,12 @@ function ToolRow(props: {
             data-slot="answer-tool-spinner"
             class="grid size-[18px] shrink-0 place-items-center overflow-hidden [&_svg]:size-[18px] [&_svg]:translate-y-[0.5px]"
           >
-            <Spinner width={18} height={18} class="size-[18px]" />
+            <Spinner
+              width={18}
+              height={18}
+              class="size-[18px]"
+              state={props.tool.state.status === "streaming" ? "loading" : "working"}
+            />
           </span>
         </Show>
       }
