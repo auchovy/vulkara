@@ -39,9 +39,10 @@ interface Sample {
 }
 
 /**
- * 49 real human prompts from `memory_log` (24 relevant, 25 unrelated), covering both the
- * previously mis-injected negatives the review called out and the sparse-token positives the old
- * coverage gate dropped. Expectations name the relevant active rows explicitly.
+ * 60 real human prompts from `memory_log` (24 relevant, 36 unrelated), covering the previously
+ * mis-injected negatives the review called out, the sparse-token positives the old coverage gate
+ * dropped, and the single-bigram / tag / path false positives found by sampling the full human
+ * log. Expectations name the relevant active rows explicitly.
  */
 const SAMPLES: readonly Sample[] = [
   // 文案 → mem_b9625d5e
@@ -101,6 +102,20 @@ const SAMPLES: readonly Sample[] = [
   { seq: 4310, expect: [] },
   { seq: 4316, expect: [] },
   { seq: 4317, expect: [] },
+  // Real unrelated prompts that leaked through a single shared bigram / tag / path segment
+  // (found by sampling the full human log, not picked to flatter the gate): 删掉+置的,
+  // 隔离, 在本, 路径, 多个, 插件, /Users/ekko/Projects path, 对不, 句子+中文, desktop tag, 工作.
+  { seq: 3076, expect: [] },
+  { seq: 3487, expect: [] },
+  { seq: 3504, expect: [] },
+  { seq: 3592, expect: [] },
+  { seq: 3609, expect: [] },
+  { seq: 3678, expect: [] },
+  { seq: 3777, expect: [] },
+  { seq: 4012, expect: [] },
+  { seq: 4044, expect: [] },
+  { seq: 4080, expect: [] },
+  { seq: 4183, expect: [] },
 ]
 
 interface MemoryRow {

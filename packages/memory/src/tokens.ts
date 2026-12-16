@@ -1,5 +1,8 @@
 export * as MemoryTokens from "./tokens.js"
 
+import genericCjk from "./generic_cjk.txt" with { type: "text" }
+import genericAscii from "./generic_ascii.txt" with { type: "text" }
+
 const CJK = /[\p{Script=Han}]/u
 const ASCII_WORD = /[a-z0-9_]+/gu
 
@@ -79,18 +82,14 @@ export const TURN_MIN_OVERLAP = 0.2
  * same as 「文案」）. Words that identify real entries (文案、注释、打包、工作区、应用、部署、
  * 分支、官网、验收、token、pp…) stay out of the list.
  */
-const GENERIC_CJK = new Set(
-  `我们 你们 他们 她们 它们 自己 大家 用户 一个 一些 一下 一起 一直 一样 这种 那种 这个 那个 这些 那些 这里 那里 什么 怎么 怎样 如何 是否 不是 不要 不会 不能 可以 可能 应该 必须 需要 不用 没有 还没 已经 正在 现在 今天 明天 昨天 时候 时间 之间 之后 之前 以后 以前 然后 而且 并且 以及 或者 还是 但是 不过 因为 所以 因此 如果 虽然 只有 只是 就是 而是 的话 来说 而言 比如 例如 包括 等等 对于 关于 通过 根据 按照 使用 利用 进行 完成 开始 结束 继续 操作 处理 文件 配置 本地 本机 服务 务器 器的 保持 真实 反复 直接 覆盖 说明 要求 描述 信息 数据 问题 内容 情况 地方 东西 部分 方式 方法 方面 方向 过程 结果 原因 一点 很多 非常 比较 特别 主要 一般 通常 默认 发布 颜色 切换 改完 改动 修改 改变 要改 到服 会话 话会 的会 的业 的工 的服 的用 的实 的操 的时 的项 的配 的设 的部 的建 的完 的修 的提 的插 的是 个会 个工 个用 个应 个项 个配 个实 个操 个时 个一 所有 启动 避免 项目 仓库 开发 提交 检查 提示 命令 后面 前面 上面 下面 里面 外面 为什么 多少 哪些 哪个 有没有 是不是 能不能 要不要 行不行`.split(/\s+/),
-)
+const GENERIC_CJK = new Set(genericCjk.split(/\s+/).filter(Boolean))
+const GENERIC_ASCII = new Set(genericAscii.split(/\s+/).filter(Boolean))
 
-const GENERIC_ASCII = new Set(
-  `app git com ai src main index http https api url json html css ts js master dev branch origin code file files diff check change changes commit push pull the and for with from that this you your are not have has will can all any only more into when what which would there their about just like them then than been were also some such most other over very much make does done each must need use used using remove against please should could to of in on is it be by as an at or if no do we they he she his her its our out up down new old one two`.split(/\s+/),
-)
-
-/** 自动注入的区分度门槛：一个词 token（权重 2）或一个非通用 CJK bigram（权重 1）即可通过。
- *  真实库里的正例经常只与记忆共享一个领域 bigram（例如整句只共享「文案」或「注释」），
- *  旧的 query-token 覆盖率门槛把这些正例全部挡掉。 */
-export const TURN_MIN_DISTINCTIVE = 1
+/** 自动注入的区分度门槛：正文证据与标签证据合计至少 2，且正文至少 1。真实库的正例往往只与
+ *  记忆共享一个领域 bigram（例如整句只共享「文案」或「注释」），所以这类词需要记忆标签补足
+ *  另一半；而「删掉」「置的」「对不」「路径」这类单个 bigram 只是长句里的偶合，不能单凭它
+ *  放行。通用词表在 generic_cjk.txt / generic_ascii.txt，便于按真实日志增补。 */
+export const TURN_MIN_DISTINCTIVE = 2
 
 /**
  * Evidence toward turn auto-injection, not a ranking score. CJK runs tokenize to

@@ -106,7 +106,8 @@ export const DEFAULT_SETTINGS: Settings = {
   // 0.392（seq 3738），仅共享「打包」的无关候选最高 0.373（seq 3933 对 5a3c0c24），
   // 因此按真实数据校准为 0.38。原来的 0.4 来自 421 条合成黄金集，不适用于真实长句——真实库
   // 无关长句的余弦基线能到 0.59，单靠余弦无法分开，自动注入还必须通过区分度词汇证据门槛
-  // （distinctiveEvidence），显式 search 只受此余弦阈值约束。
+  // （正文证据 >= 1 且正文加标签 >= TURN_MIN_DISTINCTIVE，词表在 generic_*.txt），显式 search
+  // 只受此余弦阈值约束。
   vectorThreshold: 0.38,
   vectorScanLimit: 10_000,
   sessionIndex: "off",

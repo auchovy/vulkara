@@ -102,17 +102,22 @@ network, or a session lives in `@vulkara/core` adapters that implement the ports
   `[trigger, vector]` with trigger priority: a vector hit must never suppress a trigger hit.
   Only candidates that actually passed their gate are returned — never pad to `vectorTopK`.
   A vector candidate participates in auto-injection only when the query and entry share
-  distinctive lexical evidence: `distinctiveEvidence >= TURN_MIN_DISTINCTIVE` (a non-generic
-  word token weighs 2, a non-generic CJK bigram weighs 1, generic bigrams such as 「不要」「用户」
-  「服务」 weigh 0; the list is static, not corpus DF, because the live corpus has 14 entries and
-  DF cannot separate 「一个」 from 「文案」). Candidates above `vectorThreshold` that fail the
-  lexical gate are logged as `no_evidence`; candidates that pass but fall below the calibrated
-  `vectorThreshold` are logged as `below_threshold`. Explicit `search` does not apply the
-  lexical gate — semantic search stays lenient. This is the guard for real homogeneous corpora
-  where bge-base gives unrelated long Chinese sentences cosine 0.5-0.63 while relevant real
-  prompts can start at 0.392 — a pure threshold either injects noise or drops recall (live
-  `memory_log`, 2026-12-16: seq 4250 injected 3 unrelated memories; sparse positives sharing
-  only one bigram like 「文案」 or 「注释」 were dropped by the old coverage gate).
+  distinctive lexical evidence: text evidence must be >= 1 and text + tag evidence must reach
+  `TURN_MIN_DISTINCTIVE` (a non-generic word token weighs 2, a non-generic CJK bigram weighs 1,
+  generic bigrams such as 「不要」「用户」「服务」 weigh 0; the static lists live in
+  `src/generic_cjk.txt` and `src/generic_ascii.txt` so they can be tuned from real logs without
+  touching code). The static lists are deliberate, not corpus DF: the live corpus has 14 entries
+  and DF cannot separate 「一个」 from 「文案」. Tags supplement a real single-domain-word match
+  (「文案」「注释」), while a lone incidental bigram (「删掉」「置的」「对不」) or path segment
+  cannot pass alone. Candidates above `vectorThreshold` that fail the lexical gate are logged as
+  `no_evidence`; candidates that pass but fall below the calibrated `vectorThreshold` are logged
+  as `below_threshold`. Explicit `search` does not apply the lexical gate — semantic search stays
+  lenient. This is the guard for real homogeneous corpora where bge-base gives unrelated long
+  Chinese sentences cosine 0.5-0.63 while relevant real prompts can start at 0.392 — a pure
+  threshold either injects noise or drops recall (live `memory_log`, 2026-12-16: seq 4250
+  injected 3 unrelated memories; sparse positives sharing only one bigram like 「文案」 or
+  「注释」 were dropped by the old coverage gate, and a 1-bigram floor later let 删掉/置的/对不
+  noise back in).
   Trigger lookup uses the whole query and the surface forms it carries (`surfaceForms`) in
   `memory_trigger`. A trigger exists only when the model declared it on save or update: nothing
   is mined out of the entry's text, because an inferred form is a promise the entry never made

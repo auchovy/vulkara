@@ -365,15 +365,19 @@ interface Fuzzy {
 }
 
 /** 自动注入的向量候选必须带有区分度的词汇佐证：真实记忆库里同主题长中文文本的余弦基线偏高
- *  （无关长句可达 0.42–0.59），单靠绝对阈值分不开噪声与无关内容；旧的查询覆盖率门槛又会
- *  因真实查询与记忆共享词很稀疏（整句只共享「文案」或「注释」）而漏掉正例。现在要求
- *  `distinctiveEvidence >= TURN_MIN_DISTINCTIVE`：词 token 权重 2，非通用 CJK bigram 权重 1，
- *  通用 bigram 权重 0；余弦阈值作为辅助在 applyThreshold 中生效。显式 search 不走这个门禁。 */
+ *  （无关长句可达 0.42–0.59），单靠绝对阈值分不开噪声与无关内容；但只要求一个 bigram 又会
+ *  让「删掉」「置的」「对不」这类长句偶合放行。现在要求正文至少有一条区分度证据（词 token
+ *  权重 2，非通用 CJK bigram 权重 1），且正文加标签合计达到 `TURN_MIN_DISTINCTIVE`：标签补足
+ *  真实正例里只共享「文案」「注释」这类单个领域词的情况。余弦阈值作为辅助在 applyThreshold
+ *  中生效。显式 search 不走这个门禁。 */
 function corroborate(ranked: readonly Hit[], query: string): Hit[] {
   const tokens = new Set(MemoryTokens.tokenize(query))
-  return ranked.filter(
-    (hit) => MemoryTokens.distinctiveEvidence(tokens, hit.record.tokens) >= TURN_MIN_DISTINCTIVE,
-  )
+  return ranked.filter((hit) => {
+    const text = MemoryTokens.distinctiveEvidence(tokens, hit.record.tokens)
+    if (text === 0) return false
+    const tags = new Set(hit.record.tags.flatMap((tag) => MemoryTokens.tokenize(tag)))
+    return text + MemoryTokens.distinctiveEvidence(tokens, [...tags]) >= TURN_MIN_DISTINCTIVE
+  })
 }
 
 /** Alternates two ranked lists, preserving each list's internal order. */

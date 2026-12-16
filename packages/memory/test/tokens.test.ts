@@ -45,8 +45,9 @@ describe("distinctiveEvidence", () => {
     expect(MemoryTokens.distinctiveEvidence(new Set(["app"]), ["app"])).toBe(0)
   })
 
-  test("a single distinctive CJK bigram clears the turn floor", () => {
-    expect(MemoryTokens.distinctiveEvidence(new Set(["注释"]), ["注释"])).toBe(MemoryTokens.TURN_MIN_DISTINCTIVE)
+  test("a single distinctive CJK bigram is one unit below the turn floor", () => {
+    expect(MemoryTokens.distinctiveEvidence(new Set(["注释"]), ["注释"])).toBe(1)
+    expect(MemoryTokens.TURN_MIN_DISTINCTIVE).toBe(2)
   })
 })
 
