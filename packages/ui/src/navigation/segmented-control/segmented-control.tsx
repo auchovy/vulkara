@@ -31,6 +31,7 @@ type SegmentedControlContextValue = {
   groupDisabled: Accessor<boolean>
   select: (value: string) => void
   clearIfAllowed: (value: string) => void
+  consumeClick: () => boolean
   focusNext: (from: HTMLButtonElement, direction: 1 | -1) => void
   registerItem: (value: string, el: HTMLButtonElement) => () => void
 }
@@ -103,6 +104,7 @@ export function SegmentedControl(props: SegmentedControlProps) {
     "disabled",
     "transition",
     "size",
+    "onPointerDown",
     "ref",
   ])
 
@@ -122,6 +124,7 @@ export function SegmentedControl(props: SegmentedControlProps) {
   const items = new Map<string, HTMLButtonElement>()
   let target = { x: 0, width: 0 }
   let lastSelected: string | null = null
+  let dragActive = false
 
   const syncIndicator = (shouldAnimate: boolean) => {
     const current = selected()
@@ -138,6 +141,13 @@ export function SegmentedControl(props: SegmentedControlProps) {
     if (next.width === 0) return
 
     target = next
+
+    if (dragActive) {
+      if (prefersReducedMotion()) width.jump(next.width)
+      else animate(width, next.width, local.transition ?? SEGMENTED_CONTROL_SPRING)
+
+      return
+    }
 
     if (!ready() || !shouldAnimate || prefersReducedMotion()) {
       x.jump(next.x)
@@ -206,6 +216,175 @@ export function SegmentedControl(props: SegmentedControlProps) {
     setSelected(null)
   }
 
+  let suppressClick = false
+  let stopDrag: (() => void) | undefined
+
+  onCleanup(() => stopDrag?.())
+
+  const onPointerDown: JSX.EventHandler<HTMLDivElement, PointerEvent> = (e) => {
+    const handler = local.onPointerDown
+
+    if (handler instanceof Function) handler(e)
+    else if (Array.isArray(handler)) handler[0](handler[1], e)
+
+    if (e.defaultPrevented || local.disabled || e.button !== 0) return
+
+    suppressClick = false
+    const pointerId = e.pointerId
+    const startX = e.clientX
+    let dragging = false
+    let pointerX = startX
+    let position = x.get()
+    let velocity = 0
+    let raf = 0
+    let frameTime = performance.now()
+
+    const selectNearest = (clientX: number) => {
+      let nearest: [string, HTMLButtonElement] | undefined
+      let nearestDistance = Infinity
+
+      for (const entry of items) {
+        const [value, el] = entry
+        if (el.disabled) continue
+
+        const rect = el.getBoundingClientRect()
+        const distance = Math.abs(clientX - (rect.left + rect.right) / 2)
+
+        if (distance < nearestDistance) {
+          nearestDistance = distance
+          nearest = [value, el]
+        }
+      }
+
+      if (nearest && selected() !== nearest[0]) select(nearest[0])
+    }
+
+    // While dragging the pill follows the pointer on a damped spring; its lag
+    // and velocity squash it into a jelly that settles once the pointer rests.
+    const tick = (now: number) => {
+      if (!rootEl) return
+
+      const dt = Math.min(32, Math.max(1, now - frameTime)) / 1000
+      frameTime = now
+      const rootRect = rootEl.getBoundingClientRect()
+      const widthValue = width.get()
+      const maxX = Math.max(0, rootRect.width - widthValue)
+      const desired = Math.min(maxX, Math.max(0, pointerX - rootRect.left - widthValue / 2))
+
+      if (prefersReducedMotion()) {
+        position = desired
+        velocity = 0
+        x.jump(position)
+        scaleX.jump(1)
+        scaleY.jump(1)
+      } else {
+        velocity += ((desired - position) * 520 - velocity * 24) * dt
+        position += velocity * dt
+
+        if (position < 0) {
+          position = 0
+          velocity = 0
+        } else if (position > maxX) {
+          position = maxX
+          velocity = 0
+        }
+
+        x.set(position)
+        const lag = Math.abs(desired - position)
+        const size = Math.max(widthValue, 1)
+        const stretch = Math.min(0.22, (lag / size) * 0.65 + Math.min(0.08, (Math.abs(velocity) / size) * 0.045))
+        scaleX.set(1 + stretch)
+        scaleY.set(1 - stretch * 0.42)
+      }
+
+      raf = requestAnimationFrame(tick)
+    }
+
+    const settle = () => {
+      dragActive = false
+      const current = selected()
+      const button = current !== null ? items.get(current) : undefined
+
+      if (!rootEl || !button) return
+
+      const next = measureOffset(rootEl, button)
+
+      if (next.width === 0) return
+
+      target = next
+
+      if (prefersReducedMotion()) {
+        x.jump(next.x)
+        width.jump(next.width)
+        scaleX.jump(1)
+        scaleY.jump(1)
+
+        return
+      }
+
+      const transition: Transition = { type: "spring", visualDuration: 0.28, bounce: 0.35 }
+      const rebound: Transition = { type: "spring", visualDuration: 0.3, bounce: 0.45 }
+      animate(x, next.x, transition)
+      animate(width, next.width, transition)
+      animate(scaleX, 1, rebound)
+      animate(scaleY, 1, rebound)
+    }
+
+    const onMove = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return
+
+      if (!dragging) {
+        if (Math.abs(ev.clientX - startX) < 5) return
+        dragging = true
+        dragActive = true
+        position = x.get()
+        velocity = 0
+        frameTime = performance.now()
+        rootEl?.setPointerCapture(pointerId)
+        raf = requestAnimationFrame(tick)
+      }
+
+      pointerX = ev.clientX
+      selectNearest(ev.clientX)
+    }
+
+    const onEnd = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return
+      stop()
+
+      if (!dragging) return
+
+      settle()
+      suppressClick = true
+      setTimeout(() => {
+        suppressClick = false
+      }, 0)
+    }
+
+    const stop = () => {
+      cancelAnimationFrame(raf)
+      dragActive = false
+      window.removeEventListener("pointermove", onMove)
+      window.removeEventListener("pointerup", onEnd)
+      window.removeEventListener("pointercancel", onEnd)
+      if (rootEl?.hasPointerCapture(pointerId)) rootEl.releasePointerCapture(pointerId)
+      stopDrag = undefined
+    }
+
+    stopDrag?.()
+    stopDrag = stop
+    window.addEventListener("pointermove", onMove)
+    window.addEventListener("pointerup", onEnd)
+    window.addEventListener("pointercancel", onEnd)
+  }
+
+  const consumeClick = () => {
+    if (!suppressClick) return false
+    suppressClick = false
+
+    return true
+  }
+
   const focusNext = (from: HTMLButtonElement, direction: 1 | -1) => {
     const root = from.closest(`[data-slot="segmented-control-v2"]`)
 
@@ -237,6 +416,7 @@ export function SegmentedControl(props: SegmentedControlProps) {
     groupDisabled: () => !!local.disabled,
     select,
     clearIfAllowed,
+    consumeClick,
     focusNext,
     registerItem,
   }
@@ -258,6 +438,7 @@ export function SegmentedControl(props: SegmentedControlProps) {
         data-slot="segmented-control-v2"
         data-ready={ready() ? "" : undefined}
         data-size={local.size === "compact" ? "compact" : undefined}
+        onPointerDown={onPointerDown}
         classList={{
           ...local.classList,
           [local.class ?? ""]: !!local.class,
@@ -324,6 +505,8 @@ export function SegmentedControlItem(props: SegmentedControlItemProps) {
   const disabled = createMemo(() => ctx.groupDisabled() || !!local.disabled)
 
   const onClick: JSX.EventHandlerUnion<HTMLButtonElement, MouseEvent> = (e) => {
+    if (ctx.consumeClick()) return
+
     invokeButtonHandler(local.onClick, e)
 
     if (e.defaultPrevented || disabled()) return
