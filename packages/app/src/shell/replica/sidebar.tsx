@@ -1585,10 +1585,62 @@ function ConversationNav() {
 
   return (
     <>
+      {/* The action row stays put while the list scrolls under it, the way the brand and the primary nav above do. */}
+      <div
+        data-slot="replica-workspace-head"
+        class="mt-2 flex h-7 shrink-0 items-center justify-end ps-2 pe-3"
+      >
+        <div class="flex items-center gap-0.5">
+          <Tooltip placement="top" openDelay={400} value={language.t("replica.workspace.search")}>
+            <button
+              type="button"
+              data-replica-control
+              aria-label={language.t("replica.workspace.search")}
+              class={HEAD_BUTTON}
+              onClick={openSearch}
+            >
+              <Icon name="magnifying-glass" size="small" />
+            </button>
+          </Tooltip>
+          <Tooltip
+            placement="top"
+            openDelay={400}
+            value={language.t(
+              showArchived() ? "replica.workspace.archive.hide" : "replica.workspace.archive.show",
+            )}
+          >
+            <button
+              type="button"
+              data-replica-control
+              data-state={showArchived() ? "pressed" : undefined}
+              aria-pressed={showArchived()}
+              aria-label={language.t(
+                showArchived() ? "replica.workspace.archive.hide" : "replica.workspace.archive.show",
+              )}
+              class={HEAD_BUTTON}
+              onClick={() => setShowArchived((value) => !value)}
+            >
+              <Icon name="archive-box" size="small" />
+            </button>
+          </Tooltip>
+          <Tooltip placement="top" openDelay={400} value={language.t("replica.workspace.newProject")}>
+            <button
+              type="button"
+              data-replica-control
+              aria-label={language.t("replica.workspace.newProject")}
+              class={HEAD_BUTTON}
+              onClick={addProject}
+            >
+              <Icon name="folder-plus" size="small" />
+            </button>
+          </Tooltip>
+        </div>
+      </div>
+
       <div
         ref={setList}
         data-slot="replica-sidebar-scroll"
-        class="mt-2 min-h-0 flex-1 overflow-y-auto px-2 pb-3"
+        class="min-h-0 flex-1 overflow-y-auto px-2 pb-3"
         onScroll={(event) => {
           scheduleFades()
 
@@ -1606,53 +1658,6 @@ function ConversationNav() {
           void inbox.loadMore()
         }}
       >
-        <div data-slot="replica-workspace-head" class="flex h-7 items-center justify-end pe-1">
-          <div class="flex items-center gap-0.5">
-            <Tooltip placement="top" openDelay={400} value={language.t("replica.workspace.search")}>
-              <button
-                type="button"
-                data-replica-control
-                aria-label={language.t("replica.workspace.search")}
-                class={HEAD_BUTTON}
-                onClick={openSearch}
-              >
-                <Icon name="magnifying-glass" size="small" />
-              </button>
-            </Tooltip>
-            <Tooltip
-              placement="top"
-              openDelay={400}
-              value={language.t(
-                showArchived() ? "replica.workspace.archive.hide" : "replica.workspace.archive.show",
-              )}
-            >
-              <button
-                type="button"
-                data-replica-control
-                data-state={showArchived() ? "pressed" : undefined}
-                aria-pressed={showArchived()}
-                aria-label={language.t(
-                  showArchived() ? "replica.workspace.archive.hide" : "replica.workspace.archive.show",
-                )}
-                class={HEAD_BUTTON}
-                onClick={() => setShowArchived((value) => !value)}
-              >
-                <Icon name="archive-box" size="small" />
-              </button>
-            </Tooltip>
-            <Tooltip placement="top" openDelay={400} value={language.t("replica.workspace.newProject")}>
-              <button
-                type="button"
-                data-replica-control
-                aria-label={language.t("replica.workspace.newProject")}
-                class={HEAD_BUTTON}
-                onClick={addProject}
-              >
-                <Icon name="folder-plus" size="small" />
-              </button>
-            </Tooltip>
-          </div>
-        </div>
         <DragDropProvider
           sensors={(defaults) => [
             // No keyboard sensor: the sidebar draws its own drag feedback, and dnd-kit's keyboard sorting needs the
