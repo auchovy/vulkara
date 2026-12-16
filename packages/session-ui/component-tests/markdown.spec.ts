@@ -756,6 +756,47 @@ story("renders cached Mermaid blocks and falls back to code for invalid diagrams
   await expect(markdown.getByRole("button", { name: "Copy", exact: true })).toBeVisible()
 })
 
+story("pans a fitted diagram inside the whole card", async ({ page }) => {
+  await page.evaluate(async (fixture) => {
+    const { mountMarkdown } = await import(fixture)
+    await mountMarkdown({
+      text: "```mermaid\nstateDiagram-v2\n  direction LR\n  [*] --> Idle\n  Idle --> Success\n```",
+      cached: true,
+    })
+  }, fixture)
+  const diagram = page.locator('[data-component="markdown-mermaid"]').first()
+  const viewport = diagram.locator('[data-slot="markdown-diagram-viewport"]')
+  const canvas = viewport.locator('[data-slot="markdown-diagram-canvas"]')
+  await expect(canvas.locator("svg.pele")).toBeVisible()
+
+  // The clipping viewport covers the card's interior, so no empty band of card sits outside the clip box.
+  const heights = await diagram.evaluate((card) => ({
+    card: card.clientHeight,
+    viewport: card.querySelector<HTMLElement>('[data-slot="markdown-diagram-viewport"]')!.clientHeight,
+  }))
+
+  expect(heights.viewport).toBe(heights.card)
+
+  // A drag still pans at 100%, and the drawing is clipped at the card edge rather than inside it.
+  await viewport.scrollIntoViewIfNeeded()
+  const box = (await viewport.boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width / 2 + 40, box.y + box.height / 2 + 20, { steps: 4 })
+  await page.mouse.up()
+  await expect(canvas).toHaveCSS("transform", "matrix(1, 0, 0, 1, 40, 20)")
+
+  const edges = await diagram.evaluate((card) => {
+    const svg = card.querySelector("svg.pele")!.getBoundingClientRect()
+    const viewport = card.querySelector('[data-slot="markdown-diagram-viewport"]')!.getBoundingClientRect()
+
+    return { svgBottom: svg.bottom, clipBottom: viewport.bottom, cardBottom: card.getBoundingClientRect().bottom }
+  })
+
+  expect(edges.cardBottom - edges.clipBottom).toBeLessThanOrEqual(1)
+  expect(edges.svgBottom).toBeGreaterThan(edges.clipBottom)
+})
+
 story("renders the trailing chunk while the stream is paused", async ({ page }) => {
   await page.evaluate(async (fixture) => {
     const { mountMarkdown } = await import(fixture)

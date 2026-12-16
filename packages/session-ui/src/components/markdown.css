@@ -378,8 +378,9 @@
     --pele-radius: var(--radius-sm);
     min-height: 96px;
     margin: 12px 0 24px;
-    padding: 16px;
+    padding: 0;
     position: relative;
+    display: flex;
     overflow: hidden;
     border: 0.5px solid var(--v2-border-border-base);
     border-radius: var(--radius-sm);
@@ -417,10 +418,18 @@
     display: block;
   }
 
-  /* The viewport clips the diagram as it zooms; the SVG keeps its fitted layout size and is only transformed. */
+  /* The viewport fills the card and owns its inset, so the diagram clips only at the card edge when it is panned or
+     zoomed; padding left outside the viewport would hide part of the drawing while the card still looked empty. The
+     SVG keeps its fitted layout size and is only transformed. */
   [data-component="markdown-mermaid"] [data-slot="markdown-diagram-viewport"] {
     position: relative;
     z-index: 1;
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
     overflow: hidden;
   }
 
@@ -476,6 +485,7 @@
 
   [data-component="markdown-mermaid"] [data-slot="markdown-diagram-viewport"] > [data-slot="markdown-diagram-canvas"] {
     width: 100%;
+    min-width: 0;
     transform-origin: center center;
   }
 
