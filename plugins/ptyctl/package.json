@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json.schemastore.org/package.json",
+  "name": "@vulkara/plugin-ptyctl",
+  "version": "0.1.0",
+  "description": "PTY控制台：通过 ptyctl 在授权的服务器节点上执行一行命令",
+  "type": "module",
+  "license": "MIT",
+  "private": true,
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": "./server/main.ts"
+  },
+  "scripts": {
+    "build": "bun run script/build.ts",
+    "pack": "bun run ../script/pack.ts",
+    "typecheck": "bun check --no-script -p tsconfig.test.json",
+    "typecheck:gui": "bun check --no-script -p tsconfig.gui.json",
+    "typecheck:tsc": "tsc --noEmit -p tsconfig.test.json"
+  },
+  "dependencies": {
+    "@vulkara/vkx": "workspace:*",
+    "@vulkara/schema": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@babel/core": "7.29.7",
+    "@babel/preset-typescript": "7.27.1",
+    "@tsconfig/bun": "catalog:",
+    "@types/bun": "catalog:",
+    "@typescript/native": "catalog:",
+    "babel-preset-solid": "1.9.16",
+    "solid-js": "catalog:",
+    "typescript": "catalog:"
+  }
+}

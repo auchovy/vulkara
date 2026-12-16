@@ -1,0 +1,47 @@
+{
+  "apiVersion": 1,
+  "id": "vulkara.ptyctl",
+  "version": "0.1.0",
+  "requires": {
+    "vulkara": "^2.2.5"
+  },
+  "entry": {
+    "server": "server/main",
+    "gui": "gui/main"
+  },
+  "externals": ["effect", "@vulkara/vkx", "@vulkara/schema"],
+  "display": {
+    "name": "PTY控制台",
+    "description": "连接 ptyctl 控制面：列出服务器项目、读取项目说明，并在项目节点执行命令。",
+    "author": "Luo TianSheng",
+    "repository": "https://github.com/auchovy/vulkara",
+    "category": "developer-tools",
+    "tools": ["ptyctl.*"],
+    "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" aria-hidden=\"true\"><rect width=\"24\" height=\"24\" rx=\"7\" fill=\"#1e40af\"/><rect x=\"4.5\" y=\"5.5\" width=\"15\" height=\"13\" rx=\"3\" fill=\"#fff\"/><path d=\"M8.2 9.4 11 12l-2.8 2.6\" stroke=\"#1e40af\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M12.8 14.6h3.4\" stroke=\"#1e40af\" stroke-width=\"1.6\" stroke-linecap=\"round\"/></svg>",
+    "skills": [
+      {
+        "id": "ptyctl",
+        "name": "PTY控制台",
+        "description": "用 `ptyctl.*` 列出服务器项目、读取项目说明、在项目节点执行命令。第一次调用前先加载本技能。"
+      }
+    ]
+  },
+  "skills": [
+    {
+      "id": "ptyctl",
+      "name": "PTY控制台",
+      "description": "用 `ptyctl.*` 列出服务器项目、读取项目说明、在项目节点执行命令。第一次调用前先加载本技能。",
+      "path": "skills/ptyctl/SKILL.md"
+    }
+  ],
+  "configuration": {
+    "title": "PTY控制台设置",
+    "properties": {
+      "host": {
+        "type": "string",
+        "default": "",
+        "description": "ptyctl HTTP API 地址，例如 http://10.0.0.5:7718。"
+      }
+    }
+  }
+}

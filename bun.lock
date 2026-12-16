@@ -881,6 +881,25 @@
         "typescript": "catalog:",
       },
     },
+    "plugins/ptyctl": {
+      "name": "@vulkara/plugin-ptyctl",
+      "version": "0.1.0",
+      "dependencies": {
+        "@vulkara/schema": "workspace:*",
+        "@vulkara/vkx": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@babel/core": "7.29.7",
+        "@babel/preset-typescript": "7.27.1",
+        "@tsconfig/bun": "catalog:",
+        "@types/bun": "catalog:",
+        "@typescript/native": "catalog:",
+        "babel-preset-solid": "1.9.16",
+        "solid-js": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
     "plugins/tank-arena": {
       "name": "@vulkara/plugin-tank-arena",
       "version": "0.1.25",
@@ -2423,6 +2442,8 @@
     "@vulkara/plugin-hytim": ["@vulkara/plugin-hytim@workspace:plugins/hytim"],
 
     "@vulkara/plugin-itsm": ["@vulkara/plugin-itsm@workspace:plugins/itsm"],
+
+    "@vulkara/plugin-ptyctl": ["@vulkara/plugin-ptyctl@workspace:plugins/ptyctl"],
 
     "@vulkara/plugin-tank-arena": ["@vulkara/plugin-tank-arena@workspace:plugins/tank-arena"],
 
