@@ -9,6 +9,7 @@
  * author: Luo Tiansheng
  * created: 2025/10/24
  */
+#define _XOPEN_SOURCE 700
 #include "readline.h"
 #include <ctype.h>
 #include <errno.h>

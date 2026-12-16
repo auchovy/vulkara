@@ -362,7 +362,7 @@ void policy_text(struct strbuf *out)
                 }
 
                 if (g_policy[i].maxargs >= 0) {
-                        char max[16];
+                        char max[32];
 
                         snprintf(max, sizeof(max), " maxargs=%d",
                                  g_policy[i].maxargs);
