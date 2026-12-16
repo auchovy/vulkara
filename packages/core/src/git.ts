@@ -25,7 +25,8 @@ const snapshotConfigFile = "vulkara.gitconfig"
 const snapshotConfigInclude = `[include]
 	path = ${snapshotConfigFile}
 `
-const snapshotConfig = `[core]
+const snapshotConfig = `# Snapshots keep raw worktree bytes, so EOL filters stay off and seeded indexes are rehashed from disk.
+[core]
 	autocrlf = false
 	longpaths = true
 	symlinks = true
@@ -717,19 +718,28 @@ const layer = Layer.effect(
     const seedIndex = Effect.fnUntraced(function* (store: Repository, source: Repository, target: string) {
       yield* copyIndex(path.join(source.gitDirectory, "index"), target)
       const shared = (yield* fs.readDirectory(source.gitDirectory)).filter((entry) => entry.startsWith("sharedindex."))
-      if (shared.length === 0) return
-      yield* Effect.forEach(shared, (entry) => {
-        const from = path.join(source.gitDirectory, entry)
-        const to = path.join(store.gitDirectory, entry)
-        return fs.link(from, to).pipe(Effect.catch(() => fs.copyFile(from, to)))
-      }).pipe(
-        Effect.andThen(repositoryOperation("refresh", store, ["update-index", "--no-split-index"], { index: target })),
-        Effect.ensuring(
-          Effect.forEach(shared, (entry) =>
-            fs.remove(path.join(store.gitDirectory, entry), { force: true }).pipe(Effect.ignore),
+      if (shared.length > 0) {
+        yield* Effect.forEach(shared, (entry) => {
+          const from = path.join(source.gitDirectory, entry)
+          const to = path.join(store.gitDirectory, entry)
+          return fs.link(from, to).pipe(Effect.catch(() => fs.copyFile(from, to)))
+        }).pipe(
+          Effect.andThen(repositoryOperation("refresh", store, ["update-index", "--no-split-index"], { index: target })),
+          Effect.ensuring(
+            Effect.forEach(shared, (entry) =>
+              fs.remove(path.join(store.gitDirectory, entry), { force: true }).pipe(Effect.ignore),
+            ),
           ),
-        ),
-      )
+        )
+      }
+      // The source index stores blob ids normalized by its EOL settings, while snapshots capture raw worktree bytes.
+      // Rehash through this store's `autocrlf = false` so both trees and later restores agree with the worktree.
+      const refreshed = yield* repositoryRun("refresh", store, ["update-index", "--really-refresh"], { index: target })
+      if (refreshed.exitCode === 0 || refreshed.exitCode === 1) return
+      return yield* commandFailure("refresh", store.worktree, {
+        text: refreshed.stdout.toString("utf8"),
+        stderr: refreshed.stderr.toString("utf8"),
+      })
     })
 
     /**
@@ -971,6 +981,15 @@ const layer = Layer.effect(
           Effect.ignore,
           Effect.ensuring(fs.remove(temporary, { force: true }).pipe(Effect.ignore)),
         )
+      // A store seeded from a normalizing source repository holds its normalized blob ids; rehash them from the
+      // worktree once under this store's EOL settings, or drop the index so the next capture rebuilds it raw.
+      const index = indexFile(repository)
+      if (!(yield* fs.existsSafe(index))) return
+      const refreshed = yield* repositoryRun("refresh", repository, ["update-index", "--really-refresh"]).pipe(
+        Effect.orElseSucceed(() => undefined),
+      )
+      if (!refreshed || (refreshed.exitCode !== 0 && refreshed.exitCode !== 1))
+        yield* fs.remove(index, { force: true }).pipe(Effect.ignore)
     })
 
     const temporaryIndex = (repository: Repository) =>
@@ -1033,20 +1052,40 @@ const layer = Layer.effect(
       const args = ["--no-renames", input.from, input.to]
       const [names, numbers] = yield* Effect.all(
         [
-          repositoryOperation("diff", input.repository, ["--literal-pathspecs", "diff", "--name-status", "-z", ...args]),
-          repositoryOperation("diff", input.repository, ["--literal-pathspecs", "diff", "--numstat", "-z", ...args]),
+          repositoryOperation("diff", input.repository, [
+            "--literal-pathspecs",
+            "diff",
+            "--ignore-cr-at-eol",
+            "--name-status",
+            "-z",
+            ...args,
+          ]),
+          repositoryOperation("diff", input.repository, [
+            "--literal-pathspecs",
+            "diff",
+            "--ignore-cr-at-eol",
+            "--numstat",
+            "-z",
+            ...args,
+          ]),
         ],
         { concurrency: 2 },
       )
       const counts = numstat(numbers.text)
-      return nameStatus(names.text).map((entry) => {
+      return nameStatus(names.text).flatMap((entry) => {
         const count = counts.get(entry.file)
-        return {
-          ...entry,
-          additions: count?.additions ?? 0,
-          deletions: count?.deletions ?? 0,
-          ...(count?.binary ? { binary: true as const } : {}),
-        } satisfies FileDiff.Summary
+        const additions = count?.additions ?? 0
+        const deletions = count?.deletions ?? 0
+        // Ignore CRLF-only differences: `--ignore-cr-at-eol` clears the line counts but Git still names the file.
+        if (entry.status === "modified" && !count?.binary && additions === 0 && deletions === 0) return []
+        return [
+          {
+            ...entry,
+            additions,
+            deletions,
+            ...(count?.binary ? { binary: true as const } : {}),
+          } satisfies FileDiff.Summary,
+        ]
       })
     })
 
@@ -1056,16 +1095,7 @@ const layer = Layer.effect(
       to: TreeID
     }) {
       // Undo needs both paths of a rename, not only its destination.
-      return nuls(
-        (yield* repositoryOperation("list_files", input.repository, [
-          "diff",
-          "--name-only",
-          "--no-renames",
-          "-z",
-          input.from,
-          input.to,
-        ])).text,
-      ).map((file) => RelativePath.make(file))
+      return (yield* treeStats(input)).map((entry) => entry.file)
     })
 
     const treeDiff = Effect.fn("Git.tree.diff")(function* (input: {
@@ -1092,17 +1122,27 @@ const layer = Layer.effect(
       patchBudget: number,
     ) {
       const args = ["--no-renames", input.from, input.to, "--", ...(input.paths ?? [])]
+      // xdiff overflows on `--unified=2147483647` together with `--ignore-cr-at-eol`, repeating full-file hunks.
+      const context = Math.min(input.context ?? 3, 1_000_000)
       // Patch headers have no -z form: unquoted paths keep chunksByFile matching non-ASCII names.
       const [names, numbers, patch] = yield* Effect.all(
         [
           repositoryOperation("diff", input.repository, [
             "--literal-pathspecs",
             "diff",
+            "--ignore-cr-at-eol",
             "--name-status",
             "-z",
             ...args,
           ]),
-          repositoryOperation("diff", input.repository, ["--literal-pathspecs", "diff", "--numstat", "-z", ...args]),
+          repositoryOperation("diff", input.repository, [
+            "--literal-pathspecs",
+            "diff",
+            "--ignore-cr-at-eol",
+            "--numstat",
+            "-z",
+            ...args,
+          ]),
           patchBudget > 0
             ? repositoryOperation(
                 "diff",
@@ -1112,8 +1152,9 @@ const layer = Layer.effect(
                   "-c",
                   "core.quotepath=false",
                   "diff",
+                  "--ignore-cr-at-eol",
                   "--no-ext-diff",
-                  `--unified=${input.context ?? 3}`,
+                  `--unified=${context}`,
                   ...args,
                 ],
                 { maxOutputBytes: patchBudget },
@@ -1125,16 +1166,22 @@ const layer = Layer.effect(
       const files = nameStatus(names.text)
       const stats = numstat(numbers.text)
       const patches = VcsPatch.chunksByFile(patch, (index) => files[index]?.file)
-      return {
-        diffs: files.map((entry) => {
-          const stat = stats.get(entry.file)
-          return {
+      const diffs = files.flatMap((entry) => {
+        const stat = stats.get(entry.file)
+        const additions = stat?.additions ?? 0
+        const deletions = stat?.deletions ?? 0
+        if (entry.status === "modified" && !stat?.binary && additions === 0 && deletions === 0) return []
+        return [
+          {
             ...entry,
-            additions: stat?.additions ?? 0,
-            deletions: stat?.deletions ?? 0,
+            additions,
+            deletions,
             patch: stat?.binary ? "" : (patches.get(entry.file) ?? VcsPatch.emptyPatch(entry.file)),
-          } satisfies FileDiff.Info
-        }),
+          } satisfies FileDiff.Info,
+        ]
+      })
+      return {
+        diffs,
         patchBytes: Buffer.byteLength(patch.text),
         truncated: patch.truncated,
       }

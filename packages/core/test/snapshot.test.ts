@@ -121,6 +121,48 @@ describe("Snapshot", () => {
     ),
   )
 
+  testEffect(Layer.empty).live("captures raw CRLF worktree bytes without diffing whole files", () =>
+    withTempDir((tmp) =>
+      Effect.gen(function* () {
+        const project = path.join(tmp.path, "project")
+        const lines = Array.from({ length: 12 }, (_, index) => `line ${index + 1}`)
+        yield* Effect.promise(async () => {
+          await fs.mkdir(project)
+          await fs.writeFile(path.join(project, "tracked.txt"), `${lines.join("\r\n")}\r\n`)
+          await $`git init`.cwd(project).quiet()
+          await $`git config core.autocrlf true`.cwd(project).quiet()
+          await $`git -c core.fsmonitor=false add .`.cwd(project).quiet()
+          await $`git -c user.email=test@vulkara.test -c user.name=Test commit --no-gpg-sign -m initial`.cwd(project).quiet()
+          await fs.writeFile(path.join(project, "tracked.txt"), `${lines.map((line, index) => (index === 1 ? "CHANGED" : line)).join("\r\n")}\r\n`)
+        })
+        yield* Effect.gen(function* () {
+          const snapshot = yield* Snapshot.Service
+          const before = yield* snapshot.capture()
+          yield* Effect.promise(() =>
+            fs.writeFile(
+              path.join(project, "tracked.txt"),
+              `${lines.map((line, index) => (index === 1 || index === 10 ? "CHANGED" : line)).join("\r\n")}\r\n`,
+            ),
+          )
+          const after = yield* snapshot.capture()
+          expect(before).toBeDefined()
+          expect(after).toBeDefined()
+          if (!before || !after) return
+          const [diff] = yield* snapshot.diff({ from: before, to: after, context: 2_147_483_647 })
+          expect(diff?.additions).toBe(1)
+          expect(diff?.deletions).toBe(1)
+          expect(diff?.patch.match(/^@@ /gm)).toHaveLength(1)
+          expect(diff?.patch).toContain("-line 11")
+          expect(diff?.patch).toContain("+CHANGED")
+          expect(diff?.patch).not.toContain("-line 1\r")
+          yield* snapshot.restore({ files: new Map([[RelativePath.make("tracked.txt"), before]]) })
+          const restored = yield* Effect.promise(() => fs.readFile(path.join(project, "tracked.txt"), "utf8"))
+          expect(restored).toBe(`${lines.map((line, index) => (index === 1 ? "CHANGED" : line)).join("\r\n")}\r\n`)
+        }).pipe(Effect.provide(snapshotLayer(tmp.path, project)))
+      }),
+    ),
+  )
+
   testEffect(Layer.empty).live("recovers from a corrupt index and ignores a stale index lock", () =>
     withTempDir((tmp) =>
       Effect.gen(function* () {

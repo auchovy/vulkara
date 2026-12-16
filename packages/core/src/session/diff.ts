@@ -3,6 +3,7 @@ export * as SessionDiff from "./diff.js"
 import { and, asc, desc, eq, gt, lt, sql } from "drizzle-orm"
 import { Context, Effect, Schema } from "effect"
 import { Location } from "@vulkara/schema/location"
+import type { FileDiff } from "@vulkara/schema/file-diff"
 import { Database } from "../database/database.js"
 import { LocationServiceMap } from "../location-service-map.js"
 import { Snapshot } from "../snapshot.js"
@@ -167,17 +168,17 @@ export const turn = Effect.fn("SessionDiff.turn")(function* (
       )
       .get()
       .pipe(Effect.orDie)
-    if (stored) return stored.data
+    if (stored) return stored.data.filter(changedDiff)
   }
   return yield* Effect.gen(function* () {
     const snapshot = yield* Snapshot.Service
     const to = running ? ((yield* snapshot.capture()) ?? recorded) : recorded
     if (!to) return []
-    const diffs = yield* snapshot.diff({
+    const diffs = (yield* snapshot.diff({
       from: Snapshot.ID.make(from),
       to: Snapshot.ID.make(to),
       context: input.context ?? PATCH_CONTEXT_LINES,
-    })
+    })).filter(changedDiff)
     if (opener)
       yield* db
         .insert(SessionTurnDiffTable)
@@ -187,3 +188,7 @@ export const turn = Effect.fn("SessionDiff.turn")(function* (
     return diffs
   }).pipe(Effect.provide(locations.get(location)))
 })
+
+function changedDiff(diff: FileDiff.Info) {
+  return diff.status !== "modified" || diff.additions > 0 || diff.deletions > 0 || diff.patch === ""
+}
