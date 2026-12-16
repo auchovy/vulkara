@@ -114,6 +114,8 @@ export function SegmentedControl(props: SegmentedControlProps) {
 
   const x = useMotionValue(0)
   const width = useMotionValue(0)
+  const scaleX = useMotionValue(1)
+  const scaleY = useMotionValue(1)
 
   let rootEl: HTMLDivElement | undefined
   let observer: ResizeObserver | undefined
@@ -140,14 +142,22 @@ export function SegmentedControl(props: SegmentedControlProps) {
     if (!ready() || !shouldAnimate || prefersReducedMotion()) {
       x.jump(next.x)
       width.jump(next.width)
+      scaleX.jump(1)
+      scaleY.jump(1)
       setReady(true)
 
       return
     }
 
     const transition = local.transition ?? SEGMENTED_CONTROL_SPRING
+    // Squash the pill for the slide, then let it rebound past resting size once it lands.
+    scaleX.jump(0.84)
+    scaleY.jump(0.94)
+    const rebound: Transition = { type: "spring", visualDuration: 0.3, bounce: 0.45, delay: 0.1 }
     animate(x, next.x, transition)
     animate(width, next.width, transition)
+    animate(scaleX, 1, rebound)
+    animate(scaleY, 1, rebound)
   }
 
   onMount(() => {
@@ -254,7 +264,11 @@ export function SegmentedControl(props: SegmentedControlProps) {
         }}
       >
         <Show when={ready() && selected() !== null}>
-          <motion.span data-slot="segmented-control-v2-indicator" aria-hidden="true" style={{ x, width }} />
+          <motion.span
+            data-slot="segmented-control-v2-indicator"
+            aria-hidden="true"
+            style={{ x, width, scaleX, scaleY }}
+          />
         </Show>
         {local.children}
       </div>

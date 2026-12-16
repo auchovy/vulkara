@@ -51,6 +51,7 @@
   bottom: 0;
   left: 0;
   border-radius: var(--radius-sm);
+  transform-origin: center;
   background: light-dark(var(--v2-grey-50), var(--v2-grey-700));
   box-shadow:
     0 3px 8px var(--v2-alpha-dark-12),
@@ -138,3 +139,4 @@
   user-select: none;
   -webkit-user-select: none;
 }
+
