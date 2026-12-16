@@ -329,6 +329,16 @@ const setup: Plugin.Setup<typeof Review> = (ctx) => {
 
       const model = modelFor(session)
 
+      // A file listed under an answer opens that answer's turn diff, focused on the file.
+      if (link.from) {
+        batch(() => {
+          if (!layout.narrow() && session.project) layout.open(KEY, session)
+          model?.focusFile(link.href, link.from)
+        })
+
+        return
+      }
+
       // A turn's changed file may carry no pending change any more (it was committed), so the review has no diff to
       // show. Open the file itself instead of the panel's first unrelated diff.
       if (model?.ready() && !model.diffs().some((diff) => diff.file === link.href)) {

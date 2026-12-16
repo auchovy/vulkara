@@ -963,8 +963,8 @@ export function AnswerTimeline(props: {
           onRestoreMiss={restoreMissed}
           onPositionChange={rememberPosition}
           setReveal={(next) => (pageReveal = next)}
-          onOpenFile={(path) =>
-            links.open({ href: path, origin: "review", session: attachment.current() })
+          onOpenFile={(path, from) =>
+            links.open({ href: path, origin: "review", from, session: attachment.current() })
           }
           onOpenReferences={(messageID) =>
             links.open({ href: messageID, origin: "references", session: attachment.current() })

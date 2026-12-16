@@ -12,6 +12,7 @@ const MobileDiff = Schema.Struct({ wrap: Schema.Boolean })
 
 const SessionState = Schema.Struct({
   mode: Schema.optional(Schema.Literals(["git", "branch", "turn"])),
+  turn: Schema.optional(Schema.String),
   file: Schema.optional(Schema.String),
   open: Schema.Array(Schema.String),
 })

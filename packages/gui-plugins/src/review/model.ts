@@ -177,7 +177,9 @@ export function createReviewModel(input: {
     return demand.tree + demand.files + demand.panel > 0
   })
 
-  const turnKey = () => [ctx.id, view().server.id, "session-turn", view().id] as const
+  const turnFrom = () => stored()?.turn
+
+  const turnKey = () => [ctx.id, view().server.id, "session-turn", view().id, turnFrom() ?? ""] as const
 
   const diffContext = createMemo(
     (): ReviewDiffContext => {
@@ -195,7 +197,7 @@ export function createReviewModel(input: {
 
       const target: ReviewDiffTarget =
         value === "turn"
-          ? { kind: "turn", serverID, sessionID: view().id }
+          ? { kind: "turn", serverID, sessionID: view().id, from: turnFrom() }
           : {
               kind: "vcs",
               serverID,
@@ -217,7 +219,7 @@ export function createReviewModel(input: {
   // The diffs a target last loaded stay in the query cache, so returning to a mode or directory shows them at once.
   const diffKey = (target: ReviewDiffTarget) =>
     target.kind === "turn"
-      ? [ctx.id, target.serverID, "session-turn", target.sessionID]
+      ? [ctx.id, target.serverID, "session-turn", target.sessionID, target.from ?? ""]
       : [ctx.id, target.serverID, "session-vcs", target.directory, target.branch, target.defaultBranch, target.mode]
 
   const dispatchDiff = (event: ReviewDiffEvent) => {
@@ -261,7 +263,8 @@ export function createReviewModel(input: {
   const requestDiff = (target: ReviewDiffTarget, signal: AbortSignal) => {
     const client = view().server.client
 
-    if (target.kind === "turn") return client.session.diff({ sessionID: target.sessionID }, { signal })
+    if (target.kind === "turn")
+      return client.session.diff({ sessionID: target.sessionID, from: target.from }, { signal })
 
     return client.vcs
       .diff(
@@ -515,7 +518,7 @@ export function createReviewModel(input: {
           queryKey: [...turnKey(), "bounded", version] as const,
           staleTime: Number.POSITIVE_INFINITY,
           retry: 2,
-          queryFn: () => view().server.client.session.diff({ sessionID: view().id, context: 3 }),
+          queryFn: () => view().server.client.session.diff({ sessionID: view().id, from: turnFrom(), context: 3 }),
         })
         .then((result) => valid(result.find((diff) => diff.file === path)))
         .catch((error) => {
@@ -676,11 +679,16 @@ export function createReviewModel(input: {
     return true
   }
 
-  const focusFile = (path: string) => {
+  const focusFile = (path: string, turn?: string) => {
     open()
     openPath(path)
     update((draft) => {
       draft.file = path
+
+      if (turn) {
+        draft.mode = "turn"
+        draft.turn = turn
+      }
     })
     dispatchScroll({ type: "file.focused", path })
   }
@@ -813,6 +821,7 @@ export function createReviewModel(input: {
     setMode: (value: ChangeMode) =>
       update((draft) => {
         draft.mode = value
+        draft.turn = undefined
       }),
     /** The narrow review's list mounted, or unmounted with `undefined`. */
     setScroll: (element: HTMLDivElement | undefined) => {

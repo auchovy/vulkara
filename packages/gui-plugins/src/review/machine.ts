@@ -3,7 +3,7 @@ import type { FileDiffInfo } from "@vulkara/client/promise"
 /** How long a diff request may run before the review shows it failed, so a wedged server never loads forever. */
 export const REVIEW_DIFF_TIMEOUT_MS = 30_000
 
-/** What one diff request reads: a directory's changes against the working tree or branch, or a session's last turn. */
+/** What one diff request reads: a directory's changes against the working tree or branch, or a turn's changes. */
 export type ReviewDiffTarget =
   | {
       readonly kind: "vcs"
@@ -13,7 +13,13 @@ export type ReviewDiffTarget =
       readonly branch: string
       readonly defaultBranch: string
     }
-  | { readonly kind: "turn"; readonly serverID: string; readonly sessionID: string }
+  | {
+      readonly kind: "turn"
+      readonly serverID: string
+      readonly sessionID: string
+      /** The user message of the turn to show; omitted for the latest turn. */
+      readonly from?: string
+    }
 
 /** Diffs loaded once for a target, with the version that tells their detail requests apart. */
 export type ReviewDiffRows = { readonly rows: readonly FileDiffInfo[]; readonly version: number }
@@ -180,7 +186,8 @@ export function reviewDiffReady(state: ReviewDiffState) {
 }
 
 export function sameReviewDiffTarget(a: ReviewDiffTarget, b: ReviewDiffTarget) {
-  if (a.kind === "turn") return b.kind === "turn" && a.serverID === b.serverID && a.sessionID === b.sessionID
+  if (a.kind === "turn")
+    return b.kind === "turn" && a.serverID === b.serverID && a.sessionID === b.sessionID && a.from === b.from
 
   if (b.kind === "turn") return false
 

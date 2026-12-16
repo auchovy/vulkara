@@ -237,6 +237,19 @@ describe("background refreshes", () => {
     expect(play(hidden, ready(git)).effects).toEqual([{ type: "fetch", target: git, attempt: 2 }])
   })
 
+  test("switching the shown turn reloads its diff", () => {
+    const first: ReviewDiffTarget = { ...turn, from: "msg_1" }
+    const second: ReviewDiffTarget = { ...turn, from: "msg_2" }
+
+    const loaded = play(INITIAL_REVIEW_DIFF_STATE, ready(first), {
+      type: "fetch.succeeded",
+      attempt: 1,
+      rows: { rows: alpha, version: 10 },
+    })
+
+    expect(play(loaded.state, ready(second)).effects).toEqual([{ type: "fetch", target: second, attempt: 2 }])
+  })
+
   test("a focused window refreshes Git changes but not a finished turn", () => {
     const changes = play(INITIAL_REVIEW_DIFF_STATE, ready(turn), {
       type: "fetch.succeeded",

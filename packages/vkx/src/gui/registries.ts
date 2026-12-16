@@ -600,6 +600,8 @@ export interface Link {
   readonly href: string
   /** The plugin that produced the linked item, e.g. the origin of a composer comment. */
   readonly origin?: string
+  /** The user message that opened the turn whose changes the link names; handlers that show a turn's changes target it. */
+  readonly from?: string
   /** The path is a known workspace file (e.g. a palette result), not a guess from text. */
   readonly exact?: boolean
   /**

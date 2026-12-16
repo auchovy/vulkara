@@ -189,7 +189,7 @@ export interface AnswerPageProps {
    */
   readonly setReveal?: (reveal: ((id: string, partID?: string) => boolean) | undefined) => void
   /** Opens a file the turn changed, so the change list under an answer leads to what it names. */
-  readonly onOpenFile?: (path: string) => void
+  readonly onOpenFile?: (path: string, from?: string) => void
   /** Opens the answer's reference list, keyed by the assistant message that closed the turn. */
   readonly onOpenReferences?: (messageID: string) => void
 }
@@ -544,6 +544,16 @@ export function AnswerPage(props: AnswerPageProps) {
     projectionCost = performance.now() - started
 
     return result
+  })
+
+  // The user message that opens each turn, once per projection instead of scanning every node from every answer row.
+  const turnFrom = createMemo(() => {
+    const map = new Map<number, string>()
+
+    for (const node of snapshot().nodes.values())
+      if (node.payload.kind === "input" && node.messageID && !map.has(node.turn)) map.set(node.turn, node.messageID)
+
+    return map
   })
 
   // The footer reports facts the projection leaves out: the model and agent that produced a reply, and when it
@@ -1018,7 +1028,15 @@ export function AnswerPage(props: AnswerPageProps) {
           )}
         </Show>
         <Show when={answerTurn()}>
-          {(value) => <TurnChanges snapshot={snapshot()} turn={value()} onOpenFile={props.onOpenFile} />}
+          {(value) => (
+            <TurnChanges
+              snapshot={snapshot()}
+              turn={value()}
+              from={turnFrom().get(value().turn)}
+              sessionID={props.sessionID}
+              onOpenFile={props.onOpenFile}
+            />
+          )}
         </Show>
         <Show when={turn()}>
           {(value) => (
@@ -1322,12 +1340,48 @@ function FoldRow(props: {
   )
 }
 
-/** The files a turn changed come from the projection, which sums them in one pass over the turn's rows. */
+/** Under an answer: the files its turn changed, from the turn diff once loaded, else its edit steps' recorded files. */
 const NO_FILES: readonly ChangedFile[] = []
 
-function TurnChanges(props: { snapshot: Snapshot; turn: TimelineTurn; onOpenFile?: (path: string) => void }) {
+function TurnChanges(props: {
+  snapshot: Snapshot
+  turn: TimelineTurn
+  from?: string
+  sessionID?: string
+  onOpenFile?: (path: string, from?: string) => void
+}) {
   const i18n = useI18n()
-  const files = () => props.snapshot.changes.get(props.turn.turn) ?? NO_FILES
+  const data = useContext(DataContext)
+  const recorded = () => props.snapshot.changes.get(props.turn.turn) ?? NO_FILES
+
+  const request = () => {
+    const sessionID = props.sessionID
+
+    return sessionID && props.from ? { sessionID, from: props.from } : undefined
+  }
+
+  createEffect(() => {
+    const value = request()
+
+    if (value && recorded().length > 0) data?.turnDiff?.load(value)
+  })
+
+  const files = createMemo<readonly ChangedFile[]>(() => {
+    const source = data?.turnDiff
+    const value = request()
+
+    if (!source || !value) return recorded()
+
+    const rows = source.get(value)
+
+    if (!rows) return NO_FILES
+
+    return rows.filter(changedFileDiff).map((file) => ({
+      path: file.file,
+      additions: file.additions,
+      deletions: file.deletions,
+    }))
+  })
 
   return (
     <Show when={files().length > 0}>
@@ -1341,7 +1395,7 @@ function TurnChanges(props: { snapshot: Snapshot; turn: TimelineTurn; onOpenFile
                 data-slot="answer-change"
                 title={file.path}
                 aria-label={file.path}
-                onClick={() => props.onOpenFile?.(file.path)}
+                onClick={() => props.onOpenFile?.(file.path, props.from)}
               >
                 <FileIcon node={{ path: file.path, type: "file" }} />
                 <span data-slot="answer-change-name">
