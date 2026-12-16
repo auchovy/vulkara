@@ -466,6 +466,12 @@ export function PaneTabs(props: {
               >
                 {language.t("session.tab.closeOthers")}
               </Menu.Item>
+              <Menu.Item
+                disabled={closable().length === 0}
+                onSelect={() => closable().forEach((key) => props.region.close(key))}
+              >
+                {language.t("session.tab.closeAll")}
+              </Menu.Item>
             </Menu.Content>
           </Menu.Portal>
         </Menu>
