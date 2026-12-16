@@ -40,6 +40,10 @@
     --v2-background-bg-accent: var(--v2-system-accent);
     --v2-background-bg-code-path: var(--v2-cyan-100);
 
+    /* The brand wordmark red. */
+    --v2-brand-logo: #d2442b;
+    --v2-brand-logo-on: var(--v2-grey-50);
+
     /* ── Text ── */
     --v2-text-text-base: var(--v2-grey-1100);
     --v2-text-text-muted: var(--v2-grey-700);
@@ -300,6 +304,10 @@
     --v2-background-bg-accent: var(--v2-system-accent);
     --v2-background-bg-code-path: var(--v2-cyan-100);
 
+    /* The brand wordmark red. */
+    --v2-brand-logo: #d2442b;
+    --v2-brand-logo-on: var(--v2-grey-50);
+
     --v2-text-text-base: var(--v2-grey-1100);
     --v2-text-text-muted: var(--v2-grey-700);
     --v2-text-text-faint: var(--v2-grey-600);
@@ -439,6 +447,10 @@
     --v2-background-bg-button-neutral: var(--v2-alpha-light-6);
     --v2-background-bg-accent: var(--v2-system-accent);
     --v2-background-bg-code-path: var(--v2-cyan-1200);
+
+    /* The brand wordmark red. */
+    --v2-brand-logo: #d2442b;
+    --v2-brand-logo-on: var(--v2-grey-50);
 
     --v2-text-text-base: var(--v2-grey-100);
     --v2-text-text-muted: var(--v2-grey-500);

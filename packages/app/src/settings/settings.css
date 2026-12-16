@@ -3203,3 +3203,8 @@ html[data-os="windows"] [data-settings] .settings-content {
   outline: var(--settings-focus-outline) !important;
   outline-offset: 2px;
 }
+
+/* Settings switches take the brand red accent instead of the system blue. */
+.settings-screen [data-component="switch"] {
+  --v2-background-bg-accent: var(--v2-brand-logo);
+}

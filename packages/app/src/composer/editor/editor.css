@@ -399,9 +399,7 @@
   color: var(--v2-text-text-muted);
 }
 
-/* The submit key is one 28px circle. Its fill, glyph and highlight come from the shared submit variant, so the
-   light theme gets the dark key and the dark theme the light one, instead of a hard-coded colour that reads as
-   black on black. Only the size belongs to the composer. */
+/* The submit key is one 28px circle filled with the brand wordmark red, with a contrasting glyph. */
 :root [data-component="composer"] [data-action="composer-submit"] {
   width: 28px;
   height: 28px;
@@ -409,9 +407,24 @@
   border-radius: var(--radius-pill);
 }
 
-/* Empty draft: the key keeps a visible quiet disc instead of fading to 0.4, so the composer still reads as
-   having a primary target. Typing flips it to the full contrast pair, making "empty" and "ready" two states
-   rather than one grey control that only varies in opacity. */
+:root [data-component="composer"] [data-action="composer-submit"][data-variant="submit"] {
+  background-color: var(--v2-brand-logo);
+  color: var(--v2-brand-logo-on);
+}
+
+/* The composer's attach keys (the +) carry the same brand colour as the send key. */
+:root [data-component="composer"] [data-action="composer-attach"],
+:root [data-component="icon-button-v2"][data-action="composer-attach-file"] {
+  color: var(--v2-brand-logo);
+}
+
+:root [data-component="composer"] [data-action="composer-attach"]:is(:disabled, [data-state="disabled"]),
+:root [data-component="icon-button-v2"][data-action="composer-attach-file"]:is(:disabled, [data-state="disabled"]) {
+  color: var(--v2-text-text-faint);
+}
+
+/* Empty draft: the key keeps a visible quiet grey disc instead of fading to 0.4, so the composer still reads as
+   having a primary target while clearly being unavailable. */
 :root [data-component="composer"] [data-action="composer-submit"]:is(:disabled, [data-state="disabled"]) {
   background-color: var(--v2-background-bg-layer-03);
   background-image: none;
