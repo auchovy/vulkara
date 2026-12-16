@@ -159,7 +159,7 @@ export const defaultSettings: Settings = {
     newQuestionUI: false,
     mobileTitlebarPosition: "top",
     followUpBehavior: "kinbox",
-    transcriptView: "standard",
+    transcriptView: "detailed",
     collapseTiming: "completion",
   },
   appearance: { fontSize: 14, mono: "", sans: "", terminal: "", reduceMotion: "system" },

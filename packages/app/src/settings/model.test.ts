@@ -65,7 +65,7 @@ describe("settings schema", () => {
         newQuestionUI: false,
         mobileTitlebarPosition: "top",
         followUpBehavior: "kinbox",
-        transcriptView: "standard",
+        transcriptView: "detailed",
         collapseTiming: "completion",
       },
       appearance: {
