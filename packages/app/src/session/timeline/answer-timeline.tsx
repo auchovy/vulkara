@@ -153,6 +153,7 @@ export function AnswerTimeline(props: {
   let pageReveal: ((id: string, partID?: string) => boolean) | undefined
   let contentObserver: ResizeObserver | undefined
   let contentWatcher: MutationObserver | undefined
+  let observeFrame: number | undefined
 
   const following = () => props.follow.following()
 
@@ -655,7 +656,9 @@ export function AnswerTimeline(props: {
 
     // The ScrollView hands over its viewport after this component mounts, so observe from the next
     // frame, once the rows are laid out.
-    requestAnimationFrame(() => {
+    observeFrame = requestAnimationFrame(() => {
+      observeFrame = undefined
+
       if (!viewport) return
 
       lastContentHeight = viewport.scrollHeight
@@ -792,8 +795,15 @@ export function AnswerTimeline(props: {
     viewport.style.setProperty("--session-timeline-inset", `${inset}px`)
   })
 
-  onCleanup(() => contentObserver?.disconnect())
-  onCleanup(() => contentWatcher?.disconnect())
+  onCleanup(() => {
+    if (observeFrame !== undefined) cancelAnimationFrame(observeFrame)
+
+    observeFrame = undefined
+    contentObserver?.disconnect()
+    contentWatcher?.disconnect()
+    contentObserver = undefined
+    contentWatcher = undefined
+  })
   onCleanup(() => {
     if (scrollSettleTimer !== undefined) clearTimeout(scrollSettleTimer)
 

@@ -372,6 +372,27 @@ describe("answer projection", () => {
     expect(settledGroups[0]?.title).toBe("读取说明")
   })
 
+  test("keeps the first titled step's heading when a later step falls back onto the same group", () => {
+    const snapshot = projectTimeline([
+      user("msg_1", "go", 1),
+      {
+        ...assistant("msg_2", 2, [text("先看工具。"), tool("tool_1", "grep")], 9),
+        metadata: { stepTitle: "搜索代码" },
+      } satisfies SessionMessageInfo,
+      {
+        ...assistant("msg_3", 10, [text("看说明。")], 12),
+        metadata: {
+          stepTitle: "读取说明",
+          context: [{ key: "session", chars: 6, text: "会话说明" }],
+        },
+      } satisfies SessionMessageInfo,
+    ])
+
+    const group = [...snapshot.groups.values()].find((value) => value.members.includes("tool:msg_2:tool_1"))
+    expect(group?.members.some((member) => member.startsWith("context:msg_3"))).toBe(true)
+    expect(group?.title).toBe("搜索代码")
+  })
+
   test("falls back to the category summary for missing or malformed step titles", () => {
     const build = (metadata?: Record<string, JsonValue>) => {
       const step = assistant("msg_2", 2, [tool("tool_1", "grep")], 9)

@@ -1029,7 +1029,9 @@ export function projectTimeline(
         : (containing.findLast((run) => run.members.some((member) => member.groupTree === "process")) ??
           containing.at(-1))
 
-      if (target) titlesByGroup.set(target.key, step.title)
+      // A later step can fall back onto a group whose rows belong to an earlier step; the heading stays with
+      // the first titled step that owns the run instead of renaming it.
+      if (target && !titlesByGroup.has(target.key)) titlesByGroup.set(target.key, step.title)
     }
 
     // A group is live while the running turn has nothing after it but replies: those replies are the same

@@ -86,4 +86,14 @@ describe("createStepTitleStream", () => {
     stream.push("<step>旧</step>")
     expect(stream.finish("<step>新标题</step>\n最终正文")).toEqual({ title: "新标题", text: "最终正文" })
   })
+
+  test("keeps trailing body whitespace identical to the settled parse", () => {
+    const raw = "<step>标题</step>\n正文  \n"
+    const stream = createStepTitleStream()
+
+    expect(stream.push("<step>标题</step>")).toEqual({ text: "", title: "标题" })
+    expect(stream.push("\n正文  \n")).toEqual({ text: "正文  \n" })
+    expect(stream.finish()).toEqual({ title: "标题", text: "正文  \n" })
+    expect(parseStepTitle(raw)).toEqual({ title: "标题", text: "正文  \n" })
+  })
 })

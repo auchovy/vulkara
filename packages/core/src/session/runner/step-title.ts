@@ -25,10 +25,10 @@ export function parseStepTitle(text: string): ParsedStepTitle {
 
   const close = trimmed.indexOf(STEP_TITLE_CLOSE, STEP_TITLE_OPEN.length)
 
-  if (close < 0) return { text: trimmed.slice(STEP_TITLE_OPEN.length).trim() }
+  if (close < 0) return { text: trimmed.slice(STEP_TITLE_OPEN.length).trimStart() }
 
   const title = trimmed.slice(STEP_TITLE_OPEN.length, close).trim()
-  const body = trimmed.slice(close + STEP_TITLE_CLOSE.length).trim()
+  const body = trimmed.slice(close + STEP_TITLE_CLOSE.length).trimStart()
 
   if (!title || isMultiline(title) || isOverlong(title))
     return { text: [title, body].filter(Boolean).join("\n") }

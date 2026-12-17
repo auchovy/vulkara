@@ -95,6 +95,17 @@ type MessageActionsValue = { sessionID?: string; actions?: SessionUserActions }
 
 const MessageActionsContext = createContext<MessageActionsValue>({})
 
+/** Where each capped group's reader stopped. The page owns it because virtualization unmounts remote rows. */
+type GroupScrollTops = {
+  readonly get: (key: string) => number | undefined
+  readonly set: (key: string, top: number) => void
+}
+
+const GroupScrollTopsContext = createContext<GroupScrollTops>({
+  get: () => undefined,
+  set: () => {},
+})
+
 type ReplyTokens = NonNullable<SessionMessageAssistant["tokens"]>
 
 /**
@@ -492,6 +503,7 @@ export function AnswerPage(props: AnswerPageProps) {
   // so the reader still sees progress while input and scrolling get the gap between projections.
   let projectionCost = 0
   let flushTimer: ReturnType<typeof setTimeout> | undefined
+  let flushFrame: number | undefined
   let flushed: readonly SessionMessageInfo[] | undefined
 
   createEffect(() => {
@@ -501,7 +513,10 @@ export function AnswerPage(props: AnswerPageProps) {
     // reprojects the whole transcript on every server update is what makes an unrelated page stutter.
     if (props.active?.() === false) {
       if (flushTimer !== undefined) clearTimeout(flushTimer)
+
+      if (flushFrame !== undefined) cancelAnimationFrame(flushFrame)
       flushTimer = undefined
+      flushFrame = undefined
       messagesQueued = false
       latestMessages = next
 
@@ -519,12 +534,13 @@ export function AnswerPage(props: AnswerPageProps) {
     const flush = () => {
       messagesQueued = false
       flushTimer = undefined
+      flushFrame = undefined
       flushed = latestMessages
       setMessages(latestMessages)
     }
 
     if (projectionCost <= 16) {
-      requestAnimationFrame(flush)
+      flushFrame = requestAnimationFrame(flush)
 
       return
     }
@@ -534,6 +550,10 @@ export function AnswerPage(props: AnswerPageProps) {
 
   onCleanup(() => {
     if (flushTimer !== undefined) clearTimeout(flushTimer)
+
+    if (flushFrame !== undefined) cancelAnimationFrame(flushFrame)
+    flushTimer = undefined
+    flushFrame = undefined
   })
 
   // The previous projection is passed back in so unchanged rows keep their payload object: a streamed
@@ -1102,10 +1122,17 @@ export function AnswerPage(props: AnswerPageProps) {
   onMount(() => props.setReveal?.(reveal))
   onCleanup(() => props.setReveal?.(undefined))
 
+  const groupScrollTops = new Map<string, number>()
+  const scrollTops: GroupScrollTops = {
+    get: (key) => groupScrollTops.get(key),
+    set: (key, top) => groupScrollTops.set(key, top),
+  }
+
   return (
     <ReplyMetaContext.Provider value={replyMeta()}>
       <MessageActionsContext.Provider value={{ sessionID: props.sessionID, actions: props.actions }}>
-        <RowDisclosureContext.Provider
+        <GroupScrollTopsContext.Provider value={scrollTops}>
+          <RowDisclosureContext.Provider
             value={{
               open: (key) => openRows[key],
               toggle: (key, next) => setOpenRows(key, next),
@@ -1117,6 +1144,7 @@ export function AnswerPage(props: AnswerPageProps) {
               </div>
             </div>
           </RowDisclosureContext.Provider>
+        </GroupScrollTopsContext.Provider>
       </MessageActionsContext.Provider>
     </ReplyMetaContext.Provider>
   )
@@ -1427,9 +1455,6 @@ function lastReply(snapshot: Snapshot, turn: number) {
     .at(-1)
 }
 
-/** Where each capped group's reader stopped. Virtualization unmounts remote rows, so the component cannot own this. */
-const groupScrollTops = new Map<string, number>()
-
 /** L1: one contiguous work run, its own disclosure and verb-phrase title. */
 function GroupSeat(props: {
   group: TimelineGroup
@@ -1440,6 +1465,7 @@ function GroupSeat(props: {
 }) {
   const i18n = useI18n()
   const rows = useContext(RowDisclosureContext)
+  const scrollTops = useContext(GroupScrollTopsContext)
   const live = () => !props.group.closed
 
   // A step opens itself while it runs and closes when it settles, unless the reader set it themselves. A row the
@@ -1484,6 +1510,8 @@ function GroupSeat(props: {
   let body: HTMLDivElement | undefined
   let scrolled: HTMLDivElement | undefined
   let observer: ResizeObserver | undefined
+  let observerFrame: number | undefined
+  let restoreFrame: number | undefined
   const [edges, setEdges] = createSignal({ up: false, down: false })
   const [overflowing, setOverflowing] = createSignal(false)
 
@@ -1516,7 +1544,7 @@ function GroupSeat(props: {
 
     setEdges((previous) => (previous.up === next.up && previous.down === next.down ? previous : next))
 
-    if (props.group.closed && capped()) groupScrollTops.set(props.group.key, element.scrollTop)
+    if (props.group.closed && capped()) scrollTops.set(props.group.key, element.scrollTop)
   }
 
   // Intent follows the position: the same rule reads a programmatic stick and the reader's own scrolling, so no
@@ -1534,6 +1562,9 @@ function GroupSeat(props: {
   const bind = (element: HTMLDivElement) => {
     if (scrolled === element && observer) return
     observer?.disconnect()
+
+    if (observerFrame !== undefined) cancelAnimationFrame(observerFrame)
+    observerFrame = undefined
     scrolled = element
 
     if (typeof ResizeObserver === "undefined") return
@@ -1541,7 +1572,10 @@ function GroupSeat(props: {
       // Writing the scroll position and the edge state straight from the callback re-lays-out the box that was
       // just measured and re-arms the observer (`ResizeObserver loop completed`). Defer a frame so the callback
       // only reads, and skip it if the body was rebound meanwhile.
-      requestAnimationFrame(() => {
+      if (observerFrame !== undefined) return
+      observerFrame = requestAnimationFrame(() => {
+        observerFrame = undefined
+
         if (body !== element) return
         // Settle at the bottom before reporting, so the edge fades describe the position the reader ends up at.
         stick()
@@ -1557,18 +1591,36 @@ function GroupSeat(props: {
 
   const attach = (element: HTMLDivElement) => {
     body = element
+    if (restoreFrame !== undefined) cancelAnimationFrame(restoreFrame)
+    restoreFrame = undefined
     // Read the stored offset before binding: the first measurement would otherwise report 0 and overwrite it.
-    const saved = groupScrollTops.get(props.group.key)
+    const saved = scrollTops.get(props.group.key)
     bind(element)
 
     // A running group opens at its newest row (the observer sticks it once laid out); a settled one resumes where
     // the reader left it, since its content no longer changes.
     if (!props.group.closed || saved === undefined) return
-    requestAnimationFrame(() => {
+    restoreFrame = requestAnimationFrame(() => {
+      restoreFrame = undefined
+
       if (body !== element || !capped()) return
       element.scrollTop = Math.min(saved, Math.max(0, element.scrollHeight - element.clientHeight))
       reportEdges()
     })
+  }
+
+  // `<Show>` disposes only the body DOM, not this component, so a collapse has to release the observer and frames
+  // itself; `onCleanup` alone would leave them watching a detached element.
+  const detach = () => {
+    if (observerFrame !== undefined) cancelAnimationFrame(observerFrame)
+
+    if (restoreFrame !== undefined) cancelAnimationFrame(restoreFrame)
+    observerFrame = undefined
+    restoreFrame = undefined
+    observer?.disconnect()
+    observer = undefined
+    body = undefined
+    scrolled = undefined
   }
 
   createEffect(() => {
@@ -1576,10 +1628,11 @@ function GroupSeat(props: {
     open()
     capped()
 
+    if (!open()) return detach()
     if (body?.isConnected) bind(body)
   })
 
-  onCleanup(() => observer?.disconnect())
+  onCleanup(detach)
 
   return (
     <section
@@ -1864,12 +1917,26 @@ function ReplyFooter(props: { node: TimelineNode; text: string }) {
   const message = createMemo(() => (props.node.messageID ? meta.assistant(props.node.messageID) : undefined))
   const closing = () => meta.closingReply(props.node.turn) === props.node.key
   const [copied, setCopied] = createSignal(false)
+  let copiedTimer: ReturnType<typeof setTimeout> | undefined
+  let disposed = false
 
   const copy = async () => {
-    if (!(await writeClipboard(props.text))) return
+    if (!(await writeClipboard(props.text)) || disposed) return
+
+    if (copiedTimer !== undefined) clearTimeout(copiedTimer)
     setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
+    copiedTimer = setTimeout(() => {
+      copiedTimer = undefined
+      setCopied(false)
+    }, 2000)
   }
+
+  onCleanup(() => {
+    disposed = true
+
+    if (copiedTimer !== undefined) clearTimeout(copiedTimer)
+    copiedTimer = undefined
+  })
 
   const fork = () => {
     const value = message()
@@ -2965,6 +3032,7 @@ function ReasoningRow(props: {
   // as the reader scrolls away from the bottom, the same intent rule a step panel uses.
   let reasoningBody: HTMLDivElement | undefined
   let reasoningObserver: ResizeObserver | undefined
+  let reasoningFrame: number | undefined
   const [reasoningFollowing, setReasoningFollowing] = createSignal(streaming())
   const [reasoningEdges, setReasoningEdges] = createSignal({ up: false, down: false })
 
@@ -2988,10 +3056,16 @@ function ReasoningRow(props: {
     reasoningBody = element
     reasoningObserver?.disconnect()
 
+    if (reasoningFrame !== undefined) cancelAnimationFrame(reasoningFrame)
+    reasoningFrame = undefined
+
     if (typeof ResizeObserver === "undefined") return
     reasoningObserver = new ResizeObserver(() => {
       // Same reasoning as the step body: defer so the callback does not re-lay-out what it just measured.
-      requestAnimationFrame(() => {
+      if (reasoningFrame !== undefined) return
+      reasoningFrame = requestAnimationFrame(() => {
+        reasoningFrame = undefined
+
         if (reasoningBody !== element) return
         stickReasoning()
         reportReasoningEdges()
@@ -3013,7 +3087,21 @@ function ReasoningRow(props: {
     reportReasoningEdges()
   }
 
-  onCleanup(() => reasoningObserver?.disconnect())
+  // The body lives inside DisclosureRow's `<Show>`, so folding it removes the DOM without unmounting this
+  // component; release the observer and pending frame here instead of waiting for `onCleanup`.
+  const detachReasoning = () => {
+    if (reasoningFrame !== undefined) cancelAnimationFrame(reasoningFrame)
+    reasoningFrame = undefined
+    reasoningObserver?.disconnect()
+    reasoningObserver = undefined
+    reasoningBody = undefined
+  }
+
+  createEffect(() => {
+    if (!expanded()) detachReasoning()
+  })
+
+  onCleanup(detachReasoning)
 
   return (
     <DisclosureRow
