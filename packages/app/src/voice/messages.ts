@@ -9,8 +9,10 @@ export function messageExcerpts(messages: readonly SessionMessageInfo[]) {
 
     const text =
       message.type === "assistant"
-        ? parseStepTitle(message.content.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n"))
-            .text
+        ? message.content.some((part) => part.type === "tool")
+          ? parseStepTitle(message.content.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n"))
+              .text
+          : message.content.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n")
         : message.text
 
     return [{ id: message.id, role: message.type, text: text.slice(0, 400) }]

@@ -56,9 +56,35 @@ test("voice excerpts drop model step titles", () => {
       time: { created: 1, completed: 2 },
       agent: "build",
       model: { id: "fixture", providerID: "fixture" },
-      content: [{ type: "text", text: "<step>正在检查文件</step>\n可见正文" }],
+      content: [
+        { type: "text", text: "<step>正在检查文件</step>\n可见正文" },
+        {
+          type: "tool",
+          id: "tool_read",
+          name: "read",
+          time: { created: 1 },
+          state: { status: "completed", input: {}, content: [{ type: "text", text: "ok" }] },
+        },
+      ],
     },
   ]
 
   expect(messageExcerpts(messages)).toEqual([{ id: "msg_step", role: "assistant", text: "可见正文" }])
+})
+
+test("voice excerpts keep a literal tag in a final answer without tool calls", () => {
+  const messages: SessionMessageInfo[] = [
+    {
+      id: "msg_answer",
+      type: "assistant",
+      time: { created: 1, completed: 2 },
+      agent: "build",
+      model: { id: "fixture", providerID: "fixture" },
+      content: [{ type: "text", text: "<step>字面</step>\n正文" }],
+    },
+  ]
+
+  expect(messageExcerpts(messages)).toEqual([
+    { id: "msg_answer", role: "assistant", text: "<step>字面</step>\n正文" },
+  ])
 })

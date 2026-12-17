@@ -171,7 +171,7 @@ export function createScheduled() {
             .flatMap((part) => (part.type === "text" && part.text.trim() ? [part.text.trim()] : []))
             .join("\n\n")
 
-          const text = parseStepTitle(raw).text.trim()
+          const text = (message.content.some((part) => part.type === "tool") ? parseStepTitle(raw).text : raw).trim()
 
           return text ? [{ id: message.id, at: message.time.created, text }] : []
         }),

@@ -86,7 +86,16 @@ test("a step title never reaches the spoken reply", () => {
       time: { created: 2, completed: 3 },
       agent: "build",
       model: { id: "fixture", providerID: "fixture" },
-      content: [{ type: "text", text: "<step>正在整理答案</step>\n已经处理好了。" }],
+      content: [
+        { type: "text", text: "<step>正在整理答案</step>\n已经处理好了。" },
+        {
+          type: "tool",
+          id: "tool_read",
+          name: "read",
+          time: { created: 2 },
+          state: { status: "completed", input: {}, content: [{ type: "text", text: "ok" }] },
+        },
+      ],
     },
     { id: "msg_idle", type: "idle", time: { created: 4 }, outcome: "succeeded" },
   ]
@@ -99,6 +108,35 @@ test("a step title never reaches the spoken reply", () => {
       instruction: "Ask",
       messageID: "msg_reply",
       text: "已经处理好了。",
+    },
+  ])
+})
+
+test("a final answer keeps a literal tag when the reply calls no tools", () => {
+  const watch = new ReplyWatch()
+  watch.sent({ sessionID: "ses_original", promptID: "msg_prompt", title: "Voice", instruction: "Ask" })
+
+  const messages: SessionMessageInfo[] = [
+    { id: "msg_prompt", type: "user", time: { created: 1 }, text: "Ask" },
+    {
+      id: "msg_reply",
+      type: "assistant",
+      time: { created: 2, completed: 3 },
+      agent: "build",
+      model: { id: "fixture", providerID: "fixture" },
+      content: [{ type: "text", text: "<step>字面</step>\n已经处理好了。" }],
+    },
+    { id: "msg_idle", type: "idle", time: { created: 4 }, outcome: "succeeded" },
+  ]
+
+  expect(watch.reconcile("ses_original", messages)).toEqual([
+    {
+      sessionID: "ses_original",
+      promptID: "msg_prompt",
+      title: "Voice",
+      instruction: "Ask",
+      messageID: "msg_reply",
+      text: "<step>字面</step>\n已经处理好了。",
     },
   ])
 })

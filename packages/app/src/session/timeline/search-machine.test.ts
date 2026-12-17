@@ -286,6 +286,47 @@ test("moving wraps around the matches", () => {
   expect(transitionTimelineSearch(none.state, { type: "move", delta: 1 }).state).toBe(none.state)
 })
 
+test("search sees the step body without its model-written title", () => {
+  const step = {
+    id: "msg_step",
+    type: "assistant",
+    time: { created: 2, completed: 3 },
+    agent: "build",
+    model: { id: "fixture", providerID: "fixture" },
+    content: [
+      { type: "text", text: "<step>正在读取配置</step>\n可见正文" },
+      {
+        type: "tool",
+        id: "tool_read",
+        name: "read",
+        time: { created: 3 },
+        state: { status: "completed", input: {}, content: [{ type: "text", text: "ok" }] },
+      },
+    ],
+  } satisfies SessionMessageInfo
+  const parts = extractSearchableParts([step])
+
+  expect(parts).toEqual([{ revealID: "", partID: "msg_step:text:0", lower: "可见正文" }])
+  expect(findMatchesInParts(parts, "step")).toEqual([])
+  expect(findMatchesInParts(parts, "正在读取配置")).toEqual([])
+  expect(findMatchesInParts(parts, "可见正文")).toHaveLength(1)
+})
+
+test("search keeps a literal tag in a final answer without tool calls", () => {
+  const answer = {
+    id: "msg_a",
+    type: "assistant",
+    time: { created: 2, completed: 3 },
+    agent: "build",
+    model: { id: "fixture", providerID: "fixture" },
+    content: [{ type: "text", text: "<step>字面</step>\n正文" }],
+  } satisfies SessionMessageInfo
+
+  expect(extractSearchableParts([answer])).toEqual([
+    { revealID: "", partID: "msg_a:text:0", lower: "<step>字面</step>\n正文" },
+  ])
+})
+
 test("a match reveals the turn its user or shell message starts", () => {
   const matches = find(
     [user("msg_u", "prompt"), assistant("msg_a", "Prompt", "no"), shell("msg_s"), assistant("msg_b", "prompt prompt")],

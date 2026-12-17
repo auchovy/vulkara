@@ -44,7 +44,8 @@ export class ReplyWatch {
 
       if (message.type === "assistant" && state.prompt && message.time.completed && !message.error) {
         const raw = message.content.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n")
-        const text = parseStepTitle(raw).text.trim()
+        const isStep = message.content.some((part) => part.type === "tool")
+        const text = (isStep ? parseStepTitle(raw).text : raw).trim()
 
         if (text) state.reply = { ...state.prompt, messageID: message.id, text }
 
