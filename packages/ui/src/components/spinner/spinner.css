@@ -202,6 +202,14 @@
   animation: spinner-orbit-b-minor calc(1.75s * var(--_t)) linear infinite;
 }
 
+/* Tail and arm loops only show in `working`; holding them paused keeps them from spinning invisibly during `loading`.
+   `Spinner` re-pins them when the state switch resumes them. */
+[data-slot="spinner-dots"][data-state="loading"] [data-slot="spinner-tail-rotor"],
+[data-slot="spinner-dots"][data-state="loading"] [data-slot="spinner-arm-major"],
+[data-slot="spinner-dots"][data-state="loading"] [data-slot="spinner-arm-minor"] {
+  animation-play-state: paused;
+}
+
 /* Round electron particle: 3D depth shading (`sin(theta)`) in `working`, matching 2.7/16 dot in `loading`. */
 [data-slot="spinner-electron"] {
   position: absolute;
@@ -330,6 +338,21 @@
     opacity: 0.68;
     scale: 0.86;
   }
+}
+
+/* Octahedral Lattice ("prism"): the JS renderer draws only the active state's layer, and these groups cross-fade. */
+[data-slot="spinner-prism-lattice"],
+[data-slot="spinner-prism-load"] {
+  transition: opacity calc(420ms * var(--_t)) ease;
+}
+
+[data-slot="spinner-prism-load"],
+[data-slot="spinner-dots"][data-state="loading"] [data-slot="spinner-prism-lattice"] {
+  opacity: 0;
+}
+
+[data-slot="spinner-dots"][data-state="loading"] [data-slot="spinner-prism-load"] {
+  opacity: 1;
 }
 
 /* Tri-Body Lemniscate ("Möbius"): three runners keep 120-degree spacing on one infinity track, each followed by its

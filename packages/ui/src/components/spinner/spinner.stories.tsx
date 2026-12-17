@@ -14,10 +14,10 @@ AI activity indicator: a running session, turn, subagent or tool. Busy session t
   along its edges. Loading scans three dots like Morse code. Used by background commands and subagents.
 
 ### Behavior
-- The orbital and mobius variants run compositor-only CSS animations (\`rotate\`, \`translate\`, \`scale\`,
-  \`opacity\`). \`syncSpinPhase\` pins every visible loop to the shared document timeline origin, and changing
-  \`state\` morphs the particles continuously in place. The prism variant draws the same shared timeline into an
-  inline SVG and pauses while hidden.
+- The orbital variant runs compositor-only CSS animations (\`rotate\`, \`translate\`, \`scale\`, \`opacity\`);
+  mobius moves its runners along a CSS motion path; prism draws its lattice into an inline SVG. \`syncSpinPhase\`
+  pins every visible loop to the shared document timeline origin, and changing \`state\` moves the particles into
+  the other pose continuously. The prism variant pauses while hidden.
 - Reduced motion freezes on a clean still pose in any variant.
 
 ### Accessibility

@@ -1219,22 +1219,18 @@ function FoldRow(props: {
     props.closing && props.turn.status === "open" ? runningElapsed(props.turn, props.now) : props.turn.elapsedMs
 
   // The turn is still waiting for its first model output while this stretch holds only injected context or notices.
+  const isOutput = (key: string) => {
+    const kind = props.snapshot.nodes.get(key)?.payload.kind
+
+    return kind === "reasoning" || kind === "tool" || kind === "assistant"
+  }
+
   const hasOutput = () =>
-    props.stretch.some((child) => {
-      if (child.kind === "node") {
-        const kind = props.snapshot.nodes.get(child.key)?.payload.kind
-
-        return kind === "reasoning" || kind === "tool" || kind === "assistant"
-      }
-
-      return (
-        props.snapshot.groups.get(child.key)?.members.some((key) => {
-          const kind = props.snapshot.nodes.get(key)?.payload.kind
-
-          return kind === "reasoning" || kind === "tool" || kind === "assistant"
-        }) ?? false
-      )
-    })
+    props.stretch.some((child) =>
+      child.kind === "node"
+        ? isOutput(child.key)
+        : (props.snapshot.groups.get(child.key)?.members.some(isOutput) ?? false),
+    )
 
   // 放在 getter 外计算，避免 JSX 编译器把 `&&` 左侧编译成 getter 内的 memo()
   const defaultOpen = () => props.view === "verbose" && props.turn.status === "open"

@@ -5,7 +5,7 @@ import { onCleanup } from "solid-js"
 const resize =
   typeof ResizeObserver === "undefined"
     ? undefined
-    : new ResizeObserver((entries) => entries.forEach((entry) => pinVisible(entry.target)))
+    : new ResizeObserver((entries) => entries.forEach((entry) => resyncSpinPhase(entry.target)))
 
 // Spinners scrolled or clipped out of view, under a `display: none` or `content-visibility: hidden` ancestor, or sized
 // to nothing get `data-offscreen`, which their CSS uses to pause. Coming back, they resume and re-pin to the shared
@@ -16,7 +16,7 @@ const visibility =
     : new IntersectionObserver((entries) =>
         entries.forEach((entry) => {
           entry.target.toggleAttribute("data-offscreen", !entry.isIntersecting)
-          pinVisible(entry.target)
+          resyncSpinPhase(entry.target)
         }),
       )
 
@@ -25,7 +25,7 @@ export function syncSpinPhase(el: Element) {
   resize?.observe(el)
   visibility?.observe(el)
   // Turning reduced motion back off restarts the animation without resizing anything.
-  el.addEventListener("animationstart", () => pinVisible(el))
+  el.addEventListener("animationstart", () => resyncSpinPhase(el))
   onCleanup(() => {
     resize?.unobserve(el)
     visibility?.unobserve(el)
@@ -35,7 +35,8 @@ export function syncSpinPhase(el: Element) {
 // Setting the start time of a paused CSS animation resumes it and makes it ignore `animation-play-state` from then on,
 // so a paused spinner is left alone until it is visible. `getAnimations` flushes style, so a spinner that has just
 // lost `data-offscreen` is running again by the time it is pinned.
-function pinVisible(el: Element) {
+/** Re-pins visible loops after a spinner mounts, returns from `data-offscreen`, or switches state and resumes loops. */
+export function resyncSpinPhase(el: Element) {
   if (el.hasAttribute("data-offscreen")) return
 
   pinSpinPhase(el)
@@ -43,12 +44,19 @@ function pinVisible(el: Element) {
 
 // Starting every infinite loop at the document timeline's origin puts all instances of one animation in phase.
 export function pinSpinPhase(el: {
-  getAnimations(
-    options: GetAnimationsOptions,
-  ): { startTime: CSSNumberish | null; effect: { getTiming(): EffectTiming } | null }[]
+  getAnimations(options: GetAnimationsOptions): {
+    startTime: CSSNumberish | null
+    playState: AnimationPlayState
+    effect: { getTiming(): EffectTiming } | null
+  }[]
 }) {
   el.getAnimations({ subtree: true })
-    .filter((animation) => animation.effect?.getTiming().iterations === Infinity && animation.startTime !== 0)
+    .filter(
+      (animation) =>
+        animation.playState !== "paused" &&
+        animation.effect?.getTiming().iterations === Infinity &&
+        animation.startTime !== 0,
+    )
     .forEach((animation) => {
       animation.startTime = 0
     })

@@ -1,5 +1,5 @@
-import { For, splitProps, type ComponentProps, type JSX } from "solid-js"
-import { syncSpinPhase } from "../../hooks/spin-phase"
+import { For, createEffect, on, splitProps, type ComponentProps, type JSX } from "solid-js"
+import { resyncSpinPhase, syncSpinPhase } from "../../hooks/spin-phase"
 import { PrismLayers } from "./prism"
 
 // Every AI activity spinner (busy session tabs, the activity chip, subagents, tool cards) renders Orbital Capture:
@@ -33,8 +33,9 @@ const MOBIUS_PHASES = [0, 0.3226, 0.6774] as const
 
 const MOBIUS_LAG = 0.095 / (Math.PI * 2)
 
-// Trails paint first, main particle last.
-const MOBIUS_ORDER = [9, 8, 7, 6, 5, 4, 3, 2, 1, 0] as const
+// Trails paint first, main particle last. Four samples per runner keep the comet readable while holding the SVG small;
+// the trailing samples are the faintest and smallest of the set.
+const MOBIUS_ORDER = [7, 4, 2, 0] as const
 
 const MOBIUS_RUNNERS = MOBIUS_PHASES.flatMap((phase) =>
   MOBIUS_ORDER.map((lag) => ({
@@ -120,8 +121,8 @@ function OrbitParticle(props: { orbit: "a" | "b" }) {
 
 /**
  * Dual-state Orbital Capture indicator in a 16-unit coordinate frame.
- * Every continuous loop runs on HTML boxes via `rotate`, `translate`, `scale`, and `opacity` so animation stays on the
- * compositor thread while `syncSpinPhase` keeps all visible instances in phase.
+ * The orbital variant runs every continuous loop on HTML boxes via `rotate`, `translate`, `scale`, and `opacity` so
+ * animation stays on the compositor thread while `syncSpinPhase` keeps all visible instances in phase.
  */
 export function Spinner(
   props: Omit<ComponentProps<"span">, "style"> & {
@@ -144,14 +145,22 @@ export function Spinner(
     "style",
   ])
 
+  let root!: HTMLSpanElement
+
+  // A state switch resumes loops CSS had paused (and removes others); CSS resume does not fire `animationstart`, so
+  // re-pin here to keep every visible spinner on the shared phase.
+  createEffect(on(() => local.state, () => resyncSpinPhase(root)))
+
   return (
     <span
       {...rest}
-      ref={syncSpinPhase}
+      ref={(el) => {
+        root = el
+        syncSpinPhase(el)
+      }}
       data-component={local["data-component"] ?? "spinner"}
       data-slot="spinner-dots"
       data-state={local.state ?? "working"}
-      data-variant={local.variant}
       classList={{ ...local.classList, [local.class ?? ""]: !!local.class }}
       style={{
         ...local.style,
