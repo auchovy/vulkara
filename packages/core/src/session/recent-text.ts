@@ -13,7 +13,12 @@ export const kept = (message: SessionMessage.CompactionCompleted) =>
   typeof message.metadata?.recent === "string" ? message.metadata.recent : ""
 
 /** One message as the recent, verbatim part of a summary shows it. Empty for messages that part leaves out. */
-export const messageToText = (message: SessionMessage.Info | SessionStored.User): string => {
+export const messageToText = (
+  message: SessionMessage.Info | SessionStored.User,
+  options?: { readonly toolResults?: boolean },
+): string => {
+  const includeToolResults = options?.toolResults ?? true
+
   switch (message.type) {
     // Earlier summaries and instruction updates are handled outside the recent part.
     case "compaction":
@@ -46,6 +51,8 @@ export const messageToText = (message: SessionMessage.Info | SessionStored.User)
 
           const input = typeof part.state.input === "string" ? part.state.input : JSON.stringify(part.state.input)
           const call = `[Assistant tool call]: ${part.name}(${input})`
+          // Tool results can be large; readers that only need the conversation can drop them.
+          if (!includeToolResults) return [call]
           if (part.state.status === "completed") {
             return [call, `[Tool result]: ${truncateToolOutput(serializeToolContent(part.state.content))}`]
           }
