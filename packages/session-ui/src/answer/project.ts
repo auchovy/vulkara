@@ -972,14 +972,18 @@ export function projectTimeline(
       // everything after it opens a new group below it.
       if (node.payload.kind === "assistant") {
         const step = titlesByNode.get(node.key)
-        // A titled step's opening commentary is laid flat above its group. Leading reasoning from the same
-        // step stays in the run so it folds into that group instead of becoming a separate group above.
+        // A titled step's opening commentary is laid flat above its group. The step's leading process rows
+        // (reasoning, injected context, notices) stay in the run so they fold into that group instead of
+        // becoming separate groups above it.
         const opensStep =
           step !== undefined &&
           toolMessages.has(node.messageID) &&
-          run.every(
-            (member) => member.payload.kind === "reasoning" && member.messageID === node.messageID,
-          )
+          run.every((member) => {
+            if (member.messageID !== node.messageID) return false
+            const kind = member.payload.kind
+
+            return kind === "reasoning" || kind === "context" || kind === "notice"
+          })
 
         if (!opensStep && run.length > 0) {
           flush()

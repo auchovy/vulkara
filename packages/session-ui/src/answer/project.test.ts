@@ -318,6 +318,34 @@ describe("answer projection", () => {
     expect(group?.members.map((key) => snapshot.nodes.get(key)?.payload.kind)).toEqual(["reasoning", "tool"])
   })
 
+  test("folds leading context and reasoning into a titled step's group", () => {
+    const snapshot = projectTimeline([
+      user("msg_1", "go", 1),
+      {
+        ...assistant(
+          "msg_2",
+          2,
+          [
+            reasoning("想一下"),
+            { type: "text", text: "<step>正在读取项目说明</step>\n先看项目说明。" },
+            tool("tool_1"),
+          ],
+          9,
+        ),
+        metadata: { context: [{ key: "session", chars: 6, text: "会话说明" }] },
+      } satisfies SessionMessageInfo,
+    ])
+
+    expect(childrenOf(snapshot, 1).map((child) => child.kind)).toEqual(["node", "group"])
+    const [group] = [...snapshot.groups.values()]
+    expect(group?.title).toBe("正在读取项目说明")
+    expect(group?.members.map((key) => snapshot.nodes.get(key)?.payload.kind)).toEqual([
+      "context",
+      "reasoning",
+      "tool",
+    ])
+  })
+
   test("folds leading reasoning of a title-only step into the same group", () => {
     const snapshot = projectTimeline([
       user("msg_1", "go", 1),
