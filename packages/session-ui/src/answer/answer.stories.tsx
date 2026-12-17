@@ -110,6 +110,22 @@ export const Settled = {
   ),
 }
 
+export const SettledDetailed = {
+  render: () => (
+    <div class="h-dvh">
+      <AnswerPage messages={() => settled} view="detailed" />
+    </div>
+  ),
+}
+
+export const SettledVerbose = {
+  render: () => (
+    <div class="h-dvh">
+      <AnswerPage messages={() => settled} view="verbose" />
+    </div>
+  ),
+}
+
 // A pasted config keeps one line far past the bubble's measure, so the fenced block has to wrap
 // inside the bubble instead of scrolling sideways or pushing the bubble past the screen.
 const codePrompt: SessionMessageInfo[] = [

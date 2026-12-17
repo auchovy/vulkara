@@ -333,9 +333,10 @@ story("hides the settled reasoning preview in compact and keeps it in detailed",
   await expect(compactReasoning).not.toContainText("·")
   await page.screenshot({ path: output("answer-compact.png") })
 
-  // Detailed opens a finished turn by default, so the turn header is already expanded; only its step needs a click.
+  // Detailed folds a finished turn like the other modes, so the turn and then its step both take a click.
   const detailed = await mount("answer-page--detailed")
 
+  await expandTurn(detailed).click()
   await detailed.locator('[data-slot="answer-group"] button').first().click()
   const detailedReasoning = detailed.locator('[data-slot="answer-row"][data-kind="reasoning"]').first()
 
@@ -359,6 +360,21 @@ story("keeps only the final answer once a turn folds", async ({ mount }) => {
 
   await expect(all.getByText("阶段结论：折叠逻辑在投影层。")).toHaveCount(0)
   await expect(all.getByText("最终答案：投影层决定折叠边界，渲染层只负责展开状态。")).toBeVisible()
+})
+
+story("folds a settled turn to its answer in detailed and verbose", async ({ mount }) => {
+  for (const id of ["answer-page--settled-detailed", "answer-page--settled-verbose"]) {
+    const root = await mount(id)
+    const headers = root.locator('[data-slot="answer-run-header"] button')
+
+    await expect(headers).toHaveCount(2)
+    for (let index = 0; index < 2; index++) await expect(headers.nth(index)).toHaveAttribute("aria-expanded", "false")
+    await expect(root.locator('[data-slot="answer-group"]')).toHaveCount(0)
+    await expect(root.locator('[data-slot="answer-row"][data-kind="reasoning"]')).toHaveCount(0)
+    await expect(root.locator('[data-slot="answer-row"][data-kind="tool"]')).toHaveCount(0)
+    await expect(root.getByText(/折叠边界确认完毕/)).toBeVisible()
+    await expect(root.getByText(/测试失败的原因是/)).toBeVisible()
+  }
 })
 
 story("opens every level of a running turn in verbose", async ({ mount, page }) => {

@@ -694,8 +694,8 @@ export function AnswerPage(props: AnswerPageProps) {
 
     if ((props.collapseTiming ?? "completion") === "next-input" && entry.turn === lastTurn()) return false
 
-    // Detailed opens a finished turn's work by default; the other modes fold it until the reader asks.
-    return view() !== "detailed"
+    // Every mode folds a finished turn's work until the reader asks; the answer is all that stays in view.
+    return true
   }
 
   // This page never holds a scroll position. `AnswerTimeline` owns that: its follow state decides when the newest
