@@ -2,6 +2,7 @@ import { ClientError, type ScheduleInfo } from "@vulkara/client/promise"
 import { ConfirmDialog } from "@vulkara/ui/confirm-dialog"
 import { useDialog } from "@vulkara/ui/context/dialog"
 import { getFilename } from "@vulkara/util/path"
+import { parseStepTitle } from "@vulkara/util/session-step-title"
 import { Option, Schema } from "effect"
 import { createEffect, createMemo, createSignal, on } from "solid-js"
 import { useLanguage } from "@/runtime/i18n/language"
@@ -166,9 +167,11 @@ export function createScheduled() {
         entries: result.data.flatMap((message) => {
           if (message.type !== "assistant") return []
 
-          const text = message.content
+          const raw = message.content
             .flatMap((part) => (part.type === "text" && part.text.trim() ? [part.text.trim()] : []))
             .join("\n\n")
+
+          const text = parseStepTitle(raw).text.trim()
 
           return text ? [{ id: message.id, at: message.time.created, text }] : []
         }),

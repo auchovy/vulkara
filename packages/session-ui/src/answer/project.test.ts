@@ -292,6 +292,104 @@ describe("answer projection", () => {
     expect(snapshot.turns.get(1)?.status).toBe("open")
   })
 
+  test("heads a group with the model's step title and strips the tag from the body", () => {
+    const snapshot = projectTimeline([
+      user("msg_1", "go", 1),
+      assistant(
+        "msg_2",
+        2,
+        [
+          reasoning("想一下"),
+          { type: "text", text: "<step>正在搜索 Foo 代码</step>\n先看 grep 结果。" },
+          tool("tool_1", "grep"),
+        ],
+        9,
+      ),
+    ])
+
+    expect(childrenOf(snapshot, 1).map((child) => child.kind)).toEqual(["group", "node", "group"])
+    expect(snapshot.nodes.get("assistant:msg_2:0")?.payload).toMatchObject({
+      kind: "assistant",
+      text: "先看 grep 结果。",
+      streaming: false,
+    })
+    const [first, second] = [...snapshot.groups.values()]
+    expect(first?.title).toBeUndefined()
+    expect(second?.title).toBe("正在搜索 Foo 代码")
+  })
+
+  test("hides a title-only step line and attaches it to the group it summarizes", () => {
+    const snapshot = projectTimeline([
+      user("msg_1", "go", 1),
+      assistant("msg_2", 2, [tool("tool_1"), { type: "text", text: "<step>正在读取配置</step>" }], 9),
+    ])
+
+    expect(childrenOf(snapshot, 1).map((child) => child.kind)).toEqual(["group"])
+    expect([...snapshot.groups.values()][0]?.title).toBe("正在读取配置")
+    expect(snapshot.nodes.get("assistant:msg_2:0")).toMatchObject({
+      hidden: true,
+      payload: { kind: "assistant", text: "" },
+    })
+    expect(snapshot.turns.get(1)?.answer).toBeNull()
+  })
+
+  test("hides a streaming step title before the tool part arrives", () => {
+    const pending = projectTimeline([
+      user("msg_1", "go", 1),
+      assistant("msg_2", 2, [{ type: "text", text: "<step>正在分" }]),
+    ])
+
+    expect(pending.nodes.get("assistant:msg_2:0")).toMatchObject({
+      hidden: true,
+      payload: { kind: "assistant", text: "" },
+    })
+
+    const titled = projectTimeline(
+      [
+        user("msg_1", "go", 1),
+        assistant("msg_2", 2, [
+          { type: "text", text: "<step>正在分析动画</step>\n正文" },
+          tool("tool_1"),
+        ]),
+      ],
+      pending,
+    )
+
+    expect(titled.nodes.get("assistant:msg_2:0")?.hidden).toBeFalsy()
+    expect(titled.nodes.get("assistant:msg_2:0")?.payload).toMatchObject({ kind: "assistant", text: "正文" })
+    expect([...titled.groups.values()][0]?.title).toBe("正在分析动画")
+  })
+
+  test("strips malformed step title tags instead of showing markup", () => {
+    const snapshot = projectTimeline([
+      user("msg_1", "go", 1),
+      assistant(
+        "msg_2",
+        2,
+        [{ type: "text", text: "<step>第一行\n第二行</step>\n正文" }, tool("tool_1")],
+        9,
+      ),
+    ])
+
+    expect(snapshot.nodes.get("assistant:msg_2:0")?.payload).toMatchObject({
+      kind: "assistant",
+      text: "第一行\n第二行\n正文",
+    })
+    expect([...snapshot.groups.values()][0]?.title).toBeUndefined()
+  })
+
+  test("never parses a step title from a final answer", () => {
+    const snapshot = projectTimeline([
+      user("msg_1", "go", 1),
+      assistant("msg_2", 2, [{ type: "text", text: "<step>不是标题</step>\n最终答复" }], 9),
+    ])
+
+    expect(snapshot.nodes.get("assistant:msg_2:0")?.payload).toMatchObject({
+      kind: "assistant",
+      text: "<step>不是标题</step>\n最终答复",
+    })
+  })
+
   test("counts only tools, never phase replies or reasoning", () => {
     const snapshot = projectTimeline([
       user("msg_1", "go", 1),

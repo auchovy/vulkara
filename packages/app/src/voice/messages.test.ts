@@ -47,3 +47,18 @@ test("voice reads cap each message at 400 characters and exclude non-conversatio
     { id: "msg_short", role: "user", text: "A short question" },
   ])
 })
+
+test("voice excerpts drop model step titles", () => {
+  const messages: SessionMessageInfo[] = [
+    {
+      id: "msg_step",
+      type: "assistant",
+      time: { created: 1, completed: 2 },
+      agent: "build",
+      model: { id: "fixture", providerID: "fixture" },
+      content: [{ type: "text", text: "<step>正在检查文件</step>\n可见正文" }],
+    },
+  ]
+
+  expect(messageExcerpts(messages)).toEqual([{ id: "msg_step", role: "assistant", text: "可见正文" }])
+})

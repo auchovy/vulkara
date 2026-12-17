@@ -1,4 +1,5 @@
 import type { SessionMessageInfo } from "@vulkara/client/promise"
+import { parseStepTitle } from "@vulkara/util/session-step-title"
 
 export type SentPrompt = { sessionID: string; promptID: string; title: string; instruction: string }
 
@@ -42,10 +43,8 @@ export class ReplyWatch {
       }
 
       if (message.type === "assistant" && state.prompt && message.time.completed && !message.error) {
-        const text = message.content
-          .flatMap((part) => (part.type === "text" ? [part.text] : []))
-          .join("\n")
-          .trim()
+        const raw = message.content.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n")
+        const text = parseStepTitle(raw).text.trim()
 
         if (text) state.reply = { ...state.prompt, messageID: message.id, text }
 
