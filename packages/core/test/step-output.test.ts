@@ -29,11 +29,15 @@ const toolMessage = (callID: string, content: string) =>
 test("system prompt states the Chinese reasoning and stage-based step contract", () => {
   const prompt = SessionSystemPrompt.make(["shell"])
   expect(prompt).toContain("Internal reasoning")
+  expect(prompt).toContain("Work proceeds in stages")
   expect(prompt).toContain("separate stages")
   expect(prompt).toContain("Chinese short title")
+  expect(prompt).toContain("never by counting tool calls")
   expect(STEP_OUTPUT_REMINDER).toContain("separate stages")
   expect(STEP_OUTPUT_REMINDER).toContain("NO `<step>` tag")
   expect(STEP_OUTPUT_REMINDER).toContain("Chinese body text")
+  expect(STEP_OUTPUT_REMINDER).toContain("never create one stage per tool round")
+  expect(NEW_STAGE_REMINDER).toContain("one work phase")
 })
 
 test("restores the step title into assistant history", () => {
