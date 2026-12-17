@@ -410,7 +410,18 @@ story("titles a one-call step by its own row and a multi-row step by its group",
     .evaluateAll((elements: Element[]) => elements.map((element) => element.textContent))
 
   expect(groupTitles).toEqual(["Read files"])
-  expect(rowTitles).toEqual(["Thinking", "Run command"])
+  expect(rowTitles).toEqual(["Understood your request", "Run command"])
+
+  const opening = root.locator('[data-slot="answer-row"][data-kind="reasoning"]').first()
+  await expect(opening.locator('[data-slot="answer-row-summary"]')).toHaveCount(0)
+})
+
+story("names the opening thought while it still runs", async ({ mount }) => {
+  const root = await mount("answer-page--live-thinking")
+
+  const opening = root.locator('[data-slot="answer-row"][data-kind="reasoning"]').first()
+  await expect(opening.locator('[data-slot="answer-row-title"]')).toHaveText("Analyzing your request")
+  await expect(opening.locator('[data-slot="answer-row-summary"]')).toHaveCount(0)
 })
 
 story("copies tool output and the inspected call", async ({ mount, page }) => {

@@ -48,6 +48,21 @@ story("groups multiple injected contexts into one expandable step", async ({ mou
   await expect(notices.nth(1)).toContainText("第二条规则")
 })
 
+story("names an injected context and its opening thought as one request", async ({ mount }) => {
+  const root = await mount("answer-page--first-thought-injected")
+
+  await root.locator('[data-slot="answer-fold"] [data-slot="answer-run-header"] button').click()
+
+  const group = root.locator('[data-slot="answer-group"]').first()
+  const heading = group.locator(":scope > button")
+  await expect(heading).toContainText("Understood your request")
+  await expect(heading).not.toContainText("Injected")
+
+  await heading.click()
+  await expect(group.locator('[data-slot="answer-row"][data-kind="notice"]')).toContainText("Loaded memory")
+  await expect(group.locator('[data-slot="answer-row"][data-kind="reasoning"]')).toHaveCount(1)
+})
+
 story("shows injected memory as one entry, not one row per record id", async ({ mount }) => {
   const root = await mount("answer-page--memory-flow")
 

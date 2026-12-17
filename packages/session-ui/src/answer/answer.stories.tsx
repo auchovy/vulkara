@@ -856,6 +856,35 @@ export const LiveThinkingGroup = {
   ),
 }
 
+// An injected context and the opening thought share one heading; the heading names the request being
+// understood rather than the injected material.
+const firstThoughtInjected: SessionMessageInfo[] = [
+  { id: "msg_user_first_thought", type: "user", text: "按项目约定帮我看下这段逻辑。", time: { created: TIME } },
+  {
+    id: "msg_first_thought_context",
+    type: "synthetic",
+    text: "Relevant memory:\n\n回复使用中文。",
+    description: "已加载全局记忆",
+    metadata: { notice: "memory" },
+    time: { created: TIME + 500 },
+  },
+  assistant(
+    "msg_first_thought",
+    [reasoning("先确认用户要修改的是哪段逻辑，以及需要注意的约定。"), { type: "text", text: "我先确认一下相关约定。" }],
+    TIME + 1_000,
+    TIME + 2_000,
+  ),
+  idle("msg_idle_first_thought", TIME + 2_500),
+]
+
+export const FirstThoughtInjected = {
+  render: () => (
+    <div class="h-dvh">
+      <AnswerPage messages={() => firstThoughtInjected} />
+    </div>
+  ),
+}
+
 export const LongOutput = {
   render: () => (
     <div class="h-dvh">

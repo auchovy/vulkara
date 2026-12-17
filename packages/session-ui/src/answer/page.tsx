@@ -1268,6 +1268,31 @@ function FoldRow(props: {
   const childKeys = createMemo(() => props.stretch.map((child) => child.key))
   const childIndex = createMemo(() => new Map(props.stretch.map((child) => [child.key, child] as const)))
 
+  // The opening thought of a turn is its first group when that group holds only thought and the
+  // injections that precede it; it reads as the request being analyzed instead of as a context or
+  // tool summary.
+  const openingThoughtKey = createMemo(() => {
+    for (const candidate of props.snapshot.groups.values()) if (candidate.turn === props.turn.turn) return candidate.key
+
+    return undefined
+  })
+
+  const openingThought = (group: TimelineGroup) => {
+    if (group.key !== openingThoughtKey()) return false
+
+    let thought = false
+
+    for (const key of group.members) {
+      const kind = props.snapshot.nodes.get(key)?.payload.kind
+
+      if (kind === "reasoning") thought = true
+
+      else if (kind !== "notice" && kind !== "context") return false
+    }
+
+    return thought
+  }
+
   return (
     <section data-slot="answer-fold" data-turn={props.turn.turn} data-state={state()} class="flex flex-col">
       <Show when={props.closing && props.turn.status === "open"}>
@@ -1332,6 +1357,7 @@ function FoldRow(props: {
                                 group={groupValue()}
                                 snapshot={props.snapshot}
                                 view={props.view}
+                                leadingThought={openingThought(groupValue())}
                                 open={props.groupOpen(key)}
                                 onToggle={(next) => props.toggleGroup(key, next)}
                               />
@@ -1343,6 +1369,7 @@ function FoldRow(props: {
                                 snapshot={props.snapshot}
                                 view={props.view}
                                 live={!groupValue().closed}
+                                leadingThought={openingThought(groupValue())}
                               />
                             )}
                           </Show>
@@ -1460,6 +1487,7 @@ function GroupSeat(props: {
   group: TimelineGroup
   snapshot: Snapshot
   view: TranscriptView
+  leadingThought?: boolean
   open?: boolean
   onToggle: (next: boolean) => void
 }) {
@@ -1480,9 +1508,14 @@ function GroupSeat(props: {
 
   const activity = () => props.group.running ?? props.group.counts[0]?.kind ?? "thinking"
 
+  const openingLabel = (): UiI18nOrdinaryKey | undefined =>
+    props.leadingThought ? (live() ? "ui.answer.step.firstRequest" : "ui.answer.step.done.firstRequest") : undefined
+
   // While the heading reads as a pending analysis it carries the thinking mark, even when the
   // group mixes in a tool. Settled groups keep marking their tools.
   const icon = (): IconName => {
+    if (props.leadingThought) return ACTIVITY_ICONS.thinking
+
     if (live() && activity() === "thinking") return ACTIVITY_ICONS.thinking
 
     const declared = props.group.icon
@@ -1491,10 +1524,15 @@ function GroupSeat(props: {
   }
 
   // Compact keeps the heading bare. Every other mode spells out the live task while the group is collapsed; an open
-  // body already shows that same line.
-  const detail = () => (props.view !== "compact" && live() && !open() ? props.group.runningDetail : "")
+  // body already shows that same line. The opening thought never repeats its line after the label.
+  const detail = () =>
+    props.view !== "compact" && live() && !open() && !props.leadingThought ? props.group.runningDetail : ""
 
   const title = () => {
+    const opening = openingLabel()
+
+    if (opening) return i18n.t(opening)
+
     // The model's own step name wins over the category summary.
     if (props.group.title) return props.group.title
 
@@ -1716,13 +1754,22 @@ function GroupItemRow(props: {
   snapshot: Snapshot
   view: TranscriptView
   live: boolean
+  leadingThought?: boolean
 }) {
   // 同 FoldRow：避免编译器把 `&&` 左侧放进 getter 内的 memo()
   const defaultOpen = () => props.view === "verbose" && props.live
 
   return props.item.kind === "row" ? (
     <Show when={props.snapshot.nodes.get(props.item.key)}>
-      {(node) => <NodeRow node={node()} view={props.view} live={props.live} defaultOpen={defaultOpen()} />}
+      {(node) => (
+        <NodeRow
+          node={node()}
+          view={props.view}
+          live={props.live}
+          defaultOpen={defaultOpen()}
+          leadingThought={props.leadingThought}
+        />
+      )}
     </Show>
   ) : (
     <RepeatRow
@@ -1878,6 +1925,7 @@ function NodeRow(props: {
   view: TranscriptView
   live: boolean
   defaultOpen?: boolean
+  leadingThought?: boolean
 }): JSX.Element | null {
   if (props.node.hidden) return null
 
@@ -1898,6 +1946,7 @@ function NodeRow(props: {
         cacheKey={key}
         view={props.view}
         live={props.live}
+        leadingThought={props.leadingThought}
         rowOpen={rows?.open(key) ?? props.defaultOpen}
         onToggleRow={rows ? (next) => rows.toggle(key, next) : undefined}
       />
@@ -2374,6 +2423,7 @@ function Payload(props: {
   cacheKey: string
   view: TranscriptView
   live: boolean
+  leadingThought?: boolean
   rowOpen?: boolean
   onToggleRow?: (next: boolean) => void
 }): JSX.Element {
@@ -2410,6 +2460,7 @@ function Payload(props: {
           streaming={props.payload.streaming}
           live={props.live}
           preview={props.view !== "compact"}
+          leadingThought={props.leadingThought}
           rowOpen={props.rowOpen}
           onToggleRow={props.onToggleRow}
         />
@@ -3016,6 +3067,7 @@ function ReasoningRow(props: {
   streaming?: boolean
   live: boolean
   preview?: boolean
+  leadingThought?: boolean
   rowOpen?: boolean
   onToggleRow?: (next: boolean) => void
 }) {
@@ -3025,7 +3077,8 @@ function ReasoningRow(props: {
   // Thinking never opens itself, not even while it streams; only the reader opens it, and once open it stays open.
   const expanded = () => props.rowOpen ?? false
 
-  const preview = () => (props.preview === false ? undefined : reasoningPreview(props.text, streaming()))
+  const preview = () =>
+    props.preview === false || props.leadingThought ? undefined : reasoningPreview(props.text, streaming())
 
   // An expanded thought caps at ten lines and scrolls in place, so a long one cannot stretch the turn. A finished
   // thought opens at its first line; while it streams the box keeps its newest paragraph in view and yields as soon
@@ -3105,7 +3158,11 @@ function ReasoningRow(props: {
 
   return (
     <DisclosureRow
-      title={i18n.t("ui.answer.thinking")}
+      title={
+        props.leadingThought
+          ? i18n.t(props.live ? "ui.answer.step.firstRequest" : "ui.answer.step.done.firstRequest")
+          : i18n.t("ui.answer.thinking")
+      }
       summary={expanded() ? undefined : preview()}
       state={streaming() ? "running" : "ok"}
       expanded={expanded()}
