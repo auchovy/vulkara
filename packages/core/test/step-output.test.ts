@@ -28,14 +28,11 @@ const toolMessage = (callID: string, content: string) =>
 test("system prompt states the Chinese reasoning and stage-based step contract", () => {
   const prompt = SessionSystemPrompt.make(["shell"])
   expect(prompt).toContain("Internal reasoning")
-  expect(prompt).toContain("# 中文推理硬约束")
-  expect(prompt).toContain("# Thinking Requirement")
-  expect(prompt).toContain("# Multi-Turn Reminder")
-  expect(prompt).toContain("START OF A STAGE")
-  expect(prompt).toContain("Analysis, edits, and verification are separate stages")
-  expect(STEP_OUTPUT_REMINDER).toContain("START OF A NEW STAGE")
-  expect(STEP_OUTPUT_REMINDER).toContain("different stages")
-  expect(STEP_OUTPUT_REMINDER).toContain("Example of continuing the same stage")
+  expect(prompt).toContain("separate stages")
+  expect(prompt).toContain("Chinese short title")
+  expect(STEP_OUTPUT_REMINDER).toContain("separate stages")
+  expect(STEP_OUTPUT_REMINDER).toContain("NO `<step>` tag")
+  expect(STEP_OUTPUT_REMINDER).toContain("Chinese body text")
 })
 
 test("restores the step title into assistant history", () => {
