@@ -609,8 +609,15 @@ export function createData(config: CreateDataInput) {
         if (tool) fn(tool)
       })
     },
-    editText(sessionID: string, messageID: string, fn: (text: SessionMessageAssistantText) => void) {
+    editText(
+      sessionID: string,
+      messageID: string,
+      fn: (text: SessionMessageAssistantText) => void,
+      stepTitle?: string,
+    ) {
       message.editAssistant(sessionID, messageID, (assistant) => {
+        if (stepTitle !== undefined && assistant.metadata?.stepTitle !== stepTitle)
+          assistant.metadata = { ...assistant.metadata, stepTitle }
         const text = assistant.content.findLast((item): item is SessionMessageAssistantText => item.type === "text")
         if (text) fn(text)
       })
@@ -1162,30 +1169,26 @@ export function createData(config: CreateDataInput) {
           assistant.content.push({ type: "text", text: "" })
         })
         return
-      case "session.text.delta": {
-        const stepTitle = event.data.stepTitle
-
-        if (stepTitle !== undefined)
-          message.editAssistant(event.data.sessionID, event.data.assistantMessageID, (assistant) => {
-            assistant.metadata = { ...assistant.metadata, stepTitle }
-          })
-        message.editText(event.data.sessionID, event.data.assistantMessageID, (text) => {
-          text.text += event.data.delta
-        })
+      case "session.text.delta":
+        message.editText(
+          event.data.sessionID,
+          event.data.assistantMessageID,
+          (text) => {
+            text.text += event.data.delta
+          },
+          event.data.stepTitle,
+        )
         return
-      }
-      case "session.text.ended": {
-        const stepTitle = event.data.stepTitle
-
-        if (stepTitle !== undefined)
-          message.editAssistant(event.data.sessionID, event.data.assistantMessageID, (assistant) => {
-            assistant.metadata = { ...assistant.metadata, stepTitle }
-          })
-        message.editText(event.data.sessionID, event.data.assistantMessageID, (text) => {
-          text.text = event.data.text
-        })
+      case "session.text.ended":
+        message.editText(
+          event.data.sessionID,
+          event.data.assistantMessageID,
+          (text) => {
+            text.text = event.data.text
+          },
+          event.data.stepTitle,
+        )
         return
-      }
       case "session.tool.input.started":
         message.editAssistant(event.data.sessionID, event.data.assistantMessageID, (assistant) => {
           assistant.content.push({

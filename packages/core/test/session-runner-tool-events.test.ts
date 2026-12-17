@@ -758,9 +758,34 @@ it.effect("strips a step title from streamed text and carries it on the delta an
     expect(published.find((event) => event.type === "session.text.ended.1")?.data).toMatchObject({
       text: "先看 grep 结果。",
       stepTitle: "正在搜索 Foo 代码",
+      stepTitlePrefix: "<step>正在搜索 Foo 代码</step>\n",
     })
-    for (const event of published.filter((event) => event.type.startsWith("session.text.")))
-      expect(JSON.stringify(event.data)).not.toContain("<step>")
+    for (const event of published.filter((event) => event.type.startsWith("session.text."))) {
+      const data = event.data as { text?: string; delta?: string; stepTitle?: string }
+      for (const value of [data.text, data.delta, data.stepTitle])
+        if (value !== undefined) expect(value).not.toContain("<step>")
+    }
+  }),
+)
+
+it.effect("persists the model's original step prefix for byte-identical replay", () =>
+  Effect.gen(function* () {
+    const { published, publisher } = capture()
+    const raw = "  <step>  读取配置 </step>正文  \n"
+    yield* publisher.publish(LLMEvent.textStart({ id: "text" }))
+    yield* publisher.publish(LLMEvent.textDelta({ id: "text", text: raw.slice(0, 10) }))
+    yield* publisher.publish(LLMEvent.textDelta({ id: "text", text: raw.slice(10) }))
+    yield* publisher.publish(LLMEvent.textEnd({ id: "text", text: raw }))
+
+    const ended = published.find((event) => event.type === "session.text.ended.1")?.data as
+      | { text: string; stepTitle?: string; stepTitlePrefix?: string }
+      | undefined
+    expect(ended).toMatchObject({
+      text: "正文  \n",
+      stepTitle: "读取配置",
+      stepTitlePrefix: "  <step>  读取配置 </step>",
+    })
+    expect(`${ended?.stepTitlePrefix ?? ""}${ended?.text ?? ""}`).toBe(raw)
   }),
 )
 

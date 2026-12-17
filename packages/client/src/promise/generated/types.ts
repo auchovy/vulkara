@@ -1752,6 +1752,7 @@ export type SessionTextEnded = {
     ordinal: number
     text: string
     stepTitle?: string
+    stepTitlePrefix?: string
     native?: SessionMessageNative1
   }
 }

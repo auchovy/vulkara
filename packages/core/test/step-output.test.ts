@@ -5,6 +5,7 @@ import { Provider } from "@vulkara/schema/provider"
 import { SessionSystemPrompt } from "@vulkara/core/session/system-prompt"
 import { SessionMessage } from "@vulkara/core/session/message"
 import { toLLMMessages } from "@vulkara/core/session/runner/to-llm-message"
+import { createStepTitleStream } from "@vulkara/core/session/runner/step-title"
 import { NEW_STAGE_REMINDER, STEP_OUTPUT_REMINDER, withNewStageReminder } from "@vulkara/core/session/runner/step-output"
 import { DateTime } from "effect"
 
@@ -64,6 +65,49 @@ test("restores the step title into assistant history", () => {
   const messages = toLLMMessages([assistant], model)
   const texts = messages[0]?.content.flatMap((part) => (part.type === "text" ? [part.text] : []))
   expect(texts).toEqual(["<step>读取脚本内容</step>\n我先读取脚本。"])
+})
+
+test("replays the model's original step markup byte for byte", () => {
+  for (const raw of [
+    "  <step>  标题  </step>\n正文  \n",
+    "<step>标题</step>正文",
+    "<step>标题</step>\n\n正文",
+    "<step>标题</step>",
+    "<step>标题</step>\n",
+  ]) {
+    const stream = createStepTitleStream()
+    stream.push(raw)
+    const parsed = stream.finish()
+    const assistant = SessionMessage.Assistant.make({
+      id: id("assistant"),
+      type: "assistant",
+      agent: "build" as SessionMessage.Assistant["agent"],
+      model,
+      content: [SessionMessage.AssistantText.make({ type: "text", text: parsed.text })],
+      metadata: { stepTitle: parsed.title, stepTitlePrefix: stream.prefix() },
+      finish: "stop",
+      time: { created, completed: created },
+    })
+    const [replayed] = toLLMMessages([assistant], model)
+
+    expect((replayed?.content[0] as { text: string }).text).toBe(raw)
+  }
+})
+
+test("replays a title-only step without dropping its tag", () => {
+  const assistant = SessionMessage.Assistant.make({
+    id: id("assistant"),
+    type: "assistant",
+    agent: "build" as SessionMessage.Assistant["agent"],
+    model,
+    content: [SessionMessage.AssistantText.make({ type: "text", text: "" })],
+    metadata: { stepTitle: "正在读取" },
+    finish: "stop",
+    time: { created, completed: created },
+  })
+  const [replayed] = toLLMMessages([assistant], model)
+
+  expect(replayed?.content).toMatchObject([{ type: "text", text: "<step>正在读取</step>\n" }])
 })
 
 test("does not duplicate an existing step tag or add one without a title", () => {

@@ -1,5 +1,6 @@
 import type { JsonValue, PromptAttachment, SessionMessageInfo, SessionMessageUser } from "@vulkara/client/promise"
 import { Option, Schema } from "effect"
+import { normalizeStepTitle } from "@vulkara/util/step-title"
 import { changedFileDiff } from "../components/apply-patch-file"
 import {
   currentToolMetadata,
@@ -79,14 +80,6 @@ const contextSource = Schema.Struct({
 type ContextSource = Schema.Schema.Type<typeof contextSource>
 type ContextItem = Schema.Schema.Type<typeof contextItem>
 
-const decodeStepTitle = Schema.decodeUnknownOption(
-  Schema.Struct({
-    metadata: Schema.Struct({
-      stepTitle: Schema.Trim.pipe(Schema.check(Schema.isNonEmpty())),
-    }),
-  }),
-)
-
 const decodeContext = Schema.decodeUnknownOption(
   Schema.Struct({
     metadata: Schema.Struct({ context: Schema.Array(contextSource) }),
@@ -108,7 +101,7 @@ function stepTitleOf(message: SessionMessageInfo) {
 
   if (cached !== undefined) return cached ?? undefined
 
-  const title = Option.getOrUndefined(decodeStepTitle(message))?.metadata.stepTitle ?? null
+  const title = normalizeStepTitle(metadata.stepTitle) ?? null
   stepTitleByMetadata.set(metadata, title)
 
   return title ?? undefined
@@ -922,7 +915,7 @@ export function projectTimeline(
     const turnChildren: TimelineChild[] = []
     // A wake banner sits outside the fold: it is the headline of the whole segment, always visible.
     const wakeKeys: string[] = []
-    const runs: { key: string; members: TimelineNode[]; notice: boolean }[] = []
+    const runs: { key: string; members: TimelineNode[] }[] = []
     let run: TimelineNode[] = []
 
     // A group never abuts another group: two runs of work are only separate steps when a reply row stands between
@@ -945,7 +938,7 @@ export function projectTimeline(
       // The group key names its first row, not the turn's position in the loaded window: a page-in shifts every turn
       // number, and a disclosure keyed by that number would reopen the wrong step.
       const key = `group:${members[0]?.key ?? ""}`
-      const owner = { key, members, notice: false }
+      const owner = { key, members }
       runs.push(owner)
       turnChildren.splice(at, 0, { kind: "group", key })
 
@@ -1038,20 +1031,13 @@ export function projectTimeline(
         : undefined
 
     for (const item of runs) {
-      const closed = item.notice || item.key !== liveKey
+      const closed = item.key !== liveKey
 
       groups.set(
         item.key,
         reuseGroup(
           previous?.groups.get(item.key),
-          summarizeGroup(
-            item.key,
-            draft.turn,
-            item.members,
-            closed,
-            item.notice,
-            titlesByGroup.get(item.key),
-          ),
+          summarizeGroup(item.key, draft.turn, item.members, closed, titlesByGroup.get(item.key)),
         ),
       )
     }
@@ -1156,24 +1142,8 @@ function summarizeGroup(
   turn: number,
   members: readonly TimelineNode[],
   closed: boolean,
-  notice: boolean,
   title?: string,
 ): TimelineGroup {
-  if (notice) {
-    const group = {
-      key,
-      turn,
-      members: members.map((member) => member.key),
-      items: groupItems(key, members),
-      closed,
-      counts: [{ kind: "context" as const, count: 1 }],
-      uncategorized: [],
-      runningDetail: "",
-    }
-
-    return title === undefined ? group : { ...group, title }
-  }
-
   const counts = new Map<ProcessActivity, number>()
   const names: string[] = []
   // Tools with no category of their own are named in the summary instead of "Called tools".

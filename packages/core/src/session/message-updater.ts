@@ -312,7 +312,11 @@ export function update(adapter: Adapter, event: SessionEvent.DurableEvent) {
           })
           if (event.data.stepTitle === undefined) return
           yield* updateOwnedAssistant(event.data.assistantMessageID, (draft) => {
-            draft.metadata = { ...draft.metadata, stepTitle: event.data.stepTitle }
+            draft.metadata = {
+              ...draft.metadata,
+              stepTitle: event.data.stepTitle,
+              ...(event.data.stepTitlePrefix === undefined ? {} : { stepTitlePrefix: event.data.stepTitlePrefix }),
+            }
           })
         }),
       "session.tool.input.started": (event) => {

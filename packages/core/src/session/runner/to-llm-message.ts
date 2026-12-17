@@ -16,6 +16,7 @@ import { fileURLToPath } from "url"
 import { SessionMessage } from "../message.js"
 import { SessionHistory } from "../history.js"
 import { SessionRecentText } from "../recent-text.js"
+import { normalizeStepTitle } from "@vulkara/util/step-title"
 import type { FileAttachment } from "@vulkara/schema/prompt"
 
 const imageMimes = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"])
@@ -167,11 +168,6 @@ export const turnCompleted = (message: SessionMessage.Assistant) =>
     ? message.time.completed !== undefined
     : NORMAL_FINISHES.has(message.finish))
 
-const stepTitle = (message: SessionMessage.Assistant) => {
-  const title = message.metadata?.stepTitle
-  return typeof title === "string" && title.trim() !== "" ? title.trim() : undefined
-}
-
 const assistant = (
   message: SessionMessage.Assistant,
   model: Model.Ref,
@@ -181,11 +177,12 @@ const assistant = (
   const sameModel = sameProvider && message.model.id === model.id
   const reuseProviderMetadata = sameModel && message.error === undefined
   // The stream parser strips `<step>…</step>` into metadata for the UI, but the model wrote the tag and expects
-  // to keep seeing it in history; replaying the body without it trains the model out of the output contract (and
-  // shifts the cached prefix away from the request that produced the message).
-  const title = stepTitle(message)
-  const titledIndex =
-    title === undefined ? -1 : message.content.findIndex((item) => item.type === "text" && item.text !== "")
+  // to keep seeing it in history. Replaying the exact prefix the model wrote keeps the request prefix byte-stable
+  // and the output contract intact; older messages without a stored prefix fall back to the canonical form.
+  const title = normalizeStepTitle(message.metadata?.stepTitle)
+  const storedPrefix = message.metadata?.stepTitlePrefix
+  const rawPrefix = typeof storedPrefix === "string" && storedPrefix !== "" ? storedPrefix : undefined
+  const titledIndex = title === undefined ? -1 : message.content.findIndex((item) => item.type === "text")
   const completed = turnCompleted(message)
   // An untouched "started" fragment committed empty by a hard kill reads as no output, so an empty segment
   // never counts as visible.
@@ -198,8 +195,12 @@ const assistant = (
   const content = message.content.flatMap((item, index): Array<AssistantMessage["content"][number]> => {
     if (item.type === "text") {
       const prefix =
-        index === titledIndex && title !== undefined && !item.text.trimStart().startsWith("<step>")
-          ? `<step>${title}</step>\n`
+        index === titledIndex && title !== undefined
+          ? rawPrefix !== undefined
+            ? rawPrefix
+            : item.text.trimStart().startsWith("<step>")
+              ? ""
+              : `<step>${title}</step>\n`
           : ""
       return [
         {

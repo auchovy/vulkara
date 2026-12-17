@@ -2245,12 +2245,20 @@ test("projects a live step title into assistant metadata without disturbing text
       content: [{ type: "text", text: "" }],
     })
 
+    const metadata = setup.data.session.message.get("ses_refresh", "msg_assistant")?.metadata
     emit({
       id: "evt_text_body",
       created: 4,
       type: "session.text.delta",
-      data: { sessionID: "ses_refresh", assistantMessageID: "msg_assistant", ordinal: 0, delta: "正文" },
+      data: {
+        sessionID: "ses_refresh",
+        assistantMessageID: "msg_assistant",
+        ordinal: 0,
+        delta: "正文",
+        stepTitle: "正在读取",
+      },
     })
+    expect(setup.data.session.message.get("ses_refresh", "msg_assistant")?.metadata).toBe(metadata)
     expect(setup.data.session.message.get("ses_refresh", "msg_assistant")?.content[0]).toMatchObject({
       type: "text",
       text: "正文",

@@ -61,11 +61,16 @@ test("records a step title on the assistant metadata when text ends", async () =
       ordinal: 0,
       text: "先看匹配结果。",
       stepTitle: "正在搜索 Foo 代码",
+      stepTitlePrefix: "<step>正在搜索 Foo 代码</step>\n",
     },
   })
 
   await Effect.runPromise(SessionMessageUpdater.update(adapter, event))
 
-  expect(assistant?.metadata).toEqual({ keep: true, stepTitle: "正在搜索 Foo 代码" })
+  expect(assistant?.metadata).toEqual({
+    keep: true,
+    stepTitle: "正在搜索 Foo 代码",
+    stepTitlePrefix: "<step>正在搜索 Foo 代码</step>\n",
+  })
   expect(assistant?.content[0]).toMatchObject({ type: "text", text: "先看匹配结果。" })
 })

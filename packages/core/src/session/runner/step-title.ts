@@ -13,27 +13,16 @@ const isMultiline = (title: string) => /[\r\n]/.test(title)
 
 const isOverlong = (title: string) => [...title].length > STEP_TITLE_LIMIT
 
+const isInvalidTitle = (title: string) => isMultiline(title) || isOverlong(title)
+
 /**
- * Reads the model-written step title that opens an assistant step's first visible text. A valid title is a
- * single short line inside `<step>…</step>`; malformed markup drops its tags while keeping the title and body
- * visible, and ordinary text passes through untouched.
+ * 读取模型写在 assistant 首段可见文本开头的步骤标题。合法标题是 `<step>…</step>` 内的单行短标题；
+ * 畸形标记只去掉标签并保留可见文本，普通文本原样返回。解析规则与流式状态机完全一致。
  */
 export function parseStepTitle(text: string): ParsedStepTitle {
-  const trimmed = text.trimStart()
-
-  if (!trimmed.startsWith(STEP_TITLE_OPEN)) return { text }
-
-  const close = trimmed.indexOf(STEP_TITLE_CLOSE, STEP_TITLE_OPEN.length)
-
-  if (close < 0) return { text: trimmed.slice(STEP_TITLE_OPEN.length).trimStart() }
-
-  const title = trimmed.slice(STEP_TITLE_OPEN.length, close).trim()
-  const body = trimmed.slice(close + STEP_TITLE_CLOSE.length).trimStart()
-
-  if (!title || isMultiline(title) || isOverlong(title))
-    return { text: [title, body].filter(Boolean).join("\n") }
-
-  return { title, text: body }
+  const stream = createStepTitleStream()
+  stream.push(text)
+  return stream.finish()
 }
 
 export type StepTitleChunk = {
@@ -48,6 +37,8 @@ export type StepTitleStream = {
   readonly push: (chunk: string) => StepTitleChunk
   /** Finalizes the block; `fullText` overrides the deltas when the provider reports its own full value. */
   readonly finish: (fullText?: string) => ParsedStepTitle
+  /** 有效标题被剥离时模型写下的原始前缀：前导空白、`<step>…</step>` 标记以及正文前的分隔空白。 */
+  readonly prefix: () => string | undefined
 }
 
 /** Length of the longest non-empty suffix of `text` that could still be the start of `</step>`. */
@@ -66,99 +57,119 @@ export function createStepTitleStream(): StepTitleStream {
   type Phase = "prefix" | "title" | "body" | "pass" | "malformed-open" | "malformed-body"
   let phase: Phase = "prefix"
   let buffer = ""
-  const raw: string[] = []
+  let text = ""
+  let title: string | undefined
+  let prefixHead = ""
+  let rawPrefix: string | undefined
 
   // After the closing tag, leading whitespace before the body is markup separation, and once the body starts the
-  // rest of the block passes through unchanged.
-  const body = (chunk: string, separator = "") => {
+  // rest of the block passes through unchanged. For a valid title that separation is kept in the replay prefix.
+  const body = (chunk: string) => {
     const start = chunk.search(/\S/)
 
-    if (start < 0) return ""
+    if (start < 0) {
+      if (rawPrefix !== undefined) rawPrefix += chunk
+
+      return ""
+    }
+
+    if (rawPrefix !== undefined) rawPrefix += chunk.slice(0, start)
+    phase = "pass"
+
+    return chunk.slice(start)
+  }
+
+  const malformed = (value: string, rest: string): StepTitleChunk => {
+    const start = rest.search(/\S/)
+
+    if (start < 0) {
+      phase = "malformed-body"
+
+      return { text: value }
+    }
 
     phase = "pass"
 
-    return `${separator}${chunk.slice(start)}`
+    return { text: `${value}\n${rest.slice(start)}` }
   }
 
-  const passUntilClose = (chunk: string) => {
-    buffer += chunk
-    const close = buffer.indexOf(STEP_TITLE_CLOSE)
-
-    if (close >= 0) {
-      const text = buffer.slice(0, close) + buffer.slice(close + STEP_TITLE_CLOSE.length)
-      buffer = ""
-      phase = "pass"
-
-      return text
-    }
-
-    const keep = partialCloseLength(buffer)
-    const text = buffer.slice(0, buffer.length - keep)
-    buffer = buffer.slice(buffer.length - keep)
-
-    return text
-  }
-
-  const pushTitle = (): StepTitleChunk => {
+  const readTitle = (): StepTitleChunk => {
     const close = buffer.indexOf(STEP_TITLE_CLOSE)
 
     if (close >= 0) {
       const rawTitle = buffer.slice(0, close)
       const rest = buffer.slice(close + STEP_TITLE_CLOSE.length)
-      const title = rawTitle.trim()
       buffer = ""
+      const value = rawTitle.trim()
 
-      if (!title) {
+      if (!value) {
         phase = "body"
 
         return { text: body(rest) }
       }
 
-      if (!isMultiline(title) && !isOverlong(title)) {
+      if (!isInvalidTitle(value)) {
+        rawPrefix = `${prefixHead}${rawTitle}${STEP_TITLE_CLOSE}`
         phase = "body"
 
-        return { text: body(rest), title }
+        return { text: body(rest), title: value }
       }
 
-      // A malformed title drops its tags and keeps both lines, matching the settled parse.
+      return malformed(value, rest)
+    }
+
+    const keep = partialCloseLength(buffer)
+    const safe = buffer.slice(0, buffer.length - keep)
+    const value = safe.trim()
+
+    if (!isInvalidTitle(value)) return { text: "" }
+
+    // 标题已确定畸形：先输出确定属于标题的部分，尾部空白留给结束标签确认后再决定是否保留。
+    const start = safe.length - safe.trimStart().length
+    buffer = safe.slice(start + value.length) + buffer.slice(buffer.length - keep)
+    phase = "malformed-open"
+
+    return { text: value }
+  }
+
+  const readMalformed = (): StepTitleChunk => {
+    const close = buffer.indexOf(STEP_TITLE_CLOSE)
+
+    if (close >= 0) {
+      const remainder = buffer.slice(0, close).trimEnd()
+      const rest = buffer.slice(close + STEP_TITLE_CLOSE.length)
+      buffer = ""
       const start = rest.search(/\S/)
 
       if (start < 0) {
         phase = "malformed-body"
 
-        return { text: title }
+        return { text: remainder }
       }
 
       phase = "pass"
 
-      return { text: `${title}\n${rest.slice(start)}` }
+      return { text: `${remainder}\n${rest.slice(start)}` }
     }
 
     const keep = partialCloseLength(buffer)
     const safe = buffer.slice(0, buffer.length - keep)
-    const title = safe.trim()
+    const emitted = safe.trimEnd()
+    buffer = safe.slice(emitted.length) + buffer.slice(buffer.length - keep)
 
-    if (isMultiline(title) || isOverlong(title)) {
-      const text = safe.trimStart()
-      buffer = buffer.slice(buffer.length - keep)
-      phase = "malformed-open"
-
-      return { text }
-    }
-
-    return { text: "" }
+    return { text: emitted }
   }
 
-  const push = (chunk: string): StepTitleChunk => {
+  const advance = (chunk: string): StepTitleChunk => {
     if (!chunk) return { text: "" }
-
-    raw.push(chunk)
 
     switch (phase) {
       case "pass":
         return { text: chunk }
       case "malformed-open":
-        return { text: passUntilClose(chunk) }
+        buffer += chunk
+
+        return readMalformed()
       case "malformed-body": {
         const start = chunk.search(/\S/)
 
@@ -173,7 +184,7 @@ export function createStepTitleStream(): StepTitleStream {
       case "title":
         buffer += chunk
 
-        return pushTitle()
+        return readTitle()
       case "prefix": {
         buffer += chunk
         const trimmed = buffer.trimStart()
@@ -183,22 +194,54 @@ export function createStepTitleStream(): StepTitleStream {
         if (STEP_TITLE_OPEN.startsWith(trimmed)) return { text: "" }
 
         if (trimmed.startsWith(STEP_TITLE_OPEN)) {
+          prefixHead = `${buffer.slice(0, buffer.length - trimmed.length)}${STEP_TITLE_OPEN}`
           buffer = trimmed.slice(STEP_TITLE_OPEN.length)
           phase = "title"
 
-          return pushTitle()
+          return readTitle()
         }
 
         phase = "pass"
-        const text = buffer
+        const output = buffer
         buffer = ""
 
-        return { text }
+        return { text: output }
       }
     }
   }
 
-  const finish = (fullText?: string) => parseStepTitle(fullText ?? raw.join(""))
+  const push = (chunk: string): StepTitleChunk => {
+    const update = advance(chunk)
+    text += update.text
+    if (update.title !== undefined) title = update.title
 
-  return { push, finish }
+    return update
+  }
+
+  const finish = (fullText?: string): ParsedStepTitle => {
+    if (fullText !== undefined) {
+      const fresh = createStepTitleStream()
+      fresh.push(fullText)
+      const parsed = fresh.finish()
+      rawPrefix = fresh.prefix()
+
+      return parsed
+    }
+
+    if (phase === "prefix" || phase === "malformed-open") {
+      text += buffer
+      buffer = ""
+    } else if (phase === "title") {
+      text += buffer.trimStart()
+      buffer = ""
+    }
+    phase = "pass"
+
+    return {
+      ...(title === undefined ? {} : { title }),
+      text,
+    }
+  }
+
+  return { push, finish, prefix: () => rawPrefix }
 }
