@@ -304,12 +304,17 @@ export function update(adapter: Adapter, event: SessionEvent.DurableEvent) {
           SessionMessage.AssistantText.make({ type: "text", text: "" }),
         )
       },
-      "session.text.ended": (event) => {
-        return adapter.updateAssistantPart(event.data.assistantMessageID, { type: "text" }, (match) => {
-          match.text = event.data.text
-          match.native = castDraft(event.data.native)
-        })
-      },
+      "session.text.ended": (event) =>
+        Effect.gen(function* () {
+          yield* adapter.updateAssistantPart(event.data.assistantMessageID, { type: "text" }, (match) => {
+            match.text = event.data.text
+            match.native = castDraft(event.data.native)
+          })
+          if (event.data.stepTitle === undefined) return
+          yield* updateOwnedAssistant(event.data.assistantMessageID, (draft) => {
+            draft.metadata = { ...draft.metadata, stepTitle: event.data.stepTitle }
+          })
+        }),
       "session.tool.input.started": (event) => {
         return adapter.appendAssistantPart(
           event.data.assistantMessageID,

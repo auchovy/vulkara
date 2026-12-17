@@ -18,6 +18,7 @@ import { contentFilterError } from "../to-session-error.js"
 import type { SessionContextText } from "../context-text.js"
 import type { Tool } from "../../tool.js"
 import { stringify } from "../../tool/runtime.js"
+import { createStepTitleStream } from "./step-title.js"
 
 type Input = {
   readonly sessionID: SessionSchema.ID
@@ -152,16 +153,25 @@ export const createLLMEventPublisher = (bus: Pick<Bus.Interface, "publish">, inp
   const native = (metadata: ProviderMetadata | undefined) => metadata?.[input.providerMetadataKey]
   const fragments = (
     name: string,
-    ended: (id: string, value: string, ordinal: number, native?: SessionMessage.Native) => Effect.Effect<void>,
-    delta?: (id: string, value: string, ordinal: number) => Effect.Effect<void>,
+    ended: (
+      id: string,
+      value: string,
+      ordinal: number,
+      native?: SessionMessage.Native,
+      stepTitle?: string,
+    ) => Effect.Effect<void>,
+    delta?: (id: string, value: string, ordinal: number, stepTitle?: string) => Effect.Effect<void>,
     single = false,
+    parseStepTitle = false,
   ) => {
     type Fragment = {
       readonly ordinal: number
       readonly values: string[]
       pending: string
+      pendingTitle?: string
       timer?: Fiber.Fiber<void>
       native?: SessionMessage.Native
+      title?: ReturnType<typeof createStepTitleStream>
     }
     const chunks = new Map<string, Fragment>()
     let nextOrdinal = 0
@@ -170,30 +180,42 @@ export const createLLMEventPublisher = (bus: Pick<Bus.Interface, "publish">, inp
         if (chunks.has(id)) return Effect.die(new Error(`Duplicate ${name} start: ${id}`))
         if (single && chunks.size > 0) return Effect.die(new Error(`${name} start before end: ${id}`))
         const ordinal = nextOrdinal++
-        chunks.set(id, { ordinal, values: [], pending: "", native })
+        chunks.set(id, {
+          ordinal,
+          values: [],
+          pending: "",
+          native,
+          title: parseStepTitle && ordinal === 0 ? createStepTitleStream() : undefined,
+        })
         return Effect.succeed(ordinal)
       })
     const publishDelta = Effect.fnUntraced(function* (id: string) {
       if (!delta) return undefined
       const current = chunks.get(id)
       if (!current) return yield* Effect.die(new Error(`${name} delta before start: ${id}`))
-      if (!current.pending) return undefined
+      if (!current.pending && current.pendingTitle === undefined) return undefined
       const value = current.pending
+      const stepTitle = current.pendingTitle
       // New chunks can arrive while the timer is publishing this batch.
       current.pending = ""
-      yield* delta(id, value, current.ordinal)
+      current.pendingTitle = undefined
+      yield* delta(id, value, current.ordinal, stepTitle)
       return undefined
     }, Effect.uninterruptible)
     const append = Effect.fnUntraced(function* (id: string, value: string, native?: SessionMessage.Native) {
       const current = chunks.get(id)
       if (!current) return yield* Effect.die(new Error(`${name} delta before start: ${id}`))
       current.values.push(value)
-      if (delta) current.pending += value
+      if (current.title) {
+        const update = current.title.push(value)
+        if (delta && update.text) current.pending += update.text
+        if (update.title !== undefined) current.pendingTitle = update.title
+      } else if (delta) current.pending += value
       if (native !== undefined) current.native = { ...current.native, ...native }
-      if (current.pending && !current.timer) {
+      if ((current.pending || current.pendingTitle !== undefined) && !current.timer) {
         // Own the trailing flush in the provider fiber, even if no more chunks arrive.
         current.timer = yield* Effect.gen(function* () {
-          while (current.pending) {
+          while (current.pending || current.pendingTitle !== undefined) {
             yield* Effect.sleep(deltaBatchInterval)
             yield* publishDelta(id)
           }
@@ -213,11 +235,13 @@ export const createLLMEventPublisher = (bus: Pick<Bus.Interface, "publish">, inp
       if (!current) return yield* Effect.die(new Error(`${name} end before start: ${id}`))
       if (current.timer) yield* Fiber.interrupt(current.timer)
       yield* publishDelta(id)
+      const parsed = current.title ? current.title.finish(value) : undefined
       yield* ended(
         id,
-        value ?? current.values.join(""),
+        parsed ? parsed.text : (value ?? current.values.join("")),
         current.ordinal,
         native === undefined ? current.native : { ...current.native, ...native },
+        parsed?.title,
       )
       chunks.delete(id)
       return undefined
@@ -235,7 +259,7 @@ export const createLLMEventPublisher = (bus: Pick<Bus.Interface, "publish">, inp
     return { start, append, end, flush, publishPending, has: (id: string) => chunks.has(id) }
   }
 
-  const contentFragments = (name: string, events: typeof SessionEvent.Text | typeof SessionEvent.Reasoning) =>
+  const contentFragments = (name: string, events: typeof SessionEvent.Reasoning) =>
     fragments(
       name,
       (_id, value, ordinal, native) =>
@@ -259,7 +283,47 @@ export const createLLMEventPublisher = (bus: Pick<Bus.Interface, "publish">, inp
         }),
       true,
     )
-  const text = contentFragments("text", SessionEvent.Text)
+  const text = fragments(
+    "text",
+    (_id, value, ordinal, native, stepTitle) =>
+      Effect.gen(function* () {
+        const data: {
+          sessionID: typeof input.sessionID
+          assistantMessageID: SessionMessage.ID
+          ordinal: number
+          text: string
+          native?: SessionMessage.Native
+          stepTitle?: string
+        } = {
+          sessionID: input.sessionID,
+          assistantMessageID: yield* currentAssistantMessageID(),
+          ordinal,
+          text: value,
+          native,
+        }
+        if (stepTitle !== undefined) data.stepTitle = stepTitle
+        yield* bus.publish(SessionEvent.Text.Ended, data)
+      }),
+    (_id, value, ordinal, stepTitle) =>
+      Effect.gen(function* () {
+        const data: {
+          sessionID: typeof input.sessionID
+          assistantMessageID: SessionMessage.ID
+          ordinal: number
+          delta: string
+          stepTitle?: string
+        } = {
+          sessionID: input.sessionID,
+          assistantMessageID: yield* currentAssistantMessageID(),
+          ordinal,
+          delta: value,
+        }
+        if (stepTitle !== undefined) data.stepTitle = stepTitle
+        yield* bus.publish(SessionEvent.Text.Delta, data)
+      }),
+    true,
+    true,
+  )
   const reasoning = contentFragments("reasoning", SessionEvent.Reasoning)
   const toolInput = fragments("tool input", (id, value) =>
     Effect.gen(function* () {

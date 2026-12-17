@@ -1162,16 +1162,30 @@ export function createData(config: CreateDataInput) {
           assistant.content.push({ type: "text", text: "" })
         })
         return
-      case "session.text.delta":
+      case "session.text.delta": {
+        const stepTitle = event.data.stepTitle
+
+        if (stepTitle !== undefined)
+          message.editAssistant(event.data.sessionID, event.data.assistantMessageID, (assistant) => {
+            assistant.metadata = { ...assistant.metadata, stepTitle }
+          })
         message.editText(event.data.sessionID, event.data.assistantMessageID, (text) => {
           text.text += event.data.delta
         })
         return
-      case "session.text.ended":
+      }
+      case "session.text.ended": {
+        const stepTitle = event.data.stepTitle
+
+        if (stepTitle !== undefined)
+          message.editAssistant(event.data.sessionID, event.data.assistantMessageID, (assistant) => {
+            assistant.metadata = { ...assistant.metadata, stepTitle }
+          })
         message.editText(event.data.sessionID, event.data.assistantMessageID, (text) => {
           text.text = event.data.text
         })
         return
+      }
       case "session.tool.input.started":
         message.editAssistant(event.data.sessionID, event.data.assistantMessageID, (assistant) => {
           assistant.content.push({

@@ -292,6 +292,128 @@ describe("answer projection", () => {
     expect(snapshot.turns.get(1)?.status).toBe("open")
   })
 
+  test("puts a step title on the last process group its assistant produced", () => {
+    const snapshot = projectTimeline([
+      user("msg_1", "go", 1),
+      {
+        ...assistant("msg_2", 2, [reasoning("想一下"), text("先看匹配。"), tool("tool_1", "grep")], 9),
+        metadata: { stepTitle: "正在搜索 Foo 代码" },
+      } satisfies SessionMessageInfo,
+    ])
+
+    expect(childrenOf(snapshot, 1).map((child) => child.kind)).toEqual(["group", "node", "group"])
+    expect(snapshot.nodes.get("assistant:msg_2:0")?.payload).toMatchObject({
+      kind: "assistant",
+      text: "先看匹配。",
+    })
+
+    const groups = [...snapshot.groups.values()]
+    expect(groups).toHaveLength(2)
+    expect(groups[0]?.title).toBeUndefined()
+    expect(groups[1]?.title).toBe("正在搜索 Foo 代码")
+  })
+
+  test("puts a step title on the only group when the step produced no process rows", () => {
+    const snapshot = projectTimeline([
+      user("msg_1", "go", 1),
+      {
+        ...assistant("msg_2", 2, [text("先看项目说明。")], 9),
+        metadata: {
+          stepTitle: "读取项目说明",
+          context: [{ key: "session", chars: 6, text: "会话说明" }],
+        },
+      } satisfies SessionMessageInfo,
+    ])
+
+    expect(childrenOf(snapshot, 1).map((child) => child.kind)).toEqual(["group", "node"])
+    const groups = [...snapshot.groups.values()]
+    expect(groups).toHaveLength(1)
+    expect(groups[0]?.title).toBe("读取项目说明")
+  })
+
+  test("keeps a streaming step title on its tool group without showing it on reasoning", () => {
+    const request = user("msg_1", "go", 1)
+
+    const streaming = (content: Content[]) => ({
+      ...assistant("msg_2", 2, content),
+      metadata: { stepTitle: "正在搜索" },
+    }) satisfies SessionMessageInfo
+
+    const reasoningOnly = projectTimeline([request, streaming([reasoning("想一下"), text("先检查。")])])
+    expect(childrenOf(reasoningOnly, 1).map((child) => child.kind)).toEqual(["group", "node"])
+    const reasoningGroups = [...reasoningOnly.groups.values()]
+    expect(reasoningGroups).toHaveLength(1)
+    expect(reasoningGroups[0]?.title).toBeUndefined()
+
+    const withTool = projectTimeline([
+      request,
+      streaming([reasoning("想一下"), text("先检查。"), tool("tool_1")]),
+    ])
+
+    expect(childrenOf(withTool, 1).map((child) => child.kind)).toEqual(["group", "node", "group"])
+    const [reasoningGroup, toolGroup] = [...withTool.groups.values()]
+    expect(reasoningGroup?.title).toBeUndefined()
+    expect(toolGroup?.title).toBe("正在搜索")
+    expect(toolGroup?.members).toEqual(["tool:msg_2:tool_1"])
+
+    const settledContextOnly = projectTimeline([
+      request,
+      {
+        ...assistant("msg_2", 2, [text("先看说明。")], 9),
+        metadata: {
+          stepTitle: "读取说明",
+          context: [{ key: "session", chars: 6, text: "会话说明" }],
+        },
+      } satisfies SessionMessageInfo,
+    ])
+
+    const settledGroups = [...settledContextOnly.groups.values()]
+    expect(settledGroups).toHaveLength(1)
+    expect(settledGroups[0]?.title).toBe("读取说明")
+  })
+
+  test("falls back to the category summary for missing or malformed step titles", () => {
+    const build = (metadata?: Record<string, JsonValue>) => {
+      const step = assistant("msg_2", 2, [tool("tool_1", "grep")], 9)
+      const message = metadata === undefined ? step : { ...step, metadata }
+
+      return projectTimeline([user("msg_1", "go", 1), message])
+    }
+
+    expect([...build().groups.values()][0]?.title).toBeUndefined()
+    expect([...build({ stepTitle: 42 }).groups.values()][0]?.title).toBeUndefined()
+    expect([...build({ stepTitle: "   " }).groups.values()][0]?.title).toBeUndefined()
+    expect([...build({ stepTitle: " 读取配置 " }).groups.values()][0]?.title).toBe("读取配置")
+  })
+
+  test("shows no step title when the titled message produced no group", () => {
+    const snapshot = projectTimeline([
+      user("msg_1", "go", 1),
+      {
+        ...assistant("msg_2", 2, [text("最终答复")], 9),
+        metadata: { stepTitle: "最终答复" },
+      } satisfies SessionMessageInfo,
+    ])
+
+    expect(snapshot.groups.size).toBe(0)
+    expect(snapshot.nodes.get("assistant:msg_2:0")?.payload).toMatchObject({ kind: "assistant", text: "最终答复" })
+  })
+
+  test("rebuilds a group when its step title changes and reuses it when unchanged", () => {
+    const request = user("msg_1", "go", 1)
+    const step = assistant("msg_2", 2, [tool("tool_1")], 9)
+    const messages = (title: string) => [request, { ...step, metadata: { stepTitle: title } } satisfies SessionMessageInfo]
+    const first = projectTimeline(messages("读取配置"))
+    const key = [...first.groups.keys()][0]!
+
+    const same = projectTimeline(messages("读取配置"), first)
+    const changed = projectTimeline(messages("搜索代码"), first)
+
+    expect(same.groups.get(key)).toBe(first.groups.get(key))
+    expect(changed.groups.get(key)?.title).toBe("搜索代码")
+    expect(changed.groups.get(key)).not.toBe(first.groups.get(key))
+  })
+
   test("counts only tools, never phase replies or reasoning", () => {
     const snapshot = projectTimeline([
       user("msg_1", "go", 1),

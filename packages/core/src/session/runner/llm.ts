@@ -1,6 +1,6 @@
 export * as SessionRunnerLLM from "./llm.js"
 
-import { Message } from "@vulkara/ai/effect"
+import { Message, SystemPart } from "@vulkara/ai/effect"
 import { and, desc, eq, inArray, sql } from "drizzle-orm"
 import { Cause, Effect, Exit, FiberMap, Layer } from "effect"
 import { Database } from "../../database/database.js"
@@ -45,6 +45,14 @@ const CONTINUE_AFTER_INCOMPLETE_STREAM =
 
 const CONTINUE_AFTER_OUTPUT_LIMIT =
   "Your last response hit the output token limit (stop reason: length). Do not apologize, recap, or repeat yourself. Break the remaining work into smaller pieces."
+
+// Models drift to reasoning plus tool calls with no visible text inside a long tool loop, which collapses every
+// step into one answer group. The base system rule alone does not hold there, so every primary step restates
+// the contract at the end of the system prefix. Appending a system part keeps it out of the message history
+// and stable across requests: the cached prefix and incremental WebSocket continuation baselines stay intact.
+const STEP_OUTPUT_REMINDER = `<system-reminder key="core/step-output">
+STRICT: Every step must output visible main text for the user before any tool call; otherwise the user cannot see your progress. When this step calls tools, the visible text MUST begin with one line \`<step>short title</step>\`, then a newline and at least one sentence of body explaining what you are doing and why. Write the title in the user's language as a single line of at most 32 characters, without markdown or trailing punctuation. Never output the \`<step>\` tag alone, and never write text before the \`<step>\` line.
+</system-reminder>`
 
 type DrainInput = Parameters<Interface["drain"]>[0]
 
@@ -432,7 +440,13 @@ const layer = Layer.effect(
             ...prepared,
             // The settled messages, not the hook's: what the model reads is the cut, so the step must stream
             // this request and the transscript must audit it.
-            request: { ...prepared.request, messages },
+            request: {
+              ...prepared.request,
+              messages,
+              system: stepLimitReached
+                ? prepared.request.system
+                : [...prepared.request.system, SystemPart.make(STEP_OUTPUT_REMINDER)],
+            },
             // A tool call can arrive during a reload; its permission check reads the session's agent.
             executeTool: (call) => plugins.awaitActivation.pipe(Effect.andThen(prepared.executeTool(call))),
           },

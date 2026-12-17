@@ -498,6 +498,7 @@ export namespace Text {
       assistantMessageID: SessionMessage.ID,
       ordinal: NonNegativeInt,
       delta: Schema.String,
+      stepTitle: Schema.String.pipe(optional),
     },
   })
   export type Delta = typeof Delta.Type
@@ -510,6 +511,7 @@ export namespace Text {
       assistantMessageID: SessionMessage.ID,
       ordinal: NonNegativeInt,
       text: Schema.String,
+      stepTitle: Schema.String.pipe(optional),
       native: SessionMessage.Native.pipe(optional),
     },
   })
