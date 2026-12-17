@@ -1603,7 +1603,11 @@ function GroupSeat(props: {
         <span class="flex min-w-0 items-center" data-slot="answer-group-leading">
           <LeadingSlot icon={<FlowIcon name={icon()} />} open={open()} scope="heading" />
         </span>
-        <span class="flex h-[24px] min-w-0 flex-1 items-center overflow-hidden" data-slot="answer-group-content">
+        <span
+          data-live={live() ? "" : undefined}
+          class="flex h-[24px] min-w-0 flex-1 items-center overflow-hidden"
+          data-slot="answer-group-content"
+        >
           <span class="shrink-0">
             <TextShimmer text={title()} active={live()} />
           </span>

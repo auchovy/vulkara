@@ -565,6 +565,45 @@
   outline-offset: -2px;
 }
 
+/* A running step's heading carries a highlight sweep in reading direction. Only the first-level step heading gets it:
+   nested rows stay still, and at most one group is live, so the gradient clip paints one short label. */
+.answer-scope [data-slot="answer-group-content"][data-live] [data-slot="text-shimmer-char"] {
+  background-image: linear-gradient(
+    90deg,
+    var(--answer-ink-tertiary) 0%,
+    var(--answer-ink-tertiary) 42%,
+    var(--answer-ink) 50%,
+    var(--answer-ink-tertiary) 58%,
+    var(--answer-ink-tertiary) 100%
+  );
+  background-repeat: no-repeat;
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: answer-group-sweep 1.8s linear infinite;
+
+  &:dir(rtl) {
+    animation-direction: reverse;
+  }
+}
+
+@keyframes answer-group-sweep {
+  from {
+    background-position: 100% 0;
+  }
+
+  to {
+    background-position: 0% 0;
+  }
+}
+
+:root[data-motion="reduce"] .answer-scope [data-slot="answer-group-content"][data-live] [data-slot="text-shimmer-char"] {
+  animation: none;
+  background-image: none;
+  color: inherit;
+}
+
 /* Only the output half of an IO card caps: a long result scrolls in place instead of pushing the rest of the step
    down, while the input keeps its full size. The label row sticks so the copy control stays reachable. */
 .answer-scope [data-slot="answer-io-output"] {
