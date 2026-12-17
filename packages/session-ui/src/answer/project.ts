@@ -953,8 +953,6 @@ export function projectTimeline(
     }
 
     const flush = () => {
-      summarySeen = false
-
       if (run.length === 0) return
 
       // An injected context is a step of its own, so it keeps a group and its entries; a bare summary
@@ -972,56 +970,13 @@ export function projectTimeline(
       run = []
     }
 
-    // One group per step: calls and context injections accumulate until a step summary closes the step.
-    let summaryMessage: string | undefined
-    let summarySeen = false
-    // A titled message opens a stage: every process row until the next title — injected contexts, thoughts,
-    // tools, and their untitled continuations — folds into one titled group at the stage's start. Reply text
-    // stays a flat row after that group, and a stage with no process rows keeps no group at all.
-    const titledMessages = new Set(draft.titles.map((step) => step.messageID))
-    const stageGroupByMessage = new Map<string, string>()
-    type Stage = { messageID: string; members: TimelineNode[]; position: number; key?: string }
-    let stage: Stage | undefined
-
-    const ensureStageGroup = (current: Stage) => {
-      if (current.key !== undefined) return
-
-      const group = attachGroup(current.members, current.position)
-      current.key = group.key
-      // The stage keeps collecting into the group's member list; an adopted earlier group must receive them too.
-      current.members = group.members
-      stageGroupByMessage.set(current.messageID, group.key)
-    }
-
-    const startStage = (messageID: string) => {
-      // Injections and leading thoughts immediately before a stage belong to the stage they introduce, so a
-      // background notice does not stand as a separate group above the work it woke.
-      const leading =
-        run.length > 0 &&
-        run.every(
-          (node) =>
-            node.payload.kind === "notice" || node.payload.kind === "context" || node.payload.kind === "reasoning",
-        )
-
-      if (!leading) flush()
-
-      stage = {
-        messageID,
-        members: leading ? run : [],
-        position: turnChildren.length,
-      }
-      if (leading) run = []
-      summaryMessage = undefined
-
-      if (stage.members.length > 0) ensureStageGroup(stage)
-    }
-
+    // Process rows stay in one run until a reply row closes it: rows keep the order the model produced them in,
+    // so text already emitted never sits above tools that only ran after it.
     for (const node of draft.nodes) {
       // The wake block is its segment's headline: it lays flat above the folded process so the reader
       // always sees what woke the work below without opening anything.
       if (node.payload.kind === "notice" && node.payload.wake) {
         flush()
-        stage = undefined
         wakeKeys.push(node.key)
         continue
       }
@@ -1032,92 +987,41 @@ export function projectTimeline(
         // into a wake-opened segment cuts too: it arrived after the work the report woke, above the reply it asked.
         if (node !== firstInput || draft.nodes[0] !== node) {
           flush()
-          stage = undefined
           splits.set(node.key, turnChildren.length)
         }
 
         continue
       }
 
-      // A titled message starts a stage before any of its rows: its context, reasoning and tools belong to the
-      // new stage group rather than the tail of the previous one.
-      if (
-        node.messageID !== undefined &&
-        titledMessages.has(node.messageID) &&
-        node.messageID !== stage?.messageID
-      ) {
-        startStage(node.messageID)
-      }
-
-      // A step summary is a reply row of its own: everything before it is laid flat above it, and
-      // everything after it opens a new group below it.
       if (node.payload.kind === "assistant") {
-        if (stage) {
-          turnChildren.push({ kind: "node", key: node.key })
-          continue
-        }
-
-        if (run.length > 0) {
-          flush()
-          summaryMessage = undefined
-        }
-
-        run.push(node)
         flush()
-        summaryMessage = node.messageID
-        summarySeen = true
-
+        turnChildren.push({ kind: "node", key: node.key })
         continue
       }
 
       if (node.groupTree !== "process" && node.payload.kind !== "notice" && node.payload.kind !== "context") continue
-
-      if (stage) {
-        stage.members.push(node)
-        ensureStageGroup(stage)
-        continue
-      }
-
-      if (summaryMessage !== undefined && node.messageID !== summaryMessage) {
-        flush()
-        summaryMessage = undefined
-      }
-
-      if (node.payload.kind === "reasoning" && summarySeen) {
-        flush()
-        summaryMessage = undefined
-      }
-
-      if (summarySeen) {
-        flush()
-        summaryMessage = undefined
-      }
 
       run.push(node)
     }
 
     flush()
 
-    // Each titled step marks the one group its stage created, including when the stage opens on an injected
-    // notice or leading thought. Untitled legacy history keeps the last process group as its fallback.
+    // Each titled step marks at most one existing group. While the step streams, a title waits for a process group
+    // that actually holds a tool row, so it never shows on the leading reasoning row and then jumps once the tool
+    // lands. A settled step falls back to its last process group, or its only group when it produced no process rows.
     const titlesByGroup = new Map<string, string>()
 
     for (const step of draft.titles) {
-      const stageKey = stageGroupByMessage.get(step.messageID)
-      const target = stageKey
-        ? runs.find((run) => run.key === stageKey)
-        : (() => {
-            const containing = runs.filter((run) =>
-              run.members.some((member) => member.messageID === step.messageID),
-            )
+      const containing = runs.filter((run) => run.members.some((member) => member.messageID === step.messageID))
 
-            return step.streaming
-              ? containing.findLast((run) =>
-                  run.members.some((member) => member.groupTree === "process" && member.payload.kind === "tool"),
-                )
-              : (containing.findLast((run) => run.members.some((member) => member.groupTree === "process")) ??
-                containing.at(-1))
-          })()
+      if (containing.length === 0) continue
+
+      const target = step.streaming
+        ? containing.findLast((run) =>
+            run.members.some((member) => member.groupTree === "process" && member.payload.kind === "tool"),
+          )
+        : (containing.findLast((run) => run.members.some((member) => member.groupTree === "process")) ??
+          containing.at(-1))
 
       // A later step can fall back onto a group whose rows belong to an earlier step; the heading stays with
       // the first titled step that owns the run instead of renaming it.
