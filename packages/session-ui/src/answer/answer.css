@@ -565,9 +565,10 @@
   outline-offset: -2px;
 }
 
-/* A running step's heading carries a highlight sweep in reading direction. Only the first-level step heading gets it:
-   nested rows stay still, and at most one group is live, so the gradient clip paints one short label. */
-.answer-scope [data-slot="answer-group-content"][data-live] [data-slot="text-shimmer-char"] {
+/* A running step's heading and the opening thought row carry a highlight sweep in reading direction. Only those
+   labels get it: nested rows stay still, and at most one group is live, so the gradient clip paints one short label. */
+.answer-scope [data-slot="answer-group-content"][data-live] [data-slot="text-shimmer-char"],
+.answer-scope [data-slot="answer-row-title"][data-live] [data-slot="text-shimmer-char"] {
   background-image: linear-gradient(
     90deg,
     var(--answer-ink-tertiary) 0%,
@@ -598,7 +599,8 @@
   }
 }
 
-:root[data-motion="reduce"] .answer-scope [data-slot="answer-group-content"][data-live] [data-slot="text-shimmer-char"] {
+:root[data-motion="reduce"] .answer-scope [data-slot="answer-group-content"][data-live] [data-slot="text-shimmer-char"],
+:root[data-motion="reduce"] .answer-scope [data-slot="answer-row-title"][data-live] [data-slot="text-shimmer-char"] {
   animation: none;
   background-image: none;
   color: inherit;

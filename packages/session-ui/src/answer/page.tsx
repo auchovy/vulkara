@@ -1268,25 +1268,15 @@ function FoldRow(props: {
   const childKeys = createMemo(() => props.stretch.map((child) => child.key))
   const childIndex = createMemo(() => new Map(props.stretch.map((child) => [child.key, child] as const)))
 
-  // The opening thought of a turn is its first group when that group holds only thought and the
-  // injections that precede it; it reads as the request being analyzed instead of as a context or
-  // tool summary.
-  const openingThoughtKey = createMemo(() => {
-    for (const candidate of props.snapshot.groups.values()) if (candidate.turn === props.turn.turn) return candidate.key
-
-    return undefined
-  })
-
+  // A group that holds only thought and the injections preceding it is the opening thought of its
+  // stretch; it reads as the request being analyzed instead of as a context or tool summary.
   const openingThought = (group: TimelineGroup) => {
-    if (group.key !== openingThoughtKey()) return false
-
     let thought = false
 
     for (const key of group.members) {
       const kind = props.snapshot.nodes.get(key)?.payload.kind
 
       if (kind === "reasoning") thought = true
-
       else if (kind !== "notice" && kind !== "context") return false
     }
 
@@ -1523,11 +1513,6 @@ function GroupSeat(props: {
     return declared && isIconName(declared) ? declared : ACTIVITY_ICONS[activity()]
   }
 
-  // Compact keeps the heading bare. Every other mode spells out the live task while the group is collapsed; an open
-  // body already shows that same line. The opening thought never repeats its line after the label.
-  const detail = () =>
-    props.view !== "compact" && live() && !open() && !props.leadingThought ? props.group.runningDetail : ""
-
   const title = () => {
     const opening = openingLabel()
 
@@ -1702,9 +1687,6 @@ function GroupSeat(props: {
           <span class="shrink-0">
             <TextShimmer text={title()} active={live()} />
           </span>
-          <Show when={detail()}>
-            {(value) => <span class="min-w-0 flex-1 truncate opacity-70">{` · ${value()}`}</span>}
-          </Show>
         </span>
       </button>
       <Show when={open()}>
@@ -3006,6 +2988,7 @@ function LeadingSlot(props: { icon: JSX.Element; open: boolean; expandable?: boo
 function DisclosureRow(props: {
   title: string
   titleClass?: string
+  titleLive?: boolean
   summary?: string
   summaryDanger?: boolean
   state: "ok" | "error" | "running"
@@ -3036,8 +3019,15 @@ function DisclosureRow(props: {
       >
         <LeadingSlot icon={props.leading} open={props.expanded} scope="row" />
         <span class="flex h-[24px] min-w-0 items-center overflow-hidden">
-          <bdi dir="auto" data-slot="answer-row-title" class={`min-w-0 shrink truncate ${props.titleClass ?? ""}`}>
-            {props.title}
+          <bdi
+            dir="auto"
+            data-slot="answer-row-title"
+            data-live={props.titleLive ? "" : undefined}
+            class={`min-w-0 shrink truncate ${props.titleClass ?? ""}`}
+          >
+            <Show when={props.titleLive !== undefined} fallback={props.title}>
+              <TextShimmer text={props.title} active={props.titleLive} />
+            </Show>
           </bdi>
           <Show when={props.summary}>
             {(value) => (
@@ -3163,6 +3153,7 @@ function ReasoningRow(props: {
           ? i18n.t(props.live ? "ui.answer.step.firstRequest" : "ui.answer.step.done.firstRequest")
           : i18n.t("ui.answer.thinking")
       }
+      titleLive={props.leadingThought ? props.live : undefined}
       summary={expanded() ? undefined : preview()}
       state={streaming() ? "running" : "ok"}
       expanded={expanded()}

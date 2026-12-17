@@ -139,16 +139,15 @@ story("caps a running step and follows its newest row", async ({ mount, page }) 
   expect(await body.evaluate((el) => el.scrollTop)).toBe(0)
 })
 
-story("keeps a running step's thought out of its heading once open", async ({ mount }) => {
+story("keeps a running step's thought inside its row, not its heading", async ({ mount }) => {
   const root = await mount("answer-page--live-thinking-group")
   const group = root.locator('[data-slot="answer-group"]').first()
   const heading = group.locator(":scope > button")
 
-  // Standard leaves a running step closed, so its heading is the only place the running line can speak.
+  // A heading names the step; the thought line stays on its row.
   await expect(heading).toHaveAttribute("aria-expanded", "false")
-  await expect(heading).toContainText("第 40 段")
+  await expect(heading).not.toContainText("第 40 段")
 
-  // Opened, the thought row below carries that line and the heading stops repeating it.
   await heading.click()
   await expect(heading).toHaveAttribute("aria-expanded", "true")
   await expect(
@@ -420,7 +419,10 @@ story("names the opening thought while it still runs", async ({ mount }) => {
   const root = await mount("answer-page--live-thinking")
 
   const opening = root.locator('[data-slot="answer-row"][data-kind="reasoning"]').first()
-  await expect(opening.locator('[data-slot="answer-row-title"]')).toHaveText("Analyzing your request")
+  const title = opening.locator('[data-slot="answer-row-title"]')
+  await expect(title).toHaveText("Analyzing your request")
+  await expect(title).toHaveAttribute("data-live", "")
+  await expect(title.locator('[data-component="text-shimmer"]')).toHaveAttribute("data-active", "true")
   await expect(opening.locator('[data-slot="answer-row-summary"]')).toHaveCount(0)
 })
 

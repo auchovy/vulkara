@@ -63,6 +63,16 @@ story("names an injected context and its opening thought as one request", async 
   await expect(group.locator('[data-slot="answer-row"][data-kind="reasoning"]')).toHaveCount(1)
 })
 
+story("names a live opening thought merged with its injected context", async ({ mount }) => {
+  const root = await mount("answer-page--first-thought-injected-live")
+
+  const group = root.locator('[data-slot="answer-group"]').first()
+  const heading = group.locator(":scope > button")
+  await expect(heading).toContainText("Analyzing your request")
+  await expect(heading).not.toContainText("Injected")
+  await expect(heading.locator('[data-component="text-shimmer"]')).toHaveAttribute("data-active", "true")
+})
+
 story("shows injected memory as one entry, not one row per record id", async ({ mount }) => {
   const root = await mount("answer-page--memory-flow")
 

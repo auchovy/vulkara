@@ -885,6 +885,31 @@ export const FirstThoughtInjected = {
   ),
 }
 
+const firstThoughtInjectedLive: SessionMessageInfo[] = [
+  { id: "msg_user_first_thought_live", type: "user", text: "按项目约定帮我看下这段逻辑。", time: { created: TIME } },
+  {
+    id: "msg_first_thought_live_context",
+    type: "synthetic",
+    text: "Relevant memory:\n\n回复使用中文。",
+    description: "已加载全局记忆",
+    metadata: { notice: "memory" },
+    time: { created: TIME + 500 },
+  },
+  assistant(
+    "msg_first_thought_live",
+    [reasoning("先确认用户要改动的是哪段逻辑，以及需要遵守的约定。")],
+    TIME + 1_000,
+  ),
+]
+
+export const FirstThoughtInjectedLive = {
+  render: () => (
+    <div class="h-dvh">
+      <AnswerPage messages={() => firstThoughtInjectedLive} />
+    </div>
+  ),
+}
+
 export const LongOutput = {
   render: () => (
     <div class="h-dvh">
