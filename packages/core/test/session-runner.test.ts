@@ -49,7 +49,6 @@ import { SessionExecution } from "@vulkara/core/session/execution"
 import { SessionRunCoordinator } from "@vulkara/core/session/run-coordinator"
 import { SessionRunner } from "@vulkara/core/session/runner/index"
 import { SessionRunnerLLM } from "@vulkara/core/session/runner/llm"
-import { STEP_OUTPUT_TAIL, TOOL_OUTPUT_REMINDER } from "@vulkara/core/session/runner/step-output"
 import { SessionRunnerModel } from "@vulkara/core/session/runner/model"
 import { SessionUsage } from "@vulkara/core/session/usage"
 import { PluginSupervisor } from "@vulkara/core/plugin/supervisor"
@@ -118,47 +117,13 @@ const testLLM = Layer.unwrap(
           ...part,
           text: part.text.replace(emptyCodeMode, ""),
         }))
-        const messages = request.messages
-          .filter(
-            (message) =>
-              !(
-                message.role === "user" &&
-                message.content.length === 1 &&
-                message.content[0]?.type === "text" &&
-                message.content[0].text === STEP_OUTPUT_TAIL
-              ),
-          )
-          .map((message) => {
-            if (message.role !== "tool") return message
-            const content = message.content.map((part) => {
-              if (part.result.type === "text" && typeof part.result.value === "string") {
-                const suffix = `\n\n${TOOL_OUTPUT_REMINDER}`
-                if (!part.result.value.endsWith(suffix)) return part
-                return { ...part, result: { ...part.result, value: part.result.value.slice(0, -suffix.length) } }
-              }
-              if (part.result.type === "content")
-                return {
-                  ...part,
-                  result: {
-                    ...part.result,
-                    value: part.result.value.filter(
-                      (item) => !(item.type === "text" && item.text === TOOL_OUTPUT_REMINDER),
-                    ),
-                  },
-                }
-              return part
-            })
-            return Message.make({ ...message, content })
-          })
         const transformed = {
           ...request,
           system,
-          messages,
           tools: request.tools.filter((tool) => tool.name !== "execute"),
         }
-        // The runner appends transient step-output reminders to the system tail and conversation history. Steps
-        // that assert request shape keep reading it without those cross-cutting decorations; dedicated tests
-        // check the real request.
+        // The runner appends a transient step-output reminder to the system tail. Steps that assert request shape
+        // keep reading it without that cross-cutting decoration; dedicated tests check the real request.
         const reminder = system.at(-1)
         if (reminder?.text.startsWith(STEP_OUTPUT_KEY)) {
           stepReminders.push(reminder.text)

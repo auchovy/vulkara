@@ -29,7 +29,6 @@ import { Token } from "@vulkara/core/util/token"
 import { SessionProjector } from "@vulkara/core/session/projector"
 import { SessionRunnerModel } from "@vulkara/core/session/runner/model"
 import { toLLMMessages } from "@vulkara/core/session/runner/to-llm-message"
-import { STEP_OUTPUT_TAIL, TOOL_OUTPUT_REMINDER } from "@vulkara/core/session/runner/step-output"
 import { SessionMessageTable, SessionTable } from "@vulkara/core/session/sql"
 import { SessionStore } from "@vulkara/core/session/store"
 import { Session } from "@vulkara/core/session"
@@ -68,44 +67,9 @@ const cost = [
     },
   },
 ]
-const historyRequest = (request: LLMRequest): LLMRequest => ({
-  ...request,
-  messages: request.messages
-    .filter(
-      (message) =>
-        !(
-          message.role === "user" &&
-          message.content.length === 1 &&
-          message.content[0]?.type === "text" &&
-          message.content[0].text === STEP_OUTPUT_TAIL
-        ),
-    )
-    .map((message) => {
-      if (message.role !== "tool") return message
-      const content = message.content.map((part) => {
-        if (part.result.type === "text" && typeof part.result.value === "string") {
-          const suffix = `\n\n${TOOL_OUTPUT_REMINDER}`
-          if (!part.result.value.endsWith(suffix)) return part
-          return { ...part, result: { ...part.result, value: part.result.value.slice(0, -suffix.length) } }
-        }
-        if (part.result.type === "content")
-          return {
-            ...part,
-            result: {
-              ...part.result,
-              value: part.result.value.filter((item) => !(item.type === "text" && item.text === TOOL_OUTPUT_REMINDER)),
-            },
-          }
-        return part
-      })
-      return Message.make({ ...message, content })
-    }),
-})
 const client = Layer.mock(LLMClient.Service)({
   stream: (request: LLMRequest) => {
-    // Compaction history shares the normal request's transient step-output decorations; tests that assert the
-    // transcript or cache prefix read it without those cross-cutting reminders (covered in step-output.test.ts).
-    requests.push(historyRequest(request))
+    requests.push(request)
     if (reject?.(request)) {
       return Stream.fail(
         new AIError({
@@ -855,7 +819,7 @@ it.effect("summary compaction past the ceiling keeps the conversation unchanged 
 
     expect(yield* compactManually(session, messages)).toEqual({ status: "completed" })
     expect(requests).toHaveLength(1)
-    expect(requests[0].messages).toHaveLength(3)
+    expect(requests[0].messages).toHaveLength(2)
     expect(requests[0].messages[0].content).toEqual([{ type: "text", text: messages[0].text }])
     expect(requests[0].maxTokens).toBeLessThan(20_000)
   }),
