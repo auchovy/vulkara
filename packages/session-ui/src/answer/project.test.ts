@@ -307,15 +307,27 @@ describe("answer projection", () => {
       ),
     ])
 
-    expect(childrenOf(snapshot, 1).map((child) => child.kind)).toEqual(["group", "node", "group"])
+    expect(childrenOf(snapshot, 1).map((child) => child.kind)).toEqual(["node", "group"])
     expect(snapshot.nodes.get("assistant:msg_2:0")?.payload).toMatchObject({
       kind: "assistant",
       text: "先看 grep 结果。",
       streaming: false,
     })
-    const [first, second] = [...snapshot.groups.values()]
-    expect(first?.title).toBeUndefined()
-    expect(second?.title).toBe("正在搜索 Foo 代码")
+    const [group] = [...snapshot.groups.values()]
+    expect(group?.title).toBe("正在搜索 Foo 代码")
+    expect(group?.members.map((key) => snapshot.nodes.get(key)?.payload.kind)).toEqual(["reasoning", "tool"])
+  })
+
+  test("folds leading reasoning of a title-only step into the same group", () => {
+    const snapshot = projectTimeline([
+      user("msg_1", "go", 1),
+      assistant("msg_2", 2, [reasoning("想一下"), { type: "text", text: "<step>正在读取配置</step>" }, tool("tool_1")], 9),
+    ])
+
+    expect(childrenOf(snapshot, 1).map((child) => child.kind)).toEqual(["group"])
+    const [group] = [...snapshot.groups.values()]
+    expect(group?.title).toBe("正在读取配置")
+    expect(group?.members.map((key) => snapshot.nodes.get(key)?.payload.kind)).toEqual(["reasoning", "tool"])
   })
 
   test("hides a title-only step line and attaches it to the group it summarizes", () => {

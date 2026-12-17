@@ -913,9 +913,12 @@ export function projectTimeline(
     const wakeKeys: string[] = []
     const runs: { key: string; members: TimelineNode[]; notice: boolean }[] = []
     let run: TimelineNode[] = []
+    // Message whose titled step stays open across its commentary line so leading reasoning joins the tool group.
+    let openStepMessage: string | undefined
 
     const flush = () => {
       summarySeen = false
+      openStepMessage = undefined
 
       if (run.length === 0) return
 
@@ -968,28 +971,45 @@ export function projectTimeline(
       // A step summary is a reply row of its own: everything before it is laid flat above it, and
       // everything after it opens a new group below it.
       if (node.payload.kind === "assistant") {
-        if (run.length > 0) {
+        const step = titlesByNode.get(node.key)
+        // A titled step's opening commentary is laid flat above its group. Leading reasoning from the same
+        // step stays in the run so it folds into that group instead of becoming a separate group above.
+        const opensStep =
+          step !== undefined &&
+          toolMessages.has(node.messageID) &&
+          run.every(
+            (member) => member.payload.kind === "reasoning" && member.messageID === node.messageID,
+          )
+
+        if (!opensStep && run.length > 0) {
           flush()
           summaryMessage = undefined
         }
 
         // A title-only summary has no row to lay down, but still splits the steps around it.
         if (!node.hidden) {
-          run.push(node)
-          flush()
+          if (opensStep) turnChildren.push({ kind: "node", key: node.key })
+          else {
+            run.push(node)
+            flush()
+          }
         }
-
-        const step = titlesByNode.get(node.key)
 
         if (step) titleMarks.push({ at: turnChildren.length, messageID: step.messageID, title: step.title })
 
         summaryMessage = node.messageID
         summarySeen = true
+        openStepMessage = opensStep ? node.messageID : undefined
 
         continue
       }
 
       if (node.groupTree !== "process" && node.payload.kind !== "notice" && node.payload.kind !== "context") continue
+
+      if (openStepMessage !== undefined && node.messageID === openStepMessage) {
+        run.push(node)
+        continue
+      }
 
       if (summaryMessage !== undefined && node.messageID !== summaryMessage) {
         flush()
