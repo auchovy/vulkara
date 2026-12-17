@@ -1,10 +1,11 @@
 import { expect, test } from "bun:test"
+import { Message } from "@vulkara/ai/effect"
 import { Model } from "@vulkara/schema/model"
 import { Provider } from "@vulkara/schema/provider"
 import { SessionSystemPrompt } from "@vulkara/core/session/system-prompt"
 import { SessionMessage } from "@vulkara/core/session/message"
 import { toLLMMessages } from "@vulkara/core/session/runner/to-llm-message"
-import { STEP_OUTPUT_REMINDER } from "@vulkara/core/session/runner/step-output"
+import { NEW_STAGE_REMINDER, STEP_OUTPUT_REMINDER, withNewStageReminder } from "@vulkara/core/session/runner/step-output"
 import { DateTime } from "effect"
 
 const created = DateTime.makeUnsafe(0)
@@ -83,6 +84,15 @@ test("does not duplicate an existing step tag or add one without a title", () =>
   const [plain] = toLLMMessages([build("正文")], model)
   expect((tagged?.content[0] as { text: string }).text).toBe("<step>已有标题</step>\n正文")
   expect((plain?.content[0] as { text: string }).text).toBe("正文")
+})
+
+test("reminds only the request whose last message is a user message", () => {
+  const user = Message.user("看看脚本")
+  const assistant = Message.assistant("先看脚本。")
+
+  expect(withNewStageReminder([user])).toEqual([user, Message.user(NEW_STAGE_REMINDER)])
+  expect(withNewStageReminder([user, assistant])).toEqual([user, assistant])
+  expect(withNewStageReminder([user, assistant, user])).toEqual([user, assistant, user, Message.user(NEW_STAGE_REMINDER)])
 })
 
 test("the previous request is a byte prefix of the next request", () => {
