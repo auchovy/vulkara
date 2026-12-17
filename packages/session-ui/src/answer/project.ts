@@ -952,6 +952,9 @@ export function projectTimeline(
     // One group per step: calls and context injections accumulate until a step summary closes the step.
     let summaryMessage: string | undefined
     let summarySeen = false
+    // A titled message opens a new stage; continuation messages in the same stage carry no title and keep folding
+    // into its run. The new stage's leading reasoning must not stay in the previous stage's group.
+    const titledMessages = new Set(draft.titles.map((step) => step.messageID))
 
     for (const node of draft.nodes) {
       // The wake block is its segment's headline: it lays flat above the folded process so the reader
@@ -991,6 +994,16 @@ export function projectTimeline(
       }
 
       if (node.groupTree !== "process" && node.payload.kind !== "notice" && node.payload.kind !== "context") continue
+
+      if (
+        node.groupTree === "process" &&
+        node.messageID !== undefined &&
+        titledMessages.has(node.messageID) &&
+        run.some((member) => member.messageID !== node.messageID)
+      ) {
+        flush()
+        summaryMessage = undefined
+      }
 
       if (summaryMessage !== undefined && node.messageID !== summaryMessage) {
         flush()

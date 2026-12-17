@@ -34,6 +34,7 @@ import { SessionModelRequest } from "./model-request.js"
 import { SessionRunnerModel } from "./runner/model.js"
 import { SessionRunnerRetry } from "./runner/retry.js"
 import { toLLMMessages } from "./runner/to-llm-message.js"
+import { withStepOutputReminders } from "./runner/step-output.js"
 import { SessionRecentText } from "./recent-text.js"
 import { contentFilterError, toSessionError } from "./to-session-error.js"
 import { SessionUsage } from "./usage.js"
@@ -498,8 +499,12 @@ export const layer = Layer.effect(
       // template gets one reminder before it counts as a failure.
       const send = (request: LLMRequest, size?: Estimate) =>
         Effect.gen(function* () {
+          // Decorate only the history, not the summary prompt appended after it: the provider's cached prefix
+          // still matches the normal request, while the `<step>` continuation reminder stays off the summary
+          // instruction itself.
+          const decorated = { ...request, messages: withStepOutputReminders(request.messages) }
           const prompted = fitOutput(
-            { ...request, messages: [...request.messages, Message.user(prompt)] },
+            { ...decorated, messages: [...decorated.messages, Message.user(prompt)] },
             context.model.limit,
             size && { ...size, estimated: size.estimated + Token.estimate(prompt) },
           )

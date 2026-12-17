@@ -39,20 +39,13 @@ import { ToolOutput } from "../../tool-output.js"
 import { Plugin } from "../../plugin.js"
 import { PluginHooks } from "../../plugin/hooks.js"
 import { SessionTurnSuppliers } from "../turn-suppliers.js"
+import { STEP_OUTPUT_REMINDER, withStepOutputReminders } from "./step-output.js"
 
 const CONTINUE_AFTER_INCOMPLETE_STREAM =
   "The previous response was interrupted. Continue from where you left off without repeating completed content."
 
 const CONTINUE_AFTER_OUTPUT_LIMIT =
   "Your last response hit the output token limit (stop reason: length). Do not apologize, recap, or repeat yourself. Break the remaining work into smaller pieces."
-
-// Models drift to reasoning plus tool calls with no visible text inside a long tool loop, which collapses every
-// step into one answer group. The base system rule alone does not hold there, so every primary step restates
-// the contract at the end of the system prefix. Appending a system part keeps it out of the message history
-// and stable across requests: the cached prefix and incremental WebSocket continuation baselines stay intact.
-const STEP_OUTPUT_REMINDER = `<system-reminder key="core/step-output">
-STRICT: Every step must output visible main text for the user before any tool call; otherwise the user cannot see your progress. When this step calls tools, the visible text MUST begin with one line \`<step>short title</step>\`, then a newline and at least one sentence of body explaining what you are doing and why. Write the title in the user's language as a single line of at most 32 characters, without markdown or trailing punctuation. Never output the \`<step>\` tag alone, and never write text before the \`<step>\` line.
-</system-reminder>`
 
 type DrainInput = Parameters<Interface["drain"]>[0]
 
@@ -442,7 +435,7 @@ const layer = Layer.effect(
             // this request and the transscript must audit it.
             request: {
               ...prepared.request,
-              messages,
+              messages: withStepOutputReminders(messages),
               system: stepLimitReached
                 ? prepared.request.system
                 : [...prepared.request.system, SystemPart.make(STEP_OUTPUT_REMINDER)],

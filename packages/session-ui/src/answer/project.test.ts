@@ -313,6 +313,30 @@ describe("answer projection", () => {
     expect(groups[1]?.title).toBe("正在搜索 Foo 代码")
   })
 
+  test("folds continuation steps into the current stage group and starts a new stage on its title", () => {
+    const snapshot = projectTimeline([
+      user("msg_1", "go", 1),
+      {
+        ...assistant("msg_2", 2, [reasoning("想一"), text("先核实逻辑。"), tool("tool_1")], 5),
+        metadata: { stepTitle: "核实逻辑" },
+      } satisfies SessionMessageInfo,
+      assistant("msg_3", 6, [reasoning("想二"), tool("tool_2")], 7),
+      {
+        ...assistant("msg_4", 8, [reasoning("想三"), text("接着查阅代码。"), tool("tool_3")], 9),
+        metadata: { stepTitle: "查阅代码" },
+      } satisfies SessionMessageInfo,
+    ])
+
+    const groups = [...snapshot.groups.values()]
+    expect(groups.map((group) => group.title)).toEqual([undefined, "核实逻辑", undefined, "查阅代码"])
+    expect(groups[1]?.members.map((key) => snapshot.nodes.get(key)?.key)).toEqual([
+      "tool:msg_2:tool_1",
+      "reasoning:msg_3:0",
+      "tool:msg_3:tool_2",
+    ])
+    expect(groups[3]?.members.map((key) => snapshot.nodes.get(key)?.key)).toEqual(["tool:msg_4:tool_3"])
+  })
+
   test("puts a step title on the only group when the step produced no process rows", () => {
     const snapshot = projectTimeline([
       user("msg_1", "go", 1),

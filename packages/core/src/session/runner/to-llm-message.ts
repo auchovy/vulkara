@@ -167,6 +167,11 @@ export const turnCompleted = (message: SessionMessage.Assistant) =>
     ? message.time.completed !== undefined
     : NORMAL_FINISHES.has(message.finish))
 
+const stepTitle = (message: SessionMessage.Assistant) => {
+  const title = message.metadata?.stepTitle
+  return typeof title === "string" && title.trim() !== "" ? title.trim() : undefined
+}
+
 const assistant = (
   message: SessionMessage.Assistant,
   model: Model.Ref,
@@ -175,6 +180,12 @@ const assistant = (
   const sameProvider = message.model.providerID === model.providerID
   const sameModel = sameProvider && message.model.id === model.id
   const reuseProviderMetadata = sameModel && message.error === undefined
+  // The stream parser strips `<step>…</step>` into metadata for the UI, but the model wrote the tag and expects
+  // to keep seeing it in history; replaying the body without it trains the model out of the output contract (and
+  // shifts the cached prefix away from the request that produced the message).
+  const title = stepTitle(message)
+  const titledIndex =
+    title === undefined ? -1 : message.content.findIndex((item) => item.type === "text" && item.text !== "")
   const completed = turnCompleted(message)
   // An untouched "started" fragment committed empty by a hard kill reads as no output, so an empty segment
   // never counts as visible.
@@ -184,17 +195,22 @@ const assistant = (
       (item.type === "text" && item.text !== "") ||
       item.type === "tool",
   )
-  const content = message.content.flatMap((item): Array<AssistantMessage["content"][number]> => {
-    if (item.type === "text")
+  const content = message.content.flatMap((item, index): Array<AssistantMessage["content"][number]> => {
+    if (item.type === "text") {
+      const prefix =
+        index === titledIndex && title !== undefined && !item.text.trimStart().startsWith("<step>")
+          ? `<step>${title}</step>\n`
+          : ""
       return [
         {
           type: "text",
-          text: item.text,
+          text: `${prefix}${item.text}`,
           // Text can carry provider-bound state (e.g. Gemini thought signatures),
           // which is only replayable against the model that produced it.
           providerMetadata: reuseProviderMetadata ? providerMetadata(providerMetadataKey, item.native) : undefined,
         },
       ]
+    }
     if (item.type === "reasoning") {
       // Every segment travels as the reasoning part the model produced, so the next step continues from the
       // conclusions this one reached instead of re-deriving them. A signature is model-scoped proof of
