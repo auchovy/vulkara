@@ -1,6 +1,5 @@
 import type { SessionMessageInfo } from "@vulkara/client/promise"
 import { Timeline } from "@vulkara/session-ui/timeline/projection"
-import { parseStepTitle } from "@vulkara/util/session-step-title"
 
 // Frames a seek waits for the match's virtualized row and its async Markdown to mount.
 export const TIMELINE_SEARCH_SEEK_LIMIT = 12
@@ -214,21 +213,9 @@ export function extractSearchableParts(messages: readonly SessionMessageInfo[]) 
 
     if (message.type !== "assistant") continue
 
-    // The answer page parses a step title only while streaming or when the step also calls tools; the search
-    // index must see the same visible body so a match always has rendered text to reveal and highlight.
-    const streaming = message.time.completed === undefined
-    let pendingTitle = streaming || message.content.some((content) => content.type === "tool")
-
     for (const entry of Timeline.contentEntries(message)) {
-      if (entry.content.type !== "text") continue
-
-      let text = entry.content.text
-      if (pendingTitle && text.trim()) {
-        pendingTitle = false
-        text = parseStepTitle(text, streaming).text
-      }
-
-      if (text) parts.push({ revealID, partID: entry.id, lower: text.toLowerCase() })
+      if (entry.content.type !== "text" || !entry.content.text) continue
+      parts.push({ revealID, partID: entry.id, lower: entry.content.text.toLowerCase() })
     }
   }
 

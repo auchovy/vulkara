@@ -141,8 +141,6 @@ export interface TimelineGroup {
   /** The group body in order: identical consecutive steps share one repeat item. */
   readonly items: readonly GroupItem[]
   readonly closed: boolean
-  /** The model-written step title, parsed from the step's opening commentary line. */
-  readonly title?: string
   /** Categories ranked by call count, ties by first appearance. */
   readonly counts: readonly ActivityCount[]
   /** The names of the group's tools that have no activity category of their own. */

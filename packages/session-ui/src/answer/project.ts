@@ -1,11 +1,4 @@
-import type {
-  JsonValue,
-  PromptAttachment,
-  SessionMessageAssistant,
-  SessionMessageInfo,
-  SessionMessageUser,
-} from "@vulkara/client/promise"
-import { parseStepTitle } from "@vulkara/util/session-step-title"
+import type { JsonValue, PromptAttachment, SessionMessageInfo, SessionMessageUser } from "@vulkara/client/promise"
 import { Option, Schema } from "effect"
 import { changedFileDiff } from "../components/apply-patch-file"
 import {
@@ -35,8 +28,6 @@ import type {
 type TurnDraft = {
   readonly turn: number
   readonly nodes: TimelineNode[]
-  /** Model-written step titles, attached to the group each step's commentary introduces or summarizes. */
-  readonly titles: { readonly nodeKey: string; readonly messageID: string; readonly title: string }[]
   startedAt?: number
   completedAt?: number
   failure?: "stopped" | "failed"
@@ -422,7 +413,6 @@ function sameGroup(left: TimelineGroup, right: TimelineGroup) {
     left.key === right.key &&
     left.turn === right.turn &&
     left.closed === right.closed &&
-    left.title === right.title &&
     left.running === right.running &&
     left.icon === right.icon &&
     left.single === right.single &&
@@ -546,7 +536,7 @@ export function projectTimeline(
 
   const openTurn = (startedAt?: number): TurnDraft => {
     if (current) return current
-    current = { turn: drafts.length + 1, nodes: [], titles: [], startedAt }
+    current = { turn: drafts.length + 1, nodes: [], startedAt }
     drafts.push(current)
 
     return current
@@ -606,7 +596,7 @@ export function projectTimeline(
       // A steer joins the run it interrupts: the execution ends at the idle marker, not at the next
       // input. Only an input that finds no live turn opens a turn of its own.
       if (!current || current.idle) {
-        current = { turn: drafts.length + 1, nodes: [], titles: [], startedAt: message.time.created }
+        current = { turn: drafts.length + 1, nodes: [], startedAt: message.time.created }
         drafts.push(current)
       }
 
@@ -673,7 +663,7 @@ export function projectTimeline(
       // Interrupting finished work, the report opens its own segment; the run it wakes hangs off the
       // notice instead of off the question whose answer slot it would otherwise steal.
       if (copy && wake && turnHasWork(draft)) {
-        const segment: TurnDraft = { turn: drafts.length + 1, nodes: [], titles: [], startedAt: message.time.created }
+        const segment: TurnDraft = { turn: drafts.length + 1, nodes: [], startedAt: message.time.created }
         drafts.push(segment)
         current = segment
         push(segment, { kind: "notice", ...copy, wake }, `notice:${message.id}`, message.id, "turn")
@@ -724,13 +714,6 @@ export function projectTimeline(
 
     if (message.time.completed !== undefined) draft.completedAt = message.time.completed
 
-    // A step's opening commentary line names the work when the step also calls tools. While streaming, the
-    // title arrives before the tool part does, so a streaming message parses its tag until it settles.
-    const stepTitle =
-      streaming || message.content.some((content) => content.type === "tool")
-        ? openingStepTitle(message.content, streaming)
-        : undefined
-
     const ordinals = { text: 0, reasoning: 0 }
 
     for (const content of message.content) {
@@ -738,24 +721,14 @@ export function projectTimeline(
         const ordinal = ordinals.text++
 
         if (!content.text.trim()) continue
-        const own = stepTitle?.ordinal === ordinal ? stepTitle : undefined
-        const pending = own?.pending === true
-        const text = pending ? "" : own ? own.text : content.text
-        const key = `assistant:${message.id}:${ordinal}`
-        const hidden = pending || (own !== undefined && text === "")
-
         push(
           draft,
-          { kind: "assistant", text, streaming },
-          key,
+          { kind: "assistant", text: content.text, streaming },
+          `assistant:${message.id}:${ordinal}`,
           message.id,
           undefined,
           `${message.id}:text:${ordinal}`,
-          hidden ? true : undefined,
         )
-
-        if (own && !pending && own.title !== undefined)
-          draft.titles.push({ nodeKey: key, messageID: message.id, title: own.title })
 
         continue
       }
@@ -913,12 +886,9 @@ export function projectTimeline(
     const wakeKeys: string[] = []
     const runs: { key: string; members: TimelineNode[]; notice: boolean }[] = []
     let run: TimelineNode[] = []
-    // Message whose titled step stays open across its commentary line so leading reasoning joins the tool group.
-    let openStepMessage: string | undefined
 
     const flush = () => {
       summarySeen = false
-      openStepMessage = undefined
 
       if (run.length === 0) return
 
@@ -944,8 +914,6 @@ export function projectTimeline(
     // One group per step: calls and context injections accumulate until a step summary closes the step.
     let summaryMessage: string | undefined
     let summarySeen = false
-    const titlesByNode = new Map(draft.titles.map((step) => [step.nodeKey, step] as const))
-    const titleMarks: { readonly at: number; readonly messageID: string; readonly title: string }[] = []
 
     for (const node of draft.nodes) {
       // The wake block is its segment's headline: it lays flat above the folded process so the reader
@@ -971,49 +939,20 @@ export function projectTimeline(
       // A step summary is a reply row of its own: everything before it is laid flat above it, and
       // everything after it opens a new group below it.
       if (node.payload.kind === "assistant") {
-        const step = titlesByNode.get(node.key)
-        // A titled step's opening commentary is laid flat above its group. The step's leading process rows
-        // (reasoning, injected context, notices) stay in the run so they fold into that group instead of
-        // becoming separate groups above it.
-        const opensStep =
-          step !== undefined &&
-          toolMessages.has(node.messageID) &&
-          run.every((member) => {
-            if (member.messageID !== node.messageID) return false
-            const kind = member.payload.kind
-
-            return kind === "reasoning" || kind === "context" || kind === "notice"
-          })
-
-        if (!opensStep && run.length > 0) {
+        if (run.length > 0) {
           flush()
           summaryMessage = undefined
         }
 
-        // A title-only summary has no row to lay down, but still splits the steps around it.
-        if (!node.hidden) {
-          if (opensStep) turnChildren.push({ kind: "node", key: node.key })
-          else {
-            run.push(node)
-            flush()
-          }
-        }
-
-        if (step) titleMarks.push({ at: turnChildren.length, messageID: step.messageID, title: step.title })
-
+        run.push(node)
+        flush()
         summaryMessage = node.messageID
         summarySeen = true
-        openStepMessage = opensStep ? node.messageID : undefined
 
         continue
       }
 
       if (node.groupTree !== "process" && node.payload.kind !== "notice" && node.payload.kind !== "context") continue
-
-      if (openStepMessage !== undefined && node.messageID === openStepMessage) {
-        run.push(node)
-        continue
-      }
 
       if (summaryMessage !== undefined && node.messageID !== summaryMessage) {
         flush()
@@ -1035,34 +974,6 @@ export function projectTimeline(
 
     flush()
 
-    // A model-written step title heads the group its commentary introduces when work follows, or summarizes
-    // when the summary closes the step.
-    const groupMessages = new Map<string, string | undefined>()
-
-    for (const item of runs)
-      groupMessages.set(
-        item.key,
-        item.members.find((member) => member.payload.kind === "tool" || member.payload.kind === "reasoning")?.messageID,
-      )
-
-    const titlesByGroup = new Map<string, string>()
-
-    for (const step of titleMarks) {
-      const near = (start: number, delta: number) => {
-        for (let index = start; index >= 0 && index < turnChildren.length; index += delta) {
-          const child = turnChildren[index]
-
-          if (child?.kind === "group" && groupMessages.get(child.key) === step.messageID) return child.key
-        }
-
-        return undefined
-      }
-
-      const key = near(step.at, 1) ?? near(step.at - 1, -1)
-
-      if (key) titlesByGroup.set(key, step.title)
-    }
-
     // A group is live while the running turn has nothing after it but replies: those replies are the same
     // step's text, not a later block that already closed the run.
     const liveIndex = turnChildren.findLastIndex((child) => child.kind === "group")
@@ -1079,7 +990,7 @@ export function projectTimeline(
         item.key,
         reuseGroup(
           previous?.groups.get(item.key),
-          summarizeGroup(item.key, draft.turn, item.members, closed, item.notice, titlesByGroup.get(item.key)),
+          summarizeGroup(item.key, draft.turn, item.members, closed, item.notice),
         ),
       )
     }
@@ -1178,38 +1089,6 @@ function pushFold(entries: TimelineEntry[], turn: number, children: readonly Tim
   entries.push({ kind: "fold", turn, key: `fold:${children[0]!.key}`, children })
 }
 
-type OpeningStepTitle =
-  | { readonly ordinal: number; readonly pending: true }
-  | { readonly ordinal: number; readonly pending?: false; readonly title?: string; readonly text: string }
-
-/** The parsed step title of the message's first visible text part, tagged with that part's ordinal. */
-function openingStepTitle(
-  content: ReadonlyArray<SessionMessageAssistant["content"][number]>,
-  streaming: boolean,
-): OpeningStepTitle | undefined {
-  let textOrdinal = 0
-
-  for (const part of content) {
-    if (part.type !== "text") continue
-
-    const ordinal = textOrdinal++
-
-    if (!part.text.trim()) continue
-
-    const parsed = parseStepTitle(part.text, streaming)
-
-    if (parsed.pending) return { ordinal, pending: true }
-
-    if (parsed.title === undefined && parsed.text === part.text) return undefined
-
-    if (parsed.title !== undefined) return { ordinal, title: parsed.title, text: parsed.text }
-
-    return { ordinal, text: parsed.text }
-  }
-
-  return undefined
-}
-
 /** One contiguous run's ranked categories and live activity. Only tools count as categories. */
 function summarizeGroup(
   key: string,
@@ -1217,7 +1096,6 @@ function summarizeGroup(
   members: readonly TimelineNode[],
   closed: boolean,
   notice: boolean,
-  title?: string,
 ): TimelineGroup {
   if (notice)
     return {
@@ -1300,7 +1178,6 @@ function summarizeGroup(
     members: members.map((member) => member.key),
     items: groupItems(key, members),
     closed,
-    title,
     counts: ranked,
     uncategorized,
     lead: runningLead ?? lead,

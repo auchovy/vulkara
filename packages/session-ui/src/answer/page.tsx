@@ -1285,13 +1285,9 @@ function FoldRow(props: {
                     // A group with one row has nothing to summarize: a heading around it would restate that row
                     // and opening it would show the same line twice. Lay the row itself down instead.
                     const solo = createMemo(() => {
-                      const value = group()
-                      const items = value?.items
+                      const items = group()?.items
 
-                      // A titled step keeps its heading so the model-written name stays visible.
-                      return items?.length === 1 && items[0].kind === "row" && value?.title === undefined
-                        ? items[0]
-                        : undefined
+                      return items?.length === 1 && items[0].kind === "row" ? items[0] : undefined
                     })
 
                     return (
@@ -1469,9 +1465,6 @@ function GroupSeat(props: {
   const detail = () => (props.view !== "compact" && live() && !open() ? props.group.runningDetail : "")
 
   const title = () => {
-    // The model's own step name wins over the category summary.
-    if (props.group.title) return props.group.title
-
     // A run of one tool phrases that tool itself; a mixed run still reads as a summary of categories.
     const own = props.group.single && props.group.lead ? toolTitle(i18n, props.group.lead, !live()) : undefined
 
