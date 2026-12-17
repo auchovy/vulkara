@@ -143,6 +143,39 @@ describe("SessionContextSnapshot", () => {
     }),
   )
 
+  it.effect("rebuilds when the agent system prompt changes", () =>
+    Effect.gen(function* () {
+      const sessionID = SessionSchema.ID.make("ses_snapshot_agent_prompt")
+      const { db } = yield* setup(sessionID)
+      yield* SessionContextSnapshot.resolve(db, {
+        sessionID,
+        baselineEpoch: 0,
+        modelID: "test/test-model",
+        agentID: "build",
+        tools: [],
+        live: live("same project instructions"),
+      })
+      const updated = [
+        { kind: "agent", text: "updated agent system" },
+        { kind: "project", text: "same project instructions" },
+        { kind: "session", text: "session prompt" },
+      ] as const satisfies ReadonlyArray<SessionContextSnapshot.VolatilePart>
+
+      const resolved = yield* SessionContextSnapshot.resolve(db, {
+        sessionID,
+        baselineEpoch: 0,
+        modelID: "test/test-model",
+        agentID: "build",
+        tools: [],
+        live: updated,
+      })
+
+      expect(resolved.rebuilt).toBe(true)
+      expect(resolved.parts).toEqual(updated)
+      expect(resolved.lineage.bumpReason).toBe("advance")
+    }),
+  )
+
   it.effect("round-trips volatile text byte for byte through the JSON column", () =>
     Effect.gen(function* () {
       const sessionID = SessionSchema.ID.make("ses_snapshot_fidelity")

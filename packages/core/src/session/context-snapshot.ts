@@ -98,10 +98,10 @@ const BumpReasonSchema = Schema.Literals(["initial", "advance", "compaction"])
 
 /**
  * Freezes the volatile system-prefix segments per session. While the invalidation keys
- * (instruction epoch baseline and agent) hold and no manual advance is pending, the stored
- * bytes are returned verbatim and `input.live` is ignored, keeping the prompt cache prefix
- * stable across steps. A pending advance is treated as a miss: the rebake deferred by
- * {@link advance} happens here, where the live parts are already in hand.
+ * (instruction epoch baseline, agent, model and the agent system prompt) hold and no manual
+ * advance is pending, the stored bytes are returned verbatim and `input.live` is ignored, keeping
+ * the prompt cache prefix stable across steps. A pending advance is treated as a miss: the rebake
+ * deferred by {@link advance} happens here, where the live parts are already in hand.
  */
 export const resolve = Effect.fn("SessionContextSnapshot.resolve")(function* (
   db: DatabaseService,
@@ -119,16 +119,23 @@ export const resolve = Effect.fn("SessionContextSnapshot.resolve")(function* (
     return { parts: input.live, tools: input.tools, lineage, rebuilt: true }
   }
   const stored = yield* requireLineage(row)
+  const storedParts = yield* requireParts(row.parts)
+  const storedAgent = storedParts.find((part) => part.kind === "agent")?.text
+  const liveAgent = input.live.find((part) => part.kind === "agent")?.text
+  // The agent part carries the app's system prompt; a new build's prompt must not stay frozen behind an old
+  // snapshot until compaction or a manual advance.
+  const agentPromptChanged = liveAgent !== undefined && storedAgent !== undefined && liveAgent !== storedAgent
   if (
     row.baseline_epoch === input.baselineEpoch &&
     row.agent_id === input.agentID &&
     row.model_id === input.modelID &&
     !row.pending_advance &&
+    !agentPromptChanged &&
     // Rows migrated before tools were stored hold []; rebuilding once adopts the live set.
     (row.tools.length > 0 || input.tools.length === 0)
   )
     return {
-      parts: yield* requireParts(row.parts),
+      parts: storedParts,
       tools: yield* requireTools(row.tools),
       lineage: stored,
       rebuilt: false,
