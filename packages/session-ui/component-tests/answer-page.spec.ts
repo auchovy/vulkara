@@ -518,6 +518,25 @@ story("keeps a running row's title clear of a long detail", async ({ mount, page
   await expect(summary).toHaveCSS("overflow", "hidden")
 })
 
+story("folds the steps as soon as the answer starts streaming", async ({ mount }) => {
+  const root = await mount("answer-page--streaming-answer")
+  const running = root.locator('[data-slot="answer-fold"]').last()
+  const header = running.locator('[data-slot="answer-run-header"] button')
+
+  // The answer is in view while its steps stay folded behind the live header.
+  await expect(running.locator('[data-slot="answer-run-header"]')).toHaveAttribute("data-state", "working")
+  await expect(header).toHaveAttribute("aria-expanded", "false")
+  await expect(running.locator('[data-slot="answer-group"]')).toHaveCount(0)
+  await expect(root.locator('[data-slot="answer-running"]')).toHaveCount(0)
+  await expect(root.getByText("检查通过，结论是……")).toHaveCount(1)
+
+  // The reader can still reopen the steps, and the answer stays in view once.
+  await header.click()
+  await expect(header).toHaveAttribute("aria-expanded", "true")
+  await expect(running.locator('[data-slot="answer-group"]')).toHaveCount(1)
+  await expect(root.getByText("检查通过，结论是……")).toHaveCount(1)
+})
+
 story("renders the running turn without a settled header", async ({ mount, page }) => {
   const root = await mount("answer-page--streaming")
   const running = root.locator('[data-slot="answer-fold"]').last()

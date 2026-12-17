@@ -185,8 +185,10 @@ export interface TimelineTurn {
   readonly hasProcess: boolean
   /** The row key of the turn's first process row, when the turn has any. */
   readonly processStart: string | null
-  /** A closed turn with an answer can fold its process. */
+  /** A turn with an answer can fold its process once it settles or its closing answer starts. */
   readonly foldable: boolean
+  /** An open turn whose closing answer has started output, so its process folds before the idle marker. */
+  readonly answering: boolean
   /** A prompt arrived while this turn was still working, splitting its process; such a turn never folds as a whole. */
   readonly interleaved: boolean
   /** When the turn's prompt was created. */

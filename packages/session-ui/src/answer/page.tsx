@@ -707,7 +707,7 @@ export function AnswerPage(props: AnswerPageProps) {
     if (!entry || entry.kind !== "fold" || !key) return false
     const value = snapshot().turns.get(entry.turn)
 
-    if (!value || value.status !== "closed") return false
+    if (!value || (value.status !== "closed" && !value.answering)) return false
     const explicit = folded[key]
 
     if (explicit !== undefined) return explicit
@@ -1007,9 +1007,9 @@ export function AnswerPage(props: AnswerPageProps) {
       const owner = snapshot().turns.get(value.turn)
       const folded = owner !== undefined && isFolded(foldOfChild().get(value.key))
 
-      // The stretch lays its rows out in message order, so this standalone entry is needed only while a closed
-      // folded stretch hides them; otherwise the stretch renders the reply at its own position.
-      if (!folded || owner.status !== "closed") return undefined
+      // The stretch lays its rows out in message order, so this standalone entry is needed only while a folded
+      // stretch hides them; otherwise the stretch renders the reply at its own position.
+      if (!folded || !owner) return undefined
 
       return value.key === owner.answer ? value : undefined
     })
@@ -1235,7 +1235,7 @@ function FoldRow(props: {
   toggleGroup: (key: string, next: boolean) => void
   onToggle: () => void
 }) {
-  const expandable = () => props.turn.status === "closed"
+  const expandable = () => props.turn.status === "closed" || props.turn.answering
   const open = () => (expandable() ? props.open : true)
 
   // A stretch a steered prompt interrupted already did its work; what the run is doing now lives in the stretch below
@@ -1285,10 +1285,10 @@ function FoldRow(props: {
 
   return (
     <section data-slot="answer-fold" data-turn={props.turn.turn} data-state={state()} class="flex flex-col">
-      <Show when={props.closing && props.turn.status === "open"}>
+      <Show when={props.closing && props.turn.status === "open" && !props.turn.answering}>
         <RunningStatus elapsedMs={elapsedMs()} state={hasOutput() ? "working" : "loading"} />
       </Show>
-      <Show when={!props.closing || props.turn.status !== "open"}>
+      <Show when={!props.closing || props.turn.status !== "open" || props.turn.answering}>
         <RunHeader
           state={state()}
           elapsedMs={props.closing ? elapsedMs() : undefined}

@@ -1031,6 +1031,29 @@ export const Streaming = {
   ),
 }
 
+// The closing answer has started streaming while the turn still waits for its idle marker.
+const streamingAnswer: SessionMessageInfo[] = [
+  { id: "msg_user_streaming_answer", type: "user", text: "跑完检查后给结论。", time: { created: TIME } },
+  assistant(
+    "msg_streaming_answer_steps",
+    [
+      reasoning("先跑检查。"),
+      tool("tool_streaming_answer_check", "shell", { command: "bun typecheck" }, "completed"),
+    ],
+    TIME + 1_000,
+    TIME + 3_000,
+  ),
+  assistant("msg_streaming_answer_reply", [{ type: "text", text: "检查通过，结论是……" }], TIME + 4_000),
+]
+
+export const StreamingAnswer = {
+  render: () => (
+    <div class="h-dvh">
+      <AnswerPage messages={() => streamingAnswer} />
+    </div>
+  ),
+}
+
 // A pasted prompt of 30 lines: past the fold's 12-line limit, so the bubble shows its first 8 behind a toggle.
 const longPromptText = Array.from(
   { length: 30 },
