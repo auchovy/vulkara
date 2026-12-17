@@ -32,7 +32,9 @@ test("system prompt states the Chinese reasoning and stage-based step contract",
   expect(prompt).toContain("# Thinking Requirement")
   expect(prompt).toContain("# Multi-Turn Reminder")
   expect(prompt).toContain("START OF A STAGE")
+  expect(prompt).toContain("Analysis, edits, and verification are separate stages")
   expect(STEP_OUTPUT_REMINDER).toContain("START OF A NEW STAGE")
+  expect(STEP_OUTPUT_REMINDER).toContain("different stages")
   expect(STEP_OUTPUT_REMINDER).toContain("Example of continuing the same stage")
 })
 
