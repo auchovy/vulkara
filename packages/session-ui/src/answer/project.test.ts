@@ -292,7 +292,7 @@ describe("answer projection", () => {
     expect(snapshot.turns.get(1)?.status).toBe("open")
   })
 
-  test("puts a step title on the last process group its assistant produced", () => {
+  test("keeps a titled step's leading reasoning as its own row and folds the rest into its stage group", () => {
     const snapshot = projectTimeline([
       user("msg_1", "go", 1),
       {
@@ -310,7 +310,9 @@ describe("answer projection", () => {
     const groups = [...snapshot.groups.values()]
     expect(groups).toHaveLength(2)
     expect(groups[0]?.title).toBeUndefined()
+    expect(groups[0]?.members).toEqual(["reasoning:msg_2:0"])
     expect(groups[1]?.title).toBe("正在搜索 Foo 代码")
+    expect(groups[1]?.members).toEqual(["tool:msg_2:tool_1"])
   })
 
   test("folds continuation steps into the current stage group and starts a new stage on its title", () => {
@@ -327,14 +329,24 @@ describe("answer projection", () => {
       } satisfies SessionMessageInfo,
     ])
 
+    expect(childrenOf(snapshot, 1).map((child) => child.kind)).toEqual([
+      "group",
+      "node",
+      "group",
+      "group",
+      "node",
+      "group",
+    ])
     const groups = [...snapshot.groups.values()]
     expect(groups.map((group) => group.title)).toEqual([undefined, "核实逻辑", undefined, "查阅代码"])
-    expect(groups[1]?.members.map((key) => snapshot.nodes.get(key)?.key)).toEqual([
+    expect(groups[0]?.members).toEqual(["reasoning:msg_2:0"])
+    expect(groups[1]?.members).toEqual([
       "tool:msg_2:tool_1",
       "reasoning:msg_3:0",
       "tool:msg_3:tool_2",
     ])
-    expect(groups[3]?.members.map((key) => snapshot.nodes.get(key)?.key)).toEqual(["tool:msg_4:tool_3"])
+    expect(groups[2]?.members).toEqual(["reasoning:msg_4:0"])
+    expect(groups[3]?.members).toEqual(["tool:msg_4:tool_3"])
   })
 
   test("puts a step title on the only group when the step produced no process rows", () => {
@@ -396,7 +408,7 @@ describe("answer projection", () => {
     expect(settledGroups[0]?.title).toBe("读取说明")
   })
 
-  test("keeps the first titled step's heading when a later step falls back onto the same group", () => {
+  test("starts a new stage for a titled step even when it carries only context", () => {
     const snapshot = projectTimeline([
       user("msg_1", "go", 1),
       {
@@ -412,9 +424,10 @@ describe("answer projection", () => {
       } satisfies SessionMessageInfo,
     ])
 
-    const group = [...snapshot.groups.values()].find((value) => value.members.includes("tool:msg_2:tool_1"))
-    expect(group?.members.some((member) => member.startsWith("context:msg_3"))).toBe(true)
-    expect(group?.title).toBe("搜索代码")
+    const groups = [...snapshot.groups.values()]
+    expect(groups.map((group) => group.title)).toEqual(["搜索代码", "读取说明"])
+    expect(groups[0]?.members).toEqual(["tool:msg_2:tool_1"])
+    expect(groups[1]?.members.some((member) => member.startsWith("context:msg_3"))).toBe(true)
   })
 
   test("falls back to the category summary for missing or malformed step titles", () => {

@@ -952,9 +952,11 @@ export function projectTimeline(
     // One group per step: calls and context injections accumulate until a step summary closes the step.
     let summaryMessage: string | undefined
     let summarySeen = false
-    // A titled message opens a new stage; continuation messages in the same stage carry no title and keep folding
-    // into its run. The new stage's leading reasoning must not stay in the previous stage's group.
+    // A titled message opens a stage. The stage's leading reasoning stays its own row above the reply text;
+    // every process row after that — its own and its untitled continuations' — folds into one titled group.
     const titledMessages = new Set(draft.titles.map((step) => step.messageID))
+    let stageMessage: string | undefined
+    let stageSplit = false
 
     for (const node of draft.nodes) {
       // The wake block is its segment's headline: it lays flat above the folded process so the reader
@@ -977,9 +979,34 @@ export function projectTimeline(
         continue
       }
 
+      // A titled message starts a stage before any of its rows: its context, reasoning and tools belong to the
+      // new stage group rather than the tail of the previous one.
+      if (
+        node.messageID !== undefined &&
+        titledMessages.has(node.messageID) &&
+        node.messageID !== stageMessage
+      ) {
+        flush()
+        summaryMessage = undefined
+        stageMessage = node.messageID
+        stageSplit = false
+      }
+
       // A step summary is a reply row of its own: everything before it is laid flat above it, and
       // everything after it opens a new group below it.
       if (node.payload.kind === "assistant") {
+        // Inside a stage the first reply closes the leading thought so it stays visible as its own row above the
+        // text; every later row of the stage keeps collecting into the stage group instead of splitting it.
+        if (stageMessage !== undefined) {
+          if (!stageSplit) {
+            flush()
+            stageSplit = true
+          }
+
+          turnChildren.push({ kind: "node", key: node.key })
+          continue
+        }
+
         if (run.length > 0) {
           flush()
           summaryMessage = undefined
@@ -995,29 +1022,21 @@ export function projectTimeline(
 
       if (node.groupTree !== "process" && node.payload.kind !== "notice" && node.payload.kind !== "context") continue
 
-      if (
-        node.groupTree === "process" &&
-        node.messageID !== undefined &&
-        titledMessages.has(node.messageID) &&
-        run.some((member) => member.messageID !== node.messageID)
-      ) {
-        flush()
-        summaryMessage = undefined
-      }
+      if (stageMessage === undefined) {
+        if (summaryMessage !== undefined && node.messageID !== summaryMessage) {
+          flush()
+          summaryMessage = undefined
+        }
 
-      if (summaryMessage !== undefined && node.messageID !== summaryMessage) {
-        flush()
-        summaryMessage = undefined
-      }
+        if (node.payload.kind === "reasoning" && summarySeen) {
+          flush()
+          summaryMessage = undefined
+        }
 
-      if (node.payload.kind === "reasoning" && summarySeen) {
-        flush()
-        summaryMessage = undefined
-      }
-
-      if (summarySeen) {
-        flush()
-        summaryMessage = undefined
+        if (summarySeen) {
+          flush()
+          summaryMessage = undefined
+        }
       }
 
       run.push(node)
@@ -1026,8 +1045,8 @@ export function projectTimeline(
     flush()
 
     // Each titled step marks at most one existing group. While the step streams, a title waits for a process group
-    // that actually holds a tool row, so it never shows on the reasoning group and then jumps once the tool lands.
-    // A settled step falls back to its last process group, or its only group when it produced no process rows.
+    // that actually holds a tool row, so it never shows on the leading reasoning row and then jumps once the tool
+    // lands. A settled step falls back to its last process group, or its only group when it produced no process rows.
     const titlesByGroup = new Map<string, string>()
 
     for (const step of draft.titles) {
