@@ -4387,6 +4387,7 @@ export type MessageListInput = {
     | "compaction"
     | "idle"
     | undefined
+  readonly summary?: boolean | undefined
 }
 
 export type MessageListOutput = SessionMessagesResponse

@@ -203,7 +203,12 @@ export interface AnswerPageProps {
   readonly onOpenFile?: (path: string, from?: string) => void
   /** Opens the answer's reference list, keyed by the assistant message that closed the turn. */
   readonly onOpenReferences?: (messageID: string) => void
+  /** Fetches full bodies for summary messages when a step is opened. */
+  readonly hydrateStep?: (messageIDs: readonly string[]) => void
 }
+
+/** Rows mounted per frame when an opened step is very long; small steps mount at once. */
+const GROUP_MOUNT_CHUNK = 32
 
 const STEP_LIVE = {
   thinking: "ui.answer.step.thinking",
@@ -1071,6 +1076,7 @@ export function AnswerPage(props: AnswerPageProps) {
               groupOpen={(key) => openGroups[key]}
               toggleGroup={(key, next) => setOpenGroups(key, next)}
               onToggle={() => setFolded(key, !isFolded(key))}
+              hydrateStep={props.hydrateStep}
             />
           )}
         </Show>
@@ -1234,6 +1240,7 @@ function FoldRow(props: {
   groupOpen: (key: string) => boolean | undefined
   toggleGroup: (key: string, next: boolean) => void
   onToggle: () => void
+  hydrateStep?: (messageIDs: readonly string[]) => void
 }) {
   const expandable = () => props.turn.status === "closed" || props.turn.answering
   const open = () => (expandable() ? props.open : true)
@@ -1350,6 +1357,7 @@ function FoldRow(props: {
                                 leadingThought={openingThought(groupValue())}
                                 open={props.groupOpen(key)}
                                 onToggle={(next) => props.toggleGroup(key, next)}
+                                hydrateStep={props.hydrateStep}
                               />
                             }
                           >
@@ -1360,6 +1368,19 @@ function FoldRow(props: {
                                 view={props.view}
                                 live={!groupValue().closed}
                                 leadingThought={openingThought(groupValue())}
+                                hydrate={() => {
+                                  if (props.hydrateStep === undefined) return
+
+                                  const ids = new Set<string>()
+
+                                  for (const key of groupValue().members) {
+                                    const messageID = props.snapshot.nodes.get(key)?.messageID
+
+                                    if (messageID !== undefined) ids.add(messageID)
+                                  }
+
+                                  if (ids.size > 0) props.hydrateStep([...ids])
+                                }}
                               />
                             )}
                           </Show>
@@ -1501,6 +1522,7 @@ function GroupSeat(props: {
   leadingThought?: boolean
   open?: boolean
   onToggle: (next: boolean) => void
+  hydrateStep?: (messageIDs: readonly string[]) => void
 }) {
   const i18n = useI18n()
   const rows = useContext(RowDisclosureContext)
@@ -1516,6 +1538,57 @@ function GroupSeat(props: {
   // Standard keeps the process on its headings: a live step names what it is doing on the line and opens only when the
   // reader asks. The reading modes open a running step themselves. Opening a row inside it keeps it open regardless.
   const open = () => props.open ?? ((props.view !== "standard" && live()) || readerOpened())
+
+  // Opening a long step mounts its rows in frame-sized chunks, so a click never blocks the paint with hundreds of
+  // rows and their tool cards. The small steps most readers open settle in the first render.
+  const [mountedItems, setMountedItems] = createSignal(GROUP_MOUNT_CHUNK)
+  let mountFrame: number | undefined
+  const itemIndex = createMemo(() => new Map(props.group.items.map((item) => [item.key, item] as const)))
+
+  const visibleItems = createMemo(() => {
+    const items = props.group.items
+    const count = Math.min(mountedItems(), items.length)
+
+    return (count >= items.length ? items : items.slice(0, count)).map((item) => item.key)
+  })
+
+  createEffect(() => {
+    const total = props.group.items.length
+
+    if (!open()) {
+      if (mountFrame !== undefined) {
+        cancelAnimationFrame(mountFrame)
+        mountFrame = undefined
+      }
+
+      if (mountedItems() > GROUP_MOUNT_CHUNK) setMountedItems(GROUP_MOUNT_CHUNK)
+
+      return
+    }
+
+    if (mountFrame !== undefined || mountedItems() >= total) return
+    mountFrame = requestAnimationFrame(() => {
+      mountFrame = undefined
+      setMountedItems((current) => Math.min(props.group.items.length, current + GROUP_MOUNT_CHUNK))
+    })
+  })
+
+  onCleanup(() => {
+    if (mountFrame !== undefined) cancelAnimationFrame(mountFrame)
+  })
+
+  createEffect(() => {
+    if (!open() || props.hydrateStep === undefined) return
+    const ids = new Set<string>()
+
+    for (const key of props.group.members) {
+      const messageID = props.snapshot.nodes.get(key)?.messageID
+
+      if (messageID !== undefined) ids.add(messageID)
+    }
+
+    if (ids.size > 0) props.hydrateStep([...ids])
+  })
 
   const activity = () => props.group.running ?? props.group.counts[0]?.kind ?? "thinking"
 
@@ -1726,9 +1799,9 @@ function GroupSeat(props: {
           class="answer-group-body"
         >
           <div class="answer-tree flex flex-col gap-1 pt-1">
-            <For each={props.group.items.map((item) => item.key)}>
+            <For each={visibleItems()}>
               {(key) => {
-                const item = createMemo(() => props.group.items.find((entry) => entry.key === key))
+                const item = createMemo(() => itemIndex().get(key))
 
                 return (
                   <Show when={item()}>
@@ -1758,9 +1831,12 @@ function GroupItemRow(props: {
   view: TranscriptView
   live: boolean
   leadingThought?: boolean
+  hydrate?: () => void
 }) {
   // 同 FoldRow：避免编译器把 `&&` 左侧放进 getter 内的 memo()
   const defaultOpen = () => props.view === "verbose" && props.live
+
+  onMount(() => props.hydrate?.())
 
   return props.item.kind === "row" ? (
     <Show when={props.snapshot.nodes.get(props.item.key)}>

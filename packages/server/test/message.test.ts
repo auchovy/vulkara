@@ -89,6 +89,26 @@ it.live("filters message types before paginating in either direction through the
   }),
 )
 
+it.live("marks assistant rows as summary only when the summary flag is requested", () =>
+  Effect.gen(function* () {
+    const fixture = yield* setup
+    yield* Effect.promise(async () => {
+      const full = (await fixture.api.message.list({ sessionID: fixture.sessionID, type: "assistant" })).data[0]
+      expect(full?.metadata?.summary).toBeUndefined()
+      const summary = (
+        await fixture.api.message.list({ sessionID: fixture.sessionID, type: "assistant", summary: true })
+      ).data[0]
+      expect(summary?.metadata?.summary).toBe(true)
+      expect(summary?.content).toEqual(full?.content)
+      const single = await fixture.api.session.message.get({
+        sessionID: fixture.sessionID,
+        messageID: "msg_assistant",
+      })
+      expect(single.metadata?.summary).toBeUndefined()
+    })
+  }),
+)
+
 it.live("rejects unknown message type filters at the HTTP boundary", () =>
   Effect.gen(function* () {
     const fixture = yield* setup

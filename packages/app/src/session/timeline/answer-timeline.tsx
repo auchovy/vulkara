@@ -976,6 +976,11 @@ export function AnswerTimeline(props: {
           onOpenFile={(path, from) =>
             links.open({ href: path, origin: "review", from, session: attachment.current() })
           }
+          hydrateStep={(messageIDs) => {
+            const id = props.sessionID?.()
+
+            if (id) void data.session.message.hydrate(id, messageIDs)
+          }}
           onOpenReferences={(messageID) =>
             links.open({ href: messageID, origin: "references", session: attachment.current() })
           }

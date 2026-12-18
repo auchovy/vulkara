@@ -47,6 +47,7 @@ export const MessageHandler = HttpApiBuilder.group(Api, "server.message", (handl
           limit: ctx.query.limit ?? DefaultMessagesLimit,
           order,
           type: ctx.query.type,
+          summary: ctx.query.summary,
           cursor: decoded ? { id: decoded.id, direction: decoded.direction } : undefined,
         }
         const page = <Message extends { readonly id: SessionMessage.ID }>(messages: ReadonlyArray<Message>) => {

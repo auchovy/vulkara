@@ -1358,8 +1358,8 @@ test("loads bounded message pages", async () => {
     await setup.data.session.message.loadMore("ses_refresh")
 
     expect(requests).toHaveLength(2)
-    expect(Object.fromEntries(requests[0].searchParams)).toEqual({ limit: "20", order: "desc" })
-    expect(Object.fromEntries(requests[1].searchParams)).toEqual({ cursor: "next", limit: "20" })
+    expect(Object.fromEntries(requests[0].searchParams)).toEqual({ limit: "20", order: "desc", summary: "true" })
+    expect(Object.fromEntries(requests[1].searchParams)).toEqual({ cursor: "next", limit: "20", summary: "true" })
   } finally {
     setup.dispose()
   }

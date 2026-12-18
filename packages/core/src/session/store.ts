@@ -10,6 +10,7 @@ import { makeGlobalNode } from "@vulkara/util/effect/app-node"
 import { SessionHistory } from "./history.js"
 import { MessageDecodeError } from "./error.js"
 import { SessionMessage } from "./message.js"
+import { SessionMessageSummary } from "./message-summary.js"
 import { Session } from "@vulkara/schema/session"
 import { SessionMessageTable, SessionPartTable, SessionTable } from "./sql.js"
 import { ProjectTable } from "../project/sql.js"
@@ -52,6 +53,8 @@ export type MessagesInput = {
   limit?: number
   order?: "asc" | "desc"
   type?: SessionMessage.Type
+  /** Return lightweight rows whose heavy tool bodies and metadata hydrate later from `Session.message`. */
+  summary?: boolean
   cursor?: {
     id: SessionMessage.ID
     direction: "previous" | "next"
@@ -229,10 +232,12 @@ const layer = Layer.effect(
         return (direction === "previous" ? rows.toReversed() : rows).map((row) => fromRow(row))
       }),
       messages: Effect.fn("SessionStore.messages")(function* (input) {
-        return yield* SessionHistory.decodeMessageRows(db, yield* messageRows(input))
+        const messages = yield* SessionHistory.decodeMessageRows(db, yield* messageRows(input))
+        return input.summary ? SessionMessageSummary.summarizeMessages(messages) : messages
       }),
       messagesWithRefs: Effect.fn("SessionStore.messagesWithRefs")(function* (input) {
-        return yield* SessionHistory.decodeMessageRowsWithRefs(db, yield* messageRows(input))
+        const messages = yield* SessionHistory.decodeMessageRowsWithRefs(db, yield* messageRows(input))
+        return input.summary ? SessionMessageSummary.summarizeMessages(messages) : messages
       }),
       context: Effect.fn("SessionStore.context")((sessionID) => SessionHistory.load(db, sessionID, "latest")),
       message: Effect.fn("SessionStore.message")(function* (messageID) {

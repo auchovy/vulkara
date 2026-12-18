@@ -1,9 +1,16 @@
 import { Session } from "@vulkara/schema/session"
 import { SessionMessage } from "@vulkara/schema/session-message"
 import { Location } from "@vulkara/schema/location"
-import { Schema, Struct } from "effect"
+import { Schema, SchemaGetter, Struct } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 import { InvalidCursorError, SessionNotFoundError, UnknownError } from "../errors.js"
+
+const BooleanFromString = Schema.Literals(["true", "false"]).pipe(
+  Schema.decodeTo(Schema.Boolean, {
+    decode: SchemaGetter.transform((value) => value === "true"),
+    encode: SchemaGetter.transform((value): "true" | "false" => (value ? "true" : "false")),
+  }),
+)
 
 // Keyed by message type so a new message type cannot be left out of the filter.
 const MessageTypes = {
@@ -38,6 +45,10 @@ export const SessionMessagesQuery = Schema.Struct({
   type: Schema.optional(Schema.Literals(Object.keys(MessageTypes) as ReadonlyArray<SessionMessage.Type>)).annotate({
     description:
       "Filter by message type before pagination. When omitted, all message types are returned. Pass the same type when following cursors.",
+  }),
+  summary: Schema.optional(BooleanFromString).annotate({
+    description:
+      "Return lightweight assistant rows: tool bodies, heavy metadata, and file patches are omitted and hydrate later with the single-message endpoint.",
   }),
 }).annotate({ identifier: "SessionMessagesQuery" })
 

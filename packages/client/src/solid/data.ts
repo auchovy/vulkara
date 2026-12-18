@@ -410,6 +410,7 @@ export function createData(config: CreateDataInput) {
   const sync = createSync()
   let activeUpdates: Map<string, DataSessionStatus | undefined> | undefined
   const pendingUpdates = new Map<string, Map<string, SessionInboxInfo | SessionInbox.Delivery | undefined>>()
+  const hydrating = new Set<string>()
 
   function setSessionActive(sessionID: string, status: DataSessionStatus) {
     activeUpdates?.set(sessionID, status)
@@ -1936,6 +1937,7 @@ export function createData(config: CreateDataInput) {
                 sessionID,
                 limit: config.initialMessageLimit?.() ?? messagePageLimit,
                 order: "desc",
+                summary: true,
               })
               .catch(evictMissing)
             if ((deletedAt.get(sessionID) ?? 0) > started) return
@@ -2035,6 +2037,7 @@ export function createData(config: CreateDataInput) {
                   sessionID,
                   limit: options?.all ? 200 : (options?.limit ?? messagePageLimit),
                   cursor: next,
+                  summary: true,
                 },
                 { signal },
               )
@@ -2127,7 +2130,7 @@ export function createData(config: CreateDataInput) {
             if (!anchor) return "missing"
             const page = await api()
               .message.list(
-                { sessionID, limit: messagePageLimit, cursor: encodeListCursor(messageID, "asc", "previous") },
+                { sessionID, limit: messagePageLimit, cursor: encodeListCursor(messageID, "asc", "previous"), summary: true },
                 { signal },
               )
               .catch(evictMissing)
@@ -2215,7 +2218,12 @@ export function createData(config: CreateDataInput) {
           const request = (async (): Promise<"loaded" | "done"> => {
             const response = await api()
               .message.list(
-                { sessionID, limit: messagePageLimit, cursor: encodeListCursor(gap.after, "asc", "next") },
+                {
+                  sessionID,
+                  limit: messagePageLimit,
+                  cursor: encodeListCursor(gap.after, "asc", "next"),
+                  summary: true,
+                },
                 { signal },
               )
               .catch(evictMissing)
@@ -2256,6 +2264,36 @@ export function createData(config: CreateDataInput) {
 
           track(messageLoads, sessionID, request)
           return request
+        },
+        /**
+         * Replaces summary messages with their full bodies. Opening a step asks only for the messages its rows
+         * reference, so most of a long transcript stays lightweight until read.
+         */
+        hydrate(sessionID: string, messageIDs: ReadonlyArray<string>) {
+          const started = deletionEpoch
+          const pending = [...new Set(messageIDs)].flatMap((id) => {
+            const position = messageIndex.get(sessionID)?.get(id)
+            const item = position === undefined ? undefined : store.session.message[sessionID]?.[position]
+            if (item?.type !== "assistant" || item.metadata?.summary !== true) return []
+            const key = `${sessionID}:${id}`
+            if (hydrating.has(key)) return []
+            hydrating.add(key)
+            return [
+              api()
+                .session.message.get({ sessionID, messageID: SessionMessage.ID.make(id) })
+                .then((full) => {
+                  if ((deletedAt.get(sessionID) ?? 0) > started) return
+                  message.update(sessionID, (draft, index) => {
+                    const position = index.get(id)
+                    if (position === undefined) return
+                    draft[position] = stored(full)
+                  })
+                })
+                .catch(() => undefined)
+                .finally(() => hydrating.delete(key)),
+            ]
+          })
+          return Promise.all(pending).then(() => undefined)
         },
         invalidate(sessionID: string) {
           sync.invalidate(`session.message:${sessionID}`)
