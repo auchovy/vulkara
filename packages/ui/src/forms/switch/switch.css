@@ -177,10 +177,7 @@
     border-radius: var(--radius-pill);
     border: 1px solid var(--v2-border-border-strong);
     background: var(--icon-invert-base);
-    box-shadow:
-      0 1px 2px -1px rgba(19, 16, 16, 0.04),
-      0 1px 2px 0 rgba(19, 16, 16, 0.06),
-      0 1px 3px 0 rgba(19, 16, 16, 0.08);
+    box-shadow: var(--v2-shadow-thumb);
     transform: translateX(-1px);
     transition:
       transform 150ms,

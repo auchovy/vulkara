@@ -120,12 +120,7 @@
   overflow-y: auto;
   overflow-x: hidden;
 
-  /* border/shadow-xs/base */
-  box-shadow:
-    0 0 0 1px var(--v2-border-border-base),
-    0 1px 2px -1px rgba(19, 16, 16, 0.04),
-    0 1px 2px 0 rgba(19, 16, 16, 0.06),
-    0 1px 3px 0 rgba(19, 16, 16, 0.08);
+  box-shadow: var(--v2-shadow-hovercard);
 
   * {
     margin: 0 !important;

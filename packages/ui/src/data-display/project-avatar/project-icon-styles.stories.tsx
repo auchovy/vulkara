@@ -1,9 +1,7 @@
 import { createEffect, createMemo, For, on, onCleanup, onMount, Show, type JSX } from "solid-js"
 import { createStore } from "solid-js/store"
 import { Icon as Glyph } from "../../icons/icon/icon"
-import oc2 from "../../theme/themes/oc-2.json"
-import type { DesktopTheme } from "../../theme/types"
-import { resolveThemeV2, themeV2ToCss } from "../../theme/v2/resolve"
+import themeCss from "../../styles/tokens/theme.css?raw"
 import { PROJECT_ICON_FAMILIES, PROJECT_ICON_STYLES, projectIconStyle, type ProjectIconStyle } from "./procedural"
 import "./project-avatar.css"
 
@@ -77,11 +75,37 @@ const SURFACES = {
 }
 
 // The default theme's tokens for each scheme, so the in-context mocks show both at once whatever the lab shows.
-const THEMES = (() => {
-  const theme = resolveThemeV2(oc2 as DesktopTheme)
+function themeVariables(selectors: readonly string[]) {
+  const css = themeCss.replace(/\/\*[\s\S]*?\*\//g, "")
+  const declarations = new Map<string, string>()
 
-  return { dark: themeV2ToCss(theme.dark), light: themeV2ToCss(theme.light) }
-})()
+  for (const selector of selectors) {
+    const start = css.indexOf(`${selector} {`)
+
+    if (start === -1) continue
+    let depth = 0
+    let end = start
+
+    for (let i = css.indexOf("{", start); i < css.length; i++) {
+      if (css[i] === "{") depth++
+      else if (css[i] === "}" && --depth === 0) {
+        end = i
+        break
+      }
+    }
+
+    for (const match of css.slice(start, end).matchAll(/--(v2-[\w-]+)\s*:\s*([^;]+);/g)) {
+      declarations.set(match[1]!, match[2]!.replace(/\s+/g, " ").trim())
+    }
+  }
+
+  return [...declarations].map(([key, value]) => `--${key}: ${value};`).join(" ")
+}
+
+const THEMES = {
+  dark: themeVariables([":root", '[data-color-scheme="dark"]']),
+  light: themeVariables([":root"]),
+}
 
 type Args = {
   style: string
@@ -542,7 +566,8 @@ function readStars(): string[] {
   try {
     const value: unknown = JSON.parse(localStorage.getItem(STARS_KEY) ?? "[]")
 
-    return Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : []
+    // Strings are the only values that stringify to themselves.
+    return Array.isArray(value) ? value.filter((id): id is string => String(id) === id) : []
   } catch {
     return []
   }

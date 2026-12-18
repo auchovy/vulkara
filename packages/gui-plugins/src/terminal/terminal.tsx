@@ -1,11 +1,9 @@
 import { withAlpha } from "@vulkara/ui/theme/color"
 import { useTheme } from "@vulkara/ui/theme/context"
-import { resolveThemeVariant } from "@vulkara/ui/theme/resolve"
-import { resolveThemeVariantV2 } from "@vulkara/ui/theme/v2/resolve"
-import type { HexColor, ResolvedV2Theme } from "@vulkara/ui/theme/types"
+import type { HexColor } from "@vulkara/ui/theme/types"
 import { createPersistentPtyClient } from "@vulkara/client/solid"
 import type { FitAddon, Terminal as Term } from "ghostty-web"
-import { createMemo, createSignal, onCleanup, onMount, Show } from "solid-js"
+import { createMemo, createSignal, on, onCleanup, onMount, Show } from "solid-js"
 import { createKeyed, usePlugin } from "@vulkara/vkx/gui"
 import { uuid } from "@vulkara/util/uuid"
 import { terminalConnection, type TerminalFailure } from "./connection"
@@ -15,50 +13,17 @@ import { consumeTerminalMetaKey, terminalKeyInput } from "./terminal-key-event"
 import { TerminalQuote } from "./quote"
 
 type TerminalColors = {
-  background: string
-  foreground: string
-  cursor: string
-  selectionBackground: string
+  background?: string
+  foreground?: string
+  cursor?: string
+  selectionBackground?: string
 }
 
-const DEFAULT_TERMINAL_COLORS = {
-  light: {
-    background: "#fcfcfc",
-    foreground: "#211e1e",
-    cursor: "#211e1e",
-    selectionBackground: withAlpha("#211e1e", 0.2),
-  },
-  dark: {
-    background: "#191515",
-    foreground: "#d4d4d4",
-    cursor: "#d4d4d4",
-    selectionBackground: withAlpha("#d4d4d4", 0.25),
-  },
-} as const satisfies Record<"light" | "dark", TerminalColors>
-
-const isHexColor = (value: string): value is HexColor => value.startsWith("#")
+const isHexColor = (value: string): value is HexColor => /^#[0-9a-fA-F]{3,8}$/.test(value)
 
 const debugTerminal = (...values: unknown[]) => {
   if (!import.meta.env.DEV) return
   console.debug("[terminal]", ...values)
-}
-
-const resolveV2Token = (tokens: ResolvedV2Theme, key: string) => {
-  let current = tokens[key]
-
-  for (let i = 0; i < 8 && current; i++) {
-    const match = /^var\(--([^)]+)\)$/.exec(current.trim())
-
-    if (!match) {
-      const hex = current.trim()
-
-      if (/^#[0-9a-fA-F]{8}$/.test(hex)) return hex.slice(0, 7)
-
-      return hex
-    }
-
-    current = tokens[match[1]]
-  }
 }
 
 const useTerminalUiBindings = (input: {
@@ -213,33 +178,21 @@ export const Terminal = (props: TerminalProps) => {
   }
 
   const getTerminalColors = (): TerminalColors => {
-    const mode = theme.mode() === "dark" ? "dark" : "light"
-    const fallback = DEFAULT_TERMINAL_COLORS[mode]
-    const currentTheme = theme.themes()[theme.themeId()]
-
-    if (!currentTheme) return fallback
-    const variant = mode === "dark" ? currentTheme.dark : currentTheme.light
-
-    if (!variant?.seeds && !variant?.palette) return fallback
-    const resolved = resolveThemeVariant(variant, mode === "dark")
-    const text = resolved["text-stronger"] ?? fallback.foreground
-
-    const background =
-      resolveV2Token(resolveThemeVariantV2(variant, mode === "dark"), "v2-background-bg-base") ?? fallback.background
-
-    const alpha = mode === "dark" ? 0.25 : 0.2
-    const base = isHexColor(text) ? text : fallback.foreground
-    const selectionBackground = withAlpha(base, alpha)
+    const style = getComputedStyle(document.documentElement)
+    const foreground = style.getPropertyValue("--text-stronger").trim()
+    const background = style.getPropertyValue("--v2-background-bg-base").trim()
+    const alpha = theme.mode() === "dark" ? 0.25 : 0.2
 
     return {
-      background,
-      foreground: text,
-      cursor: text,
-      selectionBackground,
+      background: background || undefined,
+      foreground: foreground || undefined,
+      cursor: foreground || undefined,
+      selectionBackground: isHexColor(foreground) ? withAlpha(foreground, alpha) : undefined,
     }
   }
 
-  const terminalColors = createMemo(getTerminalColors)
+  // The resolved colours follow both the theme and the scheme: switching themes can change them within one scheme.
+  const terminalColors = createMemo(on([theme.themeId, theme.mode], getTerminalColors))
 
   // FitAddon.fit() would resize the emulator, which only ever takes the server's canonical size. The pane's size is
   // what this attachment asks for when it controls the terminal; changes after the first are debounced.

@@ -146,7 +146,7 @@
 }
 
 [data-slot="segmented-control-v2-item"]:where([data-pressed]) {
-  color: var(--v2-text-text-accent);
+  color: var(--v2-text-text-base);
   z-index: 1;
 }
 

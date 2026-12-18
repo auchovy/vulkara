@@ -57,10 +57,10 @@
   /* The chip and the fenced block are different surfaces: a chip sits on body text, a block stands on its
      own. The dark scheme lifts both off the page with their own greys and flips the ink, because the light
      fill would otherwise leave black text on white in the middle of a dark answer. */
-  --markdown-code-ink: #1a1a1a;
+  --markdown-code-ink: var(--v2-code-ink);
   /* A chip sits inside body text, so it reads softer than a fenced block: dimmer ink and a lighter weight keep
      it from looking like bold emphasis. Blocks keep `--markdown-code-ink`. */
-  --markdown-inline-code-ink: #3a3a3a;
+  --markdown-inline-code-ink: var(--v2-code-inline-ink);
   /* The light chip is a wash of the text colour, not a fixed grey: it composes with whatever it sits on, so a
      plain page, a striped table row and a tinted bubble each get the same small step. A fixed fill made the chip
      jump between zebra rows, and that jump is what read as glare. */
@@ -76,8 +76,6 @@
 
   /* Stated once here: the same overrides would otherwise repeat on every code rule below. */
   :root[data-color-scheme="dark"] & {
-    --markdown-code-ink: #eeeeee;
-    --markdown-inline-code-ink: #eeeeee;
     --markdown-inline-code-surface: color-mix(in srgb, var(--v2-text-text-base) 8%, transparent);
     --markdown-code-block-surface: var(--v2-background-bg-deep);
     --markdown-code-block-border: transparent;
@@ -330,24 +328,24 @@
   }
 
   :root:not([data-color-scheme="dark"]) & .highlights {
-    --syntax-comment: #8f8f8f;
-    --syntax-regexp: #6f6f6f;
-    --syntax-string: #006656;
-    --syntax-keyword: #8f8f8f;
-    --syntax-primitive: #fb4804;
-    --syntax-operator: #6f6f6f;
-    --syntax-variable: #171717;
-    --syntax-property: #b0349a;
-    --syntax-type: #596600;
-    --syntax-constant: #007b80;
-    --syntax-punctuation: #6f6f6f;
-    --syntax-object: #171717;
-    --syntax-info: #007d90;
-    --syntax-success: #2d7a28;
-    --syntax-warning: #8a6410;
-    --syntax-critical: #c22f1b;
-    --syntax-diff-add: #3a8437;
-    --syntax-diff-delete: #ca2d17;
+    --syntax-comment: var(--v2-markdown-syntax-comment);
+    --syntax-regexp: var(--v2-markdown-syntax-regexp);
+    --syntax-string: var(--v2-markdown-syntax-string);
+    --syntax-keyword: var(--v2-markdown-syntax-keyword);
+    --syntax-primitive: var(--v2-markdown-syntax-primitive);
+    --syntax-operator: var(--v2-markdown-syntax-operator);
+    --syntax-variable: var(--v2-markdown-syntax-variable);
+    --syntax-property: var(--v2-markdown-syntax-property);
+    --syntax-type: var(--v2-markdown-syntax-type);
+    --syntax-constant: var(--v2-markdown-syntax-constant);
+    --syntax-punctuation: var(--v2-markdown-syntax-punctuation);
+    --syntax-object: var(--v2-markdown-syntax-object);
+    --syntax-info: var(--v2-markdown-syntax-info);
+    --syntax-success: var(--v2-markdown-syntax-success);
+    --syntax-warning: var(--v2-markdown-syntax-warning);
+    --syntax-critical: var(--v2-markdown-syntax-critical);
+    --syntax-diff-add: var(--v2-markdown-syntax-diff-add);
+    --syntax-diff-delete: var(--v2-markdown-syntax-diff-delete);
   }
 
   /* Shiki marks up some scopes (for example `title`) with an inline weight. Code never renders bold. */

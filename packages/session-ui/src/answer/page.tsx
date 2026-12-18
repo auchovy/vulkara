@@ -1129,6 +1129,7 @@ export function AnswerPage(props: AnswerPageProps) {
   onCleanup(() => props.setReveal?.(undefined))
 
   const groupScrollTops = new Map<string, number>()
+
   const scrollTops: GroupScrollTops = {
     get: (key) => groupScrollTops.get(key),
     set: (key, top) => groupScrollTops.set(key, top),
@@ -1745,6 +1746,7 @@ function GroupSeat(props: {
 
   const attach = (element: HTMLDivElement) => {
     body = element
+
     if (restoreFrame !== undefined) cancelAnimationFrame(restoreFrame)
     restoreFrame = undefined
     // Read the stored offset before binding: the first measurement would otherwise report 0 and overwrite it.
@@ -1783,6 +1785,7 @@ function GroupSeat(props: {
     capped()
 
     if (!open()) return detach()
+
     if (body?.isConnected) bind(body)
   })
 
@@ -2416,7 +2419,7 @@ function InputBubble(props: {
           dir="auto"
           data-slot="user-message-text"
           class="inline-block max-w-full overflow-hidden whitespace-pre-wrap rounded-[14px] px-3 py-2 text-[length:var(--content-font-size,14px)] leading-[calc(var(--content-font-size,14px)+8px)] [overflow-wrap:anywhere] [unicode-bidi:plaintext]"
-          style={{ color: "var(--answer-ink)", background: "light-dark(rgb(232 243 254), rgb(26 51 77))" }}
+          style={{ color: "var(--answer-ink)", background: "var(--v2-user-bubble-bg)" }}
         >
           <div
             data-slot="user-message-fold"

@@ -4,7 +4,6 @@ import { createEffect, createMemo, onMount } from "solid-js"
 import { createStore, produce, unwrap } from "solid-js/store"
 import { makeEventListener } from "@solid-primitives/event-listener"
 import { createSimpleContext } from "../context/helper"
-import oc2ThemeJson from "./themes/oc-2.json"
 import { resolveThemeVariant, themeToCss } from "./resolve"
 import { resolveThemeVariantV2, themeV2ToCss } from "./v2/resolve"
 import type { DesktopTheme } from "./types"
@@ -47,9 +46,10 @@ function getFiles() {
 
 function themeIDs() {
   if (ids) return ids
-  ids = Object.keys(getFiles())
-    .map((path) => path.slice("./themes/".length, -".json".length))
-    .sort()
+  ids = [
+    "oc-2",
+    ...Object.keys(getFiles()).map((path) => path.slice("./themes/".length, -".json".length)),
+  ].sort()
 
   return ids
 }
@@ -102,10 +102,6 @@ const names = new Map(
   }),
 )
 
-// SAFETY: oc-2.json follows desktop-theme.schema.json; JSON modules only widen its colors to `string`, and
-// v2/resolve.test.ts resolves the same file as a DesktopTheme.
-const oc2Theme = oc2ThemeJson as DesktopTheme
-
 // Storage access throws where localStorage is missing or blocked; every caller treats that as no stored value.
 function read(key: string) {
   try {
@@ -153,34 +149,55 @@ function getSystemMode(): "light" | "dark" {
   return globalThis.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light"
 }
 
-function applyThemeCss(theme: DesktopTheme, themeId: string, mode: "light" | "dark") {
-  const isDark = mode === "dark"
-  const variant = isDark ? theme.dark : theme.light
-  const tokens = resolveThemeVariant(variant, isDark)
-  const css = themeToCss(tokens)
-  const v2 = themeV2ToCss(resolveThemeVariantV2(variant, isDark))
+function applyThemeCss(theme: DesktopTheme | undefined, themeId: string, mode: "light" | "dark") {
+  const root = document.documentElement
 
-  if (themeId !== "oc-2") {
-    write(isDark ? STORAGE_KEYS.THEME_CSS_DARK : STORAGE_KEYS.THEME_CSS_LIGHT, `${css}\n  ${v2}`)
+  root.dataset.theme = themeId
+  root.dataset.colorScheme = mode
+
+  // The default theme is the static stylesheet: injecting its tokens again would make two sources for one palette.
+  // Drop any rule left by another theme before reading the colour the sheet resolves for this scheme.
+  if (themeId === "oc-2") {
+    document.getElementById(THEME_STYLE_ID)?.remove()
+    document.getElementById("oc-theme-preload")?.remove()
+    setThemeColor(getComputedStyle(root).getPropertyValue("--v2-background-bg-deep").trim())
+
+    return
   }
 
-  const fullCss = `:root {
+  if (!theme) return
+
+  const isDark = mode === "dark"
+  const variant = isDark ? theme.dark : theme.light
+  const css = themeToCss(resolveThemeVariant(variant, isDark))
+  const v2Tokens = resolveThemeVariantV2(variant, isDark)
+  const v2 = themeV2ToCss(v2Tokens)
+
+  write(isDark ? STORAGE_KEYS.THEME_CSS_DARK : STORAGE_KEYS.THEME_CSS_LIGHT, `${css}\n  ${v2}`)
+
+  document.getElementById("oc-theme-preload")?.remove()
+  ensureThemeStyleElement().textContent = `:root {
   color-scheme: ${mode};
   --text-mix-blend-mode: ${isDark ? "plus-lighter" : "multiply"};
   ${css}
   ${v2}
 }`
 
-  document.getElementById("oc-theme-preload")?.remove()
-  ensureThemeStyleElement().textContent = fullCss
-  document.documentElement.dataset.theme = themeId
-  document.documentElement.dataset.colorScheme = mode
-  document.documentElement.style.backgroundColor = isDark ? "#232323" : "#f4f2ec"
+  setThemeColor(resolveToken(v2Tokens, "v2-background-bg-deep"))
+}
 
-  // Update theme-color meta tag to match light/dark mode
-  const meta = document.querySelector('meta[name="theme-color"]')
+function setThemeColor(color: string | undefined) {
+  if (!color) return
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", color)
+}
 
-  if (meta) meta.setAttribute("content", isDark ? "#232323" : "#f4f2ec")
+function resolveToken(tokens: Record<string, string>, name: string, depth = 0): string | undefined {
+  const value = tokens[name]
+
+  if (!value || depth > 8) return undefined
+  const reference = /^var\(--([\w-]+)\)$/.exec(value)
+
+  return reference ? resolveToken(tokens, reference[1]!, depth + 1) : value
 }
 
 function cacheThemeVariants(theme: DesktopTheme, themeId: string) {
@@ -211,9 +228,8 @@ export const { use: useTheme, provider: ThemeProvider } = createSimpleContext({
     const mode = colorScheme === "system" ? getSystemMode() : colorScheme
 
     const [store, setStore] = createStore<ThemeState>({
-      themes: {
-        "oc-2": oc2Theme,
-      },
+      // The default theme's palette lives in the static stylesheet; only registered themes load into the store.
+      themes: {},
       themeId,
       colorScheme,
       mode,
@@ -261,7 +277,12 @@ export const { use: useTheme, provider: ThemeProvider } = createSimpleContext({
       return task
     }
 
-    const applyTheme = (theme: DesktopTheme, themeId: string, mode: "light" | "dark", scheme: ColorScheme) => {
+    const applyTheme = (
+      theme: DesktopTheme | undefined,
+      themeId: string,
+      mode: "light" | "dark",
+      scheme: ColorScheme,
+    ) => {
       applyThemeCss(theme, themeId, mode)
       props.onThemeApplied?.(mode, scheme)
     }
@@ -331,19 +352,19 @@ export const { use: useTheme, provider: ThemeProvider } = createSimpleContext({
       const id = active()
       const theme = store.themes[id]
 
-      if (theme) {
-        // The selected theme is gone, so the next start paints the default theme instead of its cached colors. The
-        // choice stays stored and returns with the theme.
-        if (id !== store.themeId) clear()
-        applyTheme(theme, id, store.mode, store.colorScheme)
+      if (!theme && id !== "oc-2") {
+        // A bundled theme is loading: keep what is on screen until it arrives.
+        if (knownThemes().has(id)) return
+        // A registered theme may still arrive: the colors cached from the last run stay on screen meanwhile.
+        props.onThemeApplied?.(store.mode, store.colorScheme)
 
         return
       }
 
-      // A bundled theme is loading: keep what is on screen until it arrives.
-      if (knownThemes().has(id)) return
-      // A registered theme may still arrive: the colors cached from the last run stay on screen meanwhile.
-      props.onThemeApplied?.(store.mode, store.colorScheme)
+      // The selected theme is gone, so the next start paints the default theme instead of its cached colors. The
+      // choice stays stored and returns with the theme.
+      if (id !== store.themeId) clear()
+      applyTheme(theme, id, store.mode, store.colorScheme)
     })
 
     /** Resolves false and keeps the previous theme when the selection cannot be applied. */
@@ -435,7 +456,7 @@ export const { use: useTheme, provider: ThemeProvider } = createSimpleContext({
         if (next !== "oc-2" && !knownThemes().has(next) && !store.themes[next]) return
         setStore("previewThemeId", next)
         void load(next).then((theme) => {
-          if (!theme || store.previewThemeId !== next) return
+          if ((!theme && next !== "oc-2") || store.previewThemeId !== next) return
 
           const mode = store.previewScheme
             ? store.previewScheme === "system"
@@ -451,7 +472,7 @@ export const { use: useTheme, provider: ThemeProvider } = createSimpleContext({
         const mode = scheme === "system" ? getSystemMode() : scheme
         const id = store.previewThemeId ?? active()
         void load(id).then((theme) => {
-          if (!theme) return
+          if (!theme && id !== "oc-2") return
 
           if ((store.previewThemeId ?? active()) !== id) return
 
@@ -477,7 +498,7 @@ export const { use: useTheme, provider: ThemeProvider } = createSimpleContext({
         setStore("previewScheme", null)
         const id = active()
         void load(id).then((theme) => {
-          if (!theme || active() !== id) return
+          if ((!theme && id !== "oc-2") || active() !== id) return
           applyTheme(theme, id, store.mode, store.colorScheme)
         })
       },

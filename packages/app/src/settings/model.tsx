@@ -26,7 +26,7 @@ export function projectSettingsKey(scope: ServerScope, projectID: string | undef
   return projectID ? ScopedKey.from(scope, projectID) : undefined
 }
 
-// Fonts resolve through `@vulkara/ui/font`; each role's stack is declared once in `packages/ui/src/styles/theme.css`.
+// Fonts resolve through `@vulkara/ui/font`; each role's stack is declared once in `packages/ui/src/styles/tokens/theme.css`.
 export { normalizeFontFamily } from "@vulkara/ui/font"
 
 const generalSchema = Persistence.struct({

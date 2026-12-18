@@ -204,7 +204,7 @@
     word-break: break-word;
     overflow: hidden;
     unicode-bidi: plaintext;
-    background: light-dark(rgb(232 243 254), rgb(26 51 77));
+    background: var(--v2-user-bubble-bg);
     border: none;
     padding: 8px 12px;
     border-radius: var(--radius-lg);
@@ -1225,7 +1225,7 @@
   font-weight: var(--font-weight-regular, 400);
   line-height: var(--line-height-compact);
   letter-spacing: -0.04px;
-  color: var(--v2-text-text-faint, #808080);
+  color: var(--v2-text-text-faint);
   user-select: none;
 
   &:hover {
@@ -1980,7 +1980,7 @@
   font-weight: var(--font-weight-regular);
 
   [data-slot="user-message-text"] {
-    background: light-dark(rgb(232 243 254), rgb(26 51 77));
+    background: var(--v2-user-bubble-bg);
     color: var(--v2-text-text-base);
   }
 

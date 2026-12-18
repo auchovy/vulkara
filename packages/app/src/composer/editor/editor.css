@@ -4,25 +4,12 @@
 
   /* A drafted tick reads like a code block in a finished answer: the chip and the block keep separate
      greys, and the dark scheme flips the ink so a tick never shows black text on a white fill. */
-  --composer-code-ink: #1a1a1a;
+  --composer-code-ink: var(--v2-code-ink);
   /* The inline chip reads softer than a fenced block, matching the answer's chip: dimmer ink and a lighter
      weight keep drafted code from looking like bold text. Blocks keep `--composer-code-ink`. */
-  --composer-code-inline-ink: #3a3a3a;
-  --composer-code-inline-surface: rgb(233, 234, 234);
-  --composer-code-block-surface: rgb(233, 234, 234);
-}
-
-:root[data-color-scheme="dark"] [data-component="composer-editor"] {
-  --composer-code-ink: #eeeeee;
-  --composer-code-inline-ink: #eeeeee;
-  /* The card is a fixed `rgb(50, 50, 50)` glass surface, so a solid layer token cannot be trusted to sit above
-     it: `bg-layer-02` resolves to `rgb(46, 46, 46)` in this scheme — four levels *below* the card — and the chip
-     vanished into it. A light alpha overlay steps up from whatever surface the draft really sits on, the same
-     fill `bg-button-neutral` and the palette rows take in the dark scheme. */
-  --composer-code-inline-surface: var(--v2-alpha-light-12);
-  /* The card is a fixed `rgb(50, 50, 50)` surface, so the block drops to black: the only step that reads as a
-     block beneath it. The inline chip stays a shade brighter. */
-  --composer-code-block-surface: rgb(0, 0, 0);
+  --composer-code-inline-ink: var(--v2-code-inline-ink);
+  --composer-code-inline-surface: var(--v2-composer-code-inline-surface);
+  --composer-code-block-surface: var(--v2-composer-code-block-surface);
 }
 
 [data-component="composer-editor"]:empty::before {
@@ -382,148 +369,76 @@
 /* Inline code also paints through the Highlight API, but only for the code the chip cannot wrap (a range
    that crosses a mention chip) — see `paint` in code-decoration.ts. A highlight paints a square rect over the
    element's own background, so painting a range the chip already holds filled the chip's rounded notch and
-   the tint read as two colours. The custom properties may not reach a highlight pseudo-element in every
-   engine, so each value keeps its light fallback and the dark scheme restates both; the dark fill uses the
-   theme's own layer token, because the chip steps with the theme and a pinned grey disagreed with it. */
+   the tint read as two colours. */
 ::highlight(composer-md-code) {
-  color: var(--composer-code-inline-ink, #3a3a3a);
-  background-color: var(--composer-code-inline-surface, rgb(233, 234, 234));
-}
-
-:root[data-color-scheme="dark"] ::highlight(composer-md-code) {
-  color: #eeeeee;
-  background-color: var(--v2-alpha-light-12, rgb(75, 75, 75));
+  color: var(--composer-code-inline-ink);
+  background-color: var(--composer-code-inline-surface);
 }
 
 /* Fenced draft code is highlighted through the Highlight API for the same reason: the draft stays plain text
-   and the caret, IME and undo keep working on it. Each token colour carries its light fallback, and the dark
-   scheme restates both so engines that do not resolve custom properties on a highlight pseudo still paint. */
+   and the caret, IME and undo keep working on it. */
 ::highlight(composer-md-syntax-keyword) {
-  color: var(--syntax-keyword, #8f8f8f);
+  color: var(--syntax-keyword);
 }
 
 ::highlight(composer-md-syntax-comment) {
-  color: var(--syntax-comment, #8f8f8f);
+  color: var(--syntax-comment);
 }
 
 ::highlight(composer-md-syntax-operator) {
-  color: var(--syntax-operator, #6f6f6f);
+  color: var(--syntax-operator);
 }
 
 ::highlight(composer-md-syntax-punctuation) {
-  color: var(--syntax-punctuation, #6f6f6f);
+  color: var(--syntax-punctuation);
 }
 
 ::highlight(composer-md-syntax-regexp) {
-  color: var(--syntax-regexp, #6f6f6f);
+  color: var(--syntax-regexp);
 }
 
 ::highlight(composer-md-syntax-variable) {
-  color: var(--syntax-variable, #171717);
+  color: var(--syntax-variable);
 }
 
 ::highlight(composer-md-syntax-string) {
-  color: var(--syntax-string, #006656);
+  color: var(--syntax-string);
 }
 
 ::highlight(composer-md-syntax-primitive) {
-  color: var(--syntax-primitive, #fb4804);
+  color: var(--syntax-primitive);
 }
 
 ::highlight(composer-md-syntax-property) {
-  color: var(--syntax-property, #ed6dc8);
+  color: var(--syntax-property);
 }
 
 ::highlight(composer-md-syntax-type) {
-  color: var(--syntax-type, #596600);
+  color: var(--syntax-type);
 }
 
 ::highlight(composer-md-syntax-constant) {
-  color: var(--syntax-constant, #007b80);
+  color: var(--syntax-constant);
 }
 
 ::highlight(composer-md-syntax-info) {
-  color: var(--syntax-info, #0092a8);
+  color: var(--syntax-info);
 }
 
 ::highlight(composer-md-syntax-diff-add) {
-  color: var(--syntax-diff-add, #3a8437);
+  color: var(--syntax-diff-add);
 }
 
 ::highlight(composer-md-syntax-diff-delete) {
-  color: var(--syntax-diff-delete, #ca2d17);
+  color: var(--syntax-diff-delete);
 }
 
 ::highlight(composer-md-syntax-diff-unknown) {
-  color: var(--syntax-diff-unknown, #ff0000);
+  color: var(--syntax-diff-unknown);
 }
 
 ::highlight(composer-md-v2-text-text-base) {
-  color: var(--v2-text-text-base, #161616);
-}
-
-:root[data-color-scheme="dark"] ::highlight(composer-md-syntax-keyword) {
-  color: var(--syntax-keyword, rgba(255, 255, 255, 0.422));
-}
-
-:root[data-color-scheme="dark"] ::highlight(composer-md-syntax-comment) {
-  color: var(--syntax-comment, rgba(255, 255, 255, 0.422));
-}
-
-:root[data-color-scheme="dark"] ::highlight(composer-md-syntax-operator) {
-  color: var(--syntax-operator, rgba(255, 255, 255, 0.422));
-}
-
-:root[data-color-scheme="dark"] ::highlight(composer-md-syntax-punctuation) {
-  color: var(--syntax-punctuation, rgba(255, 255, 255, 0.422));
-}
-
-:root[data-color-scheme="dark"] ::highlight(composer-md-syntax-regexp) {
-  color: var(--syntax-regexp, rgba(255, 255, 255, 0.618));
-}
-
-:root[data-color-scheme="dark"] ::highlight(composer-md-syntax-variable) {
-  color: var(--syntax-variable, rgba(255, 255, 255, 0.936));
-}
-
-:root[data-color-scheme="dark"] ::highlight(composer-md-syntax-string) {
-  color: var(--syntax-string, #00ceb9);
-}
-
-:root[data-color-scheme="dark"] ::highlight(composer-md-syntax-primitive) {
-  color: var(--syntax-primitive, #ffba92);
-}
-
-:root[data-color-scheme="dark"] ::highlight(composer-md-syntax-property) {
-  color: var(--syntax-property, #ff9ae2);
-}
-
-:root[data-color-scheme="dark"] ::highlight(composer-md-syntax-type) {
-  color: var(--syntax-type, #ecf58c);
-}
-
-:root[data-color-scheme="dark"] ::highlight(composer-md-syntax-constant) {
-  color: var(--syntax-constant, #93e9f6);
-}
-
-:root[data-color-scheme="dark"] ::highlight(composer-md-syntax-info) {
-  color: var(--syntax-info, #93e9f6);
-}
-
-:root[data-color-scheme="dark"] ::highlight(composer-md-syntax-diff-add) {
-  color: var(--syntax-diff-add, #9bcd97);
-}
-
-:root[data-color-scheme="dark"] ::highlight(composer-md-syntax-diff-delete) {
-  color: var(--syntax-diff-delete, #faa494);
-}
-
-:root[data-color-scheme="dark"] ::highlight(composer-md-syntax-diff-unknown) {
-  color: var(--syntax-diff-unknown, #ff0000);
-}
-
-:root[data-color-scheme="dark"] ::highlight(composer-md-v2-text-text-base) {
-  color: var(--v2-text-text-base, #fafafa);
+  color: var(--v2-text-text-base);
 }
 
 [data-component="composer-editor"] [data-mention="session"] {

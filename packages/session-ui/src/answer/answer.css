@@ -2,23 +2,19 @@
    takes the reader's UI font rather than a hardcoded system stack: a stack that resolved to a different face from
    the rest of the app replaced every glyph the first time this column mounted, which read as the page jumping. */
 .answer-scope {
-  --answer-ink: rgb(15, 17, 21);
-  --answer-ink-secondary: rgb(97, 102, 107);
-  --answer-ink-tertiary: rgb(129, 133, 140);
+  --answer-ink: var(--v2-answer-ink);
+  --answer-ink-secondary: var(--v2-answer-ink-secondary);
+  --answer-ink-tertiary: var(--v2-answer-ink-tertiary);
   --answer-surface: var(--v2-background-bg-layer-02);
   /* Branch guides of a step tree; kept low so the rail never competes with the labels. */
-  --answer-guide: rgba(129, 133, 140, 0.45);
+  --answer-guide: var(--v2-answer-guide);
   --answer-font-sans: var(--font-family-sans);
   font-family: var(--answer-font-sans);
   color: var(--answer-ink);
 }
 
 :root[data-color-scheme="dark"] .answer-scope {
-  --answer-ink: rgb(249, 250, 251);
-  --answer-ink-secondary: rgb(207, 211, 214);
-  --answer-ink-tertiary: rgb(173, 178, 184);
   --answer-surface: var(--v2-background-bg-layer-01);
-  --answer-guide: rgba(173, 178, 184, 0.26);
 }
 
 .answer-scope .answer-markdown {

@@ -6,6 +6,7 @@ const run = () => Function(src)()
 
 const setSystemDark = (matches: boolean) =>
   Object.defineProperty(window, "matchMedia", {
+    // SAFETY: the preload only reads `matches` from the result of matchMedia.
     value: () => ({ matches }) as MediaQueryList,
     configurable: true,
   })
@@ -21,13 +22,13 @@ beforeEach(() => {
 
 describe("theme preload", () => {
   test.each([
-    { stored: undefined, systemDark: false, scheme: "light", background: "#f4f2ec" },
-    { stored: "dark", systemDark: false, scheme: "dark", background: "#232323" },
-    { stored: "light", systemDark: true, scheme: "light", background: "#f4f2ec" },
-    { stored: "system", systemDark: true, scheme: "dark", background: "#232323" },
+    { stored: undefined, systemDark: false, scheme: "light" },
+    { stored: "dark", systemDark: false, scheme: "dark" },
+    { stored: "light", systemDark: true, scheme: "light" },
+    { stored: "system", systemDark: true, scheme: "dark" },
   ])(
-    "paints the default theme in $scheme for stored scheme $stored (system dark: $systemDark)",
-    ({ stored, systemDark, scheme, background }) => {
+    "selects the default theme in $scheme for stored scheme $stored (system dark: $systemDark)",
+    ({ stored, systemDark, scheme }) => {
       setSystemDark(systemDark)
 
       if (stored) localStorage.setItem("vulkara-color-scheme", stored)
@@ -35,7 +36,7 @@ describe("theme preload", () => {
 
       expect(document.documentElement.dataset.theme).toBe("oc-2")
       expect(document.documentElement.dataset.colorScheme).toBe(scheme)
-      expect(document.documentElement.style.backgroundColor).toBe(background)
+      expect(document.documentElement.style.backgroundColor).toBe("")
     },
   )
 

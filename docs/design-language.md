@@ -31,7 +31,7 @@
 
 禁止在组件里出现 `rgba()`、`#rrggbb`、`hsl()` 字面量。需要新透明度时用 `color-mix(in srgb, var(--v2-grey-1100) 8%, transparent)` 这类基于已有色的写法，而不是新造一个颜色。
 
-> 现存 165 处组件内字面颜色尚未清理，主要分布在 `app/src/shell/replica/replica.css`（51）、`session-ui/src/components/markdown.css`（22）、`gui-plugins/src/ssh/ssh.css`（12）。这些位置多数只在浅色下正确，替换时必须逐处确认深色表现。
+> 组件样式内的字面颜色已清理：样式表只引用语义 token；`mask-image` 渐变里的 `#000`/半透明黑是遮罩，不是配色。`styles/tokens/theme.css` 是唯一包含主题颜色值的文件，默认主题（`oc-2`）也由它静态定义，运行时不再注入第二份主题 token。`app/src/knowledge/workspace/workspace.css` 仍有少量既有 `palette-direct` 分类色，改动该文件时顺手收口。
 
 ## 3. 材质：浮层只有一种配方
 

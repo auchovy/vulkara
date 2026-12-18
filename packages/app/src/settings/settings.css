@@ -144,10 +144,10 @@ html:not([data-color-scheme="dark"]) :is(.settings-surface, .settings-screen) {
   transition: none;
 }
 
-/* The settings bar heads the workspace, not the navigation column: it carries the workspace canvas so the top edge
-   reads as one piece with the page below, while the settings sidebar keeps its own surface underneath. */
+/* The bar's left segment sits over the settings sidebar: it carries the sidebar surface so the column and its head
+   read as one piece. The workspace segment stays transparent and shows the page canvas under it. */
 html [data-settings] > [data-slot="replica-titlebar"] > [data-slot="replica-titlebar-side"] {
-  background: var(--color-main, var(--v2-background-bg-base));
+  background: var(--settings-sidebar-bg);
   background-image: none;
 }
 

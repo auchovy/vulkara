@@ -1,5 +1,4 @@
 [data-component="dock-prompt"][data-kind="question"][data-variant="experimental"] {
-  --v2-question-answer-bg-selected: light-dark(#f5f8ff, #7698fd26);
   /* A bounce-0 spring sampled for CSS: with the dock's motion on, every pick and progress change eases on it, so two
      answers trading places always cross in the same frames. */
   --question-spring: linear(

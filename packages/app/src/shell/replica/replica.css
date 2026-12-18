@@ -47,29 +47,29 @@
      they sit on the window's vibrancy material, so the tints stay light enough to let it read as glass. Opaque
      windows (web) have nothing behind the chrome but the painted root, so those tints stay close to solid: a thin
      wash only greys the surface without ever reading as glass. */
-  --color-titlebar: rgb(248 245 238 / 86%);
-  --color-rail: rgb(248 245 238 / 86%);
+  --color-titlebar: color-mix(in srgb, var(--v2-background-bg-deep) 86%, transparent);
+  --color-rail: color-mix(in srgb, var(--v2-background-bg-deep) 86%, transparent);
   /* Espresso & Parchment: warm paper chrome over the parchment canvas. */
-  --color-sidebar: rgb(244 242 236 / 92%);
-  --color-main: #f9f6f0;
-  --color-composer: #fffbf5;
-  --replica-composer-fill: #fffbf5;
-  --color-hover: rgb(44 34 24 / 5%);
+  --color-sidebar: color-mix(in srgb, var(--v2-background-bg-deep) 92%, transparent);
+  --color-main: var(--v2-background-bg-base);
+  --color-composer: var(--v2-background-bg-layer-02);
+  --replica-composer-fill: var(--v2-background-bg-layer-02);
+  --color-hover: var(--v2-replica-hover);
   --color-selected: var(--v2-background-bg-layer-02);
-  --color-muted-surface: #f3efe6;
-  --color-border: rgb(122 90 50 / 18%);
-  --color-divider: rgb(122 90 50 / 9%);
-  --color-text-primary: #3a3e3f;
-  --color-text-main: #242424;
-  --color-text-secondary: #858585;
-  --color-text-tertiary: #999999;
-  --color-text-placeholder: #bfc0c2;
-  --color-icon-primary: #383c3d;
-  --color-icon-secondary: #858b89;
-  --color-accent-blue: #69b6f7;
-  --color-accent-orange: #ed641b;
-  --color-send-bg: #929596;
-  --color-send-fg: #ffffff;
+  --color-muted-surface: var(--v2-background-bg-layer-03);
+  --color-border: var(--v2-replica-border);
+  --color-divider: var(--v2-replica-divider);
+  --color-text-primary: var(--v2-replica-text-primary);
+  --color-text-main: var(--v2-replica-text-main);
+  --color-text-secondary: var(--v2-replica-text-secondary);
+  --color-text-tertiary: var(--v2-replica-text-tertiary);
+  --color-text-placeholder: var(--v2-replica-text-placeholder);
+  --color-icon-primary: var(--v2-replica-icon-primary);
+  --color-icon-secondary: var(--v2-replica-icon-secondary);
+  --color-accent-blue: var(--v2-replica-accent-blue);
+  --color-accent-orange: var(--v2-replica-accent-orange);
+  --color-send-bg: var(--v2-replica-send-bg);
+  --color-send-fg: var(--v2-replica-send-fg);
   /* The chrome reads as one material: a flat tint on the window's opaque surface. */
 
   --radius-row: var(--radius-md);
@@ -86,13 +86,12 @@
 
   /* The dock leaves 14px under the card; a taller blur would be clipped by the work area's bottom edge.
      One stroke plus two soft layers: the card lifts off the conversation without greying it. */
-  --shadow-composer:
-    0 0 0 var(--hairline) rgb(0 0 0 / 9%), 0 1px 2px rgb(0 0 0 / 5%), 0 10px 26px -14px rgb(0 0 0 / 16%);
+  --shadow-composer: var(--v2-replica-shadow-composer);
   /* The composer card's own hairline, without the glow. The queue tray above it is the same surface, so it redraws
      the edge that the card would have drawn there and leaves both drop shadows to the composer. */
-  --shadow-composer-edge: 0 0 0 var(--hairline) rgb(0 0 0 / 9%);
-  --shadow-popover: 0 6px 24px rgba(0, 0, 0, 0.1);
-  --shadow-dialog: 0 16px 44px rgba(0, 0, 0, 0.15);
+  --shadow-composer-edge: var(--v2-replica-shadow-composer-edge);
+  --shadow-popover: var(--v2-replica-shadow-popover);
+  --shadow-dialog: var(--v2-replica-shadow-dialog);
 
   display: flex;
   flex-direction: column;
@@ -142,38 +141,36 @@ html[data-os="windows"] {
   --workspace-head-height: calc(var(--titlebar-height) + var(--titlebar-views-height));
 }
 
-/* Dark mode follows the design system's neutral implementation: the canvas is a near-black (#111111) and the
-   navigation column lifts one quiet step above it (#1a1a1a). Both are pure neutral greys: the previous
+/* Dark mode follows the design system's neutral implementation: the canvas is the base surface and the
+   navigation column lifts one quiet step above it. Both are pure neutral greys: the previous
    cool-blue canvas beside a blue-violet sidebar made the split read as two different materials. */
 [data-color-scheme="dark"] [data-replica] {
   /* Dark chrome and navigation share the sidebar tone (35,35,35); the workspace settles to (25,25,25), and the composer and option fills share (45,45,45). */
-  --color-titlebar: rgb(35 35 35 / 86%);
-  --color-rail: rgb(35 35 35 / 86%);
-  --color-sidebar: rgb(35 35 35 / 95%);
-  --color-navigation: rgb(35 35 35 / 92%);
-  --color-main: #191919;
-  --color-composer: #2d2d2d;
-  --replica-composer-fill: #2d2d2d;
-  --color-hover: rgb(255 244 235 / 8%);
+  --color-titlebar: color-mix(in srgb, var(--v2-background-bg-deep) 86%, transparent);
+  --color-rail: color-mix(in srgb, var(--v2-background-bg-deep) 86%, transparent);
+  --color-sidebar: color-mix(in srgb, var(--v2-background-bg-deep) 95%, transparent);
+  --color-navigation: color-mix(in srgb, var(--v2-background-bg-deep) 92%, transparent);
+  --color-main: var(--v2-background-bg-base);
+  --color-composer: var(--v2-background-bg-layer-02);
+  --replica-composer-fill: var(--v2-background-bg-layer-02);
+  --color-hover: var(--v2-replica-hover);
   --color-selected: var(--v2-background-bg-layer-02);
   --color-muted-surface: var(--v2-background-bg-layer-01);
-  --color-border: rgb(255 244 235 / 10%);
-  --color-divider: rgb(255 244 235 / 9%);
-  --color-text-primary: var(--v2-text-text-base);
-  --color-text-main: var(--v2-text-text-base);
-  --color-text-secondary: var(--v2-text-text-muted);
-  --color-text-tertiary: var(--v2-text-text-faint);
-  --color-text-placeholder: var(--v2-text-text-faint);
-  --color-icon-primary: var(--v2-icon-icon-base);
-  --color-icon-secondary: var(--v2-icon-icon-muted);
-  --color-send-bg: var(--v2-background-bg-layer-04);
-  --color-send-fg: var(--v2-text-text-contrast);
+  --color-border: var(--v2-replica-border);
+  --color-divider: var(--v2-replica-divider);
+  --color-text-primary: var(--v2-replica-text-primary);
+  --color-text-main: var(--v2-replica-text-main);
+  --color-text-secondary: var(--v2-replica-text-secondary);
+  --color-text-tertiary: var(--v2-replica-text-tertiary);
+  --color-text-placeholder: var(--v2-replica-text-placeholder);
+  --color-icon-primary: var(--v2-replica-icon-primary);
+  --color-icon-secondary: var(--v2-replica-icon-secondary);
+  --color-send-bg: var(--v2-replica-send-bg);
+  --color-send-fg: var(--v2-replica-send-fg);
 
   /* A dark fill swallows the card's own edge, so the composer keeps a faint inner light along its boundary. */
-  --shadow-composer:
-    0 0 0 var(--hairline) rgb(255 255 255 / 10%), 0 1px 2px rgb(0 0 0 / 40%), 0 10px 26px -14px rgb(0 0 0 / 55%),
-    inset 0 var(--hairline) 0 rgb(255 255 255 / 6%);
-  --shadow-composer-edge: 0 0 0 var(--hairline) rgb(255 255 255 / 10%), inset 0 var(--hairline) 0 rgb(255 255 255 / 6%);
+  --shadow-composer: var(--v2-replica-shadow-composer);
+  --shadow-composer-edge: var(--v2-replica-shadow-composer-edge);
 }
 
 /* One titlebar split at the sidebar boundary: window controls on the left, conversation title on the right. */
@@ -195,14 +192,14 @@ html[data-replica-window="translucent"] #root:has([data-replica]) {
 html[data-replica-window="translucent"] [data-replica] {
   /* macOS 的 sidebar 材质自己就是一层带亮度补偿的浅色玻璃，CSS 的亚克力再叠一层模糊与饱和。玻璃感靠这层
      半透明暖纸色 + 系统材质的透光：90% 是既能透出壁纸冷暖、又不让亮壁纸冲淡文字的一档。 */
-  --color-rail: rgb(248 245 238 / 90%);
-  --color-sidebar: rgb(244 242 236 / 92%);
+  --color-rail: color-mix(in srgb, var(--v2-background-bg-deep) 90%, transparent);
+  --color-sidebar: color-mix(in srgb, var(--v2-background-bg-deep) 92%, transparent);
   /* 导航面与它上方那 44px 顶栏段必须是同一层：两侧都读同一个暖纸色 token，所以接缝没有任何色差。 */
-  --color-navigation: rgb(244 242 236 / 92%);
+  --color-navigation: color-mix(in srgb, var(--v2-background-bg-deep) 92%, transparent);
   /* Rows sit on glass too, so hover stays an ink wash rather than an opaque grey: at this alpha the wash keeps the
      material visible through it. Selected rows share the option fill that the rest of the UI uses to stand off
      the workspace and sidebar backgrounds. */
-  --color-hover: rgb(44 34 24 / 5%);
+  --color-hover: var(--v2-replica-hover);
   --color-selected: var(--v2-background-bg-layer-02);
   /* 标题栏和导航列是同一片材质：transparent 规则下标题栏不单独上色，所以这里跟随 rail，
      只有 reduced-transparency 分支会把这个值实体化。 */
@@ -211,13 +208,13 @@ html[data-replica-window="translucent"] [data-replica] {
 
 html[data-replica-window="translucent"][data-color-scheme="dark"] [data-replica] {
   /* 暗色玻璃要兜住亮壁纸，否则浅色文字压在透出来的亮背景上；rail 与导航列同为侧边栏灰，只差一档透明度。 */
-  --color-titlebar: rgb(35 35 35 / 90%);
-  --color-rail: rgb(35 35 35 / 90%);
-  --color-navigation: rgb(35 35 35 / 95%);
-  --color-sidebar: rgb(35 35 35 / 95%);
+  --color-titlebar: color-mix(in srgb, var(--v2-background-bg-deep) 90%, transparent);
+  --color-rail: color-mix(in srgb, var(--v2-background-bg-deep) 90%, transparent);
+  --color-navigation: color-mix(in srgb, var(--v2-background-bg-deep) 95%, transparent);
+  --color-sidebar: color-mix(in srgb, var(--v2-background-bg-deep) 95%, transparent);
   /* The glass group above redeclares these as ink washes for the light theme; without this pair a dark window
      inherits the 5% black hover and every button's fill disappears on the near-black chrome. */
-  --color-hover: rgb(255 244 235 / 8%);
+  --color-hover: var(--v2-replica-hover);
   --color-selected: var(--v2-background-bg-layer-02);
 }
 
@@ -513,7 +510,7 @@ html[data-diagram-fullscreen] [data-replica] [data-slot="replica-titlebar-rule"]
 [data-slot="replica-titlebar-panel"] {
   flex: 0 0 0;
   min-width: 0;
-  /* 顶栏三段共用画布色。主题的 bg-base 在深色下是 #242424，会在顶栏右端画出一条比 #141414 亮的带子。 */
+  /* 顶栏三段共用画布色。 */
   background: var(--color-main, var(--v2-background-bg-base));
   -webkit-app-region: no-drag;
 }
@@ -622,19 +619,19 @@ html[data-replica-window="translucent"] [data-slot="replica-titlebar"][data-empt
    that lightens in dark mode and sits as an ink wash in light mode, and the selected row takes the shared option
    fill. They are declared on the column itself so the conversation beside it keeps its tokens untouched. */
 [data-slot="replica-sidebar"] {
-  --color-hover: rgb(44 34 24 / 6%);
+  --color-hover: var(--v2-replica-hover-strong);
   --color-selected: var(--v2-background-bg-layer-02);
-  --color-text-secondary: #666666;
-  --color-text-tertiary: #8a8a8a;
-  --color-icon-secondary: #8a8a8a;
+  --color-text-secondary: var(--v2-replica-sidebar-text-secondary);
+  --color-text-tertiary: var(--v2-replica-sidebar-text-tertiary);
+  --color-icon-secondary: var(--v2-replica-sidebar-icon-secondary);
 }
 
 html[data-color-scheme="dark"] [data-slot="replica-sidebar"] {
-  --color-hover: rgb(255 244 235 / 8%);
+  --color-hover: var(--v2-replica-hover);
   --color-selected: var(--v2-background-bg-layer-02);
-  --color-text-secondary: #c2c2c2;
-  --color-text-tertiary: #8f8f8f;
-  --color-icon-secondary: #8f8f8f;
+  --color-text-secondary: var(--v2-replica-sidebar-text-secondary);
+  --color-text-tertiary: var(--v2-replica-sidebar-text-tertiary);
+  --color-icon-secondary: var(--v2-replica-sidebar-icon-secondary);
 }
 
 /* The sidebar and the content are two full-height columns of one surface with no rule between them: the column's
@@ -898,9 +895,7 @@ html[data-os="macos"] [data-slot="replica-titlebar-side"][data-collapsed] + [dat
   z-index: var(--layer-popover);
   border-radius: var(--radius-row);
   background-color: var(--color-sidebar);
-  box-shadow:
-    0 10px 24px -8px rgb(0 0 0 / 24%),
-    0 2px 6px rgb(0 0 0 / 8%);
+  box-shadow: var(--v2-replica-shadow-drag);
   will-change: transform;
 }
 
@@ -1081,7 +1076,7 @@ html[data-os="macos"] [data-slot="replica-titlebar-side"][data-collapsed] + [dat
   min-height: 0;
   flex-direction: column;
   overflow: hidden;
-  /* 工作区的底色只由主题决定：纯白或 #141414。灯效属于首页，不属于画布——它由 `[data-empty]` 自己刷一层，
+  /* 工作区的底色只由主题决定。灯效属于首页，不属于画布——它由 `[data-empty]` 自己刷一层，
      别的页面不继承。画布自己带光，等于把首页的观感复制到每个入口。 */
   background-color: var(--color-main);
   background-image: none;
@@ -1101,7 +1096,7 @@ html[data-os="macos"] [data-slot="replica-titlebar-side"][data-collapsed] + [dat
   margin-inline: auto;
 }
 
-/* A route panel would otherwise paint the theme's base layer (#161616) over the work area, so the answer
+/* A route panel would otherwise paint the theme's base layer over the work area, so the answer
    read a step lighter than the surface around it. The dark shell keeps one flat fill here, and the draft
    page's own panel takes the same fill so arriving at a new chat does not shift the shade. */
 [data-color-scheme="dark"] [data-slot="replica-main"] [data-slot="session-panel"],
@@ -1333,7 +1328,7 @@ html:not([data-os="windows"]) [data-replica] [data-slot="replica-shell"]:has(#re
   [data-component="tabs"]
   [data-slot="tabs-trigger-wrapper"]:has([data-selected]) {
   border-color: transparent;
-  /* The reference harness fills a selected tab with its markdown-tag step (#f1f3f5 / #2c2c2e) on an 8px corner,
+  /* The selected tab takes the shared option fill on an 8px corner,
      not a full capsule: the strip reads as tabs, not as pills. */
   border-radius: var(--radius-md);
   background-color: var(--v2-background-bg-layer-02);
@@ -1367,9 +1362,9 @@ html:not([data-os="windows"]) [data-replica] [data-slot="replica-shell"]:has(#re
    window opaque while keeping the same three surface levels. */
 @media (prefers-reduced-transparency: reduce) {
   html[data-replica-window="translucent"] [data-replica] {
-    --color-titlebar: rgb(248 245 238);
-    --color-rail: rgb(248 245 238);
-    --color-sidebar: rgb(244 242 236);
+    --color-titlebar: var(--v2-background-bg-deep);
+    --color-rail: var(--v2-background-bg-deep);
+    --color-sidebar: var(--v2-background-bg-deep);
   }
 
   /* A solid tint has nothing to blur; keeping the filter would only blur the surface's own edge. The selector
@@ -1382,10 +1377,10 @@ html:not([data-os="windows"]) [data-replica] [data-slot="replica-shell"]:has(#re
   }
 
   html[data-replica-window="translucent"][data-color-scheme="dark"] [data-replica] {
-    --color-titlebar: rgb(35 35 35);
-    --color-rail: rgb(35 35 35);
-    --color-sidebar: rgb(35 35 35);
-    --color-navigation: rgb(35 35 35);
+    --color-titlebar: var(--v2-background-bg-deep);
+    --color-rail: var(--v2-background-bg-deep);
+    --color-sidebar: var(--v2-background-bg-deep);
+    --color-navigation: var(--v2-background-bg-deep);
     /* Dark mode clears the frame so the shell can carry the navigation surface; an opaque window paints it. */
     background: var(--color-rail);
   }
@@ -1394,12 +1389,12 @@ html:not([data-os="windows"]) [data-replica] [data-slot="replica-shell"]:has(#re
      tints the window through the material behind a solid page. */
   html[data-replica-window="translucent"]:has([data-replica]),
   html[data-replica-window="translucent"] #root:has([data-replica]) {
-    background-color: rgb(249 246 240) !important;
+    background-color: var(--v2-background-bg-base) !important;
   }
 
   html[data-replica-window="translucent"][data-color-scheme="dark"]:has([data-replica]),
   html[data-replica-window="translucent"][data-color-scheme="dark"] #root:has([data-replica]) {
-    background-color: rgb(25 25 25) !important;
+    background-color: var(--v2-background-bg-base) !important;
   }
 
   /* Translucent mode clears these elements so the frame tint shows through once. With solid tints each paints its
@@ -1427,11 +1422,11 @@ html:not([data-os="windows"]) [data-replica] [data-slot="replica-shell"]:has(#re
    divider up so the panel edge stays visible. */
 @media (prefers-contrast: more) {
   [data-replica] {
-    --color-divider: #cfc5b4;
+    --color-divider: var(--v2-replica-divider-strong);
   }
 
   [data-color-scheme="dark"] [data-replica] {
-    --color-divider: rgb(255 244 235 / 32%);
+    --color-divider: var(--v2-replica-divider-strong);
   }
 }
 
@@ -1450,12 +1445,12 @@ html[data-replica-window="translucent"][data-color-scheme] [data-replica] {
    wallpaper loses its detail and the chrome sits a step away from the opaque conversation. Windows keeps an opaque
    window instead — a solid rail, no transparency and no light wash. */
 html[data-replica-window="translucent"][data-os="windows"]:not([data-color-scheme="dark"]) [data-replica] {
-  --color-rail: #f8f5ee;
+  --color-rail: var(--v2-background-bg-deep);
   background: var(--color-rail);
 }
 
 html[data-replica-window="translucent"][data-os="windows"][data-color-scheme="dark"] [data-replica] {
-  --color-rail: #232323;
+  --color-rail: var(--v2-background-bg-deep);
   background: transparent;
 }
 
@@ -1473,12 +1468,8 @@ html[data-replica-window="translucent"] [data-slot="replica-main"] {
 
 /* The workspace canvas sits a step below the navigation surface: the design system's near-black rather than the
    chrome tint. Only the main column is retinted; dialogs and menus portal outside it. */
-html[data-replica-window="translucent"][data-color-scheme="dark"] [data-slot="replica-main"] {
-  --v2-background-bg-base: rgb(25 25 25);
-}
-
 /* Painted explicitly as well: the dark shell normally forces these panels transparent so they inherit the canvas,
-   which would keep the design-system tone and ignore the variable above. */
+   which would keep the design-system tone and ignore the workspace surface token. */
 html[data-replica-window="translucent"][data-color-scheme="dark"]
   [data-slot="replica-main"] :is(
     [data-component="new-session"],
@@ -1487,7 +1478,7 @@ html[data-replica-window="translucent"][data-color-scheme="dark"]
     [data-slot="page-panel"],
     [data-testid="settings-screen"]
   ) {
-  background-color: rgb(25 25 25);
+  background-color: var(--v2-background-bg-base);
 }
 
 /* A new chat keeps the panel transparent: the welcome is drawn over the canvas wash behind the mark, and an opaque
@@ -1598,12 +1589,12 @@ html[data-replica-window="translucent"][data-color-scheme="dark"] [data-slot="re
    again, because nothing below the chrome should let the desktop through. */
 html[data-replica-window="translucent"][data-os="windows"]:not([data-color-scheme="dark"]):has([data-replica]),
 html[data-replica-window="translucent"][data-os="windows"]:not([data-color-scheme="dark"]) #root:has([data-replica]) {
-  background-color: #f8f5ee !important;
+  background-color: var(--v2-background-bg-deep) !important;
 }
 
 html[data-replica-window="translucent"][data-os="windows"][data-color-scheme="dark"]:has([data-replica]),
 html[data-replica-window="translucent"][data-os="windows"][data-color-scheme="dark"] #root:has([data-replica]) {
-  background-color: #232323 !important;
+  background-color: var(--v2-background-bg-deep) !important;
 }
 
 /* The window bar is opaque where it heads the workspace: that segment sits over the canvas, which is already
@@ -1646,12 +1637,12 @@ html[data-replica-window="translucent"] [data-slot="replica-titlebar"] {
 html[data-os="windows"] [data-slot="replica-titlebar-main"] {
   /* The window is opaque, so a translucent tint has nothing to reveal: the 8% alpha only let the window's own
      background sit under a caption band that is native window chrome. Same colour, without the alpha. */
-  background: rgb(from var(--color-sidebar) r g b / 1);
+  background: var(--v2-background-bg-deep);
 }
 
 /* A new chat keeps the same strip instead of painting the canvas wash across it. */
 html[data-os="windows"] [data-slot="replica-titlebar"][data-empty] [data-slot="replica-titlebar-main"] {
-  background-color: rgb(from var(--color-sidebar) r g b / 1);
+  background-color: var(--v2-background-bg-deep);
   background-image: none;
 }
 
@@ -1667,7 +1658,7 @@ html[data-os="windows"] [data-slot="replica-titlebar-main"] > [data-slot="replic
 html[data-os="windows"] [data-slot="replica-titlebar-side"] {
   justify-content: flex-start;
   /* The strip is one opaque band across all three columns, so every segment carries the same solid tint. */
-  background: rgb(from var(--color-sidebar) r g b / 1);
+  background: var(--v2-background-bg-deep);
 }
 
 /* The workspace sits on the navigation surface, so the panel's rounded corner reads against it instead of against a
@@ -1739,7 +1730,7 @@ html[data-os="windows"] [data-replica] #review-panel [data-slot="tabs-list"] {
 /* The bar segment that reserves the side panel's width is still part of the caption strip, so it wears the strip's
    fill instead of the panel's darker base: the window buttons sit on one unbroken band across the whole window. */
 html[data-os="windows"] [data-slot="replica-titlebar-panel"] {
-  background: rgb(from var(--color-sidebar) r g b / 1);
+  background: var(--v2-background-bg-deep);
 }
 
 /* The toggle's glyph carries a one-pixel lift that suits the macOS header; on the Windows caption row it leaves the

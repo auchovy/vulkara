@@ -110,12 +110,12 @@ img[data-slot="artifact-media"] {
 }
 
 [data-slot="artifact-video-fullscreen"] {
-  color: #ffffff;
+  color: var(--v2-text-text-contrast);
 }
 
 [data-slot="artifact-video-fullscreen"]:hover > span,
 [data-slot="artifact-video-fullscreen"]:focus-visible > span {
-  background-color: rgb(0 0 0 / 0.55);
+  background-color: var(--v2-media-hover-bg);
 }
 
 [data-slot="artifact-stage"][data-zoom="fit"] [data-slot="artifact-media"] {

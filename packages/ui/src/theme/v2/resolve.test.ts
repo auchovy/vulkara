@@ -1,17 +1,56 @@
 import { describe, expect, test } from "bun:test"
 import { contrastRatio } from "../color"
 import type { DesktopTheme, HexColor, ResolvedV2Theme } from "../types"
-import { resolveThemeV2, resolveThemeVariantV2 } from "./resolve"
+import { resolveThemeVariantV2 } from "./resolve"
 
-const theme: DesktopTheme = await Bun.file(new URL("../themes/oc-2.json", import.meta.url)).json()
+const css = (
+  await Bun.file(new URL("../../styles/tokens/theme.css", import.meta.url)).text()
+).replace(/\/\*[\s\S]*?\*\//g, "")
+
+function tokensIn(selector: string): ResolvedV2Theme {
+  const start = css.indexOf(`${selector} {`)
+
+  if (start === -1) throw new Error(`Missing ${selector} block in theme.css`)
+
+  let depth = 0
+  let end = start
+
+  for (let i = css.indexOf("{", start); i < css.length; i++) {
+    if (css[i] === "{") depth++
+    else if (css[i] === "}" && --depth === 0) {
+      end = i
+      break
+    }
+  }
+
+  return Object.fromEntries(
+    [...css.slice(start, end).matchAll(/--(v2-[\w-]+)\s*:\s*([^;]+);/g)].map((match) => [
+      match[1]!,
+      match[2]!.replace(/\s+/g, " ").trim(),
+    ]),
+  )
+}
+
+const root = tokensIn(":root")
+
+const oc2: Record<"light" | "dark", ResolvedV2Theme> = {
+  light: root,
+  dark: { ...root, ...tokensIn('[data-color-scheme="dark"]') },
+}
+
+// A bundled theme with only a palette exercises the generated ramps custom themes fall back to.
+const custom: DesktopTheme = await Bun.file(new URL("../themes/amoled.json", import.meta.url)).json()
+
+const fallback = (mode: "light" | "dark") =>
+  resolveThemeVariantV2({ ...custom[mode], v2Overrides: undefined }, mode === "dark")
 
 describe("icon emphasis", () => {
   test.each(["light", "dark"] as const)("OC-2 %s icons increase in contrast from faint to base", (mode) => {
-    expectIconEmphasis(resolveThemeV2(theme)[mode])
+    expectIconEmphasis(oc2[mode])
   })
 
   test.each([false, true])("custom theme fallbacks preserve icon emphasis (dark: %s)", (dark) => {
-    expectIconEmphasis(resolveThemeVariantV2({ ...theme[dark ? "dark" : "light"], v2Overrides: undefined }, dark))
+    expectIconEmphasis(fallback(dark ? "dark" : "light"))
   })
 })
 
@@ -34,10 +73,7 @@ describe("input elevation", () => {
   ] as const)(
     "$mode matches Figma in OC-2 and custom-theme fallbacks without changing buttons",
     ({ mode, input, button }) => {
-      for (const tokens of [
-        resolveThemeV2(theme)[mode],
-        resolveThemeVariantV2({ ...theme[mode], v2Overrides: undefined }, mode === "dark"),
-      ]) {
+      for (const tokens of [oc2[mode], fallback(mode)]) {
         expect(tokens["v2-elevation-input"]).toBe(input)
         expect(tokens["v2-elevation-button-neutral"]).toBe(button)
       }

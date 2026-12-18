@@ -37,13 +37,13 @@ export const lineCommentStyles = `
 }
 
 [data-component="line-comment"] [data-slot="icon-svg"] {
-  color: var(--white);
+  color: var(--v2-text-text-contrast);
 }
 
 [data-component="line-comment"] [data-slot="line-comment-icon"] {
   width: 12px;
   height: 12px;
-  color: var(--white);
+  color: var(--v2-text-text-contrast);
 }
 
 [data-component="line-comment"] [data-slot="line-comment-button"]:focus {

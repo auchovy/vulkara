@@ -1082,35 +1082,35 @@
 }
 
 .explore-market-tile[data-tone="0"] {
-  background: #2f66d0;
+  background: var(--v2-explore-tone-0);
 }
 
 .explore-market-tile[data-tone="1"] {
-  background: #5b46d9;
+  background: var(--v2-explore-tone-1);
 }
 
 .explore-market-tile[data-tone="2"] {
-  background: #2b7a4b;
+  background: var(--v2-explore-tone-2);
 }
 
 .explore-market-tile[data-tone="3"] {
-  background: #c47a12;
+  background: var(--v2-explore-tone-3);
 }
 
 .explore-market-tile[data-tone="4"] {
-  background: #0f8f8a;
+  background: var(--v2-explore-tone-4);
 }
 
 .explore-market-tile[data-tone="5"] {
-  background: #c04a5c;
+  background: var(--v2-explore-tone-5);
 }
 
 .explore-market-tile[data-tone="6"] {
-  background: #4a5568;
+  background: var(--v2-explore-tone-6);
 }
 
 .explore-market-tile[data-tone="7"] {
-  background: #a03bd6;
+  background: var(--v2-explore-tone-7);
 }
 
 /* A skill without its own mark keeps the shared glyph on its generated colour, so every skill row reads as a skill. */
