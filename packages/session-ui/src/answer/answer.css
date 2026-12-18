@@ -110,8 +110,7 @@
 .answer-scope
   [data-slot="user-message-text"]
   .answer-input-markdown
-  > [data-markdown-block]
-  + [data-markdown-block]
+  > [data-markdown-block]:not(:first-child)
   > :first-child {
   margin-block-start: 8px;
 }

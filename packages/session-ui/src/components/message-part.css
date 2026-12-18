@@ -273,8 +273,9 @@
       margin-block-start: 0;
     }
 
-    /* A long prompt arrives as several markdown blocks; the seam between them keeps the same gap. */
-    [data-component="markdown"] > [data-markdown-block] + [data-markdown-block] > :first-child {
+    /* A long prompt arrives as several markdown blocks; the seam between them keeps the same gap.
+       The block is never the first child of the markdown wrapper, which avoids a sibling invalidation set. */
+    [data-component="markdown"] > [data-markdown-block]:not(:first-child) > :first-child {
       margin-block-start: 8px;
     }
 
