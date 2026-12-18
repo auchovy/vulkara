@@ -772,24 +772,20 @@ html[data-os="macos"] [data-slot="replica-titlebar-side"][data-collapsed] + [dat
   /* Reaching either end must stop hard: `contain` still lets the column bounce its own rows, which reads as the list
      jumping at the edge. */
   overscroll-behavior-y: none;
-  --sidebar-fade: 20px;
-  --sidebar-fade-top: 0px;
-  --sidebar-fade-bottom: 0px;
-  mask-image: linear-gradient(
-    to bottom,
-    transparent 0,
-    black var(--sidebar-fade-top),
-    black calc(100% - var(--sidebar-fade-bottom)),
-    transparent 100%
-  );
 }
 
+/* Set the mask directly in each state instead of toggling custom properties: a custom property declared on the scroll
+   container is inherited by every row, so each edge change restyled the whole list. */
 [data-slot="replica-sidebar-scroll"][data-fade-top] {
-  --sidebar-fade-top: var(--sidebar-fade);
+  mask-image: linear-gradient(to bottom, transparent 0, black 20px, black 100%, transparent 100%);
 }
 
 [data-slot="replica-sidebar-scroll"][data-fade-bottom] {
-  --sidebar-fade-bottom: var(--sidebar-fade);
+  mask-image: linear-gradient(to bottom, transparent 0, black 0, black calc(100% - 20px), transparent 100%);
+}
+
+[data-slot="replica-sidebar-scroll"][data-fade-top][data-fade-bottom] {
+  mask-image: linear-gradient(to bottom, transparent 0, black 20px, black calc(100% - 20px), transparent 100%);
 }
 
 /* A project row turns one chevron instead of swapping two glyphs, and its sessions fold under it by grid rows: the
