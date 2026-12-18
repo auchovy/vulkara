@@ -1107,6 +1107,33 @@ for (const [label, lines] of selectAllDeletes) {
   })
 }
 
+story("keeps shift+enter inside an open fenced block", async ({ mount, page }) => {
+  const component = await mount("vulkara-composer-flow--empty-draft")
+  const input = component.getByRole("textbox", { name: "Prompt", exact: true })
+  await input.click()
+  await page.keyboard.type("```js")
+  await page.keyboard.press("Shift+Enter")
+  await page.waitForTimeout(300)
+  await page.keyboard.type("const a = 1")
+  await page.keyboard.press("Shift+Enter")
+  await page.waitForTimeout(300)
+  await page.keyboard.type("const b = 2")
+  await page.waitForTimeout(300)
+
+  const block = input.locator("[data-md-code-block]")
+  await expect(block).toHaveCount(1)
+  await expect(block).toContainText("const a = 1")
+  await expect(block).toContainText("const b = 2")
+  expect(
+    await input.evaluate((element) => {
+      const selection = window.getSelection()
+      const current = element.querySelector("[data-md-code-block]")
+
+      return !!selection?.anchorNode && !!current?.contains(selection.anchorNode)
+    }),
+  ).toBe(true)
+})
+
 story("keeps a rendered inline chip frozen when a tick is typed before it", async ({ mount, page }) => {
   const component = await mount("vulkara-composer-flow--empty-draft")
   const input = component.getByRole("textbox", { name: "Prompt", exact: true })

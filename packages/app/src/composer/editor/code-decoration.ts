@@ -120,9 +120,9 @@ export function createCodeDecoration(editor: HTMLElement) {
 
     if (!language || !isSupportedLanguage(language)) return
 
-    const source = text.slice(block.start, block.end).replaceAll(PLACEHOLDER, "")
+    const source = text.slice(block.start, block.end)
 
-    if (!source.trim()) return
+    if (!source.replaceAll(PLACEHOLDER, "").trim()) return
 
     const key = `${language}\u0000${source}`
     let lines = tokenCache.get(key)
@@ -1564,9 +1564,9 @@ function collectGap(text: string, from: number, to: number, segments: Segment[],
   }
 
   if (fence !== undefined && bodyStart !== undefined) {
-    // An open fence runs to the end of the draft (or to the next frozen unit); trailing whitespace adds
-    // no body line of its own.
-    const end = Math.max(bodyStart, text.slice(0, to).replace(/\s+$/, "").length)
+    // An open fence runs to the end of the draft (or to the next frozen unit), blank lines included, so a
+    // newline typed at the end stays inside the block instead of moving the caret out of it.
+    const end = Math.max(bodyStart, to)
     segments.push({ kind: "block", start: bodyStart, end })
   }
 }
@@ -1642,7 +1642,7 @@ function emptyFenceRange(segments: Segment[], source: string) {
 }
 
 function isEmptyBlock(source: string, segment: Segment) {
-  return source.slice(segment.start, segment.end).replaceAll(PLACEHOLDER, "") === ""
+  return isBlank(source.slice(segment.start, segment.end))
 }
 
 function isBlank(text: string) {
@@ -1997,7 +1997,7 @@ function domFrozenPlan(editor: HTMLElement, text: string): FrozenPlan {
         { kind: "fence", start: closed.closeStart, end: closed.closeEnd },
       )
     } else {
-      const end = Math.max(contentRange.start, Math.min(limit, text.slice(0, limit).replace(/\s+$/, "").length))
+      const end = Math.max(contentRange.start, limit)
       fixed.push({ start: openRange.start, end })
       segments.push(
         { kind: "fence", start: openRange.start, end: openRange.end },
