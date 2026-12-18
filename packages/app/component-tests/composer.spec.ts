@@ -819,6 +819,7 @@ async function typeFenceLines(input: Locator, page: Page, lines: string[]) {
 
   for (const [index, line] of lines.entries()) {
     await page.keyboard.type(line)
+
     if (index >= lines.length - 1) continue
 
     await page.keyboard.press("Shift+Enter")
@@ -891,6 +892,7 @@ story("keeps a lone run of ticks visible while typing", async ({ mount, page }) 
   const component = await mount("vulkara-composer-flow--empty-draft")
   const input = component.getByRole("textbox", { name: "Prompt", exact: true })
   await input.click()
+
   for (const char of ["`", "`", "`", "`"]) {
     await page.keyboard.type(char)
     // The tick renders on the next frame: that is where the run used to collapse into a hidden marker.
@@ -923,6 +925,17 @@ story("keeps the caret visible after closing inline code", async ({ mount, page 
 
   expect(caret.marker).toBe(false)
   expect(caret.height).toBeGreaterThan(0)
+
+  // Forward-deleting the placeholder after the chip must not leave the caret without a line box.
+  await page.keyboard.press("Delete")
+  await page.waitForTimeout(200)
+  expect(
+    await input.evaluate(() => {
+      const selection = window.getSelection()
+
+      return selection?.rangeCount ? selection.getRangeAt(0).getBoundingClientRect().height : 0
+    }),
+  ).toBeGreaterThan(0)
 })
 
 story("paints the draft's inline and fenced code on the answer's shared surface", async ({ mount, page }) => {
@@ -936,6 +949,7 @@ story("paints the draft's inline and fenced code on the answer's shared surface"
 
     return { background: style.backgroundColor, radius: style.borderRadius, weight: style.fontWeight }
   })
+
   expect(inline).toEqual({ background: "rgb(233, 234, 234)", radius: "4px", weight: "400" })
 
   const block = await input.locator("[data-md-code-block]").evaluate((element) => {
@@ -943,6 +957,7 @@ story("paints the draft's inline and fenced code on the answer's shared surface"
 
     return { background: style.backgroundColor, radius: style.borderRadius, weight: style.fontWeight }
   })
+
   expect(block).toEqual({ background: "rgb(233, 234, 234)", radius: "8px", weight: "400" })
 })
 
@@ -994,6 +1009,7 @@ story("keeps the caret after an inline chip while typing continues", async ({ mo
     await input.evaluate((element) => {
       const selection = window.getSelection()
       const range = selection?.rangeCount ? selection.getRangeAt(0) : undefined
+
       if (!range) return undefined
 
       const before = range.cloneRange()
@@ -1014,10 +1030,12 @@ story("still expands a lone fence into an empty block on a committed line", asyn
   await expect(input.locator("[data-md-code-block]")).toHaveText("code")
 })
 
-for (const [label, lines] of [
+const selectAllDeletes: [string, string[]][] = [
   ["plain text", ["hello"]],
   ["a fenced block", ["```js", "const a = 1", "```", "tail"]],
-] as [string, string[]][]) {
+]
+
+for (const [label, lines] of selectAllDeletes) {
   story(`undoes a select-all delete of ${label}`, async ({ mount, page }) => {
     const component = await mount("vulkara-composer-flow--empty-draft")
     const input = component.getByRole("textbox", { name: "Prompt", exact: true })
@@ -1032,3 +1050,93 @@ for (const [label, lines] of [
     await expect(input).toHaveText(lines.join("\n"))
   })
 }
+
+story("keeps a rendered inline chip frozen when a tick is typed before it", async ({ mount, page }) => {
+  const component = await mount("vulkara-composer-flow--empty-draft")
+  const input = component.getByRole("textbox", { name: "Prompt", exact: true })
+  await input.click()
+  await page.keyboard.type("`code`")
+  await page.waitForTimeout(300)
+  await page.keyboard.press("Home")
+  await page.keyboard.type("`")
+  await page.waitForTimeout(300)
+
+  await expect(input.locator("[data-md-code]")).toHaveCount(1)
+  await expect(input.locator("[data-md-code]")).toHaveText("code")
+  await expect(input).toHaveText("``code`")
+})
+
+story("keeps a rendered inline chip frozen when code is pasted after it", async ({ mount, page }) => {
+  const component = await mount("vulkara-composer-flow--empty-draft")
+  const input = component.getByRole("textbox", { name: "Prompt", exact: true })
+  await input.click()
+  await page.keyboard.type("`a`")
+  await page.waitForTimeout(300)
+  await input.evaluate((element) => {
+    const data = new DataTransfer()
+    data.setData("text/plain", "`b`")
+    element.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }))
+  })
+  await page.waitForTimeout(300)
+
+  await expect(input.locator("[data-md-code]")).toHaveCount(2)
+  await expect(input.locator("[data-md-code]").first()).toHaveText("a")
+  await expect(input.locator("[data-md-code]").last()).toHaveText("b")
+})
+
+story("keeps a rendered block frozen when a closing fence is typed inside it", async ({ mount, page }) => {
+  const component = await mount("vulkara-composer-flow--empty-draft")
+  const input = component.getByRole("textbox", { name: "Prompt", exact: true })
+  await typeFenceLines(input, page, ["```js", "a", "```"])
+  await page.waitForTimeout(300)
+
+  await input.locator("[data-md-code-block]").click()
+  await page.keyboard.press("End")
+  await page.keyboard.press("Shift+Enter")
+  await page.keyboard.type("b")
+  await page.keyboard.press("Shift+Enter")
+  await page.keyboard.type("```")
+  await page.waitForTimeout(400)
+
+  await expect(input.locator("[data-md-code-block]")).toHaveCount(1)
+  await expect(input.locator("[data-md-code-block]")).toContainText("```")
+  await expect(input.locator("[data-md-marker-block]")).toHaveCount(2)
+})
+
+story("exits a closed fenced block downward and types below it", async ({ mount, page }) => {
+  const component = await mount("vulkara-composer-flow--empty-draft")
+  const input = component.getByRole("textbox", { name: "Prompt", exact: true })
+  await typeFenceLines(input, page, ["```js", "const a = 1", "```"])
+  await page.waitForTimeout(300)
+
+  await page.keyboard.press("ArrowDown")
+  await page.keyboard.type("tail")
+
+  await expect(input.locator("[data-md-code-block]")).toHaveText("const a = 1")
+  await expect(input).toHaveText("```js\nconst a = 1\n```\ntail")
+})
+
+story("keeps the caret visible in an empty block and after a closing fence", async ({ mount, page }) => {
+  const component = await mount("vulkara-composer-flow--empty-draft")
+  const input = component.getByRole("textbox", { name: "Prompt", exact: true })
+  await input.click()
+
+  const caretHeight = () =>
+    input.evaluate(() => {
+      const selection = window.getSelection()
+
+      return selection?.rangeCount ? selection.getRangeAt(0).getBoundingClientRect().height : 0
+    })
+
+  await page.keyboard.type("```js")
+  await page.keyboard.press("Shift+Enter")
+  await page.waitForTimeout(300)
+  expect(await caretHeight()).toBeGreaterThan(0)
+
+  await page.keyboard.type("code")
+  await page.keyboard.press("Shift+Enter")
+  await page.keyboard.type("```")
+  await page.waitForTimeout(300)
+  await expect(input.locator("[data-md-code-block]")).toHaveText("code")
+  expect(await caretHeight()).toBeGreaterThan(0)
+})

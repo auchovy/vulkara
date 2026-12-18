@@ -16,7 +16,14 @@ type Segment = {
 /** A rendered code range that later edits must not re-parse. */
 type Guard = { start: number; end: number }
 
+/** Everything the DOM already renders as code: full ranges are opaque to the parser, segments restore them. */
+type FrozenPlan = { fixed: Guard[]; segments: Segment[] }
+
 type Caret = { start: number; end: number; direction: "forward" | "backward" }
+
+type CaretPoint = { node: Node; offset: number }
+
+type BoundaryRange = { range: Range; beforeMarker?: HTMLElement }
 
 /** One source-level undo step: the draft and caret as they were before an edit. */
 type Snapshot = { text: string; caret: Caret | undefined }
@@ -27,8 +34,11 @@ type Snapshot = { text: string; caret: Caret | undefined }
 const CODE_HIGHLIGHT = "composer-md-code"
 
 /** A typing pause renders the draft. Short enough to read as immediate, long enough not to churn the
- * editable DOM on every keystroke. */
+ *  editable DOM on every keystroke. */
 const IDLE = 150
+
+/** Viewport-confined caret boxes come from a zero-width text node; it never belongs to the draft. */
+const PLACEHOLDER = "\u200B"
 
 export function createCodeDecoration(editor: HTMLElement) {
   let frame: number | undefined
@@ -49,7 +59,9 @@ export function createCodeDecoration(editor: HTMLElement) {
 
   const paint = (text: string, segments: Segment[]) => {
     clearPaint()
+
     if (!text.trim()) return
+
     if (typeof CSS === "undefined" || !CSS.highlights) return
 
     const nodes = textNodes(editor)
@@ -58,6 +70,7 @@ export function createCodeDecoration(editor: HTMLElement) {
     for (const segment of segments) {
       if (segment.kind !== "code" || !segment.content) continue
       const range = toRange(nodes, segment.content.start, segment.content.end)
+
       // A chip already paints this range. A highlight paints a square rect over the element background and
       // takes no radius, so registering both refills the chip's rounded notch and splits its tint in two.
       if (range && !inChip(range)) ranges.push(range)
@@ -74,34 +87,78 @@ export function createCodeDecoration(editor: HTMLElement) {
     paint(text, view(text))
   }
 
-  // The text of the last rendered draft. Mutation records arrive after `decorating` is clear, so this is
-  // what stops a render from scheduling the next one forever.
+  // The text of the last rendered draft without the zero-width caret placeholders. Mutation records arrive
+  // after `decorating` is clear, so this is what stops a render from scheduling the next one forever.
   let decoratedText: string | undefined
 
-  // The frozen ranges come from the decoration itself. The browser has already applied the edit to those
-  // nodes, so their spans say exactly where the rendered code is now; guessing the edit from a text diff
-  // broke as soon as it sat between two identical runs of backticks.
-  const frozenRanges = () =>
-    [...editor.querySelectorAll("[data-md-code-block], [data-md-code]")].flatMap((element): Guard[] => {
-      const start = elementStart(editor, element)
-      const end = elementEnd(editor, element)
+  const cleanText = () => (editor.textContent ?? "").replaceAll(PLACEHOLDER, "")
 
-      return start !== undefined && end !== undefined ? [{ start, end }] : []
-    })
+  const replaceText = (node: Text, next: string, mapOffset: (offset: number) => number) => {
+    const selection = window.getSelection()
+    const anchorNode = selection?.anchorNode
+    const focusNode = selection?.focusNode
+    const anchor = anchorNode === node ? mapOffset(selection!.anchorOffset) : undefined
+    const focus = focusNode === node ? mapOffset(selection!.focusOffset) : undefined
 
-  // The one reading of the draft every caller shares. Rendering, deleting and painting must all see the code
-  // that is already on screen as text, or an edit path reads a frozen line as syntax and acts on the wrong
-  // range: a backtick typed inside a block once made backspace delete the whole block.
-  const view = (text: string) => collect(maskGuards(text, frozenRanges()))
+    node.data = next
+
+    if (anchor !== undefined && focus !== undefined) selection?.setBaseAndExtent(node, anchor, node, focus)
+    else if (anchor !== undefined && focusNode) selection?.setBaseAndExtent(node, anchor, focusNode, selection.focusOffset)
+    else if (focus !== undefined && anchorNode)
+      selection?.setBaseAndExtent(anchorNode, selection.anchorOffset, node, focus)
+  }
+
+  const stripPlaceholders = () => {
+    let stripped = false
+
+    for (const entry of textNodes(editor)) {
+      const node = entry.node
+
+      if (!node.data.includes(PLACEHOLDER)) continue
+      const previous = node.data
+      replaceText(node, previous.replaceAll(PLACEHOLDER, ""), (offset) =>
+        previous.slice(0, offset).replaceAll(PLACEHOLDER, "").length,
+      )
+      stripped = true
+    }
+
+    return stripped
+  }
+
+  // A block's opening fence line cannot take text on the same line: when an edit leaves text right
+  // before its line start, finish that line so the fence stays a fence.
+  const separateOpeningFence = () => {
+    for (const marker of Array.from(editor.querySelectorAll<HTMLElement>("[data-md-marker-block]"))) {
+      const next = nextElementSibling(marker)
+
+      if (next?.dataset.mdCodeBlock === undefined) continue
+      let previous = marker.previousSibling
+
+      while (previous && previous.nodeType === Node.TEXT_NODE && !(previous.textContent ?? ""))
+        previous = previous.previousSibling
+
+      if (!(previous instanceof Text)) continue
+      const node = previous
+
+      if (node.data.endsWith("\n")) continue
+      replaceText(node, `${node.data}\n`, (offset) => offset)
+    }
+  }
+
+  // A rendered unit is frozen as a whole, markers included. Parsing only the gaps between them keeps a newly
+  // typed tick or fence from pairing with an already rendered one, and keeps an old chip or block intact when
+  // syntax outside it changes.
+  const view = (text: string, caret?: number) => collect(text, domFrozenPlan(editor, text), caret)
 
   const undecorate = (restoreCaret = true) => {
     const decorated = Array.from(
       editor.querySelectorAll("[data-md-marker], [data-md-marker-block], [data-md-code-block], [data-md-code]"),
     )
+
     if (decorated.length === 0) return
 
     decoratedText = undefined
-    const caret = restoreCaret ? capture(editor) : undefined
+    const caret = restoreCaret ? capture(editor, true) : undefined
     decorating = true
 
     // Unwrap instead of replacing with a fresh text node: the text nodes keep their identity, which keeps
@@ -110,6 +167,7 @@ export function createCodeDecoration(editor: HTMLElement) {
     editor.normalize()
 
     decorating = false
+
     if (caret) restore(editor, caret)
     refreshPaint()
   }
@@ -127,9 +185,11 @@ export function createCodeDecoration(editor: HTMLElement) {
     const now = performance.now()
     const continues = mergeable && past.length > 0 && now - lastEditAt < 700
     lastEditAt = now
+
     if (continues) return
 
-    past.push({ text: editor.textContent ?? "", caret: capture(editor) })
+    past.push({ text: cleanText(), caret: capture(editor, true) })
+
     if (past.length > 40) past.shift()
     future = []
   }
@@ -141,9 +201,8 @@ export function createCodeDecoration(editor: HTMLElement) {
 
     if (snapshot.caret) restore(editor, snapshot.caret)
     else {
-      const at = caretPoint(textNodes(editor), 0)
-      if (at) window.getSelection()?.setBaseAndExtent(at.node, at.offset, at.node, at.offset)
-      else window.getSelection()?.collapse(editor, 0)
+      const at = placePoint(0, true)
+      window.getSelection()?.setBaseAndExtent(at.node, at.offset, at.node, at.offset)
     }
 
     // The draft lives outside this element, so the controller only learns about the restore from an input event.
@@ -152,70 +211,75 @@ export function createCodeDecoration(editor: HTMLElement) {
 
   const undoStep = () => {
     const snapshot = past.pop()
+
     if (!snapshot) return
 
-    future.push({ text: editor.textContent ?? "", caret: capture(editor) })
+    future.push({ text: cleanText(), caret: capture(editor, true) })
     applySnapshot(snapshot)
   }
 
   const redoStep = () => {
     const snapshot = future.pop()
+
     if (!snapshot) return
 
-    past.push({ text: editor.textContent ?? "", caret: capture(editor) })
+    past.push({ text: cleanText(), caret: capture(editor, true) })
     applySnapshot(snapshot)
   }
 
   // Render from the end of the draft, so wrapping one fragment cannot move the offsets of the next one.
   const firstToLast = (a: Segment, b: Segment) => b.start - a.start
 
-  // Rendered code is locked. While the caret sits inside it, the block already styles whatever is typed, so
-  // re-rendering would only re-parse the characters just typed and let the block move under them.
-  const caretInsideCode = () => {
+  const currentCaret = () => {
     const selection = window.getSelection()
-    const node = selection?.anchorNode
-    if (!node || !editor.contains(node)) return false
 
-    const element = node instanceof Element ? node : node.parentElement
+    if (!selection?.rangeCount || !selection.isCollapsed) return
+    const node = selection.anchorNode
 
-    return Boolean(element?.closest("[data-md-code-block], [data-md-code]"))
+    if (!node || !editor.contains(node)) return
+
+    return textOffset(editor, node, selection.anchorOffset)
   }
 
   const decorate = () => {
     if (disposed || composing) return
 
-    const text = editor.textContent ?? ""
+    const clean = cleanText()
 
-    if (caretInsideCode()) {
-      decoratedText = text
-      refreshPaint()
+    // A no-op render must not strip and re-insert placeholders: that mutation would schedule the next render.
+    if (decoratedText === clean) {
+      if (hasDecoration()) return
 
-      return
+      const needsDecoration =
+        clean.includes("`") &&
+        collect(clean, { fixed: [], segments: [] }, currentCaret()).some(
+          (segment) => segment.kind === "fence" || segment.kind === "tick",
+        )
+
+      if (!needsDecoration) return
     }
-    // Scan what is left to parse with the frozen ranges masked out, so code already rendered never re-matches.
-    const segments = view(text)
+
+    const caret = capture(editor, true)
+    stripPlaceholders()
+    const text = editor.textContent ?? ""
+    const segments = view(text, caret?.start)
     const fences = segments.filter((segment) => segment.kind === "fence")
     const ticks = segments.filter((segment) => segment.kind === "tick")
     const blocks = segments.filter((segment) => segment.kind === "block")
     const codes = segments.filter((segment) => segment.kind === "code" && segment.content)
 
-    if (!text.trim() || (fences.length === 0 && ticks.length === 0)) {
-      undecorate()
-      refreshPaint()
+    if (fences.length === 0 && ticks.length === 0) {
+      if (hasDecoration()) {
+        undecorate(false)
+
+        if (caret) restore(editor, caret)
+        refreshPaint()
+      } else if (caret) restore(editor, caret)
+      decoratedText = text
 
       return
     }
 
-    // The rendered form already matches this text; only a real edit should rebuild it.
-    if (
-      decoratedText === text &&
-      editor.querySelector(
-        "[data-md-marker], [data-md-marker-block], [data-md-code-block], [data-md-code]",
-      )
-    )
-      return
-
-    const caret = capture(editor)
     undecorate(false)
     decorating = true
 
@@ -225,14 +289,16 @@ export function createCodeDecoration(editor: HTMLElement) {
       // Markers must collapse before the code chip is resolved: hiding a tick rewrites the text nodes,
       // and a chip range read after that can swallow the following character.
       for (const segment of fences.sort(firstToLast)) hideFence(segment)
+
       // Only the ticks of an inline chip are locked: they are syntax with no content, so a caret inside
       // them would type into hidden text. A fence line stays editable, or a block could never be deleted.
       for (const segment of ticks.sort(firstToLast)) hideTick(segment)
 
       for (const segment of codes.sort(firstToLast)) chip(segment)
 
+      editor.normalize()
+
       if (caret) restore(editor, caret)
-      keepCaretVisible()
     } finally {
       decorating = false
     }
@@ -240,8 +306,15 @@ export function createCodeDecoration(editor: HTMLElement) {
     decoratedText = text
     refreshPaint()
 
+    function hasDecoration() {
+      return editor.querySelector(
+        "[data-md-marker], [data-md-marker-block], [data-md-code-block], [data-md-code]",
+      ) !== null
+    }
+
     function wrapBlock(segment: Segment) {
       const entry = locate(textNodes(editor), segment.start, segment.end)
+
       if (!entry) return
 
       const span = document.createElement("span")
@@ -263,6 +336,7 @@ export function createCodeDecoration(editor: HTMLElement) {
 
     function hideFence(segment: Segment) {
       const entry = locate(textNodes(editor), segment.start, segment.end)
+
       if (!entry) return
 
       const span = document.createElement("span")
@@ -272,6 +346,7 @@ export function createCodeDecoration(editor: HTMLElement) {
 
     function hideTick(segment: Segment) {
       const entry = locate(textNodes(editor), segment.start, segment.end)
+
       if (!entry) return
 
       const span = document.createElement("span")
@@ -283,11 +358,19 @@ export function createCodeDecoration(editor: HTMLElement) {
     function chip(segment: Segment) {
       if (!segment.content) return
 
-      const entry = locate(textNodes(editor), segment.content.start, segment.content.end)
-      if (!entry) return
-
       const span = document.createElement("span")
       span.dataset.mdCode = ""
+
+      if (segment.content.start === segment.content.end) {
+        boundaryRange(segment.content.start).range.insertNode(span)
+
+        return
+      }
+
+      const entry = locate(textNodes(editor), segment.content.start, segment.content.end)
+
+      if (!entry) return
+
       wrapRange(entry, span, text.slice(segment.content.start, segment.content.end))
     }
   }
@@ -296,191 +379,246 @@ export function createCodeDecoration(editor: HTMLElement) {
   // in that direction, a new line is added so the caret lands somewhere visible instead of on the fence.
   const leaveBlockVertically = (direction: "up" | "down") => {
     const selection = window.getSelection()
+
     if (!selection?.rangeCount || !selection.isCollapsed) return false
 
     const node = selection.anchorNode
+
     if (!node || !editor.contains(node)) return false
 
     const caret = textOffset(editor, node, selection.anchorOffset)
+
     if (caret === undefined) return false
 
-    // Find the block by text range instead of the anchor's ancestors: an empty block has no text node, so
-    // its caret sits on the editor itself and `closest` would miss it.
-    const blocks = [...editor.querySelectorAll("[data-md-code-block]")] as HTMLElement[]
-    const found = blocks
-      .map((candidate) => ({ candidate, start: elementStart(editor, candidate), end: elementEnd(editor, candidate) }))
-      .find(({ start, end }) => start !== undefined && end !== undefined && caret >= start && caret <= end)
-    if (!found || found.start === undefined) {
+    const source = editor.textContent ?? ""
+
+    const infos = Array.from(editor.querySelectorAll<HTMLElement>("[data-md-code-block]")).map((block) => {
+      const start = elementStart(editor, block)
+      const end = elementEnd(editor, block)
+      const open = adjacent(block, "previous", "[data-md-marker-block]")
+      let close = adjacent(block, "next", "[data-md-marker-block]")
+
+      if (close && isOpeningFence(close)) close = undefined
+
+      return {
+        block,
+        start,
+        end,
+        open,
+        close,
+        fullStart: elementStart(editor, open ?? block),
+        fullEnd: elementEnd(editor, close ?? block),
+      }
+    })
+
+    const found = infos.find(
+      (item) => item.start !== undefined && item.end !== undefined && caret >= item.start && caret <= item.end,
+    )
+
+    if (!found) {
       // Outside a block: up on the line right below one returns to its last line, down on the line right
       // above one returns to its first line. Leave the browser to everything else.
-      const source = editor.textContent ?? ""
-      const candidate = blocks
-        .map((candidate) => ({
-          block: candidate,
-          // Include the fences: they are part of the block in source order, so the gap check must start
-          // outside them.
-          start: elementStart(editor, candidate.previousElementSibling ?? candidate),
-          end: elementEnd(editor, candidate.nextElementSibling ?? candidate),
-        }))
-        .filter(({ start, end }) => {
-          // The caret only returns to the block from its immediate neighbouring line: the gap may hold one
-          // newline and that line's text, never a blank line in between.
-          if (direction === "up")
-            return end !== undefined && end <= caret && source.slice(end, caret).split("\n").length <= 2
-          return start !== undefined && start >= caret && source.slice(caret, start).split("\n").length <= 2
-        })
-        .sort((a, b) => (direction === "up" ? (b.end ?? 0) - (a.end ?? 0) : (a.start ?? 0) - (b.start ?? 0)))[0]
-      if (!candidate) return false
+      const candidates = infos.filter((item) => item.fullStart !== undefined && item.fullEnd !== undefined)
 
-      // Land inside the block's own text node. An offset on its boundary resolves to the fence node, where
-      // the caret has no line box.
-      const textNode = direction === "up" ? candidate.block.lastChild : candidate.block.firstChild
-      if (textNode?.nodeType === Node.TEXT_NODE) {
-        const at = document.createRange()
-        at.setStart(textNode, direction === "up" ? (textNode as Text).data.length : 0)
-        at.collapse(true)
-        selection.removeAllRanges()
-        selection.addRange(at)
+      const hit =
+        direction === "up"
+          ? candidates
+              .filter((item) => item.fullEnd! <= caret && lineGap(source, item.fullEnd!, caret) <= 2)
+              .sort((a, b) => (b.fullEnd ?? 0) - (a.fullEnd ?? 0))[0]
+          : candidates
+              .filter((item) => item.fullStart! >= caret && lineGap(source, caret, item.fullStart!) <= 2)
+              .sort((a, b) => (a.fullStart ?? 0) - (b.fullStart ?? 0))[0]
 
-        return true
-      }
+      if (!hit) return false
 
-      const target = direction === "up" ? elementEnd(editor, candidate.block) : elementStart(editor, candidate.block)
+      const target = direction === "up" ? hit.end : hit.start
+
       if (target === undefined) return false
-
-      // Resolve the edge through the caret rule, not a raw offset: an empty block has no text of its own,
-      // and a bare offset on its boundary resolves into the hidden fence node, where the caret has no line
-      // box and nothing shows.
-      const at = caretPoint(textNodes(editor), target)
-      if (!at) return false
-
+      const at = placePoint(target, true)
       selection.setBaseAndExtent(at.node, at.offset, at.node, at.offset)
 
       return true
     }
 
-    const block = found.candidate
     const start = found.start
-    const body = block.textContent ?? ""
+    const end = found.end
+
+    if (start === undefined || end === undefined) return false
+    const body = found.block.textContent ?? ""
     const relative = caret - start
-    if (relative < 0 || relative > body.length) return false
 
     if (direction === "up") {
       if (relative > 0 && body.slice(0, relative).includes("\n")) return false
-    } else if (relative < body.length && body.slice(relative).includes("\n")) return false
 
-    const source = editor.textContent ?? ""
-    // Measure from the fence's own outer edge, and fall back to the body when the decoration has no fence
-    // element: a missing fence must never leave the caret stuck at the block's edge.
-    const fence = direction === "up" ? block.previousElementSibling : block.nextElementSibling
-    const fenceEdge = fence
-      ? direction === "up"
-        ? elementStart(editor, fence)
-        : elementEnd(editor, fence)
-      : undefined
-    const edge = fenceEdge ?? (direction === "up" ? start : (elementEnd(editor, block) ?? start + body.length))
-    const outside = direction === "up" ? source.slice(0, edge) : source.slice(edge)
+      const fenceStart = found.open ? elementStart(editor, found.open) : start
+      const before = fenceStart ?? start
+      const outside = source.slice(0, before)
 
-    // Chromium folds a lone trailing newline into the line above, so a block at the end of the draft needs
-    // two to keep a caret line of its own.
-    // A zero-width space gives the empty line a caret box; a plain newline has none and folds into the fence.
-    const line = document.createTextNode(direction === "up" ? "\n" : "\n\u200B")
+      if (isBlank(outside)) {
+        const anchor = document.createTextNode(`${PLACEHOLDER}\n`)
+        const range = document.createRange()
+        range.setStartBefore(found.open ?? found.block)
+        range.collapse(true)
+        range.insertNode(anchor)
+        selection.setBaseAndExtent(anchor, 0, anchor, 0)
+        editor.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertLineBreak" }))
+        // Rebuild in the same task: leaving it to the idle render first lays the raw newline out and then
+        // shrinks it back, which reads as the field jumping in height.
+        decorate()
 
-    // Nothing but whitespace outside the block: there is no line to land on, so give the caret one of its
-    // own. Appending it to the editor keeps the caret reachable even when the block is the last thing in the
-    // draft, which a fence that is not the block's last sibling used to block.
-    if (!outside.trim()) {
-      // Insert against the block, never at the end of the draft: a block in the middle must leave the caret
-      // right below itself, or the caret jumps to the last line of the whole draft.
-      const anchor = fence ?? block
-      if (direction === "up") anchor.parentElement?.insertBefore(line, anchor)
-      else anchor.parentElement?.insertBefore(line, anchor.nextSibling)
+        return true
+      }
 
-      const at = document.createRange()
-      // Down lands on the first blank line: the second newline only keeps Chromium from folding the first
-      // into the fence line.
-      at.setStart(line, direction === "up" ? 0 : 1)
-      at.collapse(true)
-      selection.removeAllRanges()
-      selection.addRange(at)
+      const target = before > 0 && source[before - 1] === "\n" ? before - 1 : before
+      const at = placePoint(target, true)
+      selection.setBaseAndExtent(at.node, at.offset, at.node, at.offset)
+
+      return true
+    }
+
+    if (relative < body.length && body.slice(relative).includes("\n")) return false
+
+    const close = found.close
+
+    if (!close) {
+      // An open block has no closing line yet: close it so the caret lands on a line after the block.
+      const opener = /^[ \t]*(`{3,})/.exec(found.open?.textContent ?? "")
+      const fence = opener?.[1] ?? "```"
+      const rest = source.slice(end)
+      const needsLeadingNewline = end > 0 && source[end - 1] !== "\n"
+      const fenceLine = `${needsLeadingNewline ? "\n" : ""}${fence}`
+      const range = document.createRange()
+      range.setStartAfter(found.block)
+      range.collapse(true)
+
+      if (!rest) {
+        const insert = `${fenceLine}\n${PLACEHOLDER}`
+        const line = document.createTextNode(insert)
+        range.insertNode(line)
+        selection.setBaseAndExtent(line, insert.length - 1, line, insert.length - 1)
+      } else {
+        const lead = /^\s*/.exec(rest)?.[0] ?? ""
+        const after = rest.slice(lead.length)
+
+        if (after) {
+          // Another rendered unit follows: close this block before it and leave a caret line between.
+          range.insertNode(document.createTextNode(fenceLine))
+
+          const anchor = document.createTextNode(
+            lead.includes("\n") ? `${PLACEHOLDER}\n` : `\n${PLACEHOLDER}\n`,
+          )
+
+          const next = nextElementSibling(found.block)
+
+          if (next?.parentElement) next.parentElement.insertBefore(anchor, next)
+          else editor.appendChild(anchor)
+          const offset = lead.includes("\n") ? 0 : 1
+          selection.setBaseAndExtent(anchor, offset, anchor, offset)
+        } else {
+          // Trailing whitespace after the block stays: an existing newline ends the closing fence line
+          // instead of becoming an extra blank line after it.
+          range.insertNode(document.createTextNode(fenceLine))
+          const anchor = document.createTextNode(rest.includes("\n") ? PLACEHOLDER : `\n${PLACEHOLDER}`)
+          editor.appendChild(anchor)
+          const offset = rest.includes("\n") ? 0 : 1
+          selection.setBaseAndExtent(anchor, offset, anchor, offset)
+        }
+      }
+
       editor.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertLineBreak" }))
-      // Rebuild in the same task: leaving it to the idle render first lays the raw newline out and then
-      // shrinks it back, which reads as the field jumping in height.
       decorate()
 
       return true
     }
 
-    // Land inside the neighbouring line's own text node. A bare offset on a line boundary is resolved by
-    // the browser to the fence side, which is how typing ended up back inside the block.
-    const neighbour = direction === "up" ? previousText(block) : nextText(block)
-    if (!neighbour) return false
+    const fenceEnd = elementEnd(editor, close)
 
-    const at = document.createRange()
-    at.setStart(neighbour, direction === "up" ? neighbour.data.length : neighbour.data.startsWith("\n") ? 1 : 0)
-    at.collapse(true)
-    selection.removeAllRanges()
-    selection.addRange(at)
+    if (fenceEnd === undefined) return false
+
+    if (isBlank(source.slice(fenceEnd))) {
+      const needsNewline = !(close.textContent ?? "").endsWith("\n")
+      const line = document.createTextNode(needsNewline ? `\n${PLACEHOLDER}` : PLACEHOLDER)
+      const range = document.createRange()
+      range.setStartAfter(close)
+      range.collapse(true)
+      range.insertNode(line)
+      const offset = needsNewline ? 1 : 0
+      selection.setBaseAndExtent(line, offset, line, offset)
+      editor.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertLineBreak" }))
+      decorate()
+
+      return true
+    }
+
+    const at = placePoint(fenceEnd, true)
+    selection.setBaseAndExtent(at.node, at.offset, at.node, at.offset)
 
     return true
   }
 
-  // Nearest non-empty text node before an element, so a caret can sit inside the line above a fence.
-  const previousText = (element: Element) => {
-    for (let node = element.previousSibling; node; node = node.previousSibling) {
-      if (node.nodeType !== Node.TEXT_NODE) continue
-      const text = node as Text
-      if (text.data.trim() === "") continue
-      return text
-    }
-  }
-
-  // Nearest non-empty text node after an element, skipping the newline that starts the next line.
-  const nextText = (element: Element) => {
-    for (let node = element.nextSibling; node; node = node.nextSibling) {
-      if (node.nodeType !== Node.TEXT_NODE) continue
-      const text = node as Text
-      if (text.data.trim() === "") continue
-      return text
-    }
-  }
-
   const leaveMarker = () => {
     const selection = window.getSelection()
+
     if (!selection?.rangeCount || !selection.isCollapsed) return
 
     const node = selection.anchorNode
+
     if (!node || !editor.contains(node)) return
 
-    const marker = (node instanceof Element ? node : node.parentElement)?.closest("[data-md-marker]")
+    const marker = (node instanceof Element ? node : node.parentElement)?.closest(
+      "[data-md-marker], [data-md-marker-block]",
+    )
+
     if (!marker) return
 
     const range = document.createRange()
+
+    if (
+      marker instanceof HTMLElement &&
+      marker.dataset.mdMarkerBlock !== undefined &&
+      nextElementSibling(marker)?.dataset.mdCodeBlock !== undefined
+    ) {
+      // Typing on an opening fence line belongs on a line above the block, not in its body.
+      const anchor = document.createTextNode(`${PLACEHOLDER}\n`)
+      range.setStartBefore(marker)
+      range.collapse(true)
+      range.insertNode(anchor)
+      selection.setBaseAndExtent(anchor, 0, anchor, 0)
+
+      return
+    }
+
     range.setStartAfter(marker)
     range.collapse(true)
     selection.removeAllRanges()
     selection.addRange(range)
   }
 
-  // A hidden marker takes no layout, so a caret that lands inside one would show somewhere the user did
-  // not put it. Move it to the nearest visible edge of the marker instead.
-  const keepCaretVisible = () => {
+  // A caret at the boundary of a hidden fence or tick would let the browser insert the next character
+  // inside the hidden node. Move it to the source-equivalent visible position first.
+  const stabilizeCaret = () => {
     const selection = window.getSelection()
+
     if (!selection?.rangeCount || !selection.isCollapsed) return
 
     const node = selection.anchorNode
+
     if (!node || !editor.contains(node)) return
 
-    const element = node instanceof Element ? node : node.parentElement
-    const marker = element?.closest("[data-md-marker-block]")
-    if (!marker) return
+    const marker = (node instanceof Element ? node : node.parentElement)?.closest(
+      "[data-md-marker], [data-md-marker-block]",
+    )
 
-    const range = document.createRange()
-    if (selection.anchorOffset >= (node.textContent?.length ?? 0)) range.setStartAfter(marker)
-    else range.setStartBefore(marker)
-    range.collapse(true)
-    selection.removeAllRanges()
-    selection.addRange(range)
+    // A caret in ordinary text already has the right box and insertion point.
+    if (!marker && !(node instanceof Element)) return
+    const position = textOffset(editor, node, selection.anchorOffset)
+
+    if (position === undefined) return
+
+    const at = placePoint(position, true)
+
+    if (selection.anchorNode === at.node && selection.anchorOffset === at.offset) return
+    selection.setBaseAndExtent(at.node, at.offset, at.node, at.offset)
   }
 
   const schedule = () => {
@@ -489,6 +627,7 @@ export function createCodeDecoration(editor: HTMLElement) {
     if (frame === undefined) {
       frame = requestAnimationFrame(() => {
         frame = undefined
+
         if (disposed || decorating) return
         refreshPaint()
       })
@@ -499,6 +638,7 @@ export function createCodeDecoration(editor: HTMLElement) {
     // draft rebuilt every few hundred milliseconds.
     idle = setTimeout(() => {
       idle = undefined
+
       if (disposed || decorating) return
       decorate()
     }, IDLE)
@@ -512,23 +652,62 @@ export function createCodeDecoration(editor: HTMLElement) {
     const wrappers = Array.from(editor.querySelectorAll("font, span[style]")).filter(
       (wrapper) => !(wrapper instanceof HTMLElement && wrapper.dataset.mention),
     )
+
     if (wrappers.length === 0) return
 
     const caret = capture(editor)
     decorating = true
+
     for (const wrapper of wrappers) wrapper.replaceWith(...Array.from(wrapper.childNodes))
     editor.normalize()
     decorating = false
+
     if (caret) restore(editor, caret)
+  }
+
+  // Delete at the end of a chip or a block can remove the zero-width caret anchor itself, leaving the
+  // selection in an empty text node with no box. Give that boundary a fresh anchor.
+  const ensureCaretBox = () => {
+    const selection = window.getSelection()
+
+    if (!selection?.rangeCount || !selection.isCollapsed) return
+
+    const node = selection.anchorNode
+
+    if (!node || !editor.contains(node)) return
+
+    if (node instanceof Text && node.data.length > 0) return
+
+    if (node instanceof Element && selection.getRangeAt(0).getBoundingClientRect().height > 0) return
+    const position = textOffset(editor, node, selection.anchorOffset)
+
+    if (position === undefined) return
+
+    const at = placePoint(position, true)
+
+    if (selection.anchorNode === at.node && selection.anchorOffset === at.offset) return
+    selection.setBaseAndExtent(at.node, at.offset, at.node, at.offset)
   }
 
   // A typed backtick renders at once instead of waiting for the typing pause: the draft reads as code
   // from the first tick, which is what makes the transition feel immediate.
-  const onInput = () => {
+  const onInput = (event: Event) => {
     selectedAll = false
+
+    if (!composing) {
+      stripPlaceholders()
+      separateClosingFence()
+      separateOpeningFence()
+      ensureCaretBox()
+    }
+
     stripFormats()
 
-    if (!(editor.textContent ?? "").endsWith("`")) return
+    const data = event instanceof InputEvent ? event.data : null
+    const tickTyped = data !== null ? data.includes("`") : cleanText().endsWith("`")
+
+    if (!tickTyped) return
+
     if (idle !== undefined) clearTimeout(idle)
     idle = undefined
 
@@ -537,9 +716,147 @@ export function createCodeDecoration(editor: HTMLElement) {
     if (immediate !== undefined) return
     immediate = requestAnimationFrame(() => {
       immediate = undefined
+
       if (disposed || decorating) return
       decorate()
     })
+  }
+
+  const removeSourceRange = (event: KeyboardEvent, source: string, start: number, end: number) => {
+    event.preventDefault()
+    record(false)
+    const next = `${source.slice(0, start)}${source.slice(end)}`.replaceAll(PLACEHOLDER, "")
+    decoratedText = undefined
+    editor.textContent = next
+    const at = next === "" ? { node: editor, offset: 0 } : placePoint(Math.min(start, next.length), true)
+    window.getSelection()?.setBaseAndExtent(at.node, at.offset, at.node, at.offset)
+    editor.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" }))
+    schedule()
+  }
+
+  // Backspace or Delete on a hidden tick, fence or the edge of a chip must never remove the syntax that
+  // draws the code. Move the caret one step into the visible code instead, so the default deletion removes
+  // a code character; an empty chip is removed whole.
+  const relocateDeletion = (event: KeyboardEvent) => {
+    const selection = window.getSelection()
+
+    if (!selection?.rangeCount || !selection.isCollapsed) return false
+
+    const node = selection.anchorNode
+
+    if (!node || !editor.contains(node)) return false
+    const source = editor.textContent ?? ""
+    const caret = textOffset(editor, node, selection.anchorOffset)
+
+    if (caret === undefined) return false
+
+    const segments = view(source)
+    const hiddenIndex = event.key === "Backspace" ? caret - 1 : caret
+
+    if (hiddenIndex < 0 || hiddenIndex >= source.length) return false
+
+    const codes = segments.filter((segment) => segment.kind === "code" && segment.content)
+
+    const inContent = codes.find(
+      (segment) => segment.content && hiddenIndex >= segment.content.start && hiddenIndex < segment.content.end,
+    )
+
+    if (inContent?.content) {
+      const content = source.slice(inContent.content.start, inContent.content.end).replaceAll(PLACEHOLDER, "")
+
+      if (Array.from(content).length <= 1) {
+        removeSourceRange(event, source, inContent.start, inContent.end)
+
+        return true
+      }
+    }
+
+    const targetBlock = segments.find(
+      (segment) =>
+        segment.kind === "block" &&
+        segment.end > segment.start &&
+        hiddenIndex >= segment.start &&
+        hiddenIndex < segment.end,
+    )
+
+    if (targetBlock && targetBlock.end > targetBlock.start) {
+      const content = source.slice(targetBlock.start, targetBlock.end).replaceAll(PLACEHOLDER, "")
+
+      if (Array.from(content).length <= 1) {
+        removeSourceRange(event, source, targetBlock.start, targetBlock.end)
+
+        return true
+      }
+    }
+
+    const hidden = segments.some(
+      (segment) =>
+        (segment.kind === "tick" || segment.kind === "fence") &&
+        hiddenIndex >= segment.start &&
+        hiddenIndex < segment.end,
+    )
+
+    if (!hidden) return false
+
+    const code = codes.find((segment) => caret >= segment.start && caret <= segment.end)
+
+    if (code?.content) {
+      const content = source.slice(code.content.start, code.content.end).replaceAll(PLACEHOLDER, "")
+
+      if (Array.from(content).length <= 1) {
+        removeSourceRange(event, source, code.start, code.end)
+
+        return true
+      }
+
+      const target = event.key === "Backspace" ? code.content.end : code.content.start
+      const at = placePoint(target, false)
+      selection.setBaseAndExtent(at.node, at.offset, at.node, at.offset)
+
+      return true
+    }
+
+    const fence = segments.find(
+      (segment) =>
+        segment.kind === "fence" && hiddenIndex >= segment.start && hiddenIndex < segment.end,
+    )
+
+    if (!fence) {
+      event.preventDefault()
+
+      return true
+    }
+
+    const block =
+      event.key === "Backspace"
+        ? segments.find((segment) => segment.kind === "block" && segment.end === fence.start)
+        : segments.find((segment) => segment.kind === "block" && segment.start === fence.end)
+
+    if (!block) {
+      event.preventDefault()
+
+      return true
+    }
+
+    if (isEmptyBlock(source, block)) {
+      event.preventDefault()
+
+      return true
+    }
+
+    const content = source.slice(block.start, block.end).replaceAll(PLACEHOLDER, "")
+
+    if (Array.from(content).length <= 1) {
+      removeSourceRange(event, source, block.start, block.end)
+
+      return true
+    }
+
+    const target = event.key === "Backspace" ? block.end : block.start
+    const at = placePoint(target, false)
+    selection.setBaseAndExtent(at.node, at.offset, at.node, at.offset)
+
+    return true
   }
 
   const onKeyDown = (event: KeyboardEvent) => {
@@ -553,6 +870,7 @@ export function createCodeDecoration(editor: HTMLElement) {
 
       event.preventDefault()
       event.stopPropagation()
+
       if (redo) redoStep()
       else undoStep()
 
@@ -593,7 +911,7 @@ export function createCodeDecoration(editor: HTMLElement) {
         const source = editor.textContent ?? ""
 
         if (source.includes("```")) {
-          const removed = emptyFenceRange(view(source))
+          const removed = emptyFenceRange(view(source), source)
 
           if (removed) {
             const caretRange = document.createRange()
@@ -615,7 +933,11 @@ export function createCodeDecoration(editor: HTMLElement) {
                 range.deleteContents()
 
                 const at = point(textNodes(editor), removed.start)
+
                 if (at) selection.setBaseAndExtent(at.node, at.offset, at.node, at.offset)
+              } else {
+                const at = placePoint(removed.start, true)
+                selection.setBaseAndExtent(at.node, at.offset, at.node, at.offset)
               }
 
               editor.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" }))
@@ -623,6 +945,16 @@ export function createCodeDecoration(editor: HTMLElement) {
           }
         }
       }
+    }
+
+    if (
+      !event.defaultPrevented &&
+      (event.key === "Backspace" || event.key === "Delete") &&
+      !event.metaKey &&
+      !event.ctrlKey &&
+      !event.altKey
+    ) {
+      if (relocateDeletion(event)) return
     }
 
     // Deleting across a block's edge would remove the hidden fence line and release the block's own text.
@@ -633,11 +965,16 @@ export function createCodeDecoration(editor: HTMLElement) {
       if (selection?.rangeCount && selection.isCollapsed && selection.anchorNode) {
         const source = editor.textContent ?? ""
         const caret = offsetOf(editor, selection.anchorNode, selection.anchorOffset)
-        const block = view(source).find((segment) => segment.kind === "block")
+        const blocks = view(source).filter((segment) => segment.kind === "block")
 
-        if (caret !== undefined && block && block.start !== block.end) {
-          if (event.key === "Backspace" && caret === block.start) event.preventDefault()
-          if (event.key === "Delete" && caret === block.end) event.preventDefault()
+        if (caret !== undefined && blocks.length > 0) {
+          const guarded = blocks.some(
+            (block) =>
+              !isEmptyBlock(source, block) &&
+              ((event.key === "Backspace" && caret === block.start) || (event.key === "Delete" && caret === block.end)),
+          )
+
+          if (guarded) event.preventDefault()
         }
       }
     }
@@ -662,23 +999,45 @@ export function createCodeDecoration(editor: HTMLElement) {
 
       return
     }
+
     // A selection that includes a hidden fence deletes through the source, otherwise the browser removes the
     // wrong visible characters and leaves the fence behind.
     if ((event.key === "Backspace" || event.key === "Delete") && !event.metaKey && !event.ctrlKey && !event.altKey) {
       const selection = window.getSelection()
+
       if (selection?.rangeCount && !selection.isCollapsed) {
         const range = selection.getRangeAt(0)
         const source = editor.textContent ?? ""
         const start = offsetOf(editor, range.startContainer, range.startOffset)
-        const removed = range.cloneContents().textContent ?? ""
-        const hidden = removed !== selection.toString()
+        const fragment = range.cloneContents()
+        const removed = fragment.textContent ?? ""
+
+        const ancestor = (
+          range.startContainer instanceof Element ? range.startContainer : range.startContainer.parentElement
+        )?.closest("[data-md-marker], [data-md-marker-block], [data-md-code], [data-md-code-block]")
+
+        const hidden =
+          removed !== selection.toString() ||
+          ancestor !== null && ancestor !== undefined ||
+          fragment.querySelector(
+            "[data-md-marker], [data-md-marker-block], [data-md-code], [data-md-code-block]",
+          ) !== null
 
         if (hidden && start !== undefined) {
           event.preventDefault()
           record(false)
-          const next = source.slice(0, start) + source.slice(start + removed.length)
+
+          const next = `${source.slice(0, start)}${source.slice(start + removed.length)}`.replaceAll(
+            PLACEHOLDER,
+            "",
+          )
+
+          decoratedText = undefined
           editor.textContent = next
+          const at = next === "" ? { node: editor, offset: 0 } : placePoint(Math.min(start, next.length), true)
+          window.getSelection()?.setBaseAndExtent(at.node, at.offset, at.node, at.offset)
           editor.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" }))
+          schedule()
 
           return
         }
@@ -701,6 +1060,7 @@ export function createCodeDecoration(editor: HTMLElement) {
     // A line break inside a zero-size marker would split the hidden span. Move the caret past the marker
     // first, so the new line lands in the draft itself.
     if (event.key === "Enter") leaveMarker()
+
     // Up on the block's first line and down on its last line leave the block, the way the caret leaves any
     // other nested box.
     if (
@@ -710,7 +1070,12 @@ export function createCodeDecoration(editor: HTMLElement) {
       event.preventDefault()
 
     // Typing on a fence line would turn the closing fence into body text. Leave the block first.
-    if (event.key.length === 1) leaveMarker()
+    if (event.key.length === 1) {
+      leaveMarker()
+
+      if (!event.metaKey && !event.ctrlKey && !event.altKey) stabilizeCaret()
+    }
+
     // Tab belongs to the draft here: two spaces read as code indentation, and focus stays in the editor.
     if (event.key === "Tab" && !event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey) {
       event.preventDefault()
@@ -718,21 +1083,20 @@ export function createCodeDecoration(editor: HTMLElement) {
     }
   }
 
-  // A paste or a text drop rewrites the draft through the browser, which must see the source as well.
-  const onPaste = () => undecorate()
-  const onDrop = () => undecorate()
-
   // A fenced block's own lines are hidden with absolute positioning, so the browser's selection text omits
   // them. Copy the selected DOM instead, which still holds the fences, so pasting elsewhere restores the
   // source.
   const onCopy = (event: ClipboardEvent) => {
     const selection = window.getSelection()
+
     if (!selection?.rangeCount || selection.isCollapsed) return
     const range = selection.getRangeAt(0)
+
     if (!editor.contains(range.commonAncestorContainer)) return
 
-    const selected = range.cloneContents().textContent ?? ""
-    if (selected === selection.toString()) return
+    const selected = (range.cloneContents().textContent ?? "").replaceAll(PLACEHOLDER, "")
+
+    if (selected === selection.toString().replaceAll(PLACEHOLDER, "")) return
 
     event.clipboardData?.setData("text/plain", selected)
     event.preventDefault()
@@ -742,7 +1106,7 @@ export function createCodeDecoration(editor: HTMLElement) {
   const observer = new MutationObserver(() => {
     if (decorating) return
 
-    const text = editor.textContent ?? ""
+    const text = cleanText()
 
     // Typing plain words changes the text under an already rendered form without changing its structure, so
     // the decoration stays as it is. Only code syntax and line breaks need a rebuild; rebuilding on every
@@ -750,32 +1114,40 @@ export function createCodeDecoration(editor: HTMLElement) {
     if (decoratedText !== undefined && text !== decoratedText && !touchesSyntax(decoratedText, text)) {
       decoratedText = text
       refreshPaint()
+
       return
     }
 
     schedule()
   })
+
   observer.observe(editor, { childList: true, characterData: true, subtree: true })
 
   const onCompositionStart = () => {
     composing = true
   }
+
   const onCompositionEnd = () => {
     composing = false
+    stripPlaceholders()
     schedule()
   }
+
   const onFocus = () => schedule()
+
   const onPointerDown = () => {
     selectedAll = false
     // A click moves the caret, so the next edit starts its own undo step.
     lastEditAt = 0
   }
+
   const onBlur = () => decorate()
 
   // The browser announces the edit before it lands, which is where the undo step's starting point is saved.
   // Paste, drops and line breaks keep their own step; continuous typing merges into the previous one.
   const onBeforeInput = (event: InputEvent) => {
     if (event.isComposing) return
+
     if (event.inputType === "historyUndo" || event.inputType === "historyRedo") return
 
     record(
@@ -796,12 +1168,21 @@ export function createCodeDecoration(editor: HTMLElement) {
   editor.addEventListener("focus", onFocus)
   editor.addEventListener("pointerdown", onPointerDown)
   editor.addEventListener("blur", onBlur)
-  editor.addEventListener("paste", onPaste)
-  editor.addEventListener("drop", onDrop)
   editor.addEventListener("copy", onCopy)
   schedule()
 
   return {
+    beforePaste(event: ClipboardEvent) {
+      const clipboard = event.clipboardData
+
+      if (!clipboard) return
+
+      if (Array.from(clipboard.items ?? []).some((item) => item.kind === "file")) return
+
+      if (!clipboard.getData("text/plain")) return
+
+      stabilizeCaret()
+    },
     dispose() {
       disposed = true
       observer.disconnect()
@@ -813,88 +1194,285 @@ export function createCodeDecoration(editor: HTMLElement) {
       editor.removeEventListener("focus", onFocus)
       editor.removeEventListener("pointerdown", onPointerDown)
       editor.removeEventListener("blur", onBlur)
-      editor.removeEventListener("paste", onPaste)
-      editor.removeEventListener("drop", onDrop)
       editor.removeEventListener("copy", onCopy)
+
       if (frame !== undefined) cancelAnimationFrame(frame)
+
       if (immediate !== undefined) cancelAnimationFrame(immediate)
+
       if (idle !== undefined) clearTimeout(idle)
       clearPaint()
     },
   }
-}
 
-/** Blanks the ticks inside frozen ranges so a later scan cannot pair them with the user's next edit. Offsets stay. */
-function maskGuards(text: string, guards: Guard[]) {
-  if (guards.length === 0) return text
+  // Where a collapsed caret at a source offset can sit with a visible line box. Hidden markers count as
+  // syntax, not text, so a caret never lands inside one; when nothing visible exists at that offset a
+  // zero-width text node gives it a box and typing still starts at the exact source position.
+  function placePoint(position: number, anchors: boolean): CaretPoint {
+    const nodes = textNodes(editor)
+    const visible = visiblePointsAt(nodes, position)
 
-  let masked = ""
-  let offset = 0
+    for (const candidate of visible) {
+      const probe = document.createRange()
+      probe.setStart(candidate.node, candidate.offset)
+      probe.collapse(true)
 
-  for (const guard of [...guards].sort((a, b) => a.start - b.start)) {
-    const start = Math.max(guard.start, offset)
-    const end = Math.min(guard.end, text.length)
-    if (end <= start) continue
+      if (probe.getBoundingClientRect().height > 0) return candidate
+    }
 
-    masked += text.slice(offset, start) + text.slice(start, end).replaceAll("`", "\u0000")
-    offset = end
+    if (!anchors) {
+      if (visible.length > 0) return visible[0]!
+      const boundary = boundaryRange(position)
+
+      return { node: boundary.range.startContainer, offset: boundary.range.startOffset }
+    }
+
+    const boundary = boundaryRange(position)
+
+    if ((editor.textContent ?? "") === "") {
+      return { node: boundary.range.startContainer, offset: boundary.range.startOffset }
+    }
+
+    return insertAnchor(boundary.range, boundary)
   }
 
-  return masked + text.slice(offset)
+  function insertAnchor(range: Range, boundary?: BoundaryRange): CaretPoint {
+    let text = PLACEHOLDER
+    let offset = 0
+
+    if (boundary?.beforeMarker?.dataset.mdMarkerBlock !== undefined) {
+      const next = nextElementSibling(boundary.beforeMarker)
+
+      if (next?.dataset.mdCodeBlock !== undefined) {
+        // Text typed on the opening fence line would push the fence off its line start.
+        text = `${PLACEHOLDER}\n`
+      }
+    }
+
+    const anchor = document.createTextNode(text)
+    range.insertNode(anchor)
+
+    return { node: anchor, offset }
+  }
+
+  function boundaryRange(position: number): BoundaryRange {
+    const range = document.createRange()
+
+    // A rendered element owns its boundaries: the caret at the start or end of a block's body (even an
+    // empty one) belongs inside it, not between its fences or after a trailing line break.
+    for (const element of Array.from(editor.querySelectorAll<HTMLElement>("[data-md-code-block], [data-md-code]"))) {
+      const start = elementStart(editor, element)
+      const end = elementEnd(editor, element)
+
+      if (start === undefined || end === undefined) continue
+
+      if (position < start || position > end) continue
+
+      if (start === end) range.setStart(element, 0)
+      else if (position === end) range.setStart(element, element.childNodes.length)
+      else if (position === start) range.setStart(element, 0)
+      else continue
+      range.collapse(true)
+
+      return { range }
+    }
+
+    const markers = Array.from(editor.querySelectorAll<HTMLElement>("[data-md-marker], [data-md-marker-block]"))
+      .map((element) => ({
+        element,
+        start: elementStart(editor, element),
+        end: elementEnd(editor, element),
+      }))
+      .filter(
+        (marker): marker is { element: HTMLElement; start: number; end: number } =>
+          marker.start !== undefined && marker.end !== undefined,
+      )
+
+    const inside = markers.find((marker) => position > marker.start && position < marker.end)
+
+    if (inside) {
+      if ((position - inside.start) * 2 >= inside.end - inside.start) {
+        range.setStartAfter(inside.element)
+        range.collapse(true)
+
+        return { range }
+      }
+
+      range.setStartBefore(inside.element)
+      range.collapse(true)
+
+      return { range, beforeMarker: inside.element }
+    }
+
+    const ending = markers
+      .filter((marker) => marker.end === position)
+      .sort((a, b) => b.start - a.start)[0]
+
+    if (ending) {
+      range.setStartAfter(ending.element)
+      range.collapse(true)
+
+      return { range }
+    }
+
+    const starting = markers
+      .filter((marker) => marker.start === position)
+      .sort((a, b) => a.end - b.end)[0]
+
+    if (starting) {
+      range.setStartBefore(starting.element)
+      range.collapse(true)
+
+      return { range, beforeMarker: starting.element }
+    }
+
+    const nodes = textNodes(editor)
+    const at = endPoint(nodes, position) ?? point(nodes, position)
+
+    if (at) {
+      range.setStart(at.node, at.offset)
+      range.collapse(true)
+
+      return { range }
+    }
+
+    if (nodes.length > 0) {
+      const last = nodes[nodes.length - 1]!
+      range.setStart(last.node, last.end - last.start)
+      range.collapse(true)
+
+      return { range }
+    }
+
+    range.setStart(editor, 0)
+    range.collapse(true)
+
+    return { range }
+  }
+
+  // A block's closing fence line without a newline cannot take text on the same line: when the first
+  // character lands after it, put the closing fence back on a line of its own.
+  function separateClosingFence() {
+    for (const marker of Array.from(editor.querySelectorAll<HTMLElement>("[data-md-marker-block]"))) {
+      if ((marker.textContent ?? "").endsWith("\n")) continue
+
+      if (previousElementSibling(marker)?.dataset.mdCodeBlock === undefined) continue
+
+      let next = marker.nextSibling
+
+      while (next && next.nodeType === Node.TEXT_NODE && !(next.textContent ?? "")) next = next.nextSibling
+
+      if (!(next instanceof Text)) continue
+      const node = next
+
+      if (node.data.startsWith("\n")) continue
+      replaceText(node, `\n${node.data}`, (offset) => offset + 1)
+
+      return
+    }
+  }
+
+  function restore(editor: HTMLElement, caret: Caret) {
+    const selection = window.getSelection()
+
+    if (!selection) return
+
+    if (caret.start === caret.end) {
+      const at = placePoint(caret.start, true)
+      selection.setBaseAndExtent(at.node, at.offset, at.node, at.offset)
+      keepCaretOutsideMention(editor)
+
+      return
+    }
+
+    const start = placePoint(caret.start, false)
+    const end = placePoint(caret.end, false)
+
+    if (caret.direction === "forward")
+      selection.setBaseAndExtent(start.node, start.offset, end.node, end.offset)
+    else selection.setBaseAndExtent(end.node, end.offset, start.node, start.offset)
+    keepCaretOutsideMention(editor)
+  }
 }
 
 /**
- * Code ranges in the draft: hidden fence lines, fenced block bodies, hidden inline ticks and inline code.
- * Only a single-backtick span and a triple-backtick fence count. Every other markdown character stays text.
+ * Segments for the whole draft: every already-rendered unit stays frozen as one opaque range (markers and
+ * contents together), while each gap between them is parsed from scratch.
  */
-function collect(text: string): Segment[] {
-  const segments: Segment[] = []
-  const lines = text.split("\n")
+function collect(text: string, plan: FrozenPlan, caret?: number): Segment[] {
+  const segments = [...plan.segments]
   let offset = 0
+
+  for (const guard of [...plan.fixed].sort((a, b) => a.start - b.start)) {
+    const start = Math.max(guard.start, offset)
+    const end = Math.min(guard.end, text.length)
+
+    if (end <= start) continue
+
+    if (offset < start) collectGap(text, offset, start, segments, caret)
+    offset = end
+  }
+
+  if (offset < text.length) collectGap(text, offset, text.length, segments, caret)
+
+  return segments
+}
+
+function collectGap(text: string, from: number, to: number, segments: Segment[], caret?: number) {
+  let position = from
   let fence: number | undefined
   let bodyStart: number | undefined
 
-  for (const [index, line] of lines.entries()) {
-    const start = offset
-    const end = start + line.length
-    const after = end + (index < lines.length - 1 ? 1 : 0)
-    offset = after
+  while (position <= to) {
+    const newline = text.indexOf("\n", position)
+    const hasNewline = newline >= 0 && newline < to
+    const lineEnd = hasNewline ? newline : to
+    const lineStart = position
+    const after = hasNewline ? lineEnd + 1 : lineEnd
+    const atStart = lineStart === 0 || text[lineStart - 1] === "\n"
+    const atEnd = hasNewline || lineEnd === text.length
+    const line = text.slice(lineStart, lineEnd)
 
     if (fence === undefined) {
       const open = /^[ \t]*(`{3,})/.exec(line)
       // A run with no line break after it is still the line the user is typing on: keep it as plain text
       // until the line is committed, so a language tag or a longer nested run reaches the draft intact.
-      if (open && index < lines.length - 1) {
+      // The caret still standing on that line means the user is not done with it either, even when a
+      // following line already exists.
+      const caretOnLine = caret !== undefined && caret >= lineStart && caret <= lineEnd
+
+      if (open && atStart && atEnd && hasNewline && !caretOnLine) {
         fence = open[1]!.length
         bodyStart = after
         // The fence line's own line break belongs to the marker too, so hiding it removes the whole line box
         // instead of leaving an empty line above the block.
-        segments.push({ kind: "fence", start, end: after })
-        continue
+        segments.push({ kind: "fence", start: lineStart, end: after })
+      } else {
+        collectInline(line, lineStart, segments)
       }
+    } else {
+      const close = /^[ \t]*(`{3,})[ \t\u200B]*$/.exec(line)
 
-      collectInline(line, start, segments)
-      continue
+      if (close && close[1]!.length >= fence && atStart && atEnd) {
+        // The line break in front of the closing fence belongs to the marker, so the body stops before it.
+        const boundary = Math.max(bodyStart!, lineStart - 1)
+        segments.push({ kind: "block", start: bodyStart!, end: boundary })
+        segments.push({ kind: "fence", start: boundary, end: after })
+        fence = undefined
+        bodyStart = undefined
+      }
     }
 
-    const close = /^[ \t]*(`{3,})[ \t\u200B]*$/.exec(line)
-    if (close && close[1]!.length >= fence) {
-      // The line break in front of the closing fence belongs to the marker, so the body stops before it.
-      const boundary = Math.max(bodyStart!, start - 1)
-      segments.push({ kind: "block", start: bodyStart!, end: boundary })
-      segments.push({ kind: "fence", start: boundary, end: after })
-      fence = undefined
-      bodyStart = undefined
-    }
+    if (!hasNewline) break
+    position = newline + 1
   }
 
   if (fence !== undefined && bodyStart !== undefined) {
-    // An open fence runs to the end of the draft; trailing whitespace adds no body line of its own.
-    const end = Math.max(bodyStart, text.replace(/\s+$/, "").length)
+    // An open fence runs to the end of the draft (or to the next frozen unit); trailing whitespace adds
+    // no body line of its own.
+    const end = Math.max(bodyStart, text.slice(0, to).replace(/\s+$/, "").length)
     segments.push({ kind: "block", start: bodyStart, end })
   }
-
-  return segments
 }
 
 /** Single-backtick pairs on one line. A run of two or more backticks stays literal. */
@@ -905,6 +1483,7 @@ function collectInline(line: string, lineStart: number, segments: Segment[]) {
     if (line[index] !== "`") continue
 
     let run = 1
+
     while (line[index + run] === "`") run++
 
     if (run === 1) {
@@ -931,9 +1510,11 @@ function collectInline(line: string, lineStart: number, segments: Segment[]) {
 function touchesSyntax(previous: string, next: string) {
   let start = 0
   const shortest = Math.min(previous.length, next.length)
+
   while (start < shortest && previous[start] === next[start]) start++
 
   let end = 0
+
   while (end < shortest - start && previous[previous.length - 1 - end] === next[next.length - 1 - end]) end++
 
   const changed = previous.slice(start, previous.length - end) + next.slice(start, next.length - end)
@@ -942,25 +1523,43 @@ function touchesSyntax(previous: string, next: string) {
 }
 
 /** The source range of an empty fenced block: both fence lines and the blank body between them. */
-function emptyFenceRange(segments: Segment[]) {
-  const block = segments.find((segment) => segment.kind === "block" && segment.start === segment.end)
+function emptyFenceRange(segments: Segment[], source: string) {
+  const block = segments.find((segment) => segment.kind === "block" && isEmptyBlock(source, segment))
+
   if (!block) return
 
   const open = segments.find((segment) => segment.kind === "fence" && segment.end === block.start)
   const close = segments.find((segment) => segment.kind === "fence" && segment.start === block.end)
+
   if (!open || !close) return
 
   return { start: open.start, end: close.end }
 }
 
-function capture(editor: HTMLElement): Caret | undefined {
+function isEmptyBlock(source: string, segment: Segment) {
+  return source.slice(segment.start, segment.end).replaceAll(PLACEHOLDER, "") === ""
+}
+
+function isBlank(text: string) {
+  return text.replace(/[\s\u200B]/g, "") === ""
+}
+
+function lineGap(source: string, from: number, to: number) {
+  return source.slice(from, to).split("\n").length
+}
+
+function capture(editor: HTMLElement, ignorePlaceholders = false): Caret | undefined {
   const selection = window.getSelection()
+
   if (!selection?.rangeCount) return
+
   if (!selection.anchorNode || !selection.focusNode) return
+
   if (!editor.contains(selection.anchorNode) || !editor.contains(selection.focusNode)) return
 
-  const anchor = textOffset(editor, selection.anchorNode, selection.anchorOffset)
-  const focus = textOffset(editor, selection.focusNode, selection.focusOffset)
+  const anchor = sourceOffset(editor, selection.anchorNode, selection.anchorOffset, ignorePlaceholders)
+  const focus = sourceOffset(editor, selection.focusNode, selection.focusOffset, ignorePlaceholders)
+
   if (anchor === undefined || focus === undefined) return
 
   const forward = anchor < focus || (anchor === focus && selection.anchorOffset <= selection.focusOffset)
@@ -970,11 +1569,34 @@ function capture(editor: HTMLElement): Caret | undefined {
     : { start: focus, end: anchor, direction: "backward" }
 }
 
+function sourceOffset(editor: HTMLElement, node: Node, offset: number, ignorePlaceholders: boolean) {
+  if (!editor.contains(node)) return
+
+  if (node instanceof Text) {
+    const text = node
+    const clean = (value: string) => (ignorePlaceholders ? value.replaceAll(PLACEHOLDER, "") : value)
+    let total = 0
+
+    for (const entry of textNodes(editor)) {
+      if (entry.node === text) return total + clean(text.data.slice(0, offset)).length
+      total += clean(entry.node.data).length
+    }
+  }
+
+  const range = document.createRange()
+  range.setStart(editor, 0)
+  range.setEnd(node, offset)
+  const value = range.toString()
+
+  return (ignorePlaceholders ? value.replaceAll(PLACEHOLDER, "") : value).length
+}
+
 /** Offset of a DOM position in the editor's text order, counting hidden markers. */
 function textOffset(editor: HTMLElement, node: Node, offset: number) {
   if (!editor.contains(node)) return
 
   const entry = textNodes(editor).find((item) => item.node === node)
+
   if (entry) return entry.start + offset
 
   // An element position (an empty block's placeholder, or a boundary between rendered segments) has no
@@ -992,101 +1614,6 @@ function offsetOf(editor: HTMLElement, node: Node, offset: number) {
   return range.toString().length
 }
 
-function restore(editor: HTMLElement, caret: Caret) {
-  const selection = window.getSelection()
-  if (!selection) return
-
-  const nodes = textNodes(editor)
-
-  if (caret.start === caret.end) {
-    const at = caretPoint(nodes, caret.start)
-    if (!at) return
-
-    // A caret that sat just outside a hidden tick can resolve back into the chip. Keep the source
-    // position instead of silently moving the caret one character left, so typing after closing code
-    // lands outside the code as the user left it.
-    const resolved = textOffset(editor, at.node, at.offset)
-    if (resolved !== caret.start) {
-      const marker = Array.from(editor.querySelectorAll<HTMLElement>("[data-md-marker]")).find(
-        (candidate) => elementEnd(editor, candidate) === caret.start || elementStart(editor, candidate) === caret.start,
-      )
-      if (marker) {
-        const range = document.createRange()
-        if (elementEnd(editor, marker) === caret.start) range.setStartAfter(marker)
-        else range.setStartBefore(marker)
-        range.collapse(true)
-        selection.removeAllRanges()
-        selection.addRange(range)
-        keepCaretOutsideMention(editor)
-
-        return
-      }
-    }
-
-    selection.setBaseAndExtent(at.node, at.offset, at.node, at.offset)
-    keepCaretOutsideMention(editor)
-
-    return
-  }
-
-  const entry = locate(nodes, caret.start, caret.end)
-  if (!entry) return
-
-  if (caret.direction === "forward")
-    selection.setBaseAndExtent(entry.from.node, entry.from.offset, entry.to.node, entry.to.offset)
-  else selection.setBaseAndExtent(entry.to.node, entry.to.offset, entry.from.node, entry.from.offset)
-  keepCaretOutsideMention(editor)
-}
-
-/**
- * Where a collapsed caret lands in the rendered draft. It prefers the end of the preceding text node,
- * which keeps it after a hidden marker instead of in an empty node, but never inside a hidden marker:
- * text typed there joins the marker's range and paints transparent, so the draft looks empty.
- */
-function caretPoint(nodes: ReturnType<typeof textNodes>, position: number) {
-  const at = endPoint(nodes, position) ?? point(nodes, position)
-  const marker = at ? hiddenMarker(at.node) : undefined
-  if (!at || !marker) return at
-
-  const visible = point(nodes, position)
-  if (visible && !hiddenMarker(visible.node)) return visible
-
-  // A hidden marker has no text box, so a caret placed inside it has zero height and looks gone. Land on
-  // the next visible text instead, or the end of the previous rendered segment when nothing follows.
-  for (let node: Node | null = marker.nextSibling; node; node = node.nextSibling) {
-    if (node.nodeType === Node.TEXT_NODE) {
-      if ((node as Text).data.length > 0) return { node, offset: 0 }
-      continue
-    }
-    if (node instanceof HTMLElement && !hiddenMarker(node)) {
-      const first = textNodes(node)[0]
-      if (first) return { node: first.node, offset: 0 }
-      if (node.dataset.mdCodeBlock !== undefined) return { node: node, offset: 0 }
-    }
-  }
-
-  for (let node: Node | null = marker.previousSibling; node; node = node.previousSibling) {
-    if (node.nodeType === Node.TEXT_NODE) {
-      const text = node as Text
-      if (text.data.length > 0) return { node: text, offset: text.data.length }
-      continue
-    }
-    if (node instanceof HTMLElement && !hiddenMarker(node)) {
-      const last = textNodes(node).at(-1)
-      if (last) return { node: last.node, offset: last.end - last.start }
-      if (node.dataset.mdCodeBlock !== undefined) return { node: node, offset: 0 }
-    }
-  }
-
-  return at
-}
-
-function hiddenMarker(node: Node) {
-  return (node instanceof Element ? node : node.parentElement)?.closest<HTMLElement>(
-    "[data-md-marker], [data-md-marker-block]",
-  )
-}
-
 /**
  * A mention is one atomic chip, but text offsets count its label, so a caret restored to that range
  * lands inside the chip. Typing or backspacing there edits the label and drops the chip's colour, so
@@ -1095,8 +1622,10 @@ function hiddenMarker(node: Node) {
 function keepCaretOutsideMention(editor: HTMLElement) {
   const selection = window.getSelection()
   const node = selection?.anchorNode
+
   if (!node || !selection?.isCollapsed) return
   const mention = (node instanceof Element ? node : node.parentElement)?.closest("[data-mention]")
+
   if (!mention || !editor.contains(mention)) return
 
   const range = document.createRange()
@@ -1110,6 +1639,7 @@ function keepCaretOutsideMention(editor: HTMLElement) {
 function elementStart(editor: HTMLElement, element: Element): number | undefined {
   const nodes = textNodes(editor)
   const inside = nodes.filter((entry) => element.contains(entry.node))
+
   if (inside.length > 0) return inside[0]!.start
 
   // An empty element (an empty fenced block) has no text of its own: its position is where the text before
@@ -1118,9 +1648,12 @@ function elementStart(editor: HTMLElement, element: Element): number | undefined
   let offset = 0
 
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (!(node instanceof Text)) continue
+
     if (element.contains(node)) return offset
+
     if (element.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING) return offset
-    offset += (node as Text).data.length
+    offset += node.data.length
   }
 
   return offset
@@ -1130,6 +1663,7 @@ function elementStart(editor: HTMLElement, element: Element): number | undefined
 function elementEnd(editor: HTMLElement, element: Element): number | undefined {
   const nodes = textNodes(editor)
   const inside = nodes.filter((entry) => element.contains(entry.node))
+
   if (inside.length > 0) return inside.at(-1)!.end
 
   return elementStart(editor, element)
@@ -1141,7 +1675,9 @@ function textNodes(root: HTMLElement) {
   let offset = 0
 
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    const text = node as Text
+    if (!(node instanceof Text)) continue
+
+    const text = node
     nodes.push({ node: text, start: offset, end: offset + text.data.length })
     offset += text.data.length
   }
@@ -1151,11 +1687,14 @@ function textNodes(root: HTMLElement) {
 
 function locate(nodes: ReturnType<typeof textNodes>, start: number, end: number) {
   const from = point(nodes, start)
+
   if (!from) return
   // Wrapping a marker or a code chip succeeds when the range stays inside one text node; an end that
   // resolves to the next node's first character makes `surroundContents` split two nodes and throw.
   const to = start === end ? from : endPoint(nodes, end)
+
   if (!to) return
+
   return { from, to }
 }
 
@@ -1163,7 +1702,9 @@ function endPoint(nodes: ReturnType<typeof textNodes>, position: number) {
   for (const entry of nodes) {
     // Skip empty text nodes: a caret placed in one has no line box.
     if (entry.start === entry.end) continue
+
     if (entry.end === position) return { node: entry.node, offset: entry.end - entry.start }
+
     if (position > entry.start && position < entry.end) return { node: entry.node, offset: position - entry.start }
   }
 }
@@ -1173,7 +1714,9 @@ function point(nodes: ReturnType<typeof textNodes>, position: number) {
   // break instead of at the previous node's end.
   for (const entry of nodes) {
     if (entry.start === entry.end) continue
+
     if (entry.start === position) return { node: entry.node, offset: 0 }
+
     if (position > entry.start && position < entry.end) return { node: entry.node, offset: position - entry.start }
   }
 
@@ -1184,6 +1727,7 @@ function point(nodes: ReturnType<typeof textNodes>, position: number) {
 
 function toRange(nodes: ReturnType<typeof textNodes>, start: number, end: number) {
   const entry = locate(nodes, start, end)
+
   if (!entry) return
 
   const range = document.createRange()
@@ -1203,7 +1747,7 @@ function inChip(range: Range) {
 }
 
 /** Wraps exactly the located range. Partial text nodes are split by hand: `surroundContents` can pull the
- * rest of the node into the wrapper when the range starts or ends inside one. */
+ *  rest of the node into the wrapper when the range starts or ends inside one. */
 function wrapRange(entry: ReturnType<typeof locate>, span: HTMLElement, expected: string) {
   if (!entry) return
 
@@ -1217,4 +1761,212 @@ function wrapRange(entry: ReturnType<typeof locate>, span: HTMLElement, expected
   const fragment = range.extractContents()
   span.appendChild(fragment)
   range.insertNode(span)
+}
+
+function visibleNodePoint(node: Node) {
+  const element = node instanceof Element ? node : node.parentElement
+
+  return !element?.closest("[data-md-marker], [data-md-marker-block]")
+}
+
+function visiblePointsAt(nodes: ReturnType<typeof textNodes>, position: number) {
+  const visible = nodes.filter((entry) => entry.node.data.length > 0 && visibleNodePoint(entry.node))
+  const points: { node: Node; offset: number }[] = []
+
+  for (const entry of visible) {
+    if (position > entry.start && position < entry.end)
+      points.push({ node: entry.node, offset: position - entry.start })
+  }
+
+  for (const entry of visible) {
+    if (entry.start === position) points.push({ node: entry.node, offset: 0 })
+  }
+
+  for (const entry of visible) {
+    if (entry.end === position) points.push({ node: entry.node, offset: entry.end - entry.start })
+  }
+
+  return points
+}
+
+function adjacent(node: Node, direction: "previous" | "next", selector: string): HTMLElement | undefined {
+  let current = direction === "previous" ? node.previousSibling : node.nextSibling
+
+  while (current) {
+    if (current.nodeType === Node.TEXT_NODE && !(current.textContent ?? "")) {
+      current = direction === "previous" ? current.previousSibling : current.nextSibling
+      continue
+    }
+
+    if (current instanceof HTMLElement && current.matches(selector)) return current
+
+    return undefined
+  }
+}
+
+function nextElementSibling(node: Node): HTMLElement | undefined {
+  let current = node.nextSibling
+
+  while (current) {
+    if (current instanceof HTMLElement) return current
+    current = current.nextSibling
+  }
+}
+
+function previousElementSibling(node: Node): HTMLElement | undefined {
+  let current = node.previousSibling
+
+  while (current) {
+    if (current instanceof HTMLElement) return current
+    current = current.previousSibling
+  }
+}
+
+function elementRange(editor: HTMLElement, element: Element) {
+  const start = elementStart(editor, element)
+  const end = elementEnd(editor, element)
+
+  if (start === undefined || end === undefined) return
+
+  return { start, end }
+}
+
+/**
+ * Rendered units from the DOM, with every fence and tick included in the fixed range so an unrelated edit
+ * can never pair with their syntax. A block without a closing fence is rescanned for one line, because
+ * typing a closing fence turns an open block into a closed one.
+ */
+function domFrozenPlan(editor: HTMLElement, text: string): FrozenPlan {
+  const fixed: Guard[] = []
+  const segments: Segment[] = []
+
+  for (const block of Array.from(editor.querySelectorAll<HTMLElement>("[data-md-code-block]"))) {
+    if (block.parentElement?.closest("[data-md-code-block]")) continue
+
+    const open = adjacent(block, "previous", "[data-md-marker-block]")
+    const openRange = open ? elementRange(editor, open) : undefined
+    const contentRange = elementRange(editor, block)
+
+    if (!open || !openRange || !contentRange || openRange.end !== contentRange.start) continue
+
+    const opener = /^[ \t]*(`{3,})/.exec(text.slice(openRange.start, openRange.end))
+
+    if (!opener) continue
+
+    let close = adjacent(block, "next", "[data-md-marker-block]")
+
+    if (close && isOpeningFence(close)) close = undefined
+
+    if (close) {
+      const closeRange = elementRange(editor, close)
+
+      if (!closeRange || contentRange.end !== closeRange.start) continue
+
+      fixed.push({ start: openRange.start, end: closeRange.end })
+      segments.push(
+        { kind: "fence", start: openRange.start, end: openRange.end },
+        { kind: "block", start: contentRange.start, end: contentRange.end },
+        { kind: "fence", start: closeRange.start, end: closeRange.end },
+      )
+      continue
+    }
+
+    // An open block ends where the next rendered unit begins, never inside it.
+    let limit = text.length
+
+    for (let sibling = block.nextSibling; sibling; sibling = sibling.nextSibling) {
+      if (!(sibling instanceof HTMLElement)) continue
+
+      if (!isDecoration(sibling)) continue
+      limit = elementStart(editor, sibling) ?? text.length
+      break
+    }
+
+    const closed = scanOpenBlock(text, contentRange.start, opener[1]!.length, limit)
+
+    if (closed) {
+      fixed.push({ start: openRange.start, end: closed.closeEnd })
+      segments.push(
+        { kind: "fence", start: openRange.start, end: openRange.end },
+        { kind: "block", start: contentRange.start, end: closed.blockEnd },
+        { kind: "fence", start: closed.closeStart, end: closed.closeEnd },
+      )
+    } else {
+      const end = Math.max(contentRange.start, Math.min(limit, text.slice(0, limit).replace(/\s+$/, "").length))
+      fixed.push({ start: openRange.start, end })
+      segments.push(
+        { kind: "fence", start: openRange.start, end: openRange.end },
+        { kind: "block", start: contentRange.start, end },
+      )
+    }
+  }
+
+  for (const chip of Array.from(editor.querySelectorAll<HTMLElement>("[data-md-code]"))) {
+    if (chip.parentElement?.closest("[data-md-code-block]")) continue
+
+    const open = adjacent(chip, "previous", "[data-md-marker]")
+    const close = adjacent(chip, "next", "[data-md-marker]")
+
+    if (!open || !close) continue
+
+    const openRange = elementRange(editor, open)
+    const closeRange = elementRange(editor, close)
+    const contentRange = elementRange(editor, chip)
+
+    if (!openRange || !closeRange || !contentRange) continue
+
+    if (openRange.end !== contentRange.start || contentRange.end !== closeRange.start) continue
+
+    if (text.slice(openRange.start, openRange.end) !== "`" || text.slice(closeRange.start, closeRange.end) !== "`") continue
+
+    fixed.push({ start: openRange.start, end: closeRange.end })
+    segments.push(
+      { kind: "tick", start: openRange.start, end: openRange.end },
+      {
+        kind: "code",
+        start: openRange.start,
+        end: closeRange.end,
+        content: { start: contentRange.start, end: contentRange.end },
+      },
+      { kind: "tick", start: closeRange.start, end: closeRange.end },
+    )
+  }
+
+  fixed.sort((a, b) => a.start - b.start)
+
+  return { fixed, segments }
+}
+
+function scanOpenBlock(text: string, contentStart: number, fenceLength: number, limit: number) {
+  let position = contentStart
+
+  while (position <= limit) {
+    const newline = text.indexOf("\n", position)
+    const hasNewline = newline >= 0 && newline < limit
+    const lineEnd = hasNewline ? newline : limit
+    const line = text.slice(position, lineEnd)
+    const close = /^[ \t]*(`{3,})[ \t\u200B]*$/.exec(line)
+
+    if (close && close[1]!.length >= fenceLength) {
+      const boundary = Math.max(contentStart, position - 1)
+
+      return { blockEnd: boundary, closeStart: boundary, closeEnd: hasNewline ? lineEnd + 1 : lineEnd }
+    }
+
+    if (!hasNewline) break
+    position = newline + 1
+  }
+}
+
+function isDecoration(element: HTMLElement) {
+  return (
+    element.dataset.mdMarker !== undefined ||
+    element.dataset.mdMarkerBlock !== undefined ||
+    element.dataset.mdCode !== undefined ||
+    element.dataset.mdCodeBlock !== undefined
+  )
+}
+
+function isOpeningFence(element: HTMLElement) {
+  return nextElementSibling(element)?.dataset.mdCodeBlock !== undefined
 }

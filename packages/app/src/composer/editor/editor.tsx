@@ -164,9 +164,10 @@ export function ComposerEditor(props: ComposerEditorProps) {
     observer.observe(controlsViewport)
     observer.observe(controlsContent)
     updateOverflow()
+
     // Typing and width changes both resize the editor, so it is the only element that needs watching. The content
     // box also grows for attachments and a history preview, and both make the card more than one line tall.
-    const markShape = () => {
+    const updateLineCount = () => {
       if (!editor || !content) return
       const style = getComputedStyle(editor)
       const singleLine = parseFloat(style.lineHeight) + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom)
@@ -174,15 +175,17 @@ export function ComposerEditor(props: ComposerEditorProps) {
 
       if (editor.dataset.lines !== lines) editor.dataset.lines = lines
     }
+
     const scrollObserver = new ResizeObserver(() => {
       updateScroll()
-      markShape()
+      updateLineCount()
     })
 
     if (editor) scrollObserver.observe(editor)
+
     if (content) scrollObserver.observe(content)
 
-    markShape()
+    updateLineCount()
     onCleanup(() => {
       observer.disconnect()
       scrollObserver.disconnect()
@@ -229,6 +232,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
     inputCursorKey = undefined
 
     if (typed) return keepCaretInView()
+
     if (!editor || !window.getSelection()?.isCollapsed) return
     props.controller.onCursor(composerCursor(editor))
     keepCaretInView()
@@ -522,6 +526,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
                 onKeyUp={updateCursor}
                 onPointerUp={updateCursor}
                 onPaste={(event) => {
+                  decoration?.beforePaste(event)
                   props.controller.onPaste(event)
                   // Programmatic multiline insertion does not reliably reveal the caret.
                   requestAnimationFrame(() => {
@@ -871,6 +876,7 @@ function completeCodeFence(editor: HTMLDivElement) {
   // user sees is the truth here, so completing it would inject a second fence inside that block.
   const anchor = selection.anchorNode
   const insideBlock = (anchor instanceof Element ? anchor : anchor.parentElement)?.closest("[data-md-code-block]")
+
   if (insideBlock) return
 
   const text = editor.textContent ?? ""
@@ -948,6 +954,7 @@ function ComposerAttachments(props: {
   }
 
   createResizeObserver(() => stripViewport, updateStrip)
+
   // A lone attachment reads as a preview; every extra one steps the frame down, so four still sit in a single row.
   // Pictures, context files, uploads and comments share this count, so a comment chip is never smaller than the picture beside it.
   const frame = createMemo(() => {
@@ -958,10 +965,14 @@ function ComposerAttachments(props: {
       (props.comments?.length ?? 0)
 
     if (count <= 1) return "single"
+
     if (count === 2) return "pair"
+
     if (count === 3) return "triple"
+
     return "many"
   })
+
   // A new chip changes the strip's scroll width without resizing the viewport, so re-measure after each update.
   // Attachment frames keep a fixed size per count, so their previews never change that width once mounted.
   createEffect(() => {
