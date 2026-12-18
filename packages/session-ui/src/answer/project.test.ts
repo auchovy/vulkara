@@ -233,7 +233,7 @@ describe("answer projection", () => {
     expect(snapshot.turns.get(1)?.answer).toBeNull()
   })
 
-  test("a closed turn keeps its last text as the reply when tools ran beside it", () => {
+  test("does not give a step's commentary the closing answer slot when a tool follows it", () => {
     const snapshot = projectTimeline([
       user("msg_1", "go", 1),
       assistant("msg_2", 2, [text("先看切分逻辑。"), tool("tool_1")], 4),
@@ -242,7 +242,17 @@ describe("answer projection", () => {
     ])
 
     expect(snapshot.turns.get(1)?.status).toBe("closed")
-    expect(snapshot.turns.get(1)?.answer).toBe("assistant:msg_3:0")
+    expect(snapshot.turns.get(1)?.answer).toBeNull()
+  })
+
+  test("keeps a tool-side text as the answer when the work ends there", () => {
+    const snapshot = projectTimeline([
+      user("msg_1", "go", 1),
+      assistant("msg_2", 2, [tool("tool_1"), text("最后结论。")], 7),
+      { id: "msg_idle", type: "idle", outcome: "succeeded", time: { created: 8 } } satisfies SessionMessageInfo,
+    ])
+
+    expect(snapshot.turns.get(1)?.answer).toBe("assistant:msg_2:0")
   })
 
   test("a steer still waiting for delivery sits below the streaming reply", () => {
@@ -761,15 +771,15 @@ describe("answer projection", () => {
     expect([...snapshot.groups.values()].map((group) => group.members.length)).toEqual([1, 1])
   })
 
-  test("treats the last reply with text as the answer even when work follows", () => {
+  test("keeps commentary before a tool call out of the answer slot", () => {
     const snapshot = projectTimeline([
       user("msg_1", "go", 1),
       assistant("msg_2", 2, [{ type: "text", text: "step summary" }, tool("tool_1")], 9),
     ])
 
-    expect(snapshot.turns.get(1)?.answer).toBe("assistant:msg_2:0")
+    expect(snapshot.turns.get(1)?.answer).toBeNull()
     expect(snapshot.turns.get(1)?.status).toBe("open")
-    expect(snapshot.entries.map((entry) => entry.kind)).toEqual(["node", "fold", "node"])
+    expect(snapshot.entries.map((entry) => entry.kind)).toEqual(["node", "fold"])
   })
 
   test("keeps the reply as the answer when a notice trails the turn", () => {
@@ -795,7 +805,7 @@ describe("answer projection", () => {
   test("closes a turn when the server marks it idle", () => {
     const snapshot = projectTimeline([
       user("msg_1", "go", 1),
-      assistant("msg_2", 2, [{ type: "text", text: "step summary" }, tool("tool_1")], 9),
+      assistant("msg_2", 2, [text("final answer")], 9),
       { id: "msg_3", type: "idle", outcome: "succeeded", time: { created: 10 } } satisfies SessionMessageInfo,
     ])
 

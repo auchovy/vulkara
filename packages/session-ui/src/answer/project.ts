@@ -1133,15 +1133,15 @@ export function projectTimeline(
 }
 
 /**
- * The reply to fall back on when every text of the turn sat in a message that also called tools. A turn the
- * reader stopped or that failed only answers with the text that really ended it: when the interrupt cut into a
- * tool call, the last words were step commentary, and a footer there invites copying or forking from work that
- * never landed. A turn that closed on its own keeps its last text as the reply, tools beside it or not.
+ * The reply to fall back on when every text of the turn sat in a message that also called tools. Only the text
+ * that really ended the turn's work can be a closing reply: when a tool call, reasoning round, or retry follows
+ * it, the text is a step's commentary and must not take the answer slot and its footer. This holds for a turn the
+ * reader stopped or that failed as well as one that closed on its own.
  */
 function tailReply(draft: TurnDraft) {
   const tail = draft.nodes.findLast((node) => node.payload.kind === "assistant" && node.payload.text.trim() !== "")
 
-  if (!tail || draft.failure === undefined) return tail
+  if (!tail) return undefined
 
   return draft.nodes
     .slice(draft.nodes.indexOf(tail) + 1)
