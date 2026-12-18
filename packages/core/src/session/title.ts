@@ -49,7 +49,7 @@ const stepTitlePrompt = (messages: ReadonlyArray<SessionMessage.Info>) => {
   }).join("\n\n")
   const budget = Math.max(0, STEP_TITLE_CONTEXT_LIMIT - request.length)
   const excerpt = history.length > budget ? history.slice(-budget) : history
-  return `请描述你下一阶段的工作，并为这个新步骤生成一个简短标题。\n\n${request}<conversation>\n${excerpt}\n</conversation>\n\n只回复这个标题：一行中文，不超过 ${STEP_TITLE_LIMIT} 个字符，不加引号、编号、Markdown 或结尾标点。`
+  return `请描述你下一阶段的工作，并为这个新步骤生成一个简短标题。直接快速给出标题，不要过度思考或解释。\n\n${request}<conversation>\n${excerpt}\n</conversation>\n\n只回复这个标题：一行中文，不超过 ${STEP_TITLE_LIMIT} 个字符，不加引号、编号、Markdown 或结尾标点。`
 }
 const stepTitleOf = (value: string | undefined) => {
   const line = value
