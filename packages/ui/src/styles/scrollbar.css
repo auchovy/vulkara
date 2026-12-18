@@ -7,12 +7,6 @@
   `scrollbar-color`, so set those only to hide a scrollbar (`scrollbar-width: none`), never to restyle one.
 */
 
-@property --scrollbar-hover {
-  syntax: "<number>";
-  inherits: false;
-  initial-value: 0;
-}
-
 @media (hover: hover) and (pointer: fine) {
   /* The width a scrollbar takes from layout. Containers that reserve it with `scrollbar-gutter: stable` subtract it
      from their padding, so content keeps its width; it stays 0 where scrollbars overlay the content. */
@@ -50,11 +44,12 @@
     background-clip: padding-box;
   }
 
-  /* Chromium re-resolves scrollbar parts only when the owning element's style changes, and a
-     `:hover::-webkit-scrollbar-thumb` rule alone does not change it. This non-inherited property
-     does, without restyling the subtree. */
+  /* Chromium re-resolves scrollbar parts only when the owning element matches a style rule, and
+     `:hover::-webkit-scrollbar-thumb` alone does not. This declaration matches the property's
+     initial value, so nothing renders differently; do not use a custom property here (Blink
+     invalidates the whole subtree when a registered custom property changes on hover). */
   :hover {
-    --scrollbar-hover: 1;
+    image-orientation: from-image;
   }
 
   :hover::-webkit-scrollbar-thumb {

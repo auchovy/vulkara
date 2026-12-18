@@ -444,8 +444,19 @@ input:where([type="button"], [type="reset"], [type="submit"]),
   -moz-osx-font-smoothing: auto;
 }
 
-::selection {
-  background-color: color-mix(in srgb, var(--v2-system-accent) 30%, transparent);
+/* Blink computes a selection style for every element a selection rule matches and inherits it to descendants
+   (Chromium 134); `:where(:root)` keeps the rule's specificity while matching one origin. Gecko and WebKit
+   keep the direct rule. */
+@supports selector(:host-context(*)) {
+  :where(:root)::selection {
+    background-color: color-mix(in srgb, var(--v2-system-accent) 30%, transparent);
+  }
+}
+
+@supports not selector(:host-context(*)) {
+  ::selection {
+    background-color: color-mix(in srgb, var(--v2-system-accent) 30%, transparent);
+  }
 }
 
 /*

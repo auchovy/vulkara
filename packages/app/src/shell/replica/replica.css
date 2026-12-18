@@ -176,8 +176,8 @@ html[data-os="windows"] {
 /* One titlebar split at the sidebar boundary: window controls on the left, conversation title on the right. */
 /* Desktop windows sit on a system material — vibrancy, acrylic, or the Linux compositor's blur — so the page root
    gives up its opaque fill and the frame colour above sits directly on the desktop. Web keeps the painted root. */
-html[data-replica-window="translucent"]:has([data-replica]),
-html[data-replica-window="translucent"] #root:has([data-replica]) {
+html[data-replica-window="translucent"],
+html[data-replica-window="translucent"] #root {
   /* The theme paints the root from an inline style, so only an important rule clears it. */
   background-color: transparent !important;
 }
@@ -1293,8 +1293,8 @@ html[data-os="macos"] [data-slot="replica-titlebar-side"][data-collapsed] + [dat
 /* Windows keeps the workspace closed: the panel head used to lift into the caption strip, which meant the workspace
    and the shell had to stop clipping for as long as a panel was open. The strip belongs to the window buttons there,
    so the workspace clips its own content on every route and screen contents never travel outside it. */
-html:not([data-os="windows"]) [data-replica] [data-slot="replica-main"]:has(#review-panel:not([aria-hidden="true"])),
-html:not([data-os="windows"]) [data-replica] [data-slot="replica-shell"]:has(#review-panel:not([aria-hidden="true"])) {
+html:not([data-os="windows"]) [data-replica][data-review-open] [data-slot="replica-main"],
+html:not([data-os="windows"]) [data-replica][data-review-open] [data-slot="replica-shell"] {
   overflow: visible;
 }
 
@@ -1387,13 +1387,13 @@ html:not([data-os="windows"]) [data-replica] [data-slot="replica-shell"]:has(#re
 
   /* The page root gave up its fill so vibrancy could show through. Give it back: otherwise the desktop still
      tints the window through the material behind a solid page. */
-  html[data-replica-window="translucent"]:has([data-replica]),
-  html[data-replica-window="translucent"] #root:has([data-replica]) {
+  html[data-replica-window="translucent"],
+  html[data-replica-window="translucent"] #root {
     background-color: var(--v2-background-bg-base) !important;
   }
 
-  html[data-replica-window="translucent"][data-color-scheme="dark"]:has([data-replica]),
-  html[data-replica-window="translucent"][data-color-scheme="dark"] #root:has([data-replica]) {
+  html[data-replica-window="translucent"][data-color-scheme="dark"],
+  html[data-replica-window="translucent"][data-color-scheme="dark"] #root {
     background-color: var(--v2-background-bg-base) !important;
   }
 
@@ -1587,13 +1587,13 @@ html[data-replica-window="translucent"][data-color-scheme="dark"] [data-slot="re
 
 /* The window root gives up its fill for translucent windows so the system material can show. Windows paints it
    again, because nothing below the chrome should let the desktop through. */
-html[data-replica-window="translucent"][data-os="windows"]:not([data-color-scheme="dark"]):has([data-replica]),
-html[data-replica-window="translucent"][data-os="windows"]:not([data-color-scheme="dark"]) #root:has([data-replica]) {
+html[data-replica-window="translucent"][data-os="windows"]:not([data-color-scheme="dark"]),
+html[data-replica-window="translucent"][data-os="windows"]:not([data-color-scheme="dark"]) #root {
   background-color: var(--v2-background-bg-deep) !important;
 }
 
-html[data-replica-window="translucent"][data-os="windows"][data-color-scheme="dark"]:has([data-replica]),
-html[data-replica-window="translucent"][data-os="windows"][data-color-scheme="dark"] #root:has([data-replica]) {
+html[data-replica-window="translucent"][data-os="windows"][data-color-scheme="dark"],
+html[data-replica-window="translucent"][data-os="windows"][data-color-scheme="dark"] #root {
   background-color: var(--v2-background-bg-deep) !important;
 }
 
@@ -1621,8 +1621,8 @@ html[data-replica-window="translucent"] [data-slot="replica-titlebar"] {
     box-shadow: none !important;
   }
 
-  html[data-replica-window="translucent"]:has([data-replica]),
-  html[data-replica-window="translucent"] #root:has([data-replica]) {
+  html[data-replica-window="translucent"],
+  html[data-replica-window="translucent"] #root {
     background-color: Canvas !important;
   }
 

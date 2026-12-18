@@ -1,13 +1,18 @@
 [data-component="loader-v2"] {
-  --_duration: 900ms;
-  display: block;
+  display: inline-flex;
   flex-shrink: 0;
   color: var(--v2-icon-icon-muted);
-  /* Same compositor hand-off as the spinner ring: an animated transform on an SVG child stays on the main
-     thread without this, and each frame then recosts the stylesheet. */
+  /* The HTML box carries the rotation so it stays on the compositor thread; the SVG inside stays static. */
   will-change: transform;
-  animation: loader-v2-spin var(--_duration) linear infinite;
+  /* Keep the duration literal: a custom property declared on the animated element makes Chromium restyle it against
+     every `var()`-using pseudo-element rule (`::highlight`, `::selection`) on each animation frame. */
+  animation: loader-v2-spin 900ms linear infinite;
   transform-origin: center;
+}
+
+[data-component="loader-v2"] > svg {
+  display: block;
+  flex-shrink: 0;
 }
 
 [data-component="loader-v2"] [data-slot="loader-v2-background"] {

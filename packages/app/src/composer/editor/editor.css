@@ -369,76 +369,153 @@
 /* Inline code also paints through the Highlight API, but only for the code the chip cannot wrap (a range
    that crosses a mention chip) — see `paint` in code-decoration.ts. A highlight paints a square rect over the
    element's own background, so painting a range the chip already holds filled the chip's rounded notch and
-   the tint read as two colours. */
-::highlight(composer-md-code) {
-  color: var(--composer-code-inline-ink);
-  background-color: var(--composer-code-inline-surface);
+   the tint read as two colours.
+
+   Blink computes a highlight style for every element a highlight rule matches, so unscoped rules reach every
+   element in the document. Blink inherits highlight styles to descendants, so the editor is the only origin;
+   Gecko and WebKit do not inherit them and keep the direct highlight rules. See quote-highlight.css. */
+@supports selector(:host-context(*)) {
+  [data-component="composer-editor"]::highlight(composer-md-code) {
+    color: var(--composer-code-inline-ink);
+    background-color: var(--composer-code-inline-surface);
+  }
+
+  /* Fenced draft code is highlighted through the Highlight API for the same reason: the draft stays plain text
+     and the caret, IME and undo keep working on it. */
+  [data-component="composer-editor"]::highlight(composer-md-syntax-keyword) {
+    color: var(--syntax-keyword);
+  }
+
+  [data-component="composer-editor"]::highlight(composer-md-syntax-comment) {
+    color: var(--syntax-comment);
+  }
+
+  [data-component="composer-editor"]::highlight(composer-md-syntax-operator) {
+    color: var(--syntax-operator);
+  }
+
+  [data-component="composer-editor"]::highlight(composer-md-syntax-punctuation) {
+    color: var(--syntax-punctuation);
+  }
+
+  [data-component="composer-editor"]::highlight(composer-md-syntax-regexp) {
+    color: var(--syntax-regexp);
+  }
+
+  [data-component="composer-editor"]::highlight(composer-md-syntax-variable) {
+    color: var(--syntax-variable);
+  }
+
+  [data-component="composer-editor"]::highlight(composer-md-syntax-string) {
+    color: var(--syntax-string);
+  }
+
+  [data-component="composer-editor"]::highlight(composer-md-syntax-primitive) {
+    color: var(--syntax-primitive);
+  }
+
+  [data-component="composer-editor"]::highlight(composer-md-syntax-property) {
+    color: var(--syntax-property);
+  }
+
+  [data-component="composer-editor"]::highlight(composer-md-syntax-type) {
+    color: var(--syntax-type);
+  }
+
+  [data-component="composer-editor"]::highlight(composer-md-syntax-constant) {
+    color: var(--syntax-constant);
+  }
+
+  [data-component="composer-editor"]::highlight(composer-md-syntax-info) {
+    color: var(--syntax-info);
+  }
+
+  [data-component="composer-editor"]::highlight(composer-md-syntax-diff-add) {
+    color: var(--syntax-diff-add);
+  }
+
+  [data-component="composer-editor"]::highlight(composer-md-syntax-diff-delete) {
+    color: var(--syntax-diff-delete);
+  }
+
+  [data-component="composer-editor"]::highlight(composer-md-syntax-diff-unknown) {
+    color: var(--syntax-diff-unknown);
+  }
+
+  [data-component="composer-editor"]::highlight(composer-md-v2-text-text-base) {
+    color: var(--v2-text-text-base);
+  }
 }
 
-/* Fenced draft code is highlighted through the Highlight API for the same reason: the draft stays plain text
-   and the caret, IME and undo keep working on it. */
-::highlight(composer-md-syntax-keyword) {
-  color: var(--syntax-keyword);
-}
+@supports not selector(:host-context(*)) {
+  ::highlight(composer-md-code) {
+    color: var(--composer-code-inline-ink);
+    background-color: var(--composer-code-inline-surface);
+  }
 
-::highlight(composer-md-syntax-comment) {
-  color: var(--syntax-comment);
-}
+  ::highlight(composer-md-syntax-keyword) {
+    color: var(--syntax-keyword);
+  }
 
-::highlight(composer-md-syntax-operator) {
-  color: var(--syntax-operator);
-}
+  ::highlight(composer-md-syntax-comment) {
+    color: var(--syntax-comment);
+  }
 
-::highlight(composer-md-syntax-punctuation) {
-  color: var(--syntax-punctuation);
-}
+  ::highlight(composer-md-syntax-operator) {
+    color: var(--syntax-operator);
+  }
 
-::highlight(composer-md-syntax-regexp) {
-  color: var(--syntax-regexp);
-}
+  ::highlight(composer-md-syntax-punctuation) {
+    color: var(--syntax-punctuation);
+  }
 
-::highlight(composer-md-syntax-variable) {
-  color: var(--syntax-variable);
-}
+  ::highlight(composer-md-syntax-regexp) {
+    color: var(--syntax-regexp);
+  }
 
-::highlight(composer-md-syntax-string) {
-  color: var(--syntax-string);
-}
+  ::highlight(composer-md-syntax-variable) {
+    color: var(--syntax-variable);
+  }
 
-::highlight(composer-md-syntax-primitive) {
-  color: var(--syntax-primitive);
-}
+  ::highlight(composer-md-syntax-string) {
+    color: var(--syntax-string);
+  }
 
-::highlight(composer-md-syntax-property) {
-  color: var(--syntax-property);
-}
+  ::highlight(composer-md-syntax-primitive) {
+    color: var(--syntax-primitive);
+  }
 
-::highlight(composer-md-syntax-type) {
-  color: var(--syntax-type);
-}
+  ::highlight(composer-md-syntax-property) {
+    color: var(--syntax-property);
+  }
 
-::highlight(composer-md-syntax-constant) {
-  color: var(--syntax-constant);
-}
+  ::highlight(composer-md-syntax-type) {
+    color: var(--syntax-type);
+  }
 
-::highlight(composer-md-syntax-info) {
-  color: var(--syntax-info);
-}
+  ::highlight(composer-md-syntax-constant) {
+    color: var(--syntax-constant);
+  }
 
-::highlight(composer-md-syntax-diff-add) {
-  color: var(--syntax-diff-add);
-}
+  ::highlight(composer-md-syntax-info) {
+    color: var(--syntax-info);
+  }
 
-::highlight(composer-md-syntax-diff-delete) {
-  color: var(--syntax-diff-delete);
-}
+  ::highlight(composer-md-syntax-diff-add) {
+    color: var(--syntax-diff-add);
+  }
 
-::highlight(composer-md-syntax-diff-unknown) {
-  color: var(--syntax-diff-unknown);
-}
+  ::highlight(composer-md-syntax-diff-delete) {
+    color: var(--syntax-diff-delete);
+  }
 
-::highlight(composer-md-v2-text-text-base) {
-  color: var(--v2-text-text-base);
+  ::highlight(composer-md-syntax-diff-unknown) {
+    color: var(--syntax-diff-unknown);
+  }
+
+  ::highlight(composer-md-v2-text-text-base) {
+    color: var(--v2-text-text-base);
+  }
 }
 
 [data-component="composer-editor"] [data-mention="session"] {

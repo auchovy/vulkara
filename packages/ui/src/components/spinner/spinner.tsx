@@ -1,4 +1,4 @@
-import { For, createEffect, on, splitProps, type ComponentProps, type JSX } from "solid-js"
+import { For, createEffect, createMemo, on, splitProps, type ComponentProps, type JSX } from "solid-js"
 import { resyncSpinPhase, syncSpinPhase } from "../../hooks/spin-phase"
 import { PrismLayers } from "./prism"
 
@@ -148,8 +148,11 @@ export function Spinner(
   let root!: HTMLSpanElement
 
   // A state switch resumes loops CSS had paused (and removes others); CSS resume does not fire `animationstart`, so
-  // re-pin here to keep every visible spinner on the shared phase.
-  createEffect(on(() => local.state, () => resyncSpinPhase(root)))
+  // re-pin here to keep every visible spinner on the shared phase. `state` is read through a memo: callers pass an
+  // expression (e.g. `hasOutput() ? "working" : "loading"`), and re-running this effect on every projection update
+  // would call `getAnimations`, which flushes the document's style on each streamed delta.
+  const state = createMemo(() => local.state)
+  createEffect(on(state, () => resyncSpinPhase(root)))
 
   return (
     <span

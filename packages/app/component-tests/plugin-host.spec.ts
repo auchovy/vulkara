@@ -460,7 +460,7 @@ story("ctx.ui renders the app's components in a contribution, a host menu and a 
 
   const root = page.getByTestId("ui-host")
   await expect(root.locator('svg[data-slot="icon-svg"] > use[href="#vulkara-v2-icon-branch"]')).toHaveCount(1)
-  await expect(root.locator('svg[data-component="loader-v2"]')).toHaveAttribute("width", "20")
+  await expect(root.locator('[data-component="loader-v2"] svg')).toHaveAttribute("width", "20")
   await expect(root.locator('[data-component="keybind-v2"]')).toHaveText("CtrlK")
   await expect(root.locator('[data-component="markdown"] h1')).toHaveText("Fixture heading")
   // A line of backticks in the code does not end its block.
