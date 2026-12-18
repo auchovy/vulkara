@@ -53,7 +53,7 @@
   [data-slot="session-review-accordion-item"][data-selected]
     [data-slot="accordion-header"]
     [data-slot="accordion-trigger"] {
-    background-color: var(--surface-base-active);
+    background-color: var(--v2-background-bg-layer-02);
   }
 
   [data-slot="accordion-item"] {

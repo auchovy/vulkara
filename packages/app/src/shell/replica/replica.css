@@ -55,7 +55,7 @@
   --color-composer: #fffbf5;
   --replica-composer-fill: #fffbf5;
   --color-hover: rgb(44 34 24 / 5%);
-  --color-selected: #fffbf5;
+  --color-selected: var(--v2-background-bg-layer-02);
   --color-muted-surface: #f3efe6;
   --color-border: rgb(122 90 50 / 18%);
   --color-divider: rgb(122 90 50 / 9%);
@@ -146,7 +146,7 @@ html[data-os="windows"] {
    navigation column lifts one quiet step above it (#1a1a1a). Both are pure neutral greys: the previous
    cool-blue canvas beside a blue-violet sidebar made the split read as two different materials. */
 [data-color-scheme="dark"] [data-replica] {
-  /* Dark chrome and navigation share the sidebar tone (35,35,35); the workspace settles to (25,25,25), and the composer lifts to (45,45,45). */
+  /* Dark chrome and navigation share the sidebar tone (35,35,35); the workspace settles to (25,25,25), and the composer and option fills share (45,45,45). */
   --color-titlebar: rgb(35 35 35 / 86%);
   --color-rail: rgb(35 35 35 / 86%);
   --color-sidebar: rgb(35 35 35 / 95%);
@@ -155,8 +155,8 @@ html[data-os="windows"] {
   --color-composer: #2d2d2d;
   --replica-composer-fill: #2d2d2d;
   --color-hover: rgb(255 244 235 / 8%);
-  --color-selected: rgb(255 244 235 / 10%);
-  --color-muted-surface: #171614;
+  --color-selected: var(--v2-background-bg-layer-02);
+  --color-muted-surface: var(--v2-background-bg-layer-01);
   --color-border: rgb(255 244 235 / 10%);
   --color-divider: rgb(255 244 235 / 9%);
   --color-text-primary: var(--v2-text-text-base);
@@ -199,12 +199,11 @@ html[data-replica-window="translucent"] [data-replica] {
   --color-sidebar: rgb(244 242 236 / 92%);
   /* 导航面与它上方那 44px 顶栏段必须是同一层：两侧都读同一个暖纸色 token，所以接缝没有任何色差。 */
   --color-navigation: rgb(244 242 236 / 92%);
-  /* Rows sit on glass too, so their hover and pressed fills are washes of ink rather than the opaque greys the
-     opaque window uses. An opaque #f3f3f3 replaces the wallpaper colour under the row and reads as a sticker
-     pressed onto the chrome; at these alphas the wash keeps the material visible through it and still stacks to
-     roughly the old luminance on the 90% tint. */
+  /* Rows sit on glass too, so hover stays an ink wash rather than an opaque grey: at this alpha the wash keeps the
+     material visible through it. Selected rows share the option fill that the rest of the UI uses to stand off
+     the workspace and sidebar backgrounds. */
   --color-hover: rgb(44 34 24 / 5%);
-  --color-selected: rgb(0 0 0 / 9%);
+  --color-selected: var(--v2-background-bg-layer-02);
   /* 标题栏和导航列是同一片材质：transparent 规则下标题栏不单独上色，所以这里跟随 rail，
      只有 reduced-transparency 分支会把这个值实体化。 */
   --color-titlebar: var(--color-rail);
@@ -219,7 +218,7 @@ html[data-replica-window="translucent"][data-color-scheme="dark"] [data-replica]
   /* The glass group above redeclares these as ink washes for the light theme; without this pair a dark window
      inherits the 5% black hover and every button's fill disappears on the near-black chrome. */
   --color-hover: rgb(255 244 235 / 8%);
-  --color-selected: rgb(255 244 235 / 10%);
+  --color-selected: var(--v2-background-bg-layer-02);
 }
 
 /* 实现 A 的窗户是纯中性灰：面板与抬升面只差明度，没有任何色相偏移。之前那层「受光」蓝紫渐变把导航面染成了
@@ -619,12 +618,12 @@ html[data-replica-window="translucent"] [data-slot="replica-titlebar"][data-empt
   overflow: hidden;
 }
 
-/* The navigation column carries the design system's own neutral set: secondary text is a mid grey, and hover and
-   press are washes that lighten in dark mode and sit as an ink wash in light mode. They are declared on the column
-   itself so the conversation beside it keeps its tokens untouched. */
+/* The navigation column carries the design system's own neutral set: secondary text is a mid grey, hover is a wash
+   that lightens in dark mode and sits as an ink wash in light mode, and the selected row takes the shared option
+   fill. They are declared on the column itself so the conversation beside it keeps its tokens untouched. */
 [data-slot="replica-sidebar"] {
   --color-hover: rgb(44 34 24 / 6%);
-  --color-selected: #fffbf5;
+  --color-selected: var(--v2-background-bg-layer-02);
   --color-text-secondary: #666666;
   --color-text-tertiary: #8a8a8a;
   --color-icon-secondary: #8a8a8a;
@@ -632,7 +631,7 @@ html[data-replica-window="translucent"] [data-slot="replica-titlebar"][data-empt
 
 html[data-color-scheme="dark"] [data-slot="replica-sidebar"] {
   --color-hover: rgb(255 244 235 / 8%);
-  --color-selected: rgb(255 244 235 / 10%);
+  --color-selected: var(--v2-background-bg-layer-02);
   --color-text-secondary: #c2c2c2;
   --color-text-tertiary: #8f8f8f;
   --color-icon-secondary: #8f8f8f;

@@ -36,9 +36,7 @@
 }
 
 [data-action="mobile-tabs-home"][data-state="pressed"] {
-  background:
-    linear-gradient(var(--v2-overlay-simple-overlay-pressed), var(--v2-overlay-simple-overlay-pressed)),
-    var(--v2-background-bg-layer-02);
+  background: var(--v2-background-bg-layer-02);
 }
 
 /* Keep the strip mounted for tab shortcuts and session metadata while collapsed. */

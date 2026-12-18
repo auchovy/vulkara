@@ -94,14 +94,14 @@
 }
 
 [data-slot="message-nav-item"][data-active] [data-slot="message-nav-message-button"] {
-  background-color: var(--surface-base-active);
+  background-color: var(--v2-background-bg-layer-02);
 }
 
 [data-slot="message-nav-item"]:hover [data-slot="message-nav-message-button"] {
   background-color: var(--surface-base);
 }
 [data-slot="message-nav-item"]:active [data-slot="message-nav-message-button"] {
-  background-color: var(--surface-base-active);
+  background-color: var(--v2-background-bg-layer-02);
 }
 
 [data-slot="message-nav-item"]:active [data-slot="message-nav-title-preview"] {

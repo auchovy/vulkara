@@ -132,7 +132,7 @@
   --trees-fg-override: var(--v2-text-text-base);
   --trees-fg-muted-override: var(--v2-text-text-muted);
   --trees-bg-muted-override: transparent;
-  --trees-selected-bg-override: var(--v2-overlay-simple-overlay-pressed);
+  --trees-selected-bg-override: var(--v2-background-bg-layer-02);
   --trees-selected-fg-override: var(--v2-text-text-base);
   --trees-selected-focused-border-color-override: var(--v2-border-border-focus);
   --trees-focus-ring-color-override: var(--v2-border-border-focus);

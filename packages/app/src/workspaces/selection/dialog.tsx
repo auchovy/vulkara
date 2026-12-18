@@ -585,9 +585,7 @@ export function DirectoryPickerDialog(props: DirectoryPickerDialogProps) {
         }
         button[data-type="item"][aria-selected="true"],
         button[data-type="item"][data-item-selected="true"] {
-          background:
-            linear-gradient(0deg, var(--v2-overlay-simple-overlay-pressed), var(--v2-overlay-simple-overlay-pressed)),
-            var(--v2-background-bg-base) !important;
+          background: var(--v2-background-bg-layer-02) !important;
           box-shadow: inset 0 0 0 0.5px var(--v2-border-border-base) !important;
           color: var(--v2-text-text-base) !important;
           font-weight: var(--font-weight-bold) !important;

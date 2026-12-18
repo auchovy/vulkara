@@ -408,10 +408,10 @@ html [data-settings] > [data-slot="replica-titlebar"] > [data-slot="replica-titl
   white-space: nowrap;
 }
 
-/* Selected row steps up from the unselected hover tint, so selection reads as a fill in both schemes and the 2px
-   accent rail below only anchors it. At overlay-hover the two states differed by the rail alone. */
+/* Selected row takes the shared option fill so it stands off the navigation rail in both schemes; the 2px accent
+   rail below only anchors it. */
 .settings-nav-groups [data-slot="tabs-v2-trigger-wrapper"][data-selected] {
-  background: var(--v2-overlay-simple-overlay-pressed);
+  background: var(--v2-background-bg-layer-02);
   color: var(--v2-text-text-base);
 }
 

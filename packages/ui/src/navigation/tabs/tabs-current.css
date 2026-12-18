@@ -165,14 +165,14 @@
 
 [data-component="tabs-v2"][data-variant="pill"][data-orientation="horizontal"]
   [data-slot="tabs-v2-trigger-wrapper"]:hover:not(:disabled):not([data-selected]) {
-  background-color: var(--v2-background-bg-layer-03);
+  background-color: var(--v2-background-bg-layer-02);
   color: var(--v2-text-text-base);
   border: var(--hairline) solid var(--v2-border-border-muted);
 }
 
 [data-component="tabs-v2"][data-variant="pill"][data-orientation="horizontal"]
   [data-slot="tabs-v2-trigger-wrapper"][data-selected] {
-  background-color: var(--v2-background-bg-layer-03);
+  background-color: var(--v2-background-bg-layer-02);
   color: var(--v2-text-text-base);
   border: var(--hairline) solid var(--v2-border-border-muted);
 }

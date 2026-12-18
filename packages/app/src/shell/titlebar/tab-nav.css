@@ -171,11 +171,11 @@
   color: var(--v2-text-text-muted);
 }
 
-/* Home, the inbox and the active tab share one selected surface: the same pressed-overlay grey as a
-   selected session row, with no glass pane. The shorthand also replaces the base gradient fill. */
+/* Home, the inbox and the active tab share the option fill (the composer's input surface), with no glass pane.
+   The shorthand also replaces the base gradient fill. */
 [data-slot="vertical-tabs-sidebar"] [data-titlebar-tab][data-active="true"],
 [data-slot="vertical-tabs-sidebar"] [data-titlebar-tab-action][data-state="pressed"] {
-  background: var(--v2-overlay-simple-overlay-pressed);
+  background: var(--v2-background-bg-layer-02);
 }
 
 [data-slot="vertical-tabs-sidebar"] [data-titlebar-tab][data-active="true"] [data-slot="tab-link"] {
@@ -565,10 +565,10 @@
   }
 }
 
-/* A selected session keeps the sidebar's capsule shape and simply sits on a neutral grey surface, matching the
-   sidebar's own material in either colour scheme instead of adding a glass pane on top of it. */
+/* A selected session keeps the sidebar's capsule shape and sits on the shared option fill, matching the input
+   surface in either colour scheme instead of adding a glass pane on top of it. */
 [data-slot="vertical-tabs-sidebar"] [data-slot="sidebar-inbox-item"][data-state="active"] {
-  background-color: var(--v2-overlay-simple-overlay-pressed);
+  background-color: var(--v2-background-bg-layer-02);
 }
 
 [data-slot="vertical-tabs-sidebar"]
@@ -584,7 +584,7 @@
 }
 
 [data-slot="vertical-tabs-sidebar"] [data-slot="sidebar-inbox-item"]:is(:hover, :focus-visible)[data-state="active"] {
-  background-color: var(--v2-overlay-simple-overlay-pressed);
+  background-color: var(--v2-background-bg-layer-02);
 }
 
 [data-slot="vertical-tabs-sidebar"] [data-slot="sidebar-inbox-item"]:focus-visible {

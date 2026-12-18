@@ -427,22 +427,22 @@
     /* macOS dark-mode system accent is brighter, and floating surfaces are dark and translucent. */
     --v2-system-accent: #0a84ff;
     --v2-system-accent-hover: #409cff;
-    --v2-material-surface: color-mix(in srgb, #1c1b18 76%, transparent);
-    --v2-material-surface-opaque: #1c1b18;
-    --v2-material-surface-strong: color-mix(in srgb, #1c1b18 70%, transparent);
-    --v2-material-surface-strong-opaque: #1c1b18;
-    --v2-material-surface-sheet: color-mix(in srgb, #1c1b18 44%, transparent);
-    --v2-material-surface-sheet-opaque: #1c1b18;
+    --v2-material-surface: color-mix(in srgb, #2d2d2d 76%, transparent);
+    --v2-material-surface-opaque: #2d2d2d;
+    --v2-material-surface-strong: color-mix(in srgb, #2d2d2d 70%, transparent);
+    --v2-material-surface-strong-opaque: #2d2d2d;
+    --v2-material-surface-sheet: color-mix(in srgb, #2d2d2d 44%, transparent);
+    --v2-material-surface-sheet-opaque: #2d2d2d;
     /* Dark mode inherits the light blur chain unless it defines its own; the compressed-then-darkened chain is
        what keeps a page of text from showing as clouds under the rows. */
     --v2-material-blur-sheet: blur(72px) saturate(200%) contrast(0.18) brightness(0.4);
 
     --v2-background-bg-base: #191919;
     --v2-background-bg-deep: #232323;
-    --v2-background-bg-layer-01: #171614;
-    --v2-background-bg-layer-02: #1c1b18;
-    --v2-background-bg-layer-03: #22201d;
-    --v2-background-bg-layer-04: #35312a;
+    --v2-background-bg-layer-01: #202020;
+    --v2-background-bg-layer-02: #2d2d2d;
+    --v2-background-bg-layer-03: #383838;
+    --v2-background-bg-layer-04: #4a4a4a;
     --v2-background-bg-inverse: var(--v2-grey-50);
     --v2-background-bg-contrast: var(--v2-grey-700);
     --v2-background-bg-button-neutral: var(--v2-alpha-light-6);
