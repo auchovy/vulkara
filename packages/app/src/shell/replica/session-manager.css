@@ -1,0 +1,266 @@
+/* The manager sizes to its content: a session roster should not hold an empty sheet open. */
+[data-component="dialog-v2"] [data-slot="dialog-container"].session-manager-dialog {
+  width: min(calc(100vw - 32px), 660px);
+  height: auto;
+  max-height: min(calc(100vh - 48px), 640px);
+}
+
+[data-component="dialog-v2"] [data-slot="dialog-container"].session-manager-dialog [data-slot="dialog-content"] {
+  [data-slot="dialog-header"] {
+    padding: 16px 20px 12px;
+    border-bottom: var(--hairline) solid var(--v2-border-border-muted);
+  }
+
+  [data-slot="dialog-body"] {
+    padding: 8px 12px 12px;
+  }
+
+  [data-slot="dialog-footer"] {
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 16px;
+    border-top: var(--hairline) solid var(--v2-border-border-muted);
+  }
+}
+
+[data-slot="session-manager-list"] {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+[data-slot="session-manager-group"] {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* A project section header: disclosure arrow, project check and name, then the count at the trailing edge. */
+[data-slot="session-manager-group-head"] {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding-inline: 4px 8px;
+  border-radius: var(--radius-md);
+
+  &:hover {
+    background: var(--v2-overlay-simple-overlay-hover);
+  }
+
+  & [data-slot="checkbox-v2-row"] {
+    align-items: center;
+    gap: 6px;
+    min-height: 28px;
+  }
+
+  & [data-slot="checkbox-v2-text"] {
+    min-width: 0;
+    flex: 1;
+  }
+
+  & [data-slot="checkbox-v2-label"] {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+    font-weight: var(--font-weight-medium);
+  }
+}
+
+[data-slot="session-manager-toggle"] {
+  flex-shrink: 0;
+
+  & [data-slot="icon-svg"] {
+    transition: transform 150ms ease;
+  }
+
+  &[aria-expanded="false"] [data-slot="icon-svg"] {
+    transform: rotate(-90deg);
+  }
+}
+
+[dir="rtl"] [data-slot="session-manager-toggle"][aria-expanded="false"] [data-slot="icon-svg"] {
+  transform: rotate(90deg);
+}
+
+[data-slot="session-manager-group-title"] {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 13px;
+  line-height: var(--line-height-compact);
+}
+
+[data-slot="session-manager-count"] {
+  flex-shrink: 0;
+  min-width: 20px;
+  text-align: end;
+  font-size: 12px;
+  line-height: var(--line-height-compact);
+  color: var(--v2-text-text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Rows hang off the project header on a quiet guide line, so the folder-to-session hierarchy reads at a glance. */
+[data-slot="session-manager-children"] {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-block-start: 2px;
+  margin-inline-start: 16px;
+  padding-inline-start: 8px;
+  border-inline-start: var(--hairline) solid var(--v2-border-border-muted);
+}
+
+[data-slot="session-manager-row"] {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding-inline: 4px;
+  border-radius: var(--radius-md);
+
+  &:hover {
+    background: var(--v2-overlay-simple-overlay-hover);
+  }
+
+  &[data-selected] {
+    background: var(--v2-overlay-simple-overlay-pressed);
+  }
+
+  & [data-slot="checkbox-v2-row"] {
+    align-items: center;
+    gap: 6px;
+    min-height: 28px;
+  }
+
+  & [data-slot="checkbox-v2-text"] {
+    min-width: 0;
+    flex: 1;
+  }
+
+  & [data-slot="checkbox-v2-label"] {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+  }
+
+  &[data-archived] [data-slot="checkbox-v2-label"] {
+    color: var(--v2-text-text-muted);
+  }
+
+  &[data-selected] [data-slot="checkbox-v2-label"] {
+    color: var(--v2-text-text-base);
+  }
+}
+
+[data-slot="session-manager-row-title"] {
+  font-size: 13px;
+  line-height: var(--line-height-compact);
+}
+
+[data-slot="session-manager-server"] {
+  flex-shrink: 0;
+  font-size: 11px;
+  line-height: var(--line-height-compact);
+  color: var(--v2-text-text-faint);
+}
+
+[data-slot="session-manager-open"] {
+  flex-shrink: 0;
+  color: var(--v2-icon-icon-faint);
+  transition: color 120ms ease;
+
+  &:hover {
+    color: var(--v2-icon-icon-base);
+  }
+}
+
+/* The footnote is a management bar: master selection and count on the left, the bulk actions on the right. */
+[data-slot="session-manager-selection"] {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+
+  & [data-slot="checkbox-v2-row"] {
+    align-items: center;
+    gap: 6px;
+    min-height: 24px;
+  }
+
+  & [data-slot="checkbox-v2-label"] {
+    font-size: 12px;
+    line-height: var(--line-height-compact);
+    color: var(--v2-text-text-muted);
+    white-space: nowrap;
+  }
+}
+
+[data-slot="session-manager-selected"] {
+  flex-shrink: 0;
+  padding-inline-start: 12px;
+  border-inline-start: var(--hairline) solid var(--v2-border-border-muted);
+  font-size: 12px;
+  line-height: var(--line-height-compact);
+  color: var(--v2-text-text-faint);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+
+  &[data-active] {
+    color: var(--v2-text-text-base);
+  }
+}
+
+[data-slot="session-manager-actions"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+[data-slot="session-manager-empty"] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 40px 16px;
+  text-align: center;
+}
+
+[data-slot="session-manager-empty-icon"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin-block-end: 4px;
+  border-radius: var(--radius-lg);
+  background: var(--v2-background-bg-layer-02);
+  color: var(--v2-icon-icon-muted);
+}
+
+[data-slot="session-manager-empty-title"] {
+  font-size: 13px;
+  line-height: var(--line-height-compact);
+  font-weight: var(--font-weight-medium);
+  color: var(--v2-text-text-base);
+}
+
+[data-slot="session-manager-empty-description"] {
+  max-width: 36ch;
+  font-size: 12px;
+  line-height: var(--line-height-compact);
+  color: var(--v2-text-text-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="session-manager-toggle"] [data-slot="icon-svg"],
+  [data-slot="session-manager-open"] {
+    transition: none;
+  }
+}

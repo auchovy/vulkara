@@ -45,6 +45,7 @@ import { createWorktree } from "@/workspaces/create"
 import { pathKey } from "@/workspaces/path-key"
 import { createSessionInbox, inboxArchived, type InboxEntry } from "@/shell/titlebar/inbox-model"
 import { BulkSessionDialog } from "./bulk-session-dialog"
+import { SessionManagerDialog } from "./session-manager"
 import { StatusMark } from "./session-status-mark"
 import { deliveryFrom, playDeliveryFlight, playUndoDrop } from "./envelope-flight"
 import { LIST, ROW, SECTION } from "./sidebar-tokens"
@@ -1135,9 +1136,6 @@ function ConversationNav() {
     }
   })
 
-  // The workspace head's archive toggle: archived rows stay out of the list until the user asks to see them.
-  const [showArchived, setShowArchived] = createSignal(false)
-
   // The insertion line while a row is carried. The list never moves during a drag, so a pointer move writes this one
   // fixed element at most, never a row, a placeholder or the order.
   const [dropLine, setDropLine] = createSignal<{ top: number; left: number; width: number } | undefined>()
@@ -1233,8 +1231,8 @@ function ConversationNav() {
   // A dragged order wins for the sessions it lists. A session that arrives afterwards joins the top in creation
   // order, so sending a message never reorders the list under the pointer.
   const recent = createMemo(() => {
-    // Archiving keeps the session in the local store, so the row leaves the list until the archive toggle asks for it.
-    const list = inbox.entries().filter((entry) => showArchived() || !inboxArchived(entry))
+    // Archived sessions live in the session manager, so the workspace list stays focused on current work.
+    const list = inbox.entries().filter((entry) => !inboxArchived(entry))
     const byID = new Map(list.map((entry) => [entry.session.id, entry]))
     const ranked = new Set(order.recent)
 
@@ -1638,23 +1636,13 @@ function ConversationNav() {
               <Icon name="magnifying-glass" size="small" />
             </button>
           </Tooltip>
-          <Tooltip
-            placement="top"
-            openDelay={400}
-            value={language.t(
-              showArchived() ? "replica.workspace.archive.hide" : "replica.workspace.archive.show",
-            )}
-          >
+          <Tooltip placement="top" openDelay={400} value={language.t("replica.sessionManager.title")}>
             <button
               type="button"
               data-replica-control
-              data-state={showArchived() ? "pressed" : undefined}
-              aria-pressed={showArchived()}
-              aria-label={language.t(
-                showArchived() ? "replica.workspace.archive.hide" : "replica.workspace.archive.show",
-              )}
+              aria-label={language.t("replica.sessionManager.title")}
               class={HEAD_BUTTON}
-              onClick={() => setShowArchived((value) => !value)}
+              onClick={() => void dialog.show(() => <SessionManagerDialog />)}
             >
               <Icon name="archive-box" size="small" />
             </button>
@@ -1951,9 +1939,7 @@ function ConversationNav() {
           </Show>
           <Show when={pinnedEntries().length === 0 && projectGroups().length === 0}>
             <p class="px-1 py-2 text-[13px] leading-5 text-[var(--color-text-tertiary)]">
-              {language.t(
-                showArchived() ? "replica.workspace.archive.empty" : "replica.project.empty",
-              )}
+              {language.t("replica.project.empty")}
             </p>
           </Show>
           {/* The landing slot: one fixed bar over the list, written only when the pointer resolves another slot. */}

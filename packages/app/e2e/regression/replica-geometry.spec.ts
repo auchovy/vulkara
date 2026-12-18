@@ -337,8 +337,8 @@ test("replica workspace lists a project with no sessions", async ({ page }) => {
   await expect(page.getByText("还没有会话")).toHaveCount(0)
 })
 
-// An archived session still anchors its project's folder while the archive toggle hides the row, and turning archived
-// rows on fills that folder instead of producing a second one.
+// An archived session still anchors its project's folder while the sidebar keeps archived rows out, and the session
+// manager lists that session while the folder stays where it was instead of going missing.
 test("replica workspace keeps a project folder whose sessions are archived", async ({ page }) => {
   await page.setViewportSize({ width: 1536, height: 960 })
   await mockWorkspace(page, {
@@ -360,8 +360,38 @@ test("replica workspace keeps a project folder whose sessions are archived", asy
   await expect(folder).toContainText("ReplicaArchivedProject", { timeout: 15_000 })
   await expect(rows).toHaveCount(0)
 
-  await page.getByRole("button", { name: "显示归档" }).click()
+  await page.getByRole("button", { name: "会话管理" }).click()
 
-  await expect(rows).toContainText("已归档的会话")
-  await expect(rows).toHaveCount(1)
+  const dialog = page.getByRole("dialog")
+  await expect(dialog.getByText("会话管理", { exact: true })).toBeVisible()
+  await expect(dialog.getByText("1 个会话")).toBeVisible()
+  await expect(dialog.locator('[data-slot="session-manager-group"]')).toContainText("ReplicaArchivedProject")
+  await expect(dialog.getByText("已归档的会话")).toBeVisible()
+  await expect(dialog.getByText("已归档", { exact: true })).toBeVisible()
+
+  await dialog.getByRole("button", { name: "折叠项目" }).click()
+  await expect(dialog.getByText("已归档的会话")).toHaveCount(0)
+  await dialog.getByRole("button", { name: "展开项目" }).click()
+  await expect(dialog.getByText("已归档的会话")).toBeVisible()
+
+  const archive = dialog.getByRole("button", { name: "归档", exact: true })
+  const unarchive = dialog.getByRole("button", { name: "取消归档", exact: true })
+  const remove = dialog.getByRole("button", { name: "删除", exact: true })
+  await expect(archive).toBeDisabled()
+  await expect(unarchive).toBeDisabled()
+  await expect(remove).toBeDisabled()
+
+  await dialog.locator('[data-slot="session-manager-group-head"]').getByText("ReplicaArchivedProject").click()
+  await expect(dialog.getByText("已选择 1 个")).toBeVisible()
+  await expect(archive).toBeDisabled()
+  await expect(unarchive).toBeEnabled()
+  await expect(remove).toBeEnabled()
+
+  await remove.click()
+  const confirm = page.getByRole("dialog").filter({ hasText: "批量删除" })
+  await expect(confirm.getByText("把 1 个会话移到回收站？7 天后将永久删除。")).toBeVisible()
+  await confirm.getByRole("button", { name: "取消" }).click()
+
+  await page.keyboard.press("Escape")
+  await expect(dialog).toHaveCount(0)
 })
