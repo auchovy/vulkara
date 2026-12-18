@@ -143,13 +143,37 @@ test("does not duplicate an existing step tag or add one without a title", () =>
   expect((plain?.content[0] as { text: string }).text).toBe("正文")
 })
 
-test("reminds only the request whose last message is a user message", () => {
+test("reminds only a request opened by a real user message, not injected context", () => {
   const user = Message.user("看看脚本")
   const assistant = Message.assistant("先看脚本。")
+  const injected = Message.user("Instructions from: /repo/AGENTS.md")
 
-  expect(withNewStageReminder([user])).toEqual([user, Message.user(NEW_STAGE_REMINDER)])
-  expect(withNewStageReminder([user, assistant])).toEqual([user, assistant])
-  expect(withNewStageReminder([user, assistant, user])).toEqual([user, assistant, user, Message.user(NEW_STAGE_REMINDER)])
+  expect(withNewStageReminder([user], [stepUser("u")])).toEqual([user, Message.user(NEW_STAGE_REMINDER)])
+  expect(withNewStageReminder([user, assistant], [stepUser("u"), stepAssistant("a", [stepReasoning("想")])])).toEqual([
+    user,
+    assistant,
+  ])
+  expect(
+    withNewStageReminder(
+      [user, assistant, user],
+      [stepUser("u"), stepAssistant("a", [stepReasoning("想")]), stepUser("u2")],
+    ),
+  ).toEqual([user, assistant, user, Message.user(NEW_STAGE_REMINDER)])
+  expect(
+    withNewStageReminder(
+      [user, assistant, injected],
+      [
+        stepUser("u"),
+        stepAssistant("a", [stepReasoning("想")]),
+        SessionMessage.Synthetic.make({
+          id: id("injected"),
+          type: "synthetic",
+          text: "Instructions from: /repo/AGENTS.md",
+          time: { created },
+        }),
+      ],
+    ),
+  ).toEqual([user, assistant, injected])
 })
 
 const stepUser = (value: string) =>
@@ -171,34 +195,35 @@ const stepReasoning = (text: string) => SessionMessage.AssistantReasoning.make({
 const stepText = (text: string) => SessionMessage.AssistantText.make({ type: "text", text })
 const stepTool = (callID: string) => toolMessage(callID, "内容")
 
-test("forces a title when the trailing work group lost its title to the opening thought", () => {
+test("forces a title only when the current stage has work and no title", () => {
   const user = stepUser("u")
   const titled = stepAssistant(
     "a",
     [stepReasoning("先看脚本"), stepText("我先读取脚本。"), stepTool("call_1")],
     "读取配置",
   )
-  const history = [user, titled]
+  const untitled = stepAssistant("b", [stepReasoning("先看脚本"), stepText("我先读取脚本。"), stepTool("call_1")])
 
-  expect(currentStepGroupMissingTitle(history)).toBe(true)
+  expect(currentStepGroupMissingTitle([user, titled])).toBe(false)
+  expect(currentStepGroupMissingTitle([user, untitled])).toBe(true)
   const messages = [Message.user("看看脚本")]
-  expect(withMissingStepTitleReminder(messages, history)).toEqual([
+  expect(withMissingStepTitleReminder(messages, [user, titled])).toBe(messages)
+  expect(withMissingStepTitleReminder(messages, [user, untitled])).toEqual([
     ...messages,
     Message.user(MISSING_STEP_TITLE_REMINDER),
   ])
-  expect(MISSING_STEP_TITLE_REMINDER).toContain("当前步骤组还没有生成标题")
-  expect(MISSING_STEP_TITLE_REMINDER).toContain("do NOT add a visible body paragraph")
-  expect(MISSING_STEP_TITLE_REMINDER).toContain("final answer to the user")
+  expect(MISSING_STEP_TITLE_REMINDER).toContain("当前阶段还没有步骤标题")
+  expect(MISSING_STEP_TITLE_REMINDER).toContain("CURRENT stage already in progress")
 })
 
-test("stops asking once a title-only reply names the current group", () => {
+test("stops asking once a titled step names the untitled stage in progress", () => {
   const user = stepUser("u")
-  const first = stepAssistant(
-    "a",
-    [stepReasoning("先看脚本"), stepText("我先读取脚本。"), stepTool("call_1")],
+  const first = stepAssistant("a", [stepReasoning("先看脚本"), stepText("我先读取脚本。"), stepTool("call_1")])
+  const backfill = stepAssistant(
+    "b",
+    [stepReasoning("继续核实"), stepText("继续核实配置。"), stepTool("call_2")],
     "读取配置",
   )
-  const backfill = stepAssistant("b", [stepReasoning("继续核实"), stepText(""), stepTool("call_2")], "继续核实配置")
 
   expect(currentStepGroupMissingTitle([user, first])).toBe(true)
   expect(currentStepGroupMissingTitle([user, first, backfill])).toBe(false)
@@ -206,17 +231,20 @@ test("stops asking once a title-only reply names the current group", () => {
   expect(withMissingStepTitleReminder(messages, [user, first, backfill])).toBe(messages)
 })
 
-test("does not ask when the current group already carries a title", () => {
+test("keeps one title across same-stage continuations and new stages", () => {
   const user = stepUser("u")
-  const thoughtAndWork = stepAssistant("a", [stepReasoning("先看脚本"), stepTool("call_1")], "读取配置")
+  const first = stepAssistant("a", [stepReasoning("先看脚本"), stepText("先查脚本。"), stepTool("call_1")], "读取配置")
+  const continuation = stepAssistant("b", [stepReasoning("继续核实"), stepTool("call_2")])
+  const repeated = stepAssistant("c", [stepReasoning("再核实"), stepTool("call_3")], "读取配置")
   const laterStage = stepAssistant(
-    "b",
-    [stepReasoning("进入验证"), stepText("现在运行测试。"), stepTool("call_2")],
+    "d",
+    [stepReasoning("进入验证"), stepText("现在运行测试。"), stepTool("call_4")],
     "运行测试",
   )
 
-  expect(currentStepGroupMissingTitle([user, thoughtAndWork])).toBe(false)
-  expect(currentStepGroupMissingTitle([user, thoughtAndWork, laterStage])).toBe(false)
+  expect(currentStepGroupMissingTitle([user, first, continuation])).toBe(false)
+  expect(currentStepGroupMissingTitle([user, first, continuation, repeated])).toBe(false)
+  expect(currentStepGroupMissingTitle([user, first, continuation, laterStage])).toBe(false)
 })
 
 test("treats malformed or absent titles as missing and ignores a fresh user turn", () => {

@@ -1675,7 +1675,7 @@ describe("SessionRunnerLLM", () => {
     expect(durable).not.toContain("STRICT:")
   })
 
-  scenario("forces a step title only after a group lost its title to the opening thought", function* (s) {
+  scenario("forces a stage title only when the current stage has none", function* (s) {
     const respond = (reasoning: string, text: string, callID: string) =>
       TestLLM.toolCalls(
         LLMEvent.reasoningStart({ id: "reasoning" }),
@@ -1688,8 +1688,8 @@ describe("SessionRunnerLLM", () => {
       )
 
     yield* s.llm.push(
-      respond("先看配置", "<step>读取配置</step>\n我先读取配置。", "call-1"),
-      respond("继续读取", "<step>继续读取配置</step>", "call-2"),
+      respond("先看配置", "我先读取配置。", "call-1"),
+      respond("继续读取", "<step>读取配置</step>\n我继续读取配置。", "call-2"),
       TestLLM.text("完成", "text-final"),
     )
     yield* s.runPrompt("First")
@@ -1699,8 +1699,8 @@ describe("SessionRunnerLLM", () => {
       reminder.startsWith('<system-reminder key="core/missing-step-title">'),
     )
     expect(missing).toHaveLength(1)
-    expect(missing[0]).toContain("当前步骤组还没有生成标题")
-    expect(missing[0]).toContain("do NOT add a visible body paragraph")
+    expect(missing[0]).toContain("当前阶段还没有步骤标题")
+    expect(missing[0]).toContain("CURRENT stage already in progress")
   })
 
   scenario("streams one request with registry definitions from chronological user history", function* (s) {

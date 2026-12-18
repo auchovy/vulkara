@@ -936,11 +936,10 @@ export function projectTimeline(
     // A wake banner sits outside the fold: it is the headline of the whole segment, always visible.
     const wakeKeys: string[] = []
     const runs: { key: string; members: TimelineNode[] }[] = []
-    let run: TimelineNode[] = []
 
-    // A group never abuts another group: two runs of work are only separate steps when a reply row stands between
-    // them. Without one they are one continuous stretch, so the later run joins the group already there and the
-    // first titled stage that owns it names the whole stretch. A steered prompt cuts between folds, never joins.
+    // A group never abuts another group: two stages are only separate steps when a reply row stands between them.
+    // Without one they are one continuous stretch, so the later stage joins the group already there and the first
+    // titled stage that owns it names the whole stretch. A steered prompt cuts between folds, never joins.
     const attachGroup = (members: TimelineNode[], at: number) => {
       const previous = at > 0 ? turnChildren[at - 1] : undefined
       const split = [...splits.values()].includes(at)
@@ -965,93 +964,144 @@ export function projectTimeline(
       return owner
     }
 
-    const flush = () => {
-      if (run.length === 0) return
-
-      // An injected context is a step of its own, so it keeps a group and its entries; a bare summary
-      // row still lays flat.
-      const injected = run.some((node) => node.payload.kind === "notice" || node.payload.kind === "context")
-
-      if (!injected && !run.some((node) => node.groupTree === "process")) {
-        for (const node of run) turnChildren.push({ kind: "node", key: node.key })
-        run = []
-
-        return
-      }
-
-      attachGroup(run, turnChildren.length)
-      run = []
-    }
-
-    // Process rows stay in one run until a reply row closes it: rows keep the order the model produced them in,
-    // so text already emitted never sits above tools that only ran after it.
-    for (const node of draft.nodes) {
-      // The wake block is its segment's headline: it lays flat above the folded process so the reader
-      // always sees what woke the work below without opening anything.
-      if (node.payload.kind === "notice" && node.payload.wake) {
-        flush()
-        wakeKeys.push(node.key)
-        continue
-      }
-
-      if (node.payload.kind === "input") {
-        // A steered prompt cuts the process at this point: the work it set off belongs under the bubble, not above
-        // it, or the reader sees the run still busy with the old task after their own words. A prompt delivered
-        // into a wake-opened segment cuts too: it arrived after the work the report woke, above the reply it asked.
-        if (node !== firstInput || draft.nodes[0] !== node) {
-          flush()
-          splits.set(node.key, turnChildren.length)
-        }
-
-        continue
-      }
-
-      if (node.payload.kind === "assistant") {
-        flush()
-        turnChildren.push({ kind: "node", key: node.key })
-        continue
-      }
-
-      if (node.groupTree !== "process" && node.payload.kind !== "notice" && node.payload.kind !== "context") continue
-
-      run.push(node)
-    }
-
-    flush()
-
-    // Each titled step marks at most one existing group. The thought group that opens the step takes the title
-    // first, including a group merged with its injected context; only when the step has no such group does the
-    // title wait for (while streaming) or fall back to (once settled) its process group.
     const titlesByGroup = new Map<string, string>()
 
-    const leadingThoughtGroup = (run: { members: TimelineNode[] }) => {
-      let thought = false
+    if (draft.titles.length === 0) {
+      // Untitled legacy history keeps reply rows as group boundaries: without a stage title there is no other
+      // boundary to tell two work stretches apart.
+      let run: TimelineNode[] = []
 
-      for (const member of run.members) {
-        if (member.payload.kind === "reasoning") thought = true
-        else if (member.payload.kind !== "notice" && member.payload.kind !== "context") return false
+      const flush = () => {
+        if (run.length === 0) return
+
+        // An injected context is a step of its own, so it keeps a group and its entries; a bare summary
+        // row still lays flat.
+        const injected = run.some((node) => node.payload.kind === "notice" || node.payload.kind === "context")
+
+        if (!injected && !run.some((node) => node.groupTree === "process")) {
+          for (const node of run) turnChildren.push({ kind: "node", key: node.key })
+          run = []
+
+          return
+        }
+
+        attachGroup(run, turnChildren.length)
+        run = []
       }
 
-      return thought
-    }
+      for (const node of draft.nodes) {
+        if (node.payload.kind === "notice" && node.payload.wake) {
+          flush()
+          wakeKeys.push(node.key)
+          continue
+        }
 
-    for (const step of draft.titles) {
-      const containing = runs.filter((run) => run.members.some((member) => member.messageID === step.messageID))
+        if (node.payload.kind === "input") {
+          if (node !== firstInput || draft.nodes[0] !== node) {
+            flush()
+            splits.set(node.key, turnChildren.length)
+          }
 
-      if (containing.length === 0) continue
+          continue
+        }
 
-      const target =
-        containing.findLast((run) => leadingThoughtGroup(run)) ??
-        (step.streaming
-          ? containing.findLast((run) =>
-              run.members.some((member) => member.groupTree === "process" && member.payload.kind === "tool"),
-            )
-          : (containing.findLast((run) => run.members.some((member) => member.groupTree === "process")) ??
-            containing.at(-1)))
+        if (node.payload.kind === "assistant") {
+          flush()
+          turnChildren.push({ kind: "node", key: node.key })
+          continue
+        }
 
-      // A later step can fall back onto a group whose rows belong to an earlier step; the heading stays with
-      // the first titled step that owns the run instead of renaming it.
-      if (target && !titlesByGroup.has(target.key)) titlesByGroup.set(target.key, step.title)
+        if (node.groupTree !== "process" && node.payload.kind !== "notice" && node.payload.kind !== "context") continue
+
+        run.push(node)
+      }
+
+      flush()
+    } else {
+      type Stage = {
+        title?: string
+        members: TimelineNode[]
+        position: number
+        key?: string
+      }
+      const titleByMessage = new Map(draft.titles.map((step) => [step.messageID, step.title] as const))
+      const stageByMessage = new Map<string, Stage>()
+      let stage: Stage | undefined
+
+      const beginStage = (title?: string) => {
+        stage = { title, members: [], position: turnChildren.length }
+        return stage
+      }
+
+      const ensureStageGroup = (current: Stage) => {
+        if (current.key !== undefined) return
+        const group = attachGroup(current.members, current.position)
+        current.key = group.key
+        // The stage keeps collecting into the group's member list; an adopted earlier group must receive them too.
+        current.members = group.members
+      }
+
+      // One stage collects every process row and reply until the next different stage title (or a steered prompt).
+      // Reply text stays a flat row at its own position; its stage group sits at the stage's start so the heading
+      // introduces the stage's commentary and tools instead of splitting one stage into multiple step headers.
+      for (const node of draft.nodes) {
+        // The wake block is its segment's headline: it lays flat above the folded process so the reader
+        // always sees what woke the work below without opening anything.
+        if (node.payload.kind === "notice" && node.payload.wake) {
+          stage = undefined
+          wakeKeys.push(node.key)
+          continue
+        }
+
+        if (node.payload.kind === "input") {
+          // A steered prompt cuts the process at this point: the work it set off belongs under the bubble, not above
+          // it, or the reader sees the run still busy with the old task after their own words. A prompt delivered
+          // into a wake-opened segment cuts too: it arrived after the work the report woke, above the reply it asked.
+          if (node !== firstInput || draft.nodes[0] !== node) {
+            stage = undefined
+            splits.set(node.key, turnChildren.length)
+          }
+
+          continue
+        }
+
+        if (node.messageID !== undefined) {
+          const title = titleByMessage.get(node.messageID)
+
+          if (title !== undefined) {
+            if (!stage || (stage.title !== undefined && stage.title !== title)) {
+              beginStage(title)
+            } else if (stage.title === undefined) {
+              // A titled continuation backfills the title of the untitled stage already in progress.
+              stage.title = title
+            }
+
+            if (stage) stageByMessage.set(node.messageID, stage)
+          }
+        }
+
+        if (!stage) beginStage()
+
+        if (node.payload.kind === "assistant") {
+          turnChildren.push({ kind: "node", key: node.key })
+          continue
+        }
+
+        if (node.groupTree !== "process" && node.payload.kind !== "notice" && node.payload.kind !== "context") continue
+
+        const current = stage ?? beginStage()
+        current.members.push(node)
+        ensureStageGroup(current)
+      }
+
+      // Each stage marks its own group with the first title written in it. Same-title continuations reuse that stage,
+      // and a group adopted from an earlier stretch keeps the first title that owns it.
+      for (const step of draft.titles) {
+        const owner = stageByMessage.get(step.messageID)
+        const target = owner?.key === undefined ? undefined : runs.find((run) => run.key === owner.key)
+
+        if (target && !titlesByGroup.has(target.key)) titlesByGroup.set(target.key, step.title)
+      }
     }
 
     // A group is live while the running turn has nothing after it but replies: those replies are the same

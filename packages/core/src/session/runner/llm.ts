@@ -437,7 +437,7 @@ const layer = Layer.effect(
               ...prepared.request,
               messages: stepLimitReached
                 ? messages
-                : withMissingStepTitleReminder(withNewStageReminder(messages), loaded.messages),
+                : withMissingStepTitleReminder(withNewStageReminder(messages, loaded.messages), loaded.messages),
               system: stepLimitReached
                 ? prepared.request.system
                 : [...prepared.request.system, SystemPart.make(STEP_OUTPUT_REMINDER)],
