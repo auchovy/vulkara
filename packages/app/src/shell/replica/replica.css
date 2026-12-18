@@ -55,7 +55,7 @@
   --color-composer: #ffffff;
   --replica-composer-fill: #ffffff;
   --color-hover: rgb(44 34 24 / 5%);
-  --color-selected: #f7e3da;
+  --color-selected: #e8e8e8;
   --color-muted-surface: #f3efe6;
   --color-border: rgb(122 90 50 / 18%);
   --color-divider: rgb(122 90 50 / 9%);
@@ -159,16 +159,16 @@ html[data-os="windows"] {
    navigation column lifts one quiet step above it (#1a1a1a). Both are pure neutral greys: the previous
    cool-blue canvas beside a blue-violet sidebar made the split read as two different materials. */
 [data-color-scheme="dark"] [data-replica] {
-  /* Espresso & Parchment: near-black espresso chrome (#12110f) around the slightly lifted canvas (#141412). */
+  /* Espresso & Parchment: espresso chrome (#12110f) around the navigation column (#131311) and canvas (#141412). */
   --color-titlebar: rgb(18 17 15 / 86%);
   --color-rail: rgb(18 17 15 / 86%);
-  --color-sidebar: rgb(18 17 15 / 95%);
-  --color-navigation: rgb(18 17 15 / 92%);
+  --color-sidebar: rgb(19 19 17 / 95%);
+  --color-navigation: rgb(19 19 17 / 92%);
   --color-main: #141412;
   --color-composer: #1c1b18;
   --replica-composer-fill: #1c1b18;
   --color-hover: rgb(255 244 235 / 8%);
-  --color-selected: rgb(217 107 67 / 16%);
+  --color-selected: #353638;
   --color-muted-surface: #171614;
   --color-border: rgb(255 244 235 / 10%);
   --color-divider: rgb(255 244 235 / 9%);
@@ -217,7 +217,7 @@ html[data-replica-window="translucent"] [data-replica] {
      pressed onto the chrome; at these alphas the wash keeps the material visible through it and still stacks to
      roughly the old luminance on the 90% tint. */
   --color-hover: rgb(44 34 24 / 5%);
-  --color-selected: rgb(217 107 67 / 14%);
+  --color-selected: rgb(0 0 0 / 9%);
   /* 标题栏和导航列是同一片材质：transparent 规则下标题栏不单独上色，所以这里跟随 rail，
      只有 reduced-transparency 分支会把这个值实体化。 */
   --color-titlebar: var(--color-rail);
@@ -227,12 +227,12 @@ html[data-replica-window="translucent"][data-color-scheme="dark"] [data-replica]
   /* 暗色玻璃要兜住亮壁纸，否则浅色文字压在透出来的亮背景上；rail 与导航列保持同一片材质，只差一档明度。 */
   --color-titlebar: rgb(18 17 15 / 90%);
   --color-rail: rgb(18 17 15 / 90%);
-  --color-navigation: rgb(18 17 15 / 95%);
-  --color-sidebar: rgb(18 17 15 / 95%);
+  --color-navigation: rgb(19 19 17 / 95%);
+  --color-sidebar: rgb(19 19 17 / 95%);
   /* The glass group above redeclares these as ink washes for the light theme; without this pair a dark window
      inherits the 5% black hover and every button's fill disappears on the near-black chrome. */
   --color-hover: rgb(255 244 235 / 8%);
-  --color-selected: rgb(217 107 67 / 16%);
+  --color-selected: #353638;
 }
 
 /* 实现 A 的窗户是纯中性灰：面板与抬升面只差明度，没有任何色相偏移。之前那层「受光」蓝紫渐变把导航面染成了
@@ -639,7 +639,7 @@ html[data-replica-window="translucent"] [data-slot="replica-titlebar"][data-empt
    itself so the conversation beside it keeps its tokens untouched. */
 [data-slot="replica-sidebar"] {
   --color-hover: rgb(44 34 24 / 6%);
-  --color-selected: #f7e3da;
+  --color-selected: #e8e8e8;
   --color-text-secondary: #666666;
   --color-text-tertiary: #8a8a8a;
   --color-icon-secondary: #8a8a8a;
@@ -647,7 +647,7 @@ html[data-replica-window="translucent"] [data-slot="replica-titlebar"][data-empt
 
 html[data-color-scheme="dark"] [data-slot="replica-sidebar"] {
   --color-hover: rgb(255 244 235 / 8%);
-  --color-selected: rgb(217 107 67 / 16%);
+  --color-selected: #353638;
   --color-text-secondary: #c2c2c2;
   --color-text-tertiary: #8f8f8f;
   --color-icon-secondary: #8f8f8f;
@@ -666,6 +666,19 @@ html[data-color-scheme="dark"] [data-slot="replica-sidebar"] {
   transition:
     flex-basis 200ms cubic-bezier(0.2, 0, 0, 1),
     opacity 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* macOS draws a hairline along the sidebar's trailing edge, including the bar's left segment so the rule runs from
+   the window's top edge to the bottom. Windows keeps the undivided surface. */
+html[data-os="macos"] [data-replica] [data-slot="replica-sidebar-slot"]::after,
+html[data-os="macos"] [data-replica] [data-slot="replica-titlebar-side"]::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: var(--hairline);
+  background: var(--color-border);
+  pointer-events: none;
 }
 
 /* The workspace's own panels paint at z-index 10 and come later in the DOM than this handle, so they covered the
@@ -1414,8 +1427,8 @@ html:not([data-os="windows"]) [data-replica] [data-slot="replica-shell"]:has(#re
   html[data-replica-window="translucent"][data-color-scheme="dark"] [data-replica] {
     --color-titlebar: rgb(18 17 15);
     --color-rail: rgb(18 17 15);
-    --color-sidebar: rgb(18 17 15);
-    --color-navigation: rgb(18 17 15);
+    --color-sidebar: rgb(19 19 17);
+    --color-navigation: rgb(19 19 17);
     /* Dark mode clears the frame so the shell can carry the navigation surface; an opaque window paints it. */
     background: var(--color-rail);
   }
