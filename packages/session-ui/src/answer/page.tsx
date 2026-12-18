@@ -1577,17 +1577,51 @@ function GroupSeat(props: {
     if (mountFrame !== undefined) cancelAnimationFrame(mountFrame)
   })
 
-  createEffect(() => {
-    if (!open() || props.hydrateStep === undefined) return
+  // Hydrate only the rows currently mounted in this open step, and only the IDs not requested yet. Reading
+  // `snapshot` here is unavoidable, but returning a stable string keeps the effect from running on every streamed
+  // frame; the actual hydration call is untracked so its store reads do not become dependencies.
+  const requestedHydration = new Set<string>()
+
+  const hydrationIDs = createMemo(() => {
+    if (!open()) return ""
+
+    const items = props.group.items
+    const count = Math.min(mountedItems(), items.length)
+    const keys = new Set<string>()
+
+    for (const item of count >= items.length ? items : items.slice(0, count)) {
+      if (item.kind === "row") keys.add(item.key)
+      else for (const key of item.members) keys.add(key)
+    }
+
     const ids = new Set<string>()
 
-    for (const key of props.group.members) {
+    for (const key of keys) {
       const messageID = props.snapshot.nodes.get(key)?.messageID
 
       if (messageID !== undefined) ids.add(messageID)
     }
 
-    if (ids.size > 0) props.hydrateStep([...ids])
+    return [...ids].sort().join("\u0000")
+  })
+
+  createEffect(() => {
+    if (!open()) {
+      requestedHydration.clear()
+
+      return
+    }
+
+    const hydrateStep = props.hydrateStep
+    const key = hydrationIDs()
+
+    if (!key || hydrateStep === undefined) return
+    const pending = key.split("\u0000").filter((id) => id && !requestedHydration.has(id))
+
+    if (pending.length === 0) return
+
+    for (const id of pending) requestedHydration.add(id)
+    untrack(() => hydrateStep([...pending]))
   })
 
   const activity = () => props.group.running ?? props.group.counts[0]?.kind ?? "thinking"

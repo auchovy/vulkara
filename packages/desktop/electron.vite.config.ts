@@ -128,6 +128,10 @@ export default defineConfig(async ({ command }) => {
     },
     renderer: {
       ...cacheDir,
+      // The renderer runs bundled in dev with no Solid fast refresh, so any source edit from a parallel session
+      // forces a full page reload. Reloading the whole app every few seconds pegs the renderer; keep automatic
+      // reloads off unless explicitly requested, while a manual reload still picks up changed modules.
+      server: process.env.VULKARA_DEV_HMR === "1" ? undefined : { hmr: false },
       experimental: {
         bundledDev: true,
       },
