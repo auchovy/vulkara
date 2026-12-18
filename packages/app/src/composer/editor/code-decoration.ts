@@ -309,6 +309,26 @@ export function createCodeDecoration(editor: HTMLElement) {
   // Render from the end of the draft, so wrapping one fragment cannot move the offsets of the next one.
   const firstToLast = (a: Segment, b: Segment) => b.start - a.start
 
+  // Typing an opening fence above existing content commits the block with the caret still on the hidden
+  // fence line. Move it to the end of the body so the user keeps editing the code they just enclosed.
+  const placeCaretInsideBlock = (caret: Caret | undefined, blocks: Segment[], fences: Segment[]) => {
+    if (!caret || caret.start !== caret.end) return caret
+
+    const position = caret.start
+
+    for (const fence of fences) {
+      if (position < fence.start || position >= fence.end) continue
+
+      const block = blocks.find((segment) => segment.start === fence.end && fence.start < segment.start)
+
+      if (!block) continue
+
+      return { ...caret, start: block.end, end: block.end }
+    }
+
+    return caret
+  }
+
   const decorate = () => {
     if (disposed || composing) return
 
@@ -335,14 +355,15 @@ export function createCodeDecoration(editor: HTMLElement) {
     const ticks = segments.filter((segment) => segment.kind === "tick")
     const blocks = segments.filter((segment) => segment.kind === "block")
     const codes = segments.filter((segment) => segment.kind === "code" && segment.content)
+    const targetCaret = placeCaretInsideBlock(caret, blocks, fences)
 
     if (fences.length === 0 && ticks.length === 0) {
       if (hasDecoration()) {
         undecorate(false)
 
-        if (caret) restore(editor, caret)
+        if (targetCaret) restore(editor, targetCaret)
         refreshPaint()
-      } else if (caret) restore(editor, caret)
+      } else if (targetCaret) restore(editor, targetCaret)
       decoratedText = text
 
       return
@@ -366,7 +387,7 @@ export function createCodeDecoration(editor: HTMLElement) {
 
       editor.normalize()
 
-      if (caret) restore(editor, caret)
+      if (targetCaret) restore(editor, targetCaret)
     } finally {
       decorating = false
     }

@@ -1173,6 +1173,49 @@ story("keeps shift+enter inside a fenced block", async ({ mount, page }) => {
   ).toBe(true)
 })
 
+story("moves the caret into a block formed around existing content", async ({ mount, page }) => {
+  const component = await mount("vulkara-composer-flow--empty-draft")
+  const input = component.getByRole("textbox", { name: "Prompt", exact: true })
+  await input.click()
+  await page.keyboard.type("aaa")
+  await page.keyboard.press("Shift+Enter")
+  await page.keyboard.type("```")
+  await page.waitForTimeout(300)
+  await input.evaluate((element) => {
+    element.textContent = "```\naaa\n```"
+    element.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: "```\naaa\n```" }))
+    element.focus()
+    const first = element.firstChild
+
+    if (!(first instanceof Text)) return
+
+    const range = document.createRange()
+    range.setStart(first, 3)
+    range.collapse(true)
+    const selection = window.getSelection()
+    selection?.removeAllRanges()
+    selection?.addRange(range)
+  })
+  await page.waitForTimeout(350)
+
+  const block = input.locator("[data-md-code-block]")
+  await expect(block).toHaveText("aaa")
+  expect(
+    await input.evaluate((element) => {
+      const selection = window.getSelection()
+      const current = element.querySelector("[data-md-code-block]")
+
+      if (!selection?.anchorNode || !current?.contains(selection.anchorNode)) return false
+
+      const range = selection.getRangeAt(0).cloneRange()
+      range.selectNodeContents(current)
+      range.setEnd(selection.anchorNode, selection.anchorOffset)
+
+      return range.toString()
+    }),
+  ).toBe("aaa")
+})
+
 story("keeps a rendered inline chip frozen when a tick is typed before it", async ({ mount, page }) => {
   const component = await mount("vulkara-composer-flow--empty-draft")
   const input = component.getByRole("textbox", { name: "Prompt", exact: true })
