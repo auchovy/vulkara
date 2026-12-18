@@ -1021,12 +1021,29 @@ export function projectTimeline(
 
     flush()
 
+    const order = new Map(draft.nodes.map((node, index) => [node.key, index] as const))
+
     for (const step of draft.titles) {
-      // A step title names the stage that leads up to the step's reply text: the group holding the step's
-      // first process row. Reply text ends that stage, so work after it stays untitled for the next step to
-      // name. A later step can fall back onto a group whose rows belong to an earlier step; the heading stays
-      // with the first titled step that owns the run instead of renaming it.
-      const target = runs.find((run) => run.members.some((member) => member.messageID === step.messageID))
+      // A step title names the work after the step's closing reply text, since the reply closes the stage
+      // that just ended. Work before the reply belongs to the previous stage, so the title attaches to the
+      // group containing rows this step produced after its last reply row.
+      const containing = runs.filter((run) =>
+        run.members.some((member) => member.messageID === step.messageID),
+      )
+
+      const replyAt = draft.nodes.findLastIndex(
+        (node) => node.payload.kind === "assistant" && node.messageID === step.messageID,
+      )
+
+      const target =
+        (replyAt >= 0
+          ? containing.find((run) =>
+              run.members.some(
+                (member) =>
+                  member.messageID === step.messageID && (order.get(member.key) ?? -1) > replyAt,
+              ),
+            )
+          : undefined) ?? containing[0]
 
       if (target && !titlesByGroup.has(target.key)) titlesByGroup.set(target.key, step.title)
     }

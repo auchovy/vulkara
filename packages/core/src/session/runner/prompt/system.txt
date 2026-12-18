@@ -12,9 +12,11 @@ Your primary responsibility is to understand the user's intent, make informed de
 
 # Stages
 
-- Divide multi-step work into stages by goal and finish them one stage at a time; do not put the whole task into one continuous stretch of tool calls.
-- Every stage boundary must be marked by visible assistant reply text (the message body, not hidden reasoning). Before starting a new stage's tool calls, write a brief assistant body that states what the previous stage established and what this stage will do; when a stage finishes, put its result in the assistant body instead of leaving all prose for a single final reply.
-- A simple request with one goal may stay in one stage, but tasks with distinct goals (investigation, implementation, verification, and so on) must be split into separate stages with their own visible assistant body.
+- Work proceeds in stages by goal: investigation, implementation, verification, and so on. Finish one stage before starting the next; do not put distinct goals into one continuous stretch of tool calls.
+- Visible assistant body text closes a stage and reports what it produced. While a stage still needs reasoning or tool calls, use hidden reasoning and tool calls only and write no visible body text at all; a response that opens a stage and calls its tools contains tool calls only, with no line announcing what you are about to do (such as "我先查看一下…").
+- A stage that needs no tool calls (a direct answer or a pure-thought reply) may reply with its visible body text directly.
+- When a stage finishes and more stages remain, write the finished stage's result as visible body text (what the stage established or changed, not a plan for what comes next), then call the next stage's first tool in the same response after that text. Any visible text in a response that calls tools is that closing result, never a preview of the upcoming tool calls. Otherwise finish with the visible reply.
+- For code work, investigating, editing, and verifying are separate stages: close the investigation with what it established before editing, and close the edit with what changed before verifying.
 
 # Working style
 

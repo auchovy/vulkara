@@ -37,7 +37,7 @@ import { Model } from "@vulkara/core/model"
 import { Provider } from "@vulkara/core/provider"
 import { AbsolutePath } from "@vulkara/core/schema"
 import { Money } from "@vulkara/schema/money"
-import { Deferred, Effect, Exit, Fiber, Layer, Schema, Stream } from "effect"
+import { DateTime, Deferred, Effect, Exit, Fiber, Layer, Schema, Stream } from "effect"
 import { TestClock } from "effect/testing"
 import { testEffect } from "./lib/effect"
 
@@ -751,7 +751,95 @@ it.effect("generates a blocking step title as a synthetic tail message on the pr
       "请描述你下一阶段的工作，并为这个新步骤生成一个简短标题。直接快速给出标题，不要过度思考或解释。\n\n当前用户请求：\n排查流式渲染卡顿\n\n<conversation>\n",
     )
     expect(text?.type === "text" ? text.text : "").toContain("只回复这个标题：一行中文，不超过 15 个字符，不加引号、编号、Markdown 或结尾标点。")
+    expect(text?.type === "text" ? text.text : "").not.toContain("上一个步骤组标题")
     expect(request.messages).toHaveLength(2)
+  }),
+)
+
+it.effect("tells the step title request not to repeat the previous stage title", () =>
+  Effect.gen(function* () {
+    const sessionID = Session.ID.make("ses_step_title_repeat")
+    yield* insertSession(sessionID)
+    yield* prompt(sessionID, "继续排查问题")
+    const store = yield* SessionStore.Service
+    const messages = [
+      ...(yield* store.context(sessionID)),
+      SessionMessage.Assistant.make({
+        id: SessionMessage.ID.create(),
+        type: "assistant",
+        agent: Agent.ID.make("build"),
+        model: Model.Ref.make({ id: Model.ID.make("title-model"), providerID: Provider.ID.make("test") }),
+        metadata: { stepTitle: "检查日志" },
+        content: [
+          SessionMessage.AssistantText.make({ type: "text", text: "日志已看完。" }),
+          SessionMessage.AssistantReasoning.make({ type: "reasoning", text: "开始下一阶段。" }),
+        ],
+        time: { created: DateTime.makeUnsafe(1) },
+      }),
+    ]
+    const request = ai.request({
+      model,
+      system: SystemPart.make("Primary agent system."),
+      messages: [Message.user("继续排查问题")],
+    })
+    titleStream = () =>
+      Stream.make(
+        LLMEvent.textDelta({ id: "title", text: "继续修复问题" }),
+        LLMEvent.finish({ reason: { normalized: "stop" } }),
+      )
+
+    const title = yield* SessionTitle.Service
+    const generated = yield* title.stepTitle({ sessionID, model: stepTitleModel(), request, messages })
+
+    expect(generated).toBe("继续修复问题")
+    const last = requests[0]?.messages.at(-1)
+    const text = last?.content.find((part) => part.type === "text")
+    expect(text?.type === "text" ? text.text : "").toContain(
+      "上一个步骤组标题是「检查日志」，新标题不能与它相同。",
+    )
+  }),
+)
+
+it.effect("avoids the title of the group a continuation step still belongs to", () =>
+  Effect.gen(function* () {
+    const sessionID = Session.ID.make("ses_step_title_continuation")
+    yield* insertSession(sessionID)
+    yield* prompt(sessionID, "继续排查问题")
+    const store = yield* SessionStore.Service
+    const step = (title: string, createdAt: number) =>
+      SessionMessage.Assistant.make({
+        id: SessionMessage.ID.create(),
+        type: "assistant",
+        agent: Agent.ID.make("build"),
+        model: Model.Ref.make({ id: Model.ID.make("title-model"), providerID: Provider.ID.make("test") }),
+        metadata: { stepTitle: title },
+        content: [SessionMessage.AssistantReasoning.make({ type: "reasoning", text: "继续分析。" })],
+        time: { created: DateTime.makeUnsafe(createdAt) },
+      })
+    const messages = [
+      ...(yield* store.context(sessionID)),
+      step("检查日志", 1),
+      step("核对配置", 2),
+    ]
+    const request = ai.request({
+      model,
+      system: SystemPart.make("Primary agent system."),
+      messages: [Message.user("继续排查问题")],
+    })
+    titleStream = () =>
+      Stream.make(
+        LLMEvent.textDelta({ id: "title", text: "修复配置问题" }),
+        LLMEvent.finish({ reason: { normalized: "stop" } }),
+      )
+
+    const title = yield* SessionTitle.Service
+    yield* title.stepTitle({ sessionID, model: stepTitleModel(), request, messages })
+
+    const last = requests[0]?.messages.at(-1)
+    const text = last?.content.find((part) => part.type === "text")
+    expect(text?.type === "text" ? text.text : "").toContain(
+      "上一个步骤组标题是「检查日志」，新标题不能与它相同。",
+    )
   }),
 )
 

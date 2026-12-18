@@ -302,7 +302,7 @@ describe("answer projection", () => {
     expect(snapshot.turns.get(1)?.status).toBe("open")
   })
 
-  test("splits a titled step's leading thought, reply, and tool group in order", () => {
+  test("puts a titled step's title on the work after its reply text", () => {
     const snapshot = projectTimeline([
       user("msg_1", "go", 1),
       {
@@ -318,7 +318,7 @@ describe("answer projection", () => {
     })
 
     const groups = [...snapshot.groups.values()]
-    expect(groups.map((group) => group.title)).toEqual(["正在搜索 Foo 代码", undefined])
+    expect(groups.map((group) => group.title)).toEqual([undefined, "正在搜索 Foo 代码"])
     expect(groups[0]?.members).toEqual(["reasoning:msg_2:0"])
     expect(groups[1]?.members).toEqual(["tool:msg_2:tool_1"])
   })
@@ -341,7 +341,7 @@ describe("answer projection", () => {
 
     expect(childrenOf(snapshot, 1).map((child) => child.kind)).toEqual(["group", "node", "group"])
     const groups = [...snapshot.groups.values()]
-    expect(groups.map((group) => group.title)).toEqual(["继续处理", undefined])
+    expect(groups.map((group) => group.title)).toEqual([undefined, "继续处理"])
     expect(groups[0]?.members).toEqual(["notice:msg_note", "reasoning:msg_2:0"])
     expect(groups[1]?.members).toEqual(["tool:msg_2:tool_1"])
   })
@@ -377,7 +377,27 @@ describe("answer projection", () => {
 
     expect(childrenOf(snapshot, 1).map((child) => child.kind)).toEqual(["group", "node", "group"])
     const groups = [...snapshot.groups.values()]
-    expect(groups.map((group) => group.title)).toEqual(["运行测试", undefined])
+    expect(groups.map((group) => group.title)).toEqual([undefined, "运行测试"])
+    expect(groups[0]?.members).toEqual(["reasoning:msg_2:0", "tool:msg_2:tool_1", "reasoning:msg_3:0"])
+    expect(groups[1]?.members).toEqual(["tool:msg_3:tool_2"])
+  })
+
+  test("titles the work after a closing reply with the next step's title", () => {
+    const snapshot = projectTimeline([
+      user("msg_1", "go", 1),
+      {
+        ...assistant("msg_2", 2, [reasoning("查代码"), tool("tool_1")], 5),
+        metadata: { stepTitle: "排查问题" },
+      } satisfies SessionMessageInfo,
+      {
+        ...assistant("msg_3", 6, [reasoning("整理结论"), text("排查完成：找到原因。"), tool("tool_2")], 9),
+        metadata: { stepTitle: "修改实现" },
+      } satisfies SessionMessageInfo,
+    ])
+
+    expect(childrenOf(snapshot, 1).map((child) => child.kind)).toEqual(["group", "node", "group"])
+    const groups = [...snapshot.groups.values()]
+    expect(groups.map((group) => group.title)).toEqual(["排查问题", "修改实现"])
     expect(groups[0]?.members).toEqual(["reasoning:msg_2:0", "tool:msg_2:tool_1", "reasoning:msg_3:0"])
     expect(groups[1]?.members).toEqual(["tool:msg_3:tool_2"])
   })
@@ -428,7 +448,7 @@ describe("answer projection", () => {
       "group",
     ])
     const groups = [...snapshot.groups.values()]
-    expect(groups.map((group) => group.title)).toEqual(["核实逻辑", "查阅代码", undefined])
+    expect(groups.map((group) => group.title)).toEqual([undefined, "核实逻辑", "查阅代码"])
     expect(groups[0]?.members).toEqual(["reasoning:msg_2:0"])
     expect(groups[1]?.members).toEqual([
       "tool:msg_2:tool_1",
@@ -453,7 +473,7 @@ describe("answer projection", () => {
     expect(children.map((child) => child.kind)).toEqual(["group", "node", "group"])
 
     const groups = [...snapshot.groups.values()]
-    expect(groups.map((group) => group.title)).toEqual(["定位热点", undefined])
+    expect(groups.map((group) => group.title)).toEqual([undefined, "定位热点"])
     expect(groups.map((group) => group.closed)).toEqual([true, false])
     expect(groups[0]?.members).toEqual(["reasoning:msg_2:0"])
     expect(groups[1]?.members).toEqual(["tool:msg_2:tool_1", "reasoning:msg_3:0", "tool:msg_3:tool_2"])
@@ -475,7 +495,7 @@ describe("answer projection", () => {
 
     const groups = [...snapshot.groups.values()]
     expect(groups.map((group) => group.closed)).toEqual([true, true])
-    expect(groups[0]?.title).toBe("旧阶段")
+    expect(groups[1]?.title).toBe("旧阶段")
     expect(snapshot.nodes.get("assistant:msg_4:0")?.payload).toMatchObject({ kind: "assistant", text: "新阶段正文" })
   })
 
@@ -510,7 +530,7 @@ describe("answer projection", () => {
     expect(groups[0]?.title).toBe("读取项目说明")
   })
 
-  test("puts a streaming step title on the leading thought group", () => {
+  test("puts a streaming step title on the step's work group", () => {
     const request = user("msg_1", "go", 1)
 
     const streaming = (content: Content[]) => ({
@@ -532,7 +552,7 @@ describe("answer projection", () => {
 
     expect(childrenOf(withTool, 1).map((child) => child.kind)).toEqual(["group", "node", "group"])
     const withToolGroups = [...withTool.groups.values()]
-    expect(withToolGroups.map((group) => group.title)).toEqual(["正在搜索", undefined])
+    expect(withToolGroups.map((group) => group.title)).toEqual([undefined, "正在搜索"])
     expect(withToolGroups[0]?.members).toEqual(["reasoning:msg_2:0"])
     expect(withToolGroups[1]?.members).toEqual(["tool:msg_2:tool_1"])
 

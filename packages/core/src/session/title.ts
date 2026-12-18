@@ -40,6 +40,37 @@ const titleChanged = Symbol("Session title changed")
 
 const STEP_TITLE_LIMIT = 15
 const STEP_TITLE_CONTEXT_LIMIT = 8_000
+// Mirrors the transcript's stage grouping: a visible reply closes a group, and the work after it opens the
+// next one. A step without reply text continues the group already open, so the first title in a run owns it.
+const previousGroupTitle = (messages: ReadonlyArray<SessionMessage.Info>) => {
+  const isProcess = (part: SessionMessage.AssistantContent) => part.type === "tool" || part.type === "reasoning"
+  return messages
+    .reduce<{ open: boolean; title?: string }>(
+      (state, message) => {
+        if (message.type !== "assistant") return state
+
+        const step = typeof message.metadata?.stepTitle === "string" ? message.metadata.stepTitle.trim() : undefined
+        const firstProcess = message.content.findIndex(isProcess)
+        if (firstProcess < 0) {
+          const hasText = message.content.some((part) => part.type === "text" && part.text.trim() !== "")
+          return hasText ? { open: false, title: state.title } : state
+        }
+
+        const firstText = message.content.findIndex((part) => part.type === "text" && part.text.trim() !== "")
+        const lastText = message.content.findLastIndex((part) => part.type === "text" && part.text.trim() !== "")
+        const lastProcess = message.content.findLastIndex(isProcess)
+        // No visible reply: work appends to the group already open, or starts the first one.
+        if (lastText < 0) return state.open ? state : { open: true, title: step }
+        // Work after the closing reply starts a new group below it.
+        if (lastProcess > lastText) return { open: true, title: step }
+        // A message that opens with work merges into the group already open; its closing reply ends it.
+        const continues = state.open && firstProcess < firstText
+        return { open: false, title: continues ? state.title : step }
+      },
+      { open: false },
+    )
+    .title
+}
 const stepTitlePrompt = (messages: ReadonlyArray<SessionMessage.Info>) => {
   const latestUser = messages.findLast((message) => message.type === "user")
   const request = latestUser ? `当前用户请求：\n${latestUser.text.slice(0, MAX_FIRST_MESSAGE_LENGTH)}\n\n` : ""
@@ -49,7 +80,9 @@ const stepTitlePrompt = (messages: ReadonlyArray<SessionMessage.Info>) => {
   }).join("\n\n")
   const budget = Math.max(0, STEP_TITLE_CONTEXT_LIMIT - request.length)
   const excerpt = history.length > budget ? history.slice(-budget) : history
-  return `请描述你下一阶段的工作，并为这个新步骤生成一个简短标题。直接快速给出标题，不要过度思考或解释。\n\n${request}<conversation>\n${excerpt}\n</conversation>\n\n只回复这个标题：一行中文，不超过 ${STEP_TITLE_LIMIT} 个字符，不加引号、编号、Markdown 或结尾标点。`
+  const previous = previousGroupTitle(messages)
+  const avoid = previous ? `上一个步骤组标题是「${previous}」，新标题不能与它相同。\n\n` : ""
+  return `请描述你下一阶段的工作，并为这个新步骤生成一个简短标题。直接快速给出标题，不要过度思考或解释。\n\n${request}<conversation>\n${excerpt}\n</conversation>\n\n${avoid}只回复这个标题：一行中文，不超过 ${STEP_TITLE_LIMIT} 个字符，不加引号、编号、Markdown 或结尾标点。`
 }
 const stepTitleOf = (value: string | undefined) => {
   const line = value
