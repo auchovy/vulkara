@@ -7,18 +7,45 @@ const resize =
     ? undefined
     : new ResizeObserver((entries) => entries.forEach((entry) => resyncSpinPhase(entry.target)))
 
-// Spinners scrolled or clipped out of view, under a `display: none` or `content-visibility: hidden` ancestor, or sized
-// to nothing get `data-offscreen`, which their CSS uses to pause. Coming back, they resume and re-pin to the shared
-// phase. `visibility: hidden` and `opacity: 0` still count as visible.
+// Spinners scrolled or clipped out of view, or sized to nothing get `data-offscreen`, which their CSS uses to pause.
+// Coming back, they resume and re-pin to the shared phase. Unrendered targets (`display: none`, a parked
+// `content-visibility: hidden` layer) are left alone instead: writing an attribute inside a display lock queues a
+// style invalidation Chromium replays on the whole layer (~600 elements, ~30 ms) the first time it is shown.
+// `visibility: hidden` and `opacity: 0` still count as visible.
+const listeners = new WeakMap<Element, Set<(visible: boolean) => void>>()
+
+/** Calls `listener` whenever a spin target enters or leaves view, including while it sits inside a hidden layer. */
+export function onSpinVisibility(el: Element, listener: (visible: boolean) => void) {
+  const set = listeners.get(el) ?? new Set()
+
+  set.add(listener)
+  listeners.set(el, set)
+
+  return () => {
+    set.delete(listener)
+
+    if (set.size === 0) listeners.delete(el)
+  }
+}
+
 const visibility =
   typeof IntersectionObserver === "undefined"
     ? undefined
-    : new IntersectionObserver((entries) =>
-        entries.forEach((entry) => {
-          entry.target.toggleAttribute("data-offscreen", !entry.isIntersecting)
-          resyncSpinPhase(entry.target)
-        }),
-      )
+    : new IntersectionObserver((entries) => {
+        const targets = entries
+          .filter((entry) => entry.isIntersecting || entry.target.checkVisibility())
+          .map((entry) => {
+            entry.target.toggleAttribute("data-offscreen", !entry.isIntersecting)
+
+            return entry.target
+          })
+
+        // Attribute writes invalidate style; applying every toggle first lets the pins below share one style flush.
+        targets.forEach((target) => resyncSpinPhase(target))
+        entries.forEach((entry) =>
+          listeners.get(entry.target)?.forEach((listener) => listener(entry.isIntersecting)),
+        )
+      })
 
 /** Use as a `ref` on a looping indicator so every instance on screen shares one phase and pauses while hidden. */
 export function syncSpinPhase(el: Element) {

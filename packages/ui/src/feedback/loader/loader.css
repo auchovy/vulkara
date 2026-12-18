@@ -33,6 +33,11 @@
   }
 }
 
+/* syncSpinPhase marks loaders clipped out of view; pause their spin until they come back. */
+[data-component="loader-v2"][data-offscreen] {
+  animation-play-state: paused;
+}
+
 :root[data-motion="reduce"] {
   [data-component="loader-v2"] {
     animation: none;

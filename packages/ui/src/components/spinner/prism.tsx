@@ -1,4 +1,5 @@
 import { For, createEffect, on, onCleanup, onMount } from "solid-js"
+import { onSpinVisibility } from "../../hooks/spin-phase"
 import { frameLoop } from "../../motion/loop"
 import { observeReducedMotion, prefersReducedMotion } from "../../motion/reduced"
 import type { SpinnerState } from "./spinner"
@@ -143,6 +144,7 @@ export function PrismLayers(props: { state: SpinnerState }) {
   onMount(() => {
     const host = svg.parentElement
     let timeScale = 1
+    let visible = svg.checkVisibility()
     let stop: (() => void) | undefined
 
     const draw = (time: number) => {
@@ -163,7 +165,7 @@ export function PrismLayers(props: { state: SpinnerState }) {
 
     sync = () => {
       const reduced = prefersReducedMotion()
-      const hidden = host?.hasAttribute("data-offscreen") ?? false
+      const hidden = !visible || (host?.hasAttribute("data-offscreen") ?? false)
 
       readTimeScale()
 
@@ -188,11 +190,20 @@ export function PrismLayers(props: { state: SpinnerState }) {
     const observer = new MutationObserver(sync)
 
     if (host) observer.observe(host, { attributes: true, attributeFilter: ["data-offscreen", "style"] })
+
+    const stopVisibility = host
+      ? onSpinVisibility(host, (next) => {
+          visible = next
+          sync()
+        })
+      : undefined
+
     const stopReducedMotion = observeReducedMotion(sync)
 
     onCleanup(() => {
       stopLoop()
       observer.disconnect()
+      stopVisibility?.()
       stopReducedMotion()
     })
 
