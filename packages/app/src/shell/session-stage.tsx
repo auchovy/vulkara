@@ -146,6 +146,10 @@ export function SessionStage() {
           )
         }}
       </For>
+      {/* Keeps every layer off `:last-child`. Adding or dropping a sibling otherwise flips the previous layer's
+          `:last-child` state, and Blink answers the structural pseudo rules in accordion, list and markdown by
+          invalidating that layer's whole subtree: ~485 elements and ~25 ms of style on every switch. */}
+      <span hidden aria-hidden="true" />
     </div>
   )
 }
