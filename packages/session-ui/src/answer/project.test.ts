@@ -346,7 +346,7 @@ describe("answer projection", () => {
     expect(groups[1]?.members).toEqual(["tool:msg_2:tool_1"])
   })
 
-  test("lays reply text ahead of the tool group that follows it", () => {
+  test("puts a titled step group after an opening preamble", () => {
     const snapshot = projectTimeline([
       user("msg_1", "你好", 1),
       {
