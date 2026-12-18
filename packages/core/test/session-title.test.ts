@@ -750,7 +750,7 @@ it.effect("generates a blocking step title as a synthetic tail message on the pr
     expect(text?.type === "text" ? text.text : "").toStartWith(
       "请描述你下一阶段的工作，并为这个新步骤生成一个简短标题。直接快速给出标题，不要过度思考或解释。\n\n当前用户请求：\n排查流式渲染卡顿\n\n<conversation>\n",
     )
-    expect(text?.type === "text" ? text.text : "").toContain("只回复这个标题：一行中文，不超过 32 个字符，不加引号、编号、Markdown 或结尾标点。")
+    expect(text?.type === "text" ? text.text : "").toContain("只回复这个标题：一行中文，不超过 10 个字符，不加引号、编号、Markdown 或结尾标点。")
     expect(request.messages).toHaveLength(2)
   }),
 )

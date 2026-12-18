@@ -38,7 +38,7 @@ const GENERATE_ATTEMPTS = 3
 const GENERATE_RETRY_DELAY = ["2 seconds", "5 seconds"] as const
 const titleChanged = Symbol("Session title changed")
 
-const STEP_TITLE_LIMIT = 32
+const STEP_TITLE_LIMIT = 10
 const STEP_TITLE_CONTEXT_LIMIT = 8_000
 const stepTitlePrompt = (messages: ReadonlyArray<SessionMessage.Info>) => {
   const latestUser = messages.findLast((message) => message.type === "user")
