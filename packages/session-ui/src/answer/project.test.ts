@@ -302,7 +302,7 @@ describe("answer projection", () => {
     expect(snapshot.turns.get(1)?.status).toBe("open")
   })
 
-  test("keeps a titled step's thought, reply, and tools in one group", () => {
+  test("splits a titled step's leading thought, reply, and tool group in order", () => {
     const snapshot = projectTimeline([
       user("msg_1", "go", 1),
       {
@@ -311,19 +311,19 @@ describe("answer projection", () => {
       } satisfies SessionMessageInfo,
     ])
 
-    expect(childrenOf(snapshot, 1).map((child) => child.kind)).toEqual(["group", "node"])
+    expect(childrenOf(snapshot, 1).map((child) => child.kind)).toEqual(["group", "node", "group"])
     expect(snapshot.nodes.get("assistant:msg_2:0")?.payload).toMatchObject({
       kind: "assistant",
       text: "先看匹配。",
     })
 
     const groups = [...snapshot.groups.values()]
-    expect(groups).toHaveLength(1)
-    expect(groups[0]?.title).toBe("正在搜索 Foo 代码")
-    expect(groups[0]?.members).toEqual(["reasoning:msg_2:0", "tool:msg_2:tool_1"])
+    expect(groups.map((group) => group.title)).toEqual(["正在搜索 Foo 代码", undefined])
+    expect(groups[0]?.members).toEqual(["reasoning:msg_2:0"])
+    expect(groups[1]?.members).toEqual(["tool:msg_2:tool_1"])
   })
 
-  test("folds a preceding background notice into the titled stage it introduces", () => {
+  test("folds a preceding background notice with the leading thought, keeping the reply between groups", () => {
     const snapshot = projectTimeline([
       user("msg_1", "go", 1),
       {
@@ -339,14 +339,14 @@ describe("answer projection", () => {
       } satisfies SessionMessageInfo,
     ])
 
-    expect(childrenOf(snapshot, 1).map((child) => child.kind)).toEqual(["group", "node"])
+    expect(childrenOf(snapshot, 1).map((child) => child.kind)).toEqual(["group", "node", "group"])
     const groups = [...snapshot.groups.values()]
-    expect(groups).toHaveLength(1)
-    expect(groups[0]?.title).toBe("继续处理")
-    expect(groups[0]?.members).toEqual(["notice:msg_note", "reasoning:msg_2:0", "tool:msg_2:tool_1"])
+    expect(groups.map((group) => group.title)).toEqual(["继续处理", undefined])
+    expect(groups[0]?.members).toEqual(["notice:msg_note", "reasoning:msg_2:0"])
+    expect(groups[1]?.members).toEqual(["tool:msg_2:tool_1"])
   })
 
-  test("keeps a titled step's group ahead of its reply and the final answer", () => {
+  test("lays reply text ahead of the tool group that follows it", () => {
     const snapshot = projectTimeline([
       user("msg_1", "你好", 1),
       {
@@ -358,8 +358,10 @@ describe("answer projection", () => {
     ])
 
     const children = childrenOf(snapshot, 1)
-    expect(children.map((child) => child.kind)).toEqual(["group", "node", "node"])
-    expect(children[0]?.kind === "group" && snapshot.groups.get(children[0].key)?.title).toBe("检查当前工作区状态")
+    expect(children.map((child) => child.kind)).toEqual(["node", "group", "node"])
+    expect(children[1]?.kind === "group" && snapshot.groups.get(children[1].key)?.title).toBe(
+      "检查当前工作区状态",
+    )
     expect(snapshot.entries.at(-1)?.kind).toBe("node")
   })
 
@@ -373,16 +375,11 @@ describe("answer projection", () => {
       } satisfies SessionMessageInfo,
     ])
 
-    expect(childrenOf(snapshot, 1).map((child) => child.kind)).toEqual(["group", "node"])
+    expect(childrenOf(snapshot, 1).map((child) => child.kind)).toEqual(["group", "node", "group"])
     const groups = [...snapshot.groups.values()]
-    expect(groups).toHaveLength(1)
-    expect(groups[0]?.title).toBe("运行测试")
-    expect(groups[0]?.members).toEqual([
-      "reasoning:msg_2:0",
-      "tool:msg_2:tool_1",
-      "reasoning:msg_3:0",
-      "tool:msg_3:tool_2",
-    ])
+    expect(groups.map((group) => group.title)).toEqual([undefined, "运行测试"])
+    expect(groups[0]?.members).toEqual(["reasoning:msg_2:0", "tool:msg_2:tool_1", "reasoning:msg_3:0"])
+    expect(groups[1]?.members).toEqual(["tool:msg_3:tool_2"])
   })
 
   test("keeps the first title when a later stage joins the same stretch of work", () => {
@@ -409,7 +406,7 @@ describe("answer projection", () => {
     ])
   })
 
-  test("starts a new group on a different stage title across continuation steps", () => {
+  test("starts a new group after every reply row across continuation steps", () => {
     const snapshot = projectTimeline([
       user("msg_1", "go", 1),
       {
@@ -423,40 +420,76 @@ describe("answer projection", () => {
       } satisfies SessionMessageInfo,
     ])
 
-    expect(childrenOf(snapshot, 1).map((child) => child.kind)).toEqual(["group", "node", "group", "node"])
+    expect(childrenOf(snapshot, 1).map((child) => child.kind)).toEqual([
+      "group",
+      "node",
+      "group",
+      "node",
+      "group",
+    ])
     const groups = [...snapshot.groups.values()]
-    expect(groups.map((group) => group.title)).toEqual(["核实逻辑", "查阅代码"])
-    expect(groups[0]?.members).toEqual([
-      "reasoning:msg_2:0",
+    expect(groups.map((group) => group.title)).toEqual(["核实逻辑", undefined, "查阅代码"])
+    expect(groups[0]?.members).toEqual(["reasoning:msg_2:0"])
+    expect(groups[1]?.members).toEqual([
       "tool:msg_2:tool_1",
       "reasoning:msg_3:0",
       "tool:msg_3:tool_2",
+      "reasoning:msg_4:0",
     ])
-    expect(groups[1]?.members).toEqual(["reasoning:msg_4:0", "tool:msg_4:tool_3"])
+    expect(groups[2]?.members).toEqual(["tool:msg_4:tool_3"])
   })
 
-  test("merges a repeated same-title message into the current stage", () => {
+  test("keeps work after a reply text in a new group below it", () => {
     const snapshot = projectTimeline([
       user("msg_1", "go", 1),
       {
-        ...assistant("msg_2", 2, [reasoning("想一"), text("先核实逻辑。"), tool("tool_1")], 5),
-        metadata: { stepTitle: "核实逻辑" },
+        ...assistant("msg_2", 2, [reasoning("想一下"), text("先汇报进展。"), tool("tool_1", "grep")], 5),
+        metadata: { stepTitle: "定位热点" },
       } satisfies SessionMessageInfo,
+      assistant("msg_3", 6, [reasoning("继续"), tool("tool_2", "shell")]),
+    ])
+
+    const children = childrenOf(snapshot, 1)
+    expect(children.map((child) => child.kind)).toEqual(["group", "node", "group"])
+
+    const groups = [...snapshot.groups.values()]
+    expect(groups.map((group) => group.title)).toEqual(["定位热点", undefined])
+    expect(groups.map((group) => group.closed)).toEqual([true, false])
+    expect(groups[0]?.members).toEqual(["reasoning:msg_2:0"])
+    expect(groups[1]?.members).toEqual(["tool:msg_2:tool_1", "reasoning:msg_3:0", "tool:msg_3:tool_2"])
+  })
+
+  test("a taken steer closes the step above it before the new stage lands a group", () => {
+    const snapshot = projectTimeline([
+      user("msg_1", "go", 1),
       {
-        ...assistant("msg_3", 6, [reasoning("想二"), text("继续核实。"), tool("tool_2")], 7),
-        metadata: { stepTitle: "核实逻辑" },
+        ...assistant("msg_2", 2, [reasoning("想"), text("进展"), tool("tool_1")], 5),
+        metadata: { stepTitle: "旧阶段" },
+      } satisfies SessionMessageInfo,
+      user("msg_3", "steer", 6),
+      {
+        ...assistant("msg_4", 7, [text("新阶段正文")], 8),
+        metadata: { stepTitle: "新阶段" },
       } satisfies SessionMessageInfo,
     ])
 
-    expect(childrenOf(snapshot, 1).map((child) => child.kind)).toEqual(["group", "node", "node"])
     const groups = [...snapshot.groups.values()]
-    expect(groups.map((group) => group.title)).toEqual(["核实逻辑"])
-    expect(groups[0]?.members).toEqual([
-      "reasoning:msg_2:0",
-      "tool:msg_2:tool_1",
-      "reasoning:msg_3:0",
-      "tool:msg_3:tool_2",
+    expect(groups.map((group) => group.closed)).toEqual([true, true])
+    expect(groups[0]?.title).toBe("旧阶段")
+    expect(snapshot.nodes.get("assistant:msg_4:0")?.payload).toMatchObject({ kind: "assistant", text: "新阶段正文" })
+  })
+
+  test("a steer still waiting for delivery leaves the running step live", () => {
+    const snapshot = projectTimeline([
+      user("msg_1", "go", 1),
+      {
+        ...assistant("msg_2", 2, [reasoning("想"), tool("tool_1")], 5),
+        metadata: { stepTitle: "当前阶段" },
+      } satisfies SessionMessageInfo,
+      user("msg_3", "steer", 6),
     ])
+
+    expect([...snapshot.groups.values()].map((group) => group.closed)).toEqual([false])
   })
 
   test("puts a step title on the only group when the step produced no process rows", () => {
@@ -477,14 +510,13 @@ describe("answer projection", () => {
     expect(groups[0]?.title).toBe("读取项目说明")
   })
 
-  test("puts a streaming step title on its stage group", () => {
+  test("puts a streaming step title on the leading thought group", () => {
     const request = user("msg_1", "go", 1)
 
-    const streaming = (content: Content[]) =>
-      ({
-        ...assistant("msg_2", 2, content),
-        metadata: { stepTitle: "正在搜索" },
-      }) satisfies SessionMessageInfo
+    const streaming = (content: Content[]) => ({
+      ...assistant("msg_2", 2, content),
+      metadata: { stepTitle: "正在搜索" },
+    }) satisfies SessionMessageInfo
 
     const reasoningOnly = projectTimeline([request, streaming([reasoning("想一下"), text("先检查。")])])
     expect(childrenOf(reasoningOnly, 1).map((child) => child.kind)).toEqual(["group", "node"])
@@ -493,13 +525,16 @@ describe("answer projection", () => {
     expect(reasoningGroups[0]?.title).toBe("正在搜索")
     expect(reasoningGroups[0]?.members).toEqual(["reasoning:msg_2:0"])
 
-    const withTool = projectTimeline([request, streaming([reasoning("想一下"), text("先检查。"), tool("tool_1")])])
+    const withTool = projectTimeline([
+      request,
+      streaming([reasoning("想一下"), text("先检查。"), tool("tool_1")]),
+    ])
 
-    expect(childrenOf(withTool, 1).map((child) => child.kind)).toEqual(["group", "node"])
+    expect(childrenOf(withTool, 1).map((child) => child.kind)).toEqual(["group", "node", "group"])
     const withToolGroups = [...withTool.groups.values()]
-    expect(withToolGroups).toHaveLength(1)
-    expect(withToolGroups[0]?.title).toBe("正在搜索")
-    expect(withToolGroups[0]?.members).toEqual(["reasoning:msg_2:0", "tool:msg_2:tool_1"])
+    expect(withToolGroups.map((group) => group.title)).toEqual(["正在搜索", undefined])
+    expect(withToolGroups[0]?.members).toEqual(["reasoning:msg_2:0"])
+    expect(withToolGroups[1]?.members).toEqual(["tool:msg_2:tool_1"])
 
     const settledContextOnly = projectTimeline([
       request,
@@ -517,7 +552,7 @@ describe("answer projection", () => {
     expect(settledGroups[0]?.title).toBe("读取说明")
   })
 
-  test("starts a new stage for a titled context-only step after reply text", () => {
+  test("keeps a context-only titled step joined to the open group when no reply text separates them", () => {
     const snapshot = projectTimeline([
       user("msg_1", "go", 1),
       {
@@ -533,11 +568,11 @@ describe("answer projection", () => {
       } satisfies SessionMessageInfo,
     ])
 
-    expect(childrenOf(snapshot, 1).map((child) => child.kind)).toEqual(["group", "node", "group", "node"])
+    expect(childrenOf(snapshot, 1).map((child) => child.kind)).toEqual(["node", "group", "node"])
     const groups = [...snapshot.groups.values()]
-    expect(groups.map((group) => group.title)).toEqual(["搜索代码", "读取说明"])
-    expect(groups[0]?.members).toEqual(["tool:msg_2:tool_1"])
-    expect(groups[1]?.members.some((member) => member.startsWith("context:msg_3"))).toBe(true)
+    expect(groups).toHaveLength(1)
+    expect(groups[0]?.title).toBe("搜索代码")
+    expect(groups[0]?.members).toEqual(["tool:msg_2:tool_1", "context:msg_3"])
   })
 
   test("falls back to the category summary for missing or malformed step titles", () => {

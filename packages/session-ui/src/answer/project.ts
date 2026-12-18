@@ -965,151 +965,112 @@ export function projectTimeline(
     }
 
     const titlesByGroup = new Map<string, string>()
+    let run: TimelineNode[] = []
 
-    if (draft.titles.length === 0) {
-      // Untitled legacy history keeps reply rows as group boundaries: without a stage title there is no other
-      // boundary to tell two work stretches apart.
-      let run: TimelineNode[] = []
+    const flush = () => {
+      if (run.length === 0) return
 
-      const flush = () => {
-        if (run.length === 0) return
+      // An injected context is a step of its own, so it keeps a group and its entries; a bare summary
+      // row still lays flat.
+      const injected = run.some((node) => node.payload.kind === "notice" || node.payload.kind === "context")
 
-        // An injected context is a step of its own, so it keeps a group and its entries; a bare summary
-        // row still lays flat.
-        const injected = run.some((node) => node.payload.kind === "notice" || node.payload.kind === "context")
-
-        if (!injected && !run.some((node) => node.groupTree === "process")) {
-          for (const node of run) turnChildren.push({ kind: "node", key: node.key })
-          run = []
-
-          return
-        }
-
-        attachGroup(run, turnChildren.length)
+      if (!injected && !run.some((node) => node.groupTree === "process")) {
+        for (const node of run) turnChildren.push({ kind: "node", key: node.key })
         run = []
+
+        return
       }
 
-      for (const node of draft.nodes) {
-        if (node.payload.kind === "notice" && node.payload.wake) {
+      attachGroup(run, turnChildren.length)
+      run = []
+    }
+
+    // Process rows stay in one run until a reply row closes it: rows keep the order the model produced them in,
+    // so a reply text ends the stage before it and work that follows starts a new group below it.
+    for (const node of draft.nodes) {
+      // The wake block is its segment's headline: it lays flat above the folded process so the reader
+      // always sees what woke the work below without opening anything.
+      if (node.payload.kind === "notice" && node.payload.wake) {
+        flush()
+        wakeKeys.push(node.key)
+        continue
+      }
+
+      if (node.payload.kind === "input") {
+        // A steered prompt cuts the process at this point: the work it set off belongs under the bubble, not above
+        // it, or the reader sees the run still busy with the old task after their own words. A prompt delivered
+        // into a wake-opened segment cuts too: it arrived after the work the report woke, above the reply it asked.
+        if (node !== firstInput || draft.nodes[0] !== node) {
           flush()
-          wakeKeys.push(node.key)
-          continue
+          splits.set(node.key, turnChildren.length)
         }
 
-        if (node.payload.kind === "input") {
-          if (node !== firstInput || draft.nodes[0] !== node) {
-            flush()
-            splits.set(node.key, turnChildren.length)
-          }
-
-          continue
-        }
-
-        if (node.payload.kind === "assistant") {
-          flush()
-          turnChildren.push({ kind: "node", key: node.key })
-          continue
-        }
-
-        if (node.groupTree !== "process" && node.payload.kind !== "notice" && node.payload.kind !== "context") continue
-
-        run.push(node)
+        continue
       }
 
-      flush()
-    } else {
-      type Stage = {
-        title?: string
-        members: TimelineNode[]
-        position: number
-        key?: string
-      }
-      const titleByMessage = new Map(draft.titles.map((step) => [step.messageID, step.title] as const))
-      const stageByMessage = new Map<string, Stage>()
-      let stage: Stage | undefined
-
-      const beginStage = (title?: string) => {
-        stage = { title, members: [], position: turnChildren.length }
-        return stage
+      if (node.payload.kind === "assistant") {
+        flush()
+        turnChildren.push({ kind: "node", key: node.key })
+        continue
       }
 
-      const ensureStageGroup = (current: Stage) => {
-        if (current.key !== undefined) return
-        const group = attachGroup(current.members, current.position)
-        current.key = group.key
-        // The stage keeps collecting into the group's member list; an adopted earlier group must receive them too.
-        current.members = group.members
+      if (node.groupTree !== "process" && node.payload.kind !== "notice" && node.payload.kind !== "context") continue
+
+      run.push(node)
+    }
+
+    flush()
+
+    // Each titled step marks at most one existing group. The thought group that opens the step takes the title
+    // first, including a group merged with its injected context; only when the step has no such group does the
+    // title wait for (while streaming) or fall back to (once settled) its process group.
+    const leadingThoughtGroup = (run: { members: TimelineNode[] }) => {
+      let thought = false
+
+      for (const member of run.members) {
+        if (member.payload.kind === "reasoning") thought = true
+        else if (member.payload.kind !== "notice" && member.payload.kind !== "context") return false
       }
 
-      // One stage collects every process row and reply until the next different stage title (or a steered prompt).
-      // Reply text stays a flat row at its own position; its stage group sits at the stage's start so the heading
-      // introduces the stage's commentary and tools instead of splitting one stage into multiple step headers.
-      for (const node of draft.nodes) {
-        // The wake block is its segment's headline: it lays flat above the folded process so the reader
-        // always sees what woke the work below without opening anything.
-        if (node.payload.kind === "notice" && node.payload.wake) {
-          stage = undefined
-          wakeKeys.push(node.key)
-          continue
-        }
+      return thought
+    }
 
-        if (node.payload.kind === "input") {
-          // A steered prompt cuts the process at this point: the work it set off belongs under the bubble, not above
-          // it, or the reader sees the run still busy with the old task after their own words. A prompt delivered
-          // into a wake-opened segment cuts too: it arrived after the work the report woke, above the reply it asked.
-          if (node !== firstInput || draft.nodes[0] !== node) {
-            stage = undefined
-            splits.set(node.key, turnChildren.length)
-          }
+    for (const step of draft.titles) {
+      const containing = runs.filter((run) => run.members.some((member) => member.messageID === step.messageID))
 
-          continue
-        }
+      if (containing.length === 0) continue
 
-        if (node.messageID !== undefined) {
-          const title = titleByMessage.get(node.messageID)
+      const target =
+        containing.findLast((run) => leadingThoughtGroup(run)) ??
+        (step.streaming
+          ? containing.findLast((run) =>
+              run.members.some((member) => member.groupTree === "process" && member.payload.kind === "tool"),
+            )
+          : (containing.findLast((run) => run.members.some((member) => member.groupTree === "process")) ??
+            containing.at(-1)))
 
-          if (title !== undefined) {
-            if (!stage || (stage.title !== undefined && stage.title !== title)) {
-              beginStage(title)
-            } else if (stage.title === undefined) {
-              // A titled continuation backfills the title of the untitled stage already in progress.
-              stage.title = title
-            }
-
-            if (stage) stageByMessage.set(node.messageID, stage)
-          }
-        }
-
-        if (!stage) beginStage()
-
-        if (node.payload.kind === "assistant") {
-          turnChildren.push({ kind: "node", key: node.key })
-          continue
-        }
-
-        if (node.groupTree !== "process" && node.payload.kind !== "notice" && node.payload.kind !== "context") continue
-
-        const current = stage ?? beginStage()
-        current.members.push(node)
-        ensureStageGroup(current)
-      }
-
-      // Each stage marks its own group with the first title written in it. Same-title continuations reuse that stage,
-      // and a group adopted from an earlier stretch keeps the first title that owns it.
-      for (const step of draft.titles) {
-        const owner = stageByMessage.get(step.messageID)
-        const target = owner?.key === undefined ? undefined : runs.find((run) => run.key === owner.key)
-
-        if (target && !titlesByGroup.has(target.key)) titlesByGroup.set(target.key, step.title)
-      }
+      // A later step can fall back onto a group whose rows belong to an earlier step; the heading stays with
+      // the first titled step that owns the run instead of renaming it.
+      if (target && !titlesByGroup.has(target.key)) titlesByGroup.set(target.key, step.title)
     }
 
     // A group is live while the running turn has nothing after it but replies: those replies are the same
-    // step's text, not a later block that already closed the run.
+    // step's text, not a later block that already closed the run. Once a steered prompt has been taken up its
+    // earlier stretch is settled even if it has not produced a new group yet.
+    const lastWork = draft.nodes.findLastIndex((node) => node.payload.kind !== "input")
+    let lastTakenSplit = -1
+
+    for (const [index, node] of draft.nodes.entries())
+      if (index < lastWork && node.payload.kind === "input")
+        lastTakenSplit = Math.max(lastTakenSplit, splits.get(node.key) ?? -1)
+
     const liveIndex = turnChildren.findLastIndex((child) => child.kind === "group")
 
     const liveKey =
-      status === "open" && liveIndex >= 0 && turnChildren.slice(liveIndex + 1).every((child) => child.kind === "node")
+      status === "open" &&
+      liveIndex >= 0 &&
+      liveIndex >= lastTakenSplit &&
+      turnChildren.slice(liveIndex + 1).every((child) => child.kind === "node")
         ? turnChildren[liveIndex]!.key
         : undefined
 
@@ -1140,7 +1101,6 @@ export function projectTimeline(
     // The run takes a prompt up as soon as a row of its own follows it, reply text or not: waiting for the first
     // words would leave the work it set off reading as the task before the prompt.
     const steers = opensWithPrompt ? inputs.slice(1) : inputs
-    const lastWork = draft.nodes.findLastIndex((node) => node.payload.kind !== "input")
     const taken = steers.filter((steer) => draft.nodes.indexOf(steer) < lastWork)
     const waiting = steers.filter((steer) => draft.nodes.indexOf(steer) >= lastWork)
     let laid = 0
