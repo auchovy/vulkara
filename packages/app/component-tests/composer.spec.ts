@@ -1021,13 +1021,69 @@ story("keeps the caret after an inline chip while typing continues", async ({ mo
   ).toBe(4)
 })
 
-story("still expands a lone fence into an empty block on a committed line", async ({ mount, page }) => {
+story("keeps a lone fence open without inserting a closing fence", async ({ mount, page }) => {
   const component = await mount("vulkara-composer-flow--empty-draft")
   const input = component.getByRole("textbox", { name: "Prompt", exact: true })
   await typeFenceLines(input, page, ["```", "code"])
 
-  await expect(input).toHaveText("```\ncode\n```")
+  await expect(input).toHaveText("```\ncode")
   await expect(input.locator("[data-md-code-block]")).toHaveText("code")
+  await expect(input.locator("[data-md-marker-block]")).toHaveCount(1)
+})
+
+const syntaxHighlightCases: [language: string, code: string, token: string, highlighted: string][] = [
+  ["js", "const a = 1 // hi", "keyword", "const "],
+  ["bash", "echo hi # comment", "primitive", "echo "],
+]
+
+for (const [language, code, token, highlighted] of syntaxHighlightCases) {
+  story(`highlights a fenced ${language} block by its language`, async ({ mount, page }) => {
+    const component = await mount("vulkara-composer-flow--empty-draft")
+    const input = component.getByRole("textbox", { name: "Prompt", exact: true })
+    await typeFenceLines(input, page, [`\`\`\`${language}`, code, "```"])
+    await page.waitForTimeout(300)
+
+    expect(
+      await input.evaluate(
+        (_element, { name }) => {
+          const highlight = CSS.highlights?.get(name)
+
+          if (!highlight) return undefined
+          const parts: string[] = []
+
+          for (const range of highlight) parts.push(range.toString())
+
+          return parts.join("")
+        },
+        { name: `composer-md-syntax-${token}` },
+      ),
+    ).toBe(highlighted)
+  })
+}
+
+story("deletes an empty fenced block on backspace", async ({ mount, page }) => {
+  const component = await mount("vulkara-composer-flow--empty-draft")
+  const input = component.getByRole("textbox", { name: "Prompt", exact: true })
+  await input.click()
+  await page.keyboard.type("```js")
+  await page.keyboard.press("Shift+Enter")
+  await page.waitForTimeout(300)
+  await expect(input.locator("[data-md-code-block]")).toHaveCount(1)
+
+  await page.keyboard.press("Backspace")
+  await expect(input).toHaveText("")
+  await expect(input.locator("[data-md-code-block]")).toHaveCount(0)
+
+  await page.keyboard.type("```js")
+  await page.keyboard.press("Shift+Enter")
+  await page.waitForTimeout(300)
+  await page.keyboard.type("```")
+  await page.waitForTimeout(300)
+  await expect(input.locator("[data-md-code-block]")).toHaveCount(1)
+
+  await page.keyboard.press("Backspace")
+  await expect(input).toHaveText("")
+  await expect(input.locator("[data-md-code-block]")).toHaveCount(0)
 })
 
 const selectAllDeletes: [string, string[]][] = [

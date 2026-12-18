@@ -1,3 +1,6 @@
+import { codeToTokens, isSupportedLanguage, type ThemedToken } from "@pierre/highlights"
+import { VulkaraTheme } from "@vulkara/ui/context/highlight-theme"
+
 /**
  * Renders code in the composer draft: a single pair of backticks becomes an inline chip and a fenced
  * triple-backtick block becomes its own layer. Every other markdown character stays literal, so the draft
@@ -33,6 +36,11 @@ type Snapshot = { text: string; caret: Caret | undefined }
  *  painting a range the chip holds would erase the chip's rounded ends. */
 const CODE_HIGHLIGHT = "composer-md-code"
 
+/** Token highlights share one name per syntax colour so each unique palette entry is a single highlight. */
+const TOKEN_HIGHLIGHT_PREFIX = "composer-md-"
+
+const TOKEN_CACHE_LIMIT = 16
+
 /** A typing pause renders the draft. Short enough to read as immediate, long enough not to churn the
  *  editable DOM on every keystroke. */
 const IDLE = 150
@@ -51,10 +59,16 @@ export function createCodeDecoration(editor: HTMLElement) {
   // including hidden fences.
   let selectedAll = false
 
+  const tokenHighlights = new Set<string>()
+  const tokenCache = new Map<string, ThemedToken[][]>()
+
   const clearPaint = () => {
     if (typeof CSS === "undefined" || !CSS.highlights) return
 
     CSS.highlights.delete(CODE_HIGHLIGHT)
+
+    for (const name of tokenHighlights) CSS.highlights.delete(name)
+    tokenHighlights.clear()
   }
 
   const paint = (text: string, segments: Segment[]) => {
@@ -66,18 +80,83 @@ export function createCodeDecoration(editor: HTMLElement) {
 
     const nodes = textNodes(editor)
     const ranges: Range[] = []
+    const tokens = new Map<string, Range[]>()
 
     for (const segment of segments) {
-      if (segment.kind !== "code" || !segment.content) continue
-      const range = toRange(nodes, segment.content.start, segment.content.end)
+      if (segment.kind === "code" && segment.content) {
+        const range = toRange(nodes, segment.content.start, segment.content.end)
 
-      // A chip already paints this range. A highlight paints a square rect over the element background and
-      // takes no radius, so registering both refills the chip's rounded notch and splits its tint in two.
-      if (range && !inChip(range)) ranges.push(range)
+        // A chip already paints this range. A highlight paints a square rect over the element background and
+        // takes no radius, so registering both refills the chip's rounded notch and splits its tint in two.
+        if (range && !inChip(range)) ranges.push(range)
+        continue
+      }
+
+      if (segment.kind === "block" && segment.end > segment.start)
+        paintBlockTokens(text, segment, segments, nodes, tokens)
     }
 
-    if (ranges.length === 0) return
-    CSS.highlights.set(CODE_HIGHLIGHT, new Highlight(...ranges))
+    if (ranges.length > 0) CSS.highlights.set(CODE_HIGHLIGHT, new Highlight(...ranges))
+
+    for (const [name, group] of tokens) {
+      if (group.length === 0) continue
+
+      const highlight = new Highlight()
+
+      for (const range of group) highlight.add(range)
+      CSS.highlights.set(name, highlight)
+      tokenHighlights.add(name)
+    }
+  }
+
+  const paintBlockTokens = (
+    text: string,
+    block: Segment,
+    segments: Segment[],
+    nodes: ReturnType<typeof textNodes>,
+    groups: Map<string, Range[]>,
+  ) => {
+    const language = fenceLanguage(text, block, segments)
+
+    if (!language || !isSupportedLanguage(language)) return
+
+    const source = text.slice(block.start, block.end).replaceAll(PLACEHOLDER, "")
+
+    if (!source.trim()) return
+
+    const key = `${language}\u0000${source}`
+    let lines = tokenCache.get(key)
+
+    if (!lines) {
+      lines = codeToTokens(source, { lang: language, theme: VulkaraTheme }).tokens
+
+      if (tokenCache.size >= TOKEN_CACHE_LIMIT) tokenCache.delete(tokenCache.keys().next().value!)
+      tokenCache.set(key, lines)
+    }
+
+    let offset = block.start
+
+    for (const [lineIndex, line] of lines.entries()) {
+      for (const token of line) {
+        const end = Math.min(offset + token.content.length, block.end)
+        const name = tokenHighlightName(token.color)
+
+        if (name && end > offset) {
+          const range = toRange(nodes, offset, end)
+
+          if (range) {
+            const group = groups.get(name)
+
+            if (group) group.push(range)
+            else groups.set(name, [range])
+          }
+        }
+
+        offset = end
+      }
+
+      if (lineIndex < lines.length - 1) offset += 1
+    }
   }
 
   const refreshPaint = () => {
@@ -1201,6 +1280,7 @@ export function createCodeDecoration(editor: HTMLElement) {
       if (immediate !== undefined) cancelAnimationFrame(immediate)
 
       if (idle !== undefined) clearTimeout(idle)
+      tokenCache.clear()
       clearPaint()
     },
   }
@@ -1399,6 +1479,22 @@ export function createCodeDecoration(editor: HTMLElement) {
  * Segments for the whole draft: every already-rendered unit stays frozen as one opaque range (markers and
  * contents together), while each gap between them is parsed from scratch.
  */
+function fenceLanguage(text: string, block: Segment, segments: Segment[]) {
+  const open = segments.find(
+    (segment) => segment.kind === "fence" && segment.start < segment.end && segment.end === block.start,
+  )
+
+  if (!open) return
+
+  return /^[ \t]*(?:`{3,}|~{3,})[ \t]*([^\s`~]+)/.exec(text.slice(open.start, open.end))?.[1]
+}
+
+function tokenHighlightName(color: string | undefined) {
+  const name = color && /^var\(--([A-Za-z0-9_-]+)/.exec(color)?.[1]
+
+  return name ? `${TOKEN_HIGHLIGHT_PREFIX}${name}` : undefined
+}
+
 function collect(text: string, plan: FrozenPlan, caret?: number): Segment[] {
   const segments = [...plan.segments]
   let offset = 0
@@ -1529,11 +1625,20 @@ function emptyFenceRange(segments: Segment[], source: string) {
   if (!block) return
 
   const open = segments.find((segment) => segment.kind === "fence" && segment.end === block.start)
+
+  if (!open) return
+
   const close = segments.find((segment) => segment.kind === "fence" && segment.start === block.end)
 
-  if (!open || !close) return
+  if (close) return { start: open.start, end: close.end }
 
-  return { start: open.start, end: close.end }
+  // An open block has no closing fence yet; removing its empty body also removes the fence line and
+  // any blank lines after it, up to the next rendered unit or the end of the draft.
+  let end = block.end
+
+  while (end < source.length && /[\s\u200B]/.test(source[end]!)) end++
+
+  return { start: open.start, end }
 }
 
 function isEmptyBlock(source: string, segment: Segment) {

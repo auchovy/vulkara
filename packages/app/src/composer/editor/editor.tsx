@@ -48,7 +48,6 @@ import type { ComposerEditorModel, ComposerSelectControl } from "./interaction"
 import { isAttachment } from "../prompt-parts"
 import { QuoteCommentEditor } from "./quote-comment"
 import { createCodeDecoration } from "./code-decoration"
-import { openFence } from "./fence"
 import "../attachments/attachments.css"
 import "../overlay.css"
 import "./editor.css"
@@ -478,20 +477,6 @@ export function ComposerEditor(props: ComposerEditorProps) {
                     return
                   }
 
-                  // Committing a fence line is when a lone opening run becomes a whole block: expanding on the
-                  // third tick swallowed a language tag and split a longer nested run.
-                  if (event.key === "Enter" && event.shiftKey && !event.isComposing && event.keyCode !== 229) {
-                    const completed = completeCodeFence(event.currentTarget)
-
-                    if (completed !== undefined) {
-                      event.preventDefault()
-                      sync(event.currentTarget, completed)
-                      keepCaretInView()
-                    }
-
-                    return
-                  }
-
                   // Safari delivers the Enter that confirms an IME candidate after compositionend, so only its
                   // keyCode 229 shows it belongs to the composition.
                   if (event.key === "Enter" && !event.shiftKey && !event.isComposing && event.keyCode !== 229) {
@@ -509,18 +494,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
                 onBeforeInput={(event) => {
                   if (event.inputType !== "insertParagraph") return
 
-                  const element = event.currentTarget
-                  const completed = completeCodeFence(element)
                   event.preventDefault()
-
-                  // The expansion wrote its own line break, so adding one here would leave a blank line.
-                  if (completed !== undefined) {
-                    sync(element, completed)
-                    keepCaretInView()
-
-                    return
-                  }
-
                   document.execCommand("insertLineBreak")
                 }}
                 onKeyUp={updateCursor}
@@ -857,57 +831,6 @@ function composerCursor(editor: HTMLDivElement) {
   range.setEnd(selection.anchorNode!, selection.anchorOffset)
 
   return range.toString().length
-}
-
-/**
- * Expands a line that holds only an opening fence into an empty fenced block with the caret on the
- * body line. Runs when the line is committed, not while its ticks are typed, so a language tag or a
- * longer nested run reaches the draft intact. Returns the caret after the edit, or undefined when the
- * draft is unchanged.
- */
-function completeCodeFence(editor: HTMLDivElement) {
-  const selection = window.getSelection()
-
-  if (!selection?.rangeCount || !selection.isCollapsed) return
-
-  if (!selection.anchorNode || !editor.contains(selection.anchorNode)) return
-
-  // Inside a rendered block the line is already code. The source may read like a fence, but the block the
-  // user sees is the truth here, so completing it would inject a second fence inside that block.
-  const anchor = selection.anchorNode
-  const insideBlock = (anchor instanceof Element ? anchor : anchor.parentElement)?.closest("[data-md-code-block]")
-
-  if (insideBlock) return
-
-  const text = editor.textContent ?? ""
-  const cursor = composerCursor(editor)
-  const lineStart = text.lastIndexOf("\n", cursor - 1) + 1
-  const line = /^[ \t]*(`{3,}|~{3,})[ \t\u200B]*$/.exec(text.slice(lineStart, cursor))
-
-  // A language tag or trailing text means the user is opening the block themselves.
-  if (!line) return
-
-  // A zero-width space is the caret placeholder a line gets when the caret left a block onto it. It is not
-  // content, so it must not read as text after the fence and block the completion.
-  if (text.slice(cursor).split("\n")[0].replaceAll("\u200B", "").trim() !== "") return
-
-  // Inside an open fence this line closes it, so the block already exists.
-  if (openFence(text.slice(0, lineStart))) return
-
-  // Close the block with the run the user typed, so a nested fence keeps its own length.
-  const body = document.createTextNode(`\n\n${line[1]}`)
-  const range = document.createRange()
-  range.setStart(selection.anchorNode, selection.anchorOffset)
-  range.collapse(true)
-  range.insertNode(body)
-
-  const caret = document.createRange()
-  caret.setStart(body, 1)
-  caret.collapse(true)
-  selection.removeAllRanges()
-  selection.addRange(caret)
-
-  return composerCursor(editor)
 }
 
 function ComposerAttachments(props: {

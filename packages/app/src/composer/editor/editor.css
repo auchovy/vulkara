@@ -395,6 +395,137 @@
   background-color: var(--v2-alpha-light-12, rgb(75, 75, 75));
 }
 
+/* Fenced draft code is highlighted through the Highlight API for the same reason: the draft stays plain text
+   and the caret, IME and undo keep working on it. Each token colour carries its light fallback, and the dark
+   scheme restates both so engines that do not resolve custom properties on a highlight pseudo still paint. */
+::highlight(composer-md-syntax-keyword) {
+  color: var(--syntax-keyword, #8f8f8f);
+}
+
+::highlight(composer-md-syntax-comment) {
+  color: var(--syntax-comment, #8f8f8f);
+}
+
+::highlight(composer-md-syntax-operator) {
+  color: var(--syntax-operator, #6f6f6f);
+}
+
+::highlight(composer-md-syntax-punctuation) {
+  color: var(--syntax-punctuation, #6f6f6f);
+}
+
+::highlight(composer-md-syntax-regexp) {
+  color: var(--syntax-regexp, #6f6f6f);
+}
+
+::highlight(composer-md-syntax-variable) {
+  color: var(--syntax-variable, #171717);
+}
+
+::highlight(composer-md-syntax-string) {
+  color: var(--syntax-string, #006656);
+}
+
+::highlight(composer-md-syntax-primitive) {
+  color: var(--syntax-primitive, #fb4804);
+}
+
+::highlight(composer-md-syntax-property) {
+  color: var(--syntax-property, #ed6dc8);
+}
+
+::highlight(composer-md-syntax-type) {
+  color: var(--syntax-type, #596600);
+}
+
+::highlight(composer-md-syntax-constant) {
+  color: var(--syntax-constant, #007b80);
+}
+
+::highlight(composer-md-syntax-info) {
+  color: var(--syntax-info, #0092a8);
+}
+
+::highlight(composer-md-syntax-diff-add) {
+  color: var(--syntax-diff-add, #3a8437);
+}
+
+::highlight(composer-md-syntax-diff-delete) {
+  color: var(--syntax-diff-delete, #ca2d17);
+}
+
+::highlight(composer-md-syntax-diff-unknown) {
+  color: var(--syntax-diff-unknown, #ff0000);
+}
+
+::highlight(composer-md-v2-text-text-base) {
+  color: var(--v2-text-text-base, #161616);
+}
+
+:root[data-color-scheme="dark"] ::highlight(composer-md-syntax-keyword) {
+  color: var(--syntax-keyword, rgba(255, 255, 255, 0.422));
+}
+
+:root[data-color-scheme="dark"] ::highlight(composer-md-syntax-comment) {
+  color: var(--syntax-comment, rgba(255, 255, 255, 0.422));
+}
+
+:root[data-color-scheme="dark"] ::highlight(composer-md-syntax-operator) {
+  color: var(--syntax-operator, rgba(255, 255, 255, 0.422));
+}
+
+:root[data-color-scheme="dark"] ::highlight(composer-md-syntax-punctuation) {
+  color: var(--syntax-punctuation, rgba(255, 255, 255, 0.422));
+}
+
+:root[data-color-scheme="dark"] ::highlight(composer-md-syntax-regexp) {
+  color: var(--syntax-regexp, rgba(255, 255, 255, 0.618));
+}
+
+:root[data-color-scheme="dark"] ::highlight(composer-md-syntax-variable) {
+  color: var(--syntax-variable, rgba(255, 255, 255, 0.936));
+}
+
+:root[data-color-scheme="dark"] ::highlight(composer-md-syntax-string) {
+  color: var(--syntax-string, #00ceb9);
+}
+
+:root[data-color-scheme="dark"] ::highlight(composer-md-syntax-primitive) {
+  color: var(--syntax-primitive, #ffba92);
+}
+
+:root[data-color-scheme="dark"] ::highlight(composer-md-syntax-property) {
+  color: var(--syntax-property, #ff9ae2);
+}
+
+:root[data-color-scheme="dark"] ::highlight(composer-md-syntax-type) {
+  color: var(--syntax-type, #ecf58c);
+}
+
+:root[data-color-scheme="dark"] ::highlight(composer-md-syntax-constant) {
+  color: var(--syntax-constant, #93e9f6);
+}
+
+:root[data-color-scheme="dark"] ::highlight(composer-md-syntax-info) {
+  color: var(--syntax-info, #93e9f6);
+}
+
+:root[data-color-scheme="dark"] ::highlight(composer-md-syntax-diff-add) {
+  color: var(--syntax-diff-add, #9bcd97);
+}
+
+:root[data-color-scheme="dark"] ::highlight(composer-md-syntax-diff-delete) {
+  color: var(--syntax-diff-delete, #faa494);
+}
+
+:root[data-color-scheme="dark"] ::highlight(composer-md-syntax-diff-unknown) {
+  color: var(--syntax-diff-unknown, #ff0000);
+}
+
+:root[data-color-scheme="dark"] ::highlight(composer-md-v2-text-text-base) {
+  color: var(--v2-text-text-base, #fafafa);
+}
+
 [data-component="composer-editor"] [data-mention="session"] {
   color: var(--v2-text-text-muted);
 }
