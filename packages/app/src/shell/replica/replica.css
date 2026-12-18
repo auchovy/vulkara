@@ -809,8 +809,9 @@ html[data-os="macos"] [data-slot="replica-titlebar-side"][data-collapsed] + [dat
 /* Rows leave the list through its top and bottom edges. Fade those edges so a row fades out instead of being cut
    off mid-height. A list that still fits fades nowhere: the sidebar marks only the edges it can actually scroll to. */
 [data-slot="replica-sidebar-scroll"] {
-  /* Reaching either end must not hand the gesture to the shell, whose elastic response reads as the list bouncing. */
-  overscroll-behavior-y: contain;
+  /* Reaching either end must stop hard: `contain` still lets the column bounce its own rows, which reads as the list
+     jumping at the edge. */
+  overscroll-behavior-y: none;
   --sidebar-fade: 20px;
   --sidebar-fade-top: 0px;
   --sidebar-fade-bottom: 0px;

@@ -13,8 +13,9 @@
   overflow-y: auto;
   scrollbar-width: none;
   outline: none;
-  /* Reaching either end must not hand the gesture to the shell, whose elastic response reads as the content bouncing. */
-  overscroll-behavior-y: contain;
+  /* Reaching either end must stop hard: `contain` still lets the container bounce its own content, which reads as the
+     timeline jumping at the edge. */
+  overscroll-behavior-y: none;
 }
 
 .scroll-view[data-orientation="horizontal"] .scroll-view__viewport {
