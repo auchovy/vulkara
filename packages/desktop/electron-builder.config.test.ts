@@ -258,6 +258,11 @@ test("trims external dependencies without excluding runtime files", () => {
     expect(included("@zip.js/zip.js/lib", dirStats)).toBe(true)
   }
 
+  // Renderer source maps stay in out/ for error reporting uploads; they must not reach the asar.
+  const outFilter = trimFilter(import.meta.dirname, load("prod"))
+  expect(outFilter(path.join(import.meta.dirname, "out/renderer/assets/main.js.map"), fileStats)).toBe(false)
+  expect(outFilter(path.join(import.meta.dirname, "out/renderer/assets/main.js"), fileStats)).toBe(true)
+
   for (const item of CLI_BINARIES) {
     const targetFilter = trimFilter(import.meta.dirname, load("prod", item.target))
     const active = nodePtyPackage(item.target)

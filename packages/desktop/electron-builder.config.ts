@@ -122,6 +122,9 @@ const getBase = (appId: string): Configuration => {
       // Log export imports Zip.js as ESM. Keep index.js and lib, including its inline worker.
       "!**/node_modules/@zip.js/zip.js/dist{,/**/*}",
       "!**/node_modules/@zip.js/zip.js/{index.cjs,index.min.js,index-fflate.js,deno.json,eslint.config.mjs}",
+      // Renderer source maps are only for error reporting outside the installer (Sentry uploads them
+      // from out/); shipping them adds ~59 MB to the asar for files no one reads at runtime.
+      "!out/**/*.map",
       // Nothing executes type declarations or source maps, and every entry costs startup time: the
       // main process parses the whole asar header before it runs any JavaScript.
       "!**/node_modules/**/*.d.{ts,cts,mts}",
