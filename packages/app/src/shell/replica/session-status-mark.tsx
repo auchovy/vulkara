@@ -1,5 +1,5 @@
 import { Show } from "solid-js"
-import { ActivityRing } from "@vulkara/ui/activity-ring"
+import { Loader } from "@vulkara/ui/loader"
 import { useLanguage } from "@/runtime/i18n/language"
 import type { InboxStatus } from "@/shell/titlebar/inbox-model"
 
@@ -46,12 +46,7 @@ export function StatusMark(props: { status: InboxStatus }) {
               <span aria-hidden="true" class={`size-[6px] shrink-0 rounded-full ${dot()}`} />
             }
           >
-            <ActivityRing
-              variant="mobius"
-              width={20}
-              height={20}
-              class="size-5 shrink-0 text-[var(--color-text-secondary)]"
-            />
+            <Loader class="size-5 shrink-0 text-[var(--color-text-secondary)]" />
           </Show>
           <span class="sr-only">{language.t(key())}</span>
         </span>
