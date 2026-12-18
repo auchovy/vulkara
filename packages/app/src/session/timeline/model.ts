@@ -6,11 +6,9 @@ import type { SessionModel } from "../model"
 
 const leadingTurnPageDelay = 200
 
-const leadingTurnPageLimit = 3
-
-// A leading turn can span many rows; catch it up in larger pages so the backfill is a round trip or two, not one per
-// screenful.
-const leadingTurnRowLimit = 100
+// Completing a leading turn is a background repair, not a history jump: cap it so a long running turn cannot pull
+// hundreds of rows and stall several parallel sessions at once.
+const leadingTurnMaxRows = 40
 
 // One scroll reads a stretch of history, not a single turn: every insert restyles the whole document, so paging one
 // turn at a time would restyle it once per turn for the same distance scrolled.
@@ -44,8 +42,7 @@ export function createTimelineModel(input: { session: Pick<SessionModel, "identi
             messages: () => data.session.message.list(id),
             more: () => data.session.message.more(id),
             loading: () => data.session.message.loading(id),
-            loadMore: () => data.session.message.loadMore(id, { limit: leadingTurnRowLimit }),
-            maxPages: leadingTurnPageLimit,
+            loadMore: () => data.session.message.loadMore(id, { maxRows: leadingTurnMaxRows }),
           })
         })
         .catch(() => undefined)
@@ -100,7 +97,6 @@ export async function enrichLeadingTurn(input: {
   more: Accessor<boolean>
   loading: Accessor<boolean>
   loadMore: () => Promise<void>
-  maxPages: number
 }) {
   const messages = input.messages()
 
@@ -110,22 +106,9 @@ export async function enrichLeadingTurn(input: {
   if (!assistant) return
   enrichmentTurns.set(messages, assistant)
 
-  const load = async (pages: number): Promise<void> => {
-    if (
-      !input.current() ||
-      pages >= input.maxPages ||
-      !leadingTurnNeedsParent(input.messages(), assistant) ||
-      !input.more() ||
-      input.loading()
-    )
-      return
+  if (!leadingTurnNeedsParent(messages, assistant) || !input.more() || input.loading()) return
 
-    await input.loadMore()
-
-    return load(pages + 1)
-  }
-
-  return load(0)
+  await input.loadMore()
 }
 
 function leadingTurnNeedsParent(messages: SessionMessageInfo[], id: string) {

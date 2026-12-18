@@ -1478,6 +1478,60 @@ test("stops a scroll page at the oldest prompt once it has read enough rows", as
   }
 })
 
+test("caps a bounded backfill and resumes from the row it kept", async () => {
+  const rows = Array.from({ length: 100 }, (_, index) => ({
+    id: `msg_${index + 1}`,
+    type: "assistant" as const,
+    text: `row ${index + 1}`,
+    time: { created: index + 1 },
+  }))
+  const encode = (id: string) =>
+    Buffer.from(JSON.stringify({ id, order: "desc", direction: "next" })).toString("base64url")
+  const decode = (cursor: string) =>
+    JSON.parse(Buffer.from(cursor, "base64url").toString("utf8")) as { id: string }
+  const cursors: string[] = []
+  const api = Vulkara.make({
+    baseUrl: "http://vulkara.local",
+    fetch: async (input, init) => {
+      const url = new URL((input instanceof Request ? input : new Request(input, init)).url)
+      const cursor = url.searchParams.get("cursor")
+      if (cursor) cursors.push(cursor)
+      const at = cursor ? rows.findIndex((row) => row.id === decode(cursor).id) : rows.length
+      const older = rows.slice(0, at).toReversed()
+      const page = older.slice(0, Number(url.searchParams.get("limit") ?? 20))
+      return Response.json({
+        data: page,
+        cursor: older.length > page.length ? { next: encode(page.at(-1)!.id) } : {},
+      })
+    },
+  })
+  const setup = createRoot((dispose) => ({
+    data: createData({
+      api: () => api,
+      directory: "/project",
+      initialMessageLimit: () => 20,
+      event: { on: () => () => {}, listen: () => () => {} },
+    }),
+    dispose,
+  }))
+
+  try {
+    await setup.data.session.message.sync("ses_cap")
+    await setup.data.session.message.loadMore("ses_cap", { maxRows: 30 })
+
+    expect(cursors).toHaveLength(2)
+    const list = setup.data.session.message.list("ses_cap").map((message) => message.id)
+    expect(list).toHaveLength(50)
+    expect(list[0]).toBe("msg_51")
+    expect(setup.data.session.message.get("ses_cap", "msg_41")).toBeUndefined()
+
+    await setup.data.session.message.loadMore("ses_cap", { maxRows: 30 })
+    expect(decode(cursors[2])).toMatchObject({ id: "msg_51", direction: "next" })
+  } finally {
+    setup.dispose()
+  }
+})
+
 test.each(["success", "failure", "cancel", "cancel-retry", "cancel-page", "join-cancel", "join-failure"])(
   "bulk history (%s)",
   async (mode) => {

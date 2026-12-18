@@ -1997,6 +1997,8 @@ export function createData(config: CreateDataInput) {
              * restyling the document once per turn; the page still stops on a prompt.
              */
             turnRows?: number
+            /** Most rows this read may collect; older rows stay behind the cursor for a later page. */
+            maxRows?: number
             /** Runs synchronously inside the store-publication batch. */
             beforePublish?: () => void
           },
@@ -2048,16 +2050,24 @@ export function createData(config: CreateDataInput) {
               // turn too long to reach a prompt is still cut at the cap.
               if (!options?.all) {
                 const target = options?.turnRows
+                const cap = options?.maxRows
                 const prompt = target
                   ? fetched.findLastIndex((item) => item.type === "user" && !known.has(item.id))
                   : fetched.findIndex((item) => item.type === "user" && !known.has(item.id))
                 const enough = target === undefined || fetched.length >= target
-                const done = !next || fetched.length >= messageTurnRows || (prompt !== -1 && enough)
+                const done =
+                  !next ||
+                  fetched.length >= messageTurnRows ||
+                  (cap !== undefined && fetched.length >= cap) ||
+                  (prompt !== -1 && enough)
 
                 if (!done) continue
-                if (prompt !== -1) {
+                if (prompt !== -1 && (cap === undefined || prompt < cap)) {
                   if (prompt !== fetched.length - 1) next = encodeListCursor(fetched[prompt].id, "desc", "next")
                   fetched.length = prompt + 1
+                } else if (cap !== undefined && fetched.length > cap) {
+                  next = encodeListCursor(fetched[cap - 1].id, "desc", "next")
+                  fetched.length = cap
                 }
                 break
               }
