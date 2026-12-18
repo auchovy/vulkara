@@ -51,10 +51,8 @@
   /* L2: cards and inputs share the same hairline, one step over the divider. */
   --settings-card-border: var(--v2-border-border-base);
 
-  /* The page keeps one soft vertical fall of light: the canvas colour at the top edge settling one step at the
-     bottom. A tall settings page otherwise reads as a single flat sheet, and every card, input and divider has to
-     carry the depth alone. */
-  --settings-canvas: linear-gradient(180deg, var(--v2-background-bg-base) 0%, var(--v2-background-bg-deep) 100%);
+  /* The page stays one flat canvas tone; cards, inputs and dividers carry the depth alone. */
+  --settings-canvas: var(--v2-background-bg-base);
 
   /* Rings are outlines, not shadows: an outline stays outside layout, follows outline-offset and survives
      forced-colors. */
@@ -146,14 +144,10 @@ html:not([data-color-scheme="dark"]) :is(.settings-surface, .settings-screen) {
   transition: none;
 }
 
-/* The shared bar paints the brand wash on its navigation segment for the session sidebar. Settings has no wash over
-   its column, so the segment drops it as well, and it carries the rail's own surface instead of the shared navigation
-   tint: two translucent fills sit on different backdrops (the page canvas below the rail, the chrome tint behind the
-   bar), which split the 48px seam into two greys in light mode. Dark's two tints already agree, so the same value
-   reproduces its current surface. `html` leads the selector because the macOS dark wash is keyed to the slot alone and
-   otherwise outranks this rule, putting the home column's green light back over the settings bar. */
+/* The settings bar heads the workspace, not the navigation column: it carries the workspace canvas so the top edge
+   reads as one piece with the page below, while the settings sidebar keeps its own surface underneath. */
 html [data-settings] > [data-slot="replica-titlebar"] > [data-slot="replica-titlebar-side"] {
-  background: var(--settings-sidebar-bg);
+  background: var(--color-main, var(--v2-background-bg-base));
   background-image: none;
 }
 
@@ -209,13 +203,6 @@ html [data-settings] > [data-slot="replica-titlebar"] > [data-slot="replica-titl
   -webkit-mask-image: linear-gradient(to bottom, #000, transparent);
   mask-image: linear-gradient(to bottom, #000, transparent);
   pointer-events: none;
-}
-
-/* Dark's deep step is the window bottom rather than a lit canvas, so the page keeps its own fill and eases into the
-   first raised step at the bottom. This overrides the canvas token, not the property, so the heading above takes the
-   same fall and never draws a seam across the top of the page. */
-[data-color-scheme="dark"] :is(.settings-surface, .settings-screen) {
-  --settings-canvas: linear-gradient(180deg, var(--v2-background-bg-base) 0%, var(--v2-background-bg-layer-01) 100%);
 }
 
 /* The navigation reads as part of the workbench: the same row colors as the conversation sidebar. */

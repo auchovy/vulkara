@@ -30,7 +30,7 @@
     /* ── Background ──
        Espresso & Parchment: warm paper surfaces; buttons and accents keep their own tokens. */
     --v2-background-bg-base: #f9f6f0;
-    --v2-background-bg-deep: #efeae0;
+    --v2-background-bg-deep: #f4f2ec;
     --v2-background-bg-layer-01: #f2ede3;
     --v2-background-bg-layer-02: #fffbf5;
     --v2-background-bg-layer-03: #f3efe6;
@@ -294,7 +294,7 @@
     color-scheme: light;
 
     --v2-background-bg-base: #f9f6f0;
-    --v2-background-bg-deep: #efeae0;
+    --v2-background-bg-deep: #f4f2ec;
     --v2-background-bg-layer-01: #f2ede3;
     --v2-background-bg-layer-02: #fffbf5;
     --v2-background-bg-layer-03: #f3efe6;
@@ -437,8 +437,8 @@
        what keeps a page of text from showing as clouds under the rows. */
     --v2-material-blur-sheet: blur(72px) saturate(200%) contrast(0.18) brightness(0.4);
 
-    --v2-background-bg-base: #151513;
-    --v2-background-bg-deep: #141412;
+    --v2-background-bg-base: #1e1e1e;
+    --v2-background-bg-deep: #282828;
     --v2-background-bg-layer-01: #171614;
     --v2-background-bg-layer-02: #1c1b18;
     --v2-background-bg-layer-03: #22201d;

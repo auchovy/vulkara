@@ -8,11 +8,11 @@
 
   document.documentElement.dataset.theme = themeId
   document.documentElement.dataset.colorScheme = mode
-  document.documentElement.style.backgroundColor = isDark ? "#141412" : "#efeae0"
+  document.documentElement.style.backgroundColor = isDark ? "#282828" : "#f4f2ec"
 
   // Update theme-color meta tag to match app color scheme
   var metas = document.querySelectorAll("meta[name='theme-color']")
-  if (metas.length > 0) metas[0].setAttribute("content", isDark ? "#141412" : "#efeae0")
+  if (metas.length > 0) metas[0].setAttribute("content", isDark ? "#282828" : "#f4f2ec")
 
   if (themeId === "oc-2") return
 
