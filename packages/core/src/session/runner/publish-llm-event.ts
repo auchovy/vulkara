@@ -18,11 +18,6 @@ import { contentFilterError } from "../to-session-error.js"
 import type { SessionContextText } from "../context-text.js"
 import type { Tool } from "../../tool.js"
 import { stringify } from "../../tool/runtime.js"
-import { createStepTitleStream, type ParsedStepTitle } from "./step-title.js"
-
-type TextFragment = ParsedStepTitle & {
-  readonly prefix?: string
-}
 
 type Input = {
   readonly sessionID: SessionSchema.ID
@@ -37,6 +32,8 @@ type Input = {
   readonly context?: ReadonlyArray<SessionContextText.ContextRecord>
   /** Resolves a tool's declared mark from its advertised name, so the part carries it without a UI lookup table. */
   readonly toolIcon?: (name: string) => string | undefined
+  /** Called once after a step emits its first non-empty visible text block. */
+  readonly onText?: (text: string) => Effect.Effect<void>
 }
 
 const asRecord = (value: unknown): Record<string, unknown> => (isRecord(value) ? value : { value })
@@ -102,19 +99,6 @@ const stringFragment: FragmentValue<string> = {
   empty: "",
   isEmpty: (value) => value === "",
   merge: (left, right) => left + right,
-}
-
-const textFragment: FragmentValue<TextFragment> = {
-  empty: { text: "" },
-  isEmpty: (value) => value.text === "" && value.title === undefined,
-  merge: (left, right) => ({
-    text: left.text + right.text,
-    ...(left.title !== undefined
-      ? { title: left.title }
-      : right.title !== undefined
-        ? { title: right.title }
-        : {}),
-  }),
 }
 
 /**
@@ -305,21 +289,22 @@ export const createLLMEventPublisher = (bus: Pick<Bus.Interface, "publish">, inp
       true,
     )
 
-  const textStreams = new Map<string, ReturnType<typeof createStepTitleStream>>()
-  const textBase = fragments(
+  let textTitled = false
+  const textFragments = fragments(
     "text",
-    textFragment,
+    stringFragment,
     (_id, value, ordinal, native) =>
       Effect.gen(function* () {
         yield* bus.publish(SessionEvent.Text.Ended, {
           sessionID: input.sessionID,
           assistantMessageID: yield* currentAssistantMessageID(),
           ordinal,
-          text: value.text,
-          ...(value.title === undefined ? {} : { stepTitle: value.title }),
-          ...(value.prefix === undefined ? {} : { stepTitlePrefix: value.prefix }),
+          text: value,
           native,
         })
+        if (textTitled || value.trim() === "" || input.onText === undefined) return
+        textTitled = true
+        yield* input.onText(value)
       }),
     (_id, value, ordinal) =>
       Effect.gen(function* () {
@@ -327,40 +312,28 @@ export const createLLMEventPublisher = (bus: Pick<Bus.Interface, "publish">, inp
           sessionID: input.sessionID,
           assistantMessageID: yield* currentAssistantMessageID(),
           ordinal,
-          delta: value.text,
-          ...(value.title === undefined ? {} : { stepTitle: value.title }),
+          delta: value,
         })
       }),
     true,
   )
   const textStart = Effect.fnUntraced(function* (id: string, native?: SessionMessage.Native) {
-    const ordinal = yield* textBase.start(id, native)
-    if (ordinal === 0) textStreams.set(id, createStepTitleStream())
-    return ordinal
+    return yield* textFragments.start(id, native)
   })
   const textAppend = Effect.fnUntraced(function* (id: string, raw: string, native?: SessionMessage.Native) {
-    const stream = textStreams.get(id)
-    return yield* textBase.append(id, stream ? stream.push(raw) : { text: raw }, native)
+    return yield* textFragments.append(id, raw, native)
   })
   const textEnd = Effect.fnUntraced(function* (id: string, native?: SessionMessage.Native, raw?: string) {
-    const stream = textStreams.get(id)
-    if (!stream) return yield* textBase.end(id, native, raw === undefined ? undefined : { text: raw })
-    const parsed = stream.finish(raw)
-    const prefix = stream.prefix()
-    textStreams.delete(id)
-    return yield* textBase.end(id, native, {
-      ...parsed,
-      ...(prefix === undefined ? {} : { prefix }),
-    })
+    return yield* textFragments.end(id, native, raw)
   })
   const textFlush = Effect.fnUntraced(function* () {
-    for (const id of textBase.ids()) yield* textEnd(id)
+    for (const id of textFragments.ids()) yield* textFragments.end(id)
   })
-  const text = {
+  const textStream = {
     start: textStart,
     append: textAppend,
     end: textEnd,
-    publishPending: textBase.publishPending,
+    publishPending: textFragments.publishPending,
     flush: textFlush,
   }
   const reasoning = contentFragments("reasoning", SessionEvent.Reasoning)
@@ -382,12 +355,12 @@ export const createLLMEventPublisher = (bus: Pick<Bus.Interface, "publish">, inp
   // Deltas are batched, but block starts are not. Publishing held deltas first keeps each
   // block's content ahead of the next block, so the published order matches the model's.
   const publishPendingDeltas = Effect.fnUntraced(function* () {
-    yield* text.publishPending()
+    yield* textStream.publishPending()
     yield* reasoning.publishPending()
   })
 
   const flushFragments = Effect.fnUntraced(function* () {
-    yield* text.flush()
+    yield* textStream.flush()
     yield* reasoning.flush()
     yield* toolInput.flush()
   })
@@ -531,7 +504,7 @@ export const createLLMEventPublisher = (bus: Pick<Bus.Interface, "publish">, inp
         return
       case "text-start":
         outputStarted = true
-        const startedTextOrdinal = yield* text.start(event.id, native(event.providerMetadata))
+        const startedTextOrdinal = yield* textStream.start(event.id, native(event.providerMetadata))
         yield* publishPendingDeltas()
         yield* bus.publish(SessionEvent.Text.Started, {
           sessionID: input.sessionID,
@@ -540,10 +513,10 @@ export const createLLMEventPublisher = (bus: Pick<Bus.Interface, "publish">, inp
         })
         return
       case "text-delta":
-        yield* text.append(event.id, event.text, native(event.providerMetadata))
+        yield* textStream.append(event.id, event.text, native(event.providerMetadata))
         return
       case "text-end":
-        yield* text.end(event.id, native(event.providerMetadata), event.text)
+        yield* textStream.end(event.id, native(event.providerMetadata), event.text)
         return
       case "reasoning-start":
         outputStarted = true

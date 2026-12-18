@@ -104,18 +104,9 @@ type ToolBarrier = {
   maxActive: number
 }
 class LLMRequests extends Context.Service<LLMRequests, LLMRequest[]>()("test/LLMRequests") {}
-class LLMStepReminders extends Context.Service<LLMStepReminders, string[]>()("test/LLMStepReminders") {}
-const STEP_OUTPUT_KEY = '<system-reminder key="core/step-output">'
-const TRANSIENT_MESSAGE_REMINDERS = [
-  '<system-reminder key="core/new-stage">',
-  '<system-reminder key="core/missing-step-title">',
-]
-class LLMMessageReminders extends Context.Service<LLMMessageReminders, string[]>()("test/LLMMessageReminders") {}
 const testLLM = Layer.unwrap(
   Effect.sync(() => {
     const requests: LLMRequest[] = []
-    const stepReminders: string[] = []
-    const messageReminders: string[] = []
     return TestLLM.testLayer({
       fallback: [],
       transformRequest: (request) => {
@@ -123,36 +114,15 @@ const testLLM = Layer.unwrap(
           ...part,
           text: part.text.replace(emptyCodeMode, ""),
         }))
-        const messages = request.messages.filter((message) => {
-          const text =
-            message.role === "user" && message.content.length === 1 && message.content[0]?.type === "text"
-              ? message.content[0].text
-              : undefined
-          if (text === undefined || !TRANSIENT_MESSAGE_REMINDERS.some((key) => text.startsWith(key))) return true
-          messageReminders.push(text)
-          return false
-        })
         const transformed = {
           ...request,
           system,
-          messages,
           tools: request.tools.filter((tool) => tool.name !== "execute"),
         }
-        // The runner appends transient step-output reminders to the system tail and conversation tail. Steps that
-        // assert request shape keep reading them without that cross-cutting decoration; dedicated tests check the
-        // real request.
-        const reminder = system.at(-1)
-        if (reminder?.text.startsWith(STEP_OUTPUT_KEY)) {
-          stepReminders.push(reminder.text)
-          requests.push({ ...transformed, system: system.slice(0, -1) })
-        } else requests.push(transformed)
+        requests.push(transformed)
         return transformed
       },
-    }).pipe(
-      Layer.merge(Layer.succeed(LLMRequests, requests)),
-      Layer.merge(Layer.succeed(LLMStepReminders, stepReminders)),
-      Layer.merge(Layer.succeed(LLMMessageReminders, messageReminders)),
-    )
+    }).pipe(Layer.merge(Layer.succeed(LLMRequests, requests)))
   }),
 )
 type ModelLimit = { readonly context: number; readonly input?: number; readonly output: number }
@@ -611,8 +581,6 @@ const setup = Effect.gen(function* () {
   const session = yield* Session.Service
   const llm = yield* TestLLM.Test
   const requests = yield* LLMRequests
-  const stepReminders = yield* LLMStepReminders
-  const messageReminders = yield* LLMMessageReminders
   const admit = (text: string) => session.prompt({ sessionID, text, resume: false })
   const resume = session.resume(sessionID)
   const project = yield* Project.Service
@@ -624,8 +592,6 @@ const setup = Effect.gen(function* () {
     session,
     llm,
     requests,
-    stepReminders,
-    messageReminders,
     admit,
     resume,
     context: session.context(sessionID),
@@ -1658,49 +1624,6 @@ describe("SessionRunnerLLM", () => {
 
     expect(s.requests).toHaveLength(3)
     expect(userTexts(s.requests[2])).toContain("Background work completed")
-  })
-
-  scenario("restates the visible step output contract at the tail of each step", function* (s) {
-    yield* s.llm.push(
-      TestLLM.toolCall("call-echo", "echo", { text: "hello" }),
-      TestLLM.text("Step two", "text-2"),
-    )
-    yield* s.runPrompt("First")
-
-    expect(s.requests).toHaveLength(2)
-    expect(s.stepReminders).toHaveLength(2)
-    for (const reminder of s.stepReminders) expect(reminder).toContain("Never output the `<step>` tag alone")
-    // Transient: the contract restates on every step and never becomes durable history.
-    const durable = JSON.stringify(yield* s.messages)
-    expect(durable).not.toContain("STRICT:")
-  })
-
-  scenario("forces a stage title only when the current stage has none", function* (s) {
-    const respond = (reasoning: string, text: string, callID: string) =>
-      TestLLM.toolCalls(
-        LLMEvent.reasoningStart({ id: "reasoning" }),
-        LLMEvent.reasoningDelta({ id: "reasoning", text: reasoning }),
-        LLMEvent.reasoningEnd({ id: "reasoning" }),
-        LLMEvent.textStart({ id: "text" }),
-        LLMEvent.textDelta({ id: "text", text }),
-        LLMEvent.textEnd({ id: "text", text }),
-        LLMEvent.toolCall({ id: callID, name: "echo", input: { text: "hello" } }),
-      )
-
-    yield* s.llm.push(
-      respond("先看配置", "我先读取配置。", "call-1"),
-      respond("继续读取", "<step>读取配置</step>\n我继续读取配置。", "call-2"),
-      TestLLM.text("完成", "text-final"),
-    )
-    yield* s.runPrompt("First")
-
-    expect(s.requests).toHaveLength(3)
-    const missing = s.messageReminders.filter((reminder) =>
-      reminder.startsWith('<system-reminder key="core/missing-step-title">'),
-    )
-    expect(missing).toHaveLength(1)
-    expect(missing[0]).toContain("当前阶段还没有步骤标题")
-    expect(missing[0]).toContain("CURRENT stage already in progress")
   })
 
   scenario("streams one request with registry definitions from chronological user history", function* (s) {
@@ -6131,8 +6054,6 @@ describe("SessionRunnerLLM", () => {
     expect(s.requests).toHaveLength(2)
     expect(s.requests[0]?.toolChoice).toBeUndefined()
     expect(s.requests[1]?.toolChoice).toMatchObject({ type: "none" })
-    // The final forced step carries only the max-steps instruction, not the step-output reminder.
-    expect(s.stepReminders).toHaveLength(1)
     // Protocols with native "none" keep these definitions for prompt caching.
     expect(s.requests[1]?.tools.map((tool) => tool.name)).toContain("echo")
     expect(s.requests[1]?.messages.at(-1)).toMatchObject({
@@ -7445,8 +7366,6 @@ describe("SessionRunnerLLM", () => {
     expect(s.requests).toHaveLength(2)
     expect(s.requests[0]?.toolChoice).toBeUndefined()
     expect(s.requests[1]?.toolChoice).toMatchObject({ type: "none" })
-    // The final forced step carries only the max-steps instruction, not the step-output reminder.
-    expect(s.stepReminders).toHaveLength(1)
     expect((yield* recordedEventTypes(sessionID)).filter((type) => type === "session.tool.failed.2")).toHaveLength(2)
   })
 

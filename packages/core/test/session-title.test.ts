@@ -35,7 +35,7 @@ import { Model } from "@vulkara/core/model"
 import { Provider } from "@vulkara/core/provider"
 import { AbsolutePath } from "@vulkara/core/schema"
 import { Money } from "@vulkara/schema/money"
-import { Deferred, Effect, Fiber, Layer, Stream } from "effect"
+import { Deferred, Effect, Fiber, Layer, Option, Stream } from "effect"
 import { TestClock } from "effect/testing"
 import { testEffect } from "./lib/effect"
 
@@ -699,5 +699,52 @@ it.effect("preserves a manual rename completed while generation is in flight", (
     const store = yield* SessionStore.Service
     expect(requests).toHaveLength(1)
     expect((yield* store.get(sessionID))?.title).toBe("Manual title")
+  }),
+)
+
+it.effect("generates a short step title from assistant reply text", () =>
+  Effect.gen(function* () {
+    yield* enableTitleAgent
+    const agents = yield* Agent.Service
+    yield* agents.transform((editor) =>
+      editor.update(Agent.ID.make("step-title"), (agent) => {
+        agent.mode = "primary"
+        agent.hidden = true
+        agent.system = "Generate a step title."
+      }),
+    )
+    const sessionID = Session.ID.make("ses_step_title")
+    yield* insertSession(sessionID)
+    titleStream = () =>
+      Stream.make(
+        LLMEvent.textDelta({ id: "title", text: "  \"排查并发流式热点\"。 \n" }),
+        LLMEvent.finish({ reason: { normalized: "stop" } }),
+      )
+    const assistantMessageID = SessionMessage.ID.create()
+    const bus = yield* Bus.Service
+    const received = yield* bus
+      .subscribe(SessionEvent.Step.Titled)
+      .pipe(
+        Stream.filter((event) => event.data.sessionID === sessionID),
+        Stream.runHead,
+        Effect.forkScoped({ startImmediately: true }),
+      )
+
+    const title = yield* SessionTitle.Service
+    yield* title.stepTitle({
+      sessionID,
+      assistantMessageID,
+      text: "我正在检查流式渲染的卡顿来源。",
+    })
+
+    const event = yield* Fiber.join(received)
+    expect(Option.isSome(event) && event.value.data).toEqual({
+      sessionID,
+      assistantMessageID,
+      title: "排查并发流式热点",
+    })
+    expect(requests).toHaveLength(1)
+    expect(JSON.stringify(requests[0]?.messages)).toContain("我正在检查流式渲染的卡顿来源。")
+    expect(requests[0]?.tools).toEqual([])
   }),
 )

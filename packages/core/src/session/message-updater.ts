@@ -298,6 +298,11 @@ export function update(adapter: Adapter, event: SessionEvent.DurableEvent) {
           projectTerminalSnapshot(draft, event)
         })
       },
+      "session.step.titled": (event) => {
+        return updateOwnedAssistant(event.data.assistantMessageID, (draft) => {
+          draft.metadata = { ...draft.metadata, stepTitle: event.data.title }
+        })
+      },
       "session.text.started": (event) => {
         return adapter.appendAssistantPart(
           event.data.assistantMessageID,

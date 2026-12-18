@@ -476,6 +476,18 @@ export namespace Step {
     },
   })
   export type Failed = typeof Failed.Type
+
+  /** A short display title generated asynchronously from the step's visible reply text. */
+  export const Titled = Event.durable({
+    type: "session.step.titled",
+    ...options,
+    schema: {
+      ...Base,
+      assistantMessageID: SessionMessage.ID,
+      title: Schema.String,
+    },
+  })
+  export type Titled = typeof Titled.Type
 }
 
 export namespace Text {
@@ -778,6 +790,7 @@ export const Definitions = Event.inventory(
   Step.Streamed,
   Step.Ended,
   Step.Failed,
+  Step.Titled,
   Text.Started,
   Text.Delta,
   Text.Ended,

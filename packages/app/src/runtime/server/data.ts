@@ -14,6 +14,7 @@ const SESSION_ACTIVITY = [
   "session.step.started",
   "session.step.ended",
   "session.step.failed",
+  "session.step.titled",
   "session.renamed",
   "session.agent.selected",
   "session.model.selected",

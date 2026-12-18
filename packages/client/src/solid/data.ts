@@ -1165,6 +1165,12 @@ export function createData(config: CreateDataInput) {
           }
         })
         return
+      case "session.step.titled":
+        message.editAssistant(event.data.sessionID, event.data.assistantMessageID, (assistant) => {
+          if (assistant.metadata?.stepTitle !== event.data.title)
+            assistant.metadata = { ...assistant.metadata, stepTitle: event.data.title }
+        })
+        return
       case "session.text.started":
         message.editAssistant(event.data.sessionID, event.data.assistantMessageID, (assistant) => {
           assistant.content.push({ type: "text", text: "" })

@@ -15,6 +15,7 @@ import type { SessionRunnerModel } from "./runner/model.js"
 import { SessionSchema } from "./schema.js"
 import { SessionUsage } from "./usage.js"
 import { SessionStore } from "./store.js"
+import type { SessionMessage } from "./message.js"
 
 const MAX_LENGTH = 100
 const MAX_CONTEXT_LENGTH = 8_000
@@ -27,9 +28,32 @@ const GENERATE_ATTEMPTS = 3
 const GENERATE_RETRY_DELAY = ["2 seconds", "5 seconds"] as const
 const titleChanged = Symbol("Session title changed")
 
+const STEP_TITLE_LIMIT = 32
+const STEP_TITLE_INPUT_LIMIT = 6_000
+const stepTitlePrompt = (text: string) =>
+  `下面是一段助手在任务中输出的正文。请为它所在的步骤生成一个简短标题。\n\n<text>\n${text.slice(0, STEP_TITLE_INPUT_LIMIT)}\n</text>\n\n只回复这个标题：一行中文，不超过 ${STEP_TITLE_LIMIT} 个字符，不加引号、编号、Markdown 或结尾标点。`
+const stepTitleOf = (value: string | undefined) => {
+  const line = value
+    ?.split(/\r?\n/)
+    .map((line) => line.trim())
+    .find((line) => line.length > 0)
+  const cleaned = line
+    ?.replace(/^["'`“”‘’]+/, "")
+    .replace(/["'`“”‘’。.!！?？:：;；,，]+$/g, "")
+    .trim()
+
+  return cleaned ? [...cleaned].slice(0, STEP_TITLE_LIMIT).join("").trim() || undefined : undefined
+}
+
 export interface Interface {
   /** Generates an initial title or regenerates one from bounded conversation history. */
   readonly generate: (sessionID: SessionSchema.ID) => Effect.Effect<void>
+  /** Generates a short step title from an assistant's visible reply text in the background. */
+  readonly stepTitle: (input: {
+    readonly sessionID: SessionSchema.ID
+    readonly assistantMessageID: SessionMessage.ID
+    readonly text: string
+  }) => Effect.Effect<void>
 }
 
 export class Service extends Context.Service<Service, Interface>()("@vulkara/SessionTitle") {}
@@ -135,6 +159,40 @@ export const layer = Layer.effect(
       }
     })
 
+    const generateTitle = Effect.fn("SessionTitle.generateTitle")(function* (
+      session: SessionSchema.Info,
+      text: string,
+      agentID = "title",
+    ) {
+      // A title is background work, so a missing selection or a failed request retries instead of leaving the
+      // Session untitled until the next prompt. The retry budget covers the window in which a fresh location is
+      // still filling its agent and model catalog and the moment in which the provider queues the request behind
+      // the Session's own calls.
+      for (let round = 0; round < GENERATE_ATTEMPTS; round++) {
+        const selection = yield* context.selectTitle(session, agentID)
+        if (selection) {
+          const model = round === 0 ? selection.selected : (selection.primary ?? selection.selected)
+          const result = yield* attempt({ session, agent: selection.agent, text, model })
+          if (result.title) return result.title
+          yield* Effect.logWarning("session title attempt failed", {
+            sessionID: session.id,
+            attempt: round + 1,
+            providerID: model.ref.providerID,
+            modelID: model.ref.id,
+            timedOut: result.timedOut,
+            reason: result.failure?.reason._tag,
+            status: result.failure?.status,
+            message: result.failure?.message,
+          })
+        } else {
+          yield* Effect.logWarning("session title model unavailable", { sessionID: session.id, attempt: round + 1 })
+        }
+        const delay = GENERATE_RETRY_DELAY[round]
+        if (delay) yield* Effect.sleep(delay)
+      }
+      return undefined
+    })
+
     const generate = Effect.fn("SessionTitle.generate")(function* (sessionID: SessionSchema.ID) {
       const session = yield* store.get(sessionID)
       if (!session) return
@@ -163,35 +221,7 @@ export const layer = Layer.effect(
             Effect.orElseSucceed(() => messagePrompt(firstUser.text)),
           )
         : messagePrompt(firstUser.text)
-      // A title is background work, so a missing selection or a failed request retries instead of leaving the
-      // Session untitled until the next prompt. The retry budget covers the window in which a fresh location is
-      // still filling its agent and model catalog and the moment in which the provider queues the request behind
-      // the Session's own calls.
-      const title = yield* Effect.gen(function* () {
-        for (let round = 0; round < GENERATE_ATTEMPTS; round++) {
-          const selection = yield* context.selectTitle(session)
-          if (selection) {
-            const model = round === 0 ? selection.selected : (selection.primary ?? selection.selected)
-            const result = yield* attempt({ session, agent: selection.agent, text, model })
-            if (result.title) return result.title
-            yield* Effect.logWarning("session title attempt failed", {
-              sessionID,
-              attempt: round + 1,
-              providerID: model.ref.providerID,
-              modelID: model.ref.id,
-              timedOut: result.timedOut,
-              reason: result.failure?.reason._tag,
-              status: result.failure?.status,
-              message: result.failure?.message,
-            })
-          } else {
-            yield* Effect.logWarning("session title model unavailable", { sessionID, attempt: round + 1 })
-          }
-          const delay = GENERATE_RETRY_DELAY[round]
-          if (delay) yield* Effect.sleep(delay)
-        }
-        return undefined
-      })
+      const title = yield* generateTitle(session, text)
       if (!title) return
       const next = withForkSuffix(session, title)
       const expectedSequence = (yield* Bus.latestSequence(db, sessionID)) + 1
@@ -208,7 +238,25 @@ export const layer = Layer.effect(
         )
         .pipe(Effect.catchDefect((defect) => (defect === titleChanged ? Effect.void : Effect.die(defect))))
     })
-    return Service.of({ generate })
+
+    const stepTitle = Effect.fn("SessionTitle.stepTitle")(function* (input: {
+      readonly sessionID: SessionSchema.ID
+      readonly assistantMessageID: SessionMessage.ID
+      readonly text: string
+    }) {
+      if (input.text.trim() === "") return
+      const session = yield* store.get(input.sessionID)
+      if (!session) return
+      const title = stepTitleOf(yield* generateTitle(session, stepTitlePrompt(input.text), "step-title"))
+      if (!title) return
+      yield* bus.publish(SessionEvent.Step.Titled, {
+        sessionID: input.sessionID,
+        assistantMessageID: input.assistantMessageID,
+        title,
+      })
+    })
+
+    return Service.of({ generate, stepTitle })
   }),
 )
 

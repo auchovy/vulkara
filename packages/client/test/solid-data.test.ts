@@ -2335,6 +2335,22 @@ test("projects a live step title into assistant metadata without disturbing text
       metadata: { keep: true, stepTitle: "读取配置" },
       content: [{ type: "text", text: "正文完成" }],
     })
+
+    emit({
+      id: "evt_step_titled",
+      created: 6,
+      type: "session.step.titled",
+      durable: { aggregateID: "ses_refresh", seq: 3, version: 1 },
+      data: {
+        sessionID: "ses_refresh",
+        assistantMessageID: "msg_assistant",
+        title: "生成的标题",
+      },
+    })
+    expect(setup.data.session.message.get("ses_refresh", "msg_assistant")).toMatchObject({
+      metadata: { keep: true, stepTitle: "生成的标题" },
+      content: [{ type: "text", text: "正文完成" }],
+    })
   } finally {
     setup.dispose()
   }

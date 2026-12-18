@@ -60,6 +60,8 @@ interface Input {
   readonly recoverOverflow: Effect.Effect<boolean>
   /** Resolves a tool's declared mark from its advertised name; the runner owns the registry lookup. */
   readonly toolIcon?: (name: string) => string | undefined
+  /** Called once after the attempt emits its first non-empty visible text block. */
+  readonly onText?: (text: string) => Effect.Effect<void>
 }
 
 const TOOLS_INTERRUPTED = { type: "aborted", message: "Tool execution interrupted" } as const
@@ -93,6 +95,7 @@ export const make = Effect.gen(function* () {
       started,
       context: input.context,
       toolIcon: input.toolIcon,
+      onText: input.onText,
     })
     const toolRuns: Array<{
       readonly call: ToolCall

@@ -1729,6 +1729,16 @@ export type SessionStepFailed = {
   }
 }
 
+export type SessionStepTitled = {
+  id: EventID
+  created: number
+  metadata?: { [x: string]: any }
+  type: "session.step.titled"
+  durable: { aggregateID: string; seq: EventSeq; version: 1 }
+  location?: LocationRef
+  data: { sessionID: SessionID; assistantMessageID: SessionMessageID; title: string }
+}
+
 export type SessionTextStarted = {
   id: EventID
   created: number
@@ -3123,6 +3133,7 @@ export type SessionEventDurable =
   | SessionStepStreamed
   | SessionStepEnded
   | SessionStepFailed
+  | SessionStepTitled
   | SessionTextStarted
   | SessionTextEnded
   | SessionReasoningStarted
@@ -3187,6 +3198,7 @@ export type V2Event =
   | SessionStepStreamed
   | SessionStepEnded
   | SessionStepFailed
+  | SessionStepTitled
   | SessionTextStarted
   | SessionTextDelta
   | SessionTextEnded
@@ -4885,6 +4897,7 @@ export type EventSubscribeInput = {
         | "session.step.streamed"
         | "session.step.ended"
         | "session.step.failed"
+        | "session.step.titled"
         | "session.text.started"
         | "session.text.delta"
         | "session.text.ended"
