@@ -22,9 +22,9 @@ beforeEach(() => {
 describe("theme preload", () => {
   test.each([
     { stored: undefined, systemDark: false, scheme: "light", background: "#efeae0" },
-    { stored: "dark", systemDark: false, scheme: "dark", background: "#12110f" },
+    { stored: "dark", systemDark: false, scheme: "dark", background: "#1a1916" },
     { stored: "light", systemDark: true, scheme: "light", background: "#efeae0" },
-    { stored: "system", systemDark: true, scheme: "dark", background: "#12110f" },
+    { stored: "system", systemDark: true, scheme: "dark", background: "#1a1916" },
   ])(
     "paints the default theme in $scheme for stored scheme $stored (system dark: $systemDark)",
     ({ stored, systemDark, scheme, background }) => {

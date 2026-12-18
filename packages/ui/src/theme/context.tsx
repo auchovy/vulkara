@@ -175,12 +175,12 @@ function applyThemeCss(theme: DesktopTheme, themeId: string, mode: "light" | "da
   ensureThemeStyleElement().textContent = fullCss
   document.documentElement.dataset.theme = themeId
   document.documentElement.dataset.colorScheme = mode
-  document.documentElement.style.backgroundColor = isDark ? "#12110f" : "#efeae0"
+  document.documentElement.style.backgroundColor = isDark ? "#1a1916" : "#efeae0"
 
   // Update theme-color meta tag to match light/dark mode
   const meta = document.querySelector('meta[name="theme-color"]')
 
-  if (meta) meta.setAttribute("content", isDark ? "#12110f" : "#efeae0")
+  if (meta) meta.setAttribute("content", isDark ? "#1a1916" : "#efeae0")
 }
 
 function cacheThemeVariants(theme: DesktopTheme, themeId: string) {

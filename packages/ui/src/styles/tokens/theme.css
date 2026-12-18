@@ -437,8 +437,8 @@
        what keeps a page of text from showing as clouds under the rows. */
     --v2-material-blur-sheet: blur(72px) saturate(200%) contrast(0.18) brightness(0.4);
 
-    --v2-background-bg-base: #141412;
-    --v2-background-bg-deep: #12110f;
+    --v2-background-bg-base: #1c1b18;
+    --v2-background-bg-deep: #1a1916;
     --v2-background-bg-layer-01: #171614;
     --v2-background-bg-layer-02: #1c1b18;
     --v2-background-bg-layer-03: #22201d;
