@@ -20,19 +20,19 @@
        of text does not dissolve at menu depths — paragraph density leaves clouds — so the sheet blurs until only a
        smooth wash is left, and gets its contrast back with a slightly wider drop shadow instead of a thicker fill. */
     --v2-material-blur-sheet: blur(72px) saturate(150%) contrast(0.45) brightness(1.06);
-    --v2-material-surface: color-mix(in srgb, var(--v2-grey-50) 72%, transparent);
-    --v2-material-surface-opaque: var(--v2-grey-50);
-    --v2-material-surface-strong: color-mix(in srgb, var(--v2-grey-50) 64%, transparent);
-    --v2-material-surface-strong-opaque: var(--v2-grey-50);
-    --v2-material-surface-sheet: color-mix(in srgb, var(--v2-grey-50) 58%, transparent);
-    --v2-material-surface-sheet-opaque: var(--v2-grey-50);
+    --v2-material-surface: color-mix(in srgb, #fffbf5 72%, transparent);
+    --v2-material-surface-opaque: #fffbf5;
+    --v2-material-surface-strong: color-mix(in srgb, #fffbf5 64%, transparent);
+    --v2-material-surface-strong-opaque: #fffbf5;
+    --v2-material-surface-sheet: color-mix(in srgb, #fffbf5 58%, transparent);
+    --v2-material-surface-sheet-opaque: #fffbf5;
 
     /* ── Background ──
        Espresso & Parchment: warm paper surfaces; buttons and accents keep their own tokens. */
     --v2-background-bg-base: #f9f6f0;
     --v2-background-bg-deep: #efeae0;
     --v2-background-bg-layer-01: #f2ede3;
-    --v2-background-bg-layer-02: #ffffff;
+    --v2-background-bg-layer-02: #fffbf5;
     --v2-background-bg-layer-03: #f3efe6;
     --v2-background-bg-layer-04: #e5decf;
     --v2-background-bg-inverse: var(--v2-grey-1100);
@@ -296,7 +296,7 @@
     --v2-background-bg-base: #f9f6f0;
     --v2-background-bg-deep: #efeae0;
     --v2-background-bg-layer-01: #f2ede3;
-    --v2-background-bg-layer-02: #ffffff;
+    --v2-background-bg-layer-02: #fffbf5;
     --v2-background-bg-layer-03: #f3efe6;
     --v2-background-bg-layer-04: #e5decf;
     --v2-background-bg-inverse: var(--v2-grey-1100);

@@ -46,8 +46,8 @@
      sidebar sinks in light and lifts in dark, which is the one thing a single layer token cannot express. Light's
      step is opaque so the rail and its titlebar segment cannot drift apart over different backdrops; dark keeps the
      translucent lift its two backdrops already agree on. */
-  --settings-sidebar-bg: var(--color-sidebar, light-dark(var(--v2-grey-200), var(--v2-grey-1100)));
-  --settings-card-bg: light-dark(var(--v2-grey-50), var(--v2-grey-800));
+  --settings-sidebar-bg: var(--color-sidebar, var(--v2-background-bg-deep));
+  --settings-card-bg: var(--v2-background-bg-layer-02);
   /* L2: cards and inputs share the same hairline, one step over the divider. */
   --settings-card-border: var(--v2-border-border-base);
 
@@ -66,7 +66,7 @@
    gradient below it decide its colour, so the rail drifted away from the bar's segment across the seam. Dark keeps
    its translucent lift, whose two backdrops already agree. */
 html:not([data-color-scheme="dark"]) :is(.settings-surface, .settings-screen) {
-  --settings-sidebar-bg: var(--v2-grey-200);
+  --settings-sidebar-bg: var(--v2-background-bg-deep);
 }
 
 /* Settings sheets use the shared dialog shell; the old glass-token block lived here untested and unused. */
