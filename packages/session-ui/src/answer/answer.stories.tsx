@@ -1025,6 +1025,41 @@ export const EditDiff = {
   },
 }
 
+// The workspace is shared with other sessions: the turn's snapshot diff also holds a file another session wrote,
+// but the answer lists only the file its own edit step recorded.
+export const EditDiffSharedWorkspace = {
+  render: () => (
+    <DataProvider
+      data={{ session: [], session_status: {}, session_diff: {} }}
+      directory="C:/workspaces/vulkara"
+      sessionID="ses_story_shared"
+      turnDiff={{
+        get: () => [
+          {
+            file: "packages/session-ui/src/answer/project.ts",
+            patch: editPatch,
+            additions: 1,
+            deletions: 1,
+            status: "modified",
+          },
+          {
+            file: "packages/app/src/shell/other-session.tsx",
+            patch: "",
+            additions: 12,
+            deletions: 3,
+            status: "modified",
+          },
+        ],
+        load: () => {},
+      }}
+    >
+      <div class="h-dvh">
+        <AnswerPage messages={() => editedFile} sessionID="ses_story_shared" />
+      </div>
+    </DataProvider>
+  ),
+}
+
 export const Compact = {
   render: () => (
     <div class="h-dvh">

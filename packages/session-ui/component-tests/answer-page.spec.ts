@@ -798,6 +798,16 @@ story("lists the files a turn changed under its answer", async ({ mount }) => {
   await expect(changes).toContainText("project.ts")
 })
 
+story("lists only the files this turn's steps recorded from a shared workspace", async ({ mount }) => {
+  const root = await mount("answer-page--edit-diff-shared-workspace")
+
+  const changes = root.locator('[data-slot="answer-changes"]')
+  await expect(changes.locator('[data-slot="answer-changes-heading"]')).toHaveText("1 Changed file")
+  await expect(changes.locator('[data-slot="answer-change"]')).toHaveCount(1)
+  await expect(changes).toContainText("project.ts")
+  await expect(changes).not.toContainText("other-session.tsx")
+})
+
 story("waits for the answer to close the turn before listing its files", async ({ mount }) => {
   const root = await mount("answer-page--edit-running")
 

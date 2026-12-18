@@ -1422,11 +1422,17 @@ function TurnChanges(props: {
 
     if (!rows) return NO_FILES
 
-    return rows.filter(changedFileDiff).map((file) => ({
-      path: file.file,
-      additions: file.additions,
-      deletions: file.deletions,
-    }))
+    // A turn diff compares whole-workspace snapshots, so it also lists files other sessions wrote to the same
+    // workspace while this turn ran. The answer lists only the files its own steps recorded.
+    const paths = new Set(recorded().map((file) => file.path))
+
+    return rows
+      .filter((file) => changedFileDiff(file) && paths.has(file.file))
+      .map((file) => ({
+        path: file.file,
+        additions: file.additions,
+        deletions: file.deletions,
+      }))
   })
 
   return (
