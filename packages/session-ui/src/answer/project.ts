@@ -1019,22 +1019,35 @@ export function projectTimeline(
 
     flush()
 
-    // Each titled step marks at most one existing group. While the step streams, a title waits for a process group
-    // that actually holds a tool row, so it never shows on the leading reasoning row and then jumps once the tool
-    // lands. A settled step falls back to its last process group, or its only group when it produced no process rows.
+    // Each titled step marks at most one existing group. The thought group that opens the step takes the title
+    // first, including a group merged with its injected context; only when the step has no such group does the
+    // title wait for (while streaming) or fall back to (once settled) its process group.
     const titlesByGroup = new Map<string, string>()
+
+    const leadingThoughtGroup = (run: { members: TimelineNode[] }) => {
+      let thought = false
+
+      for (const member of run.members) {
+        if (member.payload.kind === "reasoning") thought = true
+        else if (member.payload.kind !== "notice" && member.payload.kind !== "context") return false
+      }
+
+      return thought
+    }
 
     for (const step of draft.titles) {
       const containing = runs.filter((run) => run.members.some((member) => member.messageID === step.messageID))
 
       if (containing.length === 0) continue
 
-      const target = step.streaming
-        ? containing.findLast((run) =>
-            run.members.some((member) => member.groupTree === "process" && member.payload.kind === "tool"),
-          )
-        : (containing.findLast((run) => run.members.some((member) => member.groupTree === "process")) ??
-          containing.at(-1))
+      const target =
+        containing.findLast((run) => leadingThoughtGroup(run)) ??
+        (step.streaming
+          ? containing.findLast((run) =>
+              run.members.some((member) => member.groupTree === "process" && member.payload.kind === "tool"),
+            )
+          : (containing.findLast((run) => run.members.some((member) => member.groupTree === "process")) ??
+            containing.at(-1)))
 
       // A later step can fall back onto a group whose rows belong to an earlier step; the heading stays with
       // the first titled step that owns the run instead of renaming it.

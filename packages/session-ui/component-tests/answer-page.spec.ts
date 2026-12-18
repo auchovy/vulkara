@@ -415,6 +415,21 @@ story("titles a one-call step by its own row and a multi-row step by its group",
   await expect(opening.locator('[data-slot="answer-row-summary"]')).toHaveCount(0)
 })
 
+story("uses the model's step title on the opening thought block", async ({ mount }) => {
+  const root = await mount("answer-page--first-thought-titled")
+
+  await expandTurn(root).click()
+
+  const opening = root.locator('[data-slot="answer-group"]').first()
+  const heading = opening.locator(":scope > button")
+  await expect(heading).toContainText("排查编辑器输入错位")
+  await expect(heading).not.toContainText("Understood your request")
+  await expect(opening.locator('[data-slot="answer-row"][data-kind="reasoning"]')).toHaveCount(0)
+
+  await heading.click()
+  await expect(opening.locator('[data-slot="answer-row"][data-kind="reasoning"]')).toHaveCount(1)
+})
+
 story("names the opening thought while it still runs", async ({ mount }) => {
   const root = await mount("answer-page--live-thinking")
 

@@ -318,7 +318,7 @@ describe("answer projection", () => {
     })
 
     const groups = [...snapshot.groups.values()]
-    expect(groups.map((group) => group.title)).toEqual([undefined, "正在搜索 Foo 代码"])
+    expect(groups.map((group) => group.title)).toEqual(["正在搜索 Foo 代码", undefined])
     expect(groups[0]?.members).toEqual(["reasoning:msg_2:0"])
     expect(groups[1]?.members).toEqual(["tool:msg_2:tool_1"])
   })
@@ -341,7 +341,7 @@ describe("answer projection", () => {
 
     expect(childrenOf(snapshot, 1).map((child) => child.kind)).toEqual(["group", "node", "group"])
     const groups = [...snapshot.groups.values()]
-    expect(groups.map((group) => group.title)).toEqual([undefined, "继续处理"])
+    expect(groups.map((group) => group.title)).toEqual(["继续处理", undefined])
     expect(groups[0]?.members).toEqual(["notice:msg_note", "reasoning:msg_2:0"])
     expect(groups[1]?.members).toEqual(["tool:msg_2:tool_1"])
   })
@@ -428,7 +428,7 @@ describe("answer projection", () => {
       "group",
     ])
     const groups = [...snapshot.groups.values()]
-    expect(groups.map((group) => group.title)).toEqual([undefined, "核实逻辑", "查阅代码"])
+    expect(groups.map((group) => group.title)).toEqual(["核实逻辑", undefined, "查阅代码"])
     expect(groups[0]?.members).toEqual(["reasoning:msg_2:0"])
     expect(groups[1]?.members).toEqual([
       "tool:msg_2:tool_1",
@@ -457,7 +457,7 @@ describe("answer projection", () => {
     expect(groups[0]?.title).toBe("读取项目说明")
   })
 
-  test("waits for the tool group before showing a streaming step title", () => {
+  test("puts a streaming step title on the leading thought group", () => {
     const request = user("msg_1", "go", 1)
 
     const streaming = (content: Content[]) => ({
@@ -469,7 +469,7 @@ describe("answer projection", () => {
     expect(childrenOf(reasoningOnly, 1).map((child) => child.kind)).toEqual(["group", "node"])
     const reasoningGroups = [...reasoningOnly.groups.values()]
     expect(reasoningGroups).toHaveLength(1)
-    expect(reasoningGroups[0]?.title).toBeUndefined()
+    expect(reasoningGroups[0]?.title).toBe("正在搜索")
     expect(reasoningGroups[0]?.members).toEqual(["reasoning:msg_2:0"])
 
     const withTool = projectTimeline([
@@ -479,7 +479,7 @@ describe("answer projection", () => {
 
     expect(childrenOf(withTool, 1).map((child) => child.kind)).toEqual(["group", "node", "group"])
     const withToolGroups = [...withTool.groups.values()]
-    expect(withToolGroups.map((group) => group.title)).toEqual([undefined, "正在搜索"])
+    expect(withToolGroups.map((group) => group.title)).toEqual(["正在搜索", undefined])
     expect(withToolGroups[0]?.members).toEqual(["reasoning:msg_2:0"])
     expect(withToolGroups[1]?.members).toEqual(["tool:msg_2:tool_1"])
 

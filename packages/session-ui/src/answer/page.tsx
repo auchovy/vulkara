@@ -1514,12 +1514,12 @@ function GroupSeat(props: {
   }
 
   const title = () => {
+    // The model's own step name wins over the fixed opening label and the category summary.
+    if (props.group.title) return props.group.title
+
     const opening = openingLabel()
 
     if (opening) return i18n.t(opening)
-
-    // The model's own step name wins over the category summary.
-    if (props.group.title) return props.group.title
 
     // A run of one tool phrases that tool itself; a mixed run still reads as a summary of categories.
     const own = props.group.single && props.group.lead ? toolTitle(i18n, props.group.lead, !live()) : undefined
