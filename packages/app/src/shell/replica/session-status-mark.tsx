@@ -46,7 +46,7 @@ export function StatusMark(props: { status: InboxStatus }) {
               <span aria-hidden="true" class={`size-[6px] shrink-0 rounded-full ${dot()}`} />
             }
           >
-            <Loader class="size-5 shrink-0 text-[var(--color-text-secondary)]" />
+            <Loader class="size-3.5 shrink-0 text-[var(--color-text-secondary)]" />
           </Show>
           <span class="sr-only">{language.t(key())}</span>
         </span>
