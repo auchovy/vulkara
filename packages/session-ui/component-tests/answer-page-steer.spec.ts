@@ -11,6 +11,10 @@ story("a steer settles only the reply the steered run ends with", async ({ mount
   await expect(root.locator('[data-slot="answer-reply-footer"]')).toHaveCount(1)
   await expect(root.locator('[data-message-id="msg_steer_answer"] [data-slot="answer-reply-footer"]')).toHaveCount(1)
 
+  // Each settled stretch folds its process, but the stretch above the steer still shows its own last reply
+  // instead of an empty "completed" header.
+  await expect(root.locator('[data-slot="answer-fold"]').first()).toContainText("先看当前的切分逻辑。")
+
   // The prompt cuts the process in two, and the work it set off lies in the stretch below the bubble.
   await expect(stretches(root)).resolves.toEqual([["msg_steer_step"], ["msg_steer_answer"]])
 })

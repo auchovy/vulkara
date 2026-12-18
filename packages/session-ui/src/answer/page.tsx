@@ -1373,13 +1373,14 @@ function FoldRow(props: {
           </For>
         </div>
       </Show>
-      {/* Without a closing answer, a folded turn still keeps its last step summary readable. */}
-      <Show when={!open() && props.turn.answer === null}>
-        <div class="flex flex-col gap-1 pt-2">
-          <Show when={lastReply(props.snapshot, props.turn.turn)}>
-            {(node) => <NodeRow node={node()} view={props.view} live={false} />}
-          </Show>
-        </div>
+      {/* A folded stretch keeps its own last reply readable; the stretch holding the closing answer leaves it to
+          the standalone answer row rendered under the fold. */}
+      <Show when={stretchReply(props.snapshot, props.stretch, props.turn.answer, open())}>
+        {(node) => (
+          <div class="flex flex-col gap-1 pt-2">
+            <NodeRow node={node()} view={props.view} live={false} />
+          </div>
+        )}
       </Show>
     </section>
   )
@@ -1465,11 +1466,25 @@ function TurnChanges(props: {
   )
 }
 
-/** The last reply of a turn that never produced a closing answer. */
-function lastReply(snapshot: Snapshot, turn: number) {
-  return [...snapshot.nodes.values()]
-    .filter((node) => node.turn === turn && node.payload.kind === "assistant" && !node.hidden)
-    .at(-1)
+/** The last reply of one folded stretch, unless the stretch holds the turn's closing answer shown beneath it. */
+function stretchReply(
+  snapshot: Snapshot,
+  stretch: readonly TimelineChild[],
+  answer: string | null,
+  open: boolean,
+) {
+  if (open || (answer && stretch.some((child) => child.kind === "node" && child.key === answer))) return undefined
+
+  let reply: TimelineNode | undefined
+
+  for (const child of stretch) {
+    if (child.kind !== "node") continue
+    const node = snapshot.nodes.get(child.key)
+
+    if (node?.payload.kind === "assistant" && !node.hidden) reply = node
+  }
+
+  return reply
 }
 
 /** L1: one contiguous work run, its own disclosure and verb-phrase title. */
