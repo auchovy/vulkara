@@ -1144,8 +1144,11 @@ export function AnswerPage(props: AnswerPageProps) {
               toggle: (key, next) => setOpenRows(key, next),
             }}
           >
-            <div class={`answer-scope flex flex-col ${props.class ?? ""}`} data-component="answer-page">
-              <div class="mx-auto flex w-full max-w-[min(var(--container-session,840px),calc(100%_-_2_*_max(14px,10%)))] flex-col px-4 pt-4 pb-10">
+            <div
+              class={`answer-scope flex w-full min-w-0 max-w-full flex-col overflow-x-clip ${props.class ?? ""}`}
+              data-component="answer-page"
+            >
+              <div class="mx-auto flex w-full min-w-0 max-w-[min(var(--container-session,840px),calc(100%_-_2_*_max(14px,10%)))] flex-col px-4 pt-4 pb-10">
                 <For each={keys()}>{(key) => renderEntry(key)}</For>
               </div>
             </div>
