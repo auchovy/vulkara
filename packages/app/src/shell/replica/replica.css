@@ -52,8 +52,8 @@
   /* Espresso & Parchment: warm paper chrome over the parchment canvas. */
   --color-sidebar: rgb(239 234 224 / 92%);
   --color-main: #f9f6f0;
-  --color-composer: #fff5f0;
-  --replica-composer-fill: #fff5f0;
+  --color-composer: #fafbf5;
+  --replica-composer-fill: #fafbf5;
   --color-hover: rgb(44 34 24 / 5%);
   --color-selected: #e8e8e8;
   --color-muted-surface: #f3efe6;
