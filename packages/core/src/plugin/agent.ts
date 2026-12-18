@@ -37,8 +37,6 @@ Examples:
 "Investigate https://github.com/acme/app/issues/412, don't make edits" -> Issue #412
 "hey" -> Greeting`
 
-const PROMPT_STEP_TITLE = `You name work steps for a coding agent's progress timeline. Given the assistant's visible update, reply with only a short Chinese step title: one line, at most 32 characters, no quotes, numbering, Markdown, or trailing punctuation. Name the concrete work being done; do not answer or continue the task.`
-
 const PROMPT_SUMMARY = `Summarize what was done in this conversation. Write it like a pull request description.
 
 Rules:
@@ -115,14 +113,6 @@ export const Plugin = define({
         item.mode = "primary"
         item.hidden = true
         item.system = PROMPT_TITLE
-        item.permissions.push({ action: "*", resource: "*", effect: "deny" })
-      })
-
-      editor.update(Agent.ID.make("step-title"), (item) => {
-        item.name = Agent.Name.make("Step Title")
-        item.mode = "primary"
-        item.hidden = true
-        item.system = PROMPT_STEP_TITLE
         item.permissions.push({ action: "*", resource: "*", effect: "deny" })
       })
 

@@ -35,7 +35,7 @@ const capture = (
     readonly interruptProgress?: boolean
     readonly beforeTextDelta?: Effect.Effect<void>
     readonly pendingSnapshot?: Effect.Effect<Snapshot.ID | undefined>
-    readonly onText?: (text: string) => Effect.Effect<void>
+    readonly title?: string
     readonly context?: ReadonlyArray<{
       readonly key: string
       readonly chars: number
@@ -77,7 +77,7 @@ const capture = (
       started: 0,
       assistantMessageID: SessionMessage.ID.create(),
       context: options?.context,
-      onText: options?.onText,
+      title: options?.title,
     }),
   }
 }
@@ -736,26 +736,21 @@ test("content-filter failure explains the refusal when the provider gives a reas
   })
 })
 
-it.effect("publishes visible text verbatim and triggers onText once per step", () =>
+it.effect("reports the step title on the started step", () =>
   Effect.gen(function* () {
-    const texts: string[] = []
-    const { published, publisher } = capture("anthropic", {
-      onText: (text) =>
-        Effect.sync(() => {
-          texts.push(text)
-        }),
-    })
+    const { published, publisher } = capture("anthropic", { title: "排查流式卡顿" })
     yield* publisher.publish(LLMEvent.textStart({ id: "first" }))
     yield* publisher.publish(LLMEvent.textDelta({ id: "first", text: "先看 grep 结果。" }))
     yield* publisher.publish(LLMEvent.textEnd({ id: "first", text: "先看 grep 结果。" }))
     yield* publisher.publish(LLMEvent.textStart({ id: "second" }))
     yield* publisher.publish(LLMEvent.textEnd({ id: "second", text: "续文" }))
 
+    const started = published.find((event) => event.type === "session.step.started.1")
+    expect(started?.data).toMatchObject({ title: "排查流式卡顿" })
     const ended = published.filter((event) => event.type === "session.text.ended.1").map((event) => event.data)
     expect(ended).toMatchObject([
       { ordinal: 0, text: "先看 grep 结果。" },
       { ordinal: 1, text: "续文" },
     ])
-    expect(texts).toEqual(["先看 grep 结果。"])
   }),
 )

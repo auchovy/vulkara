@@ -2355,3 +2355,51 @@ test("projects a live step title into assistant metadata without disturbing text
     setup.dispose()
   }
 })
+
+test("records a step title carried by step.started", async () => {
+  const listeners = new Set<Parameters<CreateDataInput["event"]["listen"]>[0]>()
+  const api = Vulkara.make({
+    baseUrl: "http://vulkara.local",
+    fetch: async () => Response.json({ data: [], cursor: {} }),
+  })
+  const setup = createRoot((dispose) => ({
+    data: createData({
+      api: () => api,
+      directory: "/project",
+      event: {
+        on: () => () => {},
+        listen(handler) {
+          listeners.add(handler)
+          return () => listeners.delete(handler)
+        },
+      },
+    }),
+    dispose,
+  }))
+  const emit = (event: VulkaraEvent) => listeners.forEach((listener) => listener({ name: event.type, details: event }))
+
+  try {
+    await setup.data.session.message.sync("ses_started_title")
+    emit({
+      id: "evt_step_started",
+      created: 2,
+      type: "session.step.started",
+      durable: { aggregateID: "ses_started_title", seq: 1, version: 1 },
+      data: {
+        sessionID: "ses_started_title",
+        assistantMessageID: "msg_started_title",
+        agent: "build",
+        model: { providerID: "provider", id: "model" },
+        title: "排查并发流式热点",
+        started: 2,
+      },
+    })
+
+    expect(setup.data.session.message.get("ses_started_title", "msg_started_title")).toMatchObject({
+      metadata: { stepTitle: "排查并发流式热点" },
+      content: [],
+    })
+  } finally {
+    setup.dispose()
+  }
+})

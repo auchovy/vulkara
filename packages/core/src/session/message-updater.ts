@@ -240,6 +240,8 @@ export function update(adapter: Adapter, event: SessionEvent.DurableEvent) {
                 draft.time.streamed = undefined
                 draft.time.completed = undefined
                 if (event.data.snapshot) draft.snapshot = { ...draft.snapshot, start: event.data.snapshot }
+                if (event.data.title !== undefined)
+                  draft.metadata = { ...draft.metadata, stepTitle: event.data.title }
                 if (event.data.context) draft.metadata = { ...draft.metadata, context: event.data.context }
               }),
             )
@@ -260,7 +262,11 @@ export function update(adapter: Adapter, event: SessionEvent.DurableEvent) {
               type: "assistant",
               agent: event.data.agent,
               model: event.data.model,
-              metadata: { ...event.metadata, ...(event.data.context ? { context: event.data.context } : {}) },
+              metadata: {
+                ...event.metadata,
+                ...(event.data.title === undefined ? {} : { stepTitle: event.data.title }),
+                ...(event.data.context ? { context: event.data.context } : {}),
+              },
               time: { created: DateTime.makeUnsafe(event.data.started) },
               content: [],
               snapshot: event.data.snapshot ? { start: event.data.snapshot } : undefined,

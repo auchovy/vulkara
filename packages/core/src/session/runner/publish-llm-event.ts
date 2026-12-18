@@ -30,10 +30,10 @@ type Input = {
   readonly assistantMessageID: SessionMessage.ID
   /** What the request injected ahead of the conversation, reported by `Step.Started`. */
   readonly context?: ReadonlyArray<SessionContextText.ContextRecord>
+  /** The model-written step title, recorded on the started assistant message. */
+  readonly title?: string
   /** Resolves a tool's declared mark from its advertised name, so the part carries it without a UI lookup table. */
   readonly toolIcon?: (name: string) => string | undefined
-  /** Called once after a step emits its first non-empty visible text block. */
-  readonly onText?: (text: string) => Effect.Effect<void>
 }
 
 const asRecord = (value: unknown): Record<string, unknown> => (isRecord(value) ? value : { value })
@@ -151,6 +151,7 @@ export const createLLMEventPublisher = (bus: Pick<Bus.Interface, "publish">, inp
       assistantMessageID,
       snapshot,
       started: input.started,
+      ...(input.title ? { title: input.title } : {}),
       ...(input.context && input.context.length > 0 ? { context: [...input.context] } : {}),
     })
     return assistantMessageID
@@ -289,7 +290,6 @@ export const createLLMEventPublisher = (bus: Pick<Bus.Interface, "publish">, inp
       true,
     )
 
-  let textTitled = false
   const textFragments = fragments(
     "text",
     stringFragment,
@@ -302,9 +302,6 @@ export const createLLMEventPublisher = (bus: Pick<Bus.Interface, "publish">, inp
           text: value,
           native,
         })
-        if (textTitled || value.trim() === "" || input.onText === undefined) return
-        textTitled = true
-        yield* input.onText(value)
       }),
     (_id, value, ordinal) =>
       Effect.gen(function* () {

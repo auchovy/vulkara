@@ -1340,6 +1340,7 @@ export type ExperimentalSessionLogOutput =
             readonly agent: Agent.ID
             readonly model: Model.Ref
             readonly snapshot?: Snapshot.ID | undefined
+            readonly title?: string | undefined
             readonly started: number
             readonly context?:
               | ReadonlyArray<{

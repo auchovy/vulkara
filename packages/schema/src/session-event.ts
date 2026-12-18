@@ -401,6 +401,8 @@ export namespace Step {
       agent: Agent.ID,
       model: Model.Ref,
       snapshot: Snapshot.ID.pipe(optional),
+      /** The model-written step title, generated before this request started. */
+      title: Schema.String.pipe(optional),
       /** Request dispatch time, before waiting for provider output. */
       started: NonNegativeInt,
       /**
@@ -477,7 +479,7 @@ export namespace Step {
   })
   export type Failed = typeof Failed.Type
 
-  /** A short display title generated asynchronously from the step's visible reply text. */
+  /** Legacy replay event: step titles now ride on `Step.Started`. */
   export const Titled = Event.durable({
     type: "session.step.titled",
     ...options,

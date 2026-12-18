@@ -49,6 +49,8 @@ interface Input {
   readonly model: SessionRunnerModel.Resolved
   /** What this request injected ahead of the conversation, reported by the started Step. */
   readonly context?: ReadonlyArray<SessionContextText.ContextRecord>
+  /** The model-written step title, recorded on the started assistant message. */
+  readonly title?: string
   readonly prepared: Omit<SessionModelRequest.Prepared, "event">
   readonly retry: (
     cause: AIError,
@@ -60,8 +62,6 @@ interface Input {
   readonly recoverOverflow: Effect.Effect<boolean>
   /** Resolves a tool's declared mark from its advertised name; the runner owns the registry lookup. */
   readonly toolIcon?: (name: string) => string | undefined
-  /** Called once after the attempt emits its first non-empty visible text block. */
-  readonly onText?: (text: string) => Effect.Effect<void>
 }
 
 const TOOLS_INTERRUPTED = { type: "aborted", message: "Tool execution interrupted" } as const
@@ -94,8 +94,8 @@ export const make = Effect.gen(function* () {
       pendingSnapshot: Fiber.join(pendingStartSnapshot),
       started,
       context: input.context,
+      title: input.title,
       toolIcon: input.toolIcon,
-      onText: input.onText,
     })
     const toolRuns: Array<{
       readonly call: ToolCall

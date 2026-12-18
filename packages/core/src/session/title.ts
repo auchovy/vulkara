@@ -1,6 +1,15 @@
 export * as SessionTitle from "./title.js"
 
-import { LLMClient, LLMEvent, Message, SystemPart } from "@vulkara/ai/effect"
+import {
+  AIError,
+  InvalidProviderOutputError,
+  LLMClient,
+  LLMEvent,
+  Message,
+  SystemPart,
+  type LLMRequest,
+} from "@vulkara/ai/effect"
+import type { StreamOptions } from "@vulkara/ai/route"
 import type { Agent } from "@vulkara/schema/agent"
 import { Context, DateTime, Effect, Layer, Option, Stream } from "effect"
 import { Database } from "../database/database.js"
@@ -11,11 +20,12 @@ import { llmClient } from "../effect/app-node-platform.js"
 import { SessionContext } from "./context.js"
 import { SessionEvent } from "./event.js"
 import { SessionHistory } from "./history.js"
-import type { SessionRunnerModel } from "./runner/model.js"
+import { SessionRunnerModel } from "./runner/model.js"
 import { SessionSchema } from "./schema.js"
 import { SessionUsage } from "./usage.js"
 import { SessionStore } from "./store.js"
 import type { SessionMessage } from "./message.js"
+import { SessionRecentText } from "./recent-text.js"
 
 const MAX_LENGTH = 100
 const MAX_CONTEXT_LENGTH = 8_000
@@ -29,9 +39,18 @@ const GENERATE_RETRY_DELAY = ["2 seconds", "5 seconds"] as const
 const titleChanged = Symbol("Session title changed")
 
 const STEP_TITLE_LIMIT = 32
-const STEP_TITLE_INPUT_LIMIT = 6_000
-const stepTitlePrompt = (text: string) =>
-  `下面是一段助手在任务中输出的正文。请为它所在的步骤生成一个简短标题。\n\n<text>\n${text.slice(0, STEP_TITLE_INPUT_LIMIT)}\n</text>\n\n只回复这个标题：一行中文，不超过 ${STEP_TITLE_LIMIT} 个字符，不加引号、编号、Markdown 或结尾标点。`
+const STEP_TITLE_CONTEXT_LIMIT = 8_000
+const stepTitlePrompt = (messages: ReadonlyArray<SessionMessage.Info>) => {
+  const latestUser = messages.findLast((message) => message.type === "user")
+  const request = latestUser ? `当前用户请求：\n${latestUser.text.slice(0, MAX_FIRST_MESSAGE_LENGTH)}\n\n` : ""
+  const history = messages.flatMap((message) => {
+    const text = SessionRecentText.messageToText(message)
+    return text ? [text] : []
+  }).join("\n\n")
+  const budget = Math.max(0, STEP_TITLE_CONTEXT_LIMIT - request.length)
+  const excerpt = history.length > budget ? history.slice(-budget) : history
+  return `请描述你下一阶段的工作，并为这个新步骤生成一个简短标题。\n\n${request}<conversation>\n${excerpt}\n</conversation>\n\n只回复这个标题：一行中文，不超过 ${STEP_TITLE_LIMIT} 个字符，不加引号、编号、Markdown 或结尾标点。`
+}
 const stepTitleOf = (value: string | undefined) => {
   const line = value
     ?.split(/\r?\n/)
@@ -48,12 +67,15 @@ const stepTitleOf = (value: string | undefined) => {
 export interface Interface {
   /** Generates an initial title or regenerates one from bounded conversation history. */
   readonly generate: (sessionID: SessionSchema.ID) => Effect.Effect<void>
-  /** Generates a short step title from an assistant's visible reply text in the background. */
+  /** Generates a step title as a synthetic tail message on the primary request, blocking until it is available. */
   readonly stepTitle: (input: {
     readonly sessionID: SessionSchema.ID
-    readonly assistantMessageID: SessionMessage.ID
-    readonly text: string
-  }) => Effect.Effect<void>
+    readonly model: SessionRunnerModel.Resolved
+    /** The primary Step request, whose context prefix the title request reuses. */
+    readonly request: LLMRequest
+    readonly options?: StreamOptions
+    readonly messages: ReadonlyArray<SessionMessage.Info>
+  }) => Effect.Effect<string, AIError>
 }
 
 export class Service extends Context.Service<Service, Interface>()("@vulkara/SessionTitle") {}
@@ -162,14 +184,13 @@ export const layer = Layer.effect(
     const generateTitle = Effect.fn("SessionTitle.generateTitle")(function* (
       session: SessionSchema.Info,
       text: string,
-      agentID = "title",
     ) {
       // A title is background work, so a missing selection or a failed request retries instead of leaving the
       // Session untitled until the next prompt. The retry budget covers the window in which a fresh location is
       // still filling its agent and model catalog and the moment in which the provider queues the request behind
       // the Session's own calls.
       for (let round = 0; round < GENERATE_ATTEMPTS; round++) {
-        const selection = yield* context.selectTitle(session, agentID)
+        const selection = yield* context.selectTitle(session)
         if (selection) {
           const model = round === 0 ? selection.selected : (selection.primary ?? selection.selected)
           const result = yield* attempt({ session, agent: selection.agent, text, model })
@@ -241,19 +262,46 @@ export const layer = Layer.effect(
 
     const stepTitle = Effect.fn("SessionTitle.stepTitle")(function* (input: {
       readonly sessionID: SessionSchema.ID
-      readonly assistantMessageID: SessionMessage.ID
-      readonly text: string
+      readonly model: SessionRunnerModel.Resolved
+      readonly request: LLMRequest
+      readonly options?: StreamOptions
+      readonly messages: ReadonlyArray<SessionMessage.Info>
     }) {
-      if (input.text.trim() === "") return
-      const session = yield* store.get(input.sessionID)
-      if (!session) return
-      const title = stepTitleOf(yield* generateTitle(session, stepTitlePrompt(input.text), "step-title"))
-      if (!title) return
-      yield* bus.publish(SessionEvent.Step.Titled, {
-        sessionID: input.sessionID,
-        assistantMessageID: input.assistantMessageID,
-        title,
-      })
+      // Append the title instruction as a synthetic user message on the primary request so the title call
+      // shares the main conversation's cached prefix instead of building a detached context.
+      const request: LLMRequest = {
+        ...input.request,
+        messages: [...input.request.messages, Message.user(stepTitlePrompt(input.messages))],
+        toolChoice: { type: "none" },
+      }
+      let usage: SessionUsage.Recorded | undefined
+      const recordUsage = () =>
+        usage
+          ? bus.publish(SessionEvent.UsageRecorded, {
+              sessionID: input.sessionID,
+              source: "title",
+              ...usage,
+            })
+          : Effect.void
+      const chunks: string[] = []
+      yield* llm.stream(request, input.options).pipe(
+        Stream.runForEach((event) => {
+          if (LLMEvent.is.textDelta(event)) chunks.push(event.text)
+          if (LLMEvent.is.stepFinish(event)) {
+            const step = SessionUsage.record(event.usage, input.model.cost)
+            usage = usage ? SessionUsage.add(usage, step) : step
+          }
+          return Effect.void
+        }),
+        Effect.onInterrupt(() => recordUsage().pipe(Effect.asVoid)),
+      )
+      yield* recordUsage()
+      const title = stepTitleOf(chunks.join(""))
+      if (!title)
+        return yield* new AIError({
+          reason: new InvalidProviderOutputError({ message: "Step title response was empty" }),
+        })
+      return title
     })
 
     return Service.of({ generate, stepTitle })

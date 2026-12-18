@@ -8,6 +8,8 @@ import {
   Message,
   SystemPart,
   TransportError,
+  ai,
+  tool,
   type LLMRequest,
 } from "@vulkara/ai/effect"
 import { OpenAIChat } from "@vulkara/ai/protocols"
@@ -35,7 +37,7 @@ import { Model } from "@vulkara/core/model"
 import { Provider } from "@vulkara/core/provider"
 import { AbsolutePath } from "@vulkara/core/schema"
 import { Money } from "@vulkara/schema/money"
-import { Deferred, Effect, Fiber, Layer, Option, Stream } from "effect"
+import { Deferred, Effect, Exit, Fiber, Layer, Schema, Stream } from "effect"
 import { TestClock } from "effect/testing"
 import { testEffect } from "./lib/effect"
 
@@ -702,49 +704,75 @@ it.effect("preserves a manual rename completed while generation is in flight", (
   }),
 )
 
-it.effect("generates a short step title from assistant reply text", () =>
+const stepTitleModel = () =>
+  SessionRunnerModel.resolved(model, {
+    capabilities: { tools: true, input: ["text", "image"], output: ["text"] },
+    cost,
+    limit: { context: 200_000, output: 32_000 },
+  })
+
+it.effect("generates a blocking step title as a synthetic tail message on the primary context", () =>
   Effect.gen(function* () {
-    yield* enableTitleAgent
-    const agents = yield* Agent.Service
-    yield* agents.transform((editor) =>
-      editor.update(Agent.ID.make("step-title"), (agent) => {
-        agent.mode = "primary"
-        agent.hidden = true
-        agent.system = "Generate a step title."
-      }),
-    )
     const sessionID = Session.ID.make("ses_step_title")
     yield* insertSession(sessionID)
+    yield* prompt(sessionID, "排查流式渲染卡顿")
+    const store = yield* SessionStore.Service
+    const messages = yield* store.context(sessionID)
+    const request = ai.request({
+      model,
+      system: SystemPart.make("Primary agent system."),
+      messages: [Message.user("排查流式渲染卡顿"), Message.assistant("先看日志。")],
+      tools: [tool({ name: "grep", description: "Search", input: Schema.Struct({}) })],
+      promptCacheKey: sessionID,
+      maxTokens: 4096,
+    })
     titleStream = () =>
       Stream.make(
         LLMEvent.textDelta({ id: "title", text: "  \"排查并发流式热点\"。 \n" }),
         LLMEvent.finish({ reason: { normalized: "stop" } }),
       )
-    const assistantMessageID = SessionMessage.ID.create()
-    const bus = yield* Bus.Service
-    const received = yield* bus
-      .subscribe(SessionEvent.Step.Titled)
-      .pipe(
-        Stream.filter((event) => event.data.sessionID === sessionID),
-        Stream.runHead,
-        Effect.forkScoped({ startImmediately: true }),
-      )
 
     const title = yield* SessionTitle.Service
-    yield* title.stepTitle({
-      sessionID,
-      assistantMessageID,
-      text: "我正在检查流式渲染的卡顿来源。",
-    })
+    const generated = yield* title.stepTitle({ sessionID, model: stepTitleModel(), request, messages })
 
-    const event = yield* Fiber.join(received)
-    expect(Option.isSome(event) && event.value.data).toEqual({
-      sessionID,
-      assistantMessageID,
-      title: "排查并发流式热点",
-    })
+    expect(generated).toBe("排查并发流式热点")
     expect(requests).toHaveLength(1)
-    expect(JSON.stringify(requests[0]?.messages)).toContain("我正在检查流式渲染的卡顿来源。")
-    expect(requests[0]?.tools).toEqual([])
+    const sent = requests[0]!
+    expect(sent.system).toEqual(request.system)
+    expect(sent.tools).toEqual(request.tools)
+    expect(sent.promptCacheKey).toBe(sessionID)
+    expect(sent.maxTokens).toBe(4096)
+    expect(sent.toolChoice).toEqual({ type: "none" })
+    expect([...sent.messages.slice(0, -1)]).toEqual([...request.messages])
+    const last = sent.messages.at(-1)
+    expect(last?.role).toBe("user")
+    const text = last?.content.find((part) => part.type === "text")
+    expect(text?.type === "text" ? text.text : "").toStartWith(
+      "请描述你下一阶段的工作，并为这个新步骤生成一个简短标题。\n\n当前用户请求：\n排查流式渲染卡顿\n\n<conversation>\n",
+    )
+    expect(text?.type === "text" ? text.text : "").toContain("只回复这个标题：一行中文，不超过 32 个字符，不加引号、编号、Markdown 或结尾标点。")
+    expect(request.messages).toHaveLength(2)
+  }),
+)
+
+it.effect("propagates a step title failure instead of falling back", () =>
+  Effect.gen(function* () {
+    const sessionID = Session.ID.make("ses_step_title_failure")
+    yield* insertSession(sessionID)
+    yield* prompt(sessionID, "触发标题失败")
+    const store = yield* SessionStore.Service
+    const messages = yield* store.context(sessionID)
+    const request = ai.request({
+      model,
+      system: SystemPart.make("Primary agent system."),
+      messages: [Message.user("触发标题失败")],
+    })
+    titleStream = () => Stream.fail(providerRejected({ message: "Provider unavailable" }))
+
+    const title = yield* SessionTitle.Service
+    const exit = yield* title.stepTitle({ sessionID, model: stepTitleModel(), request, messages }).pipe(Effect.exit)
+
+    expect(Exit.isFailure(exit)).toBe(true)
+    expect(requests).toHaveLength(1)
   }),
 )

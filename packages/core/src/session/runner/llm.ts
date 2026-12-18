@@ -67,7 +67,6 @@ const layer = Layer.effect(
     const registry = yield* Tool.Service
     // Title generation starts once input is visible and must not delay model execution.
     const titles = yield* FiberMap.make<SessionSchema.ID, void, never>()
-    const stepTitles = yield* FiberMap.make<string, void, never>()
 
     // Each drain is one turn and starts its own trace, whatever fiber woke it.
     const drain = Effect.fn("SessionRunner.drain", { root: true })(function* (input: DrainInput) {
@@ -246,6 +245,8 @@ const layer = Layer.effect(
     const runStep = Effect.fn("SessionRunner.runStep")(function* (first: SessionContext.Loaded, step: number) {
       const sessionID = first.session.id
       let assistantMessageID = SessionMessage.ID.create()
+      let stepTitle: string | undefined
+      let titledMessageID: SessionMessage.ID | undefined
       const retry = yield* SessionRunnerRetry.make(bus, sessionID)
       let initial: SessionContext.Loaded | undefined = first
       let recoverOverflow = true
@@ -383,6 +384,19 @@ const layer = Layer.effect(
           blocked: new Set(memory.map((entry) => entry.text)),
           replacement: settled.append ?? "",
         })
+        const mainRequest = { ...prepared.request, messages }
+        // A retry keeps the title it started with; a new assistant message (continuation, output limit, overflow
+        // recovery) starts a new stage and names it from the conversation up to that point.
+        if (titledMessageID !== assistantMessageID) {
+          stepTitle = yield* title.stepTitle({
+            sessionID,
+            model: loaded.model,
+            request: mainRequest,
+            options: prepared.options.http === undefined ? undefined : { http: prepared.options.http },
+            messages: loaded.messages,
+          })
+          titledMessageID = assistantMessageID
+        }
         if (settled.append !== undefined) {
           // The row is the reader's snapshot of what it settled, so it carries the memory itself (body,
           // tags, scope) rather than an id the transcript would have to look up again.
@@ -429,22 +443,13 @@ const layer = Layer.effect(
           agent: loaded.agent.id,
           model: loaded.model,
           context: [...injected.records],
+          title: stepTitle,
           toolIcon: (name) => iconByName.get(name),
-          onText: (text) =>
-            FiberMap.run(
-              stepTitles,
-              `${sessionID}:${stepMessageID}`,
-              title.stepTitle({ sessionID, assistantMessageID: stepMessageID, text }),
-              { onlyIfMissing: true },
-            ),
           prepared: {
             ...prepared,
             // The settled messages, not the hook's: what the model reads is the cut, so the step must stream
             // this request and the transscript must audit it.
-            request: {
-              ...prepared.request,
-              messages,
-            },
+            request: mainRequest,
             // A tool call can arrive during a reload; its permission check reads the session's agent.
             executeTool: (call) => plugins.awaitActivation.pipe(Effect.andThen(prepared.executeTool(call))),
           },

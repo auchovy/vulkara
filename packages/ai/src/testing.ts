@@ -54,6 +54,8 @@ export interface LayerOptions {
   readonly transformRequest?: (request: LLMRequest) => LLMRequest
   /** Used after the one-shot response queue is exhausted. Omit to defect on unexpected requests. */
   readonly fallback?: Response
+  /** Answers matching requests ahead of the queue without recording them, for auxiliary calls such as step titles. */
+  readonly intercept?: (request: LLMRequest) => Response | undefined
 }
 
 export const complete = (
@@ -104,9 +106,11 @@ export const hangAfter = (...events: readonly LLMEvent[]) => Stream.concat(Strea
 const make = (options: LayerOptions) =>
   Effect.sync(() => {
     const script = makeScript(options)
-    const stream: ClientInterface["stream"] = (request) =>
-      Stream.unwrap(
-        script.take(request).pipe(
+    const stream: ClientInterface["stream"] = (request) => {
+      const intercepted = options.intercept?.(request)
+      const taken = intercepted === undefined ? script.take(request) : Effect.succeed(intercepted)
+      return Stream.unwrap(
+        taken.pipe(
           Effect.map((response) => {
             if (response instanceof CompactionResponse || response instanceof CompactionCheckpointResponse)
               return Stream.die("TestLLM generation requires an event response")
@@ -114,6 +118,7 @@ const make = (options: LayerOptions) =>
           }),
         ),
       )
+    }
     function compact(
       request: LLMRequest & Pick<CompactionRequest, "model">,
       options?: EndpointCompactOptions,

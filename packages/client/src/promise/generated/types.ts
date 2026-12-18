@@ -1665,6 +1665,7 @@ export type SessionStepStarted = {
     agent: AgentID
     model: ModelRef
     snapshot?: SnapshotID
+    title?: string
     started: number
     context?: Array<{
       key: string

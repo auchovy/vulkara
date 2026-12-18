@@ -104,11 +104,28 @@ type ToolBarrier = {
   maxActive: number
 }
 class LLMRequests extends Context.Service<LLMRequests, LLMRequest[]>()("test/LLMRequests") {}
+const isStepTitleRequest = (request: LLMRequest) => {
+  const last = request.messages.at(-1)
+  return (
+    last?.role === "user" &&
+    last.content.some(
+      (part) => part.type === "text" && part.text.startsWith("请描述你下一阶段的工作，并为这个新步骤生成一个简短标题。"),
+    )
+  )
+}
 const testLLM = Layer.unwrap(
   Effect.sync(() => {
     const requests: LLMRequest[] = []
     return TestLLM.testLayer({
       fallback: [],
+      intercept: (request) =>
+        isStepTitleRequest(request)
+          ? TestLLM.stop(
+              LLMEvent.textStart({ id: "step-title" }),
+              LLMEvent.textDelta({ id: "step-title", text: "执行步骤" }),
+              LLMEvent.textEnd({ id: "step-title", text: "执行步骤" }),
+            )
+          : undefined,
       transformRequest: (request) => {
         const system = request.system.map((part) => ({
           ...part,

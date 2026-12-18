@@ -102,3 +102,26 @@ test("applies a separately generated step title to the assistant metadata", asyn
   expect(getAssistant()?.metadata).toEqual({ keep: true, stepTitle: "排查并发流式热点" })
   expect(getAssistant()?.content[0]).toMatchObject({ type: "text", text: "" })
 })
+
+test("records a step title from the started step on the assistant metadata", async () => {
+  const { adapter, getAssistant } = setup()
+  const event = Schema.decodeUnknownSync(SessionEvent.Step.Started)({
+    id: "evt_step",
+    created: 1,
+    type: "session.step.started",
+    durable: { aggregateID: "ses_1", seq: 1, version: 1 },
+    data: {
+      sessionID: "ses_1",
+      assistantMessageID: "msg_1",
+      agent: "build",
+      model: { id: "model", providerID: "provider" },
+      title: "排查并发流式热点",
+      started: 1,
+    },
+  })
+
+  await Effect.runPromise(SessionMessageUpdater.update(adapter, event))
+
+  expect(getAssistant()?.metadata).toEqual({ keep: true, stepTitle: "排查并发流式热点" })
+  expect(getAssistant()?.content[0]).toMatchObject({ type: "text", text: "" })
+})
