@@ -4,6 +4,8 @@ import { useData } from "@/runtime/server/current"
 import { getSessionMessageHandoff } from "@/session/handoff"
 import type { SessionModel } from "../model"
 
+const leadingTurnPageDelay = 200
+
 const leadingTurnPageLimit = 3
 
 // A leading turn can span many rows; catch it up in larger pages so the backfill is a round trip or two, not one per
@@ -28,10 +30,13 @@ export function createTimelineModel(input: { session: Pick<SessionModel, "identi
       const owner = input.session.ownership.capture()
       const transcript = data.session.message.sync(id)
       // Opening loads one page, so its leading turn can start mid-way: the reader then sees a settled turn header
-      // above a reply whose prompt was never loaded. Fill that turn in the background as soon as the page lands,
-      // without waiting for the inbox read or an artificial delay.
+      // above a reply whose prompt was never loaded. Fill that turn in the background after the first view has landed;
+      // starting a page while the timeline's landing gate is measuring holds the gate shut and delays the reveal.
       void transcript
-        .then(() => {
+        .then(async () => {
+          if (!owner.current()) return
+          await new Promise((resolve) => setTimeout(resolve, leadingTurnPageDelay))
+
           if (!owner.current()) return
 
           return enrichLeadingTurn({
