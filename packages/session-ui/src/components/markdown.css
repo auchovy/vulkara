@@ -78,8 +78,8 @@
   :root[data-color-scheme="dark"] & {
     --markdown-code-ink: #eeeeee;
     --markdown-inline-code-ink: #eeeeee;
-    --markdown-inline-code-surface: rgb(50, 50, 50);
-    --markdown-code-block-surface: rgb(36, 36, 36);
+    --markdown-inline-code-surface: color-mix(in srgb, var(--v2-text-text-base) 8%, transparent);
+    --markdown-code-block-surface: var(--v2-background-bg-deep);
     --markdown-code-block-border: transparent;
   }
 

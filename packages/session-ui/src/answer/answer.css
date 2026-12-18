@@ -5,7 +5,7 @@
   --answer-ink: rgb(15, 17, 21);
   --answer-ink-secondary: rgb(97, 102, 107);
   --answer-ink-tertiary: rgb(129, 133, 140);
-  --answer-surface: rgb(249, 250, 251);
+  --answer-surface: var(--v2-background-bg-layer-02);
   /* Branch guides of a step tree; kept low so the rail never competes with the labels. */
   --answer-guide: rgba(129, 133, 140, 0.45);
   --answer-font-sans: var(--font-family-sans);
@@ -142,7 +142,7 @@
 /* The bubble's own surface (`bg-layer-02`) sits close to the shared code surface, so a sent block takes one step
    down: enough to read as a block, not the deepest layer, which belongs to the composer's black block. */
 :root[data-color-scheme="dark"] .answer-scope [data-slot="user-message-text"] .answer-input-markdown {
-  --markdown-code-block-surface: rgb(31, 31, 31);
+  --markdown-code-block-surface: var(--v2-background-bg-deep);
   --markdown-inline-code-surface: var(--v2-alpha-light-12);
 }
 

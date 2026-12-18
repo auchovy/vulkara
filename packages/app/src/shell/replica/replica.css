@@ -47,19 +47,18 @@
      they sit on the window's vibrancy material, so the tints stay light enough to let it read as glass. Opaque
      windows (web) have nothing behind the chrome but the painted root, so those tints stay close to solid: a thin
      wash only greys the surface without ever reading as glass. */
-  --color-titlebar: rgb(247 247 247 / 86%);
-  --color-rail: rgb(247 247 247 / 86%);
-  /* The navigation column sits one step below the canvas on the design system's neutral ramp (#f5f5f5 over white),
-     so the two columns read as one surface with a level change rather than a wash of near-white. */
-  --color-sidebar: rgb(245 245 245 / 92%);
-  --color-main: #ffffff;
+  --color-titlebar: rgb(248 245 238 / 86%);
+  --color-rail: rgb(248 245 238 / 86%);
+  /* Espresso & Parchment: warm paper chrome over the parchment canvas. */
+  --color-sidebar: rgb(239 234 224 / 92%);
+  --color-main: #f9f6f0;
   --color-composer: #ffffff;
   --replica-composer-fill: #ffffff;
-  --color-hover: rgb(0 0 0 / 5%);
-  --color-selected: #e8e8e8;
-  --color-muted-surface: #f5f5f5;
-  --color-border: rgb(0 0 0 / 10%);
-  --color-divider: rgb(0 0 0 / 5%);
+  --color-hover: rgb(44 34 24 / 5%);
+  --color-selected: #f7e3da;
+  --color-muted-surface: #f3efe6;
+  --color-border: rgb(122 90 50 / 18%);
+  --color-divider: rgb(122 90 50 / 9%);
   --color-text-primary: #3a3e3f;
   --color-text-main: #242424;
   --color-text-secondary: #858585;
@@ -160,23 +159,19 @@ html[data-os="windows"] {
    navigation column lifts one quiet step above it (#1a1a1a). Both are pure neutral greys: the previous
    cool-blue canvas beside a blue-violet sidebar made the split read as two different materials. */
 [data-color-scheme="dark"] [data-replica] {
-  --color-titlebar: rgb(20 20 20 / 86%);
-  --color-rail: rgb(20 20 20 / 86%);
-  /* The navigation column takes the design system's surface (#232324) over the canvas (#141414): one step of
-     lightness, the same step the reference draws between the two halves of the window. */
-  --color-sidebar: rgb(35 35 36 / 95%);
-  --color-navigation: rgb(35 35 36 / 92%);
-  --color-main: #141414;
-  /* The composer sits one step above the canvas: a neutral #323232 fill reads as the same surface family as the
-     #141414 canvas, without the warmer cast of the design system's layer-02. */
-  --color-composer: #232323;
-  --replica-composer-fill: #232323;
-  --color-hover: rgb(255 255 255 / 8%);
-  /* The selected row steps up to the design system's layer-3 (#353638) instead of a wash: a wash of white over the
-     surface never separated the row from its neighbours. */
-  --color-selected: #353638;
-  --color-border: rgb(255 255 255 / 10%);
-  --color-divider: rgb(255 255 255 / 10%);
+  /* Espresso & Parchment: near-black espresso chrome (#12110f) around the slightly lifted canvas (#141412). */
+  --color-titlebar: rgb(18 17 15 / 86%);
+  --color-rail: rgb(18 17 15 / 86%);
+  --color-sidebar: rgb(18 17 15 / 95%);
+  --color-navigation: rgb(18 17 15 / 92%);
+  --color-main: #141412;
+  --color-composer: #1c1b18;
+  --replica-composer-fill: #1c1b18;
+  --color-hover: rgb(255 244 235 / 8%);
+  --color-selected: rgb(217 107 67 / 16%);
+  --color-muted-surface: #171614;
+  --color-border: rgb(255 244 235 / 10%);
+  --color-divider: rgb(255 244 235 / 9%);
   --color-text-primary: var(--v2-text-text-base);
   --color-text-main: var(--v2-text-text-base);
   --color-text-secondary: var(--v2-text-text-muted);
@@ -212,18 +207,17 @@ html[data-replica-window="translucent"] #root:has([data-replica]) {
    conversation. The steps below keep the sheet translucent while it still reads as one material. */
 html[data-replica-window="translucent"] [data-replica] {
   /* macOS 的 sidebar 材质自己就是一层带亮度补偿的浅色玻璃，CSS 的亚克力再叠一层模糊与饱和。玻璃感靠这层
-     半透明白 + 系统材质的透光：90% 是既能透出壁纸冷暖、又不让亮壁纸冲淡文字的一档。 */
-  --color-rail: rgb(247 247 247 / 90%);
-  --color-sidebar: rgb(245 245 245 / 92%);
-  /* 导航面与它上方那 44px 顶栏段必须是同一层：两侧都只在 rail 上叠这一档中性白，所以接缝没有任何色差。浅色
-     没有暗色那种抬升面，「导航色」就等于这层白；两块都读同一个 token，不能各写各的。 */
-  --color-navigation: rgb(255 255 255 / 8%);
+     半透明暖纸色 + 系统材质的透光：90% 是既能透出壁纸冷暖、又不让亮壁纸冲淡文字的一档。 */
+  --color-rail: rgb(248 245 238 / 90%);
+  --color-sidebar: rgb(239 234 224 / 92%);
+  /* 导航面与它上方那 44px 顶栏段必须是同一层：两侧都读同一个暖纸色 token，所以接缝没有任何色差。 */
+  --color-navigation: rgb(239 234 224 / 92%);
   /* Rows sit on glass too, so their hover and pressed fills are washes of ink rather than the opaque greys the
      opaque window uses. An opaque #f3f3f3 replaces the wallpaper colour under the row and reads as a sticker
      pressed onto the chrome; at these alphas the wash keeps the material visible through it and still stacks to
      roughly the old luminance on the 90% tint. */
-  --color-hover: rgb(0 0 0 / 5%);
-  --color-selected: rgb(0 0 0 / 9%);
+  --color-hover: rgb(44 34 24 / 5%);
+  --color-selected: rgb(217 107 67 / 14%);
   /* 标题栏和导航列是同一片材质：transparent 规则下标题栏不单独上色，所以这里跟随 rail，
      只有 reduced-transparency 分支会把这个值实体化。 */
   --color-titlebar: var(--color-rail);
@@ -231,14 +225,14 @@ html[data-replica-window="translucent"] [data-replica] {
 
 html[data-replica-window="translucent"][data-color-scheme="dark"] [data-replica] {
   /* 暗色玻璃要兜住亮壁纸，否则浅色文字压在透出来的亮背景上；rail 与导航列保持同一片材质，只差一档明度。 */
-  --color-titlebar: rgb(20 20 20 / 90%);
-  --color-rail: rgb(20 20 20 / 90%);
-  --color-navigation: rgb(35 35 36 / 95%);
-  --color-sidebar: rgb(35 35 36 / 95%);
+  --color-titlebar: rgb(18 17 15 / 90%);
+  --color-rail: rgb(18 17 15 / 90%);
+  --color-navigation: rgb(18 17 15 / 95%);
+  --color-sidebar: rgb(18 17 15 / 95%);
   /* The glass group above redeclares these as ink washes for the light theme; without this pair a dark window
      inherits the 5% black hover and every button's fill disappears on the near-black chrome. */
-  --color-hover: rgb(255 255 255 / 8%);
-  --color-selected: #353638;
+  --color-hover: rgb(255 244 235 / 8%);
+  --color-selected: rgb(217 107 67 / 16%);
 }
 
 /* 实现 A 的窗户是纯中性灰：面板与抬升面只差明度，没有任何色相偏移。之前那层「受光」蓝紫渐变把导航面染成了
@@ -644,17 +638,16 @@ html[data-replica-window="translucent"] [data-slot="replica-titlebar"][data-empt
    press are washes that lighten in dark mode and sit as an ink wash in light mode. They are declared on the column
    itself so the conversation beside it keeps its tokens untouched. */
 [data-slot="replica-sidebar"] {
-  --color-hover: rgb(0 0 0 / 6%);
-  --color-selected: #e8e8e8;
+  --color-hover: rgb(44 34 24 / 6%);
+  --color-selected: #f7e3da;
   --color-text-secondary: #666666;
   --color-text-tertiary: #8a8a8a;
   --color-icon-secondary: #8a8a8a;
 }
 
 html[data-color-scheme="dark"] [data-slot="replica-sidebar"] {
-  --color-hover: rgb(255 255 255 / 8%);
-  /* The selected row steps up to layer-3 instead of a white wash: a wash never separated the row from the surface. */
-  --color-selected: #353638;
+  --color-hover: rgb(255 244 235 / 8%);
+  --color-selected: rgb(217 107 67 / 16%);
   --color-text-secondary: #c2c2c2;
   --color-text-tertiary: #8f8f8f;
   --color-icon-secondary: #8f8f8f;
@@ -1404,9 +1397,9 @@ html:not([data-os="windows"]) [data-replica] [data-slot="replica-shell"]:has(#re
    window opaque while keeping the same three surface levels. */
 @media (prefers-reduced-transparency: reduce) {
   html[data-replica-window="translucent"] [data-replica] {
-    --color-titlebar: rgb(247 247 247);
-    --color-rail: rgb(247 247 247);
-    --color-sidebar: rgb(245 245 245);
+    --color-titlebar: rgb(248 245 238);
+    --color-rail: rgb(248 245 238);
+    --color-sidebar: rgb(239 234 224);
   }
 
   /* A solid tint has nothing to blur; keeping the filter would only blur the surface's own edge. The selector
@@ -1419,10 +1412,10 @@ html:not([data-os="windows"]) [data-replica] [data-slot="replica-shell"]:has(#re
   }
 
   html[data-replica-window="translucent"][data-color-scheme="dark"] [data-replica] {
-    --color-titlebar: rgb(20 20 20);
-    --color-rail: rgb(20 20 20);
-    --color-sidebar: rgb(35 35 36);
-    --color-navigation: rgb(35 35 36);
+    --color-titlebar: rgb(18 17 15);
+    --color-rail: rgb(18 17 15);
+    --color-sidebar: rgb(18 17 15);
+    --color-navigation: rgb(18 17 15);
     /* Dark mode clears the frame so the shell can carry the navigation surface; an opaque window paints it. */
     background: var(--color-rail);
   }
@@ -1431,12 +1424,12 @@ html:not([data-os="windows"]) [data-replica] [data-slot="replica-shell"]:has(#re
      tints the window through the material behind a solid page. */
   html[data-replica-window="translucent"]:has([data-replica]),
   html[data-replica-window="translucent"] #root:has([data-replica]) {
-    background-color: rgb(246 246 246) !important;
+    background-color: rgb(249 246 240) !important;
   }
 
   html[data-replica-window="translucent"][data-color-scheme="dark"]:has([data-replica]),
   html[data-replica-window="translucent"][data-color-scheme="dark"] #root:has([data-replica]) {
-    background-color: rgb(20 20 20) !important;
+    background-color: rgb(20 20 18) !important;
   }
 
   /* Translucent mode clears these elements so the frame tint shows through once. With solid tints each paints its
@@ -1464,11 +1457,11 @@ html:not([data-os="windows"]) [data-replica] [data-slot="replica-shell"]:has(#re
    divider up so the panel edge stays visible. */
 @media (prefers-contrast: more) {
   [data-replica] {
-    --color-divider: #c9c9c9;
+    --color-divider: #cfc5b4;
   }
 
   [data-color-scheme="dark"] [data-replica] {
-    --color-divider: rgb(255 255 255 / 30%);
+    --color-divider: rgb(255 244 235 / 32%);
   }
 }
 
@@ -1487,12 +1480,12 @@ html[data-replica-window="translucent"][data-color-scheme] [data-replica] {
    wallpaper loses its detail and the chrome sits a step away from the opaque conversation. Windows keeps an opaque
    window instead — a solid rail, no transparency and no light wash. */
 html[data-replica-window="translucent"][data-os="windows"]:not([data-color-scheme="dark"]) [data-replica] {
-  --color-rail: #f7f7f7;
+  --color-rail: #f8f5ee;
   background: var(--color-rail);
 }
 
 html[data-replica-window="translucent"][data-os="windows"][data-color-scheme="dark"] [data-replica] {
-  --color-rail: #1a1a1a;
+  --color-rail: #12110f;
   background: transparent;
 }
 
@@ -1511,7 +1504,7 @@ html[data-replica-window="translucent"] [data-slot="replica-main"] {
 /* The workspace canvas sits a step below the navigation surface: the design system's near-black rather than the
    chrome tint. Only the main column is retinted; dialogs and menus portal outside it. */
 html[data-replica-window="translucent"][data-color-scheme="dark"] [data-slot="replica-main"] {
-  --v2-background-bg-base: rgb(20 20 20);
+  --v2-background-bg-base: rgb(20 20 18);
 }
 
 /* Painted explicitly as well: the dark shell normally forces these panels transparent so they inherit the canvas,
@@ -1524,7 +1517,7 @@ html[data-replica-window="translucent"][data-color-scheme="dark"]
     [data-slot="page-panel"],
     [data-testid="settings-screen"]
   ) {
-  background-color: rgb(20 20 20);
+  background-color: rgb(20 20 18);
 }
 
 /* A new chat keeps the panel transparent: the welcome is drawn over the canvas wash behind the mark, and an opaque
@@ -1640,12 +1633,12 @@ html[data-replica-window="translucent"][data-color-scheme="dark"] [data-slot="re
    again, because nothing below the chrome should let the desktop through. */
 html[data-replica-window="translucent"][data-os="windows"]:not([data-color-scheme="dark"]):has([data-replica]),
 html[data-replica-window="translucent"][data-os="windows"]:not([data-color-scheme="dark"]) #root:has([data-replica]) {
-  background-color: #f5f6f8 !important;
+  background-color: #f8f5ee !important;
 }
 
 html[data-replica-window="translucent"][data-os="windows"][data-color-scheme="dark"]:has([data-replica]),
 html[data-replica-window="translucent"][data-os="windows"][data-color-scheme="dark"] #root:has([data-replica]) {
-  background-color: #0c0c0e !important;
+  background-color: #12110f !important;
 }
 
 /* The window bar is opaque where it heads the workspace: that segment sits over the canvas, which is already
