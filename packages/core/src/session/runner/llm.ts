@@ -39,7 +39,7 @@ import { ToolOutput } from "../../tool-output.js"
 import { Plugin } from "../../plugin.js"
 import { PluginHooks } from "../../plugin/hooks.js"
 import { SessionTurnSuppliers } from "../turn-suppliers.js"
-import { STEP_OUTPUT_REMINDER, withNewStageReminder } from "./step-output.js"
+import { STEP_OUTPUT_REMINDER, withMissingStepTitleReminder, withNewStageReminder } from "./step-output.js"
 
 const CONTINUE_AFTER_INCOMPLETE_STREAM =
   "The previous response was interrupted. Continue from where you left off without repeating completed content."
@@ -435,7 +435,9 @@ const layer = Layer.effect(
             // this request and the transscript must audit it.
             request: {
               ...prepared.request,
-              messages: stepLimitReached ? messages : withNewStageReminder(messages),
+              messages: stepLimitReached
+                ? messages
+                : withMissingStepTitleReminder(withNewStageReminder(messages), loaded.messages),
               system: stepLimitReached
                 ? prepared.request.system
                 : [...prepared.request.system, SystemPart.make(STEP_OUTPUT_REMINDER)],

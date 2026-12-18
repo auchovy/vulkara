@@ -6,7 +6,14 @@ import { SessionSystemPrompt } from "@vulkara/core/session/system-prompt"
 import { SessionMessage } from "@vulkara/core/session/message"
 import { toLLMMessages } from "@vulkara/core/session/runner/to-llm-message"
 import { createStepTitleStream } from "@vulkara/core/session/runner/step-title"
-import { NEW_STAGE_REMINDER, STEP_OUTPUT_REMINDER, withNewStageReminder } from "@vulkara/core/session/runner/step-output"
+import {
+  currentStepGroupMissingTitle,
+  MISSING_STEP_TITLE_REMINDER,
+  NEW_STAGE_REMINDER,
+  STEP_OUTPUT_REMINDER,
+  withMissingStepTitleReminder,
+  withNewStageReminder,
+} from "@vulkara/core/session/runner/step-output"
 import { DateTime } from "effect"
 
 const created = DateTime.makeUnsafe(0)
@@ -143,6 +150,84 @@ test("reminds only the request whose last message is a user message", () => {
   expect(withNewStageReminder([user])).toEqual([user, Message.user(NEW_STAGE_REMINDER)])
   expect(withNewStageReminder([user, assistant])).toEqual([user, assistant])
   expect(withNewStageReminder([user, assistant, user])).toEqual([user, assistant, user, Message.user(NEW_STAGE_REMINDER)])
+})
+
+const stepUser = (value: string) =>
+  SessionMessage.User.make({ id: id(value), type: "user", text: "看看脚本", time: { created } })
+
+const stepAssistant = (value: string, content: SessionMessage.Assistant["content"], title?: string) =>
+  SessionMessage.Assistant.make({
+    id: id(value),
+    type: "assistant",
+    agent: "build" as SessionMessage.Assistant["agent"],
+    model,
+    content,
+    ...(title === undefined ? {} : { metadata: { stepTitle: title } }),
+    finish: "tool-calls",
+    time: { created, completed: created },
+  })
+
+const stepReasoning = (text: string) => SessionMessage.AssistantReasoning.make({ type: "reasoning", text })
+const stepText = (text: string) => SessionMessage.AssistantText.make({ type: "text", text })
+const stepTool = (callID: string) => toolMessage(callID, "内容")
+
+test("forces a title when the trailing work group lost its title to the opening thought", () => {
+  const user = stepUser("u")
+  const titled = stepAssistant(
+    "a",
+    [stepReasoning("先看脚本"), stepText("我先读取脚本。"), stepTool("call_1")],
+    "读取配置",
+  )
+  const history = [user, titled]
+
+  expect(currentStepGroupMissingTitle(history)).toBe(true)
+  const messages = [Message.user("看看脚本")]
+  expect(withMissingStepTitleReminder(messages, history)).toEqual([
+    ...messages,
+    Message.user(MISSING_STEP_TITLE_REMINDER),
+  ])
+  expect(MISSING_STEP_TITLE_REMINDER).toContain("当前步骤组还没有生成标题")
+  expect(MISSING_STEP_TITLE_REMINDER).toContain("do NOT add a visible body paragraph")
+  expect(MISSING_STEP_TITLE_REMINDER).toContain("final answer to the user")
+})
+
+test("stops asking once a title-only reply names the current group", () => {
+  const user = stepUser("u")
+  const first = stepAssistant(
+    "a",
+    [stepReasoning("先看脚本"), stepText("我先读取脚本。"), stepTool("call_1")],
+    "读取配置",
+  )
+  const backfill = stepAssistant("b", [stepReasoning("继续核实"), stepText(""), stepTool("call_2")], "继续核实配置")
+
+  expect(currentStepGroupMissingTitle([user, first])).toBe(true)
+  expect(currentStepGroupMissingTitle([user, first, backfill])).toBe(false)
+  const messages = [Message.user("看看脚本")]
+  expect(withMissingStepTitleReminder(messages, [user, first, backfill])).toBe(messages)
+})
+
+test("does not ask when the current group already carries a title", () => {
+  const user = stepUser("u")
+  const thoughtAndWork = stepAssistant("a", [stepReasoning("先看脚本"), stepTool("call_1")], "读取配置")
+  const laterStage = stepAssistant(
+    "b",
+    [stepReasoning("进入验证"), stepText("现在运行测试。"), stepTool("call_2")],
+    "运行测试",
+  )
+
+  expect(currentStepGroupMissingTitle([user, thoughtAndWork])).toBe(false)
+  expect(currentStepGroupMissingTitle([user, thoughtAndWork, laterStage])).toBe(false)
+})
+
+test("treats malformed or absent titles as missing and ignores a fresh user turn", () => {
+  const user = stepUser("u")
+  const untitled = stepAssistant("a", [stepReasoning("先看脚本"), stepTool("call_1")], "   ")
+  const plain = stepAssistant("b", [stepTool("call_2")])
+
+  expect(currentStepGroupMissingTitle([user, untitled])).toBe(true)
+  expect(currentStepGroupMissingTitle([user, plain])).toBe(true)
+  expect(currentStepGroupMissingTitle([user, untitled, stepUser("u2")])).toBe(false)
+  expect(currentStepGroupMissingTitle([user, stepAssistant("c", [stepText("只回复正文。")])])).toBe(false)
 })
 
 test("the previous request is a byte prefix of the next request", () => {
