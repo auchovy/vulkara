@@ -55,7 +55,7 @@
   --color-composer: #fffbf5;
   --replica-composer-fill: #fffbf5;
   --color-hover: rgb(44 34 24 / 5%);
-  --color-selected: #e8e8e8;
+  --color-selected: #fffbf5;
   --color-muted-surface: #f3efe6;
   --color-border: rgb(122 90 50 / 18%);
   --color-divider: rgb(122 90 50 / 9%);
@@ -168,7 +168,7 @@ html[data-os="windows"] {
   --color-composer: #1c1b18;
   --replica-composer-fill: #1c1b18;
   --color-hover: rgb(255 244 235 / 8%);
-  --color-selected: #353638;
+  --color-selected: rgb(255 244 235 / 10%);
   --color-muted-surface: #171614;
   --color-border: rgb(255 244 235 / 10%);
   --color-divider: rgb(255 244 235 / 9%);
@@ -232,7 +232,7 @@ html[data-replica-window="translucent"][data-color-scheme="dark"] [data-replica]
   /* The glass group above redeclares these as ink washes for the light theme; without this pair a dark window
      inherits the 5% black hover and every button's fill disappears on the near-black chrome. */
   --color-hover: rgb(255 244 235 / 8%);
-  --color-selected: #353638;
+  --color-selected: rgb(255 244 235 / 10%);
 }
 
 /* 实现 A 的窗户是纯中性灰：面板与抬升面只差明度，没有任何色相偏移。之前那层「受光」蓝紫渐变把导航面染成了
@@ -639,7 +639,7 @@ html[data-replica-window="translucent"] [data-slot="replica-titlebar"][data-empt
    itself so the conversation beside it keeps its tokens untouched. */
 [data-slot="replica-sidebar"] {
   --color-hover: rgb(44 34 24 / 6%);
-  --color-selected: #e8e8e8;
+  --color-selected: #fffbf5;
   --color-text-secondary: #666666;
   --color-text-tertiary: #8a8a8a;
   --color-icon-secondary: #8a8a8a;
@@ -647,7 +647,7 @@ html[data-replica-window="translucent"] [data-slot="replica-titlebar"][data-empt
 
 html[data-color-scheme="dark"] [data-slot="replica-sidebar"] {
   --color-hover: rgb(255 244 235 / 8%);
-  --color-selected: #353638;
+  --color-selected: rgb(255 244 235 / 10%);
   --color-text-secondary: #c2c2c2;
   --color-text-tertiary: #8f8f8f;
   --color-icon-secondary: #8f8f8f;
