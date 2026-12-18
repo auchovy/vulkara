@@ -318,7 +318,7 @@ describe("answer projection", () => {
     })
 
     const groups = [...snapshot.groups.values()]
-    expect(groups.map((group) => group.title)).toEqual(["正在搜索 Foo 代码", "正在搜索 Foo 代码"])
+    expect(groups.map((group) => group.title)).toEqual(["正在搜索 Foo 代码", undefined])
     expect(groups[0]?.members).toEqual(["reasoning:msg_2:0"])
     expect(groups[1]?.members).toEqual(["tool:msg_2:tool_1"])
   })
@@ -341,7 +341,7 @@ describe("answer projection", () => {
 
     expect(childrenOf(snapshot, 1).map((child) => child.kind)).toEqual(["group", "node", "group"])
     const groups = [...snapshot.groups.values()]
-    expect(groups.map((group) => group.title)).toEqual(["继续处理", "继续处理"])
+    expect(groups.map((group) => group.title)).toEqual(["继续处理", undefined])
     expect(groups[0]?.members).toEqual(["notice:msg_note", "reasoning:msg_2:0"])
     expect(groups[1]?.members).toEqual(["tool:msg_2:tool_1"])
   })
@@ -377,7 +377,7 @@ describe("answer projection", () => {
 
     expect(childrenOf(snapshot, 1).map((child) => child.kind)).toEqual(["group", "node", "group"])
     const groups = [...snapshot.groups.values()]
-    expect(groups.map((group) => group.title)).toEqual(["运行测试", "运行测试"])
+    expect(groups.map((group) => group.title)).toEqual(["运行测试", undefined])
     expect(groups[0]?.members).toEqual(["reasoning:msg_2:0", "tool:msg_2:tool_1", "reasoning:msg_3:0"])
     expect(groups[1]?.members).toEqual(["tool:msg_3:tool_2"])
   })
@@ -428,7 +428,7 @@ describe("answer projection", () => {
       "group",
     ])
     const groups = [...snapshot.groups.values()]
-    expect(groups.map((group) => group.title)).toEqual(["核实逻辑", "核实逻辑", "查阅代码"])
+    expect(groups.map((group) => group.title)).toEqual(["核实逻辑", "查阅代码", undefined])
     expect(groups[0]?.members).toEqual(["reasoning:msg_2:0"])
     expect(groups[1]?.members).toEqual([
       "tool:msg_2:tool_1",
@@ -453,7 +453,7 @@ describe("answer projection", () => {
     expect(children.map((child) => child.kind)).toEqual(["group", "node", "group"])
 
     const groups = [...snapshot.groups.values()]
-    expect(groups.map((group) => group.title)).toEqual(["定位热点", "定位热点"])
+    expect(groups.map((group) => group.title)).toEqual(["定位热点", undefined])
     expect(groups.map((group) => group.closed)).toEqual([true, false])
     expect(groups[0]?.members).toEqual(["reasoning:msg_2:0"])
     expect(groups[1]?.members).toEqual(["tool:msg_2:tool_1", "reasoning:msg_3:0", "tool:msg_3:tool_2"])
@@ -532,7 +532,7 @@ describe("answer projection", () => {
 
     expect(childrenOf(withTool, 1).map((child) => child.kind)).toEqual(["group", "node", "group"])
     const withToolGroups = [...withTool.groups.values()]
-    expect(withToolGroups.map((group) => group.title)).toEqual(["正在搜索", "正在搜索"])
+    expect(withToolGroups.map((group) => group.title)).toEqual(["正在搜索", undefined])
     expect(withToolGroups[0]?.members).toEqual(["reasoning:msg_2:0"])
     expect(withToolGroups[1]?.members).toEqual(["tool:msg_2:tool_1"])
 

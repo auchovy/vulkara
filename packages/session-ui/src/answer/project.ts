@@ -1022,14 +1022,13 @@ export function projectTimeline(
     flush()
 
     for (const step of draft.titles) {
-      const containing = runs.filter((run) => run.members.some((member) => member.messageID === step.messageID))
-
-      if (containing.length === 0) continue
-
-      // Every group the step produced carries its title, including a group a reply text split off inside the same
-      // message. A later step can fall back onto a group whose rows belong to an earlier step; the heading stays
+      // A step title names the stage that leads up to the step's reply text: the group holding the step's
+      // first process row. Reply text ends that stage, so work after it stays untitled for the next step to
+      // name. A later step can fall back onto a group whose rows belong to an earlier step; the heading stays
       // with the first titled step that owns the run instead of renaming it.
-      for (const run of containing) if (!titlesByGroup.has(run.key)) titlesByGroup.set(run.key, step.title)
+      const target = runs.find((run) => run.members.some((member) => member.messageID === step.messageID))
+
+      if (target && !titlesByGroup.has(target.key)) titlesByGroup.set(target.key, step.title)
     }
 
     // A group is live while the running turn has nothing after it but replies: those replies are the same
