@@ -46,12 +46,11 @@ export function createTimelineModel(input: { session: Pick<SessionModel, "identi
 
     if (!id || (!resource.loading && resource.latest === id)) return true
 
-    // Show the loaded tail while the leading turn fills in. Undelivered inbox rows load with the inbox, not the
-    // transcript, so alone they are no tail; a first prompt shows through its handoff.
-    return (
-      data.session.message.list(id).some((message) => !data.session.input.has(id, message.id)) ||
-      !!getSessionMessageHandoff(input.session.identity.sessionKey())
-    )
+    // Only a transcript whose first read has settled is complete enough to show. Live events can insert the
+    // running step before the history read answers; rendering that tail alone shows the session as a single
+    // step with every earlier message missing until the read lands. Undelivered inbox rows load with the inbox,
+    // not the transcript, so a first prompt shows through its handoff instead.
+    return data.session.message.settled(id) || !!getSessionMessageHandoff(input.session.identity.sessionKey())
   })
 
   const more = () => {

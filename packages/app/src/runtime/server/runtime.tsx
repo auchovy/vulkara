@@ -204,7 +204,7 @@ function createServerController(
 
   const source = createData({
     api: () => sdk.api,
-    initialMessageLimit: () => 20,
+    initialMessageLimit: () => 50,
     event: {
       on: sdk.event.on,
       listen: (handler) => sdk.event.listen((event) => handler({ name: event.type, details: event })),
