@@ -227,7 +227,7 @@ export function createCodeDecoration(editor: HTMLElement) {
   // A rendered unit is frozen as a whole, markers included. Parsing only the gaps between them keeps a newly
   // typed tick or fence from pairing with an already rendered one, and keeps an old chip or block intact when
   // syntax outside it changes.
-  const view = (text: string, caret?: number) => collect(text, domFrozenPlan(editor, text), caret)
+  const view = (text: string) => collect(text, domFrozenPlan(editor, text))
 
   const undecorate = (restoreCaret = true) => {
     const decorated = Array.from(
@@ -309,17 +309,6 @@ export function createCodeDecoration(editor: HTMLElement) {
   // Render from the end of the draft, so wrapping one fragment cannot move the offsets of the next one.
   const firstToLast = (a: Segment, b: Segment) => b.start - a.start
 
-  const currentCaret = () => {
-    const selection = window.getSelection()
-
-    if (!selection?.rangeCount || !selection.isCollapsed) return
-    const node = selection.anchorNode
-
-    if (!node || !editor.contains(node)) return
-
-    return textOffset(editor, node, selection.anchorOffset)
-  }
-
   const decorate = () => {
     if (disposed || composing) return
 
@@ -331,7 +320,7 @@ export function createCodeDecoration(editor: HTMLElement) {
 
       const needsDecoration =
         clean.includes("`") &&
-        collect(clean, { fixed: [], segments: [] }, currentCaret()).some(
+        collect(clean, { fixed: [], segments: [] }).some(
           (segment) => segment.kind === "fence" || segment.kind === "tick",
         )
 
@@ -341,7 +330,7 @@ export function createCodeDecoration(editor: HTMLElement) {
     const caret = capture(editor, true)
     stripPlaceholders()
     const text = editor.textContent ?? ""
-    const segments = view(text, caret?.start)
+    const segments = view(text)
     const fences = segments.filter((segment) => segment.kind === "fence")
     const ticks = segments.filter((segment) => segment.kind === "tick")
     const blocks = segments.filter((segment) => segment.kind === "block")
@@ -559,56 +548,7 @@ export function createCodeDecoration(editor: HTMLElement) {
 
     const close = found.close
 
-    if (!close) {
-      // An open block has no closing line yet: close it so the caret lands on a line after the block.
-      const opener = /^[ \t]*(`{3,})/.exec(found.open?.textContent ?? "")
-      const fence = opener?.[1] ?? "```"
-      const rest = source.slice(end)
-      const needsLeadingNewline = end > 0 && source[end - 1] !== "\n"
-      const fenceLine = `${needsLeadingNewline ? "\n" : ""}${fence}`
-      const range = document.createRange()
-      range.setStartAfter(found.block)
-      range.collapse(true)
-
-      if (!rest) {
-        const insert = `${fenceLine}\n${PLACEHOLDER}`
-        const line = document.createTextNode(insert)
-        range.insertNode(line)
-        selection.setBaseAndExtent(line, insert.length - 1, line, insert.length - 1)
-      } else {
-        const lead = /^\s*/.exec(rest)?.[0] ?? ""
-        const after = rest.slice(lead.length)
-
-        if (after) {
-          // Another rendered unit follows: close this block before it and leave a caret line between.
-          range.insertNode(document.createTextNode(fenceLine))
-
-          const anchor = document.createTextNode(
-            lead.includes("\n") ? `${PLACEHOLDER}\n` : `\n${PLACEHOLDER}\n`,
-          )
-
-          const next = nextElementSibling(found.block)
-
-          if (next?.parentElement) next.parentElement.insertBefore(anchor, next)
-          else editor.appendChild(anchor)
-          const offset = lead.includes("\n") ? 0 : 1
-          selection.setBaseAndExtent(anchor, offset, anchor, offset)
-        } else {
-          // Trailing whitespace after the block stays: an existing newline ends the closing fence line
-          // instead of becoming an extra blank line after it.
-          range.insertNode(document.createTextNode(fenceLine))
-          const anchor = document.createTextNode(rest.includes("\n") ? PLACEHOLDER : `\n${PLACEHOLDER}`)
-          editor.appendChild(anchor)
-          const offset = rest.includes("\n") ? 0 : 1
-          selection.setBaseAndExtent(anchor, offset, anchor, offset)
-        }
-      }
-
-      editor.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertLineBreak" }))
-      decorate()
-
-      return true
-    }
+    if (!close) return false
 
     const fenceEnd = elementEnd(editor, close)
 
@@ -990,37 +930,34 @@ export function createCodeDecoration(editor: HTMLElement) {
         const source = editor.textContent ?? ""
 
         if (source.includes("```")) {
-          const removed = emptyFenceRange(view(source), source)
+          const caretRange = document.createRange()
+          caretRange.selectNodeContents(editor)
+          caretRange.setEnd(selection.anchorNode!, selection.anchorOffset)
+          const caret = caretRange.toString().length
+          const removed = emptyFenceRange(view(source), source, caret)
 
           if (removed) {
-            const caretRange = document.createRange()
-            caretRange.selectNodeContents(editor)
-            caretRange.setEnd(selection.anchorNode!, selection.anchorOffset)
-            const caret = caretRange.toString().length
+            event.preventDefault()
+            undecorate(false)
+            const nodes = textNodes(editor)
+            const start = point(nodes, removed.start)
+            const end = endPoint(nodes, removed.end)
 
-            if (caret >= removed.start && caret <= removed.end) {
-              event.preventDefault()
-              undecorate(false)
-              const nodes = textNodes(editor)
-              const start = point(nodes, removed.start)
-              const end = endPoint(nodes, removed.end)
+            if (start && end) {
+              const range = document.createRange()
+              range.setStart(start.node, start.offset)
+              range.setEnd(end.node, end.offset)
+              range.deleteContents()
 
-              if (start && end) {
-                const range = document.createRange()
-                range.setStart(start.node, start.offset)
-                range.setEnd(end.node, end.offset)
-                range.deleteContents()
+              const at = point(textNodes(editor), removed.start)
 
-                const at = point(textNodes(editor), removed.start)
-
-                if (at) selection.setBaseAndExtent(at.node, at.offset, at.node, at.offset)
-              } else {
-                const at = placePoint(removed.start, true)
-                selection.setBaseAndExtent(at.node, at.offset, at.node, at.offset)
-              }
-
-              editor.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" }))
+              if (at) selection.setBaseAndExtent(at.node, at.offset, at.node, at.offset)
+            } else {
+              const at = placePoint(removed.start, true)
+              selection.setBaseAndExtent(at.node, at.offset, at.node, at.offset)
             }
+
+            editor.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" }))
           }
         }
       }
@@ -1475,10 +1412,6 @@ export function createCodeDecoration(editor: HTMLElement) {
   }
 }
 
-/**
- * Segments for the whole draft: every already-rendered unit stays frozen as one opaque range (markers and
- * contents together), while each gap between them is parsed from scratch.
- */
 function fenceLanguage(text: string, block: Segment, segments: Segment[]) {
   const open = segments.find(
     (segment) => segment.kind === "fence" && segment.start < segment.end && segment.end === block.start,
@@ -1495,7 +1428,11 @@ function tokenHighlightName(color: string | undefined) {
   return name ? `${TOKEN_HIGHLIGHT_PREFIX}${name}` : undefined
 }
 
-function collect(text: string, plan: FrozenPlan, caret?: number): Segment[] {
+/**
+ * Segments for the whole draft: every already-rendered unit stays frozen as one opaque range (markers and
+ * contents together), while each gap between them is parsed from scratch.
+ */
+function collect(text: string, plan: FrozenPlan): Segment[] {
   const segments = [...plan.segments]
   let offset = 0
 
@@ -1505,69 +1442,70 @@ function collect(text: string, plan: FrozenPlan, caret?: number): Segment[] {
 
     if (end <= start) continue
 
-    if (offset < start) collectGap(text, offset, start, segments, caret)
+    if (offset < start) collectGap(text, offset, start, segments)
     offset = end
   }
 
-  if (offset < text.length) collectGap(text, offset, text.length, segments, caret)
+  if (offset < text.length) collectGap(text, offset, text.length, segments)
 
   return segments
 }
 
-function collectGap(text: string, from: number, to: number, segments: Segment[], caret?: number) {
+function collectGap(text: string, from: number, to: number, segments: Segment[]) {
   let position = from
-  let fence: number | undefined
-  let bodyStart: number | undefined
+
+  while (position < to) {
+    const newline = text.indexOf("\n", position)
+    const hasNewline = newline >= 0 && newline < to
+    const lineEnd = hasNewline ? newline : to
+    const lineStart = position
+    const atStart = lineStart === 0 || text[lineStart - 1] === "\n"
+    const line = text.slice(lineStart, lineEnd)
+    const open = atStart ? /^[ \t]*(`{3,})/.exec(line) : null
+
+    if (open && hasNewline) {
+      const bodyStart = lineEnd + 1
+      const close = findClosingFence(text, bodyStart, to, open[1]!.length)
+
+      if (close) {
+        const boundary = Math.max(bodyStart, close.lineStart - 1)
+        segments.push({ kind: "fence", start: lineStart, end: bodyStart })
+        segments.push({ kind: "block", start: bodyStart, end: boundary })
+        segments.push({ kind: "fence", start: boundary, end: close.after })
+        position = close.after
+        continue
+      }
+
+      // An unclosed opening fence stays literal text; a shorter fence line inside its would-be body
+      // must not open a separate block.
+      return
+    }
+
+    collectInline(line, lineStart, segments)
+
+    if (!hasNewline) break
+    position = newline + 1
+  }
+}
+
+function findClosingFence(text: string, from: number, to: number, fenceLength: number) {
+  let position = from
 
   while (position <= to) {
     const newline = text.indexOf("\n", position)
     const hasNewline = newline >= 0 && newline < to
     const lineEnd = hasNewline ? newline : to
-    const lineStart = position
-    const after = hasNewline ? lineEnd + 1 : lineEnd
-    const atStart = lineStart === 0 || text[lineStart - 1] === "\n"
     const atEnd = hasNewline || lineEnd === text.length
-    const line = text.slice(lineStart, lineEnd)
 
-    if (fence === undefined) {
-      const open = /^[ \t]*(`{3,})/.exec(line)
-      // A run with no line break after it is still the line the user is typing on: keep it as plain text
-      // until the line is committed, so a language tag or a longer nested run reaches the draft intact.
-      // The caret still standing on that line means the user is not done with it either, even when a
-      // following line already exists.
-      const caretOnLine = caret !== undefined && caret >= lineStart && caret <= lineEnd
+    if (atEnd) {
+      const close = /^[ \t]*(`{3,})[ \t\u200B]*$/.exec(text.slice(position, lineEnd))
 
-      if (open && atStart && atEnd && hasNewline && !caretOnLine) {
-        fence = open[1]!.length
-        bodyStart = after
-        // The fence line's own line break belongs to the marker too, so hiding it removes the whole line box
-        // instead of leaving an empty line above the block.
-        segments.push({ kind: "fence", start: lineStart, end: after })
-      } else {
-        collectInline(line, lineStart, segments)
-      }
-    } else {
-      const close = /^[ \t]*(`{3,})[ \t\u200B]*$/.exec(line)
-
-      if (close && close[1]!.length >= fence && atStart && atEnd) {
-        // The line break in front of the closing fence belongs to the marker, so the body stops before it.
-        const boundary = Math.max(bodyStart!, lineStart - 1)
-        segments.push({ kind: "block", start: bodyStart!, end: boundary })
-        segments.push({ kind: "fence", start: boundary, end: after })
-        fence = undefined
-        bodyStart = undefined
-      }
+      if (close && close[1]!.length >= fenceLength)
+        return { lineStart: position, after: hasNewline ? lineEnd + 1 : lineEnd }
     }
 
     if (!hasNewline) break
     position = newline + 1
-  }
-
-  if (fence !== undefined && bodyStart !== undefined) {
-    // An open fence runs to the end of the draft (or to the next frozen unit), blank lines included, so a
-    // newline typed at the end stays inside the block instead of moving the caret out of it.
-    const end = Math.max(bodyStart, to)
-    segments.push({ kind: "block", start: bodyStart, end })
   }
 }
 
@@ -1618,31 +1556,29 @@ function touchesSyntax(previous: string, next: string) {
   return /[`\n]/.test(changed)
 }
 
-/** The source range of an empty fenced block: both fence lines and the blank body between them. */
-function emptyFenceRange(segments: Segment[], source: string) {
-  const block = segments.find((segment) => segment.kind === "block" && isEmptyBlock(source, segment))
+/** The source range of an empty closed fenced block that contains the caret, or undefined. */
+function emptyFenceRange(segments: Segment[], source: string, caret: number) {
+  for (const block of segments) {
+    if (block.kind !== "block" || !isEmptyBlock(source, block)) continue
 
-  if (!block) return
+    const open = segments.find(
+      (segment) => segment.kind === "fence" && segment.start < segment.end && segment.end === block.start,
+    )
 
-  const open = segments.find((segment) => segment.kind === "fence" && segment.end === block.start)
+    const close = segments.find(
+      (segment) => segment.kind === "fence" && segment.start === block.end && segment.end > block.end,
+    )
 
-  if (!open) return
+    if (!open || !close) continue
 
-  const close = segments.find((segment) => segment.kind === "fence" && segment.start === block.end)
+    const range = { start: open.start, end: close.end }
 
-  if (close) return { start: open.start, end: close.end }
-
-  // An open block has no closing fence yet; removing its empty body also removes the fence line and
-  // any blank lines after it, up to the next rendered unit or the end of the draft.
-  let end = block.end
-
-  while (end < source.length && /[\s\u200B]/.test(source[end]!)) end++
-
-  return { start: open.start, end }
+    if (caret >= range.start && caret <= range.end) return range
+  }
 }
 
 function isEmptyBlock(source: string, segment: Segment) {
-  return isBlank(source.slice(segment.start, segment.end))
+  return source.slice(segment.start, segment.end).replaceAll(PLACEHOLDER, "") === ""
 }
 
 function isBlank(text: string) {
@@ -1938,8 +1874,7 @@ function elementRange(editor: HTMLElement, element: Element) {
 
 /**
  * Rendered units from the DOM, with every fence and tick included in the fixed range so an unrelated edit
- * can never pair with their syntax. A block without a closing fence is rescanned for one line, because
- * typing a closing fence turns an open block into a closed one.
+ * can never pair with their syntax. Only closed blocks with both fences are frozen.
  */
 function domFrozenPlan(editor: HTMLElement, text: string): FrozenPlan {
   const fixed: Guard[] = []
@@ -1958,52 +1893,20 @@ function domFrozenPlan(editor: HTMLElement, text: string): FrozenPlan {
 
     if (!opener) continue
 
-    let close = adjacent(block, "next", "[data-md-marker-block]")
+    const close = adjacent(block, "next", "[data-md-marker-block]")
 
-    if (close && isOpeningFence(close)) close = undefined
+    if (!close || isOpeningFence(close)) continue
 
-    if (close) {
-      const closeRange = elementRange(editor, close)
+    const closeRange = elementRange(editor, close)
 
-      if (!closeRange || contentRange.end !== closeRange.start) continue
+    if (!closeRange || contentRange.end !== closeRange.start) continue
 
-      fixed.push({ start: openRange.start, end: closeRange.end })
-      segments.push(
-        { kind: "fence", start: openRange.start, end: openRange.end },
-        { kind: "block", start: contentRange.start, end: contentRange.end },
-        { kind: "fence", start: closeRange.start, end: closeRange.end },
-      )
-      continue
-    }
-
-    // An open block ends where the next rendered unit begins, never inside it.
-    let limit = text.length
-
-    for (let sibling = block.nextSibling; sibling; sibling = sibling.nextSibling) {
-      if (!(sibling instanceof HTMLElement)) continue
-
-      if (!isDecoration(sibling)) continue
-      limit = elementStart(editor, sibling) ?? text.length
-      break
-    }
-
-    const closed = scanOpenBlock(text, contentRange.start, opener[1]!.length, limit)
-
-    if (closed) {
-      fixed.push({ start: openRange.start, end: closed.closeEnd })
-      segments.push(
-        { kind: "fence", start: openRange.start, end: openRange.end },
-        { kind: "block", start: contentRange.start, end: closed.blockEnd },
-        { kind: "fence", start: closed.closeStart, end: closed.closeEnd },
-      )
-    } else {
-      const end = Math.max(contentRange.start, limit)
-      fixed.push({ start: openRange.start, end })
-      segments.push(
-        { kind: "fence", start: openRange.start, end: openRange.end },
-        { kind: "block", start: contentRange.start, end },
-      )
-    }
+    fixed.push({ start: openRange.start, end: closeRange.end })
+    segments.push(
+      { kind: "fence", start: openRange.start, end: openRange.end },
+      { kind: "block", start: contentRange.start, end: contentRange.end },
+      { kind: "fence", start: closeRange.start, end: closeRange.end },
+    )
   }
 
   for (const chip of Array.from(editor.querySelectorAll<HTMLElement>("[data-md-code]"))) {
@@ -2040,36 +1943,6 @@ function domFrozenPlan(editor: HTMLElement, text: string): FrozenPlan {
   fixed.sort((a, b) => a.start - b.start)
 
   return { fixed, segments }
-}
-
-function scanOpenBlock(text: string, contentStart: number, fenceLength: number, limit: number) {
-  let position = contentStart
-
-  while (position <= limit) {
-    const newline = text.indexOf("\n", position)
-    const hasNewline = newline >= 0 && newline < limit
-    const lineEnd = hasNewline ? newline : limit
-    const line = text.slice(position, lineEnd)
-    const close = /^[ \t]*(`{3,})[ \t\u200B]*$/.exec(line)
-
-    if (close && close[1]!.length >= fenceLength) {
-      const boundary = Math.max(contentStart, position - 1)
-
-      return { blockEnd: boundary, closeStart: boundary, closeEnd: hasNewline ? lineEnd + 1 : lineEnd }
-    }
-
-    if (!hasNewline) break
-    position = newline + 1
-  }
-}
-
-function isDecoration(element: HTMLElement) {
-  return (
-    element.dataset.mdMarker !== undefined ||
-    element.dataset.mdMarkerBlock !== undefined ||
-    element.dataset.mdCode !== undefined ||
-    element.dataset.mdCodeBlock !== undefined
-  )
 }
 
 function isOpeningFence(element: HTMLElement) {

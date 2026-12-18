@@ -829,26 +829,23 @@ async function typeFenceLines(input: Locator, page: Page, lines: string[]) {
 }
 
 for (const fence of ["```js", "```"]) {
-  story(`keeps typing after a committed ${fence} out of the hidden fence line`, async ({ mount, page }) => {
+  story(`keeps an unclosed ${fence} as plain text until a closing fence arrives`, async ({ mount, page }) => {
     const component = await mount("vulkara-composer-flow--empty-draft")
     const input = component.getByRole("textbox", { name: "Prompt", exact: true })
     await input.click()
     await page.keyboard.type(fence)
     await page.keyboard.press("Shift+Enter")
-    // The idle render runs before the next key: this is the caret the user types into. Inside the
-    // transparent fence marker it paints the body invisible.
     await page.waitForTimeout(300)
-    expect(
-      await input.evaluate(() => {
-        const node = window.getSelection()?.anchorNode
-        const element = node instanceof Element ? node : node?.parentElement
-
-        return !!element?.closest("[data-md-marker], [data-md-marker-block]")
-      }),
-    ).toBe(false)
+    await expect(input.locator("[data-md-code-block]")).toHaveCount(0)
+    await expect(input.locator("[data-md-marker-block]")).toHaveCount(0)
 
     await page.keyboard.type("hello")
-    await expect(input.locator("[data-md-code-block]")).toHaveText("hello")
+    await page.keyboard.press("Shift+Enter")
+    await page.keyboard.type("```")
+    await page.waitForTimeout(300)
+
+    await expect(input.locator("[data-md-code-block]")).toHaveCount(1)
+    await expect(input.locator("[data-md-code-block]")).toContainText("hello")
   })
 }
 
@@ -871,7 +868,7 @@ story("keeps a longer nested fence intact while typing", async ({ mount, page })
   await expect(input.locator("[data-md-code-block]")).toHaveText("```js\nconst a = 1\n```")
 })
 
-story("keeps a shorter fence line visible inside a longer open fence", async ({ mount, page }) => {
+story("keeps a shorter fence line visible inside a longer closed fence", async ({ mount, page }) => {
   const component = await mount("vulkara-composer-flow--empty-draft")
   const input = component.getByRole("textbox", { name: "Prompt", exact: true })
   await typeFenceLines(input, page, ["````md", "```js", "x"])
@@ -880,12 +877,16 @@ story("keeps a shorter fence line visible inside a longer open fence", async ({ 
   // A three-tick run cannot close a four-tick fence, so this line is body text. Treating it as the
   // closing fence hid the whole line, and the character typed after it never showed up.
   await page.keyboard.type("```")
-  // Let the idle render run: that is where the shorter run used to be taken for the closing fence.
   await page.waitForTimeout(400)
   await page.keyboard.type("y")
+  await page.keyboard.press("Shift+Enter")
+  await page.keyboard.type("````")
+  await page.waitForTimeout(300)
 
-  await expect(input).toHaveText("````md\n```js\nx\n```y")
-  await expect(input.locator("[data-md-code-block]")).toHaveText("```js\nx\n```y")
+  const block = input.locator("[data-md-code-block]")
+  await expect(block).toHaveCount(1)
+  await expect(block).toContainText("```js")
+  await expect(block).toContainText("```y")
 })
 
 story("keeps a lone run of ticks visible while typing", async ({ mount, page }) => {
@@ -1021,14 +1022,44 @@ story("keeps the caret after an inline chip while typing continues", async ({ mo
   ).toBe(4)
 })
 
-story("keeps a lone fence open without inserting a closing fence", async ({ mount, page }) => {
+story("keeps a lone fence as plain text without inserting a closing fence", async ({ mount, page }) => {
   const component = await mount("vulkara-composer-flow--empty-draft")
   const input = component.getByRole("textbox", { name: "Prompt", exact: true })
   await typeFenceLines(input, page, ["```", "code"])
 
   await expect(input).toHaveText("```\ncode")
-  await expect(input.locator("[data-md-code-block]")).toHaveText("code")
-  await expect(input.locator("[data-md-marker-block]")).toHaveCount(1)
+  await expect(input.locator("[data-md-code-block]")).toHaveCount(0)
+  await expect(input.locator("[data-md-marker-block]")).toHaveCount(0)
+})
+
+story("keeps a committed fence line plain when the caret leaves it", async ({ mount, page }) => {
+  const component = await mount("vulkara-composer-flow--empty-draft")
+  const input = component.getByRole("textbox", { name: "Prompt", exact: true })
+  await input.click()
+  await page.keyboard.type("aaa")
+  await page.keyboard.press("Shift+Enter")
+  await page.keyboard.type("```")
+  await page.keyboard.press("Shift+Enter")
+  await page.waitForTimeout(300)
+  await input.evaluate((element) => {
+    const text = element.firstChild
+
+    if (!(text instanceof Text)) return
+
+    element.focus()
+    const range = document.createRange()
+    range.setStart(text, 0)
+    range.collapse(true)
+    const selection = window.getSelection()
+    selection?.removeAllRanges()
+    selection?.addRange(range)
+  })
+  await page.keyboard.press("Shift+Enter")
+  await page.waitForTimeout(300)
+
+  await expect(input.locator("[data-md-code-block]")).toHaveCount(0)
+  await expect(input.locator("[data-md-marker-block]")).toHaveCount(0)
+  await expect(input).toContainText("aaa")
 })
 
 const syntaxHighlightCases: [language: string, code: string, token: string, highlighted: string][] = [
@@ -1068,21 +1099,31 @@ story("deletes an empty fenced block on backspace", async ({ mount, page }) => {
   await page.keyboard.type("```js")
   await page.keyboard.press("Shift+Enter")
   await page.waitForTimeout(300)
-  await expect(input.locator("[data-md-code-block]")).toHaveCount(1)
-
-  await page.keyboard.press("Backspace")
-  await expect(input).toHaveText("")
-  await expect(input.locator("[data-md-code-block]")).toHaveCount(0)
-
-  await page.keyboard.type("```js")
-  await page.keyboard.press("Shift+Enter")
-  await page.waitForTimeout(300)
   await page.keyboard.type("```")
   await page.waitForTimeout(300)
   await expect(input.locator("[data-md-code-block]")).toHaveCount(1)
 
   await page.keyboard.press("Backspace")
   await expect(input).toHaveText("")
+  await expect(input.locator("[data-md-code-block]")).toHaveCount(0)
+})
+
+story("edits whitespace inside a fenced block before deleting the block", async ({ mount, page }) => {
+  const component = await mount("vulkara-composer-flow--empty-draft")
+  const input = component.getByRole("textbox", { name: "Prompt", exact: true })
+  await typeFenceLines(input, page, ["```js", " ", "```"])
+  await page.waitForTimeout(300)
+  const block = input.locator("[data-md-code-block]")
+  await expect(block).toHaveCount(1)
+
+  await block.click()
+  await page.keyboard.press("End")
+  await page.keyboard.press("Backspace")
+  await page.waitForTimeout(300)
+  await expect(block).toHaveCount(1)
+  await expect(block).toHaveText("")
+
+  await page.keyboard.press("Backspace")
   await expect(input.locator("[data-md-code-block]")).toHaveCount(0)
 })
 
@@ -1107,20 +1148,18 @@ for (const [label, lines] of selectAllDeletes) {
   })
 }
 
-story("keeps shift+enter inside an open fenced block", async ({ mount, page }) => {
+story("keeps shift+enter inside a fenced block", async ({ mount, page }) => {
   const component = await mount("vulkara-composer-flow--empty-draft")
   const input = component.getByRole("textbox", { name: "Prompt", exact: true })
-  await input.click()
-  await page.keyboard.type("```js")
-  await page.keyboard.press("Shift+Enter")
-  await page.waitForTimeout(300)
-  await page.keyboard.type("const a = 1")
-  await page.keyboard.press("Shift+Enter")
-  await page.waitForTimeout(300)
-  await page.keyboard.type("const b = 2")
+  await typeFenceLines(input, page, ["```js", "const a = 1", "```"])
   await page.waitForTimeout(300)
 
   const block = input.locator("[data-md-code-block]")
+  await block.click()
+  await page.keyboard.press("End")
+  await page.keyboard.press("Shift+Enter")
+  await page.keyboard.type("const b = 2")
+  await page.waitForTimeout(300)
   await expect(block).toHaveCount(1)
   await expect(block).toContainText("const a = 1")
   await expect(block).toContainText("const b = 2")
