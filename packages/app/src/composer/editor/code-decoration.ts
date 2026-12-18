@@ -716,9 +716,13 @@ export function createCodeDecoration(editor: HTMLElement) {
 
     if (!node || !editor.contains(node)) return
 
-    if (node instanceof Text && node.data.length > 0) return
+    const marker = (node instanceof Element ? node : node.parentElement)?.closest(
+      "[data-md-marker], [data-md-marker-block]",
+    )
 
-    if (node instanceof Element && selection.getRangeAt(0).getBoundingClientRect().height > 0) return
+    if (!marker && node instanceof Text && node.data.length > 0) return
+
+    if (!marker && node instanceof Element && selection.getRangeAt(0).getBoundingClientRect().height > 0) return
     const position = textOffset(editor, node, selection.anchorOffset)
 
     if (position === undefined) return
@@ -1195,7 +1199,26 @@ export function createCodeDecoration(editor: HTMLElement) {
     )
   }
 
+  // Moving the caret onto the editor boundary before a leading hidden tick has no line box; give it a
+  // visible zero-width anchor once the browser finishes the navigation.
+  const onKeyUp = (event: KeyboardEvent) => {
+    if (composing) return
+
+    if (
+      event.key !== "ArrowLeft" &&
+      event.key !== "ArrowRight" &&
+      event.key !== "ArrowUp" &&
+      event.key !== "ArrowDown" &&
+      event.key !== "Home" &&
+      event.key !== "End"
+    )
+      return
+
+    ensureCaretBox()
+  }
+
   editor.addEventListener("input", onInput)
+  editor.addEventListener("keyup", onKeyUp)
   editor.addEventListener("beforeinput", onBeforeInput)
   // Capture phase: select-all has to run before the editor's own handler and the browser's block-scoped
   // behaviour.
@@ -1224,6 +1247,7 @@ export function createCodeDecoration(editor: HTMLElement) {
       disposed = true
       observer.disconnect()
       editor.removeEventListener("input", onInput)
+      editor.removeEventListener("keyup", onKeyUp)
       editor.removeEventListener("beforeinput", onBeforeInput)
       editor.removeEventListener("keydown", onKeyDown, true)
       editor.removeEventListener("compositionstart", onCompositionStart)

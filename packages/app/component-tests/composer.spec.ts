@@ -1173,6 +1173,29 @@ story("keeps shift+enter inside a fenced block", async ({ mount, page }) => {
   ).toBe(true)
 })
 
+story("keeps the caret visible when moving left of a leading inline chip", async ({ mount, page }) => {
+  const component = await mount("vulkara-composer-flow--empty-draft")
+  const input = component.getByRole("textbox", { name: "Prompt", exact: true })
+  await input.click()
+  await page.keyboard.type("`a`")
+  await page.waitForTimeout(300)
+
+  for (const _ of [1, 2, 3]) {
+    await page.keyboard.press("ArrowLeft")
+    expect(
+      await input.evaluate(() => {
+        const selection = window.getSelection()
+
+        return selection?.rangeCount ? selection.getRangeAt(0).getBoundingClientRect().height : 0
+      }),
+    ).toBeGreaterThan(0)
+  }
+
+  await expect(input.locator("[data-md-code]")).toHaveText("a")
+  await page.keyboard.type("x")
+  await expect(input).toHaveText("x`a`")
+})
+
 story("moves the caret into a block formed around existing content", async ({ mount, page }) => {
   const component = await mount("vulkara-composer-flow--empty-draft")
   const input = component.getByRole("textbox", { name: "Prompt", exact: true })
