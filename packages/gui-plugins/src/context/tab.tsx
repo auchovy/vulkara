@@ -1076,7 +1076,7 @@ export default function SessionContextTab(props: { session: MountedSession }) {
             class="overflow-hidden rounded-[10px] border border-v2-border-border-muted bg-v2-background-bg-base"
           >
             <div
-              class="grid h-7 items-center gap-x-1.5 bg-v2-background-bg-layer-01 px-2.5 text-[11px] text-v2-text-text-faint [&>*:nth-child(n+2)]:text-end"
+              class="grid h-7 items-center gap-x-1.5 bg-v2-background-bg-layer-01 px-2.5 text-[11px] text-v2-text-text-faint [&>*:not(:first-child)]:text-end"
               style={{ "grid-template-columns": callLayout().grid }}
             >
               <span>{ctx.t("calls.time")}</span>
@@ -1109,7 +1109,7 @@ export default function SessionContextTab(props: { session: MountedSession }) {
                     <>
                       <button
                         type="button"
-                        class="grid w-full items-center gap-x-1.5 border-b border-v2-border-border-muted px-2.5 text-start text-[12px] [&>*:nth-child(n+2)]:text-end last:border-b-0 hover:bg-v2-overlay-simple-overlay-hover"
+                        class="grid w-full items-center gap-x-1.5 border-b border-v2-border-border-muted px-2.5 text-start text-[12px] [&>*:not(:first-child)]:text-end last:border-b-0 hover:bg-v2-overlay-simple-overlay-hover"
                         classList={{
                           "h-[34px]": true,
                         }}

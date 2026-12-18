@@ -249,19 +249,24 @@
        flush in it. A heading opens a section, so it takes one step more air above and belongs to the block under it.
        The answer page's prompt bubble repeats this model; keep the two in step. */
     [data-component="markdown"] [data-markdown-block] > * {
-      margin-block: 0;
-    }
-
-    [data-component="markdown"] [data-markdown-block] > * + * {
-      margin-block-start: 8px;
+      margin-block: 8px 0;
     }
 
     [data-component="markdown"] [data-markdown-block] > :is(h1, h2, h3, h4, h5, h6) {
       margin-block-start: 16px;
     }
 
-    [data-component="markdown"] [data-markdown-block] > :is(h1, h2, h3, h4, h5, h6) + * {
-      margin-block-start: 6px;
+    /* A heading pulls the following block's 8px lead-in up to 6px with its bottom margin instead of a sibling
+       combinator; unanchored sibling selectors register a document-wide invalidation set in Blink, which restyles
+       the whole session layer whenever a layer node is inserted. `:last-child` leaves the block seam intact. */
+    [data-component="markdown"] [data-markdown-block] > :is(h1, h2, h3, h4, h5, h6):not(:last-child) {
+      margin-block-end: -2px;
+    }
+
+    [data-component="markdown"]
+      [data-markdown-block]
+      > :is(h1, h2, h3, h4, h5, h6):not(:last-child):has(+ :is(h1, h2, h3, h4, h5, h6)) {
+      margin-block-end: -10px;
     }
 
     [data-component="markdown"] [data-markdown-block] > :first-child {

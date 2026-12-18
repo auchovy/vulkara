@@ -1,6 +1,6 @@
 /* The queue rows are one list on the composer's own surface: a hairline separates each row from the row above, and the
    first row keeps no rule of its own, so a short queue does not open with a line hanging under the card's edge. */
-[data-slot="session-queue-list"] > div + div [data-component="session-queue-row"]::before {
+[data-slot="session-queue-list"] > div:not(:first-child) [data-component="session-queue-row"]::before {
   content: "";
   position: absolute;
   inset-inline: 6px;

@@ -161,8 +161,8 @@
   }
 
   /* A heading's own bottom margin sets the gap to its section, so a block's larger top margin can't push the heading away from it. */
-  :is(h1, h2, h3, h4, h5, h6) + :is(p, ul, ol, blockquote, [data-component]),
-  :is(h1, h2, h3, h4, h5, h6) + [data-component="markdown-code"] > :is(pre, [data-slot="markdown-code-content"]) {
+  [data-markdown-heading] + :is(p, ul, ol, blockquote, [data-component]),
+  [data-markdown-heading] + [data-component="markdown-code"] > :is(pre, [data-slot="markdown-code-content"]) {
     margin-top: 0;
   }
 
@@ -273,7 +273,7 @@
     margin: 0;
   }
 
-  li > p + p {
+  li > [data-markdown-p] + [data-markdown-p] {
     display: block;
     margin-top: 0.5rem;
   }
@@ -781,7 +781,9 @@
     font-weight: var(--font-weight-bold);
   }
 
-  tbody tr:nth-child(even) td {
+  /* The stripe sits on the row: a descendant type after `:nth-child` makes Blink mark the whole markdown subtree
+     on any insertion. `td` is transparent, so the row fill reads through the same cells. */
+  tbody tr:nth-child(even) {
     background: var(--v2-background-bg-layer-01);
   }
 

@@ -67,15 +67,11 @@
 /* One spacing model for the bubble's blocks: only the top edge carries a gap. Two neighbours can therefore never
    add their margins, the first block starts flush, and the last one ends flush inside the bubble's own padding. */
 .answer-scope [data-slot="user-message-text"] .answer-input-markdown [data-markdown-block] > * {
-  margin-block: 0;
-}
-
-.answer-scope [data-slot="user-message-text"] .answer-input-markdown [data-markdown-block] > * + * {
-  margin-block-start: 8px;
+  margin-block: 8px 0;
 }
 
 /* A heading opens a section, so it takes one step more air above and belongs to the block under it, which closes
-   the gap again. */
+   the gap again. The bottom margin replaces the sibling combinator for the same reason as the prompt bubble. */
 .answer-scope
   [data-slot="user-message-text"]
   .answer-input-markdown
@@ -88,9 +84,16 @@
   [data-slot="user-message-text"]
   .answer-input-markdown
   [data-markdown-block]
-  > :is(h1, h2, h3, h4, h5, h6)
-  + * {
-  margin-block-start: 6px;
+  > :is(h1, h2, h3, h4, h5, h6):not(:last-child) {
+  margin-block-end: -2px;
+}
+
+.answer-scope
+  [data-slot="user-message-text"]
+  .answer-input-markdown
+  [data-markdown-block]
+  > :is(h1, h2, h3, h4, h5, h6):not(:last-child):has(+ :is(h1, h2, h3, h4, h5, h6)) {
+  margin-block-end: -10px;
 }
 
 /* A prompt that opens with a heading keeps the bubble's own top padding as its only lead-in. This sits after the

@@ -50,6 +50,20 @@ if (typeof window !== "undefined" && purifier.isSupported) {
       return
     }
 
+    if (node instanceof HTMLElement) {
+      if (/^H[1-6]$/.test(node.tagName)) {
+        node.setAttribute("data-markdown-heading", "")
+
+        return
+      }
+
+      if (node.tagName === "P") {
+        node.setAttribute("data-markdown-p", "")
+
+        return
+      }
+    }
+
     if (!(node instanceof HTMLImageElement)) return
     // Local paths are not browser URLs. Keep them inert until the host reads them.
     node.removeAttribute("data-local-image")

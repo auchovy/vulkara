@@ -1283,8 +1283,8 @@
   box-shadow: none;
 }
 
-.kb-prose [data-component="markdown"] > :first-child > p:first-of-type::first-letter,
-.kb-prose [data-component="markdown"] > p:first-of-type::first-letter {
+.kb-prose [data-component="markdown"] > :first-child > p:not([data-markdown-p] ~ p)::first-letter,
+.kb-prose [data-component="markdown"] > p:not([data-markdown-p] ~ p)::first-letter {
   float: left;
   padding: 4px 8px 0 0;
   font-size: 3.05em;
