@@ -5,7 +5,7 @@ import { onCleanup } from "solid-js"
 const resize =
   typeof ResizeObserver === "undefined"
     ? undefined
-    : new ResizeObserver((entries) => entries.forEach((entry) => resyncSpinPhase(entry.target)))
+    : new ResizeObserver((entries) => resyncSpinPhases(entries.map((entry) => entry.target)))
 
 // Spinners scrolled or clipped out of view, or sized to nothing get `data-offscreen`, which their CSS uses to pause.
 // Coming back, they resume and re-pin to the shared phase. Unrendered targets (`display: none`, a parked
@@ -41,7 +41,7 @@ const visibility =
           })
 
         // Attribute writes invalidate style; applying every toggle first lets the pins below share one style flush.
-        targets.forEach((target) => resyncSpinPhase(target))
+        resyncSpinPhases(targets)
         entries.forEach((entry) =>
           listeners.get(entry.target)?.forEach((listener) => listener(entry.isIntersecting)),
         )
@@ -69,22 +69,37 @@ export function resyncSpinPhase(el: Element) {
   pinSpinPhase(el)
 }
 
+function resyncSpinPhases(elements: readonly Element[]) {
+  pinSpinPhases(elements.filter((el) => !el.hasAttribute("data-offscreen")))
+}
+
 // Starting every infinite loop at the document timeline's origin puts all instances of one animation in phase.
-export function pinSpinPhase(el: {
+// Reads all targets before writing any start time so `getAnimations` flushes their style together.
+export function pinSpinPhase(el: SpinPhaseTarget) {
+  pinSpinPhases([el])
+}
+
+function pinSpinPhases(elements: readonly SpinPhaseTarget[]) {
+  const animations = elements.flatMap((el) =>
+    el
+      .getAnimations({ subtree: true })
+      .filter(
+        (animation) =>
+          animation.playState !== "paused" &&
+          animation.effect?.getTiming().iterations === Infinity &&
+          animation.startTime !== 0,
+      ),
+  )
+
+  animations.forEach((animation) => {
+    animation.startTime = 0
+  })
+}
+
+type SpinPhaseTarget = {
   getAnimations(options: GetAnimationsOptions): {
     startTime: CSSNumberish | null
     playState: AnimationPlayState
     effect: { getTiming(): EffectTiming } | null
   }[]
-}) {
-  el.getAnimations({ subtree: true })
-    .filter(
-      (animation) =>
-        animation.playState !== "paused" &&
-        animation.effect?.getTiming().iterations === Infinity &&
-        animation.startTime !== 0,
-    )
-    .forEach((animation) => {
-      animation.startTime = 0
-    })
 }
