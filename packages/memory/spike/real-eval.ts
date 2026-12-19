@@ -19,9 +19,9 @@ import type { Embedder, MemoryRecord, MemoryType, Trigger } from "../src/index.j
  */
 const baseUrl = process.argv[2] ?? "http://127.0.0.1:18081"
 const databasePath = `${process.env.HOME ?? ""}/.local/share/vulkara/vulkara-local.db`
-const RECIPE = "bge-base-zh-v1.5-cls-l2-zh-query-prefix-1"
+const RECIPE = "bge-small-zh-v1.5-cls-l2-zh-query-prefix-1"
 const QUERY_PREFIX = "为这个句子生成表示以用于检索相关文章："
-const DIMENSIONS = 768
+const DIMENSIONS = 512
 const BEFORE_THRESHOLD = 0.4
 
 /** Prompts emitted by the harness rather than typed by the user. */
@@ -339,7 +339,7 @@ async function request(inputs: readonly string[]): Promise<number[][]> {
   const response = await fetch(`${baseUrl}/v1/embeddings`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ input: inputs, model: "bge-base-zh-v1.5" }),
+    body: JSON.stringify({ input: inputs, model: "bge-small-zh-v1.5" }),
   })
   if (!response.ok) throw new Error(`llama-server ${response.status}: ${(await response.text()).slice(0, 200)}`)
   const body = (await response.json()) as { data: { embedding: number[] }[] }

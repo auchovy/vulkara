@@ -6,7 +6,7 @@ import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { embeddingTarget, serverFileName } from "../src/main/service/embedding"
 import { prepareDevElectron } from "./dev-electron"
-import { compatLinks, FALLBACK_MODEL_FILE, MODEL_FILE, rootFileNames, VERSION_FILE } from "./embedding-assets"
+import { compatLinks, MODEL_FILE, rootFileNames, VERSION_FILE } from "./embedding-assets"
 import { downloadCliToResources, windowsify } from "./utils"
 
 type ServerSource = { type: "build" } | { type: "download"; version: string }
@@ -87,7 +87,6 @@ export async function prepareEmbedding() {
 
   process.env.VULKARA_LLAMA_SERVER = server
   process.env.VULKARA_EMBED_MODEL = join(dest, MODEL_FILE)
-  process.env.VULKARA_EMBED_MODEL_FALLBACK = join(dest, FALLBACK_MODEL_FILE)
 }
 
 // A copy only gets `ready` once every file is in place; the newest ready copy is the one to use.

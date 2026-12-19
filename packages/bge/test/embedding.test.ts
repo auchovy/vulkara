@@ -2,7 +2,7 @@ import { expect, test } from "bun:test"
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { buildServerArgs, createServerEmbedder, DIMENSIONS, FALLBACK, PRIMARY, QUERY_PREFIX, RECIPE, resolveEmbedding } from "@vulkara/bge"
+import { buildServerArgs, createServerEmbedder, DIMENSIONS, MODEL, QUERY_PREFIX, RECIPE, recipeFor, resolveEmbedding } from "@vulkara/bge"
 
 /**
  * Protocol tests for the llama-server embedding adapter with an injected fetch: batching, the
@@ -76,18 +76,21 @@ test("buildServerArgs carries the exact spike recipe: cls pooling, L2 normalizat
   expect(args).toEqual(["llama-server", "-m", "bge.gguf", "--embedding", "--pooling", "cls", "--embd-normalize", "2", "--ubatch-size", "1024", "--port", "18081", "--log-disable"])
 })
 
-test("resolveEmbedding prefers a running server, then the env-managed runtime with its fallback, else absent", () => {
+test("recipeFor recognizes only the bundled model", () => {
+  expect(recipeFor(`/opt/embedding/${MODEL}-q8_0.gguf`)).toEqual({ model: MODEL, dimensions: DIMENSIONS, version: RECIPE })
+  expect(recipeFor("/opt/embedding/bge-base-zh-v1.5-q8_0.gguf")).toBeUndefined()
+})
+
+test("resolveEmbedding prefers a running server, then the env-managed runtime, else absent", () => {
   const previous = { ...process.env }
   const dir = mkdtempSync(join(tmpdir(), "bge-resolve-"))
-  const primary = join(dir, "bge-base-zh-v1.5-q8_0.gguf")
-  const fallback = join(dir, "bge-small-zh-v1.5-q8_0.gguf")
+  const model = join(dir, "bge-small-zh-v1.5-q8_0.gguf")
   const binary = "C:\\bin\\llama-server.exe"
 
   try {
     delete process.env.VULKARA_EMBEDDING_URL
     delete process.env.VULKARA_LLAMA_SERVER
     delete process.env.VULKARA_EMBED_MODEL
-    delete process.env.VULKARA_EMBED_MODEL_FALLBACK
     delete process.env.VULKARA_EMBED_PORT
     expect(resolveEmbedding()).toBeUndefined()
 
@@ -98,19 +101,13 @@ test("resolveEmbedding prefers a running server, then the env-managed runtime wi
     process.env.VULKARA_LLAMA_SERVER = binary
     expect(resolveEmbedding()).toBeUndefined()
 
-    // A path that does not exist is dropped, so a failed download cannot reach a spawn.
-    process.env.VULKARA_EMBED_MODEL = primary
+    // A path that does not exist is dropped, so a missing bundle cannot reach a spawn.
+    process.env.VULKARA_EMBED_MODEL = model
     process.env.VULKARA_EMBED_PORT = "19123"
     expect(resolveEmbedding()).toBeUndefined()
 
-    writeFileSync(primary, "")
-    expect(resolveEmbedding()).toEqual({ binary, models: [{ path: primary, recipe: PRIMARY }], port: 19123 })
-
-    // The preferred file is gone: the committed fallback still resolves, and it resolves alone.
-    rmSync(primary)
-    writeFileSync(fallback, "")
-    process.env.VULKARA_EMBED_MODEL_FALLBACK = fallback
-    expect(resolveEmbedding()).toEqual({ binary, models: [{ path: fallback, recipe: FALLBACK }], port: 19123 })
+    writeFileSync(model, "")
+    expect(resolveEmbedding()).toEqual({ binary, model, port: 19123 })
   } finally {
     process.env = previous
     rmSync(dir, { recursive: true, force: true })

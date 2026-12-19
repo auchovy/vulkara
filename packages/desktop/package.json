@@ -17,7 +17,6 @@
     "dev": "bun run script/dev.ts",
     "sandbox": "bun run script/sandbox.ts",
     "sdk": "bun run script/sdk.ts",
-    "postinstall": "bun run script/embedding-model.ts",
     "migration": "bun run script/migration.ts",
     "build": "bun run script/build.ts",
     "pack": "bun run script/pack.ts",

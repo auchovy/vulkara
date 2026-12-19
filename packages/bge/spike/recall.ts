@@ -6,7 +6,7 @@
  * Start the server first (the desktop bundle's own binary works):
  *
  *   ./resources/embedding/darwin-x64/llama-server \
- *     -m resources/embedding/bge-large-zh-v1.5-q8_0.gguf --embedding --pooling cls --port 18099
+ *     -m resources/embedding/bge-small-zh-v1.5-q8_0.gguf --embedding --pooling cls --port 18099
  *   bun run spike/recall.ts http://127.0.0.1:18099
  *
  * Recall@k is the share of questions whose own entry lands in the top k. The threshold sweep at the

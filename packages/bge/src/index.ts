@@ -2,7 +2,7 @@ export * as BGE from "./index.js"
 
 import { spawn } from "node:child_process"
 import { existsSync } from "node:fs"
-import { DIMENSIONS, MODEL, QUERY_PREFIX, RECIPE, RECIPES, recipeFor, type Recipe } from "./recipe.js"
+import { DIMENSIONS, MODEL, QUERY_PREFIX, RECIPE, recipeFor } from "./recipe.js"
 
 /**
  * The one bge/llama.cpp client: protocol constants, the `/v1/embeddings` client over
@@ -22,8 +22,7 @@ import { DIMENSIONS, MODEL, QUERY_PREFIX, RECIPE, RECIPES, recipeFor, type Recip
  * compatible without this low-level package depending on the memory subsystem.
  */
 
-export { DIMENSIONS, FALLBACK, MODEL, PRIMARY, QUERY_PREFIX, RECIPE, RECIPES, recipeFor } from "./recipe.js"
-export type { Recipe } from "./recipe.js"
+export { DIMENSIONS, MODEL, QUERY_PREFIX, RECIPE, recipeFor } from "./recipe.js"
 
 /** The memory subsystem's embedding port. See `packages/memory/src/types.ts`. */
 export interface Embedder {
@@ -69,16 +68,10 @@ export interface ManagedOptions {
   readonly readyTimeoutMs?: number
 }
 
-/** One model file the runtime may serve, paired with the recipe its dimensions and version follow. */
-export interface ModelCandidate {
-  readonly path: string
-  readonly recipe: Recipe
-}
-
-/** The managed runtime: a binary plus the models to try, primary first. */
+/** The managed runtime: a binary plus the model file it serves. */
 export interface ManagedTarget {
   readonly binary: string
-  readonly models: readonly ModelCandidate[]
+  readonly model: string
   readonly port: number
   readonly readyTimeoutMs?: number
 }
@@ -102,9 +95,6 @@ function parseVectors(rows: unknown, expected: number, dimensions: number): read
 /** The client over a running llama-server. Batches internally; keeps a warm server fast. */
 export function createServerEmbedder(options: ServerOptions, fetchImpl?: FetchLike): Embedder {
   const dimensions = options.dimensions ?? DIMENSIONS
-  // The version must follow the width actually served, or a fallback model would stamp its vectors
-  // with the primary recipe and every later read would score across two different models.
-  const version = RECIPES.find((candidate) => candidate.dimensions === dimensions)?.version ?? RECIPE
   const timeout = options.timeoutMs ?? TIMEOUT_MS
   const fetch: FetchLike =
     fetchImpl ??
@@ -126,7 +116,7 @@ export function createServerEmbedder(options: ServerOptions, fetchImpl?: FetchLi
   }
   return {
     dimensions,
-    version,
+    version: RECIPE,
     embed: async (text) => (await embedBatch([QUERY_PREFIX + text]))[0] ?? [],
     embedAll: async (texts) => embedBatch(texts),
   }
@@ -156,7 +146,7 @@ export function buildServerArgs(options: ManagedOptions): string[] {
 /**
  * The managed server belongs to this process, not to whichever Location, session or plugin happened
  * to ask first: those scopes come and go while the server keeps serving. Tying it to the host here
- * means nothing above can kill it mid-life, and quitting the host does not leave a 100+ MB stray
+ * means nothing above can kill it mid-life, and quitting the host does not leave a stray server
  * behind for the next start to adopt.
  */
 const children = new Set<ReturnType<typeof spawn>>()
@@ -211,27 +201,23 @@ export async function createManagedEmbedder(options: ManagedOptions): Promise<{ 
 
 /**
  * Resolution order: an already-running server (`VULKARA_EMBEDDING_URL`, development and the
- * spike), then the app-managed runtime (`VULKARA_LLAMA_SERVER` + `VULKARA_EMBED_MODEL`, with
- * `VULKARA_EMBED_MODEL_FALLBACK` behind it). Undefined means the vector channel is absent and
- * consumers degrade to their lexical path — the designed fallback, not an error.
+ * spike), then the app-managed runtime (`VULKARA_LLAMA_SERVER` + `VULKARA_EMBED_MODEL`).
+ * Undefined means the vector channel is absent and consumers degrade to their lexical path —
+ * the designed fallback, not an error.
  *
- * A configured path that does not exist is dropped here, so a failed build download turns into
- * "use the fallback model" instead of a spawn that dies on a missing file.
+ * A configured path that does not exist is dropped here, so a missing bundle turns into "stay
+ * lexical" instead of a spawn that dies on a missing file.
  */
 export function resolveEmbedding(): EmbeddingTarget | undefined {
   const url = process.env.VULKARA_EMBEDDING_URL
 
   if (url !== undefined && url !== "") return { baseUrl: url }
   const binary = process.env.VULKARA_LLAMA_SERVER
-  if (binary === undefined) return undefined
+  const model = process.env.VULKARA_EMBED_MODEL
 
-  const models = [process.env.VULKARA_EMBED_MODEL, process.env.VULKARA_EMBED_MODEL_FALLBACK]
-    .flatMap((path) => (path === undefined || path === "" ? [] : [{ path, recipe: recipeFor(path) }]))
-    .flatMap((candidate) => (candidate.recipe === undefined || !existsSync(candidate.path) ? [] : [{ path: candidate.path, recipe: candidate.recipe }]))
-    .filter((candidate, index, all) => all.findIndex((other) => other.recipe.version === candidate.recipe.version) === index)
-
-  if (models.length === 0) return undefined
-  return { binary, models, port: Number(process.env.VULKARA_EMBED_PORT ?? 18081) }
+  if (binary === undefined || model === undefined || model === "") return undefined
+  if (recipeFor(model) === undefined || !existsSync(model)) return undefined
+  return { binary, model, port: Number(process.env.VULKARA_EMBED_PORT ?? 18081) }
 }
 
 /**
@@ -265,12 +251,11 @@ async function adoptServer(baseUrl: string, timeoutMs?: number): Promise<{ embed
   const host = await probeServer(baseUrl, timeoutMs)
   if (host === undefined) return undefined
   const dimensions = await serverDimensions(host)
-  const recipe = RECIPES.find((candidate) => candidate.dimensions === dimensions)
-  if (recipe === undefined)
+  if (dimensions !== DIMENSIONS)
     throw new Error(
-      `embedding server on ${host} returned ${dimensions ?? "no"} dimensions, which is neither ${RECIPES.map((candidate) => `${candidate.model} (${candidate.dimensions})`).join(" nor ")}; stop the process holding the port so the shared runtime can start`,
+      `embedding server on ${host} returned ${dimensions ?? "no"} dimensions, expected ${MODEL} (${DIMENSIONS}); stop the process holding the port so the shared runtime can start`,
     )
-  return { embedder: createServerEmbedder({ baseUrl: host, dimensions, model: recipe.model }), stop: () => {} }
+  return { embedder: createServerEmbedder({ baseUrl: host, model: MODEL }), stop: () => {} }
 }
 
 /** The width a listening server actually produces; undefined when it does not answer. */
@@ -305,7 +290,7 @@ export async function createEmbedder(): Promise<{ embedder: Embedder; stop: () =
 
   if (target === undefined) return undefined
   if ("baseUrl" in target) return { embedder: createServerEmbedder(target), stop: () => {} }
-  return createManagedEmbedder({ ...target, model: target.models[0]!.path, dimensions: target.models[0]!.recipe.dimensions })
+  return createManagedEmbedder(target)
 }
 
 /**
@@ -355,24 +340,5 @@ async function startEmbedder(): Promise<{ embedder: Embedder; stop: () => void }
   if ("baseUrl" in target) return adoptServer(target.baseUrl)
   const adopted = await adoptServer(`http://127.0.0.1:${target.port}`)
   if (adopted !== undefined) return adopted
-  return startManaged(target)
-}
-
-/** Primary first, then the committed fallback, so a failed download still yields a working model. */
-async function startManaged(target: ManagedTarget): Promise<{ embedder: Embedder; stop: () => void }> {
-  let failure: unknown
-  for (const model of target.models) {
-    try {
-      return await createManagedEmbedder({
-        binary: target.binary,
-        model: model.path,
-        dimensions: model.recipe.dimensions,
-        port: target.port,
-        readyTimeoutMs: target.readyTimeoutMs,
-      })
-    } catch (error) {
-      failure = error
-    }
-  }
-  throw failure
+  return createManagedEmbedder(target)
 }

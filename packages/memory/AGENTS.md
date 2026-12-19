@@ -31,7 +31,8 @@ network, or a session lives in `@vulkara/core` adapters that implement the ports
   0.392, unrelated candidate sharing one bigram 0.373 — see `DEFAULT_SETTINGS`) because real
   homogeneous Chinese memory corpora inflate unrelated cosines to 0.5-0.63, and auto-inject
   additionally requires distinctive lexical evidence (`distinctiveEvidence`, see below).
-  `spike/real-vector.ts` remains the synthetic 421-entry golden spike.
+  `spike/real-vector.ts` remains the synthetic 421-entry golden spike. The bundle now ships
+  bge-small-zh-v1.5; these thresholds have not been re-calibrated against it yet.
 
 ## Acceptance Gate
 
@@ -57,8 +58,9 @@ network, or a session lives in `@vulkara/core` adapters that implement the ports
   script now includes `INJECT_GOLD` so semantic auto-inject cases count): recall 1.0, precision
   0.9, search@5 1.0, false injection 0, mean 221 chars, byte stability 1.0 at threshold 0.4.
   Threshold 0.45 drops semantic recall to 0.667, so 0.4 is the floor until a different model
-  or scoring normalization is calibrated. Lowering a gate is a decision, not a test fix:
-  state the measured before/after.
+  or scoring normalization is calibrated. The bundle now ships bge-small-zh-v1.5; re-run the
+  spikes before changing thresholds on the strength of these bge-base numbers. Lowering a
+  gate is a decision, not a test fix: state the measured before/after.
 - The bulk corpus must survive its own dedup: 400 fillers must yield 400 inserts (measured
   worst pair containment 0.70 vs the 0.85 gate). Repeating whole topic sentences inside filler
   text collapses the corpus (measured 400 → 153 and → 246 with earlier templates) and silently

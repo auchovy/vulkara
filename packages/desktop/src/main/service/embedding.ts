@@ -1,7 +1,7 @@
 import path from "node:path"
 
 /**
- * The installer bundles the memory vector runtime (llama-server and the bge-base-zh-v1.5 GGUF) under
+ * The installer bundles the memory vector runtime (llama-server and the bge-small-zh-v1.5 GGUF) under
  * `resources/embedding`, committed at `packages/desktop/resources/embedding` and copied per target by
  * `electron-builder.config.ts`: a shared model at the top plus one native directory per build target.
  * Pointing the two documented environment variables at it is all the sidecar needs: core's MemoryService
@@ -29,10 +29,7 @@ export function serverFileName(platform: string) {
 
 const EMBEDDING_DIR = "embedding"
 
-export const MODEL_FILE = "bge-base-zh-v1.5-q8_0.gguf"
-
-/** Committed to the repository, so an install whose preferred download failed still serves. */
-export const FALLBACK_MODEL_FILE = "bge-small-zh-v1.5-q8_0.gguf"
+export const MODEL_FILE = "bge-small-zh-v1.5-q8_0.gguf"
 
 export function bundledEmbeddingEnv(input: {
   platform: NodeJS.Platform
@@ -49,21 +46,13 @@ export function bundledEmbeddingEnv(input: {
   if (!target) return {}
 
   const server = path.join(input.resourcesPath, EMBEDDING_DIR, target, serverFileName(input.platform))
-  const primary = path.join(input.resourcesPath, EMBEDDING_DIR, MODEL_FILE)
-  const fallback = path.join(input.resourcesPath, EMBEDDING_DIR, FALLBACK_MODEL_FILE)
-  const hasPrimary = input.exists(primary)
-  const hasFallback = input.exists(fallback)
+  const model = path.join(input.resourcesPath, EMBEDDING_DIR, MODEL_FILE)
 
-  if (!input.exists(server) || (!hasPrimary && !hasFallback)) return {}
+  if (!input.exists(server) || !input.exists(model)) return {}
 
   // A pairing the user or support already set wins, so an installed build can still run against a
   // different runtime or a remote VULKARA_EMBEDDING_URL server.
   if (input.env.VULKARA_LLAMA_SERVER || input.env.VULKARA_EMBED_MODEL || input.env.VULKARA_EMBEDDING_URL) return {}
 
-  // Either model alone is enough: the runtime resolves both paths and drops the one that is missing.
-  return {
-    VULKARA_LLAMA_SERVER: server,
-    ...(hasPrimary ? { VULKARA_EMBED_MODEL: primary } : {}),
-    ...(hasFallback ? { VULKARA_EMBED_MODEL_FALLBACK: fallback } : {}),
-  }
+  return { VULKARA_LLAMA_SERVER: server, VULKARA_EMBED_MODEL: model }
 }
