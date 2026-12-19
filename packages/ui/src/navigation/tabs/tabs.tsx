@@ -1,5 +1,5 @@
-import { Content, List, Root, Trigger } from "@kobalte/core/tabs"
-import { createContext, Show, splitProps, useContext, type JSX } from "solid-js"
+import { List, Root, Trigger, useTabsContext } from "@kobalte/core/tabs"
+import { createContext, createEffect, createSignal, onCleanup, onMount, Show, splitProps, useContext, type JSX } from "solid-js"
 import type { Component, ComponentProps, ParentProps } from "solid-js"
 import { useI18n } from "../../context/i18n"
 import "./tabs-current.css"
@@ -23,7 +23,34 @@ export interface TabsTriggerProps extends ComponentProps<typeof Trigger> {
 
 export interface TabsCloseButtonProps extends ComponentProps<"button"> {}
 
-export interface TabsContentProps extends ComponentProps<typeof Content> {}
+export interface TabsContentProps extends ComponentProps<"div"> {
+  value: string
+  forceMount?: boolean
+}
+
+/**
+ * `Kobalte`'s panel runs a focus walker over its whole subtree on every mutation, and the walker reads computed
+ * style to decide visibility. Inside a parked screen layer (`content-visibility: hidden`) that read unlocks the
+ * skipped subtree, so a launcher list changing in a hidden session restyled hundreds of nodes. The panel keeps the
+ * walker only while an intersection observer reports the panel on screen; hidden mutation callbacks do nothing.
+ */
+const TABBABLE_SELECTOR = [
+  'input:not([type="hidden"]):not([disabled])',
+  "select:not([disabled])",
+  "textarea:not([disabled])",
+  "button:not([disabled])",
+  "a[href]",
+  "area[href]",
+  '[tabindex]:not([disabled])',
+  "iframe",
+  "object",
+  "embed",
+  "audio[controls]",
+  "video[controls]",
+  '[contenteditable]:not([contenteditable="false"])',
+]
+  .map((selector) => `${selector}:not([hidden]):not([tabindex="-1"])`)
+  .join(",")
 
 const TabsContext = createContext<{ current: () => boolean; value: () => string | undefined }>({
   current: () => false,
@@ -186,21 +213,91 @@ function TabsCloseButton(props: TabsCloseButtonProps) {
   )
 }
 
-function TabsContent(props: ParentProps<TabsContentProps>) {
+function TabsPanel(props: ParentProps<TabsContentProps> & { selected: boolean }) {
   const ctx = useContext(TabsContext)
-  const [local, rest] = splitProps(props, ["class", "classList", "children"])
+  const tabs = useTabsContext()
+  const [local, rest] = splitProps(props, [
+    "class",
+    "classList",
+    "children",
+    "id",
+    "ref",
+    "value",
+    "forceMount",
+    "selected",
+  ])
+  const [tabIndex, setTabIndex] = createSignal<number | undefined>(0)
+  const id = () => local.id ?? tabs.generateContentId(local.value)
+  let element: HTMLDivElement | undefined
+
+  createEffect(() => {
+    tabs.contentIdsMap().set(local.value, id())
+  })
+
+  onMount(() => {
+    const panel = element
+    if (!panel) return
+    let visible = false
+    const updateTabIndex = () => {
+      if (!visible) return
+      const tabbable = [...panel.querySelectorAll<HTMLElement>(TABBABLE_SELECTOR)].some((candidate) =>
+        candidate.checkVisibility({ checkVisibilityCSS: true }),
+      )
+      setTabIndex(tabbable ? undefined : 0)
+    }
+    const mutations = new MutationObserver(updateTabIndex)
+    mutations.observe(panel, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["tabindex", "disabled"],
+    })
+    const visibility = new IntersectionObserver((entries) => {
+      const next = entries.some((entry) => entry.isIntersecting)
+      if (next === visible) return
+      visible = next
+      updateTabIndex()
+    })
+    visibility.observe(panel)
+    onCleanup(() => {
+      mutations.disconnect()
+      visibility.disconnect()
+    })
+  })
 
   return (
-    <Content
-      {...rest}
+    <div
+      id={id()}
+      role="tabpanel"
+      tabIndex={tabIndex()}
+      aria-labelledby={tabs.triggerIdsMap().get(local.value)}
+      data-orientation={tabs.orientation()}
+      data-selected={local.selected ? "" : undefined}
       data-slot={ctx.current() ? "tabs-v2-content" : "tabs-content"}
       classList={{
         ...local.classList,
         [local.class ?? ""]: !!local.class,
       }}
+      {...rest}
+      ref={(node) => {
+        element = node
+        if (local.ref instanceof Function) local.ref(node)
+      }}
     >
       {local.children}
-    </Content>
+    </div>
+  )
+}
+
+function TabsContent(props: ParentProps<TabsContentProps>) {
+  const tabs = useTabsContext()
+  const [local, rest] = splitProps(props, ["value", "forceMount"])
+  const selected = () => tabs.listState().selectedKey() === local.value
+
+  return (
+    <Show when={local.forceMount || selected()}>
+      <TabsPanel {...rest} value={local.value} selected={selected()} />
+    </Show>
   )
 }
 
