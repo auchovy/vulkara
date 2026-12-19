@@ -159,10 +159,11 @@ export function ComposerEditor(props: ComposerEditorProps) {
   }
 
   onMount(() => {
+    // Both observers report their initial state after layout, so mounting reads a clean tree instead of forcing
+    // style and layout synchronously.
     const observer = new ResizeObserver(updateOverflow)
     observer.observe(controlsViewport)
     observer.observe(controlsContent)
-    updateOverflow()
 
     // Typing and width changes both resize the editor, so it is the only element that needs watching. The content
     // box also grows for attachments and a history preview, and both make the card more than one line tall.
@@ -184,7 +185,6 @@ export function ComposerEditor(props: ComposerEditorProps) {
 
     if (content) scrollObserver.observe(content)
 
-    updateLineCount()
     onCleanup(() => {
       observer.disconnect()
       scrollObserver.disconnect()

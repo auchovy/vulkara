@@ -90,7 +90,8 @@ export function createSessionHeaderFit() {
           ".session-header-location, .session-location-label, .session-header-title > *, .session-header-title-measure > span, .session-header-actions",
         )
         .forEach((element) => resize.observe(element))
-      fit()
+      // The observer's first callback arrives after layout, so the initial fit reads a clean tree instead of
+      // forcing one synchronously while the header is still mounting.
     }
 
     // Header churn (conditional controls mounting, a switch reinserting the whole subtree) reports many mutation
