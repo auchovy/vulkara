@@ -401,8 +401,6 @@ export namespace Step {
       agent: Agent.ID,
       model: Model.Ref,
       snapshot: Snapshot.ID.pipe(optional),
-      /** The model-written step title, generated before this request started. */
-      title: Schema.String.pipe(optional),
       /** Request dispatch time, before waiting for provider output. */
       started: NonNegativeInt,
       /**
@@ -478,18 +476,6 @@ export namespace Step {
     },
   })
   export type Failed = typeof Failed.Type
-
-  /** Legacy replay event: step titles now ride on `Step.Started`. */
-  export const Titled = Event.durable({
-    type: "session.step.titled",
-    ...options,
-    schema: {
-      ...Base,
-      assistantMessageID: SessionMessage.ID,
-      title: Schema.String,
-    },
-  })
-  export type Titled = typeof Titled.Type
 }
 
 export namespace Text {
@@ -792,7 +778,6 @@ export const Definitions = Event.inventory(
   Step.Streamed,
   Step.Ended,
   Step.Failed,
-  Step.Titled,
   Text.Started,
   Text.Delta,
   Text.Ended,

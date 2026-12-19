@@ -49,8 +49,6 @@ interface Input {
   readonly model: SessionRunnerModel.Resolved
   /** What this request injected ahead of the conversation, reported by the started Step. */
   readonly context?: ReadonlyArray<SessionContextText.ContextRecord>
-  /** The model-written step title, recorded on the started assistant message. */
-  readonly title?: string
   readonly prepared: Omit<SessionModelRequest.Prepared, "event">
   readonly retry: (
     cause: AIError,
@@ -94,7 +92,6 @@ export const make = Effect.gen(function* () {
       pendingSnapshot: Fiber.join(pendingStartSnapshot),
       started,
       context: input.context,
-      title: input.title,
       toolIcon: input.toolIcon,
     })
     const toolRuns: Array<{

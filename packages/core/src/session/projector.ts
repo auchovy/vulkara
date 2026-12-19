@@ -1247,7 +1247,6 @@ const layer = Layer.effectDiscard(
         else yield* touch(db, event)
       }),
     )
-    yield* bus.project(SessionEvent.Step.Titled, (event) => run(db, event))
     yield* bus.project(SessionEvent.Text.Started, (event) => run(db, event))
     yield* bus.project(SessionEvent.Text.Ended, (event) => run(db, event))
     yield* bus.project(SessionEvent.Tool.Input.Started, (event) => run(db, event))

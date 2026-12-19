@@ -5,7 +5,7 @@ import { SessionEvent } from "@vulkara/core/session/event"
 import { SessionMessage } from "@vulkara/core/session/message"
 import { SessionMessageUpdater } from "@vulkara/core/session/message-updater"
 
-const setup = () => {
+test("records a step title on the assistant metadata when text ends", async () => {
   let assistant: SessionMessage.Assistant | undefined = Schema.decodeUnknownSync(SessionMessage.Assistant)({
     id: "msg_1",
     type: "assistant",
@@ -38,10 +38,7 @@ const setup = () => {
         if (!assistant || assistant.id !== messageID) return
         assistant = produce(assistant, (draft) => {
           const part = draft.content.find((item) => item.type === match.type)
-          if (part)
-            recipe(
-              part as WritableDraft<Extract<SessionMessage.AssistantContent, { readonly type: typeof match.type }>>,
-            )
+          if (part) recipe(part as WritableDraft<Extract<SessionMessage.AssistantContent, { readonly type: typeof match.type }>>)
         })
       }),
     replaceAssistantParts: (_id, parts) =>
@@ -53,11 +50,6 @@ const setup = () => {
     appendMessage: () => Effect.void,
   }
 
-  return { adapter, getAssistant: () => assistant }
-}
-
-test("records a step title on the assistant metadata when text ends", async () => {
-  const { adapter, getAssistant } = setup()
   const event = Schema.decodeUnknownSync(SessionEvent.Text.Ended)({
     id: "evt_text",
     created: 2,
@@ -75,53 +67,10 @@ test("records a step title on the assistant metadata when text ends", async () =
 
   await Effect.runPromise(SessionMessageUpdater.update(adapter, event))
 
-  expect(getAssistant()?.metadata).toEqual({
+  expect(assistant?.metadata).toEqual({
     keep: true,
     stepTitle: "正在搜索 Foo 代码",
     stepTitlePrefix: "<step>正在搜索 Foo 代码</step>\n",
   })
-  expect(getAssistant()?.content[0]).toMatchObject({ type: "text", text: "先看匹配结果。" })
-})
-
-test("applies a separately generated step title to the assistant metadata", async () => {
-  const { adapter, getAssistant } = setup()
-  const event = Schema.decodeUnknownSync(SessionEvent.Step.Titled)({
-    id: "evt_title",
-    created: 3,
-    type: "session.step.titled",
-    durable: { aggregateID: "ses_1", seq: 2, version: 1 },
-    data: {
-      sessionID: "ses_1",
-      assistantMessageID: "msg_1",
-      title: "排查并发流式热点",
-    },
-  })
-
-  await Effect.runPromise(SessionMessageUpdater.update(adapter, event))
-
-  expect(getAssistant()?.metadata).toEqual({ keep: true, stepTitle: "排查并发流式热点" })
-  expect(getAssistant()?.content[0]).toMatchObject({ type: "text", text: "" })
-})
-
-test("records a step title from the started step on the assistant metadata", async () => {
-  const { adapter, getAssistant } = setup()
-  const event = Schema.decodeUnknownSync(SessionEvent.Step.Started)({
-    id: "evt_step",
-    created: 1,
-    type: "session.step.started",
-    durable: { aggregateID: "ses_1", seq: 1, version: 1 },
-    data: {
-      sessionID: "ses_1",
-      assistantMessageID: "msg_1",
-      agent: "build",
-      model: { id: "model", providerID: "provider" },
-      title: "排查并发流式热点",
-      started: 1,
-    },
-  })
-
-  await Effect.runPromise(SessionMessageUpdater.update(adapter, event))
-
-  expect(getAssistant()?.metadata).toEqual({ keep: true, stepTitle: "排查并发流式热点" })
-  expect(getAssistant()?.content[0]).toMatchObject({ type: "text", text: "" })
+  expect(assistant?.content[0]).toMatchObject({ type: "text", text: "先看匹配结果。" })
 })

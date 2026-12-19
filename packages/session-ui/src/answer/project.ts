@@ -49,6 +49,8 @@ const decodeNotice = Schema.decodeUnknownOption(
   }),
 )
 
+const decodeString = Schema.decodeUnknownOption(Schema.String)
+
 /** One row of the settled `memories` list; older rows carried only `id`/`hash`/`topic`. */
 const settledMemory = Schema.Struct({
   text: Schema.optionalKey(Schema.String),
@@ -78,6 +80,7 @@ const contextSource = Schema.Struct({
 })
 
 type ContextSource = Schema.Schema.Type<typeof contextSource>
+
 type ContextItem = Schema.Schema.Type<typeof contextItem>
 
 const decodeContext = Schema.decodeUnknownOption(
@@ -108,9 +111,11 @@ function stepTitleOf(message: SessionMessageInfo) {
 }
 
 /** Decodes the sources a host read on demand for one Step, whose stored rows kept only digests. */
-export const decodeContextSources = (input: unknown) => Option.getOrUndefined(decodeStoredSources(input))
+export const decodeContextSources = (input: readonly JsonValue[] | undefined) =>
+  Option.getOrUndefined(decodeStoredSources(input))
 
 const EMPTY_CONTEXT: readonly ContextSource[] = []
+
 // Decoding every history message on each re-projection is the transcript's dominant cost on a long
 // session. The decoded context lives on `metadata`, which a streamed delta never replaces, so one
 // WeakMap entry per metadata object removes the repeated work without holding anything alive.
@@ -120,7 +125,7 @@ const contextByMetadata = new WeakMap<object, readonly ContextSource[]>()
 function injectedContext(message: SessionMessageInfo) {
   const metadata = message.metadata
 
-  if (!metadata || typeof metadata !== "object") return undefined
+  if (!metadata) return undefined
 
   const cached = contextByMetadata.get(metadata)
 
@@ -130,6 +135,7 @@ function injectedContext(message: SessionMessageInfo) {
   const sources = (Option.getOrUndefined(decodeContext(message))?.metadata.context ?? EMPTY_CONTEXT).filter(
     (source) => source.key !== "memory",
   )
+
   contextByMetadata.set(metadata, sources)
 
   return sources.length === 0 ? undefined : sources
@@ -145,6 +151,7 @@ function contextBody(source: { readonly text?: string; readonly hash?: string })
 
 function sameContextSource(a: ContextSource | undefined, b: ContextSource) {
   if (!a) return false
+
   if (a.key !== b.key || a.chars !== b.chars || contextBody(a) !== contextBody(b)) return false
   const left = a.items ?? []
   const right = b.items ?? []
@@ -211,6 +218,7 @@ function computeNoticeCopy(message: SessionMessageInfo): NoticeCopy | undefined 
       notice: "memory" as const,
       memories: Option.getOrUndefined(settleMemories(message.metadata?.memories)) ?? [],
     }
+
   // A context change rides the request as a tagged block; the reader sees the localized title and
   // expands onto the statement the model read.
   if (message.metadata?.notice === "context")
@@ -239,6 +247,7 @@ type WakeReport = Extract<NodePayload, { kind: "notice" }>["wake"]
 
 function sameWake(previous: WakeReport, next: WakeReport) {
   if (previous === next) return true
+
   if (!previous || !next) return false
 
   return (
@@ -262,20 +271,21 @@ function backgroundWake(message: SessionMessageInfo, pendingInputIDs?: ReadonlyS
   if (source !== "shell" && source !== "subagent") return undefined
 
   const state = message.metadata?.state
-  const agent = message.metadata?.agent
+  const agent = Option.getOrUndefined(decodeString(message.metadata?.agent))
   // The report arrives wrapped in the tag core builds (see shell/result.ts). The command attribute can
   // embed `>` (as in `2>&1`), so the body is cut between the opening tag and its closing pair rather
   // than re-parsing attributes; the command text comes from the description, the attribute is the fallback.
   const raw = message.text.trim()
   const wrapped = /^<(shell|subagent)\b(?:\s+[\w-]+="[^"]*")*\s*>([\s\S]*)<\/\1>$/.exec(raw)
 
-  return {
+  const report: NonNullable<WakeReport> = {
     source,
     outcome: state === "error" || state === "cancelled" ? state : "completed",
-    ...(typeof agent === "string" && agent !== "" ? { agent } : {}),
     command: source === "shell" ? message.description?.trim() || /\bcommand="([^"]*)"/.exec(raw)?.[1] : undefined,
     output: (wrapped?.[2] ?? raw).trim(),
   }
+
+  return agent === undefined || agent === "" ? report : { ...report, agent }
 }
 
 // A wake that arrives before the turn has done any work still belongs to it: only a report interrupting
@@ -693,6 +703,7 @@ export function projectTimeline(
           titles: [],
           startedAt: message.time.created,
         }
+
         drafts.push(segment)
         current = segment
         push(segment, { kind: "notice", ...copy, wake }, `notice:${message.id}`, message.id, "turn")
@@ -744,6 +755,7 @@ export function projectTimeline(
     if (message.time.completed !== undefined) draft.completedAt = message.time.completed
 
     const stepTitle = stepTitleOf(message)
+
     if (stepTitle !== undefined) draft.titles.push({ messageID: message.id, title: stepTitle, streaming })
 
     const ordinals = { text: 0, reasoning: 0 }
@@ -877,6 +889,7 @@ export function projectTimeline(
     // structured sources the Step reported. They describe one event, so the sources row is the single place
     // to read it; the notice row is dropped instead of stacking a second "context change" above it.
     const contextNode = draft.nodes.find((node) => node.payload.kind === "context")
+
     if (contextNode)
       for (const node of draft.nodes.filter(
         (entry) => entry.payload.kind === "notice" && entry.payload.notice === "context",
@@ -1021,30 +1034,36 @@ export function projectTimeline(
 
     flush()
 
-    const order = new Map(draft.nodes.map((node, index) => [node.key, index] as const))
+    // Each titled step marks at most one existing group. The thought group that opens the step takes the title
+    // first, including a group merged with its injected context; only when the step has no such group does the
+    // title wait for (while streaming) or fall back to (once settled) its process group.
+    const leadingThoughtGroup = (run: { members: TimelineNode[] }) => {
+      let thought = false
+
+      for (const member of run.members) {
+        if (member.payload.kind === "reasoning") thought = true
+        else if (member.payload.kind !== "notice" && member.payload.kind !== "context") return false
+      }
+
+      return thought
+    }
 
     for (const step of draft.titles) {
-      // A step title names the work after the step's closing reply text, since the reply closes the stage
-      // that just ended. Work before the reply belongs to the previous stage, so the title attaches to the
-      // group containing rows this step produced after its last reply row.
-      const containing = runs.filter((run) =>
-        run.members.some((member) => member.messageID === step.messageID),
-      )
+      const containing = runs.filter((run) => run.members.some((member) => member.messageID === step.messageID))
 
-      const replyAt = draft.nodes.findLastIndex(
-        (node) => node.payload.kind === "assistant" && node.messageID === step.messageID,
-      )
+      if (containing.length === 0) continue
 
       const target =
-        (replyAt >= 0
-          ? containing.find((run) =>
-              run.members.some(
-                (member) =>
-                  member.messageID === step.messageID && (order.get(member.key) ?? -1) > replyAt,
-              ),
+        containing.findLast((run) => leadingThoughtGroup(run)) ??
+        (step.streaming
+          ? containing.findLast((run) =>
+              run.members.some((member) => member.groupTree === "process" && member.payload.kind === "tool"),
             )
-          : undefined) ?? containing[0]
+          : (containing.findLast((run) => run.members.some((member) => member.groupTree === "process")) ??
+            containing.at(-1)))
 
+      // A later step can fall back onto a group whose rows belong to an earlier step; the heading stays with
+      // the first titled step that owns the run instead of renaming it.
       if (target && !titlesByGroup.has(target.key)) titlesByGroup.set(target.key, step.title)
     }
 
@@ -1419,7 +1438,7 @@ export function isWakeBanner(snapshot: Snapshot, entry: TimelineEntry) {
  */
 function memoryCallPart(source: ToolPart, call: ExecuteToolCall, index: number): ToolPart {
   const shared = { type: "tool" as const, id: `${source.id}:memory:${index}`, name: "memory_save", time: source.time }
-  // The call's input came out of the script's JSON, so it is already a JSON object.
+  // SAFETY: the call's input came out of the script's JSON, so it is already a JSON object.
   const input = (call.input ?? {}) as Record<string, JsonValue>
 
   if (call.status === "error")
@@ -1429,15 +1448,14 @@ function memoryCallPart(source: ToolPart, call: ExecuteToolCall, index: number):
     }
 
   if (call.status === "running") return { ...shared, state: { status: "running", input, metadata: {} } }
+  // SAFETY: the call's value came out of the script's JSON, so it is already a JSON value.
+  const output = call.output === undefined ? undefined : (call.output as JsonValue)
 
   // The call's value rides along as metadata so the row can render the entry it wrote or read.
-  return {
-    ...shared,
-    state: {
-      status: "completed",
-      input,
-      content: [{ type: "text" as const, text: "" }],
-      ...(call.output === undefined ? {} : { metadata: { output: call.output as JsonValue } }),
-    },
-  }
+  return output === undefined
+    ? { ...shared, state: { status: "completed", input, content: [{ type: "text", text: "" }] } }
+    : {
+        ...shared,
+        state: { status: "completed", input, content: [{ type: "text", text: "" }], metadata: { output } },
+      }
 }

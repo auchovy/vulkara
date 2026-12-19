@@ -1340,7 +1340,6 @@ export type ExperimentalSessionLogOutput =
             readonly agent: Agent.ID
             readonly model: Model.Ref
             readonly snapshot?: Snapshot.ID | undefined
-            readonly title?: string | undefined
             readonly started: number
             readonly context?:
               | ReadonlyArray<{
@@ -1432,21 +1431,6 @@ export type ExperimentalSessionLogOutput =
             readonly snapshot?: Snapshot.ID | undefined
             readonly files?: ReadonlyArray<RelativePath> | undefined
             readonly stats?: ReadonlyArray<FileDiff.Summary> | undefined
-          }
-        }
-      | {
-          readonly id: Event.ID
-          readonly created: number
-          readonly metadata?: { readonly [x: string]: unknown } | undefined
-          readonly type: "session.step.titled"
-          readonly durable: { readonly aggregateID: string; readonly seq: Event.Seq; readonly version: Event.Version }
-          readonly location?:
-            | { readonly directory: AbsolutePath; readonly workspaceID?: Workspace.ID | undefined }
-            | undefined
-          readonly data: {
-            readonly sessionID: Session.ID
-            readonly assistantMessageID: SessionMessage.ID
-            readonly title: string
           }
         }
       | {
@@ -2582,7 +2566,6 @@ export type EventSubscribeInput = {
         | "session.step.streamed"
         | "session.step.ended"
         | "session.step.failed"
-        | "session.step.titled"
         | "session.text.started"
         | "session.text.delta"
         | "session.text.ended"

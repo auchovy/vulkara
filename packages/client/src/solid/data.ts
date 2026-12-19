@@ -1108,8 +1108,6 @@ export function createData(config: CreateDataInput) {
             existing.time.streamed = undefined
             existing.time.completed = undefined
             if (event.data.snapshot) existing.snapshot = { ...existing.snapshot, start: event.data.snapshot }
-            if (event.data.title !== undefined && existing.metadata?.stepTitle !== event.data.title)
-              existing.metadata = { ...existing.metadata, stepTitle: event.data.title }
             if (event.data.context)
               existing.metadata = { ...existing.metadata, context: event.data.context }
             return
@@ -1126,7 +1124,6 @@ export function createData(config: CreateDataInput) {
             model: event.data.model,
             metadata: {
               ...event.metadata,
-              ...(event.data.title === undefined ? {} : { stepTitle: event.data.title }),
               ...(event.data.context ? { context: event.data.context } : {}),
             },
             content: [],
@@ -1166,12 +1163,6 @@ export function createData(config: CreateDataInput) {
             assistant.cost = event.data.cost
             assistant.tokens = event.data.tokens
           }
-        })
-        return
-      case "session.step.titled":
-        message.editAssistant(event.data.sessionID, event.data.assistantMessageID, (assistant) => {
-          if (assistant.metadata?.stepTitle !== event.data.title)
-            assistant.metadata = { ...assistant.metadata, stepTitle: event.data.title }
         })
         return
       case "session.text.started":

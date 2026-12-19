@@ -35,7 +35,6 @@ const capture = (
     readonly interruptProgress?: boolean
     readonly beforeTextDelta?: Effect.Effect<void>
     readonly pendingSnapshot?: Effect.Effect<Snapshot.ID | undefined>
-    readonly title?: string
     readonly context?: ReadonlyArray<{
       readonly key: string
       readonly chars: number
@@ -77,7 +76,6 @@ const capture = (
       started: 0,
       assistantMessageID: SessionMessage.ID.create(),
       context: options?.context,
-      title: options?.title,
     }),
   }
 }
@@ -736,21 +734,95 @@ test("content-filter failure explains the refusal when the provider gives a reas
   })
 })
 
-it.effect("reports the step title on the started step", () =>
+it.effect("strips a step title from streamed text and carries it on the delta and ended events", () =>
   Effect.gen(function* () {
-    const { published, publisher } = capture("anthropic", { title: "排查流式卡顿" })
-    yield* publisher.publish(LLMEvent.textStart({ id: "first" }))
-    yield* publisher.publish(LLMEvent.textDelta({ id: "first", text: "先看 grep 结果。" }))
-    yield* publisher.publish(LLMEvent.textEnd({ id: "first", text: "先看 grep 结果。" }))
-    yield* publisher.publish(LLMEvent.textStart({ id: "second" }))
-    yield* publisher.publish(LLMEvent.textEnd({ id: "second", text: "续文" }))
+    const { published, publisher } = capture()
+    yield* publisher.publish(LLMEvent.textStart({ id: "text" }))
+    yield* publisher.publish(LLMEvent.textDelta({ id: "text", text: "<st" }))
+    yield* publisher.publish(LLMEvent.textDelta({ id: "text", text: "ep>正在搜索" }))
+    yield* publisher.publish(LLMEvent.textDelta({ id: "text", text: " Foo 代码</step>\n先看 grep" }))
+    yield* TestClock.adjust("100 millis")
 
-    const started = published.find((event) => event.type === "session.step.started.1")
-    expect(started?.data).toMatchObject({ title: "排查流式卡顿" })
+    expect(published.filter((event) => event.type === "session.text.delta").map((event) => event.data)).toMatchObject([
+      { delta: "先看 grep", stepTitle: "正在搜索 Foo 代码" },
+    ])
+
+    yield* publisher.publish(LLMEvent.textDelta({ id: "text", text: " 结果。" }))
+    yield* publisher.publish(
+      LLMEvent.textEnd({ id: "text", text: "<step>正在搜索 Foo 代码</step>\n先看 grep 结果。" }),
+    )
+
+    const deltas = published.filter((event) => event.type === "session.text.delta").map((event) => event.data)
+    expect(deltas.at(-1)).toMatchObject({ delta: " 结果。" })
+    expect(deltas.at(-1)).not.toHaveProperty("stepTitle")
+    expect(published.find((event) => event.type === "session.text.ended.1")?.data).toMatchObject({
+      text: "先看 grep 结果。",
+      stepTitle: "正在搜索 Foo 代码",
+      stepTitlePrefix: "<step>正在搜索 Foo 代码</step>\n",
+    })
+    for (const event of published.filter((event) => event.type.startsWith("session.text."))) {
+      const data = event.data as { text?: string; delta?: string; stepTitle?: string }
+      for (const value of [data.text, data.delta, data.stepTitle])
+        if (value !== undefined) expect(value).not.toContain("<step>")
+    }
+  }),
+)
+
+it.effect("persists the model's original step prefix for byte-identical replay", () =>
+  Effect.gen(function* () {
+    const { published, publisher } = capture()
+    const raw = "  <step>  读取配置 </step>正文  \n"
+    yield* publisher.publish(LLMEvent.textStart({ id: "text" }))
+    yield* publisher.publish(LLMEvent.textDelta({ id: "text", text: raw.slice(0, 10) }))
+    yield* publisher.publish(LLMEvent.textDelta({ id: "text", text: raw.slice(10) }))
+    yield* publisher.publish(LLMEvent.textEnd({ id: "text", text: raw }))
+
+    const ended = published.find((event) => event.type === "session.text.ended.1")?.data as
+      | { text: string; stepTitle?: string; stepTitlePrefix?: string }
+      | undefined
+    expect(ended).toMatchObject({
+      text: "正文  \n",
+      stepTitle: "读取配置",
+      stepTitlePrefix: "  <step>  读取配置 </step>",
+    })
+    expect(`${ended?.stepTitlePrefix ?? ""}${ended?.text ?? ""}`).toBe(raw)
+  }),
+)
+
+it.effect("publishes a title-only step as a delta carrying the title before any body arrives", () =>
+  Effect.gen(function* () {
+    const { published, publisher } = capture()
+    yield* publisher.publish(LLMEvent.textStart({ id: "text" }))
+    yield* publisher.publish(LLMEvent.textDelta({ id: "text", text: "<step>正在读取</step>" }))
+    yield* TestClock.adjust("100 millis")
+
+    expect(published.filter((event) => event.type === "session.text.delta").map((event) => event.data)).toMatchObject([
+      { delta: "", stepTitle: "正在读取" },
+    ])
+
+    yield* publisher.publish(LLMEvent.textEnd({ id: "text", text: "<step>正在读取</step>" }))
+    expect(published.find((event) => event.type === "session.text.ended.1")?.data).toMatchObject({
+      text: "",
+      stepTitle: "正在读取",
+    })
+  }),
+)
+
+it.effect("only parses the step title from the first text block", () =>
+  Effect.gen(function* () {
+    const { published, publisher } = capture()
+    yield* publisher.publish(LLMEvent.textStart({ id: "first" }))
+    yield* publisher.publish(LLMEvent.textDelta({ id: "first", text: "<step>第一步</step>\n正文" }))
+    yield* publisher.publish(LLMEvent.textEnd({ id: "first", text: "<step>第一步</step>\n正文" }))
+    yield* publisher.publish(LLMEvent.textStart({ id: "second" }))
+    yield* publisher.publish(LLMEvent.textDelta({ id: "second", text: "<step>第二步</step>\n续文" }))
+    yield* publisher.publish(LLMEvent.textEnd({ id: "second", text: "<step>第二步</step>\n续文" }))
+
     const ended = published.filter((event) => event.type === "session.text.ended.1").map((event) => event.data)
     expect(ended).toMatchObject([
-      { ordinal: 0, text: "先看 grep 结果。" },
-      { ordinal: 1, text: "续文" },
+      { ordinal: 0, text: "正文", stepTitle: "第一步" },
+      { ordinal: 1, text: "<step>第二步</step>\n续文" },
     ])
+    expect(ended[1]).not.toHaveProperty("stepTitle")
   }),
 )
