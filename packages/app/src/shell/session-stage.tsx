@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, For, Suspense } from "solid-js"
+import { createEffect, createMemo, createSignal, For, on, Suspense } from "solid-js"
 import { SessionPanelFrame } from "@/session/session-frame"
 import { SessionPendingSkeleton } from "@/session/session-pending-skeleton"
 import type { ServerConnection } from "@/runtime/server/registry"
@@ -132,10 +132,34 @@ export function SessionStage() {
       <For each={layers()}>
         {(layer) => {
           const active = () => activeID() === layer.id
+          let element: HTMLDivElement | undefined
+
+          // A selection left inside a parked layer is still a selection to Chromium. When focus moves on, clearing
+          // it dirties the parked display-locked subtree and forces a restyle of the whole former layer: 485 nodes
+          // and ~25 ms on every new session. The composer restores its caret from the draft when the layer returns,
+          // so dropping the selection as the layer parks loses nothing that is on screen.
+          createEffect(
+            on(active, (shown) => {
+              if (shown || !element) return
+              const selection = window.getSelection()
+
+              if (!selection?.rangeCount) return
+              const inside = (node: Node | null) => {
+                const target = node instanceof Element ? node : node?.parentElement
+
+                return !!target && element!.contains(target)
+              }
+
+              if (inside(selection.anchorNode) || inside(selection.focusNode)) selection.removeAllRanges()
+            }),
+          )
 
           return (
             <div
               data-session-layer={layer.id}
+              ref={(node) => {
+                element = node
+              }}
               class="pointer-events-auto absolute inset-0 flex min-h-0 min-w-0 flex-col"
               style={{ "content-visibility": active() ? "visible" : "hidden" }}
             >
