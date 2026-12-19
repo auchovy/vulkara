@@ -14,7 +14,6 @@ export default {
   "others": "其他项目",
   "plugin.hint": "由插件自己保存和使用。每个插件只能看到自己的记忆，也不会注入到你的会话。",
   "plugin.empty": "还没有插件记忆",
-  "plugin.empty.hint": "插件通过 ctx.memory 保存的内容会出现在这里。",
   add: "添加",
   "add.global": "添加全局记忆",
   "add.project": "添加项目记忆",

@@ -498,7 +498,13 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
           <Show when={!props.entry} fallback={<p class="memory-editor-scope">{scopeHint()}</p>}>
             <div class="flex items-center justify-between gap-3">
               <span class="text-13-regular text-v2-text-text-muted">{scopeHint()}</span>
-              <SegmentedControl size="compact" value={scope()} onChange={(value) => value && setScope(value as Scope)}>
+              <SegmentedControl
+                size="compact"
+                value={scope()}
+                onChange={(value) => {
+                  if (value === "global" || value === "project") setScope(value)
+                }}
+              >
                 <For each={["global", "project"] as const}>
                   {(value) => (
                     <SegmentedControlItem value={value} disabled={!canPick(value)}>
@@ -762,11 +768,13 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
     )
   }
 
-  const EmptyState = (props: { icon: "memory" | "magnifying-glass" | "warning"; title: string; hint: string; action?: JSX.Element }) => (
+  const EmptyState = (props: { icon: "memory" | "magnifying-glass" | "warning"; title: string; hint?: string; action?: JSX.Element }) => (
     <div class="settings-project-empty-card">
       <ctx.ui.Icon name={props.icon} size="large" class="mb-1 !size-6 text-v2-icon-icon-muted" />
       <div class="text-13-medium text-v2-text-text-base">{props.title}</div>
-      <div class="text-13-regular text-v2-text-text-muted">{props.hint}</div>
+      <Show when={props.hint}>
+        <div class="text-13-regular text-v2-text-text-muted">{props.hint}</div>
+      </Show>
       <Show when={props.action}>
         <div class="mt-4">{props.action}</div>
       </Show>
@@ -1036,11 +1044,7 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
                     <Show
                       when={pluginMatches().length > 0}
                       fallback={
-                        <EmptyState
-                          icon="memory"
-                          title={ctx.t("plugin.empty")}
-                          hint={ctx.t("plugin.empty.hint")}
-                        />
+                        <EmptyState icon="memory" title={ctx.t("plugin.empty")} />
                       }
                     >
                       <div class="memory-groups">

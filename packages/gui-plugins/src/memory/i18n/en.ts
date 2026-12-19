@@ -15,7 +15,6 @@ export default {
   "others": "Other projects",
   "plugin.hint": "Saved by plugins for their own use. Each plugin sees only its own, and none enter your sessions.",
   "plugin.empty": "No plugin memories yet",
-  "plugin.empty.hint": "What a plugin saves with ctx.memory appears here.",
   add: "Add",
   "add.global": "Add global memory",
   "add.project": "Add project memory",
