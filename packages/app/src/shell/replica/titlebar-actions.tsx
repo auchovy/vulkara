@@ -24,7 +24,7 @@ function reviewTarget(layout: ReturnType<typeof useLayout>, tabs: ReturnType<typ
  * open or closed — the workspace bar while closed, the region's own head once it opens — so it never leaves the spot
  * the user just clicked.
  */
-export function ReviewToggle() {
+export function ReviewToggle(props: { empty?: boolean }) {
   const language = useLanguage()
   const layout = useLayout()
   const tabs = useTabs()
@@ -36,6 +36,7 @@ export function ReviewToggle() {
           <button
             type="button"
             data-session-only
+            data-shell-empty={props.empty ? "" : undefined}
             data-replica-control
             data-ui="titlebar-review"
             data-slot="session-review-toggle"
@@ -58,7 +59,7 @@ export function ReviewToggle() {
  * while the side panel is closed, and the panel's own head once it opens, so they never sit in the empty strip
  * beside the panel.
  */
-export function ReplicaTitlebarActions(props: { placement: "workspace" | "panel"; fps?: boolean }) {
+export function ReplicaTitlebarActions(props: { placement: "workspace" | "panel"; fps?: boolean; empty?: boolean }) {
   const layout = useLayout()
   const tabs = useTabs()
 
@@ -71,7 +72,7 @@ export function ReplicaTitlebarActions(props: { placement: "workspace" | "panel"
   return (
     <Show when={props.placement === "workspace" ? !reviewOpen() : reviewOpen()}>
       {/* One head carries the toggle at a time: the workspace bar while the region is closed, the region's head after. */}
-      <ReviewToggle />
+      <ReviewToggle empty={props.empty} />
       <Show when={props.fps !== false && layout.perfMonitor.enabled()}>
         <FpsMeter />
       </Show>

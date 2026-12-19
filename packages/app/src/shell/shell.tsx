@@ -459,7 +459,7 @@ function ReplicaLayer(props: ParentProps) {
         <main
           data-slot="replica-main"
           data-ui="main-workspace"
-          data-empty={empty() ? "" : undefined}
+          data-shell-empty={empty() ? "" : undefined}
           class="relative flex min-h-0 min-w-0 flex-col"
           style={{ "background-color": starfield() ? "transparent" : undefined }}
         >

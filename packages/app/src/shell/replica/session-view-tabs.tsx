@@ -41,13 +41,20 @@ function SessionViews(props: { readonly tab: Tab }): JSX.Element {
 
   onMount(() => {
     // Only the bar's own row moves the workspace's head; the panel's copy (Windows) leaves it where it is, which is
-    // what the old `:has([data-slot="replica-titlebar"] [data-slot="replica-session-views"])` asked for.
-    const root = strip.closest('[data-slot="replica-titlebar"]')?.closest("[data-replica]")
+    // what the old `:has([data-slot="replica-titlebar"] [data-slot="replica-session-views"])` asked for. The flag sits
+    // on the two elements it styles: on the shell root, Blink's invalidation set matched every `[data-slot]` element
+    // in the window on each route change.
+    const bar = strip.closest<HTMLElement>('[data-slot="replica-titlebar-main"]')
+    const main = bar?.closest("[data-replica]")?.querySelector<HTMLElement>('[data-slot="replica-main"]')
 
-    if (!root) return
+    if (!bar || !main) return
 
-    root.setAttribute("data-session-views", "")
-    onCleanup(() => root.removeAttribute("data-session-views"))
+    bar.setAttribute("data-session-views", "")
+    main.setAttribute("data-session-views", "")
+    onCleanup(() => {
+      bar.removeAttribute("data-session-views")
+      main.removeAttribute("data-session-views")
+    })
   })
 
   // A view its plugin stops offering keeps its stored key, so it comes back with the plugin; the conversation shows

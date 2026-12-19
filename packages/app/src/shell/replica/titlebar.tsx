@@ -217,7 +217,7 @@ export function ReplicaTitleBar(props: {
   })
 
   return (
-    <header data-slot="replica-titlebar" data-ui="content-topbar" data-empty={props.empty ? "" : undefined}>
+    <header data-slot="replica-titlebar" data-ui="content-topbar" data-shell-empty={props.empty ? "" : undefined}>
       {/* The navigation column's own head. It carries the column's width and surface so the window bar and the
           column below read as one piece of chrome, and the collapse control sits at its trailing edge. */}
       <div
@@ -231,13 +231,14 @@ export function ReplicaTitleBar(props: {
             the first frame of a close while the column beside them still had 220ms of travel, so the bar finished
             first. The segment is inert once collapsed, so clipped controls take no focus and no clicks. */}
         <SidebarToggle />
-        <WindowsMenuBar />
+        <WindowsMenuBar empty={props.empty} />
       </div>
 
       <Show when={props.workspace ?? true}>
         <div
           data-slot="replica-titlebar-main"
           data-ui="titlebar-main"
+          data-shell-empty={props.empty ? "" : undefined}
           class="relative"
           style={{ ...titlebarColors(pluginTitlebar()), "background-color": props.starfield ? "transparent" : undefined }}
         >
@@ -255,7 +256,7 @@ export function ReplicaTitleBar(props: {
               <div data-slot="replica-titlebar-collapsed" class="flex shrink-0 items-center gap-3">
                 <SidebarToggle />
                 {/* The docked segment above stays mounted and owns the accelerator listener in both states. */}
-                <WindowsMenuBar keys={false} />
+                <WindowsMenuBar keys={false} empty={props.empty} />
               </div>
             </div>
 
@@ -263,6 +264,7 @@ export function ReplicaTitleBar(props: {
               data-slot="replica-titlebar-nav"
               data-ui="titlebar-nav"
               data-session-only
+              data-shell-empty={props.empty ? "" : undefined}
               class="flex shrink-0 items-center gap-0.5"
             >
               <button
@@ -291,7 +293,11 @@ export function ReplicaTitleBar(props: {
           {/* The workspace's head: the title band, with the window's actions at its trailing edge. */}
           <div data-slot="replica-titlebar-head">
             <div data-slot="replica-titlebar-title">
-              <span data-session-only class="flex min-w-0 flex-1 items-center gap-2.5">
+              <span
+                data-session-only
+                data-shell-empty={props.empty ? "" : undefined}
+                class="flex min-w-0 flex-1 items-center gap-2.5"
+              >
                 <span
                   ref={titleElement}
                   class="min-w-0 truncate text-[14px] leading-5 font-medium text-[var(--color-text-main)] outline-none"
@@ -330,7 +336,7 @@ export function ReplicaTitleBar(props: {
                   instead: the bar keeps only the menu, centred on the same 40px band as the buttons. */}
               <Show when={!windows()}>
                 <div class="ms-auto flex shrink-0 items-center gap-2">
-                  <ReplicaTitlebarActions placement="workspace" fps={!props.empty} />
+                  <ReplicaTitlebarActions placement="workspace" fps={!props.empty} empty={props.empty} />
                 </div>
               </Show>
             </div>

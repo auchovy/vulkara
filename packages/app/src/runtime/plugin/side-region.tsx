@@ -39,22 +39,27 @@ import type { PaneDrag } from "./pane-drag"
 const PANE_HEIGHT_MIN = 120
 
 // Every retained session layer keeps its own SideRegion, so the open flag on the shared shell counts how many
-// panels are open instead of letting one layer's close clear another's. The flag replaces a `:has(#review-panel…)`
-// rule on the shell: a `:has()` selector there made Chromium invalidate the whole window on every DOM insertion.
+// panels are open instead of letting one layer's close clear another's. The flag sits on the two elements it styles
+// instead of on the shell root: Blink's invalidation set for an attribute used in a descendant selector restyles the
+// whole window when the flag flips, as a `:has(#review-panel…)` rule there did on every DOM insertion.
 const openPanels = new WeakMap<Element, number>()
 
 const setPanelOpen = (host: Element, open: boolean) => {
   const count = (openPanels.get(host) ?? 0) + (open ? 1 : -1)
+  const main = host.querySelector('[data-slot="replica-main"]')
+  const shell = host.querySelector('[data-slot="replica-shell"]')
 
   if (count > 0) {
     openPanels.set(host, count)
-    host.setAttribute("data-review-open", "")
+    main?.setAttribute("data-review-open", "")
+    shell?.setAttribute("data-review-open", "")
 
     return
   }
 
   openPanels.delete(host)
-  host.removeAttribute("data-review-open")
+  main?.removeAttribute("data-review-open")
+  shell?.removeAttribute("data-review-open")
 }
 
 /** The side region: the side pane, the pane split below it, and the inner sidebar. */

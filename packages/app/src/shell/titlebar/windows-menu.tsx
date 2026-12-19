@@ -204,7 +204,7 @@ const BAR_MENUS = new Set(["file", "edit", "view"])
  */
 /** `keys` registers the desktop accelerator listener. Exactly one bar should own it: the docked segment stays mounted
  *  through both states, so the collapsed copy sets this false. */
-export function WindowsMenuBar(props: { keys?: boolean }) {
+export function WindowsMenuBar(props: { keys?: boolean; empty?: boolean }) {
   const command = useCommand()
   const platform = usePlatform()
   const runner = useMenuRunner({ command, platform })
@@ -233,7 +233,11 @@ export function WindowsMenuBar(props: { keys?: boolean }) {
 
   return (
     <Show when={visible()}>
-      <div data-component="desktop-menu-bar" class="flex shrink-0 items-center gap-0.5">
+      <div
+        data-component="desktop-menu-bar"
+        data-shell-empty={props.empty ? "" : undefined}
+        class="flex shrink-0 items-center gap-0.5"
+      >
         <For each={DESKTOP_MENU.filter((menu) => BAR_MENUS.has(menu.id) && desktopMenuVisible(menu, "windows"))}>
           {(menu) => (
             <Menu appearance="standard" gutter={4} modal={false} placement="bottom-start">

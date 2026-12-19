@@ -134,12 +134,8 @@ html[data-os="windows"] {
 
 /* The answer page's views strip is the workspace head's second row: the conversation keeps its 48px title row and the
    workspace grows by the strip alone, so the title row stays on the traffic lights' axis and the navigation column
-   under the bar never moves. The strip publishes itself on the shell root; the root asking
-   `:has([data-slot="replica-titlebar"] [data-slot="replica-session-views"])` made Chromium re-resolve the style of the
-   whole window whenever anything in it was inserted. */
-[data-replica][data-session-views] {
-  --workspace-head-height: calc(var(--titlebar-height) + var(--titlebar-views-height));
-}
+   under the bar never moves. The strip publishes itself on the two elements below instead of on the shell root: a root
+   attribute made Blink's invalidation set match every `[data-slot]` element in the window on each route change. */
 
 /* Dark mode follows the design system's neutral implementation: the canvas is the base surface and the
    navigation column lifts one quiet step above it. Both are pure neutral greys: the previous
@@ -340,7 +336,13 @@ html[data-replica-window="translucent"][data-color-scheme="dark"] [data-slot="re
 
 /* The strip overhangs the bar, so the workspace keeps its row clear instead of scrolling under it. Only a session page
    has the strip; home, drafts and plugin pages start directly under the bar. */
-[data-replica][data-session-views] [data-slot="replica-main"] {
+[data-slot="replica-titlebar-main"][data-session-views] {
+  height: calc(var(--titlebar-height) + var(--titlebar-views-height));
+}
+
+[data-slot="replica-main"][data-session-views] {
+  /* The side panel rises through the workspace head, and inherits the taller value from the workspace. */
+  --workspace-head-height: calc(var(--titlebar-height) + var(--titlebar-views-height));
   padding-block-start: var(--titlebar-views-height);
 }
 
@@ -518,24 +520,27 @@ html[data-diagram-fullscreen] [data-replica] [data-slot="replica-titlebar-rule"]
 /* A new chat keeps the window bar as a draggable strip, not a toolbar: the bar stays transparent so the left segment
    keeps the column's own translucent surface, and only the workspace segment paints the canvas. Conversation-only
    controls are hidden, but the collapse control stays so navigation is never lost. */
-[data-slot="replica-titlebar"][data-empty] {
+/* The empty flag sits on every element it styles instead of on the bar or the workspace: Blink's invalidation set for
+   an attribute with descendant rules is keyed by name across the whole page, so toggling `data-empty` on the workspace
+   restyled every descendant of it, the visible transcript included. */
+[data-slot="replica-titlebar"][data-shell-empty] {
   box-shadow: none;
   background: transparent;
 }
 
-html[data-replica-window="translucent"] [data-slot="replica-titlebar"][data-empty] {
+html[data-replica-window="translucent"] [data-slot="replica-titlebar"][data-shell-empty] {
   background: transparent;
 }
 
-[data-slot="replica-titlebar"][data-empty] [data-slot="replica-titlebar-main"] {
+[data-slot="replica-titlebar-main"][data-shell-empty] {
   background-color: var(--color-main);
   box-shadow: none;
 }
 
 /* A new chat hides what describes a conversation, but keeps the way back to the column: the collapse control and
    the window's own chrome stay, so the empty state does not lose navigation. */
-[data-slot="replica-titlebar"][data-empty] [data-session-only],
-[data-slot="replica-titlebar"][data-empty] [data-component="desktop-menu-bar"] {
+[data-session-only][data-shell-empty],
+[data-component="desktop-menu-bar"][data-shell-empty] {
   display: none;
 }
 
@@ -1072,7 +1077,7 @@ html[data-os="macos"] [data-slot="replica-titlebar-side"][data-collapsed] + [dat
   min-height: 0;
   flex-direction: column;
   overflow: hidden;
-  /* 工作区的底色只由主题决定。灯效属于首页，不属于画布——它由 `[data-empty]` 自己刷一层，
+  /* 工作区的底色只由主题决定。灯效属于首页，不属于画布——它由 `[data-shell-empty]` 自己刷一层，
      别的页面不继承。画布自己带光，等于把首页的观感复制到每个入口。 */
   background-color: var(--color-main);
   background-image: none;
@@ -1289,8 +1294,8 @@ html[data-os="macos"] [data-slot="replica-titlebar-side"][data-collapsed] + [dat
 /* Windows keeps the workspace closed: the panel head used to lift into the caption strip, which meant the workspace
    and the shell had to stop clipping for as long as a panel was open. The strip belongs to the window buttons there,
    so the workspace clips its own content on every route and screen contents never travel outside it. */
-html:not([data-os="windows"]) [data-replica][data-review-open] [data-slot="replica-main"],
-html:not([data-os="windows"]) [data-replica][data-review-open] [data-slot="replica-shell"] {
+html:not([data-os="windows"]) [data-slot="replica-main"][data-review-open],
+html:not([data-os="windows"]) [data-slot="replica-shell"][data-review-open] {
   overflow: visible;
 }
 
@@ -1468,7 +1473,6 @@ html[data-replica-window="translucent"] [data-slot="replica-main"] {
    which would keep the design-system tone and ignore the workspace surface token. */
 html[data-replica-window="translucent"][data-color-scheme="dark"]
   [data-slot="replica-main"] :is(
-    [data-component="new-session"],
     [data-slot="session-panel"],
     [data-slot="home-panel"],
     [data-slot="page-panel"],
@@ -1478,21 +1482,15 @@ html[data-replica-window="translucent"][data-color-scheme="dark"]
 }
 
 /* A new chat keeps the panel transparent: the welcome is drawn over the canvas wash behind the mark, and an opaque
-   panel would paint over that light and leave the empty state flat. */
-html[data-replica-window="translucent"][data-color-scheme="dark"]
-  [data-slot="replica-main"][data-empty]
-  [data-component="new-session"] {
-  background-color: transparent;
-}
-
-/* The empty state is the canvas itself, not a card floating on it. */
-[data-slot="replica-main"][data-empty] [data-component="new-session"] {
+   panel would paint over that light and leave the empty state flat. The draft page is the only place `new-session`
+   mounts, so the rule needs no empty flag on an ancestor (which restyled every element below it when toggled). */
+[data-slot="replica-main"] [data-component="new-session"] {
   background-color: transparent;
   box-shadow: none;
 }
 
 /* A new chat is the window itself, not a card on it: the bar above and the page below share one flat canvas tone. */
-[data-slot="replica-main"][data-empty] {
+[data-slot="replica-main"][data-shell-empty] {
   background-color: var(--color-main);
 }
 
@@ -1637,7 +1635,7 @@ html[data-os="windows"] [data-slot="replica-titlebar-main"] {
 }
 
 /* A new chat keeps the same strip instead of painting the canvas wash across it. */
-html[data-os="windows"] [data-slot="replica-titlebar"][data-empty] [data-slot="replica-titlebar-main"] {
+html[data-os="windows"] [data-slot="replica-titlebar-main"][data-shell-empty] {
   background-color: var(--v2-background-bg-deep);
   background-image: none;
 }
