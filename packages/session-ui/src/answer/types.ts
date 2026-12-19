@@ -145,8 +145,6 @@ export interface TimelineGroup {
   readonly counts: readonly ActivityCount[]
   /** The names of the group's tools that have no activity category of their own. */
   readonly uncategorized: readonly string[]
-  /** The model-written step title, when the step that owns this group recorded one. */
-  readonly title?: string
   /** The category of the newest still-running call, when the group has one. */
   readonly running?: ProcessActivity
   /** The declared mark of the group's tools when every tool in it agrees on one. */

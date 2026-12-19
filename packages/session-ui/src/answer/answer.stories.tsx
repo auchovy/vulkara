@@ -910,32 +910,6 @@ export const FirstThoughtInjectedLive = {
   ),
 }
 
-const firstThoughtTitled: SessionMessageInfo[] = [
-  { id: "msg_user_first_titled", type: "user", text: "看下这个输入错位问题。", time: { created: TIME } },
-  {
-    ...assistant(
-      "msg_first_titled",
-      [
-        reasoning("先定位错位发生的代码路径。"),
-        { type: "text", text: "我先查看编辑器相关代码，确认错位是怎么产生的。" },
-        tool("tool_first_titled", "read", { filePath: "packages/app/src/composer/editor/editor.tsx" }, "completed"),
-      ],
-      TIME + 1_000,
-      TIME + 2_000,
-    ),
-    metadata: { stepTitle: "排查编辑器输入错位" },
-  },
-  idle("msg_idle_first_titled", TIME + 2_500),
-]
-
-export const FirstThoughtTitled = {
-  render: () => (
-    <div class="h-dvh">
-      <AnswerPage messages={() => firstThoughtTitled} />
-    </div>
-  ),
-}
-
 export const LongOutput = {
   render: () => (
     <div class="h-dvh">

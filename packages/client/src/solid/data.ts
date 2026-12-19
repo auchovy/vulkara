@@ -610,15 +610,8 @@ export function createData(config: CreateDataInput) {
         if (tool) fn(tool)
       })
     },
-    editText(
-      sessionID: string,
-      messageID: string,
-      fn: (text: SessionMessageAssistantText) => void,
-      stepTitle?: string,
-    ) {
+    editText(sessionID: string, messageID: string, fn: (text: SessionMessageAssistantText) => void) {
       message.editAssistant(sessionID, messageID, (assistant) => {
-        if (stepTitle !== undefined && assistant.metadata?.stepTitle !== stepTitle)
-          assistant.metadata = { ...assistant.metadata, stepTitle }
         const text = assistant.content.findLast((item): item is SessionMessageAssistantText => item.type === "text")
         if (text) fn(text)
       })
@@ -1171,24 +1164,14 @@ export function createData(config: CreateDataInput) {
         })
         return
       case "session.text.delta":
-        message.editText(
-          event.data.sessionID,
-          event.data.assistantMessageID,
-          (text) => {
-            text.text += event.data.delta
-          },
-          event.data.stepTitle,
-        )
+        message.editText(event.data.sessionID, event.data.assistantMessageID, (text) => {
+          text.text += event.data.delta
+        })
         return
       case "session.text.ended":
-        message.editText(
-          event.data.sessionID,
-          event.data.assistantMessageID,
-          (text) => {
-            text.text = event.data.text
-          },
-          event.data.stepTitle,
-        )
+        message.editText(event.data.sessionID, event.data.assistantMessageID, (text) => {
+          text.text = event.data.text
+        })
         return
       case "session.tool.input.started":
         message.editAssistant(event.data.sessionID, event.data.assistantMessageID, (assistant) => {

@@ -1,6 +1,5 @@
 import type { JsonValue, PromptAttachment, SessionMessageInfo, SessionMessageUser } from "@vulkara/client/promise"
 import { Option, Schema } from "effect"
-import { normalizeStepTitle } from "@vulkara/util/step-title"
 import { changedFileDiff } from "../components/apply-patch-file"
 import {
   currentToolMetadata,
@@ -29,8 +28,6 @@ import type {
 type TurnDraft = {
   readonly turn: number
   readonly nodes: TimelineNode[]
-  /** Model-written titles of the turn's steps, keyed by their assistant message. */
-  readonly titles: { readonly messageID: string; readonly title: string; readonly streaming: boolean }[]
   startedAt?: number
   completedAt?: number
   failure?: "stopped" | "failed"
@@ -90,25 +87,6 @@ const decodeContext = Schema.decodeUnknownOption(
 )
 
 const decodeStoredSources = Schema.decodeUnknownOption(Schema.Array(contextSource))
-
-// Same cost profile as `contextByMetadata`: every re-projection would otherwise decode each message's metadata.
-// A null entry records "no usable title" so malformed metadata is not decoded again either.
-const stepTitleByMetadata = new WeakMap<object, string | null>()
-
-function stepTitleOf(message: SessionMessageInfo) {
-  const metadata = message.metadata
-
-  if (!metadata) return undefined
-
-  const cached = stepTitleByMetadata.get(metadata)
-
-  if (cached !== undefined) return cached ?? undefined
-
-  const title = normalizeStepTitle(metadata.stepTitle) ?? null
-  stepTitleByMetadata.set(metadata, title)
-
-  return title ?? undefined
-}
 
 /** Decodes the sources a host read on demand for one Step, whose stored rows kept only digests. */
 export const decodeContextSources = (input: readonly JsonValue[] | undefined) =>
@@ -446,7 +424,6 @@ function sameGroup(left: TimelineGroup, right: TimelineGroup) {
     left.key === right.key &&
     left.turn === right.turn &&
     left.closed === right.closed &&
-    left.title === right.title &&
     left.running === right.running &&
     left.icon === right.icon &&
     left.single === right.single &&
@@ -570,7 +547,7 @@ export function projectTimeline(
 
   const openTurn = (startedAt?: number): TurnDraft => {
     if (current) return current
-    current = { turn: drafts.length + 1, nodes: [], titles: [], startedAt }
+    current = { turn: drafts.length + 1, nodes: [], startedAt }
     drafts.push(current)
 
     return current
@@ -630,7 +607,7 @@ export function projectTimeline(
       // A steer joins the run it interrupts: the execution ends at the idle marker, not at the next
       // input. Only an input that finds no live turn opens a turn of its own.
       if (!current || current.idle) {
-        current = { turn: drafts.length + 1, nodes: [], titles: [], startedAt: message.time.created }
+        current = { turn: drafts.length + 1, nodes: [], startedAt: message.time.created }
         drafts.push(current)
       }
 
@@ -700,7 +677,6 @@ export function projectTimeline(
         const segment: TurnDraft = {
           turn: drafts.length + 1,
           nodes: [],
-          titles: [],
           startedAt: message.time.created,
         }
 
@@ -753,10 +729,6 @@ export function projectTimeline(
     }
 
     if (message.time.completed !== undefined) draft.completedAt = message.time.completed
-
-    const stepTitle = stepTitleOf(message)
-
-    if (stepTitle !== undefined) draft.titles.push({ messageID: message.id, title: stepTitle, streaming })
 
     const ordinals = { text: 0, reasoning: 0 }
 
@@ -922,8 +894,8 @@ export function projectTimeline(
 
     const process = draft.nodes.filter((node) => node.groupTree === "process")
     // An open turn's closing answer can stream before the server marks the turn idle. Its text is the tail
-    // reply in a message that called no tools and carried no step title, with no later work after it; any
-    // other reply is a step's own commentary and must not fold the process under it.
+    // reply in a message that called no tools, with no later work after it; any other reply is a step's
+    // own commentary and must not fold the process under it.
     const answerIndex = answer === undefined ? -1 : draft.nodes.indexOf(answer)
 
     const answering =
@@ -932,7 +904,6 @@ export function projectTimeline(
       process.length > 0 &&
       answer.messageID !== undefined &&
       !toolMessages.has(answer.messageID) &&
-      !draft.titles.some((step) => step.messageID === answer.messageID) &&
       draft.nodes
         .slice(answerIndex + 1)
         .every(
@@ -951,8 +922,8 @@ export function projectTimeline(
     const runs: { key: string; members: TimelineNode[] }[] = []
 
     // A group never abuts another group: two stages are only separate steps when a reply row stands between them.
-    // Without one they are one continuous stretch, so the later stage joins the group already there and the first
-    // titled stage that owns it names the whole stretch. A steered prompt cuts between folds, never joins.
+    // Without one they are one continuous stretch, so the later stage joins the group already there.
+    // A steered prompt cuts between folds, never joins.
     const attachGroup = (members: TimelineNode[], at: number) => {
       const previous = at > 0 ? turnChildren[at - 1] : undefined
       const split = [...splits.values()].includes(at)
@@ -977,7 +948,6 @@ export function projectTimeline(
       return owner
     }
 
-    const titlesByGroup = new Map<string, string>()
     let run: TimelineNode[] = []
 
     const flush = () => {
@@ -1034,39 +1004,6 @@ export function projectTimeline(
 
     flush()
 
-    // Each titled step marks at most one existing group. The thought group that opens the step takes the title
-    // first, including a group merged with its injected context; only when the step has no such group does the
-    // title wait for (while streaming) or fall back to (once settled) its process group.
-    const leadingThoughtGroup = (run: { members: TimelineNode[] }) => {
-      let thought = false
-
-      for (const member of run.members) {
-        if (member.payload.kind === "reasoning") thought = true
-        else if (member.payload.kind !== "notice" && member.payload.kind !== "context") return false
-      }
-
-      return thought
-    }
-
-    for (const step of draft.titles) {
-      const containing = runs.filter((run) => run.members.some((member) => member.messageID === step.messageID))
-
-      if (containing.length === 0) continue
-
-      const target =
-        containing.findLast((run) => leadingThoughtGroup(run)) ??
-        (step.streaming
-          ? containing.findLast((run) =>
-              run.members.some((member) => member.groupTree === "process" && member.payload.kind === "tool"),
-            )
-          : (containing.findLast((run) => run.members.some((member) => member.groupTree === "process")) ??
-            containing.at(-1)))
-
-      // A later step can fall back onto a group whose rows belong to an earlier step; the heading stays with
-      // the first titled step that owns the run instead of renaming it.
-      if (target && !titlesByGroup.has(target.key)) titlesByGroup.set(target.key, step.title)
-    }
-
     // A group is live while the running turn has nothing after it but replies: those replies are the same
     // step's text, not a later block that already closed the run. Once a steered prompt has been taken up its
     // earlier stretch is settled even if it has not produced a new group yet.
@@ -1092,10 +1029,7 @@ export function projectTimeline(
 
       groups.set(
         item.key,
-        reuseGroup(
-          previous?.groups.get(item.key),
-          summarizeGroup(item.key, draft.turn, item.members, closed, titlesByGroup.get(item.key)),
-        ),
+        reuseGroup(previous?.groups.get(item.key), summarizeGroup(item.key, draft.turn, item.members, closed)),
       )
     }
 
@@ -1199,7 +1133,6 @@ function summarizeGroup(
   turn: number,
   members: readonly TimelineNode[],
   closed: boolean,
-  title?: string,
 ): TimelineGroup {
   const counts = new Map<ProcessActivity, number>()
   const names: string[] = []
@@ -1278,15 +1211,13 @@ function summarizeGroup(
     runningDetail: closed ? "" : running ? runningDetail : reasoningDetail,
   }
 
-  const group = title === undefined ? base : { ...base, title }
+  if (closed) return base
 
-  if (closed) return group
+  if (running !== undefined) return { ...base, running }
 
-  if (running !== undefined) return { ...group, running }
+  if (reasoningStreaming) return { ...base, running: "thinking" }
 
-  if (reasoningStreaming) return { ...group, running: "thinking" }
-
-  return group
+  return base
 }
 
 /**

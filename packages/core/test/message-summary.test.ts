@@ -16,7 +16,7 @@ test("summarizes assistant tool payloads while preserving step and file facts", 
     type: "assistant",
     agent: "build" as SessionMessage.Assistant["agent"],
     model,
-    metadata: { stepTitle: "修改配置", context: [{ key: "session", chars: 2000, text: large }] },
+    metadata: { label: "修改配置", context: [{ key: "session", chars: 2000, text: large }] },
     content: [
       SessionMessage.AssistantReasoning.make({ type: "reasoning", text: "r".repeat(2000) }),
       SessionMessage.AssistantText.make({ type: "text", text: "保留正文" }),
@@ -45,7 +45,7 @@ test("summarizes assistant tool payloads while preserving step and file facts", 
   if (summary?.type !== "assistant") throw new Error("Expected an assistant message")
 
   expect(summary.metadata?.summary).toBe(true)
-  expect(summary.metadata?.stepTitle).toBe("修改配置")
+  expect(summary.metadata?.label).toBe("修改配置")
   expect(summary.content[0]).toMatchObject({ type: "reasoning" })
   expect((summary.content[0] as { text: string }).text.length).toBeLessThan(2000)
   expect(summary.content[1]).toMatchObject({ type: "text", text: "保留正文" })

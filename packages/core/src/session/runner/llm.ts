@@ -1,6 +1,6 @@
 export * as SessionRunnerLLM from "./llm.js"
 
-import { Message, SystemPart } from "@vulkara/ai/effect"
+import { Message } from "@vulkara/ai/effect"
 import { and, desc, eq, inArray, sql } from "drizzle-orm"
 import { Cause, Effect, Exit, FiberMap, Layer } from "effect"
 import { Database } from "../../database/database.js"
@@ -39,7 +39,6 @@ import { ToolOutput } from "../../tool-output.js"
 import { Plugin } from "../../plugin.js"
 import { PluginHooks } from "../../plugin/hooks.js"
 import { SessionTurnSuppliers } from "../turn-suppliers.js"
-import { STEP_OUTPUT_REMINDER, withMissingStepTitleReminder, withNewStageReminder } from "./step-output.js"
 
 const CONTINUE_AFTER_INCOMPLETE_STREAM =
   "The previous response was interrupted. Continue from where you left off without repeating completed content."
@@ -433,15 +432,7 @@ const layer = Layer.effect(
             ...prepared,
             // The settled messages, not the hook's: what the model reads is the cut, so the step must stream
             // this request and the transscript must audit it.
-            request: {
-              ...prepared.request,
-              messages: stepLimitReached
-                ? messages
-                : withMissingStepTitleReminder(withNewStageReminder(messages, loaded.messages), loaded.messages),
-              system: stepLimitReached
-                ? prepared.request.system
-                : [...prepared.request.system, SystemPart.make(STEP_OUTPUT_REMINDER)],
-            },
+            request: { ...prepared.request, messages },
             // A tool call can arrive during a reload; its permission check reads the session's agent.
             executeTool: (call) => plugins.awaitActivation.pipe(Effect.andThen(prepared.executeTool(call))),
           },

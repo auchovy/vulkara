@@ -305,19 +305,9 @@ export function update(adapter: Adapter, event: SessionEvent.DurableEvent) {
         )
       },
       "session.text.ended": (event) =>
-        Effect.gen(function* () {
-          yield* adapter.updateAssistantPart(event.data.assistantMessageID, { type: "text" }, (match) => {
-            match.text = event.data.text
-            match.native = castDraft(event.data.native)
-          })
-          if (event.data.stepTitle === undefined) return
-          yield* updateOwnedAssistant(event.data.assistantMessageID, (draft) => {
-            draft.metadata = {
-              ...draft.metadata,
-              stepTitle: event.data.stepTitle,
-              ...(event.data.stepTitlePrefix === undefined ? {} : { stepTitlePrefix: event.data.stepTitlePrefix }),
-            }
-          })
+        adapter.updateAssistantPart(event.data.assistantMessageID, { type: "text" }, (match) => {
+          match.text = event.data.text
+          match.native = castDraft(event.data.native)
         }),
       "session.tool.input.started": (event) => {
         return adapter.appendAssistantPart(
