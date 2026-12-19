@@ -804,13 +804,9 @@ export function AnswerPage(props: AnswerPageProps) {
     const target = pendingRestore
 
     if (!target) {
-      // An empty box cannot have been laid out yet; the attach frame retries.
-      if (root.scrollHeight === 0) return
-
-      dispatchRestore({ type: "activate" })
-
       // No remembered row: the view opens at the newest content, and the timeline's own landing keeps the end in view.
-      // This page writes no position here.
+      // This page writes no position, so it need not measure the transcript to decide the activation.
+      dispatchRestore({ type: "activate" })
 
       return
     }
