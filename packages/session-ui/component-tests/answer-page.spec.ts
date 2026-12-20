@@ -211,6 +211,18 @@ story("follows a streaming thought until the reader scrolls up", async ({ mount,
   // A streaming thought stays at its newest paragraph.
   await expect.poll(() => box.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
 
+  // Growth while the reader is at the bottom keeps pulling the box to its newest line.
+  await box.evaluate((el) => {
+    el.scrollTop = el.scrollHeight
+    el.dispatchEvent(new Event("scroll"))
+    const spacer = document.createElement("div")
+    spacer.style.height = "240px"
+    el.firstElementChild!.appendChild(spacer)
+  })
+  await expect
+    .poll(() => box.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight))
+    .toBeLessThanOrEqual(1)
+
   // Scrolling up takes the follow intent away, so growth below must not drag the reader back down.
   await box.evaluate((el) => {
     el.scrollTop = 0

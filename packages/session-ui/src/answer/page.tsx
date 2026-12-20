@@ -3239,8 +3239,14 @@ function ReasoningRow(props: {
       })
     })
     reasoningObserver.observe(element)
+    // The ref runs before Solid inserts the children, so the Markdown root is not there yet. Observe it once it is:
+    // the scrollport keeps its capped size as text grows, so only the child reports the growth.
+    queueMicrotask(() => {
+      if (reasoningBody !== element) return
+      const child = element.firstElementChild
 
-    if (element.firstElementChild) reasoningObserver.observe(element.firstElementChild)
+      if (child) reasoningObserver?.observe(child)
+    })
     reportReasoningEdges()
   }
 

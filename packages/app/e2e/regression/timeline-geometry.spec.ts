@@ -565,7 +565,7 @@ for (const failed of [false, true]) {
   })
 }
 
-test("keeps a reader scrolled up in place when they submit a prompt", async ({ page }) => {
+test("returns a reader scrolled up to the end when they submit a prompt", async ({ page }) => {
   await setupTimeline(page, {
     reducedMotion: true,
     sessionMessages: [
@@ -574,12 +574,14 @@ test("keeps a reader scrolled up in place when they submit a prompt", async ({ p
     ],
   })
   const scroller = page.locator('[data-slot="session-timeline-scroll"] > [data-scrollable]')
-  const top = () => scroller.evaluate((element) => element.scrollTop)
   const fromEnd = () => scroller.evaluate((element) => element.scrollHeight - element.clientHeight - element.scrollTop)
   const jump = page.getByRole("button", { name: "Jump to latest" })
   const text = "Sent while reading above."
   const editor = page.locator('[data-component="composer"]').getByRole("textbox")
-  await expect(page.locator("[data-timeline-virtual-content]")).toHaveCSS("visibility", "visible")
+  await expect(scroller).toBeVisible()
+  await expect
+    .poll(() => scroller.evaluate((element) => element.scrollHeight - element.clientHeight))
+    .toBeGreaterThan(600)
   await expect.poll(fromEnd).toBeLessThanOrEqual(1)
 
   await scroller.hover()
@@ -587,52 +589,17 @@ test("keeps a reader scrolled up in place when they submit a prompt", async ({ p
   await expect.poll(fromEnd).toBeGreaterThan(600)
   await expect(jump).toBeInViewport()
   await editor.fill(text)
-  const resting = await top()
-  const below = await fromEnd()
 
   const requested = page.waitForRequest(
     (request) => request.method() === "POST" && new URL(request.url()).pathname === `/api/session/${sessionID}/prompt`,
   )
 
-  // Records the scroll position in every frame from submission until the sent prompt has grown the timeline.
-  const observation = await scroller.evaluateHandle((element) => {
-    const tops: number[] = []
-    let frame = 0
-
-    const sample = () => {
-      tops.push(element.scrollTop)
-      frame = requestAnimationFrame(sample)
-    }
-
-    frame = requestAnimationFrame(sample)
-
-    return {
-      stop: () => {
-        cancelAnimationFrame(frame)
-
-        return tops
-      },
-    }
-  })
-
-  try {
-    await editor.press("Enter")
-    expect((await requested).postDataJSON()).toMatchObject({ text })
-    await expect(editor).toHaveText("")
-    // The sent prompt lands below the reader, so the distance to the end grows while the reader stays put.
-    await expect.poll(fromEnd).toBeGreaterThan(below)
-    const tops = await observation.evaluate((value) => value.stop())
-    expect(tops.length).toBeGreaterThan(0)
-    expect(tops.every((value) => Math.abs(value - resting) <= 1)).toBe(true)
-    expect(Math.abs((await top()) - resting)).toBeLessThanOrEqual(1)
-    await expect(jump).toBeInViewport()
-  } finally {
-    await observation.dispose()
-  }
-
-  await jump.click()
-  await expect(page.locator('[data-timeline-row="UserMessage"]').filter({ hasText: text })).toBeInViewport()
+  await editor.press("Enter")
+  expect((await requested).postDataJSON()).toMatchObject({ text })
+  await expect(editor).toHaveText("")
+  await expect(page.locator('[data-slot="answer-row"]').filter({ hasText: text })).toBeInViewport()
   await expect.poll(fromEnd).toBeLessThanOrEqual(1)
+  await expect(jump).not.toBeInViewport()
 })
 
 async function captureCardEdges(page: Page, card: Locator) {
@@ -1015,12 +982,14 @@ test("opens a session where the reader left it", async ({ page }) => {
   await page.goto(sessionHref(fixture.targetID))
 
   const viewport = page.locator('[data-slot="session-timeline-scroll"] .scroll-view__viewport')
+
   const readSaved = () =>
     page.evaluate(() => {
       const prefix = "vulkara.timeline.position:"
       const stored = Object.keys(localStorage).find((key) => key.startsWith(prefix))
       const raw = stored ? localStorage.getItem(stored) : null
 
+      // SAFETY: the position record is written by this app with the key, offset and bottom fields read here.
       return raw ? (JSON.parse(raw) as { key: string; offset: number; bottom: boolean }) : null
     })
 
@@ -1096,6 +1065,7 @@ test("keeps the reading position when switching sessions in one document", async
   const topRow = () =>
     viewport.evaluate((element) => {
       const frame = element.getBoundingClientRect()
+
       const row = [...element.querySelectorAll<HTMLElement>("[data-answer-key]")].find((node) => {
         const rect = node.getBoundingClientRect()
 

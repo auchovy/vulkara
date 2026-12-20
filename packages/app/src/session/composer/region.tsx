@@ -341,6 +341,7 @@ export function createActiveSessionRegion(input: {
   }
 
   const composerOptions = useComposerCommands()
+
   const sessionOptions = useSessionCommands({
     session: input.session,
     region: input.region,
@@ -381,7 +382,7 @@ export function createActiveSessionRegion(input: {
     state,
     child: input.session.data.isChild,
     centered: input.screen.centered,
-    // Submitting reads past the automatic unread marker. Keep a reader's own scroll or revealed tool in place.
+    // Request docks keep a reader's own scroll or revealed tool in place.
     onResponseSubmit: () => {
       const anchor = input.timeline.follow.anchor()
 
@@ -404,6 +405,9 @@ export function createActiveSessionRegion(input: {
               sessionID,
               sessionKey: input.session.identity.sessionKey,
               controls,
+              // Sending a prompt resumes following so it and its answer land in view, even when the reader had
+              // scrolled up.
+              submitted: () => input.timeline.actions.resume(),
               dock,
             })
           : undefined,
