@@ -15,6 +15,7 @@ import { Title } from "@solidjs/meta"
 import { RouterContext, useParams } from "@solidjs/router"
 import { createStore } from "solid-js/store"
 import { makeEventListener } from "@solid-primitives/event-listener"
+import { createMediaQuery } from "@solid-primitives/media"
 import { DataProvider } from "@vulkara/session-ui/context"
 import { SessionUserMessage } from "@vulkara/session-ui/message"
 import { TextShimmer } from "@vulkara/ui/text-shimmer"
@@ -41,6 +42,7 @@ import { ErrorPage } from "@/shell/errors/error"
 import { useSessionModel } from "./model"
 import { SessionPendingSkeleton } from "./session-pending-skeleton"
 import { SessionPanelFrame } from "./session-frame"
+import { SessionPanelHead } from "./session-panel-head"
 import { SessionIdentityHeader } from "./session-identity-header"
 import { ServerSignedOutPanel, ServerUnavailablePanel } from "./server-unavailable-panel"
 import { SessionErrorFallback, SessionNotFoundPanel } from "./route-error"
@@ -86,6 +88,7 @@ function PreparingSession(props: { sessionID: string; pending: PendingSession })
 
   return (
     <SessionStatePanel>
+      <SessionStateHead sessionID={props.sessionID} directory={props.pending.draft.directory} />
       <DataProvider
         directory={props.pending.draft.directory}
         agents={settings.visibility.customAgents()}
@@ -255,6 +258,7 @@ function ReadySessionRouteView(props: { directory: string; serverKey: ServerConn
 function PendingSessionState(props: { sessionID: string }) {
   return (
     <SessionStatePanel>
+      <SessionStateHead sessionID={props.sessionID} />
       <div data-component="session-pending" data-scrollable class="min-h-0 flex-1 overflow-y-auto">
         <SessionIdentityHeader sessionID={props.sessionID} />
         <SessionPendingSkeleton />
@@ -268,6 +272,31 @@ function SessionStatePanel(props: ParentProps) {
     <div class="flex min-h-0 flex-1 ps-0 pe-[var(--shell-inline-inset,8px)] pb-[var(--shell-bottom-inset,8px)] pt-[var(--shell-top-inset,8px)]">
       <SessionPanelFrame raised>{props.children}</SessionPanelFrame>
     </div>
+  )
+}
+
+// The Windows panel head sits above the scrolling state panel, so the content never starts at the window's
+// top edge and then drops below the head when the session resolves.
+function SessionStateHead(props: { sessionID: string; directory?: string }) {
+  const data = useData()
+  const server = useServer()
+  const isDesktop = createMediaQuery("(min-width: 768px)")
+  const info = createMemo(() => data.session.get(props.sessionID))
+  const directory = () => info()?.location.directory ?? props.directory
+
+  const project = createMemo(() => {
+    const session = info()
+
+    if (session) return server.ctx.projects.forSession(session)
+    const current = directory()
+
+    return current ? server.ctx.projects.forDirectory(current) : undefined
+  })
+
+  return (
+    <Show when={isDesktop()}>
+      <SessionPanelHead title={info()?.title} directory={directory()} project={project()} />
+    </Show>
   )
 }
 
