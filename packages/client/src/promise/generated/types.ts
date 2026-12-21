@@ -1751,6 +1751,7 @@ export type SessionTextEnded = {
     assistantMessageID: SessionMessageID
     ordinal: number
     text: string
+    stepTitle?: string
     native?: SessionMessageNative1
   }
 }
@@ -2015,7 +2016,13 @@ export type SessionTextDelta = {
   metadata?: { [x: string]: any }
   type: "session.text.delta"
   location?: LocationRef
-  data: { sessionID: SessionID; assistantMessageID: SessionMessageID; ordinal: number; delta: string }
+  data: {
+    sessionID: SessionID
+    assistantMessageID: SessionMessageID
+    ordinal: number
+    delta: string
+    stepTitle?: string
+  }
 }
 
 export type SessionReasoningDelta = {

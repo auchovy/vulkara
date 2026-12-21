@@ -18,6 +18,7 @@ import { contentFilterError } from "../to-session-error.js"
 import type { SessionContextText } from "../context-text.js"
 import type { Tool } from "../../tool.js"
 import { stringify } from "../../tool/runtime.js"
+import { parseStepTitle } from "./step-title.js"
 
 type Input = {
   readonly sessionID: SessionSchema.ID
@@ -97,6 +98,17 @@ const stringFragment: FragmentValue<string> = {
   empty: "",
   isEmpty: (value) => value === "",
   merge: (left, right) => left + right,
+}
+
+type TextFragment = {
+  readonly text: string
+  readonly title?: string
+}
+
+const textFragment: FragmentValue<TextFragment> = {
+  empty: { text: "" },
+  isEmpty: (value) => value.text === "" && value.title === undefined,
+  merge: (left, right) => ({ text: left.text + right.text, title: left.title ?? right.title }),
 }
 
 /**
@@ -287,16 +299,19 @@ export const createLLMEventPublisher = (bus: Pick<Bus.Interface, "publish">, inp
       true,
     )
 
-  const textStream = fragments(
+  type TextState = { raw: string; emitted: number; title?: string }
+  const textStates = new Map<string, TextState>()
+  const textBase = fragments(
     "text",
-    stringFragment,
+    textFragment,
     (_id, value, ordinal, native) =>
       Effect.gen(function* () {
         yield* bus.publish(SessionEvent.Text.Ended, {
           sessionID: input.sessionID,
           assistantMessageID: yield* currentAssistantMessageID(),
           ordinal,
-          text: value,
+          text: value.text,
+          ...(value.title === undefined ? {} : { stepTitle: value.title }),
           native,
         })
       }),
@@ -306,11 +321,47 @@ export const createLLMEventPublisher = (bus: Pick<Bus.Interface, "publish">, inp
           sessionID: input.sessionID,
           assistantMessageID: yield* currentAssistantMessageID(),
           ordinal,
-          delta: value,
+          delta: value.text,
+          ...(value.title === undefined ? {} : { stepTitle: value.title }),
         })
       }),
     true,
   )
+  const textStart = Effect.fnUntraced(function* (id: string, native?: SessionMessage.Native) {
+    const ordinal = yield* textBase.start(id, native)
+    textStates.set(id, { raw: "", emitted: 0 })
+    return ordinal
+  })
+  const textAppend = Effect.fnUntraced(function* (id: string, raw: string, native?: SessionMessage.Native) {
+    const state = textStates.get(id)
+    if (!state) return yield* textBase.append(id, { text: raw }, native)
+    state.raw += raw
+    const parsed = parseStepTitle(state.raw, true)
+    const text = parsed.text.length > state.emitted ? parsed.text.slice(state.emitted) : ""
+    state.emitted = Math.max(state.emitted, parsed.text.length)
+    const title = parsed.title !== undefined && parsed.title !== state.title ? parsed.title : undefined
+    if (title !== undefined) state.title = title
+    if (text === "" && title === undefined) return
+    yield* textBase.append(id, { text, ...(title === undefined ? {} : { title }) }, native)
+  })
+  const textEnd = Effect.fnUntraced(function* (id: string, native?: SessionMessage.Native, raw?: string) {
+    const state = textStates.get(id)
+    if (!state) return yield* textBase.end(id, native, raw === undefined ? undefined : { text: raw })
+    textStates.delete(id)
+    const parsed = parseStepTitle(raw ?? state.raw, false)
+    const title = parsed.title ?? state.title
+    return yield* textBase.end(id, native, { text: parsed.text, ...(title === undefined ? {} : { title }) })
+  })
+  const textFlush = Effect.fnUntraced(function* () {
+    for (const id of textBase.ids()) yield* textEnd(id)
+  })
+  const textStream = {
+    start: textStart,
+    append: textAppend,
+    end: textEnd,
+    publishPending: textBase.publishPending,
+    flush: textFlush,
+  }
   const reasoning = contentFragments("reasoning", SessionEvent.Reasoning)
   const toolInput = fragments("tool input", stringFragment, (id, value) =>
     Effect.gen(function* () {

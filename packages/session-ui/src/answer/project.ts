@@ -88,6 +88,16 @@ const decodeContext = Schema.decodeUnknownOption(
 
 const decodeStoredSources = Schema.decodeUnknownOption(Schema.Array(contextSource))
 
+function stepTitleOf(message: SessionMessageInfo) {
+  const title = Option.getOrUndefined(decodeString(message.metadata?.stepTitle))
+
+  if (title === undefined) return undefined
+
+  const value = title.trim()
+
+  return value === "" ? undefined : value
+}
+
 /** Decodes the sources a host read on demand for one Step, whose stored rows kept only digests. */
 export const decodeContextSources = (input: readonly JsonValue[] | undefined) =>
   Option.getOrUndefined(decodeStoredSources(input))
@@ -424,6 +434,7 @@ function sameGroup(left: TimelineGroup, right: TimelineGroup) {
     left.key === right.key &&
     left.turn === right.turn &&
     left.closed === right.closed &&
+    left.title === right.title &&
     left.running === right.running &&
     left.icon === right.icon &&
     left.single === right.single &&
@@ -541,6 +552,7 @@ export function projectTimeline(
   const turns = new Map<number, TimelineTurn>()
   const changes = new Map<number, readonly ChangedFile[]>()
   const nodes: TimelineNode[] = []
+  const stepTitles = new Map<string, { title: string; streaming: boolean }>()
   let current: TurnDraft | undefined
   /** What the previous step injected, so an unchanged baseline is not reported as a new event. */
   let injected: Map<string, ContextSource> | undefined
@@ -730,6 +742,10 @@ export function projectTimeline(
 
     if (message.time.completed !== undefined) draft.completedAt = message.time.completed
 
+    const stepTitle = stepTitleOf(message)
+
+    if (stepTitle !== undefined) stepTitles.set(message.id, { title: stepTitle, streaming })
+
     const ordinals = { text: 0, reasoning: 0 }
 
     for (const content of message.content) {
@@ -904,6 +920,7 @@ export function projectTimeline(
       process.length > 0 &&
       answer.messageID !== undefined &&
       !toolMessages.has(answer.messageID) &&
+      !stepTitles.has(answer.messageID) &&
       draft.nodes
         .slice(answerIndex + 1)
         .every(
@@ -1024,12 +1041,59 @@ export function projectTimeline(
         ? turnChildren[liveIndex]!.key
         : undefined
 
+    const titlesByGroup = new Map<string, string>()
+
+    const leadingThoughtGroup = (run: { members: TimelineNode[] }) => {
+      let thought = false
+
+      for (const member of run.members) {
+        if (member.payload.kind === "reasoning") thought = true
+        else if (member.payload.kind !== "notice" && member.payload.kind !== "context") return false
+      }
+
+      return thought
+    }
+
+    const seenTitleMessages = new Set<string>()
+
+    const titleSteps = draft.nodes.flatMap((node) => {
+      const messageID = node.messageID
+
+      if (messageID === undefined || seenTitleMessages.has(messageID)) return []
+
+      seenTitleMessages.add(messageID)
+
+      const step = stepTitles.get(messageID)
+
+      return step === undefined ? [] : [{ messageID, ...step }]
+    })
+
+    for (const step of titleSteps) {
+      const containing = runs.filter((run) => run.members.some((member) => member.messageID === step.messageID))
+
+      if (containing.length === 0) continue
+
+      const target =
+        containing.findLast((run) => leadingThoughtGroup(run)) ??
+        (step.streaming
+          ? containing.findLast((run) =>
+              run.members.some((member) => member.groupTree === "process" && member.payload.kind === "tool"),
+            )
+          : (containing.findLast((run) => run.members.some((member) => member.groupTree === "process")) ??
+            containing.at(-1)))
+
+      if (target && !titlesByGroup.has(target.key)) titlesByGroup.set(target.key, step.title)
+    }
+
     for (const item of runs) {
       const closed = item.key !== liveKey
 
       groups.set(
         item.key,
-        reuseGroup(previous?.groups.get(item.key), summarizeGroup(item.key, draft.turn, item.members, closed)),
+        reuseGroup(
+          previous?.groups.get(item.key),
+          summarizeGroup(item.key, draft.turn, item.members, closed, titlesByGroup.get(item.key)),
+        ),
       )
     }
 
@@ -1133,6 +1197,7 @@ function summarizeGroup(
   turn: number,
   members: readonly TimelineNode[],
   closed: boolean,
+  title?: string,
 ): TimelineGroup {
   const counts = new Map<ProcessActivity, number>()
   const names: string[] = []
@@ -1211,13 +1276,15 @@ function summarizeGroup(
     runningDetail: closed ? "" : running ? runningDetail : reasoningDetail,
   }
 
-  if (closed) return base
+  const group = title === undefined ? base : { ...base, title }
 
-  if (running !== undefined) return { ...base, running }
+  if (closed) return group
 
-  if (reasoningStreaming) return { ...base, running: "thinking" }
+  if (running !== undefined) return { ...group, running }
 
-  return base
+  if (reasoningStreaming) return { ...group, running: "thinking" }
+
+  return group
 }
 
 /**

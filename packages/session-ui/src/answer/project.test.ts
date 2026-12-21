@@ -125,6 +125,92 @@ describe("answer projection", () => {
     ])
   })
 
+  test("shows a step title on the group its message opens", () => {
+    const snapshot = projectTimeline([
+      user("msg_1", "go", 1),
+      {
+        ...assistant("msg_2", 2, [reasoning("想一下"), text("先看匹配。"), tool("tool_1", "grep")], 9),
+        metadata: { stepTitle: "正在搜索代码" },
+      } satisfies SessionMessageInfo,
+    ])
+
+    const groups = [...snapshot.groups.values()]
+    expect(groups.map((group) => group.title)).toEqual(["正在搜索代码", undefined])
+    expect(snapshot.nodes.get("assistant:msg_2:0")?.payload).toMatchObject({
+      kind: "assistant",
+      text: "先看匹配。",
+    })
+  })
+
+  test("puts a step title on the only group when the step produced no process rows", () => {
+    const snapshot = projectTimeline([
+      user("msg_1", "go", 1),
+      {
+        ...assistant("msg_2", 2, [text("先看项目说明。")], 9),
+        metadata: {
+          stepTitle: "读取项目说明",
+          context: [{ key: "session", chars: 6, text: "会话说明" }],
+        },
+      } satisfies SessionMessageInfo,
+    ])
+
+    const groups = [...snapshot.groups.values()]
+    expect(groups).toHaveLength(1)
+    expect(groups[0]?.title).toBe("读取项目说明")
+  })
+
+  test("keeps the first title when a later stage joins the same stretch of work", () => {
+    const snapshot = projectTimeline([
+      user("msg_1", "go", 1),
+      {
+        ...assistant("msg_2", 2, [reasoning("先查"), tool("tool_1")], 5),
+        metadata: { stepTitle: "核实逻辑" },
+      } satisfies SessionMessageInfo,
+      {
+        ...assistant("msg_3", 6, [reasoning("继续"), tool("tool_2")], 9),
+        metadata: { stepTitle: "翻阅代码" },
+      } satisfies SessionMessageInfo,
+    ])
+
+    const groups = [...snapshot.groups.values()]
+    expect(groups).toHaveLength(1)
+    expect(groups[0]?.title).toBe("核实逻辑")
+  })
+
+  test("rebuilds a group when its step title changes and reuses it when unchanged", () => {
+    const request = user("msg_1", "go", 1)
+    const step = assistant("msg_2", 2, [tool("tool_1")], 9)
+
+    const messages = (title: string) => [
+      request,
+      { ...step, metadata: { stepTitle: title } } satisfies SessionMessageInfo,
+    ]
+
+    const first = projectTimeline(messages("读取配置"))
+    const key = [...first.groups.keys()][0]!
+
+    const same = projectTimeline(messages("读取配置"), first)
+    const changed = projectTimeline(messages("搜索代码"), first)
+
+    expect(same.groups.get(key)).toBe(first.groups.get(key))
+    expect(changed.groups.get(key)?.title).toBe("搜索代码")
+    expect(changed.groups.get(key)).not.toBe(first.groups.get(key))
+  })
+
+  test("does not fold a running turn for a step's titled commentary", () => {
+    const snapshot = projectTimeline([
+      user("msg_1", "go", 1),
+      assistant("msg_2", 2, [reasoning("thinking"), tool("tool_1")], 5),
+      {
+        ...assistant("msg_3", 6, [text("checking files")]),
+        metadata: { stepTitle: "检查文件" },
+      } satisfies SessionMessageInfo,
+    ])
+
+    expect(snapshot.turns.get(1)?.answering).toBe(false)
+    expect(snapshot.turns.get(1)?.foldable).toBe(false)
+  })
+
   test("keeps a running turn open and unfolds its process", () => {
     const snapshot = projectTimeline([user("msg_1", "go", 1), assistant("msg_2", 2, [tool("tool_1"), text("partial")])])
 

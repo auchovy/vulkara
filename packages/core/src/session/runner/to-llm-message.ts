@@ -175,6 +175,10 @@ const assistant = (
   const sameProvider = message.model.providerID === model.providerID
   const sameModel = sameProvider && message.model.id === model.id
   const reuseProviderMetadata = sameModel && message.error === undefined
+  // The parser strips `<step>…</step>` into metadata for the UI; replay the tag so the model keeps seeing
+  // the output contract in its own history.
+  const stepTitle = typeof message.metadata?.stepTitle === "string" ? message.metadata.stepTitle.trim() : ""
+  const titledIndex = stepTitle === "" ? -1 : message.content.findIndex((item) => item.type === "text")
   const completed = turnCompleted(message)
   // An untouched "started" fragment committed empty by a hard kill reads as no output, so an empty segment
   // never counts as visible.
@@ -184,12 +188,14 @@ const assistant = (
       (item.type === "text" && item.text !== "") ||
       item.type === "tool",
   )
-  const content = message.content.flatMap((item): Array<AssistantMessage["content"][number]> => {
+  const content = message.content.flatMap((item, index): Array<AssistantMessage["content"][number]> => {
     if (item.type === "text") {
+      const prefix =
+        index === titledIndex && !item.text.trimStart().startsWith("<step>") ? `<step>${stepTitle}</step>\n` : ""
       return [
         {
           type: "text",
-          text: item.text,
+          text: `${prefix}${item.text}`,
           // Text can carry provider-bound state (e.g. Gemini thought signatures),
           // which is only replayable against the model that produced it.
           providerMetadata: reuseProviderMetadata ? providerMetadata(providerMetadataKey, item.native) : undefined,
