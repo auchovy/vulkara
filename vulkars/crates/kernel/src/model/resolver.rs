@@ -24,6 +24,7 @@ pub(crate) struct ResolvedModel {
     pub(crate) headers: BTreeMap<String, String>,
     pub(crate) body: BTreeMap<String, Value>,
     pub(crate) vendor: Vendor,
+    pub(crate) variant: Option<String>,
     pub(crate) api_key: Option<String>,
     pub(crate) auth_token: Option<String>,
 }
@@ -115,7 +116,10 @@ impl<'a> ModelResolver<'a> {
             .and_then(|provider| provider.integration_id.clone())
             .unwrap_or_else(|| selected.provider_id.to_string());
         let credential = self.credentials.selected_value(&integration_id)?;
-        let selected_variant = with_variant(selected.clone(), variant)?;
+        let variant = variant
+            .filter(|value| *value != "default")
+            .map(str::to_owned);
+        let selected_variant = with_variant(selected.clone(), variant.as_deref())?;
 
         let provider_settings = provider
             .as_ref()
@@ -175,6 +179,7 @@ impl<'a> ModelResolver<'a> {
             headers,
             body,
             vendor,
+            variant,
             api_key,
             auth_token,
         })

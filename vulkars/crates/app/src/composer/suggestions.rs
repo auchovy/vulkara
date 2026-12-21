@@ -3,11 +3,12 @@
 //! 对应 Electron `packages/app/src/composer/suggestions/machine.ts`
 //! 与 `editor/interaction.ts` 里的斜杠命令、文件提及和历史搜索。
 
-use gpui::{Div, Stateful, div, prelude::*, px};
+use gpui::{App, ClickEvent, Div, Stateful, Window};
 
+use ui::composer::suggestions::{
+    SuggestionEntry, SuggestionEntryKind, SuggestionGroup, SuggestionsView,
+};
 use ui::theme::Theme;
-
-use super::attachments::ClickHandler;
 
 /// 补全项的类别。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -300,124 +301,37 @@ fn filter(
 pub fn render(
     theme: &Theme,
     list: &SuggestionList,
-    on_pick: impl Fn(&str) -> ClickHandler,
+    on_pick: impl Fn(&str, &ClickEvent, &mut Window, &mut App) + Clone + 'static,
 ) -> Option<Stateful<Div>> {
     if !list.is_open() || list.items().is_empty() {
         return None;
     }
-    let kind = list.kind()?;
-    let active = list.active_index();
-    Some(
-        div()
-            .id("composer-suggestions")
-            .w_full()
-            .flex()
-            .flex_col()
-            .gap_1()
-            .p_1()
-            .rounded(px(12.))
-            .bg(theme.colors.menu_bg)
-            .border(px(1.))
-            .border_color(theme.colors.border_base)
-            .shadow(theme.menu_shadow())
-            .child(header(theme, kind, list.items().len()))
-            .children(list.items().iter().enumerate().map(|(index, item)| {
-                row(theme, item, Some(index) == active, on_pick(&item.id))
-            })),
-    )
-}
-
-fn header(theme: &Theme, kind: PopoverKind, count: usize) -> Div {
-    let title = match kind {
-        PopoverKind::Command => "斜杠命令",
-        PopoverKind::Mention => "提及上下文",
-        PopoverKind::History => "历史记录",
+    let group = match list.kind()? {
+        PopoverKind::Command => SuggestionGroup::Command,
+        PopoverKind::Mention => SuggestionGroup::Mention,
+        PopoverKind::History => SuggestionGroup::History,
     };
-    div()
-        .h(px(24.))
-        .px(px(8.))
-        .flex()
-        .items_center()
-        .justify_between()
-        .text_size(px(11.))
-        .line_height(px(16.))
-        .text_color(theme.colors.text_muted)
-        .child(title)
-        .child(format!("{count} 项"))
-}
-
-fn row(
-    theme: &Theme,
-    item: &Suggestion,
-    selected: bool,
-    on_click: ClickHandler,
-) -> Stateful<Div> {
-    let row = div()
-        .id(format!("composer-suggestion-{}", item.id))
-        .min_h(px(30.))
-        .px(px(8.))
-        .py(px(4.))
-        .flex()
-        .items_center()
-        .gap(px(8.))
-        .rounded(px(8.))
-        .text_size(px(13.))
-        .line_height(px(20.))
-        .text_color(theme.colors.text_base)
-        .cursor_pointer()
-        .when(selected, |el| el.bg(theme.colors.raised_bg))
-        .when(!selected, |el| {
-            el.hover(|style| style.bg(theme.colors.menu_item_hover))
+    let items = list
+        .items()
+        .iter()
+        .map(|item| SuggestionEntry {
+            id: item.id.as_str(),
+            kind: match item.kind {
+                SuggestionKind::Command => SuggestionEntryKind::Command,
+                SuggestionKind::File => SuggestionEntryKind::File,
+                SuggestionKind::Session => SuggestionEntryKind::Session,
+                SuggestionKind::History => SuggestionEntryKind::History,
+            },
+            label: item.label.as_str(),
+            description: item.description.as_str(),
         })
-        .on_click(on_click);
-
-    row.child(
-        div()
-            .flex_shrink_0()
-            .w(px(18.))
-            .flex()
-            .justify_center()
-            .text_size(px(12.))
-            .text_color(kind_color(theme, item.kind))
-            .child(kind_glyph(item.kind)),
-    )
-    .child(
-        div()
-            .flex_1()
-            .min_w(px(0.))
-            .flex()
-            .flex_col()
-            .child(div().truncate().child(item.label.clone()))
-            .when(!item.description.is_empty(), |el| {
-                el.child(
-                    div()
-                        .truncate()
-                        .text_size(px(11.))
-                        .line_height(px(16.))
-                        .text_color(theme.colors.text_muted)
-                        .child(item.description.clone()),
-                )
-            }),
-    )
-}
-
-fn kind_glyph(kind: SuggestionKind) -> &'static str {
-    match kind {
-        SuggestionKind::Command => "/",
-        SuggestionKind::File => "@",
-        SuggestionKind::Session => "#",
-        SuggestionKind::History => "↺",
-    }
-}
-
-fn kind_color(theme: &Theme, kind: SuggestionKind) -> gpui::Rgba {
-    match kind {
-        SuggestionKind::Command => theme.colors.accent,
-        SuggestionKind::File | SuggestionKind::Session => {
-            theme.colors.text_secondary
-        }
-        SuggestionKind::History => theme.colors.text_muted,
-    }
+        .collect::<Vec<_>>();
+    let view = SuggestionsView {
+        group,
+        active: list.active_index(),
+        items: &items,
+    };
+    ui::composer::suggestions::render(theme, &view, on_pick)
 }
 
 #[cfg(test)]

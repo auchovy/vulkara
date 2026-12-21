@@ -8,16 +8,22 @@
 //! - 模块按职责拆分：配置、凭据、账号、shell、错误、ID、会话状态、持久化、事件总线、
 //!   命令分派、运行时、回合执行、模型目录与解析、provider、工具、权限，各自只做一件事。
 mod account;
+mod agent;
 mod bus;
 mod clock;
 mod command;
+mod compaction;
 mod config;
+mod context;
 mod credential;
+mod diff;
 mod error;
 mod ids;
+mod inbox;
 mod kernel;
 mod model;
 mod permission;
+mod plugin;
 mod provider;
 mod runner;
 mod runtime;
@@ -26,8 +32,10 @@ mod shell;
 mod store;
 #[cfg(test)]
 mod tests;
+mod title;
 mod tool;
 
+pub use bus::LogEvent;
 pub use config::{KernelConfig, ProviderConfig};
 pub use error::KernelError;
 pub use kernel::Kernel;

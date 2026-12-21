@@ -1,19 +1,20 @@
-//! 时间线 UI 组件（对应 `packages/app/src/session/timeline/**`）。
+//! 时间线滚动跟随状态机与模型到视图的投影（对应 `packages/app/src/session/timeline/**`）。
 //!
-//! 上半部分是滚动跟随状态机的纯逻辑移植（`timeline/machine.ts`），
-//! 下半部分只负责把 [`SessionModel`] 渲染成气泡、工具卡片、工作步骤和流式光标；
-//! 颜色与尺寸全部来自 [`Theme`]，基础控件复用 [`ui::widgets`]。
+//! 上半部分是滚动跟随状态机的纯逻辑移植（`timeline/machine.ts`）；渲染组件位于
+//! [`ui::session::timeline`]，本模块把 [`SessionModel`] 投影成借用视图。
 
+use std::borrow::Cow;
 use std::collections::HashSet;
-use std::rc::Rc;
 
-use gpui::{AnyElement, App, ClickEvent, Div, FontWeight, Window, div, prelude::*, px};
 use serde_json::Value;
-use ui::theme::Theme;
-use ui::widgets;
+use ui::session::timeline::{
+    AssistantMessageView, FileChipView, MessageView, PartView, ReasoningView, RetryView,
+    TextBlockView, TimelineView, ToolDetailView, ToolStatusKind, ToolView, UserMessageView,
+    WorkingStepView,
+};
 
 use super::model::{
-    ExecutionState, MessagePart, SessionModel, TimelineMessage, ToolPart, ToolStatus,
+    ExecutionState, FilePart, MessagePart, SessionModel, TimelineMessage, ToolPart, ToolStatus,
     WorkingStep,
 };
 
@@ -427,360 +428,146 @@ fn touch_held(gesture: Option<&FollowGesture>) -> bool {
     )
 }
 
-/// 时间线交互回调；由 [`Screen`](crate::session::Screen) 组装。
-pub struct TimelineHandlers {
-    pub toggle_tool: Rc<dyn Fn(String, &ClickEvent, &mut Window, &mut App)>,
-}
-
-impl std::fmt::Debug for TimelineHandlers {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("TimelineHandlers").finish_non_exhaustive()
-    }
-}
-
-/// 渲染完整时间线（不含外层滚动容器）。
-pub fn render(
-    theme: &Theme,
-    model: &SessionModel,
+/// 把会话模型投影成时间线借用视图。
+///
+/// `working_step` 由调用方持有（[`SessionModel::working_step`] 返回所有权），
+/// 视图只借用其字段，避免逐帧复制。
+pub fn project<'a>(
+    model: &'a SessionModel,
     expanded_tools: &HashSet<String>,
-    handlers: &TimelineHandlers,
-) -> AnyElement {
-    let messages = model
-        .visible_messages()
-        .map(|message| render_message(theme, message, expanded_tools, handlers))
-        .collect::<Vec<_>>();
-
-    let mut column = div().flex().flex_col().gap(px(16.)).w_full();
-    if messages.is_empty() {
-        column = column.child(widgets::empty_state(
-            theme,
-            "还没有消息",
-            "发送一条消息开始新的对话。",
-        ));
-    } else {
-        column = column.children(messages);
+    working_step: Option<&'a WorkingStep>,
+) -> TimelineView<'a> {
+    TimelineView {
+        messages: model
+            .visible_messages()
+            .map(|message| project_message(message, expanded_tools))
+            .collect(),
+        working_step: working_step.map(project_working_step),
+        retry: model.retry.as_ref().map(|retry| RetryView {
+            attempt: retry.attempt,
+            message: retry.error.message.as_str(),
+        }),
+        failure: match &model.execution {
+            ExecutionState::Failed(error) => Some(error.message.as_str()),
+            _ => None,
+        },
     }
-    if let Some(step) = model.working_step() {
-        column = column.child(working_step_row(theme, &step));
-    }
-    if let Some(retry) = &model.retry {
-        column = column.child(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(8.))
-                .child(widgets::badge(theme, "重试", widgets::BadgeVariant::Subtle))
-                .child(
-                    div()
-                        .text_size(px(12.))
-                        .line_height(px(18.))
-                        .text_color(theme.colors.text_secondary)
-                        .child(format!(
-                            "第 {} 次重试：{}",
-                            retry.attempt, retry.error.message
-                        )),
-                ),
-        );
-    }
-    if let ExecutionState::Failed(error) = &model.execution {
-        column = column.child(
-            div()
-                .text_size(px(12.))
-                .line_height(px(18.))
-                .text_color(theme.colors.danger)
-                .child(format!("执行失败：{}", error.message)),
-        );
-    }
-    column.into_any_element()
 }
 
-fn render_message(
-    theme: &Theme,
-    message: &TimelineMessage,
+fn project_message<'a>(
+    message: &'a TimelineMessage,
     expanded_tools: &HashSet<String>,
-    handlers: &TimelineHandlers,
-) -> AnyElement {
+) -> MessageView<'a> {
     if message.is_user() {
-        return user_bubble(theme, message);
+        return MessageView::User(project_user_message(message));
     }
-    assistant_message(theme, message, expanded_tools, handlers)
+    MessageView::Assistant(AssistantMessageView {
+        id: message.id.as_str(),
+        parts: message
+            .parts
+            .iter()
+            .map(|part| project_part(part, expanded_tools))
+            .collect(),
+        streaming: message.streaming,
+    })
 }
 
-fn user_bubble(theme: &Theme, message: &TimelineMessage) -> AnyElement {
-    let mut bubble = div().flex().flex_col().gap(px(6.));
-    let text = message.text();
-    if !text.is_empty() {
-        bubble = bubble.child(
-            div()
-                .text_size(px(14.))
-                .line_height(px(22.))
-                .text_color(theme.colors.text_base)
-                .child(text),
-        );
-    }
-    for part in &message.parts {
-        if let MessagePart::File(file) = part {
-            let label = file
-                .name
-                .clone()
-                .filter(|name| !name.is_empty())
-                .unwrap_or_else(|| file.uri.clone());
-            bubble = bubble.child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(6.))
-                    .child(widgets::badge(theme, label, widgets::BadgeVariant::Subtle)),
-            );
-        }
-    }
-    div()
-        .flex()
-        .justify_end()
-        .w_full()
-        .child(
-            div()
-                .max_w(px(520.))
-                .px(px(12.))
-                .py(px(8.))
-                .rounded(theme.layout.menu_radius)
-                .bg(theme.colors.raised_bg)
-                .border_1()
-                .border_color(theme.colors.hairline)
-                .child(bubble),
-        )
-        .into_any_element()
-}
-
-fn assistant_message(
-    theme: &Theme,
-    message: &TimelineMessage,
-    expanded_tools: &HashSet<String>,
-    handlers: &TimelineHandlers,
-) -> AnyElement {
-    let mut column = div().flex().flex_col().gap(px(8.)).w_full();
-    for part in &message.parts {
-        let element = match part {
-            MessagePart::Text(text) => text_block(theme, text),
-            MessagePart::Reasoning(reasoning) => reasoning_block(theme, reasoning),
-            MessagePart::Tool(tool) => tool_card(theme, tool, expanded_tools, handlers),
-            MessagePart::File(file) => file_chip(theme, file),
-        };
-        column = column.child(element);
-    }
-    if message.parts.is_empty() && message.streaming {
-        column = column.child(stream_cursor(theme));
-    }
-    column.into_any_element()
-}
-
-fn text_block(theme: &Theme, part: &super::model::TextPart) -> AnyElement {
-    let mut block = div().flex().flex_col().gap(px(4.)).w_full();
-    if let Some(title) = part
-        .step_title
-        .as_deref()
-        .map(str::trim)
-        .filter(|title| !title.is_empty())
-    {
-        block = block.child(widgets::section_label(theme, "步骤"));
-        block = block.child(
-            div()
-                .text_size(px(12.))
-                .line_height(px(18.))
-                .text_color(theme.colors.text_muted)
-                .child(title.to_owned()),
-        );
-    }
-    let row = div()
-        .flex()
-        .flex_wrap()
-        .items_end()
-        .gap(px(2.))
-        .child(
-            div()
-                .text_size(px(14.))
-                .line_height(px(22.))
-                .text_color(theme.colors.text_base)
-                .child(part.text.clone()),
-        )
-        .when(part.streaming, |el| el.child(stream_cursor(theme)));
-    block.child(row).into_any_element()
-}
-
-fn reasoning_block(theme: &Theme, part: &super::model::ReasoningPart) -> AnyElement {
-    let mut block = div()
-        .flex()
-        .flex_col()
-        .gap(px(4.))
-        .p(px(8.))
-        .rounded(theme.layout.menu_item_radius)
-        .bg(theme.colors.raised_bg)
-        .child(
-            div()
-                .text_size(px(12.))
-                .line_height(px(18.))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(theme.colors.text_secondary)
-                .child("思考过程"),
-        );
-    if !part.text.trim().is_empty() {
-        block = block.child(
-            div()
-                .text_size(px(12.))
-                .line_height(px(18.))
-                .text_color(theme.colors.text_secondary)
-                .child(part.text.clone()),
-        );
-    }
-    if part.streaming {
-        block = block.child(stream_cursor(theme));
-    }
-    block.into_any_element()
-}
-
-fn file_chip(theme: &Theme, file: &super::model::FilePart) -> AnyElement {
-    let label = file
-        .name
-        .clone()
-        .filter(|name| !name.is_empty())
-        .unwrap_or_else(|| file.uri.clone());
-    div()
-        .flex()
-        .items_center()
-        .gap(px(6.))
-        .child(widgets::badge(theme, label, widgets::BadgeVariant::Subtle))
-        .into_any_element()
-}
-
-fn stream_cursor(theme: &Theme) -> Div {
-    div()
-        .w(px(7.))
-        .h(px(15.))
-        .rounded(px(2.))
-        .bg(theme.colors.accent)
-}
-
-fn status_text(theme: &Theme, status: &ToolStatus) -> (&'static str, gpui::Rgba) {
-    match status {
-        ToolStatus::Inputting(_) => ("生成参数中", theme.colors.text_muted),
-        ToolStatus::Running(_) => ("运行中", theme.colors.accent),
-        ToolStatus::Succeeded { .. } => ("已完成", theme.colors.success),
-        ToolStatus::Failed { .. } => ("失败", theme.colors.danger),
-    }
-}
-
-fn tool_card(
-    theme: &Theme,
-    tool: &ToolPart,
-    expanded_tools: &HashSet<String>,
-    handlers: &TimelineHandlers,
-) -> AnyElement {
-    let (label, color) = status_text(theme, &tool.status);
-    let open = expanded_tools.contains(&tool.id);
-    let handler = handlers.toggle_tool.clone();
-    let tool_id = tool.id.clone();
-
-    let header = div()
-        .flex()
-        .items_center()
-        .gap(px(8.))
-        .w_full()
-        .child(
-            div()
-                .text_size(px(13.))
-                .line_height(px(20.))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(theme.colors.text_base)
-                .child(if tool.name.is_empty() {
-                    "工具调用".to_owned()
-                } else {
-                    tool.name.clone()
+fn project_user_message<'a>(message: &'a TimelineMessage) -> UserMessageView<'a> {
+    UserMessageView {
+        id: message.id.as_str(),
+        text: project_user_text(message),
+        files: message
+            .parts
+            .iter()
+            .filter_map(|part| match part {
+                MessagePart::File(file) => Some(FileChipView {
+                    label: file_label(file),
                 }),
-        )
-        .child(widgets::badge(theme, label, widgets::BadgeVariant::Neutral))
-        .child(
-            div()
-                .text_size(px(12.))
-                .text_color(color)
-                .child(if open { "▾" } else { "▸" }),
-        );
-
-    let mut card = div()
-        .id(format!("session-tool-{}", tool.id))
-        .flex()
-        .flex_col()
-        .gap(px(8.))
-        .w_full()
-        .p(px(10.))
-        .rounded(theme.layout.menu_item_radius)
-        .border_1()
-        .border_color(theme.colors.hairline)
-        .bg(theme.colors.raised_bg)
-        .cursor_pointer()
-        .hover(|style| style.bg(theme.colors.hover_bg))
-        .on_click(move |event, window, cx| {
-            handler(tool_id.clone(), event, window, cx);
-        })
-        .child(header);
-
-    if open {
-        card = card.child(tool_detail(theme, &tool.status));
+                _ => None,
+            })
+            .collect(),
     }
-    card.into_any_element()
 }
 
-fn tool_detail(theme: &Theme, status: &ToolStatus) -> Div {
-    let mut detail = div().flex().flex_col().gap(px(6.)).w_full();
-    match status {
-        ToolStatus::Inputting(raw) if !raw.is_empty() => {
-            detail = detail.child(detail_label(theme, "参数"));
-            detail = detail.child(code_block(theme, raw.clone(), theme.colors.text_secondary));
-        }
-        ToolStatus::Inputting(_) => {
-            detail = detail.child(detail_label(theme, "参数"));
-        }
-        ToolStatus::Running(input) => {
-            detail = detail.child(detail_label(theme, "参数"));
-            detail = detail.child(code_block(theme, format_json(input), theme.colors.text_secondary));
-        }
-        ToolStatus::Succeeded { input, output } => {
-            detail = detail.child(detail_label(theme, "参数"));
-            detail = detail.child(code_block(theme, format_json(input), theme.colors.text_secondary));
-            detail = detail.child(detail_label(theme, "结果"));
-            detail = detail.child(code_block(theme, output.clone(), theme.colors.text_secondary));
-        }
-        ToolStatus::Failed { input, error } => {
-            let has_input = !input.is_null();
-            if has_input {
-                detail = detail.child(detail_label(theme, "参数"));
-                detail =
-                    detail.child(code_block(theme, format_json(input), theme.colors.text_secondary));
+/// 多个文本片段以换行连接；单片段直接借用模型里的字符串。
+fn project_user_text<'a>(message: &'a TimelineMessage) -> Cow<'a, str> {
+    let mut texts = message.parts.iter().filter_map(|part| match part {
+        MessagePart::Text(text) => Some(text.text.as_str()),
+        _ => None,
+    });
+    match (texts.next(), texts.next()) {
+        (None, _) => Cow::Borrowed(""),
+        (Some(only), None) => Cow::Borrowed(only),
+        (Some(first), Some(second)) => {
+            let mut joined = String::from(first);
+            joined.push('\n');
+            joined.push_str(second);
+            for text in texts {
+                joined.push('\n');
+                joined.push_str(text);
             }
-            detail = detail.child(detail_label(theme, "错误"));
-            detail = detail.child(code_block(theme, error.message.clone(), theme.colors.danger));
+            Cow::Owned(joined)
         }
     }
-    detail
 }
 
-fn detail_label(theme: &Theme, text: &'static str) -> Div {
-    div()
-        .text_size(px(11.))
-        .line_height(px(16.))
-        .text_color(theme.colors.text_muted)
-        .child(text)
+fn file_label(file: &FilePart) -> &str {
+    file.name
+        .as_deref()
+        .filter(|name| !name.is_empty())
+        .unwrap_or(&file.uri)
 }
 
-fn code_block(theme: &Theme, text: String, color: gpui::Rgba) -> Div {
-    div()
-        .w_full()
-        .p(px(8.))
-        .rounded(theme.layout.menu_item_radius)
-        .bg(theme.colors.main_bg)
-        .text_size(px(12.))
-        .line_height(px(18.))
-        .text_color(color)
-        .child(text)
+fn project_part<'a>(part: &'a MessagePart, expanded_tools: &HashSet<String>) -> PartView<'a> {
+    match part {
+        MessagePart::Text(text) => PartView::Text(TextBlockView {
+            ordinal: text.ordinal,
+            step_title: text.step_title.as_deref(),
+            text: &text.text,
+            streaming: text.streaming,
+        }),
+        MessagePart::Reasoning(reasoning) => PartView::Reasoning(ReasoningView {
+            text: &reasoning.text,
+            streaming: reasoning.streaming,
+        }),
+        MessagePart::Tool(tool) => PartView::Tool(project_tool(tool, expanded_tools)),
+        MessagePart::File(file) => PartView::File(FileChipView {
+            label: file_label(file),
+        }),
+    }
+}
+
+fn project_tool<'a>(tool: &'a ToolPart, expanded_tools: &HashSet<String>) -> ToolView<'a> {
+    let open = expanded_tools.contains(&tool.id);
+    let status = match &tool.status {
+        ToolStatus::Inputting(_) => ToolStatusKind::Inputting,
+        ToolStatus::Running(_) => ToolStatusKind::Running,
+        ToolStatus::Succeeded { .. } => ToolStatusKind::Succeeded,
+        ToolStatus::Failed { .. } => ToolStatusKind::Failed,
+    };
+    ToolView {
+        id: &tool.id,
+        name: &tool.name,
+        open,
+        status,
+        // 折叠的工具卡片不渲染详情，避免每帧格式化未展开的参数。
+        detail: open.then(|| project_tool_detail(&tool.status)),
+    }
+}
+
+fn project_tool_detail<'a>(status: &'a ToolStatus) -> ToolDetailView<'a> {
+    match status {
+        ToolStatus::Inputting(raw) => ToolDetailView::Inputting(raw.as_str()),
+        ToolStatus::Running(input) => ToolDetailView::Running(Cow::Owned(format_json(input))),
+        ToolStatus::Succeeded { input, output } => ToolDetailView::Succeeded {
+            input: Cow::Owned(format_json(input)),
+            output: output.as_str(),
+        },
+        ToolStatus::Failed { input, error } => ToolDetailView::Failed {
+            input: (!input.is_null()).then(|| Cow::Owned(format_json(input))),
+            error: error.message.as_str(),
+        },
+    }
 }
 
 fn format_json(value: &Value) -> String {
@@ -790,48 +577,16 @@ fn format_json(value: &Value) -> String {
     serde_json::to_string_pretty(value).unwrap_or_else(|_| value.to_string())
 }
 
-fn working_step_row(theme: &Theme, step: &WorkingStep) -> AnyElement {
-    let label = step
-        .label
-        .clone()
-        .filter(|label| !label.is_empty())
-        .unwrap_or_else(|| step.kind.label().to_owned());
-    let mut row = div().flex().items_center().gap(px(8.));
-    if step.running {
-        row = row.child(widgets::spinner(theme));
+fn project_working_step(step: &WorkingStep) -> WorkingStepView<'_> {
+    WorkingStepView {
+        kind_label: step.kind.label(),
+        label: step.label.as_deref(),
+        detail: step.detail.as_deref(),
+        path: step.path.as_deref(),
+        file: step.file.as_deref(),
+        extra_files: step.extra_files,
+        running: step.running,
     }
-    row = row.child(
-        div()
-            .text_size(px(13.))
-            .line_height(px(20.))
-            .text_color(theme.colors.text_secondary)
-            .child(label),
-    );
-    if let Some(detail) = step
-        .detail
-        .as_deref()
-        .map(str::trim)
-        .filter(|detail| !detail.is_empty())
-    {
-        row = row.child(
-            div()
-                .text_size(px(12.))
-                .line_height(px(18.))
-                .text_color(theme.colors.text_muted)
-                .child(detail.to_owned()),
-        );
-    }
-    if let Some(path) = step.path.as_deref().or(step.file.as_deref()) {
-        row = row.child(widgets::badge(theme, path.to_owned(), widgets::BadgeVariant::Subtle));
-    }
-    if step.extra_files > 0 {
-        row = row.child(widgets::badge(
-            theme,
-            format!("+{}", step.extra_files),
-            widgets::BadgeVariant::Subtle,
-        ));
-    }
-    row.into_any_element()
 }
 
 #[cfg(test)]

@@ -5,6 +5,7 @@
 //! GPUI 的根视图在 [`root`]。
 
 pub mod composer;
+pub mod editor;
 pub mod explore;
 pub mod home;
 pub mod inbox;
@@ -21,6 +22,6 @@ pub mod servers;
 pub mod session;
 pub mod settings;
 pub mod shell;
-pub mod stream;
+pub mod terminal;
 pub mod voice;
 pub mod workspaces;

@@ -5,14 +5,13 @@
 //! client 接入后由调用方把真实表单转成这里的模型，再按 [`FormReply`] 回写。
 
 use std::collections::{BTreeMap, HashMap};
-use std::rc::Rc;
 
-use gpui::{
-    AnyElement, App, ClickEvent, Div, FontWeight, Stateful, Window, div, prelude::*, px, relative,
-};
 use protocol::id::{PermissionId, SessionId};
 use protocol::permission::{PermissionReply, PermissionRequest};
-use ui::theme::Theme;
+use ui::session::requests::{
+    DockView, ElicitationDockView, ElicitationFieldView, PermissionDockView, QuestionDockView,
+    QuestionFieldView, QuestionOptionView, WebSearchDockView, WebSearchOptionView,
+};
 
 pub const AUTO_APPROVE_RETRY_LIMIT: u32 = 2;
 pub const AUTO_APPROVE_RETRY_DELAY_MS: u64 = 1_000;
@@ -921,453 +920,99 @@ impl Default for RequestDock {
     }
 }
 
-/// 停靠控件的事件回调；由 [`Screen`](crate::session::Screen) 组装。
-pub struct DockHandlers {
-    pub permission: Rc<dyn Fn(PermissionId, PermissionReply, &ClickEvent, &mut Window, &mut App)>,
-    pub question_option: Rc<dyn Fn(usize, String, &ClickEvent, &mut Window, &mut App)>,
-    pub question_tab: Rc<dyn Fn(i32, &ClickEvent, &mut Window, &mut App)>,
-    pub question_submit: Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>,
-    pub websearch_select: Rc<dyn Fn(String, &ClickEvent, &mut Window, &mut App)>,
-    pub websearch_submit: Rc<dyn Fn(bool, &ClickEvent, &mut Window, &mut App)>,
-}
-
-/// 渲染当前最优先的停靠请求；没有待处理请求时返回 `None`。
-pub fn render(
-    theme: &Theme,
-    dock: &RequestDock,
-    handlers: &DockHandlers,
-) -> Option<AnyElement> {
-    let card = if let Some(request) = dock.active_permission() {
-        permission_dock(theme, dock, request, handlers)
-    } else if let Some(form) = dock.active_question() {
-        question_dock(theme, form, &dock.question, handlers)
-    } else if let Some(form) = dock.active_websearch() {
-        websearch_dock(theme, form, &dock.websearch, handlers)
-    } else if let Some(form) = dock.active_elicitation() {
-        elicitation_dock(theme, form)
-    } else {
-        return None;
-    };
-    Some(
-        div()
-            .flex_shrink_0()
-            .flex()
-            .justify_center()
-            .px(px(24.))
-            .pb(px(8.))
-            .child(card)
-            .into_any_element(),
-    )
-}
-
-fn dock_frame(theme: &Theme) -> Div {
-    div()
-        .w_full()
-        .max_w(theme.layout.conversation_max_width)
-        .flex()
-        .flex_col()
-        .gap(px(10.))
-        .p(px(12.))
-        .rounded(theme.layout.menu_radius)
-        .border_1()
-        .border_color(theme.colors.hairline)
-        .bg(theme.colors.raised_bg)
-}
-
-fn dock_header(theme: &Theme, title: &str, subtitle: Option<&str>) -> Div {
-    div()
-        .flex()
-        .flex_col()
-        .gap(px(4.))
-        .child(
-            div()
-                .text_size(px(13.))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(theme.colors.text_base)
-                .child(title.to_owned()),
-        )
-        .when_some(subtitle.map(str::to_owned), |el, text| {
-            el.child(
-                div()
-                    .text_size(px(12.))
-                    .line_height(relative(1.5))
-                    .text_color(theme.colors.text_secondary)
-                    .child(text),
-            )
-        })
-}
-
-fn action_button(
-    theme: &Theme,
-    id: &str,
-    label: impl Into<String>,
-    primary: bool,
-    enabled: bool,
-    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
-) -> Stateful<Div> {
-    let label: String = label.into();
-    div()
-        .id(id.to_owned())
-        .flex()
-        .items_center()
-        .justify_center()
-        .h(theme.layout.menu_item_height)
-        .px(theme.layout.menu_item_padding)
-        .rounded(theme.layout.menu_item_radius)
-        .border_1()
-        .border_color(theme.colors.hairline)
-        .when(primary, |el| el.bg(theme.colors.active_bg))
-        .when(!primary, |el| el.bg(theme.colors.main_bg))
-        .text_size(px(12.))
-        .font_weight(FontWeight::MEDIUM)
-        .text_color(if primary {
-            theme.colors.text_base
-        } else {
-            theme.colors.text_secondary
-        })
-        .when(enabled, move |el| {
-            el.cursor_pointer()
-                .hover(|style| style.bg(theme.colors.hover_bg))
-                .on_click(on_click)
-        })
-        .when(!enabled, |el| el.opacity(0.45))
-        .child(label)
-}
-
-fn permission_dock(
-    theme: &Theme,
-    dock: &RequestDock,
-    request: &PermissionRequest,
-    handlers: &DockHandlers,
-) -> AnyElement {
-    let responding = dock.responding().is_some_and(|id| id == &request.id);
-    let session_id = request.session_id.clone();
-    let request_id = request.id.clone();
-    let decide = {
-        let permission = handlers.permission.clone();
-        move |reply: PermissionReply, event: &ClickEvent, window: &mut Window, cx: &mut App| {
-            permission(request_id.clone(), reply, event, window, cx);
-        }
-    };
-    let decide_once = {
-        let decide = decide.clone();
-        move |event: &ClickEvent, window: &mut Window, cx: &mut App| {
-            decide(PermissionReply::Once, event, window, cx);
-        }
-    };
-    let decide_always = {
-        let decide = decide.clone();
-        move |event: &ClickEvent, window: &mut Window, cx: &mut App| {
-            decide(PermissionReply::Always, event, window, cx);
-        }
-    };
-    let decide_reject = {
-        let decide = decide;
-        move |event: &ClickEvent, window: &mut Window, cx: &mut App| {
-            decide(PermissionReply::Reject, event, window, cx);
-        }
-    };
-
-    let mut frame = dock_frame(theme);
-    frame = frame.child(dock_header(
-        theme,
-        "需要权限",
-        Some(&format!("会话 {session_id}")),
-    ));
-    frame = frame.child(
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(4.))
-            .child(
-                div()
-                    .px(px(6.))
-                    .py(px(2.))
-                    .rounded(theme.layout.menu_item_radius)
-                    .bg(theme.colors.active_bg)
-                    .text_size(px(12.))
-                    .text_color(theme.colors.text_base)
-                    .child(request.action.clone()),
-            )
-            .children(request.resources.iter().map(|resource| {
-                div()
-                    .text_size(px(12.))
-                    .line_height(relative(1.5))
-                    .text_color(theme.colors.text_secondary)
-                    .child(resource.clone())
-                    .into_any_element()
-            })),
-    );
-    if responding {
-        frame = frame.child(
-            div()
-                .text_size(px(12.))
-                .text_color(theme.colors.text_muted)
-                .child("正在提交…"),
-        );
+/// 把请求停靠投影成当前最优先的渲染视图；没有待处理请求时返回 `None`。
+pub fn project<'a>(dock: &'a RequestDock) -> Option<DockView<'a>> {
+    if let Some(request) = dock.active_permission() {
+        return Some(DockView::Permission(PermissionDockView {
+            request_id: request.id.as_str(),
+            session_id: request.session_id.as_str(),
+            action: &request.action,
+            resources: &request.resources,
+            responding: dock.responding().is_some_and(|id| id == &request.id),
+        }));
     }
-    frame = frame.child(
-        div()
-            .flex()
-            .items_center()
-            .gap(px(8.))
-            .child(action_button(
-                theme,
-                "permission-once",
-                if responding { "提交中…" } else { "仅此一次" },
-                true,
-                !responding,
-                decide_once,
-            ))
-            .child(action_button(
-                theme,
-                "permission-always",
-                "始终允许",
-                false,
-                !responding,
-                decide_always,
-            ))
-            .child(action_button(
-                theme,
-                "permission-reject",
-                "拒绝",
-                false,
-                !responding,
-                decide_reject,
-            )),
-    );
-    frame.into_any_element()
+    if let Some(form) = dock.active_question() {
+        return Some(DockView::Question(project_question(form, &dock.question)));
+    }
+    if let Some(form) = dock.active_websearch() {
+        return Some(DockView::WebSearch(project_websearch(form, &dock.websearch)));
+    }
+    let form = dock.active_elicitation()?;
+    Some(DockView::Elicitation(project_elicitation(form)))
 }
 
-fn question_dock(
-    theme: &Theme,
-    form: &FormInfo,
-    state: &QuestionState,
-    handlers: &DockHandlers,
-) -> AnyElement {
+fn project_question<'a>(form: &'a FormInfo, state: &'a QuestionState) -> QuestionDockView<'a> {
     let total = form.fields.len();
     let tab = state.tab.min(total.saturating_sub(1));
-    let field = form.fields.get(tab);
     let field_state = state.fields.get(tab);
-    let selected = field_state
-        .map(|item| item.answers.clone())
-        .unwrap_or_default();
-    let custom = field_state
-        .map(|item| item.custom.clone())
-        .filter(|text| !text.trim().is_empty());
-    let complete = state.complete(form);
-
-    let mut frame = dock_frame(theme);
-    let subtitle = if total > 1 {
-        format!("第 {} / {total} 题", tab + 1)
-    } else {
-        form.session_id.to_string()
-    };
-    frame = frame.child(dock_header(theme, &form.title, Some(&subtitle)));
-    if let Some(field) = field {
-        frame = frame.child(
-            div()
-                .text_size(px(12.))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(theme.colors.text_base)
-                .child(format!(
-                    "{}{}",
-                    field.label(),
-                    if field.required() { " *" } else { "" }
-                )),
-        );
-        let options = field
-            .options()
-            .iter()
-            .enumerate()
-            .map(|(option_index, option)| {
-                let active = selected.iter().any(|value| value == &option.value);
-                let handler = handlers.question_option.clone();
-                let field_index = tab;
-                let value = option.value.clone();
-                let id = format!("question-{}-{tab}-{option_index}", form.id);
-                action_button(theme, &id, option.label.clone(), active, true, move |event, window, cx| {
-                    handler(field_index, value.clone(), event, window, cx);
-                })
-                .into_any_element()
-            })
-            .collect::<Vec<_>>();
-        frame = frame.child(
-            div()
-                .flex()
-                .flex_wrap()
-                .items_center()
-                .gap(px(8.))
-                .children(options),
-        );
-    }
-    if let Some(custom) = custom {
-        frame = frame.child(
-            div()
-                .text_size(px(12.))
-                .text_color(theme.colors.text_secondary)
-                .child(format!("自定义：{custom}")),
-        );
-    }
-    let submit = handlers.question_submit.clone();
-    let tab_prev = handlers.question_tab.clone();
-    let tab_next = handlers.question_tab.clone();
-    let mut buttons = div().flex().items_center().gap(px(8.));
-    if total > 1 {
-        buttons = buttons
-            .child(action_button(
-                theme,
-                &format!("question-prev-{}", form.id),
-                "上一题",
-                false,
-                tab > 0,
-                move |event, window, cx| tab_prev(-1, event, window, cx),
-            ))
-            .child(action_button(
-                theme,
-                &format!("question-next-{}", form.id),
-                "下一题",
-                false,
-                tab + 1 < total,
-                move |event, window, cx| tab_next(1, event, window, cx),
-            ));
-    }
-    buttons = buttons.child(action_button(
-        theme,
-        &format!("question-submit-{}", form.id),
-        "提交回答",
-        true,
-        complete,
-        move |event, window, cx| submit(event, window, cx),
-    ));
-    frame.child(buttons).into_any_element()
-}
-
-fn websearch_dock(
-    theme: &Theme,
-    form: &FormInfo,
-    state: &WebSearchState,
-    handlers: &DockHandlers,
-) -> AnyElement {
-    let specific = WebSearchState::specific(form);
-    let resolved = state.resolved_selection(form);
-    let mut frame = dock_frame(theme);
-    frame = frame.child(dock_header(
-        theme,
-        "网页搜索",
-        Some(&form.description.clone().unwrap_or_else(|| {
-            if specific {
-                "选择本次网页搜索使用的提供方。".to_owned()
-            } else {
-                "允许本次会话使用网页搜索吗？".to_owned()
-            }
-        })),
-    ));
-
-    if specific {
-        if let Some(field) = WebSearchState::provider_field(form) {
-            let options = field
+    let selected = field_state.map(|item| item.answers.as_slice()).unwrap_or(&[]);
+    QuestionDockView {
+        form_id: &form.id,
+        session_id: form.session_id.as_str(),
+        title: &form.title,
+        total,
+        tab,
+        field: form.fields.get(tab).map(|field| QuestionFieldView {
+            label: field.label(),
+            required: field.required(),
+            options: field
                 .options()
                 .iter()
-                .enumerate()
-                .map(|(index, option)| {
-                    let active = resolved.as_deref() == Some(option.value.as_str());
-                    let handler = handlers.websearch_select.clone();
-                    let value = option.value.clone();
-                    action_button(
-                        theme,
-                        &format!("websearch-option-{}", index),
-                        option.label.clone(),
-                        active,
-                        !state.sending,
-                        move |event, window, cx| {
-                            handler(value.clone(), event, window, cx);
-                        },
-                    )
-                    .into_any_element()
+                .map(|option| QuestionOptionView {
+                    value: &option.value,
+                    label: &option.label,
+                    selected: selected.iter().any(|value| value == &option.value),
                 })
-                .collect::<Vec<_>>();
-            frame = frame.child(
-                div()
-                    .flex()
-                    .flex_wrap()
-                    .items_center()
-                    .gap(px(8.))
-                    .children(options),
-            );
-        }
+                .collect(),
+        }),
+        custom: field_state
+            .map(|item| item.custom.as_str())
+            .filter(|text| !text.trim().is_empty()),
+        complete: state.complete(form),
     }
-
-    if let Some(error) = state.error.then_some("提交失败，请重试。") {
-        frame = frame.child(
-            div()
-                .text_size(px(12.))
-                .text_color(theme.colors.text_base)
-                .child(error),
-        );
-    }
-
-    let submit = handlers.websearch_submit.clone();
-    let submit_disabled = handlers.websearch_submit.clone();
-    let allow_enabled = !state.sending && state.connected && (!specific || resolved.is_some());
-    let mut buttons = div().flex().items_center().gap(px(8.)).child(action_button(
-        theme,
-        "websearch-submit",
-        if state.sending {
-            "提交中…"
-        } else if specific {
-            "确认提供方"
-        } else {
-            "允许"
-        },
-        true,
-        allow_enabled,
-        move |event, window, cx| submit(false, event, window, cx),
-    ));
-    if !specific {
-        buttons = buttons.child(action_button(
-            theme,
-            "websearch-disable",
-            "禁用",
-            false,
-            !state.sending && state.connected,
-            move |event, window, cx| submit_disabled(true, event, window, cx),
-        ));
-    }
-    frame.child(buttons).into_any_element()
 }
 
-fn elicitation_dock(theme: &Theme, form: &FormInfo) -> AnyElement {
-    let mut frame = dock_frame(theme);
-    frame = frame.child(dock_header(
-        theme,
-        &form.title,
-        Some(form.description.as_deref().unwrap_or("MCP 工具请求确认。")),
-    ));
-    for field in &form.fields {
-        frame = frame.child(
-            div()
-                .text_size(px(12.))
-                .text_color(theme.colors.text_secondary)
-                .child(format!(
-                    "{}{}",
-                    field.label(),
-                    if field.required() { " *" } else { "" }
-                )),
-        );
+fn project_websearch<'a>(form: &'a FormInfo, state: &'a WebSearchState) -> WebSearchDockView<'a> {
+    let specific = WebSearchState::specific(form);
+    let resolved = state.resolved_selection(form);
+    let options = if specific {
+        WebSearchState::provider_field(form).map(|field| {
+            field
+                .options()
+                .iter()
+                .map(|option| WebSearchOptionView {
+                    value: &option.value,
+                    label: &option.label,
+                    selected: resolved.as_deref() == Some(option.value.as_str()),
+                })
+                .collect()
+        })
+    } else {
+        None
+    };
+    WebSearchDockView {
+        description: form.description.as_deref(),
+        specific,
+        resolved: resolved.is_some(),
+        options,
+        sending: state.sending,
+        connected: state.connected,
+        error: state.error,
     }
-    frame = frame.child(
-        div()
-            .text_size(px(12.))
-            .text_color(theme.colors.text_muted)
-            .child("MCP 征询表单交互待 runtime 接入。"),
-    );
-    frame.into_any_element()
 }
 
-impl std::fmt::Debug for DockHandlers {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("DockHandlers").finish_non_exhaustive()
+fn project_elicitation<'a>(form: &'a FormInfo) -> ElicitationDockView<'a> {
+    ElicitationDockView {
+        title: &form.title,
+        description: form.description.as_deref(),
+        fields: form
+            .fields
+            .iter()
+            .map(|field| ElicitationFieldView {
+                label: field.label(),
+                required: field.required(),
+            })
+            .collect(),
     }
 }
 

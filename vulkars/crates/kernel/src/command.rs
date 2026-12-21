@@ -1,10 +1,28 @@
+use protocol::command::{CommandInfo, CommandRequest};
 use protocol::config::{ConfigEntry, ConfigPatch, ShellOption};
 use protocol::credential::{CredentialCreateInput, CredentialEntry, CredentialUpdate};
-use protocol::id::{CredentialId, PermissionId, SessionId};
+use protocol::diff::FileDiffInfo;
+use protocol::id::{CredentialId, MessageId, PermissionId, PluginId, SessionId};
+use protocol::inbox::{InboxDelivery, InboxInfo};
+use protocol::message::{
+    Message, SessionMessagesQuery, SessionMessagesResponse,
+};
 use protocol::model::{ModelInfo, ProviderId, ProviderInfo};
-use protocol::permission::PermissionReply;
+use protocol::permission::{
+    PermissionAskRequest, PermissionAskResponse, PermissionReply,
+    PermissionRequest, PermissionSavedInfo, PermissionSavedUpdate,
+};
+use protocol::plugin::{
+    GuiBundle, InboxPublish, InboxPublishResponse, InboxRecord, PluginBundleRequest,
+    PluginCheckRequest, PluginIdResponse, PluginInfo, PluginInstallResponse, PluginLocalEntry,
+    PluginReadmeResponse, PluginUninstallResponse,
+};
 use protocol::provider::{ProviderModelsEntry, ProviderModelsInput};
-use protocol::session::{SessionInfo, SessionSnapshot};
+use protocol::session::{
+    SessionAgentRequest, SessionCompactionRequest, SessionCreateRequest,
+    SessionInfo, SessionLogEntry, SessionModelRequest, SessionPromptRequest,
+    SessionSnapshot, SessionUpdateRequest,
+};
 use tokio::sync::oneshot;
 
 use crate::error::KernelError;
@@ -14,7 +32,7 @@ pub(crate) type Reply<T> = oneshot::Sender<Result<T, KernelError>>;
 /// 外部进入内核的命令；只有这一组入口能触发 AI 活动。
 pub(crate) enum Command {
     CreateSession {
-        title: Option<String>,
+        request: SessionCreateRequest,
         reply: Reply<SessionInfo>,
     },
     ListSessions {
@@ -24,19 +42,122 @@ pub(crate) enum Command {
         session_id: SessionId,
         reply: Reply<SessionSnapshot>,
     },
+    UpdateSession {
+        session_id: SessionId,
+        update: SessionUpdateRequest,
+        reply: Reply<()>,
+    },
+    SwitchAgent {
+        session_id: SessionId,
+        request: SessionAgentRequest,
+        reply: Reply<()>,
+    },
+    SwitchModel {
+        session_id: SessionId,
+        request: SessionModelRequest,
+        reply: Reply<()>,
+    },
+    SessionContext {
+        session_id: SessionId,
+        reply: Reply<Vec<Message>>,
+    },
+    SessionLog {
+        session_id: SessionId,
+        after: i64,
+        reply: Reply<Vec<SessionLogEntry>>,
+    },
+    SessionDiff {
+        session_id: SessionId,
+        from: Option<MessageId>,
+        to: Option<MessageId>,
+        context: Option<u32>,
+        reply: Reply<Vec<FileDiffInfo>>,
+    },
+    SessionMessages {
+        session_id: SessionId,
+        query: SessionMessagesQuery,
+        reply: Reply<SessionMessagesResponse>,
+    },
     SubmitPrompt {
         session_id: SessionId,
-        text: String,
+        request: SessionPromptRequest,
         reply: Reply<()>,
     },
     CancelTurn {
         session_id: SessionId,
         reply: Reply<()>,
     },
+    CompactSession {
+        session_id: SessionId,
+        request: SessionCompactionRequest,
+        reply: Reply<InboxInfo>,
+    },
+    ListInbox {
+        session_id: SessionId,
+        reply: Reply<Vec<InboxInfo>>,
+    },
+    CancelInbox {
+        session_id: SessionId,
+        inbox_id: MessageId,
+        by: Option<SessionId>,
+        reply: Reply<()>,
+    },
+    UpdateInbox {
+        session_id: SessionId,
+        inbox_id: MessageId,
+        delivery: InboxDelivery,
+        reply: Reply<()>,
+    },
+    RunCommand {
+        session_id: SessionId,
+        request: CommandRequest,
+        reply: Reply<()>,
+    },
+    ListAgents {
+        reply: Reply<Vec<protocol::agent::AgentInfo>>,
+    },
+    GetAgent {
+        agent_id: String,
+        reply: Reply<protocol::agent::AgentInfo>,
+    },
+    ListCommands {
+        reply: Reply<Vec<CommandInfo>>,
+    },
+    ListPermissionRequests {
+        reply: Reply<Vec<PermissionRequest>>,
+    },
+    ListSessionPermissions {
+        session_id: SessionId,
+        reply: Reply<Vec<PermissionRequest>>,
+    },
+    GetSessionPermission {
+        session_id: SessionId,
+        request_id: PermissionId,
+        reply: Reply<PermissionRequest>,
+    },
+    AskPermission {
+        session_id: SessionId,
+        request: PermissionAskRequest,
+        reply: Reply<PermissionAskResponse>,
+    },
     ResolvePermission {
         session_id: SessionId,
         request_id: PermissionId,
         decision: PermissionReply,
+        message: Option<String>,
+        reply: Reply<()>,
+    },
+    ListSavedPermissions {
+        project_id: Option<String>,
+        reply: Reply<Vec<PermissionSavedInfo>>,
+    },
+    UpdateSavedPermission {
+        id: String,
+        update: PermissionSavedUpdate,
+        reply: Reply<PermissionSavedInfo>,
+    },
+    RemoveSavedPermission {
+        id: String,
         reply: Reply<()>,
     },
     GetConfig {
@@ -85,6 +206,63 @@ pub(crate) enum Command {
     },
     DeleteCredential {
         id: CredentialId,
+        reply: Reply<()>,
+    },
+    ListPlugins {
+        reply: Reply<Vec<PluginInfo>>,
+    },
+    GetPluginGui {
+        id: PluginId,
+        reply: Reply<GuiBundle>,
+    },
+    CheckPlugins {
+        request: PluginCheckRequest,
+        reply: Reply<Vec<PluginInfo>>,
+    },
+    UpdatePlugins {
+        targets: Vec<String>,
+        reply: Reply<()>,
+    },
+    LocalPlugins {
+        reply: Reply<Vec<PluginLocalEntry>>,
+    },
+    CatalogPlugins {
+        reply: Reply<Vec<PluginLocalEntry>>,
+    },
+    PluginReadme {
+        id: PluginId,
+        version: Option<String>,
+        reply: Reply<PluginReadmeResponse>,
+    },
+    InstallPlugin {
+        request: PluginBundleRequest,
+        reply: Reply<PluginInstallResponse>,
+    },
+    UninstallPlugin {
+        id: PluginId,
+        reply: Reply<PluginUninstallResponse>,
+    },
+    ReloadPlugin {
+        id: PluginId,
+        reply: Reply<PluginIdResponse>,
+    },
+    RuntimeRetry {
+        id: PluginId,
+        reply: Reply<PluginIdResponse>,
+    },
+    PluginInboxList {
+        reply: Reply<Vec<InboxRecord>>,
+    },
+    PluginInboxPublish {
+        payload: InboxPublish,
+        reply: Reply<InboxPublishResponse>,
+    },
+    PluginInboxMark {
+        id: String,
+        reply: Reply<()>,
+    },
+    PluginInboxDelete {
+        id: String,
         reply: Reply<()>,
     },
 }

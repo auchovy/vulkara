@@ -11,6 +11,7 @@
 //!   plugin-machine}`
 //! - [`platform`] → `runtime/platform/{platform,web}`
 
+pub mod backend;
 pub mod i18n;
 pub mod persistence;
 pub mod platform;

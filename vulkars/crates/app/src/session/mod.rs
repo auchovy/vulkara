@@ -6,16 +6,13 @@
 //!
 //! 子模块职责：
 //! - [`model`]：会话状态、时间线模型与 [`protocol::event::Event`] 的应用；
-//! - [`timeline`]：气泡、工具卡片、工作步骤、流式光标与滚动跟随 UI；
-//! - [`header`]：会话头（标题、状态、用量、常用操作）；
+//! - [`timeline`]：滚动跟随状态机与时间线视图投影；
+//! - [`header`]：会话头状态、标题与操作投影；
 //! - [`requests`]：权限、问题、网页搜索与 MCP 征询的停靠和自动审批状态机；
-//! - [`commands`]：命令列表、斜杠别名与可用性规则；
-//! - [`answer`]：旧版演示渲染，保留给尚未切换的 `root.rs` 使用。
+//! - [`commands`]：命令列表、斜杠别名与可用性规则。
 //!
-//! 界面文案与注释使用中文；颜色与尺寸全部来自 [`ui::theme::Theme`]，
-//! 基础控件复用 [`ui::widgets`]。
+//! 视觉组件位于 [`ui::session`]；本模块只负责模型、状态机、投影与回调接线。
 
-pub mod answer;
 pub mod commands;
 pub mod header;
 pub mod model;
@@ -23,28 +20,27 @@ pub mod requests;
 pub mod timeline;
 
 use std::collections::HashSet;
-use std::rc::Rc;
 
 use gpui::{
-    App, ClickEvent, Context, Entity, Render, ScrollHandle, Window, div, prelude::*, px,
+    ClickEvent, Context, Entity, Render, ScrollHandle, Window, prelude::*,
 };
 use protocol::event::Event;
 use protocol::id::PermissionId;
 use protocol::permission::PermissionReply;
 use protocol::session::SessionSnapshot;
+use ui::selection::SelectionHandle;
+use ui::session::requests::{DockAction, PermissionReplyView};
+use ui::session::timeline::TimelineAction;
 use ui::theme::Theme;
-use ui::widgets;
 
 use crate::navigation::{Navigation, Route};
 
 use self::commands::{CommandAction, CommandContext, CommandId};
-use self::header::HeaderHandlers;
 use self::model::SessionModel;
 use self::requests::{
-    AutoApproveEvent, AutoApproveEffect, DockHandlers, FormReply, PermissionDecision,
-    RequestDock,
+    AutoApproveEvent, AutoApproveEffect, FormReply, PermissionDecision, RequestDock,
 };
-use self::timeline::{FollowEvent, FollowState, TimelineHandlers};
+use self::timeline::{FollowEvent, FollowState};
 
 /// 需要交给 runtime、导航或剪贴板层处理的输出。
 ///
@@ -74,6 +70,7 @@ pub struct Screen {
     dock: RequestDock,
     follow: FollowState,
     scroll: ScrollHandle,
+    selection: SelectionHandle,
     expanded_tools: HashSet<String>,
     pinned: bool,
     auto_approve: bool,
@@ -93,6 +90,7 @@ impl Screen {
             dock: RequestDock::new(),
             follow: timeline::create_follow_state(),
             scroll: ScrollHandle::new(),
+            selection: SelectionHandle::new(),
             expanded_tools: HashSet::new(),
             pinned: false,
             auto_approve: false,
@@ -253,6 +251,7 @@ impl Screen {
         }
     }
 
+    #[allow(dead_code)]
     fn handle_command(&mut self, id: CommandId, cx: &mut Context<Self>) {
         let context = self.command_context();
         let Some(action) = commands::select(id, &context) else {
@@ -326,124 +325,46 @@ impl Screen {
         }
     }
 
-    fn timeline_handlers(cx: &mut Context<Self>) -> TimelineHandlers {
-        let entity = cx.entity();
-        TimelineHandlers {
-            toggle_tool: Rc::new(
-                move |tool_id: String, _event: &ClickEvent, _window: &mut Window, cx: &mut App| {
-                    entity.update(cx, |this, cx| {
-                        if !this.expanded_tools.remove(tool_id.as_str()) {
-                            this.expanded_tools.insert(tool_id);
-                        }
-                        cx.notify();
-                    });
-                },
-            ),
-        }
-    }
-
-    fn dock_handlers(cx: &mut Context<Self>) -> DockHandlers {
-        let entity = cx.entity();
-
-        let permission_entity = entity.clone();
-        let permission = Rc::new(
-            move |request_id: PermissionId,
-                  reply: PermissionReply,
-                  _event: &ClickEvent,
-                  _window: &mut Window,
-                  cx: &mut App| {
-                permission_entity.update(cx, |this, cx| {
-                    if let Some(decision) = this.dock.decide_permission(&request_id, reply) {
-                        this.outgoing.push(Outgoing::Permission(decision));
-                    }
+    /// 处理停靠控件动作：更新停靠状态并把需要外发的结果推入 `outgoing`。
+    fn handle_dock_action(&mut self, action: DockAction, cx: &mut Context<Self>) {
+        match action {
+            DockAction::Permission { request_id, reply } => {
+                let request_id = PermissionId::new(request_id);
+                let reply = match reply {
+                    PermissionReplyView::Once => PermissionReply::Once,
+                    PermissionReplyView::Always => PermissionReply::Always,
+                    PermissionReplyView::Reject => PermissionReply::Reject,
+                };
+                if let Some(decision) = self.dock.decide_permission(&request_id, reply) {
+                    self.outgoing.push(Outgoing::Permission(decision));
+                }
+                cx.notify();
+            }
+            DockAction::QuestionOption { field, value } => {
+                if self.dock.select_question_option(field, &value) {
                     cx.notify();
-                });
-            },
-        );
-
-        let option_entity = entity.clone();
-        let question_option = Rc::new(
-            move |field_index: usize,
-                  value: String,
-                  _event: &ClickEvent,
-                  _window: &mut Window,
-                  cx: &mut App| {
-                option_entity.update(cx, |this, cx| {
-                    if this.dock.select_question_option(field_index, &value) {
-                        cx.notify();
-                    }
-                });
-            },
-        );
-
-        let tab_entity = entity.clone();
-        let question_tab = Rc::new(
-            move |delta: i32, _event: &ClickEvent, _window: &mut Window, cx: &mut App| {
-                tab_entity.update(cx, |this, cx| {
-                    this.dock.shift_question_tab(delta);
+                }
+            }
+            DockAction::QuestionTab(delta) => {
+                self.dock.shift_question_tab(delta);
+                cx.notify();
+            }
+            DockAction::QuestionSubmit => {
+                if let Some(reply) = self.dock.submit_question() {
+                    self.outgoing.push(Outgoing::Form(reply));
                     cx.notify();
-                });
-            },
-        );
-
-        let submit_entity = entity.clone();
-        let question_submit = Rc::new(
-            move |_event: &ClickEvent, _window: &mut Window, cx: &mut App| {
-                submit_entity.update(cx, |this, cx| {
-                    if let Some(reply) = this.dock.submit_question() {
-                        this.outgoing.push(Outgoing::Form(reply));
-                        cx.notify();
-                    }
-                });
-            },
-        );
-
-        let select_entity = entity.clone();
-        let websearch_select = Rc::new(
-            move |value: String, _event: &ClickEvent, _window: &mut Window, cx: &mut App| {
-                select_entity.update(cx, |this, cx| {
-                    this.dock.select_websearch(value);
+                }
+            }
+            DockAction::WebSearchSelect(value) => {
+                self.dock.select_websearch(value);
+                cx.notify();
+            }
+            DockAction::WebSearchSubmit { disable } => {
+                if let Some(reply) = self.dock.submit_websearch(disable) {
+                    self.outgoing.push(Outgoing::Form(reply));
                     cx.notify();
-                });
-            },
-        );
-
-        let websearch_entity = entity;
-        let websearch_submit = Rc::new(
-            move |disable: bool, _event: &ClickEvent, _window: &mut Window, cx: &mut App| {
-                websearch_entity.update(cx, |this, cx| {
-                    if let Some(reply) = this.dock.submit_websearch(disable) {
-                        this.outgoing.push(Outgoing::Form(reply));
-                        cx.notify();
-                    }
-                });
-            },
-        );
-
-        DockHandlers {
-            permission,
-            question_option,
-            question_tab,
-            question_submit,
-            websearch_select,
-            websearch_submit,
-        }
-    }
-
-    fn header_handlers(cx: &mut Context<Self>) -> HeaderHandlers {
-        let entity = cx.entity();
-        HeaderHandlers {
-            command: Rc::new(
-                move |id: CommandId,
-                      _event: &ClickEvent,
-                      _window: &mut Window,
-                      cx: &mut App| {
-                    entity.update(cx, |this, cx| {
-                        this.handle_command(id, cx);
-                        cx.notify();
-                    });
-                },
-            ),
+                }
+            }
         }
     }
 }
@@ -453,92 +374,58 @@ impl Render for Screen {
         let theme = Theme::from_appearance(window.appearance());
         self.sync_scroll_follow();
 
-        let context = self.command_context();
-        let header_handlers = Self::header_handlers(cx);
-        let dock_handlers = Self::dock_handlers(cx);
-        let timeline_handlers = Self::timeline_handlers(cx);
-
-        let timeline_content = timeline::render(
-            &theme,
+        // 工作步骤按值返回，先落到局部变量供时间线视图借用。
+        let working_step = self.model.working_step();
+        let timeline_view = timeline::project(
             &self.model,
             &self.expanded_tools,
-            &timeline_handlers,
+            working_step.as_ref(),
+        );
+        let timeline_entity = cx.weak_entity();
+        let timeline_content = ui::session::timeline::render(
+            &theme,
+            &timeline_view,
+            &self.selection,
+            move |action, _window, cx| match action {
+                TimelineAction::ToggleTool(tool_id) => {
+                    let _ = timeline_entity.update(cx, |this, cx| {
+                        if !this.expanded_tools.remove(tool_id.as_str()) {
+                            this.expanded_tools.insert(tool_id);
+                        }
+                        cx.notify();
+                    });
+                }
+            },
         );
 
-        let scroller = div()
-            .id("session-timeline-scroll")
-            .flex_1()
-            .min_h(px(0.))
-            .w_full()
-            .overflow_y_scroll()
-            .track_scroll(&self.scroll)
-            .child(
-                div()
-                    .flex()
-                    .justify_center()
-                    .px(px(24.))
-                    .py(px(16.))
-                    .w_full()
-                    .child(
-                        div()
-                            .w_full()
-                            .max_w(theme.layout.conversation_max_width)
-                            .child(timeline_content),
-                    ),
-            );
+        let dock_view = requests::project(&self.dock);
+        let dock_entity = cx.weak_entity();
+        let dock = dock_view.map(|view| {
+            ui::session::requests::render(&theme, &view, move |action, _window, cx| {
+                let _ = dock_entity.update(cx, |this, cx| {
+                    this.handle_dock_action(action, cx);
+                });
+            })
+        });
 
         let following = timeline::is_following(&self.follow);
-        let jump_button = widgets::button(
+        let screen_entity = cx.weak_entity();
+        ui::session::screen::render(
             &theme,
-            "回到底部",
-            widgets::ButtonVariant::Secondary,
-            false,
+            &ui::session::screen::ScreenView {
+                scroll: &self.scroll,
+                following,
+            },
+            timeline_content,
+            dock,
+            move |_: &ClickEvent, _window, cx| {
+                let _ = screen_entity.update(cx, |this, cx| {
+                    this.follow =
+                        timeline::transition_follow(&this.follow, &FollowEvent::Follow);
+                    this.scroll.scroll_to_bottom();
+                    cx.notify();
+                });
+            },
         )
-        .id("session-jump-bottom")
-        .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
-            this.follow =
-                timeline::transition_follow(&this.follow, &FollowEvent::Follow);
-            this.scroll.scroll_to_bottom();
-            cx.notify();
-        }));
-
-        div()
-            .flex()
-            .flex_col()
-            .w_full()
-            .h_full()
-            .bg(theme.colors.main_bg)
-            .child(header::render(
-                &theme,
-                &self.model,
-                &context,
-                &header_handlers,
-            ))
-            .child(
-                div()
-                    .relative()
-                    .flex_1()
-                    .min_h(px(0.))
-                    .w_full()
-                    .flex()
-                    .flex_col()
-                    .child(scroller)
-                    .when(!following, |el| {
-                        el.child(
-                            div()
-                                .absolute()
-                                .left(px(0.))
-                                .right(px(0.))
-                                .bottom(px(12.))
-                                .flex()
-                                .justify_center()
-                                .child(jump_button),
-                        )
-                    }),
-            )
-            .when_some(
-                requests::render(&theme, &self.dock, &dock_handlers),
-                |el, dock| el.child(dock),
-            )
     }
 }

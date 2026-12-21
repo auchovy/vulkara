@@ -4,7 +4,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use gpui::{Div, FontWeight, div, prelude::*, px};
+use gpui::Div;
 
 use ui::theme::Theme;
 
@@ -764,68 +764,30 @@ impl ServerRegistry {
 }
 
 // ---------------------------------------------------------------------------
-// 视图组件
+// 视图投影
 // ---------------------------------------------------------------------------
 
-pub fn server_health_indicator(theme: &Theme, health: Option<&ServerHealth>) -> Div {
-    let indicator = select_server_indicator(health);
-    let color = match indicator {
-        ServerIndicator::Healthy => theme.colors.success,
-        ServerIndicator::Unreachable | ServerIndicator::Incompatible => theme.colors.accent,
-        ServerIndicator::Auth | ServerIndicator::Connecting => theme.colors.icon_secondary,
-        ServerIndicator::Unknown => theme.colors.icon_secondary,
-    };
-    let dot_color = match indicator {
-        ServerIndicator::Unknown => theme.colors.main_bg,
-        _ => color,
-    };
-    let border = match indicator {
-        ServerIndicator::Unknown => theme.colors.icon_secondary,
-        _ => dot_color,
-    };
+impl ServerIndicator {
+    fn view(self) -> ui::servers::registry::HealthIndicator {
+        use ui::servers::registry::HealthIndicator;
 
-    div()
-        .w(px(16.))
-        .h(px(18.))
-        .flex()
-        .items_center()
-        .justify_center()
-        .child(
-            div()
-                .w(px(6.))
-                .h(px(6.))
-                .rounded(px(3.))
-                .bg(dot_color)
-                .border(px(1.))
-                .border_color(border),
-        )
+        match self {
+            Self::Healthy => HealthIndicator::Healthy,
+            Self::Unreachable => HealthIndicator::Unreachable,
+            Self::Auth => HealthIndicator::Auth,
+            Self::Connecting => HealthIndicator::Connecting,
+            Self::Incompatible => HealthIndicator::Incompatible,
+            Self::Unknown => HealthIndicator::Unknown,
+        }
+    }
+}
+
+pub fn server_health_indicator(theme: &Theme, health: Option<&ServerHealth>) -> Div {
+    ui::servers::registry::health_indicator(theme, select_server_indicator(health).view())
 }
 
 pub fn server_label_view(theme: &Theme, name: &str, hint: Option<&str>) -> Div {
-    div()
-        .flex()
-        .items_center()
-        .gap(px(4.))
-        .min_w(px(0.))
-        .child(
-            div()
-                .overflow_hidden()
-                .whitespace_nowrap()
-                .text_ellipsis()
-                .text_size(px(13.))
-                .text_color(theme.colors.text_base)
-                .child(name.to_string()),
-        )
-        .when_some(hint.map(str::to_string), |el, hint| {
-            el.child(
-                div()
-                    .flex_shrink_0()
-                    .whitespace_nowrap()
-                    .text_size(px(12.))
-                    .text_color(theme.colors.text_muted)
-                    .child(format!("· {hint}")),
-            )
-        })
+    ui::servers::registry::server_label(theme, name, hint)
 }
 
 pub struct ServerRowView<'a> {
@@ -840,65 +802,27 @@ pub struct ServerRowView<'a> {
 
 /// 服务器列表中的一行：健康指示、名称、地址与隐藏标记。
 pub fn server_row_view(props: ServerRowView<'_>) -> Div {
-    let theme = props.theme;
     let url = props
         .server
         .http()
-        .map(|http| http.url.clone())
+        .map(|http| http.url.as_str())
         .unwrap_or_default();
     let indicator = select_server_indicator(props.health);
+    let status =
+        (!props.hidden && indicator != ServerIndicator::Healthy).then(|| indicator.label());
 
-    div()
-        .w_full()
-        .min_h(px(40.))
-        .px(px(10.))
-        .py(px(6.))
-        .flex()
-        .flex_row()
-        .items_start()
-        .gap(px(8.))
-        .rounded(theme.layout.menu_item_radius)
-        .when(props.selected, |el| el.bg(theme.colors.active_bg))
-        .hover(|style| style.bg(theme.colors.hover_bg))
-        .child(server_health_indicator(theme, props.health))
-        .child(
-            div()
-                .flex_1()
-                .min_w(px(0.))
-                .flex()
-                .flex_col()
-                .gap(px(2.))
-                .child(server_label_view(theme, props.label, props.hint))
-                .when(!url.is_empty(), |el| {
-                    el.child(
-                        div()
-                            .overflow_hidden()
-                            .whitespace_nowrap()
-                            .text_ellipsis()
-                            .text_size(px(11.))
-                            .text_color(theme.colors.text_muted)
-                            .child(url),
-                    )
-                }),
-        )
-        .when(!props.hidden && indicator != ServerIndicator::Healthy, |el| {
-            el.child(
-                div()
-                    .flex_shrink_0()
-                    .text_size(px(11.))
-                    .text_color(theme.colors.text_secondary)
-                    .child(indicator.label()),
-            )
-        })
-        .when(props.hidden, |el| {
-            el.child(
-                div()
-                    .flex_shrink_0()
-                    .text_size(px(11.))
-                    .text_color(theme.colors.text_muted)
-                    .child("已隐藏"),
-            )
-        })
+    ui::servers::registry::server_row(
+        props.theme,
+        &ui::servers::registry::ServerRowView {
+            label: props.label,
+            hint: props.hint,
+            url,
+            selected: props.selected,
+            hidden: props.hidden,
+            indicator: indicator.view(),
+            status,
+        },
+    )
 }
 
 pub struct ServerRowMenuProps<'a> {
@@ -912,128 +836,20 @@ pub struct ServerRowMenuProps<'a> {
 
 /// 行尾的更多操作菜单视图（编辑、显示/隐藏、移除）。
 pub fn server_row_menu_view(props: ServerRowMenuProps<'_>) -> Div {
-    let theme = props.theme;
-    let edit_enabled = !props.builtin && props.is_http;
-    let edit_color = if edit_enabled {
-        theme.colors.menu_bar_text
-    } else {
-        theme.colors.text_muted
-    };
-
-    div()
-        .flex()
-        .flex_col()
-        .gap(px(2.))
-        .p(px(6.))
-        .rounded(theme.layout.menu_radius)
-        .bg(theme.colors.menu_bg)
-        .border(px(1.))
-        .border_color(theme.colors.menu_border)
-        .shadow(theme.menu_shadow())
-        .child(
-            div()
-                .px(theme.layout.menu_item_padding)
-                .py(px(4.))
-                .text_size(px(11.))
-                .text_color(theme.colors.text_muted)
-                .child("服务器"),
-        )
-        .child(menu_item_view(theme, "编辑", edit_color, edit_enabled))
-        .when(props.hidden, |el| {
-            el.child(menu_item_view(
-                theme,
-                "在目录列表中显示",
-                theme.colors.menu_bar_text,
-                true,
-            ))
-        })
-        .when(!props.hidden && props.can_hide, |el| {
-            el.child(menu_item_view(
-                theme,
-                "在目录列表中隐藏",
-                theme.colors.menu_bar_text,
-                true,
-            ))
-        })
-        .when(props.can_remove, |el| {
-            el.child(
-                div()
-                    .w_full()
-                    .h(px(1.))
-                    .my(px(4.))
-                    .bg(theme.colors.menu_separator),
-            )
-            .child(menu_item_view(
-                theme,
-                "移除",
-                theme.colors.menu_bar_text,
-                true,
-            ))
-        })
-}
-
-fn menu_item_view(theme: &Theme, label: &str, color: gpui::Rgba, enabled: bool) -> Div {
-    div()
-        .px(theme.layout.menu_item_padding)
-        .py(px(5.))
-        .flex()
-        .items_center()
-        .rounded(theme.layout.menu_item_radius)
-        .text_size(px(13.))
-        .text_color(color)
-        .when(enabled, |el| {
-            el.hover(|style| style.bg(theme.colors.menu_item_hover))
-        })
-        .child(label.to_string())
+    ui::servers::registry::server_row_menu(
+        props.theme,
+        &ui::servers::registry::ServerRowMenuView {
+            edit_enabled: !props.builtin && props.is_http,
+            hidden: props.hidden,
+            can_hide: props.can_hide,
+            can_remove: props.can_remove,
+        },
+    )
 }
 
 /// “添加服务器”按钮视图；有插件贡献项时显示为菜单。
 pub fn add_server_menu_view(theme: &Theme, extra_items: &[String], compact: bool) -> Div {
-    let button_label = if compact { "添加" } else { "添加服务器" };
-
-    div()
-        .flex()
-        .flex_col()
-        .gap(px(4.))
-        .child(
-            div()
-                .h(px(30.))
-                .px(px(12.))
-                .flex()
-                .items_center()
-                .justify_center()
-                .rounded(theme.layout.menu_item_radius)
-                .bg(theme.colors.accent)
-                .text_color(theme.colors.main_bg)
-                .text_size(px(12.))
-                .font_weight(FontWeight::MEDIUM)
-                .cursor_pointer()
-                .hover(|style| style.opacity(0.9))
-                .child(button_label.to_string()),
-        )
-        .when(!extra_items.is_empty(), |el| {
-            el.child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(2.))
-                    .p(px(6.))
-                    .rounded(theme.layout.menu_radius)
-                    .bg(theme.colors.menu_bg)
-                    .border(px(1.))
-                    .border_color(theme.colors.menu_border)
-                    .shadow(theme.menu_shadow())
-                    .child(menu_item_view(
-                        theme,
-                        "添加服务器",
-                        theme.colors.menu_bar_text,
-                        true,
-                    ))
-                    .children(extra_items.iter().map(|item| {
-                        menu_item_view(theme, item, theme.colors.menu_bar_text, true)
-                    })),
-            )
-        })
+    ui::servers::registry::add_server_menu(theme, extra_items, compact)
 }
 
 /// 插件贡献的服务器行内容（无插件时为普通行）。
@@ -1042,27 +858,7 @@ pub fn plugin_server_row_view(
     name: &str,
     health: Option<&ServerHealth>,
 ) -> Div {
-    div()
-        .flex()
-        .flex_row()
-        .items_center()
-        .gap(px(8.))
-        .px(px(10.))
-        .py(px(6.))
-        .rounded(theme.layout.menu_item_radius)
-        .hover(|style| style.bg(theme.colors.hover_bg))
-        .child(server_health_indicator(theme, health))
-        .child(
-            div()
-                .flex_1()
-                .min_w(px(0.))
-                .overflow_hidden()
-                .whitespace_nowrap()
-                .text_ellipsis()
-                .text_size(px(13.))
-                .text_color(theme.colors.text_base)
-                .child(name.to_string()),
-        )
+    ui::servers::registry::plugin_server_row(theme, name, select_server_indicator(health).view())
 }
 
 #[cfg(test)]

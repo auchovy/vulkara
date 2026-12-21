@@ -5,11 +5,15 @@
 //! 分组列表与空态/加载态/错误态。界面只读模型派生的结果，所有需要 I/O 的
 //! 动作写成副作用队列交给外部驱动层。
 
-use gpui::{
-    AnyElement, ClickEvent, Context, Div, Entity, FontWeight, Render, Stateful, Subscription,
-    Window, div, prelude::*, px,
-};
+use gpui::{App, Context, Div, Entity, IntoElement, Render, Stateful, Subscription, Window};
 
+use ui::home::screen::{
+    DeleteDialogView, HomeAction, HomeBody, HomeView, RenameDialogView, SearchRowView,
+    SessionGroupView, SessionRowView,
+};
+use ui::home::sidebar::{
+    SidebarAction, SidebarGroupView, SidebarMenuItemView, SidebarProjectView, SidebarView,
+};
 use ui::theme::Theme;
 
 use crate::navigation::{Navigation, Route};
@@ -21,7 +25,7 @@ use super::model::{
     toggle_home_project_selection,
 };
 use super::projects::{
-    HomeProjectsState, ProjectDeleteConfirm, ProjectDeleteDialog, ProjectMenuAction,
+    HomeProjectsState, ProjectDeleteConfirm, ProjectMenuAction,
     ProjectMenuContext, ProjectRenameDraft, ProjectRenamePlan, project_delete_dialog,
     project_groups, project_key, project_menu_items, plan_project_rename,
 };
@@ -41,6 +45,24 @@ pub struct ProjectRenameRequest {
     pub server_key: String,
     pub directory: String,
     pub plan: ProjectRenamePlan,
+}
+
+struct SidebarGroup {
+    key: String,
+    name: String,
+    collapsed: bool,
+    sign_in_required: bool,
+    connecting: bool,
+    projects: Vec<SidebarProject>,
+}
+
+struct SidebarProject {
+    key: String,
+    label: String,
+    selected: bool,
+    unread: bool,
+    menu_open: bool,
+    menu_items: Vec<SidebarMenuItemView<'static>>,
 }
 
 /// 首页屏幕实体。主 agent 在路由分发处用 [`Screen::new`] 创建并按需渲染。
@@ -611,759 +633,167 @@ impl Screen {
     }
 
     fn render_sidebar(&self, theme: &Theme, cx: &mut Context<Self>) -> Stateful<Div> {
-        let mut sidebar = div()
-            .id("home-projects-scroll")
-            .w(theme.layout.sidebar_width)
-            .h_full()
-            .flex_shrink_0()
-            .flex()
-            .flex_col()
-            .gap(px(2.))
-            .p(px(8.))
-            .overflow_y_scroll()
-            .bg(theme.colors.sidebar_bg)
-            .border_r(px(1.))
-            .border_color(theme.colors.hairline);
+        let groups = self.project_sidebar();
+        let draft_title = latest_local_draft(&self.drafts).map(local_draft_title);
+        let project_views: Vec<Vec<SidebarProjectView<'_>>> = groups
+            .iter()
+            .map(|group| {
+                group
+                    .projects
+                    .iter()
+                    .map(|project| SidebarProjectView {
+                        key: &project.key,
+                        label: &project.label,
+                        selected: project.selected,
+                        unread: project.unread,
+                        menu_open: project.menu_open,
+                        menu_items: &project.menu_items,
+                    })
+                    .collect()
+            })
+            .collect();
+        let group_views: Vec<SidebarGroupView<'_>> = groups
+            .iter()
+            .zip(&project_views)
+            .map(|(group, projects)| SidebarGroupView {
+                key: &group.key,
+                name: &group.name,
+                collapsed: group.collapsed,
+                sign_in_required: group.sign_in_required,
+                connecting: group.connecting,
+                projects: projects.as_slice(),
+            })
+            .collect();
+        let view = SidebarView {
+            multiple_servers: self.servers.len() > 1,
+            groups: &group_views,
+            draft_title: draft_title.as_deref(),
+        };
+        let this = cx.weak_entity();
+        ui::home::sidebar::render(theme, &view, move |action, _window, cx| {
+            let _ = this.update(cx, |this, cx| this.on_sidebar_action(action, cx));
+        })
+    }
 
-        let on_add_project = cx.listener(|this, _: &ClickEvent, _window, cx| {
-            this.add_project_requested = true;
-            cx.notify();
-        });
-
-        sidebar = sidebar.child(
-            div()
-                .flex()
-                .items_center()
-                .justify_between()
-                .px(px(8.))
-                .py(px(6.))
-                .child(
-                    div()
-                        .text_size(px(13.))
-                        .line_height(px(20.))
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(theme.colors.text_secondary)
-                        .child("项目"),
-                )
-                .child(
-                    div()
-                        .id("home-add-project")
-                        .h(px(26.))
-                        .px(px(8.))
-                        .flex()
-                        .items_center()
-                        .rounded(px(8.))
-                        .text_size(px(12.))
-                        .line_height(px(18.))
-                        .text_color(theme.colors.text_secondary)
-                        .cursor_pointer()
-                        .hover(|style| style.bg(theme.colors.hover_bg))
-                        .on_click(on_add_project)
-                        .child("添加项目"),
-                ),
-        );
-
-        let groups = project_groups(&self.servers, &self.projects);
-        for group in groups {
-            let collapsed = self.projects_state.is_collapsed(&group.server.key);
-            let arrow = if collapsed { "▸" } else { "▾" };
-            let server_name = if self.servers.len() > 1 {
-                format!("{} {}", arrow, group.server.name)
-            } else {
-                format!("{arrow} 本机项目")
-            };
-            let server_key = group.server.key.clone();
-            let on_toggle = cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                this.toggle_collapsed(&server_key);
-                cx.notify();
-            });
-            sidebar = sidebar.child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(1.))
-                    .child(
-                        div()
-                            .id(format!("home-server-{}", group.server.key))
-                            .h(theme.layout.sidebar_row_height)
-                            .px(px(8.))
-                            .flex()
-                            .items_center()
-                            .gap(px(6.))
-                            .rounded(px(6.))
-                            .text_size(px(12.))
-                            .line_height(px(18.))
-                            .text_color(theme.colors.text_muted)
-                            .cursor_pointer()
-                            .hover(|style| style.bg(theme.colors.hover_bg))
-                            .on_click(on_toggle)
-                            .child(server_name)
-                            .when(group.server.sign_in_required, |el| {
-                                el.child(
-                                    div()
-                                        .text_color(theme.colors.accent)
-                                        .child("需要登录"),
-                                )
-                            })
-                            .when(group.server.connecting, |el| {
-                                el.child(
-                                    div()
-                                        .text_color(theme.colors.accent)
-                                        .child("连接中"),
-                                )
-                            }),
-                    ),
-            );
-
-            if collapsed {
-                continue;
-            }
-
-            if group.projects.is_empty() {
-                sidebar = sidebar.child(
-                    div()
-                        .px(px(12.))
-                        .py(px(4.))
-                        .text_size(px(12.))
-                        .line_height(px(18.))
-                        .text_color(theme.colors.text_muted)
-                        .child("暂无项目"),
-                );
-                continue;
-            }
-
-            for project in &group.projects {
-                let selected = self.selection.server.as_deref() == Some(group.server.key.as_str())
-                    && self
-                        .selection
-                        .directory
-                        .as_deref()
-                        .is_some_and(|directory| path_key(directory) == path_key(&project.worktree));
-                let server_key = group.server.key.clone();
-                let project_choice = project.clone();
-                let on_select = cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                    this.select_project(&server_key, &project_choice, cx);
-                });
-                let menu_key = project_key(&group.server.key, &project.worktree);
-                let menu_open = self.projects_state.is_menu_open(&menu_key);
-                let menu_server = group.server.key.clone();
-                let menu_project = project.clone();
-                let on_menu = cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                    this.projects_state.toggle_menu(&project_key(&menu_server, &menu_project.worktree));
-                    cx.notify();
-                });
-                let label = project.display_name().to_string();
-
-                sidebar = sidebar.child(
-                    div()
-                        .relative()
-                        .flex()
-                        .items_center()
-                        .gap(px(4.))
-                        .child(
-                            div()
-                                .id(format!("home-project-{}", menu_key))
-                                .flex_1()
-                                .min_w(px(0.))
-                                .h(theme.layout.sidebar_row_height)
-                                .px(px(8.))
-                                .flex()
-                                .items_center()
-                                .gap(px(6.))
-                                .rounded(px(6.))
-                                .text_size(px(13.))
-                                .line_height(px(20.))
-                                .text_color(if selected {
-                                    theme.colors.text_base
-                                } else {
-                                    theme.colors.text_main
-                                })
-                                .when(selected, |el| el.bg(theme.colors.active_bg))
-                                .when(!selected, |el| {
-                                    el.hover(|style| style.bg(theme.colors.hover_bg))
-                                })
-                                .cursor_pointer()
-                                .on_click(on_select)
-                                .child(
-                                    div()
-                                        .flex_1()
-                                        .min_w(px(0.))
-                                        .overflow_hidden()
-                                        .whitespace_nowrap()
-                                        .text_ellipsis()
-                                        .child(label),
-                                )
-                                .when(project.unread, |el| {
-                                    el.child(
-                                        div()
-                                            .size(px(6.))
-                                            .rounded(px(999.))
-                                            .bg(theme.colors.accent),
-                                    )
-                                }),
-                        )
-                        .child(
-                            div()
-                                .id(format!("home-project-menu-trigger-{}", menu_key))
-                                .size(px(24.))
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .rounded(px(6.))
-                                .text_size(px(13.))
-                                .text_color(theme.colors.text_muted)
-                                .cursor_pointer()
-                                .hover(|style| style.bg(theme.colors.hover_bg))
-                                .on_click(on_menu)
-                                .child("⋯"),
-                        )
-                        .when(menu_open, |el| {
-                            let items = project_menu_items(&ProjectMenuContext {
+    fn project_sidebar(&self) -> Vec<SidebarGroup> {
+        project_groups(&self.servers, &self.projects)
+            .into_iter()
+            .map(|group| {
+                let collapsed = self.projects_state.is_collapsed(&group.server.key);
+                let projects = group
+                    .projects
+                    .iter()
+                    .map(|project| {
+                        let key = project_key(&group.server.key, &project.worktree);
+                        let menu_open = self.projects_state.is_menu_open(&key);
+                        let menu_items = if menu_open {
+                            project_menu_items(&ProjectMenuContext {
                                 unread: project.unread,
                                 can_import_session: false,
                                 can_reveal: true,
                                 is_global: project.is_global,
+                            })
+                            .into_iter()
+                            .map(|item| SidebarMenuItemView {
+                                id: item.id,
+                                label: item.label,
+                                disabled: item.disabled,
+                            })
+                            .collect()
+                        } else {
+                            Vec::new()
+                        };
+                        let selected = self.selection.server.as_deref()
+                            == Some(group.server.key.as_str())
+                            && self.selection.directory.as_deref().is_some_and(|directory| {
+                                path_key(directory) == path_key(&project.worktree)
                             });
-                            let menu_rows: Vec<AnyElement> = items
-                                .into_iter()
-                                .map(|item| {
-                                    let server = group.server.key.clone();
-                                    let project = project.clone();
-                                    let action = item.action;
-                                    let on_item = cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                                        this.on_project_menu_action(&server, &project, action, cx);
-                                    });
-                                    let row = ui::widgets::list_row(theme, item.label, false)
-                                        .id(format!("home-project-menu-item-{}", item.id))
-                                        .when(item.disabled, |row| row.opacity(0.45))
-                                        .when(!item.disabled, |row| row.on_click(on_item));
-                                    div()
-                                        .flex()
-                                        .flex_col()
-                                        .gap(px(4.))
-                                        .child(
-                                            div()
-                                                .w_full()
-                                                .h(px(1.))
-                                                .bg(theme.colors.menu_separator),
-                                        )
-                                        .child(row)
-                                        .into_any_element()
-                                })
-                                .collect();
-                            el.child(
-                                div()
-                                    .id("home-project-menu")
-                                    .absolute()
-                                    .top(px(28.))
-                                    .left(px(0.))
-                                    .child(
-                                        ui::widgets::popover(theme)
-                                            .w(px(200.))
-                                            .p(px(4.))
-                                            .children(menu_rows),
-                                    ),
-                            )
-                        }),
-                );
-            }
-        }
-
-        // 本机草稿入口。
-        let latest = latest_local_draft(&self.drafts).cloned();
-        let draft_label = latest
-            .as_ref()
-            .map(local_draft_title)
-            .unwrap_or_else(|| "新会话".to_string());
-        let on_draft = cx.listener(|this, _: &ClickEvent, _window, cx| {
-            this.open_local_draft(cx);
-        });
-        sidebar = sidebar.child(
-            div()
-                .mt(px(8.))
-                .pt(px(8.))
-                .border_t(px(1.))
-                .border_color(theme.colors.hairline)
-                .flex()
-                .flex_col()
-                .gap(px(2.))
-                .child(
-                    div()
-                        .px(px(8.))
-                        .py(px(4.))
-                        .text_size(px(12.))
-                        .line_height(px(18.))
-                        .text_color(theme.colors.text_muted)
-                        .child("未提交草稿"),
-                )
-                .child(
-                    div()
-                        .id("home-local-draft")
-                        .h(theme.layout.sidebar_row_height)
-                        .px(px(8.))
-                        .flex()
-                        .items_center()
-                        .rounded(px(6.))
-                        .text_size(px(13.))
-                        .line_height(px(20.))
-                        .text_color(theme.colors.text_main)
-                        .cursor_pointer()
-                        .hover(|style| style.bg(theme.colors.hover_bg))
-                        .on_click(on_draft)
-                        .child(
-                            div()
-                                .overflow_hidden()
-                                .whitespace_nowrap()
-                                .text_ellipsis()
-                                .child(draft_label),
-                        ),
-                ),
-        );
-
-        sidebar
-    }
-
-    fn render_session_row(
-        &self,
-        theme: &Theme,
-        record: &HomeSessionRecord,
-        show_project_name: bool,
-        cx: &mut Context<Self>,
-    ) -> Div {
-        let title = super::model::session_label(record.session.title.as_deref());
-        let location = home_session_location(&record.session.directory, None);
-        let session_id = record.session.id.clone();
-        let record_choice = record.clone();
-        let on_open = cx.listener(move |this, _: &ClickEvent, _window, cx| {
-            this.open_session(&record_choice, false, cx);
-        });
-        let pin_id = session_id.clone();
-        let on_pin = cx.listener(move |this, _: &ClickEvent, _window, cx| {
-            this.toggle_pin(&pin_id, cx);
-        });
-        let menu_key = format!("session:{session_id}");
-        let menu_open = self.projects_state.is_menu_open(&menu_key);
-        let menu_toggle_key = menu_key.clone();
-        let on_menu = cx.listener(move |this, _: &ClickEvent, _window, cx| {
-            this.projects_state.toggle_menu(&menu_toggle_key);
-            cx.notify();
-        });
-        let rename_id = session_id.clone();
-        let on_rename = cx.listener(move |this, _: &ClickEvent, _window, cx| {
-            this.begin_session_rename(&rename_id, cx);
-        });
-        let pinned = self.pinned.is_pinned(&session_id);
-        let open_tab = matches!(
-            self.navigation.read(cx).route(),
-            Route::Session { session_id: active, .. } if active == &session_id
-        );
-
-        let mut subtitle = location.worktree;
-        if let Some(branch) = location.branch {
-            subtitle = format!("{subtitle} · {branch}");
-        }
-
-        let row = div()
-            .id(format!("home-session-{}", session_id))
-            .h(px(44.))
-            .px(px(10.))
-            .flex()
-            .flex_col()
-            .justify_center()
-            .gap(px(1.))
-            .rounded(px(8.))
-            .cursor_pointer()
-            .when(open_tab, |el| el.bg(theme.colors.raised_bg))
-            .when(!open_tab, |el| {
-                el.hover(|style| style.bg(theme.colors.hover_bg))
-            })
-            .on_click(on_open)
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(6.))
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w(px(0.))
-                            .overflow_hidden()
-                            .whitespace_nowrap()
-                            .text_ellipsis()
-                            .text_size(px(13.))
-                            .line_height(px(20.))
-                            .text_color(theme.colors.text_base)
-                            .child(title),
-                    )
-                    .when(pinned, |el| {
-                        el.child(
-                            div()
-                                .text_size(px(11.))
-                                .text_color(theme.colors.text_muted)
-                                .child("置顶"),
-                        )
-                    }),
-            )
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(6.))
-                    .text_size(px(12.))
-                    .line_height(px(18.))
-                    .text_color(theme.colors.text_muted)
-                    .when(show_project_name, |el| {
-                        el.child(
-                            div()
-                                .max_w(px(140.))
-                                .overflow_hidden()
-                                .whitespace_nowrap()
-                                .text_ellipsis()
-                                .child(record.project_name.clone()),
-                        )
+                        SidebarProject {
+                            key,
+                            label: project.display_name().to_string(),
+                            selected,
+                            unread: project.unread,
+                            menu_open,
+                            menu_items,
+                        }
                     })
-                    .child(
-                        div()
-                            .overflow_hidden()
-                            .whitespace_nowrap()
-                            .text_ellipsis()
-                            .child(subtitle),
-                    ),
-            );
-
-        let actions = div()
-            .id(format!("home-session-menu-trigger-{}", session_id))
-            .size(px(24.))
-            .flex_shrink_0()
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded(px(6.))
-            .text_size(px(13.))
-            .text_color(theme.colors.text_muted)
-            .cursor_pointer()
-            .hover(|style| style.bg(theme.colors.hover_bg))
-            .on_click(on_menu)
-            .child("⋯");
-
-        let mut container = div()
-            .relative()
-            .flex()
-            .items_center()
-            .gap(px(4.))
-            .child(div().flex_1().min_w(px(0.)).child(row))
-            .child(actions);
-
-        if menu_open {
-            let pin_row = ui::widgets::list_row(
-                theme,
-                if pinned { "取消置顶" } else { "置顶" },
-                false,
-            )
-            .id(format!("home-session-action-pin-{}", session_id))
-            .on_click(on_pin);
-            let archive_choice = record.clone();
-            let archive_row = ui::widgets::list_row(theme, "归档", false)
-                .id(format!("home-session-action-archive-{}", session_id))
-                .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                    this.archive_session(&archive_choice, cx);
-                }));
-            let rename_row = ui::widgets::list_row(theme, "重命名", false)
-                .id(format!("home-session-action-rename-{}", session_id))
-                .on_click(on_rename);
-            container = container.child(
-                div()
-                    .id("home-session-menu")
-                    .absolute()
-                    .top(px(28.))
-                    .left(px(0.))
-                    .child(
-                        ui::widgets::popover(theme)
-                            .w(px(180.))
-                            .p(px(4.))
-                            .child(pin_row)
-                            .child(archive_row)
-                            .child(rename_row),
-                    ),
-            );
-        }
-
-        container
-    }
-
-    fn render_search_results(&self, theme: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let results = self.current_search_results();
-        if results.is_empty() {
-            return vec![div()
-                .p(px(16.))
-                .text_size(px(13.))
-                .line_height(px(20.))
-                .text_color(theme.colors.text_muted)
-                .child(format!("未找到与 {} 相关的会话", self.search_query.trim()))
-                .into_any_element()];
-        }
-        let active = self.search_active_key();
-        results
-            .iter()
-            .map(|record| {
-                let key = home_session_search_key(record);
-                let record_choice = record.clone();
-                let on_click = cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                    this.open_session(&record_choice, false, cx);
-                    this.close_search(cx);
-                });
-                let label = format!(
-                    "{}  ·  {}",
-                    super::model::session_label(record.session.title.as_deref()),
-                    record.project_name
-                );
-                ui::widgets::list_row(theme, label, active.as_deref() == Some(key.as_str()))
-                    .id(format!("home-search-{}", key))
-                    .on_click(on_click)
-                    .into_any_element()
+                    .collect();
+                SidebarGroup {
+                    key: group.server.key,
+                    name: group.server.name,
+                    collapsed,
+                    sign_in_required: group.server.sign_in_required,
+                    connecting: group.server.connecting,
+                    projects,
+                }
             })
             .collect()
     }
 
-    fn render_sessions(&self, theme: &Theme, cx: &mut Context<Self>) -> Stateful<Div> {
-        let mut body = div()
-            .id("home-sessions-scroll")
-            .flex_1()
-            .min_h(px(0.))
-            .overflow_y_scroll()
-            .flex()
-            .flex_col()
-            .gap(px(4.))
-            .px(px(20.))
-            .py(px(12.));
-
-        if self.search_query.trim().is_empty() {
-            match &self.sessions.state {
-                HomeSessionsState::Loading => {
-                    body = body.child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(8.))
-                            .py(px(24.))
-                            .child(ui::widgets::spinner(theme))
-                            .child(
-                                div()
-                                    .text_size(px(13.))
-                                    .line_height(px(20.))
-                                    .text_color(theme.colors.text_muted)
-                                    .child("正在加载会话…"),
-                            ),
-                    );
-                    return body;
-                }
-                HomeSessionsState::Error { message, .. } => {
-                    let on_retry = cx.listener(|this, _: &ClickEvent, _window, cx| {
-                        this.retry(cx);
-                    });
-                    body = body.child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .items_center()
-                            .gap(px(8.))
-                            .py(px(24.))
-                            .child(
-                                div()
-                                    .text_size(px(13.))
-                                    .line_height(px(20.))
-                                    .text_color(theme.colors.danger)
-                                    .child(message.clone()),
-                            )
-                            .child(
-                                div()
-                                    .id("home-sessions-retry")
-                                    .h(px(28.))
-                                    .px(px(12.))
-                                    .flex()
-                                    .items_center()
-                                    .rounded(px(8.))
-                                    .border(px(1.))
-                                    .border_color(theme.colors.hairline)
-                                    .bg(theme.colors.raised_bg)
-                                    .text_size(px(13.))
-                                    .line_height(px(20.))
-                                    .text_color(theme.colors.text_base)
-                                    .cursor_pointer()
-                                    .hover(|style| style.bg(theme.colors.hover_bg))
-                                    .on_click(on_retry)
-                                    .child("重试"),
-                            ),
-                    );
-                    return body;
-                }
-                HomeSessionsState::Empty => {
-                    let on_new = cx.listener(|this, _: &ClickEvent, _window, cx| {
-                        this.open_new_session(cx);
-                    });
-                    body = body.child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .items_center()
-                            .gap(px(8.))
-                            .py(px(48.))
-                            .child(
-                                div()
-                                    .text_size(px(14.))
-                                    .line_height(px(20.))
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .text_color(theme.colors.text_base)
-                                    .child("这里还没有内容"),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(13.))
-                                    .line_height(px(20.))
-                                    .text_color(theme.colors.text_muted)
-                                    .child("创建一个会话以开始。"),
-                            )
-                            .child(
-                                div()
-                                    .id("home-empty-new-session")
-                                    .h(px(28.))
-                                    .px(px(12.))
-                                    .flex()
-                                    .items_center()
-                                    .rounded(px(8.))
-                                    .bg(theme.colors.send_bg)
-                                    .text_size(px(13.))
-                                    .line_height(px(20.))
-                                    .text_color(theme.colors.text_base)
-                                    .cursor_pointer()
-                                    .hover(|style| style.bg(theme.colors.active_bg))
-                                    .on_click(on_new)
-                                    .child("新会话"),
-                            ),
-                    );
-                    return body;
-                }
-                HomeSessionsState::Ready { .. } => {}
+    fn on_sidebar_action(&mut self, action: SidebarAction, cx: &mut Context<Self>) {
+        match action {
+            SidebarAction::AddProject => {
+                self.add_project_requested = true;
+                cx.notify();
+            }
+            SidebarAction::OpenDraft => self.open_local_draft(cx),
+            SidebarAction::ToggleServer(server_index) => {
+                let groups = project_groups(&self.servers, &self.projects);
+                let Some(group) = groups.get(server_index) else {
+                    return;
+                };
+                self.toggle_collapsed(&group.server.key);
+                cx.notify();
+            }
+            SidebarAction::SelectProject { server, project } => {
+                let groups = project_groups(&self.servers, &self.projects);
+                let Some(group) = groups.get(server) else {
+                    return;
+                };
+                let Some(item) = group.projects.get(project) else {
+                    return;
+                };
+                self.select_project(&group.server.key, item, cx);
+            }
+            SidebarAction::ToggleProjectMenu { server, project } => {
+                let groups = project_groups(&self.servers, &self.projects);
+                let Some(group) = groups.get(server) else {
+                    return;
+                };
+                let Some(item) = group.projects.get(project) else {
+                    return;
+                };
+                self.projects_state
+                    .toggle_menu(&project_key(&group.server.key, &item.worktree));
+                cx.notify();
+            }
+            SidebarAction::ProjectMenuItem {
+                server,
+                project,
+                item,
+            } => {
+                let groups = project_groups(&self.servers, &self.projects);
+                let Some(group) = groups.get(server) else {
+                    return;
+                };
+                let Some(project_item) = group.projects.get(project) else {
+                    return;
+                };
+                let items = project_menu_items(&ProjectMenuContext {
+                    unread: project_item.unread,
+                    can_import_session: false,
+                    can_reveal: true,
+                    is_global: project_item.is_global,
+                });
+                let Some(menu_item) = items.get(item) else {
+                    return;
+                };
+                let action = menu_item.action;
+                self.on_project_menu_action(&group.server.key, project_item, action, cx);
             }
         }
-
-        let groups = if self.search_query.trim().is_empty() {
-            self.visible_groups()
-        } else {
-            Vec::new()
-        };
-        let show_project_name = self.selection.directory.is_none();
-
-        if !self.search_query.trim().is_empty() {
-            body = body.children(self.render_search_results(theme, cx));
-            return body;
-        }
-
-        for group in groups {
-            body = body.child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .px(px(4.))
-                    .py(px(4.))
-                    .child(
-                        div()
-                            .text_size(px(12.))
-                            .line_height(px(18.))
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(theme.colors.text_muted)
-                            .child(group.title),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(11.))
-                            .line_height(px(16.))
-                            .text_color(theme.colors.text_muted)
-                            .child(group.sessions.len().to_string()),
-                    ),
-            );
-            for record in &group.sessions {
-                if self.session_rename.as_ref().is_some_and(|(id, _)| id == &record.session.id) {
-                    let draft = self
-                        .session_rename
-                        .as_ref()
-                        .map(|(_, draft)| draft.clone())
-                        .unwrap_or_default();
-                    let on_save = cx.listener(|this, _: &ClickEvent, _window, cx| {
-                        this.commit_session_rename(cx);
-                    });
-                    let on_cancel = cx.listener(|this, _: &ClickEvent, _window, cx| {
-                        this.cancel_session_rename(cx);
-                    });
-                    body = body.child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(6.))
-                            .p(px(6.))
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .min_w(px(0.))
-                                    .h(px(30.))
-                                    .px(px(8.))
-                                    .flex()
-                                    .items_center()
-                                    .rounded(px(8.))
-                                    .bg(theme.colors.main_bg)
-                                    .border(px(1.))
-                                    .border_color(theme.colors.hairline)
-                                    .text_size(px(13.))
-                                    .line_height(px(20.))
-                                    .text_color(theme.colors.text_base)
-                                    .child(draft),
-                            )
-                            .child(
-                                div()
-                                    .id(format!("home-session-rename-save-{}", record.session.id))
-                                    .h(px(28.))
-                                    .px(px(10.))
-                                    .flex()
-                                    .items_center()
-                                    .rounded(px(8.))
-                                    .bg(theme.colors.send_bg)
-                                    .text_size(px(12.))
-                                    .line_height(px(18.))
-                                    .cursor_pointer()
-                                    .on_click(on_save)
-                                    .child("保存"),
-                            )
-                            .child(
-                                div()
-                                    .id(format!("home-session-rename-cancel-{}", record.session.id))
-                                    .h(px(28.))
-                                    .px(px(10.))
-                                    .flex()
-                                    .items_center()
-                                    .rounded(px(8.))
-                                    .text_size(px(12.))
-                                    .line_height(px(18.))
-                                    .text_color(theme.colors.text_secondary)
-                                    .cursor_pointer()
-                                    .hover(|style| style.bg(theme.colors.hover_bg))
-                                    .on_click(on_cancel)
-                                    .child("取消"),
-                            ),
-                    );
-                } else {
-                    body = body.child(self.render_session_row(
-                        theme,
-                        record,
-                        show_project_name,
-                        cx,
-                    ));
-                }
-            }
-        }
-
-        body
     }
+
 }
 
 fn now_millis() -> i64 {
@@ -1374,254 +804,248 @@ fn now_millis() -> i64 {
         .unwrap_or(0)
 }
 
-impl Render for Screen {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::from_appearance(window.appearance());
-        let placeholder = self.search_placeholder();
-        let search_value = self.search_query.clone();
-        let search_open = self.is_search_open();
-        let on_search_focus = cx.listener(|this, _: &ClickEvent, _window, cx| {
-            this.focus_search(cx);
-        });
-        let on_new_session = cx.listener(|this, _: &ClickEvent, _window, cx| {
-            this.open_new_session(cx);
-        });
+struct SessionProjection {
+    id: String,
+    title: String,
+    project_name: String,
+    subtitle: String,
+    pinned: bool,
+    show_project_name: bool,
+    open_tab: bool,
+    menu_open: bool,
+    rename_draft: Option<String>,
+}
 
-        let mut header = div()
-            .h(px(52.))
-            .flex_shrink_0()
-            .flex()
-            .items_center()
-            .justify_between()
-            .gap(px(12.))
-            .px(px(20.))
-            .border_b(px(1.))
-            .border_color(theme.colors.hairline)
-            .child(
-                div()
-                    .id("home-search")
-                    .flex_1()
-                    .max_w(px(320.))
-                    .child(
-                        ui::widgets::search_input(&theme, &search_value, &placeholder)
-                            .id("home-search-input")
-                            .cursor_pointer()
-                            .on_click(on_search_focus),
+struct GroupProjection {
+    title: String,
+    count: usize,
+    sessions: Vec<SessionProjection>,
+}
+
+struct SearchProjection {
+    key: String,
+    session_id: String,
+    label: String,
+    active: bool,
+}
+
+impl Screen {
+    fn group_projections(&self, cx: &Context<Self>) -> Vec<GroupProjection> {
+        let show_project_name = self.selection.directory.is_none();
+        let route = self.navigation.read(cx).route();
+        self.visible_groups()
+            .into_iter()
+            .map(|group| {
+                let count = group.sessions.len();
+                let sessions = group
+                    .sessions
+                    .into_iter()
+                    .map(|record| {
+                        let id = record.session.id.clone();
+                        let location = home_session_location(&record.session.directory, None);
+                        let mut subtitle = location.worktree;
+                        if let Some(branch) = location.branch {
+                            subtitle = format!("{subtitle} · {branch}");
+                        }
+                        let open_tab = matches!(
+                            route,
+                            Route::Session { session_id: active, .. } if active == &id
+                        );
+                        let menu_key = format!("session:{id}");
+                        let rename_draft = self.session_rename.as_ref().and_then(
+                            |(rename_id, draft)| (rename_id == &id).then(|| draft.clone()),
+                        );
+                        SessionProjection {
+                            title: super::model::session_label(record.session.title.as_deref()),
+                            project_name: record.project_name,
+                            subtitle,
+                            pinned: self.pinned.is_pinned(&id),
+                            show_project_name,
+                            open_tab,
+                            menu_open: self.projects_state.is_menu_open(&menu_key),
+                            rename_draft,
+                            id,
+                        }
+                    })
+                    .collect();
+                GroupProjection {
+                    title: group.title,
+                    count,
+                    sessions,
+                }
+            })
+            .collect()
+    }
+
+    fn search_projections(&self) -> Vec<SearchProjection> {
+        let active = self.search_active_key();
+        self.current_search_results()
+            .iter()
+            .map(|record| {
+                let key = home_session_search_key(record);
+                SearchProjection {
+                    active: active.as_deref() == Some(key.as_str()),
+                    label: format!(
+                        "{}  ·  {}",
+                        super::model::session_label(record.session.title.as_deref()),
+                        record.project_name
                     ),
-            )
-            .child(
-                div()
-                    .id("home-new-session")
-                    .h(px(30.))
-                    .px(px(14.))
-                    .flex()
-                    .items_center()
-                    .rounded(px(999.))
-                    .bg(theme.colors.send_bg)
-                    .text_size(px(13.))
-                    .line_height(px(20.))
-                    .font_weight(FontWeight::MEDIUM)
-                    .text_color(theme.colors.text_base)
-                    .cursor_pointer()
-                    .hover(|style| style.bg(theme.colors.active_bg))
-                    .on_click(on_new_session)
-                    .child("新会话"),
-            );
+                    session_id: record.session.id.clone(),
+                    key,
+                }
+            })
+            .collect()
+    }
 
-        if search_open {
-            let active_key = self.search_active_key();
-            let hint = if active_key.is_some() {
-                "Enter 打开 · Esc 关闭"
-            } else {
-                "Esc 关闭"
-            };
-            header = header.child(
-                div()
-                    .text_size(px(12.))
-                    .line_height(px(18.))
-                    .text_color(theme.colors.text_muted)
-                    .child(hint),
-            );
-        }
-
-        let mut right = div()
-            .flex_1()
-            .min_w(px(0.))
-            .h_full()
-            .flex()
-            .flex_col()
-            .bg(theme.colors.main_bg)
-            .child(header)
-            .child(self.render_sessions(&theme, cx));
-
-        if let Some(draft) = &self.rename_draft {
-            let label = project_delete_dialog_label(self, draft);
-            let save_label = label.clone();
-            let on_save = cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                this.commit_project_rename(&save_label, cx);
-            });
-            let on_cancel = cx.listener(|this, _: &ClickEvent, _window, cx| {
-                this.cancel_project_rename(cx);
-            });
-            right = right.child(
-                div()
-                    .absolute()
-                    .bottom(px(16.))
-                    .right(px(16.))
-                    .child(
-                        ui::widgets::popover(&theme)
-                            .w(px(280.))
-                            .child(
-                                div()
-                                    .text_size(px(13.))
-                                    .line_height(px(20.))
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .child("重命名项目"),
-                            )
-                            .child(
-                                div()
-                                    .h(px(30.))
-                                    .px(px(8.))
-                                    .flex()
-                                    .items_center()
-                                    .rounded(px(8.))
-                                    .bg(theme.colors.main_bg)
-                                    .border(px(1.))
-                                    .border_color(theme.colors.hairline)
-                                    .text_size(px(13.))
-                                    .child(label.clone()),
-                            )
-                            .child(
-                                div()
-                                    .flex()
-                                    .items_center()
-                                    .justify_end()
-                                    .gap(px(6.))
-                                    .child(
-                                        div()
-                                            .id("home-project-rename-cancel")
-                                            .h(px(26.))
-                                            .px(px(10.))
-                                            .flex()
-                                            .items_center()
-                                            .rounded(px(8.))
-                                            .text_size(px(12.))
-                                            .line_height(px(18.))
-                                            .cursor_pointer()
-                                            .hover(|style| style.bg(theme.colors.hover_bg))
-                                            .on_click(on_cancel)
-                                            .child("取消"),
-                                    )
-                                    .child(
-                                        div()
-                                            .id("home-project-rename-save")
-                                            .h(px(26.))
-                                            .px(px(10.))
-                                            .flex()
-                                            .items_center()
-                                            .rounded(px(8.))
-                                            .bg(theme.colors.send_bg)
-                                            .text_size(px(12.))
-                                            .line_height(px(18.))
-                                            .cursor_pointer()
-                                            .on_click(on_save)
-                                            .child("保存"),
-                                    ),
-                            ),
-                    ),
-            );
-        }
-
-        if let Some(confirm) = &self.delete_confirm {
-            let dialog: &ProjectDeleteDialog = &confirm.dialog;
-            let on_cancel = cx.listener(|this, _: &ClickEvent, _window, cx| {
-                this.cancel_delete_project(cx);
-            });
-            let on_confirm = cx.listener(|this, _: &ClickEvent, _window, cx| {
-                this.project_delete_request = this.delete_confirm.take();
+    fn handle_action(&mut self, action: HomeAction, cx: &mut Context<Self>) {
+        match action {
+            HomeAction::SearchFocus => self.focus_search(cx),
+            HomeAction::NewSession => self.open_new_session(cx),
+            HomeAction::Retry => self.retry(cx),
+            HomeAction::OpenSession(id) => {
+                if let Some(record) = self
+                    .search_records()
+                    .into_iter()
+                    .find(|record| record.session.id == id)
+                {
+                    self.open_session(&record, false, cx);
+                    if self.is_search_open() {
+                        self.close_search(cx);
+                    }
+                }
+            }
+            HomeAction::ToggleSessionMenu(id) => {
+                self.projects_state.toggle_menu(&format!("session:{id}"));
                 cx.notify();
-            });
-            right = right.child(
-                div()
-                    .absolute()
-                    .bottom(px(16.))
-                    .right(px(16.))
-                    .child(
-                        ui::widgets::dialog(&theme)
-                            .w(px(360.))
-                            .p(px(16.))
-                            .gap(px(10.))
-                            .child(
-                                div()
-                                    .text_size(px(15.))
-                                    .line_height(px(22.))
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .child(dialog.title),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(13.))
-                                    .line_height(px(20.))
-                                    .text_color(theme.colors.text_secondary)
-                                    .child(dialog.description.clone()),
-                            )
-                            .child(
-                                div()
-                                    .flex()
-                                    .items_center()
-                                    .justify_end()
-                                    .gap(px(8.))
-                                    .child(
-                                        div()
-                                            .id("home-project-delete-cancel")
-                                            .h(px(28.))
-                                            .px(px(12.))
-                                            .flex()
-                                            .items_center()
-                                            .rounded(px(8.))
-                                            .text_size(px(12.))
-                                            .line_height(px(18.))
-                                            .cursor_pointer()
-                                            .hover(|style| style.bg(theme.colors.hover_bg))
-                                            .on_click(on_cancel)
-                                            .child(dialog.cancel_label),
-                                    )
-                                    .child(
-                                        div()
-                                            .id("home-project-delete-confirm")
-                                            .h(px(28.))
-                                            .px(px(12.))
-                                            .flex()
-                                            .items_center()
-                                            .rounded(px(8.))
-                                            .bg(theme.colors.danger)
-                                            .text_color(theme.colors.contrast_fg)
-                                            .text_size(px(12.))
-                                            .line_height(px(18.))
-                                            .cursor_pointer()
-                                            .on_click(on_confirm)
-                                            .child(dialog.confirm_label),
-                                    ),
-                            ),
-                    ),
-            );
+            }
+            HomeAction::TogglePin(id) => self.toggle_pin(&id, cx),
+            HomeAction::ArchiveSession(id) => {
+                if let Some(record) = self
+                    .search_records()
+                    .into_iter()
+                    .find(|record| record.session.id == id)
+                {
+                    self.archive_session(&record, cx);
+                }
+            }
+            HomeAction::BeginRename(id) => self.begin_session_rename(&id, cx),
+            HomeAction::CommitRename => self.commit_session_rename(cx),
+            HomeAction::CancelRename => self.cancel_session_rename(cx),
+            HomeAction::CancelDelete => self.cancel_delete_project(cx),
+            HomeAction::ConfirmDelete => {
+                self.project_delete_request = self.delete_confirm.take();
+                cx.notify();
+            }
         }
-
-        let sidebar = self.render_sidebar(&theme, cx);
-
-        div()
-            .relative()
-            .size_full()
-            .flex()
-            .bg(theme.colors.main_bg)
-            .text_color(theme.colors.text_base)
-            .child(sidebar)
-            .child(right)
     }
 }
 
-fn project_delete_dialog_label(_screen: &Screen, draft: &ProjectRenameDraft) -> String {
-    draft.label.clone()
+impl Render for Screen {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = Theme::from_appearance(window.appearance());
+        let sidebar = self.render_sidebar(&theme, cx);
+        let placeholder = self.search_placeholder();
+        let search_open = self.is_search_open();
+        let query = self.search_query.trim();
+
+        let groups = if query.is_empty() {
+            self.group_projections(cx)
+        } else {
+            Vec::new()
+        };
+        let search_rows = if query.is_empty() {
+            Vec::new()
+        } else {
+            self.search_projections()
+        };
+
+        let session_views: Vec<Vec<SessionRowView<'_>>> = groups
+            .iter()
+            .map(|group| {
+                group
+                    .sessions
+                    .iter()
+                    .map(|session| SessionRowView {
+                        id: &session.id,
+                        title: &session.title,
+                        project_name: &session.project_name,
+                        subtitle: &session.subtitle,
+                        pinned: session.pinned,
+                        show_project_name: session.show_project_name,
+                        open_tab: session.open_tab,
+                        menu_open: session.menu_open,
+                        rename_draft: session.rename_draft.as_deref(),
+                    })
+                    .collect()
+            })
+            .collect();
+        let group_views: Vec<SessionGroupView<'_>> = groups
+            .iter()
+            .zip(&session_views)
+            .map(|(group, sessions)| SessionGroupView {
+                title: &group.title,
+                count: group.count,
+                sessions,
+            })
+            .collect();
+        let search_views: Vec<SearchRowView<'_>> = search_rows
+            .iter()
+            .map(|row| SearchRowView {
+                key: &row.key,
+                session_id: &row.session_id,
+                label: &row.label,
+                active: row.active,
+            })
+            .collect();
+
+        let body = if !query.is_empty() {
+            HomeBody::Search {
+                query,
+                rows: &search_views,
+            }
+        } else {
+            match &self.sessions.state {
+                HomeSessionsState::Loading => HomeBody::Loading,
+                HomeSessionsState::Error { message, .. } => {
+                    HomeBody::Error { message: message.as_str() }
+                }
+                HomeSessionsState::Empty => HomeBody::Empty,
+                HomeSessionsState::Ready { .. } => HomeBody::Ready {
+                    groups: &group_views,
+                },
+            }
+        };
+        let search_hint = if self.search_active_key().is_some() {
+            "Enter 打开 · Esc 关闭"
+        } else {
+            "Esc 关闭"
+        };
+        let rename = self
+            .rename_draft
+            .as_ref()
+            .map(|draft| RenameDialogView { label: &draft.label });
+        let delete = self.delete_confirm.as_ref().map(|confirm| DeleteDialogView {
+            title: &confirm.dialog.title,
+            description: &confirm.dialog.description,
+            cancel_label: &confirm.dialog.cancel_label,
+            confirm_label: &confirm.dialog.confirm_label,
+        });
+
+        let view = HomeView {
+            search_placeholder: &placeholder,
+            search_value: &self.search_query,
+            search_open,
+            search_hint,
+            body,
+            rename,
+            delete,
+        };
+        let weak = cx.weak_entity();
+        let on_action = move |action: HomeAction, _window: &mut Window, cx: &mut App| {
+            let _ = weak.update(cx, |screen, cx| screen.handle_action(action, cx));
+        };
+        ui::home::screen::render(&theme, &view, sidebar, on_action)
+    }
 }
 
 /// 侧栏项目行使用的外部驱动标记：需要选择目录时读取该字段。

@@ -1,12 +1,15 @@
 //! 键盘快捷键设置分页（对应 `packages/app/src/settings/keybinds/keybinds.tsx`）。
 
-use gpui::{AnyElement, Context, IntoElement, div, prelude::*, px};
+use gpui::{AnyElement, Context, IntoElement, prelude::*};
 
 use ui::theme::Theme;
 
 use crate::settings::Screen;
 
-use super::{action_button, chip, empty_state, note, page_body, page_header, section};
+use super::{
+    action_button, chip, controls_row, empty_state, note, page_body, page_header, search_row,
+    section,
+};
 
 struct CommandEntry {
     id: &'static str,
@@ -145,17 +148,9 @@ pub(crate) fn render(screen: &Screen, theme: &Theme, cx: &mut Context<Screen>) -
         })
         .collect();
 
-    let controls = div()
-        .flex()
-        .items_center()
-        .gap_2()
-        .child(
-            div()
-                .flex_1()
-                .min_w(px(0.))
-                .child(screen.keybind_search(theme, cx)),
-        )
-        .child(action_button(
+    let controls = search_row(
+        screen.keybind_search(theme, cx),
+        action_button(
             theme,
             ("settings-keybinds-reset", 0),
             "重置为默认值",
@@ -163,7 +158,8 @@ pub(crate) fn render(screen: &Screen, theme: &Theme, cx: &mut Context<Screen>) -
                 screen.edit_settings(|s| s.keybinds.clear());
             },
             cx,
-        ));
+        ),
+    );
 
     let mut children: Vec<AnyElement> = vec![
         page_header(theme, "键盘快捷键", "自定义常用操作的快捷键").into_any_element(),
@@ -217,11 +213,7 @@ fn keybind_row(
         .as_deref()
         .map(format_keybind)
         .unwrap_or_else(|| "未设置".to_string());
-    let mut controls = div()
-        .flex()
-        .items_center()
-        .gap_2()
-        .child(chip(theme, label));
+    let mut controls = controls_row().child(chip(theme, label));
 
     match effective {
         Some(_) => {

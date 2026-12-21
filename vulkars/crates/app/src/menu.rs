@@ -4,7 +4,7 @@
 //! macOS 使用 GPUI 的原生菜单栏，Windows 等平台在标题栏自绘，但两者共用同一份
 //! [`platform::menu`] 数据与 [`MenuAction`] 分发路径。
 
-use gpui::{Action, App, KeyBinding, Menu, MenuItem, OsAction, Window};
+use gpui::{Action, App, Context, KeyBinding, Menu, MenuItem, OsAction, Window};
 
 use platform::menu::{self, Entry, Platform, Role};
 
@@ -19,7 +19,7 @@ pub struct MenuAction {
 /// 快捷键文本由 keymap 反查得到。
 pub fn install(cx: &mut App) {
     let host = Platform::host();
-    let bindings = menu::visible_menus(host)
+    let mut bindings = menu::visible_menus(host)
         .flat_map(|definition| definition.items)
         .filter_map(|entry| match entry {
             Entry::Item(item) => item
@@ -28,7 +28,36 @@ pub fn install(cx: &mut App) {
                 .filter(|_| host != Platform::Windows || !item.key.starts_with("edit."))
                 .map(|keystroke| KeyBinding::new(keystroke, MenuAction { id: item.key }, None)),
             Entry::Separator => None,
-        });
+        })
+        .collect::<Vec<_>>();
+    bindings.push(KeyBinding::new(
+        "ctrl-shift-`",
+        MenuAction { id: "terminal.new" },
+        None,
+    ));
+    // macOS 上 Shift+` 的按键字符是 `~`，且 GPUI 会清除 shift 修饰位。
+    bindings.push(KeyBinding::new(
+        "ctrl-~",
+        MenuAction { id: "terminal.new" },
+        None,
+    ));
+    if host == Platform::Windows {
+        bindings.push(KeyBinding::new(
+            "ctrl-`",
+            MenuAction { id: "terminal.toggle" },
+            None,
+        ));
+    }
+    // 菜单数据里还没有 file.save 条目，先注册保存快捷键。
+    bindings.push(KeyBinding::new(
+        if host == Platform::Macos {
+            "cmd-s"
+        } else {
+            "ctrl-s"
+        },
+        MenuAction { id: "file.save" },
+        None,
+    ));
     cx.bind_keys(bindings);
 
     if host == Platform::Macos {
@@ -69,6 +98,44 @@ fn os_action(role: Role) -> Option<OsAction> {
 }
 
 fn perform(action: &MenuAction, cx: &mut App) {
+    // 终端快捷键动作不一定出现在菜单数据里，先于菜单项查找分发。
+    match action.id {
+        "file.open" => {
+            with_active_root(cx, |app, window, cx| app.open_file_dialog(window, cx));
+            cx.stop_propagation();
+            return;
+        }
+        "file.save" => {
+            with_active_root(cx, |app, _, cx| app.save_editor(cx));
+            cx.stop_propagation();
+            return;
+        }
+        "settings.open" => {
+            with_active_root(cx, |app, _, cx| app.open_settings(cx));
+            cx.stop_propagation();
+            return;
+        }
+        "terminal.toggle" => {
+            with_active_root(cx, |app, window, cx| {
+                app.toggle_terminal(window, cx);
+            });
+            cx.stop_propagation();
+            return;
+        }
+        "terminal.new" => {
+            with_active_root(cx, |app, window, cx| {
+                app.new_terminal(window, cx);
+            });
+            cx.stop_propagation();
+            return;
+        }
+        "terminal.clear" => {
+            with_active_root(cx, |app, _, cx| app.clear_terminal(cx));
+            cx.stop_propagation();
+            return;
+        }
+        _ => {}
+    }
     let Some(item) = menu::find(action.id) else {
         return;
     };
@@ -102,4 +169,25 @@ fn with_active_window(cx: &mut App, run: impl FnOnce(&mut Window)) {
         return;
     };
     let _ = handle.update(cx, |_, window, _| run(window));
+}
+
+fn with_active_root(
+    cx: &mut App,
+    run: impl FnOnce(
+        &mut crate::root::VulkarsApp,
+        &mut Window,
+        &mut Context<crate::root::VulkarsApp>,
+    ) + 'static,
+) {
+    let Some(handle) = cx.active_window() else {
+        return;
+    };
+    let Some(handle) = handle.downcast::<crate::root::VulkarsApp>() else {
+        return;
+    };
+    // 菜单动作派发时窗口正被 update_window_erased 借出，立即更新根视图会命中
+    // "window not found"；推迟到本轮效果结束、窗口归还后再更新。
+    cx.defer(move |cx| {
+        let _ = handle.update(cx, |app, window, cx| run(app, window, cx));
+    });
 }

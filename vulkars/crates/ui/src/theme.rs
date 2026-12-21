@@ -76,6 +76,8 @@ pub struct Colors {
     pub overlay_hover: Rgba,
     /// --v2-overlay-simple-overlay-pressed
     pub overlay_pressed: Rgba,
+    /// 弹窗遮罩：浅色 20% 黑，深色 50% 黑
+    pub scrim: Rgba,
     /// --v2-border-border-muted
     pub border_muted: Rgba,
     /// --v2-border-border-base
@@ -100,6 +102,68 @@ pub struct Colors {
     pub segmented_pill: Rgba,
     /// 分段控件未选中项悬停：浅色 --v2-alpha-light-30，深色 --v2-alpha-light-8
     pub segmented_hover: Rgba,
+    /// --v2-replica-hover-strong：导航栏行悬停
+    pub hover_strong: Rgba,
+    /// --v2-replica-divider：标题栏底线与徽章分隔线
+    pub divider: Rgba,
+    /// --v2-replica-text-tertiary：未选中的视图标签
+    pub text_tertiary: Rgba,
+    /// --v2-replica-sidebar-text-secondary：导航栏主文字
+    pub sidebar_text: Rgba,
+    /// --v2-replica-sidebar-text-tertiary：版本胶囊等弱文字
+    pub sidebar_text_tertiary: Rgba,
+    /// --v2-replica-sidebar-icon-secondary：导航栏图标
+    pub sidebar_icon: Rgba,
+    /// --v2-icon-icon-accent：激活项目的文件夹图标
+    pub icon_accent: Rgba,
+    /// --v2-icon-icon-faint：路径分隔斜杠等淡色图标
+    pub icon_faint: Rgba,
+    /// --v2-brand-logo：品牌红
+    pub brand_logo: Rgba,
+    /// --v2-brand-logo-on：品牌红上的前景
+    pub brand_on: Rgba,
+    /// --v2-background-bg-inverse：新会话按钮底色
+    pub inverse_bg: Rgba,
+    /// 新会话按钮悬停色（叠加 contrast-hover 覆盖层后的合成色）
+    pub inverse_hover_bg: Rgba,
+    /// --v2-text-text-inverse：新会话按钮文字
+    pub inverse_fg: Rgba,
+    /// --v2-state-fg-warning：离线状态点
+    pub warning: Rgba,
+    /// --v2-answer-ink：回答正文主色
+    pub answer_ink: Rgba,
+    /// --v2-answer-ink-secondary：过程行标题
+    pub answer_ink_secondary: Rgba,
+    /// --v2-answer-ink-tertiary：运行状态与树形行
+    pub answer_ink_tertiary: Rgba,
+    /// --v2-answer-guide：步骤树连接线
+    pub answer_guide: Rgba,
+    /// --answer-surface：工具 IO 卡片表面（浅色 layer-02，深色 layer-01）
+    pub answer_surface: Rgba,
+    /// --v2-user-bubble-bg：用户消息气泡底色
+    pub user_bubble_bg: Rgba,
+    /// --v2-code-ink：代码块文字
+    pub code_ink: Rgba,
+    /// --v2-code-inline-ink：行内代码文字
+    pub code_inline_ink: Rgba,
+    /// --markdown-inline-code-surface：行内代码底色
+    pub inline_code_bg: Rgba,
+    /// --markdown-code-block-surface：代码块底色
+    pub code_block_bg: Rgba,
+    /// --v2-quote-highlight-bg：时间线选区高亮
+    pub quote_highlight_bg: Rgba,
+    /// --v2-text-text-accent：链接文字
+    pub text_accent: Rgba,
+    /// 终端背景：--v2-background-bg-base（来源：packages/gui-plugins/src/terminal/terminal.tsx）
+    pub terminal_bg: Rgba,
+    /// 终端前景：--text-stronger（来源同上）
+    pub terminal_fg: Rgba,
+    /// 终端光标：与前景一致
+    pub terminal_cursor: Rgba,
+    /// 终端选区：前景色 20%（浅色）/ 25%（深色）透明（来源同上）
+    pub terminal_selection: Rgba,
+    /// 终端 ANSI 16 色：VS Code Light+ / Dark+ 默认终端调色板
+    pub terminal_ansi: [Rgba; 16],
 }
 
 impl Colors {
@@ -141,6 +205,7 @@ impl Colors {
             neutral_fg: rgb(0x242424),
             overlay_hover: rgba(0x0000000a),
             overlay_pressed: rgba(0x00000014),
+            scrim: rgba(0x00000033),
             border_muted: rgba(0x00000014),
             border_base: rgba(0x0000001a),
             border_strong: rgba(0x00000033),
@@ -153,6 +218,54 @@ impl Colors {
             segmented_track: rgba(0xffffff4d),
             segmented_pill: rgba(0xffffffb2),
             segmented_hover: rgba(0xffffff4d),
+            hover_strong: rgba(0x2c22180f),
+            divider: rgba(0x7a5a3217),
+            text_tertiary: rgb(0x999999),
+            sidebar_text: rgb(0x666666),
+            sidebar_text_tertiary: rgb(0x8a8a8a),
+            sidebar_icon: rgb(0x8a8a8a),
+            icon_accent: rgb(0x3b5cf6),
+            icon_faint: rgb(0xaeaeae),
+            brand_logo: rgb(0xd2442b),
+            brand_on: rgb(0xffffff),
+            inverse_bg: rgb(0x161616),
+            inverse_hover_bg: rgb(0x323232),
+            inverse_fg: rgb(0xffffff),
+            warning: rgb(0xcb9f34),
+            answer_ink: rgb(0x0f1115),
+            answer_ink_secondary: rgb(0x61666b),
+            answer_ink_tertiary: rgb(0x81858c),
+            answer_guide: rgba(0x81858c73),
+            answer_surface: rgb(0xfffbf5),
+            user_bubble_bg: rgb(0xe8f3fe),
+            code_ink: rgb(0x1a1a1a),
+            code_inline_ink: rgb(0x3a3a3a),
+            inline_code_bg: rgba(0x1616160e),
+            code_block_bg: rgba(0x1616160a),
+            quote_highlight_bg: rgba(0x22388f1a),
+            text_accent: rgb(0x3b5cf6),
+            terminal_bg: rgb(0xf9f6f0),
+            terminal_fg: rgb(0x171717),
+            terminal_cursor: rgb(0x171717),
+            terminal_selection: rgba(0x17171733),
+            terminal_ansi: [
+                rgb(0x000000),
+                rgb(0xcd3131),
+                rgb(0x00bc00),
+                rgb(0x949800),
+                rgb(0x0451a5),
+                rgb(0xbc05bc),
+                rgb(0x0598bc),
+                rgb(0x555555),
+                rgb(0x666666),
+                rgb(0xcd3131),
+                rgb(0x14ce14),
+                rgb(0xb5ba00),
+                rgb(0x0451a5),
+                rgb(0xbc05bc),
+                rgb(0x0598bc),
+                rgb(0xa5a5a5),
+            ],
         }
     }
 
@@ -194,6 +307,7 @@ impl Colors {
             neutral_fg: rgb(0xfafafa),
             overlay_hover: rgba(0xffffff0f),
             overlay_pressed: rgba(0xffffff1a),
+            scrim: rgba(0x00000080),
             border_muted: rgba(0xffffff14),
             border_base: rgba(0xffffff1a),
             border_strong: rgba(0xffffff33),
@@ -206,6 +320,54 @@ impl Colors {
             segmented_track: rgba(0x1616165c),
             segmented_pill: rgba(0xffffff29),
             segmented_hover: rgba(0xffffff14),
+            hover_strong: rgba(0xfff4eb14),
+            divider: rgba(0xfff4eb17),
+            text_tertiary: rgb(0x808080),
+            sidebar_text: rgb(0xc2c2c2),
+            sidebar_text_tertiary: rgb(0x8f8f8f),
+            sidebar_icon: rgb(0x8f8f8f),
+            icon_accent: rgb(0xa2bcff),
+            icon_faint: rgb(0x5c5c5c),
+            brand_logo: rgb(0xd2442b),
+            brand_on: rgb(0xffffff),
+            inverse_bg: rgb(0xffffff),
+            inverse_hover_bg: rgb(0xc2c2c2),
+            inverse_fg: rgb(0x161616),
+            warning: rgb(0xf2cf76),
+            answer_ink: rgb(0xf9fafb),
+            answer_ink_secondary: rgb(0xcfd3d6),
+            answer_ink_tertiary: rgb(0xadb2b8),
+            answer_guide: rgba(0xadb2b842),
+            answer_surface: rgb(0x202020),
+            user_bubble_bg: rgb(0x2d2d2d),
+            code_ink: rgb(0xeeeeee),
+            code_inline_ink: rgb(0xeeeeee),
+            inline_code_bg: rgba(0xfafafa14),
+            code_block_bg: rgb(0x232323),
+            quote_highlight_bg: rgba(0xa2bcff40),
+            text_accent: rgb(0xa2bcff),
+            terminal_bg: rgb(0x191919),
+            terminal_fg: rgb(0xededed),
+            terminal_cursor: rgb(0xededed),
+            terminal_selection: rgba(0xededed40),
+            terminal_ansi: [
+                rgb(0x000000),
+                rgb(0xcd3131),
+                rgb(0x0dbc79),
+                rgb(0xe5e510),
+                rgb(0x2472c8),
+                rgb(0xbc3fbc),
+                rgb(0x11a8cd),
+                rgb(0xe5e5e5),
+                rgb(0x666666),
+                rgb(0xf14c4c),
+                rgb(0x23d18b),
+                rgb(0xf5f543),
+                rgb(0x3b8eea),
+                rgb(0xd670d6),
+                rgb(0x29b8db),
+                rgb(0xe5e5e5),
+            ],
         }
     }
 }
@@ -247,6 +409,28 @@ pub struct Layout {
     pub menu_radius: Pixels,
     /// docs/client-architecture.md §3.6：菜单触发按钮高度
     pub menu_trigger_height: Pixels,
+    /// replica.css：会话标题栏基准高度
+    pub titlebar_base_height: Pixels,
+    /// replica.css：会话视图标签行高度
+    pub titlebar_views_height: Pixels,
+    /// replica.css：会话标题栏总高度（标题行 + 间隔 + 视图标签行）
+    pub titlebar_session_height: Pixels,
+    /// replica.css：会话内容与输入区最大宽度
+    pub session_max_width: Pixels,
+    /// replica.css：导航栏一级项高度
+    pub sidebar_primary_row_height: Pixels,
+    /// replica.css：导航栏底部账户行高度
+    pub sidebar_footer_height: Pixels,
+    /// replica.css：项目子会话缩进
+    pub sidebar_child_indent: Pixels,
+    /// replica.css：输入区底部工具栏高度
+    pub composer_toolbar_height: Pixels,
+    /// replica.css：行圆角（--radius-row）
+    pub radius_row: Pixels,
+    /// replica.css：卡片圆角（--radius-card）
+    pub radius_card: Pixels,
+    /// replica.css：输入卡片圆角（--radius-composer）
+    pub radius_composer: Pixels,
 }
 
 impl Default for Layout {
@@ -257,7 +441,7 @@ impl Default for Layout {
             titlebar_height: px(48.),
             conversation_max_width: px(650.),
             sidebar_row_height: px(29.),
-            sidebar_new_chat_height: px(31.),
+            sidebar_new_chat_height: px(36.),
             sidebar_search_height: px(29.),
             section_height: px(25.),
             composer_height: px(88.),
@@ -269,6 +453,17 @@ impl Default for Layout {
             menu_item_padding: px(8.),
             menu_radius: px(12.),
             menu_trigger_height: px(28.),
+            titlebar_base_height: px(48.),
+            titlebar_views_height: px(26.),
+            titlebar_session_height: px(74.),
+            session_max_width: px(900.),
+            sidebar_primary_row_height: px(32.),
+            sidebar_footer_height: px(48.),
+            sidebar_child_indent: px(12.),
+            composer_toolbar_height: px(44.),
+            radius_row: px(8.),
+            radius_card: px(12.),
+            radius_composer: px(24.),
         }
     }
 }
@@ -310,23 +505,39 @@ impl Theme {
     pub fn menu_shadow(&self) -> Vec<BoxShadow> {
         if self.is_dark {
             vec![
-                BoxShadow::new(px(0.), px(8.), rgba(0x0000004d).into())
-                    .blur_radius(px(16.)),
-                BoxShadow::new(px(0.), px(4.), rgba(0x0000004d).into())
-                    .blur_radius(px(8.)),
-                BoxShadow::new(px(0.), px(0.), rgba(0xffffff29).into())
-                    .spread_radius(px(0.5)),
+                BoxShadow::new(px(0.), px(8.), rgba(0x0000004d).into()).blur_radius(px(16.)),
+                BoxShadow::new(px(0.), px(4.), rgba(0x0000004d).into()).blur_radius(px(8.)),
+                BoxShadow::new(px(0.), px(0.), rgba(0xffffff29).into()).spread_radius(px(0.5)),
                 BoxShadow::new(px(0.), px(-0.5), rgba(0xffffff0f).into()),
             ]
         } else {
             vec![
-                BoxShadow::new(px(0.), px(8.), rgba(0x0000000a).into())
-                    .blur_radius(px(16.)),
-                BoxShadow::new(px(0.), px(4.), rgba(0x00000014).into())
-                    .blur_radius(px(8.)),
-                BoxShadow::new(px(0.), px(0.), rgba(0x0000001f).into())
-                    .spread_radius(px(0.5)),
+                BoxShadow::new(px(0.), px(8.), rgba(0x0000000a).into()).blur_radius(px(16.)),
+                BoxShadow::new(px(0.), px(4.), rgba(0x00000014).into()).blur_radius(px(8.)),
+                BoxShadow::new(px(0.), px(0.), rgba(0x0000001f).into()).spread_radius(px(0.5)),
                 BoxShadow::new(px(0.), px(0.), rgba(0x00000000).into()),
+            ]
+        }
+    }
+
+    /// --v2-replica-shadow-composer：输入卡片的外描边与两层投影。
+    pub fn composer_shadow(&self) -> Vec<BoxShadow> {
+        if self.is_dark {
+            vec![
+                BoxShadow::new(px(0.), px(0.), rgba(0xffffff1a).into()).spread_radius(px(0.5)),
+                BoxShadow::new(px(0.), px(1.), rgba(0x00000066).into()).blur_radius(px(2.)),
+                BoxShadow::new(px(0.), px(10.), rgba(0x0000008c).into())
+                    .blur_radius(px(26.))
+                    .spread_radius(px(-14.)),
+                BoxShadow::new(px(0.), px(0.5), rgba(0xffffff0f).into()).inset(),
+            ]
+        } else {
+            vec![
+                BoxShadow::new(px(0.), px(0.), rgba(0x00000017).into()).spread_radius(px(0.5)),
+                BoxShadow::new(px(0.), px(1.), rgba(0x0000000d).into()).blur_radius(px(2.)),
+                BoxShadow::new(px(0.), px(10.), rgba(0x00000029).into())
+                    .blur_radius(px(26.))
+                    .spread_radius(px(-14.)),
             ]
         }
     }
@@ -335,22 +546,42 @@ impl Theme {
     pub fn input_shadow(&self) -> Vec<BoxShadow> {
         if self.is_dark {
             vec![
-                BoxShadow::new(px(0.), px(1.), rgba(0x00000000).into())
-                    .blur_radius(px(2.)),
-                BoxShadow::new(px(0.), px(0.), rgba(0xffffff29).into())
-                    .spread_radius(px(0.5)),
+                BoxShadow::new(px(0.), px(1.), rgba(0x00000000).into()).blur_radius(px(2.)),
+                BoxShadow::new(px(0.), px(0.), rgba(0xffffff29).into()).spread_radius(px(0.5)),
                 BoxShadow::new(px(0.), px(-0.5), rgba(0xffffff0f).into()),
             ]
         } else {
             vec![
-                BoxShadow::new(px(0.), px(1.), rgba(0x0000001a).into())
-                    .blur_radius(px(1.5)),
-                BoxShadow::new(px(0.), px(0.), rgba(0x00000024).into())
-                    .spread_radius(px(0.5)),
+                BoxShadow::new(px(0.), px(1.), rgba(0x0000001a).into()).blur_radius(px(1.5)),
+                BoxShadow::new(px(0.), px(0.), rgba(0x00000024).into()).spread_radius(px(0.5)),
                 BoxShadow::new(px(0.), px(0.), rgba(0x00000000).into()),
             ]
         }
     }
+}
+
+/// 代码编辑器的字体、状态栏与 diff 行标记配色常量。
+///
+/// 配色配套内嵌的 VS Code Dark+ 编辑器主题；应用层组件不直接写字面色值。
+pub mod editor {
+    /// 编辑器与状态栏字体。
+    pub const FONT_FAMILY: &str = "Menlo";
+    /// 编辑区字号与行高。
+    pub const FONT_SIZE: f32 = 13.;
+    pub const LINE_HEIGHT: f32 = 21.;
+    /// 底部状态栏底色与前景色。
+    pub const STATUS_BAR_BG: u32 = 0x007acc;
+    pub const STATUS_BAR_FG: u32 = 0xffffff;
+    /// diff 行标记、顶部统计与概览标尺三色。
+    pub const DIFF_ADDED: u32 = 0x3fb950;
+    pub const DIFF_REMOVED: u32 = 0xf85149;
+    pub const DIFF_MODIFIED: u32 = 0x58a6ff;
+    pub const DIFF_ADDED_BG: u32 = 0x2ea04326;
+    pub const DIFF_REMOVED_BG: u32 = 0xf851491f;
+    pub const DIFF_MODIFIED_BG: u32 = 0x58a6ff1f;
+    pub const DIFF_ADDED_OVERVIEW: u32 = 0x2ea043cc;
+    pub const DIFF_REMOVED_OVERVIEW: u32 = 0xf85149cc;
+    pub const DIFF_MODIFIED_OVERVIEW: u32 = 0x58a6ffcc;
 }
 
 #[cfg(test)]
@@ -410,6 +641,15 @@ mod tests {
         assert_rgba(c.system_accent_hover, rgb(0x0063d1));
         assert_rgba(c.segmented_track, rgba(0xffffff4d));
         assert_rgba(c.segmented_pill, rgba(0xffffffb2));
+        assert_rgba(c.answer_ink, rgb(0x0f1115));
+        assert_rgba(c.answer_ink_secondary, rgb(0x61666b));
+        assert_rgba(c.answer_ink_tertiary, rgb(0x81858c));
+        assert_rgba(c.answer_guide, rgba(0x81858c73));
+        assert_rgba(c.answer_surface, rgb(0xfffbf5));
+        assert_rgba(c.user_bubble_bg, rgb(0xe8f3fe));
+        assert_rgba(c.inline_code_bg, rgba(0x1616160e));
+        assert_rgba(c.code_block_bg, rgba(0x1616160a));
+        assert_rgba(c.text_accent, rgb(0x3b5cf6));
     }
 
     #[test]
@@ -439,6 +679,15 @@ mod tests {
         assert_rgba(c.system_accent_hover, rgb(0x409cff));
         assert_rgba(c.segmented_track, rgba(0x1616165c));
         assert_rgba(c.segmented_pill, rgba(0xffffff29));
+        assert_rgba(c.answer_ink, rgb(0xf9fafb));
+        assert_rgba(c.answer_ink_secondary, rgb(0xcfd3d6));
+        assert_rgba(c.answer_ink_tertiary, rgb(0xadb2b8));
+        assert_rgba(c.answer_guide, rgba(0xadb2b842));
+        assert_rgba(c.answer_surface, rgb(0x202020));
+        assert_rgba(c.user_bubble_bg, rgb(0x2d2d2d));
+        assert_rgba(c.inline_code_bg, rgba(0xfafafa14));
+        assert_rgba(c.code_block_bg, rgb(0x232323));
+        assert_rgba(c.text_accent, rgb(0xa2bcff));
     }
 
     #[test]
@@ -525,7 +774,7 @@ mod tests {
         assert_eq!(layout.titlebar_height, px(48.));
         assert_eq!(layout.conversation_max_width, px(650.));
         assert_eq!(layout.sidebar_row_height, px(29.));
-        assert_eq!(layout.sidebar_new_chat_height, px(31.));
+        assert_eq!(layout.sidebar_new_chat_height, px(36.));
         assert_eq!(layout.sidebar_search_height, px(29.));
         assert_eq!(layout.section_height, px(25.));
         assert_eq!(layout.composer_height, px(88.));
@@ -537,6 +786,17 @@ mod tests {
         assert_eq!(layout.menu_item_padding, px(8.));
         assert_eq!(layout.menu_radius, px(12.));
         assert_eq!(layout.menu_trigger_height, px(28.));
+        assert_eq!(layout.titlebar_base_height, px(48.));
+        assert_eq!(layout.titlebar_views_height, px(26.));
+        assert_eq!(layout.titlebar_session_height, px(74.));
+        assert_eq!(layout.session_max_width, px(900.));
+        assert_eq!(layout.sidebar_primary_row_height, px(32.));
+        assert_eq!(layout.sidebar_footer_height, px(48.));
+        assert_eq!(layout.sidebar_child_indent, px(12.));
+        assert_eq!(layout.composer_toolbar_height, px(44.));
+        assert_eq!(layout.radius_row, px(8.));
+        assert_eq!(layout.radius_card, px(12.));
+        assert_eq!(layout.radius_composer, px(24.));
     }
 
     #[test]

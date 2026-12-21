@@ -1,13 +1,13 @@
 //! 通知与音效设置分页（对应 `packages/app/src/settings/notifications`）。
 
-use gpui::{AnyElement, Context, Div, IntoElement, div, prelude::*};
+use gpui::{AnyElement, Context, Div, IntoElement, prelude::*};
 
 use ui::theme::Theme;
 
 use crate::settings::Screen;
 
 use super::{
-    action_button, cycle_button, note, page_body, page_header, row, section, toggle,
+    action_button, controls_row, cycle_button, note, page_body, page_header, row, section, toggle,
 };
 
 pub(crate) fn render(screen: &Screen, theme: &Theme, cx: &mut Context<Screen>) -> AnyElement {
@@ -138,10 +138,7 @@ fn sound_row(
 ) -> Div {
     let id_for_cycle = sound_id;
     let preview_label = label.clone();
-    let controls = div()
-        .flex()
-        .items_center()
-        .gap_2()
+    let controls = controls_row()
         .child(toggle(
             theme,
             ("settings-sounds-enabled", index),

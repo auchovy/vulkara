@@ -2,11 +2,9 @@
 
 use std::collections::{HashMap, HashSet};
 
-use gpui::{
-    ClickEvent, Context, FocusHandle, KeyDownEvent, Render, SharedString, Window, div, prelude::*,
-    px,
-};
+use gpui::{App, Context, FocusHandle, IntoElement, KeyDownEvent, Render, Window};
 
+use ui::providers::models::{ModelAction, ModelListView, ModelRowView};
 use ui::theme::Theme;
 
 use super::catalog::{
@@ -296,202 +294,122 @@ impl ModelList {
     }
 }
 
+impl ModelList {
+    fn handle_action(&mut self, action: ModelAction, cx: &mut Context<Self>) {
+        match action {
+            ModelAction::Select(index) => {
+                if let Some(model) = self.visible_entries().into_iter().nth(index) {
+                    let key = ModelKey::new(model.provider_id.clone(), model.id.clone());
+                    self.select(key, cx);
+                }
+            }
+            ModelAction::ToggleFavorite(index) => {
+                if let Some(model) = self.visible_entries().into_iter().nth(index) {
+                    let key = ModelKey::new(model.provider_id.clone(), model.id.clone());
+                    self.toggle_favorite(key, cx);
+                }
+            }
+            ModelAction::CycleVariant(index) => {
+                if let Some(model) = self.visible_entries().into_iter().nth(index) {
+                    self.cycle_variant(&model, cx);
+                }
+            }
+        }
+    }
+
+    fn on_search_key(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {
+        let key = event.keystroke.key.to_lowercase();
+
+        if key == "backspace" {
+            if self.query.pop().is_some() {
+                cx.notify();
+            }
+            return;
+        }
+
+        if key == "escape" {
+            if !self.query.is_empty() {
+                self.query.clear();
+                cx.notify();
+            }
+            return;
+        }
+
+        if let Some(ch) = event.keystroke.key_char.as_deref() {
+            if !ch.is_empty() && !ch.chars().any(|c| c.is_control()) {
+                self.query.push_str(ch);
+                cx.notify();
+            }
+        }
+    }
+}
+
+struct ModelRowProjection {
+    key: String,
+    display_name: String,
+    provider_id: String,
+    selected: bool,
+    favorite: bool,
+    variant: Option<String>,
+    has_variants: bool,
+}
+
 impl Render for ModelList {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::from_appearance(window.appearance());
         let entries = self.visible_entries();
-        let query = self.query.clone();
-        let placeholder = if query.is_empty() {
-            "搜索模型".to_string()
-        } else {
-            query.clone()
-        };
-
-        let on_key = cx.listener(|this, event: &KeyDownEvent, _, cx| {
-            let key = event.keystroke.key.to_lowercase();
-
-            if key == "backspace" {
-                if this.query.pop().is_some() {
-                    cx.notify();
-                }
-                return;
-            }
-
-            if key == "escape" {
-                if !this.query.is_empty() {
-                    this.query.clear();
-                    cx.notify();
-                }
-                return;
-            }
-
-            if let Some(ch) = event.keystroke.key_char.as_deref() {
-                if !ch.is_empty() && !ch.chars().any(|c| c.is_control()) {
-                    this.query.push_str(ch);
-                    cx.notify();
-                }
-            }
-        });
-        let on_focus = cx.listener(|this, _: &ClickEvent, window, cx| {
-            window.focus(&this.search_focus, cx);
-        });
-
-        let rows = entries
+        let rows: Vec<ModelRowProjection> = entries
             .iter()
             .map(|model| {
                 let key = ModelKey::new(model.provider_id.clone(), model.id.clone());
-                let selected = self.selected.as_ref() == Some(&key);
-                let favorite = self.state.is_favorite(&key);
-                let row_key = key.clone();
-                let on_select = cx.listener(move |this, _: &ClickEvent, _, cx| {
-                    this.select(row_key.clone(), cx);
+                let variant = self.state.get_variant(&key).map(str::to_string).or_else(|| {
+                    let input = VariantInput {
+                        variants: model.variants.clone(),
+                        selected: None,
+                        configured: None,
+                        preferred: None,
+                    };
+                    resolve_model_variant(&input)
                 });
-                let fav_key = key.clone();
-                let on_favorite = cx.listener(move |this, _: &ClickEvent, _, cx| {
-                    this.toggle_favorite(fav_key.clone(), cx);
-                });
-                let variant_model = model.clone();
-                let has_variants = !model.variants.is_empty();
-                let variant = self
-                    .state
-                    .get_variant(&key)
-                    .map(str::to_string)
-                    .or_else(|| {
-                        let input = VariantInput {
-                            variants: model.variants.clone(),
-                            selected: None,
-                            configured: None,
-                            preferred: None,
-                        };
-                        resolve_model_variant(&input)
-                    });
-                let on_variant = cx.listener(move |this, _: &ClickEvent, _, cx| {
-                    this.cycle_variant(&variant_model, cx);
-                });
-                let display_name = display_model_name(&model.name);
-
-                div()
-                    .flex()
-                    .flex_row()
-                    .items_center()
-                    .gap(px(8.))
-                    .h(px(34.))
-                    .px(px(8.))
-                    .rounded(theme.layout.menu_item_radius)
-                    .when(selected, |el| el.bg(theme.colors.raised_bg))
-                    .hover(|style| style.bg(theme.colors.hover_bg))
-                    .child(
-                        div()
-                            .id(SharedString::from(format!("model-select-{}", key.key())))
-                            .flex_1()
-                            .min_w(px(0.))
-                            .flex()
-                            .flex_col()
-                            .cursor_pointer()
-                            .on_click(on_select)
-                            .child(
-                                div()
-                                    .text_size(px(13.))
-                                    .text_color(theme.colors.text_base)
-                                    .overflow_hidden()
-                                    .whitespace_nowrap()
-                                    .text_ellipsis()
-                                    .child(display_name),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(11.))
-                                    .text_color(theme.colors.text_muted)
-                                    .child(model.provider_id.clone()),
-                            ),
-                    )
-                    .when_some(variant, |el, variant| {
-                        let label = if has_variants { variant.clone() } else { variant };
-                        el.child(
-                            div()
-                                .id(SharedString::from(format!("model-variant-{}", key.key())))
-                                .h(px(22.))
-                                .px(px(6.))
-                                .flex()
-                                .items_center()
-                                .rounded(px(4.))
-                                .bg(theme.colors.active_bg)
-                                .text_size(px(11.))
-                                .text_color(theme.colors.text_secondary)
-                                .when(has_variants, |el| {
-                                    el.cursor_pointer().on_click(on_variant)
-                                })
-                                .child(label),
-                        )
-                    })
-                    .child(
-                        div()
-                            .id(SharedString::from(format!("model-favorite-{}", key.key())))
-                            .h(px(22.))
-                            .px(px(6.))
-                            .flex()
-                            .items_center()
-                            .rounded(px(4.))
-                            .text_size(px(11.))
-                            .text_color(if favorite {
-                                theme.colors.accent
-                            } else {
-                                theme.colors.text_muted
-                            })
-                            .cursor_pointer()
-                            .on_click(on_favorite)
-                            .child(if favorite { "已收藏" } else { "收藏" }),
-                    )
+                ModelRowProjection {
+                    key: key.key(),
+                    display_name: display_model_name(&model.name),
+                    provider_id: model.provider_id.clone(),
+                    selected: self.selected.as_ref() == Some(&key),
+                    favorite: self.state.is_favorite(&key),
+                    variant,
+                    has_variants: !model.variants.is_empty(),
+                }
             })
-            .collect::<Vec<_>>();
+            .collect();
+        let row_views: Vec<ModelRowView<'_>> = rows
+            .iter()
+            .map(|row| ModelRowView {
+                key: &row.key,
+                display_name: &row.display_name,
+                provider_id: &row.provider_id,
+                selected: row.selected,
+                favorite: row.favorite,
+                variant: row.variant.as_deref(),
+                has_variants: row.has_variants,
+            })
+            .collect();
+        let view = ModelListView {
+            query: &self.query,
+            focus: &self.search_focus,
+            rows: &row_views,
+        };
 
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(8.))
-            .p(px(12.))
-            .bg(theme.colors.main_bg)
-            .text_color(theme.colors.text_base)
-            .child(
-                div()
-                    .id("model-search")
-                    .h(px(30.))
-                    .px(px(8.))
-                    .flex()
-                    .items_center()
-                    .rounded(theme.layout.menu_item_radius)
-                    .border(px(1.))
-                    .border_color(theme.colors.hairline)
-                    .bg(theme.colors.raised_bg)
-                    .text_size(px(13.))
-                    .text_color(if query.is_empty() {
-                        theme.colors.text_muted
-                    } else {
-                        theme.colors.text_base
-                    })
-                    .track_focus(&self.search_focus)
-                    .on_key_down(on_key)
-                    .on_click(on_focus)
-                    .child(placeholder),
-            )
-            .child(
-                div()
-                    .id("model-list")
-                    .flex()
-                    .flex_col()
-                    .gap(px(2.))
-                    .overflow_y_scroll()
-                    .when(rows.is_empty(), |el| {
-                        el.child(
-                            div()
-                                .p(px(16.))
-                                .text_size(px(12.))
-                                .text_color(theme.colors.text_muted)
-                                .child("没有匹配的模型"),
-                        )
-                    })
-                    .children(rows),
-            )
+        let weak = cx.weak_entity();
+        let on_action = move |action: ModelAction, _window: &mut Window, cx: &mut App| {
+            let _ = weak.update(cx, |list, cx| list.handle_action(action, cx));
+        };
+        let weak = cx.weak_entity();
+        let on_search_key = move |event: &KeyDownEvent, _window: &mut Window, cx: &mut App| {
+            let _ = weak.update(cx, |list, cx| list.on_search_key(event, cx));
+        };
+
+        ui::providers::models::render(&theme, &view, on_action, on_search_key)
     }
 }
 

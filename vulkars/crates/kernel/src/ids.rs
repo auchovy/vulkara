@@ -26,6 +26,10 @@ pub(crate) fn permission_id() -> PermissionId {
     PermissionId::new(next("per"))
 }
 
+pub(crate) fn permission_saved_id() -> String {
+    next("psv")
+}
+
 pub(crate) fn event_id() -> String {
     next("evt")
 }

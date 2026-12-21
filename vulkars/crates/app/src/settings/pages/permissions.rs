@@ -1,12 +1,15 @@
 //! 权限设置分页；自动接受权限与项目级覆盖。
 
-use gpui::{AnyElement, Context, IntoElement, div, prelude::*};
+use gpui::{AnyElement, Context, IntoElement, prelude::*};
 
 use ui::theme::Theme;
 
 use crate::settings::Screen;
 
-use super::{action_button, chip, empty_state, note, page_body, page_header, row, section, toggle};
+use super::{
+    action_button, chip, controls_row, empty_state, note, page_body, page_header, row, section,
+    toggle,
+};
 
 pub(crate) fn render(screen: &Screen, theme: &Theme, cx: &mut Context<Screen>) -> AnyElement {
     let permissions = screen.settings().permissions.clone();
@@ -57,10 +60,7 @@ pub(crate) fn render(screen: &Screen, theme: &Theme, cx: &mut Context<Screen>) -
         let mut rows: Vec<AnyElement> = Vec::new();
         for (index, (key, value)) in permissions.auto_approve_projects.iter().enumerate() {
             let removed = key.clone();
-            let controls = div()
-                .flex()
-                .items_center()
-                .gap_2()
+            let controls = controls_row()
                 .child(chip(
                     theme,
                     if *value { "自动接受" } else { "逐项询问" },

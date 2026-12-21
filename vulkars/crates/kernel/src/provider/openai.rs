@@ -155,6 +155,7 @@ struct PendingCall {
     id: String,
     name: String,
     arguments: String,
+    started: bool,
 }
 
 async fn handle_chunk(
@@ -225,18 +226,53 @@ async fn handle_chunk(
         {
             pending.id = id.to_owned();
         }
-        let Some(function) = entry.get("function") else {
-            continue;
-        };
-        if let Some(name) = function
-            .get("name")
-            .and_then(Value::as_str)
-            .filter(|name| !name.is_empty() && pending.name.is_empty())
-        {
-            pending.name = name.to_owned();
+        let function = entry.get("function");
+        let arguments = function
+            .and_then(|function| function.get("arguments"))
+            .and_then(Value::as_str);
+        if let Some(function) = function {
+            if let Some(name) = function
+                .get("name")
+                .and_then(Value::as_str)
+                .filter(|name| !name.is_empty() && pending.name.is_empty())
+            {
+                pending.name = name.to_owned();
+            }
+            if let Some(arguments) = arguments {
+                pending.arguments.push_str(arguments);
+            }
         }
-        if let Some(arguments) = function.get("arguments").and_then(Value::as_str) {
-            pending.arguments.push_str(arguments);
+        if !pending.started && !pending.id.is_empty() && !pending.name.is_empty() {
+            pending.started = true;
+            let id = pending.id.clone();
+            let name = pending.name.clone();
+            let arguments = pending.arguments.clone();
+            sender
+                .send(Ok(ModelStreamEvent::ToolInputStarted {
+                    id: id.clone(),
+                    name,
+                }))
+                .await
+                .map_err(|_| KernelError::RuntimeStopped)?;
+            if !arguments.is_empty() {
+                sender
+                    .send(Ok(ModelStreamEvent::ToolInputDelta {
+                        id,
+                        delta: arguments,
+                    }))
+                    .await
+                    .map_err(|_| KernelError::RuntimeStopped)?;
+            }
+        } else if pending.started {
+            if let Some(arguments) = arguments.filter(|arguments| !arguments.is_empty()) {
+                sender
+                    .send(Ok(ModelStreamEvent::ToolInputDelta {
+                        id: pending.id.clone(),
+                        delta: arguments.to_owned(),
+                    }))
+                    .await
+                    .map_err(|_| KernelError::RuntimeStopped)?;
+            }
         }
     }
     Ok(())
@@ -247,6 +283,15 @@ async fn flush_calls(
     sender: &mpsc::Sender<Result<ModelStreamEvent, KernelError>>,
 ) -> Result<(), KernelError> {
     for (_, call) in std::mem::take(calls) {
+        if !call.started {
+            sender
+                .send(Ok(ModelStreamEvent::ToolInputStarted {
+                    id: call.id.clone(),
+                    name: call.name.clone(),
+                }))
+                .await
+                .map_err(|_| KernelError::RuntimeStopped)?;
+        }
         let arguments = if call.arguments.trim().is_empty() {
             json!({})
         } else {

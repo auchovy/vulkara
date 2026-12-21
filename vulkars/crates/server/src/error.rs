@@ -30,6 +30,14 @@ impl ApiError {
         Self::new(StatusCode::NOT_FOUND, message, None)
     }
 
+    pub fn unauthorized(message: impl Into<String>) -> Self {
+        Self::new(StatusCode::UNAUTHORIZED, message, None)
+    }
+
+    pub fn internal(message: impl Into<String>) -> Self {
+        Self::new(StatusCode::INTERNAL_SERVER_ERROR, message, None)
+    }
+
     fn new(status: StatusCode, message: impl Into<String>, kind: Option<String>) -> Self {
         Self {
             status,
@@ -44,10 +52,15 @@ impl From<KernelError> for ApiError {
         let status = match &error {
             KernelError::SessionNotFound(_)
             | KernelError::PermissionNotFound(_)
-            | KernelError::ProviderNotFound(_) => StatusCode::NOT_FOUND,
-            KernelError::TurnInProgress(_) | KernelError::CredentialExists(_) => {
-                StatusCode::CONFLICT
-            }
+            | KernelError::PermissionSavedNotFound(_)
+            | KernelError::ProviderNotFound(_)
+            | KernelError::AgentNotFound(_)
+            | KernelError::CommandNotFound(_)
+            | KernelError::PluginNotFound { .. } => StatusCode::NOT_FOUND,
+            KernelError::TurnInProgress(_)
+            | KernelError::CredentialExists(_)
+            | KernelError::PermissionSavedConflict { .. }
+            | KernelError::SessionArchived(_) => StatusCode::CONFLICT,
             KernelError::ModelNotConfigured
             | KernelError::ProviderNotConfigured(_)
             | KernelError::ModelNotFound(_, _)
@@ -55,6 +68,7 @@ impl From<KernelError> for ApiError {
             | KernelError::ProviderModels { .. }
             | KernelError::InvalidRequest(_) => StatusCode::BAD_REQUEST,
             KernelError::Provider(_) => StatusCode::BAD_GATEWAY,
+            KernelError::ServiceUnavailable(_) => StatusCode::SERVICE_UNAVAILABLE,
             _ => StatusCode::INTERNAL_SERVER_ERROR,
         };
         let kind = match &error {

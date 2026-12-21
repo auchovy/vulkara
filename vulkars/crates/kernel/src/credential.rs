@@ -18,6 +18,7 @@ use crate::ids;
 use crate::store::{CredentialRecord, SessionStore};
 
 /// 凭据读写与事件发布。
+#[derive(Clone)]
 pub(crate) struct CredentialService {
     store: Arc<dyn SessionStore>,
     bus: EventBus,

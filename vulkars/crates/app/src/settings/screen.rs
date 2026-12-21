@@ -4,23 +4,40 @@
 //! 屏幕在内存中保存一份 [`Settings`] 与 [`MemorySettings`]，主 agent
 //! 通过 [`Screen::set_settings`] / [`Screen::set_memory`] 从持久化层灌入，
 //! 并读取 [`Screen::settings`] / [`Screen::memory`] 写回。
+//!
+//! 视觉外壳、导航、搜索与分页容器位于 [`ui::settings`]；设置页以弹窗叠加在
+//! 根视图上，由 `root.rs` 负责开合与关闭后的路由恢复。
 
 use gpui::{
-    AnyElement, ClickEvent, Context, Div, Entity, FocusHandle, FontWeight, IntoElement,
-    KeyDownEvent, Render, SharedString, Stateful, Window, div, prelude::*, px, relative,
+    AnyElement, App, ClickEvent, Context, Entity, FocusHandle, IntoElement, KeyDownEvent, Render,
+    Stateful, Window, div, prelude::*,
 };
-
+use protocol::config::{ConfigPatch, MemoryAutoInject, MemoryConfig};
+use protocol::credential::{CredentialCreateInput, CredentialEntry, CredentialValue};
+use protocol::id::CredentialId;
+use protocol::model::{ModelInfo, ModelSelection, ProviderInfo};
+use ui::settings::sidebar::Section as UiSection;
 use ui::theme::Theme;
 
 use crate::navigation::{Navigation, Route, SettingsPage};
 
-use super::model::{MemorySettings, Settings};
-use super::page_label;
+use super::model::{MemoryInjectionMode, MemorySettings, Settings};
 use super::pages;
+use super::storage::{self, ModelState};
+use super::{from_ui_section, to_ui_section};
 use super::search::{
     SettingsSearchCategory, SettingsSearchInput, SettingsSearchItem, SettingsSearchProject,
     SettingsSearchServer, group_results, rank, settings_search_index,
 };
+
+/// 设置页发往后端的操作；由根视图取走后经 `runtime::backend` 发送。
+#[derive(Clone, Debug)]
+pub enum SettingsCommand {
+    UpdateConfig(ConfigPatch),
+    CreateCredential(CredentialCreateInput),
+    ActivateCredential(CredentialId),
+    DeleteCredential(CredentialId),
+}
 
 /// 配色方案偏好；实际主题仍由窗口外观决定，接入后由主程序落地。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -30,25 +47,6 @@ pub(crate) enum ColorScheme {
     #[default]
     System,
 }
-
-/// 左侧导航顺序与分组起始位置。
-const NAV_ITEMS: [SettingsPage; 13] = [
-    SettingsPage::General,
-    SettingsPage::Appearance,
-    SettingsPage::Notifications,
-    SettingsPage::Keybinds,
-    SettingsPage::Permissions,
-    SettingsPage::Workspaces,
-    SettingsPage::Memory,
-    SettingsPage::Models,
-    SettingsPage::Providers,
-    SettingsPage::Servers,
-    SettingsPage::Trash,
-    SettingsPage::Experimental,
-    SettingsPage::About,
-];
-
-const NAV_GROUPS: &[(usize, &str)] = &[(0, "偏好"), (5, "服务端"), (11, "关于")];
 
 /// 设置屏幕实体。主 agent 在路由分发处用 [`Screen::new`] 创建并按需渲染。
 pub struct Screen {
@@ -60,11 +58,22 @@ pub struct Screen {
     search_focus: FocusHandle,
     keybind_query: String,
     keybind_focus: FocusHandle,
+    close_requested: bool,
     pub(crate) color_scheme: ColorScheme,
     pub(crate) zoom_percent: f64,
     pub(crate) pinch_zoom: bool,
     pub(crate) spellcheck: bool,
     pub(crate) sound_preview: Option<String>,
+    models: Vec<ModelInfo>,
+    default_model: Option<ModelInfo>,
+    providers: Vec<ProviderInfo>,
+    credentials: Vec<CredentialEntry>,
+    model_state: ModelState,
+    commands: Vec<SettingsCommand>,
+    error: Option<String>,
+    connect_provider: Option<String>,
+    connect_input: String,
+    connect_focus: FocusHandle,
 }
 
 impl Screen {
@@ -78,17 +87,28 @@ impl Screen {
         let screen = Self {
             navigation,
             page,
-            settings: Settings::default(),
+            settings: storage::load_settings(),
             memory: MemorySettings::default(),
             query: String::new(),
             search_focus: cx.focus_handle(),
             keybind_query: String::new(),
             keybind_focus: cx.focus_handle(),
+            close_requested: false,
             color_scheme: ColorScheme::System,
             zoom_percent: 100.,
             pinch_zoom: true,
             spellcheck: true,
             sound_preview: None,
+            models: Vec::new(),
+            default_model: None,
+            providers: Vec::new(),
+            credentials: Vec::new(),
+            model_state: storage::load_model_state(),
+            commands: Vec::new(),
+            error: None,
+            connect_provider: None,
+            connect_input: String::new(),
+            connect_focus: cx.focus_handle(),
         };
 
         cx.observe(&screen.navigation, |this, navigation, cx| {
@@ -127,6 +147,189 @@ impl Screen {
         cx.notify();
     }
 
+    /// 灌入服务端返回的模型目录与默认模型。
+    pub fn set_models(
+        &mut self,
+        models: Vec<ModelInfo>,
+        default: Option<ModelInfo>,
+        cx: &mut Context<Self>,
+    ) {
+        self.models = models;
+        self.default_model = default;
+        cx.notify();
+    }
+
+    /// 灌入服务端返回的 provider 目录。
+    pub fn set_providers(&mut self, providers: Vec<ProviderInfo>, cx: &mut Context<Self>) {
+        self.providers = providers;
+        cx.notify();
+    }
+
+    /// 灌入服务端返回的凭据列表。
+    pub fn set_credentials(&mut self, credentials: Vec<CredentialEntry>, cx: &mut Context<Self>) {
+        self.credentials = credentials;
+        cx.notify();
+    }
+
+    /// 取走待发送给后端的设置操作。
+    pub fn take_commands(&mut self) -> Vec<SettingsCommand> {
+        std::mem::take(&mut self.commands)
+    }
+
+    pub(crate) fn models(&self) -> &[ModelInfo] {
+        &self.models
+    }
+
+    pub(crate) fn default_model(&self) -> Option<&ModelInfo> {
+        self.default_model.as_ref()
+    }
+
+    pub(crate) fn providers(&self) -> &[ProviderInfo] {
+        &self.providers
+    }
+
+    pub(crate) fn credentials(&self) -> &[CredentialEntry] {
+        &self.credentials
+    }
+
+    pub(crate) fn is_model_visible(&self, provider_id: &str, model_id: &str) -> bool {
+        self.model_state.visible(provider_id, model_id)
+    }
+
+    pub(crate) fn toggle_model_visible(&mut self, provider_id: &str, model_id: &str) {
+        let visible = !self.model_state.visible(provider_id, model_id);
+        self.model_state.set_visible(provider_id, model_id, visible);
+        self.persist_model_state();
+    }
+
+    pub(crate) fn set_all_models_visible(&mut self, visible: bool) {
+        let keys: Vec<(String, String)> = self
+            .models
+            .iter()
+            .map(|model| (model.provider_id.to_string(), model.id.clone()))
+            .collect();
+        self.model_state.set_all_visible(&keys, visible);
+        self.persist_model_state();
+    }
+
+    /// 选择默认模型：写入配置文档，并确保它不再被模型可见性隐藏。
+    pub(crate) fn set_default_model(&mut self, provider_id: &str, model_id: &str) {
+        self.model_state.set_visible(provider_id, model_id, true);
+        self.persist_model_state();
+        self.commands.push(SettingsCommand::UpdateConfig(ConfigPatch {
+            model: Some(Some(ModelSelection::new(provider_id, model_id))),
+            ..ConfigPatch::default()
+        }));
+    }
+
+    pub(crate) fn connect_provider(&self) -> Option<&str> {
+        self.connect_provider.as_deref()
+    }
+
+    pub(crate) fn connect_input(&self) -> &str {
+        &self.connect_input
+    }
+
+    pub(crate) fn connect_focus(&self) -> &FocusHandle {
+        &self.connect_focus
+    }
+
+    pub(crate) fn begin_connect(&mut self, provider_id: &str) {
+        self.connect_provider = Some(provider_id.to_owned());
+        self.connect_input.clear();
+    }
+
+    pub(crate) fn cancel_connect(&mut self) {
+        self.connect_provider = None;
+        self.connect_input.clear();
+    }
+
+    /// 提交 API 密钥：创建并激活对应凭据。
+    pub(crate) fn submit_connect(&mut self) {
+        let Some(provider_id) = self.connect_provider.clone() else {
+            return;
+        };
+        let key = self.connect_input.trim().to_owned();
+        if key.is_empty() {
+            return;
+        }
+        let integration_id = self
+            .providers
+            .iter()
+            .find(|provider| provider.id.as_str() == provider_id)
+            .map(|provider| {
+                provider
+                    .integration_id
+                    .clone()
+                    .unwrap_or_else(|| provider.id.to_string())
+            })
+            .unwrap_or(provider_id);
+        self.commands
+            .push(SettingsCommand::CreateCredential(CredentialCreateInput {
+                id: None,
+                integration_id,
+                label: Some("API 密钥".to_owned()),
+                value: CredentialValue::Key {
+                    key,
+                    metadata: None,
+                },
+                activate: Some(true),
+            }));
+        self.connect_provider = None;
+        self.connect_input.clear();
+    }
+
+    pub(crate) fn on_connect_key(&mut self, event: &KeyDownEvent) -> bool {
+        let key = event.keystroke.key.to_lowercase();
+        if key == "backspace" {
+            return self.connect_input.pop().is_some();
+        }
+        if key == "escape" {
+            if self.connect_provider.is_none() && self.connect_input.is_empty() {
+                return false;
+            }
+            self.cancel_connect();
+            return true;
+        }
+        if key == "enter" {
+            self.submit_connect();
+            return true;
+        }
+        if let Some(ch) = event.keystroke.key_char.as_deref() {
+            if !ch.is_empty() && !ch.chars().any(|c| c.is_control()) {
+                self.connect_input.push_str(ch);
+                return true;
+            }
+        }
+        false
+    }
+
+    pub(crate) fn activate_credential(&mut self, id: CredentialId) {
+        self.commands
+            .push(SettingsCommand::ActivateCredential(id));
+    }
+
+    pub(crate) fn delete_credential(&mut self, id: CredentialId) {
+        self.commands.push(SettingsCommand::DeleteCredential(id));
+    }
+
+    /// 断开提供商：删除该集成下已保存的全部凭据。
+    pub(crate) fn disconnect_provider(&mut self, integration_id: &str) {
+        let ids: Vec<CredentialId> = self
+            .credentials
+            .iter()
+            .filter(|entry| entry.integration_id == integration_id)
+            .map(|entry| entry.id.clone())
+            .collect();
+        for id in ids {
+            self.commands.push(SettingsCommand::DeleteCredential(id));
+        }
+    }
+
+    fn persist_model_state(&mut self) {
+        self.error = storage::save_model_state(&self.model_state).err();
+    }
+
     /// 切换到指定设置分页，并把路由同步为 `Route::Settings { page: Some(page) }`。
     pub fn navigate(&mut self, page: SettingsPage, cx: &mut Context<Self>) {
         self.page = page;
@@ -138,12 +341,21 @@ impl Screen {
         cx.notify();
     }
 
-    pub(crate) fn edit_settings(&mut self, apply: impl FnOnce(&mut Settings)) {
-        apply(&mut self.settings);
+    /// 弹窗请求关闭；由根视图取走后恢复到打开设置前的路由。
+    pub fn take_close_requested(&mut self) -> bool {
+        std::mem::take(&mut self.close_requested)
     }
 
+    pub(crate) fn edit_settings(&mut self, apply: impl FnOnce(&mut Settings)) {
+        apply(&mut self.settings);
+        self.error = storage::save_settings(&self.settings).err();
+    }
+
+    /// 修改记忆设置并排队写回后端配置。
     pub(crate) fn edit_memory(&mut self, apply: impl FnOnce(&mut MemorySettings)) {
         apply(&mut self.memory);
+        self.commands
+            .push(SettingsCommand::UpdateConfig(memory_patch(self.memory)));
     }
 
     pub(crate) fn keybind_query(&self) -> &str {
@@ -163,94 +375,19 @@ impl Screen {
         }
     }
 
-    fn sidebar(&self, theme: &Theme, cx: &mut Context<Self>) -> Stateful<Div> {
-        let mut children: Vec<AnyElement> = Vec::with_capacity(NAV_ITEMS.len() + NAV_GROUPS.len() + 1);
-        children.push(
-            div()
-                .px(theme.layout.menu_item_padding)
-                .pb_2()
-                .text_size(px(15.))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(theme.colors.text_base)
-                .child("设置")
-                .into_any_element(),
-        );
-
-        for (index, page) in NAV_ITEMS.into_iter().enumerate() {
-            if let Some((_, label)) = NAV_GROUPS.iter().find(|(start, _)| *start == index) {
-                children.push(
-                    div()
-                        .mt_2()
-                        .px(theme.layout.menu_item_padding)
-                        .text_size(px(11.))
-                        .text_color(theme.colors.text_muted)
-                        .child(*label)
-                        .into_any_element(),
-                );
+    pub(crate) fn keybind_search(&self, theme: &Theme, cx: &mut Context<Self>) -> Stateful<gpui::Div> {
+        let view = ui::settings::search::SearchField {
+            id: "settings-keybind-search",
+            query: &self.keybind_query,
+            placeholder: "搜索快捷键",
+            focus: &self.keybind_focus,
+        };
+        let on_key = cx.listener(|screen, event: &KeyDownEvent, _, cx| {
+            if apply_key_edit(&mut screen.keybind_query, event) {
+                cx.notify();
             }
-            children.push(
-                nav_item(theme, page, self.page == page, index, cx).into_any_element(),
-            );
-        }
-
-        div()
-            .id("settings-sidebar")
-            .w(theme.layout.sidebar_width)
-            .flex_shrink_0()
-            .h_full()
-            .min_h(px(0.))
-            .overflow_y_scroll()
-            .border_r_1()
-            .border_color(theme.colors.hairline)
-            .bg(theme.colors.sidebar_bg)
-            .flex()
-            .flex_col()
-            .gap(px(2.))
-            .p(px(12.))
-            .children(children)
-    }
-
-    fn search_header(&self, theme: &Theme, cx: &mut Context<Self>) -> Div {
-        div()
-            .flex_shrink_0()
-            .px(px(24.))
-            .py(px(12.))
-            .border_b_1()
-            .border_color(theme.colors.hairline)
-            .bg(theme.colors.titlebar_bg)
-            .child(self.main_search(theme, cx))
-    }
-
-    fn main_search(&self, theme: &Theme, cx: &mut Context<Self>) -> Stateful<Div> {
-        search_field(
-            theme,
-            &self.query,
-            "搜索设置",
-            "settings-search",
-            &self.search_focus,
-            |screen, event, cx| {
-                if apply_key_edit(&mut screen.query, event) {
-                    cx.notify();
-                }
-            },
-            cx,
-        )
-    }
-
-    pub(crate) fn keybind_search(&self, theme: &Theme, cx: &mut Context<Self>) -> Stateful<Div> {
-        search_field(
-            theme,
-            &self.keybind_query,
-            "搜索快捷键",
-            "settings-keybind-search",
-            &self.keybind_focus,
-            |screen, event, cx| {
-                if apply_key_edit(&mut screen.keybind_query, event) {
-                    cx.notify();
-                }
-            },
-            cx,
-        )
+        });
+        ui::settings::search::render_search_field(theme, &view, on_key)
     }
 
     fn content(&self, theme: &Theme, cx: &mut Context<Self>) -> AnyElement {
@@ -273,23 +410,18 @@ impl Screen {
             SettingsPage::Trash => pages::trash::render(self, theme, cx),
             SettingsPage::About => pages::about::render(self, theme, cx),
         };
+        let page_view = match &self.error {
+            Some(error) => div()
+                .flex()
+                .flex_col()
+                .gap_4()
+                .child(ui::settings::note(theme, format!("设置保存失败：{error}")))
+                .child(page_view)
+                .into_any_element(),
+            None => page_view,
+        };
 
-        div()
-            .id("settings-page-scroll")
-            .flex_1()
-            .min_h(px(0.))
-            .overflow_y_scroll()
-            .child(
-                div().w_full().flex().justify_center().child(
-                    div()
-                        .w_full()
-                        .max_w(theme.layout.conversation_max_width)
-                        .px(px(24.))
-                        .py(px(24.))
-                        .child(page_view),
-                ),
-            )
-            .into_any_element()
+        ui::settings::search::render_content_scroll(theme, page_view).into_any_element()
     }
 
     fn search_results(&self, theme: &Theme, cx: &mut Context<Self>) -> AnyElement {
@@ -320,11 +452,7 @@ impl Screen {
                 if category != Some(current) {
                     category = Some(current);
                     children.push(
-                        div()
-                            .text_size(px(12.))
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(theme.colors.text_secondary)
-                            .child(current.label())
+                        ui::settings::search::render_group_label(theme, current.label())
                             .into_any_element(),
                     );
                 }
@@ -332,183 +460,80 @@ impl Screen {
             }
         }
 
-        div()
-            .id("settings-search-results")
-            .flex_1()
-            .min_h(px(0.))
-            .overflow_y_scroll()
-            .child(
-                div().w_full().flex().justify_center().child(
-                    div()
-                        .w_full()
-                        .max_w(theme.layout.conversation_max_width)
-                        .px(px(24.))
-                        .py(px(24.))
-                        .flex()
-                        .flex_col()
-                        .gap(px(12.))
-                        .children(children),
-                ),
-            )
-            .into_any_element()
+        ui::settings::search::render_results_scroll(theme, children).into_any_element()
     }
 }
 
 impl Render for Screen {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::from_appearance(window.appearance());
-
-        div()
-            .size_full()
-            .flex()
-            .flex_row()
-            .bg(theme.colors.main_bg)
-            .text_color(theme.colors.text_base)
-            .child(self.sidebar(&theme, cx))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w(px(0.))
-                    .h_full()
-                    .min_h(px(0.))
-                    .flex()
-                    .flex_col()
-                    .bg(theme.colors.main_bg)
-                    .child(self.search_header(&theme, cx))
-                    .child(self.content(&theme, cx)),
-            )
+        let section = to_ui_section(self.page);
+        let search = ui::settings::search::SearchField {
+            id: "settings-search",
+            query: &self.query,
+            placeholder: "搜索设置",
+            focus: &self.search_focus,
+        };
+        let on_search_key = cx.listener(|screen, event: &KeyDownEvent, _, cx| {
+            if apply_key_edit(&mut screen.query, event) {
+                cx.notify();
+            }
+        });
+        let entity = cx.weak_entity();
+        let on_select = move |section: UiSection, _window: &mut Window, cx: &mut App| {
+            let page = from_ui_section(section);
+            let _ = entity.update(cx, |screen, cx| screen.navigate(page, cx));
+        };
+        let weak = cx.weak_entity();
+        let on_close = move |_: &ClickEvent, _: &mut Window, cx: &mut App| {
+            let _ = weak.update(cx, |screen, cx| {
+                screen.close_requested = true;
+                cx.notify();
+            });
+        };
+        let content = self.content(&theme, cx);
+        ui::settings::dialog::render(
+            &theme,
+            section,
+            &search,
+            content,
+            on_select,
+            on_search_key,
+            on_close,
+        )
     }
 }
 
-fn nav_item(
-    theme: &Theme,
-    page: SettingsPage,
-    active: bool,
-    index: usize,
-    cx: &mut Context<Screen>,
-) -> Stateful<Div> {
-    let on_click = cx.listener(move |screen, _: &ClickEvent, _, cx| {
-        screen.navigate(page, cx);
-    });
-
-    div()
-        .id(("settings-nav", index))
-        .h(theme.layout.menu_item_height)
-        .px(theme.layout.menu_item_padding)
-        .flex()
-        .items_center()
-        .rounded(theme.layout.menu_item_radius)
-        .text_size(px(13.))
-        .cursor_pointer()
-        .when(active, |el| {
-            el.bg(theme.colors.active_bg)
-                .text_color(theme.colors.text_base)
-                .font_weight(FontWeight::MEDIUM)
-        })
-        .when(!active, |el| {
-            el.text_color(theme.colors.text_secondary)
-                .hover(|style| style.bg(theme.colors.hover_bg))
-        })
-        .on_click(on_click)
-        .child(page_label(page))
-}
-
-fn result_row(
-    theme: &Theme,
-    item: &SettingsSearchItem,
-    cx: &mut Context<Screen>,
-) -> Stateful<Div> {
+fn result_row(theme: &Theme, item: &SettingsSearchItem, cx: &mut Context<Screen>) -> Stateful<gpui::Div> {
     let page = item.page;
-    let id = SharedString::from(format!("settings-result-{}", item.id));
-    let on_click = cx.listener(move |screen, _: &ClickEvent, _, cx| {
-        screen.navigate(page, cx);
-    });
-    let meta = if item.owner.is_empty() {
-        item.page_name.clone()
-    } else {
-        format!("{} · {}", item.page_name, item.owner)
+    let entity = cx.weak_entity();
+    let view = ui::settings::search::SearchResultView {
+        id: &item.id,
+        title: &item.title,
+        description: &item.description,
+        page_name: &item.page_name,
+        owner: &item.owner,
     };
-
-    div()
-        .id(id)
-        .w_full()
-        .px(px(12.))
-        .py(px(10.))
-        .flex()
-        .flex_col()
-        .gap_1()
-        .rounded(theme.layout.menu_item_radius)
-        .border_1()
-        .border_color(theme.colors.hairline)
-        .bg(theme.colors.raised_bg)
-        .cursor_pointer()
-        .hover(|style| style.bg(theme.colors.hover_bg))
-        .on_click(on_click)
-        .child(
-            div()
-                .text_size(px(13.))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(theme.colors.text_base)
-                .child(item.title.clone()),
-        )
-        .when(!item.description.is_empty(), |el| {
-            el.child(
-                div()
-                    .text_size(px(12.))
-                    .line_height(relative(1.5))
-                    .text_color(theme.colors.text_muted)
-                    .child(item.description.clone()),
-            )
-        })
-        .child(
-            div()
-                .text_size(px(11.))
-                .text_color(theme.colors.text_secondary)
-                .child(meta),
-        )
+    ui::settings::search::render_result_row(theme, &view, move |_, _, cx| {
+        let _ = entity.update(cx, |screen, cx| screen.navigate(page, cx));
+    })
 }
 
-fn search_field(
-    theme: &Theme,
-    query: &str,
-    placeholder: &str,
-    id: &'static str,
-    focus: &FocusHandle,
-    on_key: impl Fn(&mut Screen, &KeyDownEvent, &mut Context<Screen>) + 'static,
-    cx: &mut Context<Screen>,
-) -> Stateful<Div> {
-    let on_key = cx.listener(move |screen, event: &KeyDownEvent, _, cx| on_key(screen, event, cx));
-    let focus_for_click = focus.clone();
-    let on_click = cx.listener(move |_, _: &ClickEvent, window, cx| {
-        window.focus(&focus_for_click, cx);
-    });
-    let text = if query.is_empty() {
-        placeholder.to_string()
-    } else {
-        query.to_string()
+/// 记忆设置写入全局配置的补丁。
+fn memory_patch(memory: MemorySettings) -> ConfigPatch {
+    let auto_inject = match memory.auto_inject {
+        MemoryInjectionMode::Off => MemoryAutoInject::Off,
+        MemoryInjectionMode::Trigger => MemoryAutoInject::Trigger,
+        MemoryInjectionMode::Vector => MemoryAutoInject::Vector,
     };
-
-    div()
-        .id(id)
-        .h(theme.layout.sidebar_search_height)
-        .w_full()
-        .flex()
-        .items_center()
-        .px(px(10.))
-        .rounded(theme.layout.menu_item_radius)
-        .border_1()
-        .border_color(theme.colors.hairline)
-        .bg(theme.colors.raised_bg)
-        .text_size(px(13.))
-        .text_color(if query.is_empty() {
-            theme.colors.text_muted
-        } else {
-            theme.colors.text_base
-        })
-        .track_focus(focus)
-        .on_key_down(on_key)
-        .on_click(on_click)
-        .child(text)
+    ConfigPatch {
+        memory: Some(Some(MemoryConfig {
+            auto_inject: Some(auto_inject),
+            max_injected_chars: Some(u64::from(memory.max_injected_chars)),
+            max_entries: Some(u64::from(memory.max_entries)),
+        })),
+        ..ConfigPatch::default()
+    }
 }
 
 fn apply_key_edit(target: &mut String, event: &KeyDownEvent) -> bool {

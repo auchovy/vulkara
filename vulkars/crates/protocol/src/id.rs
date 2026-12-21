@@ -42,6 +42,14 @@ macro_rules! identifier {
                 &self.0
             }
         }
+
+        impl std::ops::Deref for $name {
+            type Target = str;
+
+            fn deref(&self) -> &str {
+                &self.0
+            }
+        }
     };
 }
 
@@ -53,3 +61,4 @@ identifier!("回合标识。", TurnId);
 identifier!("权限请求标识。", PermissionId);
 identifier!("项目标识。", ProjectId);
 identifier!("凭据标识。", CredentialId);
+identifier!("插件标识。", PluginId);

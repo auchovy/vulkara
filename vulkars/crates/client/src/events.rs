@@ -1,4 +1,4 @@
-//! 服务端事件流：把 SSE 字节流解码为 [`Event`]。
+//! 服务端事件流：把 SSE 字节流解码为 [`Event`] 或会话日志条目。
 
 use std::collections::VecDeque;
 use std::pin::Pin;
@@ -6,6 +6,8 @@ use std::task::{Context, Poll};
 
 use futures_util::{Stream, StreamExt, stream};
 use protocol::event::Event;
+use protocol::session::SessionLogEntry;
+use serde::de::DeserializeOwned;
 
 use crate::error::ClientError;
 use crate::transport::SseParser;
@@ -15,10 +17,15 @@ pub struct EventStream {
     inner: Pin<Box<dyn Stream<Item = Result<Event, ClientError>> + Send>>,
 }
 
-struct StreamState<S> {
+/// `GET /api/experimental/session/:session_id/log?follow=true` 的日志流。
+pub struct LogStream {
+    inner: Pin<Box<dyn Stream<Item = Result<SessionLogEntry, ClientError>> + Send>>,
+}
+
+struct StreamState<S, T> {
     source: Pin<Box<S>>,
     parser: SseParser,
-    queue: VecDeque<Result<Event, ClientError>>,
+    queue: VecDeque<Result<T, ClientError>>,
 }
 
 impl EventStream {
@@ -28,43 +35,83 @@ impl EventStream {
         S: Stream<Item = Result<B, reqwest::Error>> + Send + 'static,
         B: AsRef<[u8]> + Send + 'static,
     {
-        let state = StreamState {
-            source: Box::pin(source),
-            parser: SseParser::default(),
-            queue: VecDeque::new(),
-        };
-        let stream = stream::unfold(state, |mut state| async move {
-            loop {
-                if let Some(item) = state.queue.pop_front() {
-                    return Some((item, state));
-                }
-                match state.source.next().await {
-                    Some(Ok(chunk)) => {
-                        let frames = state.parser.push(chunk.as_ref());
-                        state.queue.extend(frames.into_iter().map(decode_event));
-                    }
-                    Some(Err(error)) => {
-                        let error = ClientError::Transport(error.to_string());
-                        return Some((Err(error), state));
-                    }
-                    None => return None,
-                }
-            }
-        });
         Self {
-            inner: Box::pin(stream),
+            inner: decode_stream(source, "event"),
         }
     }
 }
 
-fn decode_event(frame: Result<String, ClientError>) -> Result<Event, ClientError> {
+impl LogStream {
+    /// 包装日志回放/跟随字节流；错误语义与 [`EventStream`] 一致。
+    pub(crate) fn new<S, B>(source: S) -> Self
+    where
+        S: Stream<Item = Result<B, reqwest::Error>> + Send + 'static,
+        B: AsRef<[u8]> + Send + 'static,
+    {
+        Self {
+            inner: decode_stream(source, "session log"),
+        }
+    }
+}
+
+fn decode_stream<S, B, T>(
+    source: S,
+    label: &'static str,
+) -> Pin<Box<dyn Stream<Item = Result<T, ClientError>> + Send>>
+where
+    S: Stream<Item = Result<B, reqwest::Error>> + Send + 'static,
+    B: AsRef<[u8]> + Send + 'static,
+    T: DeserializeOwned + Send + 'static,
+{
+    let state = StreamState {
+        source: Box::pin(source),
+        parser: SseParser::default(),
+        queue: VecDeque::new(),
+    };
+    let stream = stream::unfold(state, move |mut state| async move {
+        loop {
+            if let Some(item) = state.queue.pop_front() {
+                return Some((item, state));
+            }
+            match state.source.next().await {
+                Some(Ok(chunk)) => {
+                    let frames = state.parser.push(chunk.as_ref());
+                    let decoded = frames
+                        .into_iter()
+                        .map(|frame| decode_frame(frame, label));
+                    state.queue.extend(decoded);
+                }
+                Some(Err(error)) => {
+                    let error = ClientError::Transport(error.to_string());
+                    return Some((Err(error), state));
+                }
+                None => return None,
+            }
+        }
+    });
+    Box::pin(stream)
+}
+
+fn decode_frame<T: DeserializeOwned>(
+    frame: Result<String, ClientError>,
+    label: &'static str,
+) -> Result<T, ClientError> {
     let payload = frame?;
-    serde_json::from_str(&payload)
-        .map_err(|error| ClientError::Decode(format!("invalid event JSON: {error}")))
+    serde_json::from_str(&payload).map_err(|error| {
+        ClientError::Decode(format!("invalid {label} JSON: {error}"))
+    })
 }
 
 impl Stream for EventStream {
     type Item = Result<Event, ClientError>;
+
+    fn poll_next(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
+        self.get_mut().inner.as_mut().poll_next(cx)
+    }
+}
+
+impl Stream for LogStream {
+    type Item = Result<SessionLogEntry, ClientError>;
 
     fn poll_next(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
         self.get_mut().inner.as_mut().poll_next(cx)
@@ -76,9 +123,9 @@ mod tests {
     use futures_util::{StreamExt, stream};
     use protocol::event::Event;
     use protocol::id::SessionId;
-    use protocol::session::SessionInfo;
+    use protocol::session::{SessionInfo, SessionLogEntry};
 
-    use super::EventStream;
+    use super::{EventStream, LogStream};
     use crate::error::ClientError;
 
     fn session_created_json() -> String {
@@ -117,5 +164,22 @@ mod tests {
         assert_eq!(events.len(), 2);
         assert!(matches!(events[0], Err(ClientError::Decode(_))));
         assert!(matches!(events[1], Ok(Event::SessionCreated { .. })));
+    }
+
+    #[tokio::test]
+    async fn decodes_session_log_frames() {
+        let entry = SessionLogEntry {
+            id: "evt_1".to_owned(),
+            seq: 3,
+            created: 10,
+            kind: "session.agent.selected".to_owned(),
+            data: serde_json::json!({ "agent": "build" }),
+        };
+        let payload = serde_json::to_string(&entry).unwrap();
+        let text = format!("data: {payload}\n\n");
+        let chunks = vec![Ok::<Vec<u8>, reqwest::Error>(text.into_bytes())];
+        let entries: Vec<_> = LogStream::new(stream::iter(chunks)).collect().await;
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].as_ref().unwrap(), &entry);
     }
 }

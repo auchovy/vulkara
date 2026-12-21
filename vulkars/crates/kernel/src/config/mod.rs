@@ -14,7 +14,7 @@ use std::path::PathBuf;
 
 use protocol::model::{ModelRef, ProviderId};
 
-pub(crate) use service::ConfigService;
+pub(crate) use service::{ConfigService, global_directory};
 
 /// 内核启动配置。
 #[derive(Clone, Debug)]
@@ -36,6 +36,9 @@ pub struct KernelConfig {
     pub config_directory: Option<PathBuf>,
     /// 全局配置目录；未配置时使用平台默认目录（或 `VULKARS_CONFIG_DIR`）。
     pub config_global_directory: Option<PathBuf>,
+    /// 用户主目录；插件目录（`.distribution/plugins`、`.vulkara`）都基于它解析，
+    /// 未配置时使用平台默认主目录。测试可显式指向临时目录实现隔离。
+    pub home_directory: Option<PathBuf>,
 }
 
 impl Default for KernelConfig {
@@ -49,6 +52,7 @@ impl Default for KernelConfig {
             database_path: None,
             config_directory: None,
             config_global_directory: None,
+            home_directory: None,
         }
     }
 }

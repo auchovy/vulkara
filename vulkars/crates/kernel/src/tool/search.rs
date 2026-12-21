@@ -1,13 +1,13 @@
-//! 搜索工具：glob、grep，以及共用的 VFS 遍历与通配符匹配。
+//! 搜索工具：glob、grep，以及共用的文件遍历与通配符匹配。
 
-use std::sync::Arc;
+use std::fs;
+use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 use serde_json::{Value, json};
-use vfs::{FileKind, Path, VFS};
 
 use crate::error::KernelError;
-use crate::tool::{ToolDefinition, blocking, parse_args, resolve_path, vfs_error};
+use crate::tool::{ToolDefinition, blocking, parse_args, path_error, resolve_path};
 
 const MAX_GLOB_RESULTS: usize = 200;
 const MAX_GREP_RESULTS: usize = 200;
@@ -73,40 +73,30 @@ pub(super) fn grep_definition() -> ToolDefinition {
     }
 }
 
-pub(super) async fn glob(
-    vfs: Arc<VFS>,
-    cwd: Path,
-    arguments: Value,
-) -> Result<String, KernelError> {
+pub(super) async fn glob(cwd: PathBuf, arguments: Value) -> Result<String, KernelError> {
     let args: GlobArgs = parse_args("glob", arguments)?;
-    blocking(move || glob_files(&vfs, &cwd, &args)).await
+    blocking(move || glob_files(&cwd, &args)).await
 }
 
-pub(super) async fn grep(
-    vfs: Arc<VFS>,
-    cwd: Path,
-    arguments: Value,
-) -> Result<String, KernelError> {
+pub(super) async fn grep(cwd: PathBuf, arguments: Value) -> Result<String, KernelError> {
     let args: GrepArgs = parse_args("grep", arguments)?;
-    blocking(move || grep_files(&vfs, &cwd, &args)).await
+    blocking(move || grep_files(&cwd, &args)).await
 }
 
-fn glob_files(vfs: &VFS, cwd: &Path, args: &GlobArgs) -> Result<String, KernelError> {
+fn glob_files(cwd: &Path, args: &GlobArgs) -> Result<String, KernelError> {
     let base = resolve_path(cwd, args.path.as_deref().unwrap_or("."))?;
-    let metadata = vfs
-        .stat(&base)
-        .map_err(|error| vfs_error("inspect", &base, error))?;
-    if metadata.kind != FileKind::Directory {
+    let metadata = fs::metadata(&base).map_err(|error| path_error("inspect", &base, error))?;
+    if !metadata.is_dir() {
         return Err(KernelError::InvalidRequest(format!(
-            "`{base}` is not a directory"
+            "`{}` is not a directory",
+            base.display()
         )));
     }
-    let mut matched: Vec<String> = collect_files(vfs, &base)
+    let mut matched: Vec<String> = collect_files(&base)
         .into_iter()
         .filter_map(|path| {
-            let relative = path.strip_prefix(&base).unwrap_or(path.as_str());
-            matches_pattern(&args.pattern, relative)
-                .then(|| path.strip_prefix(cwd).unwrap_or(path.as_str()).to_owned())
+            let relative = relative_path(&path, &base);
+            matches_pattern(&args.pattern, &relative).then(|| relative_path(&path, cwd))
         })
         .collect();
     matched.sort();
@@ -124,25 +114,25 @@ fn glob_files(vfs: &VFS, cwd: &Path, args: &GlobArgs) -> Result<String, KernelEr
     Ok(output)
 }
 
-fn grep_files(vfs: &VFS, cwd: &Path, args: &GrepArgs) -> Result<String, KernelError> {
+fn grep_files(cwd: &Path, args: &GrepArgs) -> Result<String, KernelError> {
     if args.pattern.is_empty() {
         return Err(KernelError::InvalidRequest(
             "pattern must not be empty".to_owned(),
         ));
     }
     let target = resolve_path(cwd, args.path.as_deref().unwrap_or("."))?;
-    let files = search_files(vfs, &target, args.glob.as_deref())?;
+    let files = search_files(&target, args.glob.as_deref())?;
     let mut results = Vec::new();
     let mut truncated = false;
     'files: for file in files {
-        let Ok(metadata) = vfs.stat(&file) else {
+        let Ok(metadata) = fs::metadata(&file) else {
             continue;
         };
-        if metadata.len > MAX_GREP_FILE_BYTES {
+        if metadata.len() > MAX_GREP_FILE_BYTES {
             continue;
         }
         // 非 UTF-8 文件通常被视为二进制内容，直接跳过。
-        let Ok(bytes) = vfs.read(&file) else {
+        let Ok(bytes) = fs::read(&file) else {
             continue;
         };
         let Ok(content) = String::from_utf8(bytes) else {
@@ -158,7 +148,7 @@ fn grep_files(vfs: &VFS, cwd: &Path, args: &GrepArgs) -> Result<String, KernelEr
             }
             results.push(format!(
                 "{}:{}:{}",
-                file.strip_prefix(cwd).unwrap_or(file.as_str()),
+                relative_path(&file, cwd),
                 index + 1,
                 clamp_line(line)
             ));
@@ -174,52 +164,66 @@ fn grep_files(vfs: &VFS, cwd: &Path, args: &GrepArgs) -> Result<String, KernelEr
     Ok(output)
 }
 
-fn search_files(vfs: &VFS, target: &Path, glob: Option<&str>) -> Result<Vec<Path>, KernelError> {
-    let metadata = vfs
-        .stat(target)
-        .map_err(|error| vfs_error("inspect", target, error))?;
-    if metadata.kind == FileKind::File {
-        let relative = target.file_name().unwrap_or_default();
+fn search_files(target: &Path, glob: Option<&str>) -> Result<Vec<PathBuf>, KernelError> {
+    let metadata = fs::metadata(target).map_err(|error| path_error("inspect", target, error))?;
+    if metadata.is_file() {
+        let relative = target
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or_default();
         if !glob.is_none_or(|pattern| matches_pattern(pattern, relative)) {
             return Ok(Vec::new());
         }
-        return Ok(vec![target.clone()]);
+        return Ok(vec![target.to_path_buf()]);
     }
-    let mut matched: Vec<Path> = collect_files(vfs, target)
+    let mut matched: Vec<PathBuf> = collect_files(target)
         .into_iter()
         .filter(|path| {
-            let relative = path.strip_prefix(target).unwrap_or(path.as_str());
-            glob.is_none_or(|pattern| matches_pattern(pattern, relative))
+            let relative = relative_path(path, target);
+            glob.is_none_or(|pattern| matches_pattern(pattern, &relative))
         })
         .collect();
     matched.sort();
     Ok(matched)
 }
 
-/// 递归收集普通文件的完整虚拟路径。
+/// 递归收集普通文件的完整宿主路径。
 /// 跳过 `.git`、`target` 目录，避免进入巨型目录；不可读目录直接跳过。
-fn collect_files(vfs: &VFS, base: &Path) -> Vec<Path> {
+fn collect_files(base: &Path) -> Vec<PathBuf> {
     let mut files = Vec::new();
-    let mut directories = vec![base.clone()];
+    let mut directories = vec![base.to_path_buf()];
     while let Some(directory) = directories.pop() {
-        let Ok(entries) = vfs.read_dir(&directory) else {
+        let Ok(entries) = fs::read_dir(&directory) else {
             continue;
         };
-        for entry in entries {
-            match entry.metadata.kind {
-                FileKind::Directory => {
-                    let skip = matches!(entry.path.file_name(), Some(".git") | Some("target"));
-                    if !skip {
-                        directories.push(entry.path);
-                    }
+        for entry in entries.flatten() {
+            let Ok(file_type) = entry.file_type() else {
+                continue;
+            };
+            // 符号链接与 junction 不进入遍历，避免越界或循环。
+            if file_type.is_symlink() {
+                continue;
+            }
+            let path = entry.path();
+            if file_type.is_dir() {
+                let skip = matches!(
+                    path.file_name().and_then(|name| name.to_str()),
+                    Some(".git") | Some("target")
+                );
+                if !skip {
+                    directories.push(path);
                 }
-                FileKind::File => files.push(entry.path),
-                // 符号链接与 junction 不进入遍历，避免越界或循环。
-                FileKind::Symlink => {}
+            } else if file_type.is_file() {
+                files.push(path);
             }
         }
     }
     files
+}
+
+fn relative_path(path: &Path, base: &Path) -> String {
+    let relative = path.strip_prefix(base).unwrap_or(path);
+    relative.to_string_lossy().replace('\\', "/")
 }
 
 fn clamp_line(line: &str) -> String {

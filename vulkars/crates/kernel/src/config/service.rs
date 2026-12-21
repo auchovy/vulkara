@@ -60,7 +60,7 @@ impl ConfigService {
     }
 }
 
-fn global_directory() -> PathBuf {
+pub(crate) fn global_directory() -> PathBuf {
     if let Some(dir) = std::env::var_os("VULKARS_CONFIG_DIR").filter(|value| !value.is_empty()) {
         return PathBuf::from(dir);
     }

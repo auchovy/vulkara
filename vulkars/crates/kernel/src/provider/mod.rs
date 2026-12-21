@@ -64,7 +64,7 @@ pub(crate) fn adapter(vendor: Vendor) -> Arc<dyn ModelProvider> {
 }
 
 /// 测试与显式注入用的 provider 表；生产回合按目录解析后使用 [`adapter`]。
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(crate) struct ProviderRegistry {
     providers: HashMap<ProviderId, Arc<dyn ModelProvider>>,
 }

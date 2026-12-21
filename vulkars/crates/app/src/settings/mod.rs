@@ -4,6 +4,7 @@ pub mod model;
 pub mod pages;
 pub mod screen;
 pub mod search;
+pub mod storage;
 
 pub use model::{
     AppearanceSettings, CollapseTiming, ExperimentalSettings, FollowUpBehavior, GeneralSettings,
@@ -13,25 +14,49 @@ pub use model::{
     WorkspaceDefaultDestination, WorkspacesSettings, auto_approves, auto_approves_on_server,
     migrate, normalize_font_family, project_settings_key,
 };
-pub use screen::Screen;
+pub use screen::{Screen, SettingsCommand};
 
 use crate::navigation::SettingsPage;
 
 /// 设置分页的中文标签；左侧导航与搜索结果共用。
 pub fn page_label(page: SettingsPage) -> &'static str {
+    to_ui_section(page).label()
+}
+
+pub(crate) fn to_ui_section(page: SettingsPage) -> ui::settings::sidebar::Section {
+    use ui::settings::sidebar::Section;
     match page {
-        SettingsPage::General => "通用",
-        SettingsPage::Appearance => "外观",
-        SettingsPage::Keybinds => "快捷键",
-        SettingsPage::Permissions => "权限",
-        SettingsPage::Workspaces => "工作区",
-        SettingsPage::Experimental => "实验",
-        SettingsPage::Notifications => "通知",
-        SettingsPage::Memory => "记忆",
-        SettingsPage::Models => "模型",
-        SettingsPage::Providers => "提供商",
-        SettingsPage::Servers => "服务器",
-        SettingsPage::Trash => "回收站",
-        SettingsPage::About => "关于",
+        SettingsPage::General => Section::General,
+        SettingsPage::Appearance => Section::Appearance,
+        SettingsPage::Keybinds => Section::Keybinds,
+        SettingsPage::Permissions => Section::Permissions,
+        SettingsPage::Workspaces => Section::Workspaces,
+        SettingsPage::Experimental => Section::Experimental,
+        SettingsPage::Notifications => Section::Notifications,
+        SettingsPage::Memory => Section::Memory,
+        SettingsPage::Models => Section::Models,
+        SettingsPage::Providers => Section::Providers,
+        SettingsPage::Servers => Section::Servers,
+        SettingsPage::Trash => Section::Trash,
+        SettingsPage::About => Section::About,
+    }
+}
+
+pub(crate) fn from_ui_section(section: ui::settings::sidebar::Section) -> SettingsPage {
+    use ui::settings::sidebar::Section;
+    match section {
+        Section::General => SettingsPage::General,
+        Section::Appearance => SettingsPage::Appearance,
+        Section::Keybinds => SettingsPage::Keybinds,
+        Section::Permissions => SettingsPage::Permissions,
+        Section::Workspaces => SettingsPage::Workspaces,
+        Section::Experimental => SettingsPage::Experimental,
+        Section::Notifications => SettingsPage::Notifications,
+        Section::Memory => SettingsPage::Memory,
+        Section::Models => SettingsPage::Models,
+        Section::Providers => SettingsPage::Providers,
+        Section::Servers => SettingsPage::Servers,
+        Section::Trash => SettingsPage::Trash,
+        Section::About => SettingsPage::About,
     }
 }

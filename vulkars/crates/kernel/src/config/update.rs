@@ -58,6 +58,7 @@ pub(crate) fn apply_patch(global: &Path, patch: &ConfigPatch) -> Result<bool, Ke
 
     let touches = patch.plugins.as_ref().is_some_and(|plugins| !plugins.is_empty())
         || patch.shell.is_some()
+        || patch.model.is_some()
         || patch.memory.is_some();
     let mut changed = false;
     for file in &files {
@@ -133,6 +134,20 @@ fn render(
                     .map_err(config_error)?,
                 None => document
                     .remove_member(&[], "shell")
+                    .map_err(config_error)?,
+            }
+        }
+        if let Some(model) = &patch.model {
+            match model {
+                Some(value) => {
+                    let encoded = serde_json::to_value(value)
+                        .map_err(|error| config_error(error.to_string()))?;
+                    document
+                        .set_member(&[], "model", &encoded)
+                        .map_err(config_error)?;
+                }
+                None => document
+                    .remove_member(&[], "model")
                     .map_err(config_error)?,
             }
         }

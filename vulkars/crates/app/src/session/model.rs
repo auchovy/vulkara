@@ -825,6 +825,13 @@ impl SessionModel {
                 }
                 self.permissions.retain(|item| item.id != *request_id);
             }
+            // 配置与凭据广播属于服务端设置面，不影响会话投影。
+            Event::ConfigUpdated {}
+            | Event::ProviderUpdated {}
+            | Event::ModelUpdated {}
+            | Event::CredentialUpdated {}
+            | Event::CredentialSwitched { .. }
+            | Event::PluginUpdated {} => {}
         }
     }
 

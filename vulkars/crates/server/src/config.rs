@@ -16,11 +16,15 @@ pub const DEFAULT_HOST: &str = "127.0.0.1";
 /// 未配置 port 时的默认监听端口。
 pub const DEFAULT_PORT: u16 = 4096;
 
-/// 服务端运行配置：监听地址与内核启动配置。
+/// 服务端运行配置：监听地址、访问认证与内核启动配置。
 #[derive(Clone, Debug)]
 pub struct ServerConfig {
     pub host: String,
     pub port: u16,
+    /// 可选的访问密码；未配置时不启用认证。
+    pub password: Option<String>,
+    /// 除内置规则外额外允许的 CORS 来源。
+    pub cors: Vec<String>,
     pub kernel: KernelConfig,
 }
 
@@ -55,6 +59,10 @@ struct FileConfig {
     host: Option<String>,
     #[serde(default)]
     port: Option<u16>,
+    #[serde(default)]
+    password: Option<String>,
+    #[serde(default)]
+    cors: Vec<String>,
     #[serde(default)]
     workspace_root: Option<PathBuf>,
     #[serde(default)]
@@ -171,6 +179,8 @@ fn build(file: FileConfig, base_dir: Option<&Path>) -> Result<ServerConfig, Conf
     let FileConfig {
         host,
         port,
+        password,
+        cors,
         workspace_root,
         database,
         system_prompt,
@@ -183,6 +193,9 @@ fn build(file: FileConfig, base_dir: Option<&Path>) -> Result<ServerConfig, Conf
         .or(host)
         .unwrap_or_else(|| DEFAULT_HOST.to_owned());
     let port = env_port()?.or(port).unwrap_or(DEFAULT_PORT);
+    let password = env_nonempty("VULKARS_PASSWORD")
+        .or_else(|| env_nonempty("VULKARA_PASSWORD"))
+        .or(password);
     let workspace_root = match env_path("VULKARS_WORKSPACE_ROOT")? {
         Some(path) => Some(path),
         None => workspace_root
@@ -216,6 +229,8 @@ fn build(file: FileConfig, base_dir: Option<&Path>) -> Result<ServerConfig, Conf
     Ok(ServerConfig {
         host,
         port,
+        password,
+        cors,
         kernel: KernelConfig {
             providers,
             default_model,
@@ -225,6 +240,7 @@ fn build(file: FileConfig, base_dir: Option<&Path>) -> Result<ServerConfig, Conf
             database_path,
             config_directory,
             config_global_directory: None,
+            home_directory: None,
         },
     })
 }

@@ -18,50 +18,18 @@ use protocol::session::SessionInfo;
 use rusqlite::{Connection, OptionalExtension, Transaction, params};
 
 use super::schema::{MIGRATION_IDS, MIGRATION_TABLE, SCHEMA_SQL};
+use super::{
+    BASELINE_PROJECT_ID, CredentialRecord, InboxEntry, SavedPermission, SessionStore,
+    StoredEvent, TurnDiff,
+};
 use crate::clock::now_millis;
 use crate::error::KernelError;
 use crate::ids;
 use crate::session::Session;
-use crate::store::{CredentialRecord, SessionStore};
 
-/// 内核在没有 project 概念时使用的占位项目；后续 project 域接入后由真实项目替代。
-const BASELINE_PROJECT_ID: &str = "prj_local";
 const BASELINE_PROJECT_WORKTREE: &str = "/";
 const SESSION_DIRECTORY: &str = "/";
 const SESSION_VERSION: &str = env!("CARGO_PKG_VERSION");
-
-/// 一条持久化事件（`event` 表 + 所属聚合序列）。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct StoredEvent {
-    pub id: String,
-    pub aggregate_id: String,
-    pub seq: i64,
-    pub created: i64,
-    pub event_type: String,
-    pub data: String,
-}
-
-/// 会话输入队列条目（`session_inbox` 表）。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct InboxEntry {
-    pub id: MessageId,
-    pub session_id: SessionId,
-    pub kind: String,
-    pub payload: String,
-    pub delivery: String,
-    pub enqueued_seq: i64,
-    pub time_created: i64,
-}
-
-/// 已完成的回合 diff（`session_turn_diff` 表）。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct TurnDiff {
-    pub session_id: SessionId,
-    pub from_message_id: MessageId,
-    pub data: String,
-    pub time_created: i64,
-    pub time_updated: i64,
-}
 
 /// SQLite 存储；单连接加互斥锁即可满足 `Send + Sync`。
 pub(crate) struct SqliteStore {
@@ -139,6 +107,24 @@ impl SqliteStore {
             .execute("DELETE FROM kv WHERE key = ?1", params![key])
             .map_err(storage)?;
         Ok(deleted > 0)
+    }
+
+    /// 按键前缀读取 KV，结果按 key 升序。
+    pub(crate) fn kv_scan(&self, prefix: &str) -> Result<Vec<(String, String)>, KernelError> {
+        let connection = self.lock();
+        let mut statement = connection
+            .prepare(
+                "SELECT key, value FROM kv
+                 WHERE substr(key, 1, length(?1)) = ?1
+                 ORDER BY key",
+            )
+            .map_err(storage)?;
+        let rows = statement
+            .query_map(params![prefix], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+            })
+            .map_err(storage)?;
+        rows.collect::<rusqlite::Result<Vec<_>>>().map_err(storage)
     }
 
     /// 为聚合追加一条 durable event，自动分配聚合内单调递增的 `seq`。
@@ -360,6 +346,22 @@ impl SqliteStore {
 }
 
 impl SessionStore for SqliteStore {
+    fn kv_get(&self, key: &str) -> Result<Option<String>, KernelError> {
+        SqliteStore::kv_get(self, key)
+    }
+
+    fn kv_set(&self, key: &str, value: &str) -> Result<(), KernelError> {
+        SqliteStore::kv_set(self, key, value)
+    }
+
+    fn kv_delete(&self, key: &str) -> Result<bool, KernelError> {
+        SqliteStore::kv_delete(self, key)
+    }
+
+    fn kv_scan(&self, prefix: &str) -> Result<Vec<(String, String)>, KernelError> {
+        SqliteStore::kv_scan(self, prefix)
+    }
+
     fn list(&self) -> Result<Vec<SessionInfo>, KernelError> {
         let connection = self.lock();
         let mut statement = connection
@@ -376,29 +378,278 @@ impl SessionStore for SqliteStore {
 
     fn load(&self, id: &SessionId) -> Result<Option<Session>, KernelError> {
         let connection = self.lock();
-        let info = connection
+        let mut session = connection
             .query_row(
-                "SELECT id, title, time_created, time_updated
+                "SELECT id, title, time_created, time_updated,
+                        agent, model, prompt, metadata, permission,
+                        time_pinned, time_archived
                  FROM session
                  WHERE id = ?1",
                 params![id.as_str()],
-                read_session_row,
+                read_session,
             )
             .optional()
             .map_err(storage)?;
-        let Some(info) = info else {
+        let Some(session) = session.as_mut() else {
             return Ok(None);
         };
-        let messages = read_messages(&connection, id)?;
-        Ok(Some(Session { info, messages }))
+        session.messages = read_messages(&connection, id)?;
+        Ok(Some(session.clone()))
     }
 
     fn save(&self, session: &Session) -> Result<(), KernelError> {
         let mut connection = self.lock();
         let transaction = connection.transaction().map_err(storage)?;
-        save_session(&transaction, &session.info)?;
-        replace_messages(&transaction, session)?;
+        save_session(&transaction, session)?;
+        replace_message_rows(
+            &transaction,
+            &session.info.id,
+            &session.messages,
+        )?;
         transaction.commit().map_err(storage)
+    }
+
+    fn save_meta(&self, session: &Session) -> Result<(), KernelError> {
+        let mut connection = self.lock();
+        let transaction = connection.transaction().map_err(storage)?;
+        save_session(&transaction, session)?;
+        transaction.commit().map_err(storage)
+    }
+
+    fn append_message(
+        &self,
+        session_id: &SessionId,
+        message: &Message,
+    ) -> Result<(), KernelError> {
+        let mut connection = self.lock();
+        let transaction = connection.transaction().map_err(storage)?;
+        let next_seq: i64 = transaction
+            .query_row(
+                "SELECT COALESCE(MAX(seq), -1) + 1
+                 FROM session_message
+                 WHERE session_id = ?1",
+                params![session_id.as_str()],
+                |row| row.get(0),
+            )
+            .map_err(storage)?;
+        insert_message(&transaction, session_id, message, next_seq)?;
+        transaction
+            .execute(
+                "UPDATE session SET time_updated = ?1 WHERE id = ?2",
+                params![now_millis(), session_id.as_str()],
+            )
+            .map_err(storage)?;
+        transaction.commit().map_err(storage)
+    }
+
+    fn replace_messages(
+        &self,
+        session_id: &SessionId,
+        messages: &[Message],
+        updated_at: i64,
+    ) -> Result<(), KernelError> {
+        let mut connection = self.lock();
+        let transaction = connection.transaction().map_err(storage)?;
+        let updated = transaction
+            .execute(
+                "UPDATE session SET time_updated = ?1 WHERE id = ?2",
+                params![updated_at, session_id.as_str()],
+            )
+            .map_err(storage)?;
+        if updated == 0 {
+            return Err(KernelError::SessionNotFound(session_id.clone()));
+        }
+        replace_message_rows(&transaction, session_id, messages)?;
+        transaction.commit().map_err(storage)
+    }
+
+    fn append_event(
+        &self,
+        aggregate_id: &str,
+        event_type: &str,
+        data: &str,
+    ) -> Result<StoredEvent, KernelError> {
+        SqliteStore::append_event(self, aggregate_id, event_type, data)
+    }
+
+    fn load_events(
+        &self,
+        aggregate_id: &str,
+        after_seq: i64,
+    ) -> Result<Vec<StoredEvent>, KernelError> {
+        SqliteStore::load_events(self, aggregate_id, after_seq)
+    }
+
+    fn inbox_enqueue(
+        &self,
+        session_id: &SessionId,
+        kind: &str,
+        payload: &str,
+        delivery: &str,
+    ) -> Result<InboxEntry, KernelError> {
+        SqliteStore::inbox_enqueue(self, session_id, kind, payload, delivery)
+    }
+
+    fn inbox_list(&self, session_id: &SessionId) -> Result<Vec<InboxEntry>, KernelError> {
+        SqliteStore::inbox_list(self, session_id)
+    }
+
+    fn inbox_remove(&self, id: &MessageId) -> Result<bool, KernelError> {
+        SqliteStore::inbox_remove(self, id)
+    }
+
+    fn inbox_update_delivery(
+        &self,
+        id: &MessageId,
+        delivery: &str,
+    ) -> Result<bool, KernelError> {
+        let updated = self
+            .lock()
+            .execute(
+                "UPDATE session_inbox SET delivery = ?1 WHERE id = ?2",
+                params![delivery, id.as_str()],
+            )
+            .map_err(storage)?;
+        Ok(updated > 0)
+    }
+
+    fn put_turn_diff(
+        &self,
+        session_id: &SessionId,
+        from_message_id: &MessageId,
+        data: &str,
+    ) -> Result<(), KernelError> {
+        SqliteStore::put_turn_diff(self, session_id, from_message_id, data)
+    }
+
+    fn turn_diffs(&self, session_id: &SessionId) -> Result<Vec<TurnDiff>, KernelError> {
+        let connection = self.lock();
+        let mut statement = connection
+            .prepare(
+                "SELECT session_id, from_message_id, data, time_created, time_updated
+                 FROM session_turn_diff
+                 WHERE session_id = ?1
+                 ORDER BY time_created ASC, from_message_id ASC",
+            )
+            .map_err(storage)?;
+        let rows = statement
+            .query_map(params![session_id.as_str()], |row| {
+                Ok(TurnDiff {
+                    session_id: SessionId::new(row.get::<_, String>(0)?),
+                    from_message_id: MessageId::new(row.get::<_, String>(1)?),
+                    data: row.get(2)?,
+                    time_created: row.get(3)?,
+                    time_updated: row.get(4)?,
+                })
+            })
+            .map_err(storage)?;
+        rows.collect::<rusqlite::Result<Vec<_>>>().map_err(storage)
+    }
+
+    fn get_turn_diff(
+        &self,
+        session_id: &SessionId,
+        from_message_id: &MessageId,
+    ) -> Result<Option<TurnDiff>, KernelError> {
+        SqliteStore::get_turn_diff(self, session_id, from_message_id)
+    }
+
+    fn permission_saved_list(
+        &self,
+        project_id: Option<&str>,
+    ) -> Result<Vec<SavedPermission>, KernelError> {
+        let connection = self.lock();
+        let mut statement = connection
+            .prepare(
+                "SELECT id, project_id, action, resource, time_created, time_updated
+                 FROM permission
+                 WHERE (?1 IS NULL OR project_id = ?1)
+                 ORDER BY time_created ASC, id ASC",
+            )
+            .map_err(storage)?;
+        let rows = statement
+            .query_map(params![project_id], read_saved_permission_row)
+            .map_err(storage)?;
+        rows.collect::<rusqlite::Result<Vec<_>>>().map_err(storage)
+    }
+
+    fn permission_saved_add(
+        &self,
+        project_id: &str,
+        action: &str,
+        resources: &[String],
+    ) -> Result<(), KernelError> {
+        let connection = self.lock();
+        let now = now_millis();
+        let mut statement = connection
+            .prepare(
+                "INSERT OR IGNORE INTO permission
+                    (id, project_id, action, resource, time_created, time_updated)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?5)",
+            )
+            .map_err(storage)?;
+        for resource in resources {
+            statement
+                .execute(params![
+                    ids::permission_saved_id(),
+                    project_id,
+                    action,
+                    resource,
+                    now
+                ])
+                .map_err(storage)?;
+        }
+        Ok(())
+    }
+
+    fn permission_saved_update(
+        &self,
+        id: &str,
+        action: Option<&str>,
+        resource: Option<&str>,
+    ) -> Result<SavedPermission, KernelError> {
+        let connection = self.lock();
+        let current = connection
+            .query_row(
+                "SELECT id, project_id, action, resource, time_created, time_updated
+                 FROM permission
+                 WHERE id = ?1",
+                params![id],
+                read_saved_permission_row,
+            )
+            .optional()
+            .map_err(storage)?;
+        let Some(current) = current else {
+            return Err(KernelError::PermissionSavedNotFound(id.to_owned()));
+        };
+        let action = action.unwrap_or(&current.action).to_owned();
+        let resource = resource.unwrap_or(&current.resource).to_owned();
+        let now = now_millis();
+        let updated = connection.execute(
+            "UPDATE permission SET action = ?1, resource = ?2, time_updated = ?3
+             WHERE id = ?4",
+            params![action, resource, now, id],
+        );
+        if let Err(error) = updated {
+            if is_unique_violation(&error) {
+                return Err(KernelError::PermissionSavedConflict { action, resource });
+            }
+            return Err(storage(error));
+        }
+        Ok(SavedPermission {
+            action,
+            resource,
+            updated_at: now,
+            ..current
+        })
+    }
+
+    fn permission_saved_remove(&self, id: &str) -> Result<bool, KernelError> {
+        let removed = self
+            .lock()
+            .execute("DELETE FROM permission WHERE id = ?1", params![id])
+            .map_err(storage)?;
+        Ok(removed > 0)
     }
 
     fn credentials(&self) -> Result<Vec<CredentialRecord>, KernelError> {
@@ -1079,12 +1330,62 @@ fn storage(error: impl std::fmt::Display) -> KernelError {
     KernelError::Storage(error.to_string())
 }
 
+fn read_saved_permission_row(
+    row: &rusqlite::Row<'_>,
+) -> rusqlite::Result<SavedPermission> {
+    Ok(SavedPermission {
+        id: row.get(0)?,
+        project_id: row.get(1)?,
+        action: row.get(2)?,
+        resource: row.get(3)?,
+        created_at: row.get(4)?,
+        updated_at: row.get(5)?,
+    })
+}
+
+/// 唯一索引冲突是保存权限改名时的预期错误，其余 SQLite 失败按存储错误上报。
+fn is_unique_violation(error: &rusqlite::Error) -> bool {
+    matches!(
+        error,
+        rusqlite::Error::SqliteFailure(inner, _)
+            if inner.extended_code == rusqlite::ffi::SQLITE_CONSTRAINT_UNIQUE
+    )
+}
+
 fn read_session_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<SessionInfo> {
     Ok(SessionInfo {
         id: SessionId::new(row.get::<_, String>(0)?),
         title: row.get(1)?,
         created_at: row.get(2)?,
         updated_at: row.get(3)?,
+    })
+}
+
+fn read_session(row: &rusqlite::Row<'_>) -> rusqlite::Result<Session> {
+    let model = row
+        .get::<_, Option<String>>(5)?
+        .and_then(|raw| serde_json::from_str(&raw).ok());
+    let metadata = row
+        .get::<_, Option<String>>(7)?
+        .and_then(|raw| serde_json::from_str(&raw).ok());
+    let permissions = row
+        .get::<_, Option<String>>(8)?
+        .and_then(|raw| serde_json::from_str(&raw).ok());
+    Ok(Session {
+        info: SessionInfo {
+            id: SessionId::new(row.get::<_, String>(0)?),
+            title: row.get(1)?,
+            created_at: row.get(2)?,
+            updated_at: row.get(3)?,
+        },
+        messages: Vec::new(),
+        agent: row.get(4)?,
+        model,
+        prompt: row.get(6)?,
+        metadata,
+        permissions,
+        pinned: row.get::<_, Option<i64>>(9)?.is_some(),
+        archived: row.get::<_, Option<i64>>(10)?.is_some(),
     })
 }
 
@@ -1137,16 +1438,45 @@ fn read_messages(
     Ok(messages)
 }
 
-fn save_session(transaction: &Transaction<'_>, info: &SessionInfo) -> Result<(), KernelError> {
+fn save_session(transaction: &Transaction<'_>, session: &Session) -> Result<(), KernelError> {
+    let info = &session.info;
+    let model = session
+        .model
+        .as_ref()
+        .map(serde_json::to_string)
+        .transpose()
+        .map_err(storage)?;
+    let metadata = session
+        .metadata
+        .as_ref()
+        .map(serde_json::to_string)
+        .transpose()
+        .map_err(storage)?;
+    let permissions = session
+        .permissions
+        .as_ref()
+        .map(serde_json::to_string)
+        .transpose()
+        .map_err(storage)?;
+    let now = now_millis();
     transaction
         .execute(
             "INSERT INTO session
-                (id, project_id, slug, directory, title, version, time_created, time_updated)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+                (id, project_id, slug, directory, title, version, time_created, time_updated,
+                 agent, model, prompt, metadata, permission, time_pinned, time_archived)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8,
+                     ?9, ?10, ?11, ?12, ?13, ?14, ?15)
              ON CONFLICT(id) DO UPDATE SET
                  title = excluded.title,
                  time_created = excluded.time_created,
-                 time_updated = excluded.time_updated",
+                 time_updated = excluded.time_updated,
+                 agent = excluded.agent,
+                 model = excluded.model,
+                 prompt = excluded.prompt,
+                 metadata = excluded.metadata,
+                 permission = excluded.permission,
+                 time_pinned = excluded.time_pinned,
+                 time_archived = excluded.time_archived",
             params![
                 info.id.as_str(),
                 BASELINE_PROJECT_ID,
@@ -1155,31 +1485,69 @@ fn save_session(transaction: &Transaction<'_>, info: &SessionInfo) -> Result<(),
                 info.title,
                 SESSION_VERSION,
                 info.created_at,
-                info.updated_at
+                info.updated_at,
+                session.agent,
+                model,
+                session.prompt,
+                metadata,
+                permissions,
+                if session.pinned { Some(now) } else { None },
+                if session.archived { Some(now) } else { None },
             ],
         )
         .map_err(storage)?;
     Ok(())
 }
 
-fn replace_messages(transaction: &Transaction<'_>, session: &Session) -> Result<(), KernelError> {
+fn replace_message_rows(
+    transaction: &Transaction<'_>,
+    session_id: &SessionId,
+    messages: &[Message],
+) -> Result<(), KernelError> {
     transaction
         .execute(
             "DELETE FROM session_part WHERE session_id = ?1",
-            params![session.info.id.as_str()],
+            params![session_id.as_str()],
         )
         .map_err(storage)?;
     transaction
         .execute(
             "DELETE FROM session_message WHERE session_id = ?1",
-            params![session.info.id.as_str()],
+            params![session_id.as_str()],
         )
         .map_err(storage)?;
-    let mut insert_message = transaction
-        .prepare(
+    for (seq, message) in messages.iter().enumerate() {
+        insert_message(transaction, session_id, message, seq as i64)?;
+    }
+    Ok(())
+}
+
+fn insert_message(
+    transaction: &Transaction<'_>,
+    session_id: &SessionId,
+    message: &Message,
+    seq: i64,
+) -> Result<(), KernelError> {
+    let role = encode_role(message.role)?;
+    let data = serde_json::json!({
+        "id": message.id.as_str(),
+        "type": role,
+        "time": { "created": message.created_at },
+    })
+    .to_string();
+    transaction
+        .execute(
             "INSERT INTO session_message
                 (id, session_id, type, seq, time_created, time_updated, data)
              VALUES (?1, ?2, ?3, ?4, ?5, ?5, ?6)",
+            params![
+                message.id.as_str(),
+                session_id.as_str(),
+                role,
+                seq,
+                message.created_at,
+                data
+            ],
         )
         .map_err(storage)?;
     let mut insert_part = transaction
@@ -1190,38 +1558,19 @@ fn replace_messages(transaction: &Transaction<'_>, session: &Session) -> Result<
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6, ?7)",
         )
         .map_err(storage)?;
-    for (seq, message) in session.messages.iter().enumerate() {
-        let role = encode_role(message.role)?;
-        let data = serde_json::json!({
-            "id": message.id.as_str(),
-            "type": role,
-            "time": { "created": message.created_at },
-        })
-        .to_string();
-        insert_message
+    for (ordinal, part) in message.parts.iter().enumerate() {
+        let (kind, call_id) = part_kind(part);
+        insert_part
             .execute(params![
                 message.id.as_str(),
-                session.info.id.as_str(),
-                role,
-                seq as i64,
+                session_id.as_str(),
+                ordinal as i64,
+                kind,
+                call_id,
                 message.created_at,
-                data
+                serde_json::to_string(part).map_err(storage)?
             ])
             .map_err(storage)?;
-        for (ordinal, part) in message.parts.iter().enumerate() {
-            let (kind, call_id) = part_kind(part);
-            insert_part
-                .execute(params![
-                    message.id.as_str(),
-                    session.info.id.as_str(),
-                    ordinal as i64,
-                    kind,
-                    call_id,
-                    message.created_at,
-                    serde_json::to_string(part).map_err(storage)?
-                ])
-                .map_err(storage)?;
-        }
     }
     Ok(())
 }
@@ -1321,6 +1670,13 @@ mod tests {
                 updated_at,
             },
             messages,
+            agent: None,
+            model: None,
+            prompt: None,
+            metadata: None,
+            permissions: None,
+            pinned: false,
+            archived: false,
         }
     }
 

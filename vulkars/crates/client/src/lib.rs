@@ -9,4 +9,4 @@ mod transport;
 
 pub use api::Client;
 pub use error::ClientError;
-pub use events::EventStream;
+pub use events::{EventStream, LogStream};

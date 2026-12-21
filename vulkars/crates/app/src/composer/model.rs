@@ -6,6 +6,8 @@
 
 use std::ops::Range;
 
+use protocol::model::{ModelInfo, ModelRef};
+
 /// 历史保留条数，对应 `history/entry.ts` 的 `MAX_HISTORY`。
 const MAX_HISTORY: usize = 100;
 
@@ -36,6 +38,11 @@ impl Draft {
 
     pub fn is_empty(&self) -> bool {
         self.text.is_empty()
+    }
+
+    /// 选区方向是否反向：插入点在锚点之前。
+    pub fn selection_reversed(&self) -> bool {
+        self.anchor > self.cursor
     }
 
     /// 非空选区；`anchor == cursor` 时为 `None`。
@@ -431,13 +438,49 @@ impl SubmissionState {
     }
 }
 
+/// 输入框模型选择器中的一个候选模型。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ModelOption {
+    pub provider_id: String,
+    pub id: String,
+    pub name: String,
+}
+
+impl ModelOption {
+    pub fn matches(&self, provider_id: &str, id: &str) -> bool {
+        self.provider_id == provider_id && self.id == id
+    }
+
+    pub fn display_name(&self) -> &str {
+        if self.name.is_empty() {
+            &self.id
+        } else {
+            &self.name
+        }
+    }
+
+    pub fn model_ref(&self) -> ModelRef {
+        ModelRef::new(self.provider_id.clone(), self.id.clone())
+    }
+}
+
+impl From<ModelInfo> for ModelOption {
+    fn from(model: ModelInfo) -> Self {
+        Self {
+            provider_id: model.provider_id.as_str().to_owned(),
+            id: model.id,
+            name: model.name,
+        }
+    }
+}
+
 /// 当前智能体、模型与变体，以及各自的可选项。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Controls {
     pub agents: Vec<String>,
     pub agent: String,
-    pub models: Vec<String>,
-    pub model: String,
+    pub models: Vec<ModelOption>,
+    pub model: Option<ModelOption>,
     pub variants: Vec<String>,
     pub variant: String,
 }
@@ -447,8 +490,8 @@ impl Default for Controls {
         Self {
             agents: vec!["Auto".into(), "计划".into(), "构建".into()],
             agent: "Auto".into(),
-            models: vec!["Auto".into(), "推理".into(), "极速".into()],
-            model: "Auto".into(),
+            models: Vec::new(),
+            model: None,
             variants: vec!["默认".into(), "高".into(), "低".into()],
             variant: "默认".into(),
         }
@@ -460,12 +503,39 @@ impl Controls {
         cycle(&self.agents, &mut self.agent);
     }
 
-    pub fn cycle_model(&mut self) {
-        cycle(&self.models, &mut self.model);
-    }
-
     pub fn cycle_variant(&mut self) {
         cycle(&self.variants, &mut self.variant);
+    }
+
+    /// 用模型目录替换候选；当前选择仍可用时保留，否则回退到默认模型或首个候选。
+    pub fn set_models(
+        &mut self,
+        models: Vec<ModelOption>,
+        default: Option<ModelOption>,
+    ) {
+        let current = self.model.take();
+        self.models = models;
+        self.model = current
+            .and_then(|current| {
+                self.models
+                    .iter()
+                    .find(|model| model.matches(&current.provider_id, &current.id))
+                    .cloned()
+            })
+            .or_else(|| {
+                default.and_then(|default| {
+                    self.models
+                        .iter()
+                        .find(|model| model.matches(&default.provider_id, &default.id))
+                        .cloned()
+                })
+            })
+            .or_else(|| self.models.first().cloned());
+    }
+
+    /// 确认并选中模型。
+    pub fn select_model(&mut self, model: ModelOption) {
+        self.model = Some(model);
     }
 }
 
@@ -608,10 +678,8 @@ mod tests {
     fn controls_cycle_options() {
         let mut controls = Controls::default();
         controls.cycle_agent();
-        controls.cycle_model();
         controls.cycle_variant();
         assert_eq!(controls.agent, "计划");
-        assert_eq!(controls.model, "推理");
         assert_eq!(controls.variant, "高");
     }
 }

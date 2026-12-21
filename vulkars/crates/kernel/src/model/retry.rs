@@ -9,11 +9,9 @@ use crate::error::{ProviderFailure, ProviderFailureKind};
 const RETRY_AFTER_MAX_MS: u64 = 15 * 60 * 1000;
 const MAX_RETRIES: u32 = 5;
 const MAX_TIMEOUT_RETRIES: u32 = 3;
-#[allow(dead_code)] // 阶段 3+ 一次性调用（标题/摘要）使用。
 const ONE_SHOT_RETRIES: u32 = 3;
 const BASE_DELAY_MS: u64 = 2_000;
 const MAX_DELAY_MS: u64 = 10_000;
-#[allow(dead_code)] // 同上。
 const NOT_SENT_CODES: [&str; 3] = ["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN"];
 
 /// 一次重试决策。
@@ -75,14 +73,12 @@ impl RetryPolicy {
 }
 
 /// 仅“供应商未执行”的失败可重试的一次性调用策略。
-#[allow(dead_code)] // 阶段 3+ 一次性调用（标题/摘要）使用。
 #[derive(Debug)]
 pub(crate) struct OneShotPolicy {
     policy: RetryPolicy,
     retries: u32,
 }
 
-#[allow(dead_code)]
 impl OneShotPolicy {
     pub(crate) fn new() -> Self {
         Self {
@@ -120,7 +116,6 @@ pub(crate) fn is_retryable(failure: &ProviderFailure) -> bool {
 }
 
 /// 一次性调用只重试“未被执行”的失败（对应 TS `ModelRetry.notRun`）。
-#[allow(dead_code)]
 fn not_run(failure: &ProviderFailure) -> bool {
     match &failure.kind {
         ProviderFailureKind::Status {

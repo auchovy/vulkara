@@ -549,7 +549,7 @@ pub struct ConfigInfo {
 
 /// 配置补丁（对应 TS `Config.Patch`）。
 ///
-/// `shell` 与 `memory` 用两层 `Option` 表达三种状态：外层 `None` 表示不修改，
+/// `shell`、`model` 与 `memory` 用两层 `Option` 表达三种状态：外层 `None` 表示不修改，
 /// `Some(None)` 表示显式 `null` 删除，`Some(Some(value))` 表示写入。
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ConfigPatch {
@@ -560,6 +560,13 @@ pub struct ConfigPatch {
         serialize_with = "serialize_nullable"
     )]
     pub shell: Option<Option<String>>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "deserialize_nullable",
+        serialize_with = "serialize_nullable"
+    )]
+    pub model: Option<Option<ModelSelection>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plugins: Option<Vec<String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

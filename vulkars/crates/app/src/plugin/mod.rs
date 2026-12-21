@@ -7,11 +7,9 @@
 
 use std::collections::BTreeMap;
 use std::fmt;
-use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, Context, Entity, IntoElement, ParentElement, Render,
-    Styled, Subscription, Window, div, px,
+    AnyElement, App, Context, Entity, IntoElement, Render, Subscription, Window,
 };
 use serde_json::Value;
 use ui::theme::Theme;
@@ -219,7 +217,7 @@ pub enum CommandResult {
 
 /// 命令回调类型。
 pub type CommandRun =
-    Rc<dyn Fn(Option<&str>) -> CommandResult>;
+    Box<dyn Fn(Option<&str>) -> CommandResult>;
 
 /// 命令面板与快捷键可以触发的一条命令，对应 TS `Command`。
 pub struct Command {
@@ -265,7 +263,7 @@ impl Command {
     pub fn new(
         id: impl Into<String>,
         title: impl Into<String>,
-        run: CommandRun,
+        run: impl Fn(Option<&str>) -> CommandResult + 'static,
     ) -> Self {
         Self {
             id: id.into(),
@@ -282,14 +280,14 @@ impl Command {
             enabled: true,
             scope: None,
             editable: false,
-            run,
+            run: Box::new(run),
         }
     }
 }
 
 /// 插件视图渲染回调；宿主在渲染时传入窗口与应用上下文。
 pub type PluginRenderFn =
-    Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
+    Box<dyn Fn(&mut Window, &mut App) -> AnyElement>;
 
 /// 当前挂载的会话的纯值引用。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -322,10 +320,9 @@ pub struct PanelLabelState {
 
 /// 面板标签渲染回调。
 pub type PanelLabelFn =
-    Rc<dyn Fn(&PanelLabelState) -> AnyElement>;
+    Box<dyn Fn(&PanelLabelState) -> AnyElement>;
 
 /// 侧区域标签，对应 TS `PanelTab`。
-#[derive(Clone)]
 pub struct PanelTab {
     /// 插件内唯一 ID；宿主键为 `插件:标签`。
     pub id: String,
@@ -472,23 +469,23 @@ pub struct Panel {
     /// 标签是否不持久化。
     pub transient: bool,
     /// 规范化存储标签 ID 的回调。
-    pub normalize: Option<Rc<dyn Fn(&str, &MountedSession) -> String>>,
+    pub normalize: Option<Box<dyn Fn(&str, &MountedSession) -> String>>,
     /// 窄屏视图。
     pub mobile: Option<MobileView>,
     /// 列举当前面板标签的回调。
-    pub list: Option<Rc<dyn Fn(&MountedSession, &[String]) -> Vec<PanelTab>>>,
+    pub list: Option<Box<dyn Fn(&MountedSession, &[String]) -> Vec<PanelTab>>>,
     /// 渲染回调。
     pub render: Option<PluginRenderFn>,
     /// 标签从标签条移除后的回调。
-    pub close: Option<Rc<dyn Fn(&PanelProps)>>,
+    pub close: Option<Box<dyn Fn(&PanelProps)>>,
     /// 关闭后“最近关闭”条目的描述回调。
-    pub closed: Option<Rc<dyn Fn(&PanelProps) -> Option<ClosedPanelTab>>>,
+    pub closed: Option<Box<dyn Fn(&PanelProps) -> Option<ClosedPanelTab>>>,
     /// 恢复关闭标签的回调。
-    pub restore: Option<Rc<dyn Fn(&str) -> PanelTab>>,
+    pub restore: Option<Box<dyn Fn(&str) -> PanelTab>>,
     /// 选中标签获得焦点时的回调。
-    pub focus: Option<Rc<dyn Fn(&PanelProps)>>,
+    pub focus: Option<Box<dyn Fn(&PanelProps)>>,
     /// 选中标签时的回调。
-    pub enter: Option<Rc<dyn Fn(&PanelProps)>>,
+    pub enter: Option<Box<dyn Fn(&PanelProps)>>,
 }
 
 impl Panel {
@@ -521,7 +518,7 @@ pub struct SessionViewProps {
     /// 拥有该视图的会话屏幕。
     pub screen: SessionScreenRef,
     /// 视图当前是否在屏幕上。
-    pub visible: Rc<dyn Fn() -> bool>,
+    pub visible: Box<dyn Fn() -> bool>,
 }
 
 /// 回答页上的插件视图，对应 TS `SessionView`。
@@ -533,7 +530,7 @@ pub struct SessionView {
     /// 排序值。
     pub order: i32,
     /// 标签提示文本。
-    pub tooltip: Option<Rc<dyn Fn() -> String>>,
+    pub tooltip: Option<Box<dyn Fn() -> String>>,
     /// 渲染回调。
     pub render: Option<PluginRenderFn>,
 }
@@ -1014,7 +1011,7 @@ pub trait Bridge {
     /// 监听主进程推送，返回监听句柄。
     fn on(
         &self,
-        listener: Rc<dyn Fn(&BridgeMessage)>,
+        listener: Box<dyn Fn(&BridgeMessage)>,
     ) -> Result<u64, PluginHostError>;
     /// 布局或隐藏嵌入框。
     fn embed(&self, id: &str, layout: Option<&BridgeLayout>);
@@ -1290,25 +1287,6 @@ impl Render for Screen {
                 "当前路由没有插件界面".to_owned(),
             ),
         };
-        div()
-            .size_full()
-            .flex()
-            .flex_col()
-            .items_center()
-            .justify_center()
-            .gap_1()
-            .bg(theme.colors.main_bg)
-            .child(
-                div()
-                    .text_size(px(15.))
-                    .text_color(theme.colors.text_base)
-                    .child(title),
-            )
-            .child(
-                div()
-                    .text_size(px(12.))
-                    .text_color(theme.colors.text_secondary)
-                    .child(detail),
-            )
+        ui::plugin::placeholder(&theme, &title, &detail)
     }
 }

@@ -150,20 +150,37 @@ async fn pump(
                     let block_type = block.get("type").and_then(Value::as_str).unwrap_or("");
                     match block_type {
                         "tool_use" => {
+                            let id = block
+                                .get("id")
+                                .and_then(Value::as_str)
+                                .unwrap_or_default()
+                                .to_owned();
+                            let name = block
+                                .get("name")
+                                .and_then(Value::as_str)
+                                .unwrap_or_default()
+                                .to_owned();
+                            let arguments = match block.get("input") {
+                                Some(Value::String(text)) => text.clone(),
+                                Some(Value::Null) | None => String::new(),
+                                Some(Value::Object(map)) if map.is_empty() => String::new(),
+                                Some(value) => value.to_string(),
+                            };
+                            send_event(
+                                sender,
+                                ModelStreamEvent::ToolInputStarted {
+                                    id: id.clone(),
+                                    name: name.clone(),
+                                },
+                            )
+                            .await?;
                             calls.insert(
                                 index,
                                 PendingCall {
-                                    id: block
-                                        .get("id")
-                                        .and_then(Value::as_str)
-                                        .unwrap_or_default()
-                                        .to_owned(),
-                                    name: block
-                                        .get("name")
-                                        .and_then(Value::as_str)
-                                        .unwrap_or_default()
-                                        .to_owned(),
-                                    arguments: String::new(),
+                                    id,
+                                    name,
+                                    arguments,
+                                    started: true,
                                 },
                             );
                         }
@@ -223,9 +240,20 @@ async fn pump(
                             }
                         }
                         "input_json_delta" => {
-                            if let Some(partial) = delta.get("partial_json").and_then(Value::as_str) {
-                                if let Some(call) = calls.get_mut(&index) {
+                            if let Some(partial) = delta
+                                .get("partial_json")
+                                .and_then(Value::as_str)
+                                .filter(|partial| !partial.is_empty())
+                            {
+                                let event = calls.get_mut(&index).and_then(|call| {
                                     call.arguments.push_str(partial);
+                                    call.started.then(|| ModelStreamEvent::ToolInputDelta {
+                                        id: call.id.clone(),
+                                        delta: partial.to_owned(),
+                                    })
+                                });
+                                if let Some(event) = event {
+                                    send_event(sender, event).await?;
                                 }
                             }
                         }
@@ -268,6 +296,16 @@ async fn pump(
     }
 
     for (_, call) in std::mem::take(&mut calls) {
+        if !call.started {
+            send_event(
+                sender,
+                ModelStreamEvent::ToolInputStarted {
+                    id: call.id.clone(),
+                    name: call.name.clone(),
+                },
+            )
+            .await?;
+        }
         send_tool_call(sender, call).await?;
     }
     let usage = saw_usage.then_some(TokenUsage {
@@ -290,6 +328,7 @@ struct PendingCall {
     id: String,
     name: String,
     arguments: String,
+    started: bool,
 }
 
 async fn send_tool_call(

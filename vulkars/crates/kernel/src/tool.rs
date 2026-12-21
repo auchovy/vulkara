@@ -1,14 +1,13 @@
 //! 工具定义、工具目录与本地执行器。
 
 use std::future::Future;
+use std::path::{Component, Path, PathBuf};
 use std::pin::Pin;
-use std::sync::Arc;
 
 use protocol::message::ToolCall;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use vfs::{Path, VFS};
 
 use crate::error::KernelError;
 
@@ -58,28 +57,37 @@ pub(crate) type ToolFuture<'a> =
 /// 工具执行的外部调用边界；只能由 kernel 的回合执行器调用。
 pub(crate) trait ToolExecutor: Send + Sync {
     fn execute<'a>(&'a self, call: &'a ToolCall) -> ToolFuture<'a>;
+
+    /// 执行器的工作目录；回合 diff 采集需要用它把相对路径还原为宿主路径。
+    fn workspace(&self) -> Option<&Path> {
+        None
+    }
+}
+
+/// 返回会修改文件的工具调用所指向的宿主路径；只读工具或参数非法时返回 `None`。
+pub(crate) fn diff_path(cwd: &Path, call: &ToolCall) -> Option<PathBuf> {
+    if !matches!(call.name.as_str(), "write" | "edit") {
+        return None;
+    }
+    let path = call.arguments.get("path")?.as_str()?;
+    resolve_path(cwd, path).ok()
 }
 
 /// 内置本地工具执行器：文件读写、搜索与 shell 命令。
-/// 文件类工具只通过 [`VFS`] 访问文件，不直接触碰宿主文件系统。
 pub(crate) struct LocalToolExecutor {
-    vfs: Arc<VFS>,
-    cwd: Path,
+    cwd: PathBuf,
 }
 
 impl LocalToolExecutor {
-    /// 在默认虚拟工作目录 `/workspace` 下创建执行器。
-    pub(crate) fn new(vfs: Arc<VFS>) -> Self {
-        Self {
-            vfs,
-            cwd: Path::parse("/workspace").expect("default cwd is a valid virtual path"),
-        }
+    /// 以宿主目录 `cwd` 作为工具的工作目录。
+    pub(crate) fn new(cwd: impl Into<PathBuf>) -> Self {
+        Self { cwd: cwd.into() }
     }
 
-    /// 指定虚拟工作目录；相对路径参数都基于它解析。
+    /// 指定工具的工作目录；相对路径参数都基于它解析。
     #[cfg(test)]
-    pub(crate) fn with_cwd(mut self, cwd: Path) -> Self {
-        self.cwd = cwd;
+    pub(crate) fn with_cwd(mut self, cwd: impl Into<PathBuf>) -> Self {
+        self.cwd = cwd.into();
         self
     }
 
@@ -98,22 +106,25 @@ impl LocalToolExecutor {
 
 impl ToolExecutor for LocalToolExecutor {
     fn execute<'a>(&'a self, call: &'a ToolCall) -> ToolFuture<'a> {
-        let vfs = self.vfs.clone();
         let cwd = self.cwd.clone();
         Box::pin(async move {
             match call.name.as_str() {
-                "read" => files::read(vfs, cwd, call.arguments.clone()).await,
-                "write" => files::write(vfs, cwd, call.arguments.clone()).await,
-                "edit" => files::edit(vfs, cwd, call.arguments.clone()).await,
-                "glob" => search::glob(vfs, cwd, call.arguments.clone()).await,
-                "grep" => search::grep(vfs, cwd, call.arguments.clone()).await,
-                "shell" => shell::shell(vfs, cwd, call.arguments.clone()).await,
+                "read" => files::read(cwd, call.arguments.clone()).await,
+                "write" => files::write(cwd, call.arguments.clone()).await,
+                "edit" => files::edit(cwd, call.arguments.clone()).await,
+                "glob" => search::glob(cwd, call.arguments.clone()).await,
+                "grep" => search::grep(cwd, call.arguments.clone()).await,
+                "shell" => shell::shell(cwd, call.arguments.clone()).await,
                 _ => Err(KernelError::InvalidRequest(format!(
                     "unknown tool: {}",
                     call.name
                 ))),
             }
         })
+    }
+
+    fn workspace(&self) -> Option<&Path> {
+        Some(&self.cwd)
     }
 }
 
@@ -139,13 +150,51 @@ where
     })
 }
 
-/// 把参数路径解析为虚拟绝对路径：相对路径基于 cwd，绝对路径直接解析。
-pub(super) fn resolve_path(cwd: &Path, input: &str) -> Result<Path, KernelError> {
-    cwd.resolve(input)
-        .map_err(|error| KernelError::InvalidRequest(format!("invalid path `{input}`: {error}")))
+/// 把参数路径解析为工作目录内的宿主绝对路径；`..` 越出工作目录视为非法。
+pub(super) fn resolve_path(cwd: &Path, input: &str) -> Result<PathBuf, KernelError> {
+    if input.is_empty() || input.contains('\0') {
+        return Err(invalid_path(input));
+    }
+    let path = Path::new(input);
+    let joined = if path.is_absolute() {
+        path.to_path_buf()
+    } else {
+        cwd.join(path)
+    };
+    let normalized = normalize_path(&joined).ok_or_else(|| invalid_path(input))?;
+    if !normalized.starts_with(cwd) {
+        return Err(invalid_path(input));
+    }
+    Ok(normalized)
 }
 
-/// 给 vfs 错误附上操作与虚拟路径，便于模型定位失败原因。
-pub(super) fn vfs_error(action: &str, path: &Path, error: vfs::Error) -> KernelError {
-    KernelError::InvalidRequest(format!("failed to {action} `{path}`: {error}"))
+fn invalid_path(input: &str) -> KernelError {
+    KernelError::InvalidRequest(format!("invalid path `{input}`"))
+}
+
+/// 消解 `.` 与 `..`；`..` 越过根路径时返回 `None`。
+fn normalize_path(path: &Path) -> Option<PathBuf> {
+    let mut normalized = PathBuf::new();
+    for component in path.components() {
+        match component {
+            Component::Prefix(prefix) => normalized.push(prefix.as_os_str()),
+            Component::RootDir => normalized.push(Path::new(std::path::MAIN_SEPARATOR_STR)),
+            Component::CurDir => {}
+            Component::ParentDir => {
+                if !normalized.pop() {
+                    return None;
+                }
+            }
+            Component::Normal(part) => normalized.push(part),
+        }
+    }
+    Some(normalized)
+}
+
+/// 给文件操作错误附上操作与路径，便于模型定位失败原因。
+pub(super) fn path_error(action: &str, path: &Path, error: std::io::Error) -> KernelError {
+    KernelError::InvalidRequest(format!(
+        "failed to {action} `{}`: {error}",
+        path.display()
+    ))
 }

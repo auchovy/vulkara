@@ -73,6 +73,12 @@ impl ProviderFailure {
 pub enum KernelError {
     #[error("session not found: {0}")]
     SessionNotFound(SessionId),
+    #[error("session is archived: {0}")]
+    SessionArchived(SessionId),
+    #[error("agent not found: {0}")]
+    AgentNotFound(String),
+    #[error("command not found: {0}")]
+    CommandNotFound(String),
     #[error("turn already in progress for session: {0}")]
     TurnInProgress(SessionId),
     #[error("model is not configured")]
@@ -91,6 +97,10 @@ pub enum KernelError {
     },
     #[error("permission request not found: {0}")]
     PermissionNotFound(PermissionId),
+    #[error("saved permission not found: {0}")]
+    PermissionSavedNotFound(String),
+    #[error("saved permission already allows {action} for {resource}")]
+    PermissionSavedConflict { action: String, resource: String },
     #[error("Credential already exists: {0}")]
     CredentialExists(CredentialId),
     #[error("provider error: {}", .0.message)]
@@ -105,4 +115,8 @@ pub enum KernelError {
     RuntimeMissing,
     #[error("invalid kernel request: {0}")]
     InvalidRequest(String),
+    #[error("{message}")]
+    PluginNotFound { plugin_id: String, message: String },
+    #[error("{0}")]
+    ServiceUnavailable(String),
 }

@@ -1,155 +1,52 @@
-//! 附件条：文件 chip、图片与文档占位、移除按钮和上传进度样式。
+//! 附件条：把附件模型投影成视图数据并接线移除动作。
 //!
-//! 对应 Electron 侧 `packages/app/src/composer/attachments/attachments.ts`
-//! 与 `attachments/uploads.tsx` 的呈现部分。
+//! 视觉组件位于 [`ui::composer::attachments`]，这里保留大小格式化与模型投影。
 
-use gpui::{
-    App, ClickEvent, Div, Rgba, Stateful, Window, div, prelude::*, px,
+use gpui::{App, ClickEvent, Div, Stateful, Window};
+
+use ui::composer::attachments::{
+    AttachmentStatus, AttachmentType, AttachmentView,
 };
-
 use ui::theme::Theme;
 
 use super::model::{Attachment, AttachmentKind, UploadState};
 
-/// 点击回调；由宿主通过 `Context::listener` 生成。
-pub type ClickHandler =
-    Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
-
-/// 渲染附件条；`on_remove` 为每条附件生成移除按钮的点击回调。
+/// 渲染附件条；`on_remove` 收到被点击移除的附件 id。
 pub fn render(
     theme: &Theme,
     attachments: &[Attachment],
-    on_remove: impl Fn(u64) -> ClickHandler,
+    on_remove: impl Fn(u64, &ClickEvent, &mut Window, &mut App) + Clone + 'static,
 ) -> Stateful<Div> {
-    div()
-        .id("composer-attachments")
-        .w_full()
-        .flex()
-        .flex_wrap()
-        .items_center()
-        .gap_2()
-        .children(attachments.iter().map(|attachment| {
-            chip(theme, attachment, on_remove(attachment.id))
-        }))
-}
-
-fn chip(
-    theme: &Theme,
-    attachment: &Attachment,
-    on_remove: ClickHandler,
-) -> Stateful<Div> {
-    div()
-        .id(format!("composer-attachment-{}", attachment.id))
-        .h(px(30.))
-        .pl(px(4.))
-        .pr(px(4.))
-        .flex()
-        .items_center()
-        .gap_2()
-        .rounded_lg()
-        .border_1()
-        .border_color(theme.colors.hairline)
-        .bg(theme.colors.active_bg)
-        .child(kind_badge(theme, attachment.kind))
-        .child(
-            div()
-                .max_w(px(150.))
-                .truncate()
-                .text_size(px(12.))
-                .line_height(px(16.))
-                .text_color(theme.colors.text_base)
-                .child(attachment.name.clone()),
-        )
-        .child(detail(theme, attachment))
-        .child(remove_button(theme, attachment.id, on_remove))
-}
-
-fn kind_badge(theme: &Theme, kind: AttachmentKind) -> Div {
-    let (glyph, color) = match kind {
-        AttachmentKind::Image => ("◫", theme.colors.accent),
-        AttachmentKind::Document => ("▤", theme.colors.text_secondary),
-        AttachmentKind::File => ("▧", theme.colors.text_secondary),
-    };
-    div()
-        .size(px(22.))
-        .flex_shrink_0()
-        .rounded_md()
-        .flex()
-        .items_center()
-        .justify_center()
-        .bg(theme.colors.raised_bg)
-        .text_size(px(12.))
-        .line_height(px(16.))
-        .text_color(color)
-        .child(glyph)
-}
-
-fn detail(theme: &Theme, attachment: &Attachment) -> Div {
-    match attachment.upload {
-        UploadState::Ready => {
-            small_text(format_size(attachment.size), theme.colors.text_muted)
-        }
-        UploadState::Failed => {
-            small_text("上传失败".to_string(), theme.colors.text_secondary)
-        }
-        UploadState::Uploading(percent) => div()
-            .flex()
-            .items_center()
-            .gap_1()
-            .child(
-                div()
-                    .w(px(44.))
-                    .h(px(3.))
-                    .rounded_full()
-                    .bg(theme.colors.hairline)
-                    .child(
-                        div()
-                            .w(px(44. * f32::from(percent) / 100.))
-                            .h(px(3.))
-                            .rounded_full()
-                            .bg(theme.colors.accent),
-                    ),
-            )
-            .child(small_text(
-                format!("{percent}%"),
-                theme.colors.accent,
-            )),
-    }
-}
-
-fn small_text(text: String, color: Rgba) -> Div {
-    div()
-        .flex_shrink_0()
-        .text_size(px(11.))
-        .line_height(px(16.))
-        .text_color(color)
-        .child(text)
-}
-
-fn remove_button(
-    theme: &Theme,
-    id: u64,
-    on_click: ClickHandler,
-) -> Stateful<Div> {
-    div()
-        .id(format!("composer-attachment-remove-{id}"))
-        .size(px(20.))
-        .flex_shrink_0()
-        .rounded_full()
-        .flex()
-        .items_center()
-        .justify_center()
-        .text_size(px(12.))
-        .line_height(px(16.))
-        .text_color(theme.colors.text_muted)
-        .cursor_pointer()
-        .hover(|style| {
-            style
-                .bg(theme.colors.hover_bg)
-                .text_color(theme.colors.text_base)
+    let sizes = attachments
+        .iter()
+        .map(|attachment| match attachment.upload {
+            UploadState::Ready => Some(format_size(attachment.size)),
+            _ => None,
         })
-        .on_click(on_click)
-        .child("×")
+        .collect::<Vec<_>>();
+    let views = attachments
+        .iter()
+        .zip(sizes.iter())
+        .map(|(attachment, size)| AttachmentView {
+            id: attachment.id,
+            name: attachment.name.as_str(),
+            kind: match attachment.kind {
+                AttachmentKind::Image => AttachmentType::Image,
+                AttachmentKind::Document => AttachmentType::Document,
+                AttachmentKind::File => AttachmentType::File,
+            },
+            status: match attachment.upload {
+                UploadState::Ready => {
+                    AttachmentStatus::Ready(size.as_deref().unwrap_or_default())
+                }
+                UploadState::Failed => AttachmentStatus::Failed,
+                UploadState::Uploading(percent) => {
+                    AttachmentStatus::Uploading(percent)
+                }
+            },
+        })
+        .collect::<Vec<_>>();
+    ui::composer::attachments::render(theme, &views, on_remove)
 }
 
 fn format_size(size: u64) -> String {

@@ -1,18 +1,16 @@
 //! 连接服务器屏幕（对应 `packages/app/src/servers/connect/screen.tsx`）。
 
-use gpui::{
-    ClickEvent, Context, Div, Entity, FocusHandle, FontWeight, KeyDownEvent, Render, SharedString,
-    Window, div, prelude::*, px,
-};
+use gpui::{App, Context, Entity, FocusHandle, IntoElement, KeyDownEvent, Render, Window};
 
+use ui::servers::connect::{FieldKind, FieldView, FormField, ScreenAction, ScreenView};
 use ui::theme::Theme;
 
 use crate::navigation::{Navigation, Route};
 
 use super::connect::{
-    ConnectMethod, ServerConnectDraft, ServerConnectEffect, ServerConnectErrorContext,
-    ServerConnectEvent, ServerConnectField, ServerConnectState, ServerConnectSurface,
-    ServerConnectTarget, ServerConnectView, create_server_connect_state, select_server_connect_view,
+    ConnectMethod, ServerConnectEffect, ServerConnectErrorContext, ServerConnectEvent,
+    ServerConnectField, ServerConnectState, ServerConnectSurface, ServerConnectTarget,
+    ServerConnectView, create_server_connect_state, select_server_connect_view, server_field,
     transition_server_connect,
 };
 
@@ -22,6 +20,7 @@ pub struct ConnectScreen {
     link_focus: FocusHandle,
     url_focus: FocusHandle,
     password_focus: FocusHandle,
+    pending_effects: Vec<ServerConnectEffect>,
 }
 
 impl ConnectScreen {
@@ -37,6 +36,7 @@ impl ConnectScreen {
             link_focus: cx.focus_handle(),
             url_focus: cx.focus_handle(),
             password_focus: cx.focus_handle(),
+            pending_effects: Vec::new(),
         };
 
         cx.observe(&screen.navigation, |this, navigation, cx| {
@@ -61,6 +61,7 @@ impl ConnectScreen {
             self.state = create_server_connect_state(ServerConnectTarget::Connect {
                 url: url.clone(),
             });
+            self.pending_effects.clear();
             cx.notify();
         }
     }
@@ -88,6 +89,26 @@ impl ConnectScreen {
         self.state = transition.state;
         cx.notify();
         transition.effects
+    }
+
+    /// 取走界面动作产生、等待驱动层处理的副作用。
+    pub fn take_effects(&mut self) -> Vec<ServerConnectEffect> {
+        std::mem::take(&mut self.pending_effects)
+    }
+
+    /// 持久化失败时把已关闭的表单恢复为编辑态，保留原输入。
+    pub fn fail_save(&mut self, cx: &mut Context<Self>) {
+        let form = match &self.state {
+            ServerConnectState::Closed { form } => form.clone(),
+            _ => return,
+        };
+        self.state = ServerConnectState::Editing { form, error: None };
+        cx.notify();
+    }
+
+    fn dispatch_ui(&mut self, event: ServerConnectEvent, cx: &mut Context<Self>) {
+        let effects = self.dispatch(event, cx);
+        self.pending_effects.extend(effects);
     }
 
     fn focus_for(&self, field: ServerConnectField) -> &FocusHandle {
@@ -125,7 +146,7 @@ impl ConnectScreen {
 
         if key == "enter" || key == "return" {
             if view.can_submit {
-                self.dispatch(ServerConnectEvent::Submitted, cx);
+                self.dispatch_ui(ServerConnectEvent::Submitted, cx);
             }
             return;
         }
@@ -134,7 +155,7 @@ impl ConnectScreen {
             let mut value = self.field_value(field);
 
             if value.pop().is_some() {
-                self.dispatch(ServerConnectEvent::FieldChanged { field, value }, cx);
+                self.dispatch_ui(ServerConnectEvent::FieldChanged { field, value }, cx);
             }
             return;
         }
@@ -147,139 +168,28 @@ impl ConnectScreen {
             if !ch.is_empty() && !ch.chars().any(|ch| ch.is_control()) {
                 let mut value = self.field_value(field);
                 value.push_str(ch);
-                self.dispatch(ServerConnectEvent::FieldChanged { field, value }, cx);
+                self.dispatch_ui(ServerConnectEvent::FieldChanged { field, value }, cx);
             }
         }
     }
 
-    fn input_view(
-        &self,
-        theme: &Theme,
-        field: ServerConnectField,
-        label: &str,
-        placeholder: &str,
-        disabled: bool,
-        error_field: Option<ServerConnectField>,
-        cx: &mut Context<Self>,
-    ) -> Div {
-        let value = self.field_value(field);
-        let empty = value.is_empty();
-        let shown = if empty {
-            placeholder.to_string()
-        } else {
-            value
-        };
-        let invalid = error_field == Some(field);
-        let focus = self.focus_for(field).clone();
-        let id = format!("server-connect-{}", field.id());
-        let on_key = cx.listener(move |this, event: &KeyDownEvent, _, cx| {
-            this.on_field_key(field, event, cx);
-        });
-        let on_click = cx.listener(move |this, _: &ClickEvent, window, cx| {
-            let focus = this.focus_for(field).clone();
-            window.focus(&focus, cx);
-        });
+    fn handle_action(&mut self, action: ScreenAction, cx: &mut Context<Self>) {
+        match action {
+            ScreenAction::Submit => {
+                let view = self.view();
 
-        let input = div()
-            .id(SharedString::from(id))
-            .h(px(36.))
-            .px(px(10.))
-            .flex()
-            .items_center()
-            .rounded(theme.layout.menu_item_radius)
-            .border(px(1.))
-            .border_color(if invalid {
-                theme.colors.accent
-            } else {
-                theme.colors.hairline
-            })
-            .bg(theme.colors.raised_bg)
-            .text_size(px(13.))
-            .text_color(if empty {
-                theme.colors.text_muted
-            } else {
-                theme.colors.text_base
-            })
-            .when(!disabled, |el| {
-                el.track_focus(&focus)
-                    .on_key_down(on_key)
-                    .on_click(on_click)
-            })
-            .child(shown);
-
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(6.))
-            .child(
-                div()
-                    .text_size(px(12.))
-                    .text_color(theme.colors.text_secondary)
-                    .child(label.to_string()),
-            )
-            .child(input)
-    }
-
-    fn method_switch(
-        &self,
-        theme: &Theme,
-        draft: &ServerConnectDraft,
-        disabled: bool,
-        cx: &mut Context<Self>,
-    ) -> Div {
-        let is_password = draft.method == ConnectMethod::Password;
-        let next = if is_password {
-            ConnectMethod::Link
-        } else {
-            ConnectMethod::Password
-        };
-        let prompt = if is_password {
-            "有配对链接？"
-        } else {
-            "没有配对链接？"
-        };
-        let action = if is_password {
-            "使用配对链接"
-        } else {
-            "使用密码"
-        };
-        let on_click = cx.listener(move |this, _: &ClickEvent, _, cx| {
-            this.dispatch(
-                ServerConnectEvent::MethodChanged { method: next },
-                cx,
-            );
-        });
-
-        div()
-            .flex()
-            .flex_row()
-            .items_center()
-            .justify_end()
-            .gap(px(6.))
-            .text_size(px(13.))
-            .child(
-                div()
-                    .text_color(theme.colors.text_muted)
-                    .child(prompt),
-            )
-            .child(
-                div()
-                    .id("server-connect-method")
-                    .px(px(8.))
-                    .py(px(4.))
-                    .rounded(theme.layout.menu_item_radius)
-                    .text_color(if disabled {
-                        theme.colors.text_muted
-                    } else {
-                        theme.colors.accent
-                    })
-                    .when(!disabled, |el| {
-                        el.cursor_pointer()
-                            .hover(|style| style.bg(theme.colors.hover_bg))
-                            .on_click(on_click)
-                    })
-                    .child(action),
-            )
+                if !view.disabled && view.can_submit {
+                    self.dispatch_ui(ServerConnectEvent::Submitted, cx);
+                }
+            }
+            ScreenAction::ToggleMethod => {
+                let next = match self.state.draft().method {
+                    ConnectMethod::Password => ConnectMethod::Link,
+                    ConnectMethod::Link => ConnectMethod::Password,
+                };
+                self.dispatch_ui(ServerConnectEvent::MethodChanged { method: next }, cx);
+            }
+        }
     }
 }
 
@@ -289,7 +199,7 @@ impl Render for ConnectScreen {
         let view = self.view();
 
         if self.state.status() == super::connect::ServerConnectStatus::Closed {
-            return div().size_full().bg(theme.colors.main_bg);
+            return ui::servers::connect::closed(&theme);
         }
 
         let is_password = view.draft.method == ConnectMethod::Password;
@@ -298,148 +208,96 @@ impl Render for ConnectScreen {
         } else {
             "粘贴配对链接，或扫描服务器上的二维码。"
         };
-        let link_input = (!is_password).then(|| {
-            self.input_view(
-                &theme,
-                ServerConnectField::Link,
-                "配对链接",
-                "http://192.168.1.2:4096/auth/connect/…",
-                view.disabled,
-                view.error_field,
-                cx,
-            )
-        });
-        let url_input = is_password.then(|| {
-            self.input_view(
-                &theme,
+        let error_field = view.error_field;
+
+        let mut data: Vec<(
+            FieldKind,
+            ServerConnectField,
+            &'static str,
+            &'static str,
+            String,
+            Option<&'static str>,
+        )> = Vec::new();
+        if is_password {
+            data.push((
+                FieldKind::Url,
                 ServerConnectField::Url,
                 "服务器 URL",
                 "http://localhost:4096",
-                view.disabled,
-                view.error_field,
-                cx,
-            )
-        });
-        let password_input = is_password.then(|| {
-            self.input_view(
-                &theme,
+                self.field_value(ServerConnectField::Url),
+                None,
+            ));
+            data.push((
+                FieldKind::Password,
                 ServerConnectField::Password,
                 "密码（可选）",
                 "密码",
-                view.disabled,
-                view.error_field,
-                cx,
-            )
-        });
-        let on_submit = cx.listener(|this, _: &ClickEvent, _, cx| {
-            let view = this.view();
+                self.field_value(ServerConnectField::Password),
+                Some("留空可查看密码；密码可在服务器上运行 vulkara service get password 获取。"),
+            ));
+        } else {
+            data.push((
+                FieldKind::Link,
+                ServerConnectField::Link,
+                "配对链接",
+                "http://192.168.1.2:4096/auth/connect/…",
+                self.field_value(ServerConnectField::Link),
+                None,
+            ));
+        }
 
-            if !view.disabled && view.can_submit {
-                this.dispatch(ServerConnectEvent::Submitted, cx);
-            }
-        });
-        let method_switch = self.method_switch(&theme, &view.draft, view.disabled, cx);
-        let submit_label = if view.busy { "正在检查…" } else { "连接" };
-        let error = view.error.clone();
+        let fields: Vec<FormField<'_>> = data
+            .iter()
+            .map(|(kind, field, label, placeholder, value, hint)| {
+                let empty = value.is_empty();
+                FormField {
+                    kind: *kind,
+                    view: FieldView {
+                        id: format!("server-connect-{}", field.id()).into(),
+                        label,
+                        shown: if empty { placeholder } else { value.as_str() },
+                        empty,
+                        invalid: error_field == Some(*field),
+                        focus: self.focus_for(*field),
+                    },
+                    hint: *hint,
+                    error: None,
+                }
+            })
+            .collect();
 
-        div()
-            .size_full()
-            .flex()
-            .items_center()
-            .justify_center()
-            .bg(theme.colors.main_bg)
-            .text_color(theme.colors.text_base)
-            .child(
-                div()
-                    .w(px(420.))
-                    .flex()
-                    .flex_col()
-                    .gap(px(16.))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(6.))
-                            .child(
-                                div()
-                                    .text_size(px(20.))
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .child("连接到这台服务器"),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(13.))
-                                    .text_color(theme.colors.text_secondary)
-                                    .child(description),
-                            ),
-                    )
-                    .when_some(link_input, |el, input| el.child(input))
-                    .when_some(url_input, |el, input| el.child(input))
-                    .when_some(password_input, |el, input| {
-                        el.child(input).child(
-                            div()
-                                .text_size(px(11.))
-                                .text_color(theme.colors.text_muted)
-                                .child("留空可查看密码；密码可在服务器上运行 vulkara service get password 获取。"),
-                        )
-                    })
-                    .when_some(error, |el, message| {
-                        el.child(
-                            div()
-                                .text_size(px(12.))
-                                .text_color(theme.colors.accent)
-                                .child(message),
-                        )
-                    })
-                    .child(
-                        div()
-                            .id("server-connect-submit")
-                            .h(px(38.))
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .rounded(theme.layout.menu_item_radius)
-                            .bg(theme.colors.accent)
-                            .text_color(theme.colors.main_bg)
-                            .text_size(px(13.))
-                            .font_weight(FontWeight::MEDIUM)
-                            .when(view.disabled || !view.can_submit, |el| {
-                                el.opacity(0.4)
-                            })
-                            .when(!view.disabled && view.can_submit, |el| {
-                                el.cursor_pointer()
-                                    .hover(|style| style.opacity(0.9))
-                                    .on_click(on_submit)
-                            })
-                            .child(submit_label),
-                    )
-                    .child(method_switch)
-                    .when(!is_password, |el| {
-                        el.child(
-                            div()
-                                .flex()
-                                .flex_col()
-                                .gap(px(6.))
-                                .pt(px(4.))
-                                .child(
-                                    div()
-                                        .text_size(px(12.))
-                                        .text_color(theme.colors.text_muted)
-                                        .child("在服务器终端运行以下命令即可获取配对链接和二维码。"),
-                                )
-                                .child(
-                                    div()
-                                        .px(px(10.))
-                                        .py(px(8.))
-                                        .rounded(theme.layout.menu_item_radius)
-                                        .bg(theme.colors.active_bg)
-                                        .text_size(px(12.))
-                                        .text_color(theme.colors.text_base)
-                                        .child("vulkara pair"),
-                                ),
-                        )
-                    }),
-            )
+        let (method_prompt, method_action) = if is_password {
+            ("有配对链接？", "使用配对链接")
+        } else {
+            ("没有配对链接？", "使用密码")
+        };
+
+        let view = ScreenView {
+            description,
+            fields: &fields,
+            disabled: view.disabled,
+            can_submit: view.can_submit,
+            busy: view.busy,
+            error: view.error.as_deref(),
+            method_prompt,
+            method_action,
+            pair_hint: !is_password,
+        };
+
+        let weak = cx.weak_entity();
+        let on_action =
+            move |action: ScreenAction, _window: &mut Window, cx: &mut App| {
+                let _ = weak.update(cx, |screen, cx| screen.handle_action(action, cx));
+            };
+        let weak = cx.weak_entity();
+        let on_field_key =
+            move |kind: FieldKind, event: &KeyDownEvent, _window: &mut Window, cx: &mut App| {
+                let _ = weak.update(cx, |screen, cx| {
+                    screen.on_field_key(server_field(kind), event, cx);
+                });
+            };
+
+        ui::servers::connect::screen(&theme, &view, on_action, on_field_key)
     }
 }
 

@@ -12,3 +12,4 @@ tokio.workspace = true
 futures-util.workspace = true
 reqwest.workspace = true
 thiserror.workspace = true
+base64.workspace = true

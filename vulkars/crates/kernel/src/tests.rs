@@ -100,6 +100,7 @@ fn test_config() -> KernelConfig {
         database_path: None,
         config_directory: Some(isolated.join("project")),
         config_global_directory: Some(isolated.join("global")),
+        home_directory: Some(isolated.join("home")),
     }
 }
 

@@ -1,17 +1,16 @@
 //! shell 工具：同步执行命令，带超时与输出大小限制。
 
 use std::io::Read;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::Arc;
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 use serde::Deserialize;
 use serde_json::{Value, json};
-use vfs::{Path, VFS};
 
 use crate::error::KernelError;
-use crate::tool::{ToolDefinition, blocking, parse_args, vfs_error};
+use crate::tool::{ToolDefinition, blocking, parse_args};
 
 const DEFAULT_TIMEOUT_MS: u64 = 30_000;
 const MAX_TIMEOUT_MS: u64 = 300_000;
@@ -47,39 +46,27 @@ pub(super) fn definition() -> ToolDefinition {
     }
 }
 
-pub(super) async fn shell(
-    vfs: Arc<VFS>,
-    cwd: Path,
-    arguments: Value,
-) -> Result<String, KernelError> {
+pub(super) async fn shell(cwd: PathBuf, arguments: Value) -> Result<String, KernelError> {
     let args: ShellArgs = parse_args("shell", arguments)?;
     if args.command.trim().is_empty() {
         return Err(KernelError::InvalidRequest(
             "command must not be empty".to_owned(),
         ));
     }
-    blocking(move || run_shell(&vfs, &cwd, &args)).await
+    blocking(move || run_shell(&cwd, &args)).await
 }
 
-// shell 是进程执行而非文件访问，保留 std::process；若虚拟 cwd 能映射到宿主
-// 真实目录（如 LocalFS），就用它作为进程工作目录；MemoryFS 等纯虚拟后端
-// 没有宿主路径，保持继承当前进程目录。错误信息只带虚拟路径。
-fn run_shell(vfs: &VFS, cwd: &Path, args: &ShellArgs) -> Result<String, KernelError> {
+fn run_shell(cwd: &Path, args: &ShellArgs) -> Result<String, KernelError> {
     let timeout_ms = args
         .timeout_ms
         .unwrap_or(DEFAULT_TIMEOUT_MS)
         .clamp(1, MAX_TIMEOUT_MS);
-    let host_cwd = vfs
-        .host_path(cwd)
-        .map_err(|error| vfs_error("resolve working directory", cwd, error))?;
     let mut command = shell_command(&args.command);
     command
+        .current_dir(cwd)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    if let Some(dir) = host_cwd {
-        command.current_dir(dir);
-    }
     let mut child = command.spawn().map_err(|error| {
         KernelError::InvalidRequest(format!("failed to start shell command: {error}"))
     })?;

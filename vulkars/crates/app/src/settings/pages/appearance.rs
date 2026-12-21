@@ -1,6 +1,6 @@
 //! 外观设置分页（对应 `packages/app/src/settings/appearance/appearance.tsx`）。
 
-use gpui::{AnyElement, Context, IntoElement, div, prelude::*};
+use gpui::{AnyElement, Context, IntoElement, prelude::*};
 
 use ui::theme::Theme;
 
@@ -8,7 +8,9 @@ use crate::settings::model::ReduceMotion;
 use crate::settings::screen::ColorScheme;
 use crate::settings::Screen;
 
-use super::{action_button, chip, note, page_body, page_header, row, section, segmented};
+use super::{
+    action_button, chip, controls_row, note, page_body, page_header, row, section, segmented,
+};
 
 pub(crate) fn render(screen: &Screen, theme: &Theme, cx: &mut Context<Screen>) -> AnyElement {
     let appearance = screen.settings().appearance.clone();
@@ -141,11 +143,7 @@ fn font_row(
     } else {
         value.to_string()
     };
-    let mut controls = div()
-        .flex()
-        .items_center()
-        .gap_2()
-        .child(chip(theme, label));
+    let mut controls = controls_row().child(chip(theme, label));
     if !value.trim().is_empty() {
         controls = controls.child(action_button(
             theme,

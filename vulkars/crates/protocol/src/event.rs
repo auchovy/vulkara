@@ -274,6 +274,8 @@ pub enum Event {
         #[serde(rename = "credentialID")]
         credential_id: Option<CredentialId>,
     },
+    #[serde(rename = "plugin.updated")]
+    PluginUpdated {},
 }
 
 impl Event {
@@ -316,6 +318,7 @@ impl Event {
             Self::ModelUpdated {} => "model.updated",
             Self::CredentialUpdated {} => "credential.updated",
             Self::CredentialSwitched { .. } => "credential.switched",
+            Self::PluginUpdated {} => "plugin.updated",
         }
     }
 }

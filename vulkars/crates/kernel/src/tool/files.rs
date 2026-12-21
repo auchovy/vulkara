@@ -1,13 +1,13 @@
-//! 文件工具：read、write、edit；所有访问都经 [`VFS`]。
+//! 文件工具：read、write、edit。
 
-use std::sync::Arc;
+use std::fs;
+use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 use serde_json::{Value, json};
-use vfs::{Path, VFS};
 
 use crate::error::KernelError;
-use crate::tool::{ToolDefinition, blocking, parse_args, resolve_path, vfs_error};
+use crate::tool::{ToolDefinition, blocking, parse_args, path_error, resolve_path};
 
 const DEFAULT_READ_LINES: u64 = 2000;
 
@@ -104,38 +104,24 @@ pub(super) fn edit_definition() -> ToolDefinition {
     }
 }
 
-pub(super) async fn read(
-    vfs: Arc<VFS>,
-    cwd: Path,
-    arguments: Value,
-) -> Result<String, KernelError> {
+pub(super) async fn read(cwd: PathBuf, arguments: Value) -> Result<String, KernelError> {
     let args: ReadArgs = parse_args("read", arguments)?;
-    blocking(move || read_file(&vfs, &cwd, &args)).await
+    blocking(move || read_file(&cwd, &args)).await
 }
 
-pub(super) async fn write(
-    vfs: Arc<VFS>,
-    cwd: Path,
-    arguments: Value,
-) -> Result<String, KernelError> {
+pub(super) async fn write(cwd: PathBuf, arguments: Value) -> Result<String, KernelError> {
     let args: WriteArgs = parse_args("write", arguments)?;
-    blocking(move || write_file(&vfs, &cwd, &args)).await
+    blocking(move || write_file(&cwd, &args)).await
 }
 
-pub(super) async fn edit(
-    vfs: Arc<VFS>,
-    cwd: Path,
-    arguments: Value,
-) -> Result<String, KernelError> {
+pub(super) async fn edit(cwd: PathBuf, arguments: Value) -> Result<String, KernelError> {
     let args: EditArgs = parse_args("edit", arguments)?;
-    blocking(move || edit_file(&vfs, &cwd, &args)).await
+    blocking(move || edit_file(&cwd, &args)).await
 }
 
-fn read_file(vfs: &VFS, cwd: &Path, args: &ReadArgs) -> Result<String, KernelError> {
+fn read_file(cwd: &Path, args: &ReadArgs) -> Result<String, KernelError> {
     let path = resolve_path(cwd, &args.path)?;
-    let bytes = vfs
-        .read(&path)
-        .map_err(|error| vfs_error("read", &path, error))?;
+    let bytes = fs::read(&path).map_err(|error| path_error("read", &path, error))?;
     let content = decode_text(bytes, &path)?;
     let lines: Vec<&str> = content.lines().collect();
     let total = lines.len();
@@ -145,7 +131,8 @@ fn read_file(vfs: &VFS, cwd: &Path, args: &ReadArgs) -> Result<String, KernelErr
     let start = args.offset.unwrap_or(1).max(1);
     if start > total as u64 {
         return Err(KernelError::InvalidRequest(format!(
-            "offset {start} is out of range for `{path}` ({total} lines)"
+            "offset {start} is out of range for `{}` ({total} lines)",
+            path.display()
         )));
     }
     let limit = match args.limit {
@@ -168,45 +155,52 @@ fn read_file(vfs: &VFS, cwd: &Path, args: &ReadArgs) -> Result<String, KernelErr
     Ok(output)
 }
 
-fn write_file(vfs: &VFS, cwd: &Path, args: &WriteArgs) -> Result<String, KernelError> {
+fn write_file(cwd: &Path, args: &WriteArgs) -> Result<String, KernelError> {
     let path = resolve_path(cwd, &args.path)?;
-    vfs.write_with_parents(&path, args.content.as_bytes())
-        .map_err(|error| vfs_error("write", &path, error))?;
-    Ok(format!("Wrote {} bytes to {path}", args.content.len()))
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|error| path_error("create directory for", &path, error))?;
+    }
+    fs::write(&path, args.content.as_bytes()).map_err(|error| path_error("write", &path, error))?;
+    Ok(format!(
+        "Wrote {} bytes to {}",
+        args.content.len(),
+        path.display()
+    ))
 }
 
-fn edit_file(vfs: &VFS, cwd: &Path, args: &EditArgs) -> Result<String, KernelError> {
+fn edit_file(cwd: &Path, args: &EditArgs) -> Result<String, KernelError> {
     if args.old_string.is_empty() {
         return Err(KernelError::InvalidRequest(
             "old_string must not be empty".to_owned(),
         ));
     }
     let path = resolve_path(cwd, &args.path)?;
-    let bytes = vfs
-        .read(&path)
-        .map_err(|error| vfs_error("read", &path, error))?;
+    let bytes = fs::read(&path).map_err(|error| path_error("read", &path, error))?;
     let content = decode_text(bytes, &path)?;
     let occurrences = content.matches(&args.old_string).count();
     if occurrences == 0 {
         return Err(KernelError::InvalidRequest(format!(
-            "old_string not found in `{path}`"
+            "old_string not found in `{}`",
+            path.display()
         )));
     }
     if occurrences > 1 {
         return Err(KernelError::InvalidRequest(format!(
-            "old_string occurs {occurrences} times in `{path}`; include more context to make it unique"
+            "old_string occurs {occurrences} times in `{}`; include more context to make it unique",
+            path.display()
         )));
     }
     let updated = content.replacen(&args.old_string, &args.new_string, 1);
-    vfs.write(&path, updated.as_bytes())
-        .map_err(|error| vfs_error("write", &path, error))?;
+    fs::write(&path, updated.as_bytes()).map_err(|error| path_error("write", &path, error))?;
     Ok(format!(
-        "Edited {path} successfully ({} bytes)",
+        "Edited {} successfully ({} bytes)",
+        path.display(),
         updated.len()
     ))
 }
 
 fn decode_text(bytes: Vec<u8>, path: &Path) -> Result<String, KernelError> {
-    String::from_utf8(bytes)
-        .map_err(|_| KernelError::InvalidRequest(format!("file `{path}` is not valid UTF-8")))
+    String::from_utf8(bytes).map_err(|_| {
+        KernelError::InvalidRequest(format!("file `{}` is not valid UTF-8", path.display()))
+    })
 }

@@ -39,6 +39,26 @@ pub(crate) async fn read_json<T: DeserializeOwned>(response: Response) -> Result
         .map_err(|error| ClientError::Decode(format!("invalid JSON response: {error}")))
 }
 
+/// 把一次性的 SSE 响应体解析成多条 JSON 记录。
+pub(crate) async fn read_sse_json<T: DeserializeOwned>(
+    response: Response,
+) -> Result<Vec<T>, ClientError> {
+    let bytes = response
+        .bytes()
+        .await
+        .map_err(|error| ClientError::Transport(error.to_string()))?;
+    let mut parser = SseParser::default();
+    let frames = parser.push(&bytes);
+    frames
+        .into_iter()
+        .map(|frame| {
+            let payload = frame?;
+            serde_json::from_str(&payload)
+                .map_err(|error| ClientError::Decode(format!("invalid JSON response: {error}")))
+        })
+        .collect()
+}
+
 /// 从 `{ "error": string, "kind"?: string }` 提取错误消息；否则退回原文或状态短语。
 pub(crate) fn error_from_body(status: u16, body: &str) -> ClientError {
     if let Some((message, kind)) = extract_error(body) {

@@ -39,8 +39,14 @@ async fn run() -> Result<(), Box<dyn Error>> {
     let address = config.address();
     let kernel = Kernel::new(config.kernel).await?;
     let listener = TcpListener::bind(&address).await?;
-    println!("vulkars-server listening on http://{}", listener.local_addr()?);
-    server::serve(listener, kernel).await?;
+    let local = listener.local_addr()?;
+    println!("vulkars-server listening on http://{local}");
+    let options = server::ServerOptions {
+        password: config.password,
+        cors: config.cors,
+        urls: server::connection_urls(&config.host, local.port()),
+    };
+    server::serve_with_options(listener, kernel, options).await?;
     Ok(())
 }
 

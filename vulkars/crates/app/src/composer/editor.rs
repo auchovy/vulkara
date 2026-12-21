@@ -3,11 +3,17 @@
 //! 对应 Electron 侧 `packages/app/src/composer/editor/editor.tsx` 与
 //! `editor/interaction.ts` 里的输入部分；宿主管住焦点、鼠标与键盘事件。
 
-use gpui::{Div, KeyDownEvent, Stateful, div, prelude::*, px};
+use gpui::{
+    Div, ElementInputHandler, Entity, EntityInputHandler, FocusHandle, KeyDownEvent, Stateful,
+    canvas,
+};
 
+use ui::composer::editor::EditorView;
 use ui::theme::Theme;
 
 use super::model::Draft;
+
+pub(super) use ui::composer::editor::{LINE_HEIGHT, TEXT_SIZE};
 
 /// 编辑器按键处理后交给宿主的动作。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -99,103 +105,39 @@ fn typed_text(event: &KeyDownEvent) -> Option<String> {
 }
 
 /// 渲染受控编辑器；焦点、鼠标与键盘事件由宿主挂到返回元素上。
-pub fn render(
+/// 文本区域额外铺一层 input canvas，把系统输入法接到 `view` 的
+/// `EntityInputHandler` 实现上（候选窗定位依赖它的 bounds）。
+pub fn render<V: EntityInputHandler>(
     theme: &Theme,
     draft: &Draft,
     placeholder: &str,
     focused: bool,
+    focus_handle: &FocusHandle,
+    view: Entity<V>,
 ) -> Stateful<Div> {
-    let body = if draft.is_empty() {
-        placeholder_row(theme, placeholder, focused)
-    } else {
-        div()
-            .flex()
-            .flex_col()
-            .children(
-                display_lines(draft, focused).into_iter().map(|line| {
-                    div().h(px(22.)).flex().items_center().child(line)
-                }),
-            )
+    let focus_handle = focus_handle.clone();
+    let input_layer = canvas(
+        |_, _, _| {},
+        move |bounds, _, window, cx| {
+            window.handle_input(
+                &focus_handle,
+                ElementInputHandler::new(bounds, view.clone()),
+                cx,
+            );
+        },
+    );
+    let editor = EditorView {
+        text: draft.text(),
+        cursor: focused.then(|| draft.cursor()),
+        placeholder,
+        focused,
     };
 
-    let counts = format!(
-        "{} 字符 · {} 行",
-        draft.char_count(),
-        draft.line_count()
-    );
-
-    div()
-        .id("composer-editor")
-        .w_full()
-        .flex()
-        .flex_col()
-        .gap_1()
-        .p_3()
-        .bg(if focused {
-            theme.colors.active_bg
-        } else {
-            theme.colors.raised_bg
-        })
-        .when(!focused, |el| {
-            el.hover(|style| style.bg(theme.colors.hover_bg))
-        })
-        .text_size(px(14.))
-        .line_height(px(22.))
-        .text_color(theme.colors.text_base)
-        .cursor_text()
-        .child(body)
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .justify_between()
-                .child(
-                    div()
-                        .text_size(px(12.))
-                        .line_height(px(16.))
-                        .text_color(theme.colors.text_muted)
-                        .child("Enter 发送 · Shift+Enter 换行 · ↑↓ 历史"),
-                )
-                .child(
-                    div()
-                        .text_size(px(12.))
-                        .line_height(px(16.))
-                        .text_color(theme.colors.text_muted)
-                        .child(counts),
-                ),
-        )
-}
-
-fn placeholder_row(theme: &Theme, placeholder: &str, focused: bool) -> Div {
-    div()
-        .h(px(22.))
-        .flex()
-        .items_center()
-        .gap_1()
-        .when(focused, |el| {
-            el.child(div().text_color(theme.colors.accent).child("▏"))
-        })
-        .child(
-            div()
-                .text_color(theme.colors.text_muted)
-                .child(placeholder.to_string()),
-        )
-}
-
-/// 在光标处插入光标字符，保证选区与换行时的光标位置可见。
-fn display_lines(draft: &Draft, focused: bool) -> Vec<String> {
-    let cursor = draft.cursor();
-    let mut text = String::new();
-    for (index, ch) in draft.text().chars().enumerate() {
-        if focused && index == cursor {
-            text.push('▏');
-        }
-        text.push(ch);
-    }
-    if focused && cursor >= draft.char_count() {
-        text.push('▏');
-    }
-    text.split('\n').map(str::to_owned).collect()
+    ui::composer::editor::render(
+        theme,
+        &editor,
+        ui::composer::editor::input_layer(input_layer),
+    )
 }
 
 #[cfg(test)]

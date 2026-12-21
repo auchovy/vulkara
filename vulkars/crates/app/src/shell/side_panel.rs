@@ -1,16 +1,16 @@
 //! 右侧侧面板（对应 `packages/app/src/shell` 的右侧文件树、上下文与检查分区）。
 //!
-//! 保留无参的 [`render`] 供静态演示调用；实际窗口使用 [`SidePanel`] 实体，
-//! 持有分区的数据模型与展开、选中状态。
+//! 视觉组件位于 [`ui::side_panel`]，这里保留实体状态、数据投影与动作接线；
+//! 保留无参的 [`render`] 供静态演示调用，实际窗口使用 [`SidePanel`] 实体持有分区
+//! 数据模型与展开、选中状态。
 
-use gpui::{
-    AnyElement, App, ClickEvent, Context, Div, Entity, Render, Window, div, prelude::*, px,
+use gpui::{AnyElement, Context, Entity, Render, Window, prelude::*};
+
+use ui::side_panel::{
+    CheckItemView, CheckStatusView, ContextCardView, FileRowView,
+    SidePanelAction, SidePanelBody, SidePanelTab, SidePanelView,
 };
-
 use ui::theme::Theme;
-use ui::widgets;
-
-type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
 
 /// 侧面板的顶部分区。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -203,47 +203,148 @@ fn clear_selected(nodes: &mut [FileNode]) {
     }
 }
 
+fn walk_visible_file_nodes<'a>(
+    nodes: &'a [FileNode],
+    prefix: &mut Vec<usize>,
+    depth: usize,
+    visit: &mut dyn FnMut(&[usize], usize, &'a FileNode),
+) {
+    for (index, node) in nodes.iter().enumerate() {
+        prefix.push(index);
+        visit(prefix.as_slice(), depth, node);
+        if let FileNode::Directory(directory) = node {
+            if directory.expanded {
+                walk_visible_file_nodes(&directory.children, prefix, depth + 1, visit);
+            }
+        }
+        prefix.pop();
+    }
+}
+
 /// 展平可见文件树：折叠目录的子节点不进入列表。
 pub fn visible_file_rows(nodes: &[FileNode]) -> Vec<FileDisplayRow> {
-    fn collect(
+    let mut rows = Vec::new();
+    let mut prefix = Vec::new();
+    walk_visible_file_nodes(nodes, &mut prefix, 0, &mut |path, depth, node| {
+        rows.push(match node {
+            FileNode::Directory(directory) => FileDisplayRow {
+                path: path.to_vec(),
+                depth,
+                name: directory.name.clone(),
+                directory: true,
+                expanded: directory.expanded,
+                selected: false,
+            },
+            FileNode::File(file) => FileDisplayRow {
+                path: path.to_vec(),
+                depth,
+                name: file.name.clone(),
+                directory: false,
+                expanded: false,
+                selected: file.selected,
+            },
+        });
+    });
+    rows
+}
+
+/// 投影借用式渲染行，名字直接借用模型，不复制字符串与路径。
+fn project_file_rows(nodes: &[FileNode]) -> Vec<FileRowView<'_>> {
+    let mut rows = Vec::new();
+    let mut prefix = Vec::new();
+    walk_visible_file_nodes(nodes, &mut prefix, 0, &mut |_path, depth, node| {
+        rows.push(match node {
+            FileNode::Directory(directory) => FileRowView {
+                depth,
+                name: &directory.name,
+                directory: true,
+                expanded: directory.expanded,
+                loading: false,
+                selected: false,
+            },
+            FileNode::File(file) => FileRowView {
+                depth,
+                name: &file.name,
+                directory: false,
+                expanded: false,
+                loading: false,
+                selected: file.selected,
+            },
+        });
+    });
+    rows
+}
+
+/// 按可见行下标找回节点路径，只在点击时执行。
+fn visible_path_at(nodes: &[FileNode], target: usize) -> Option<Vec<usize>> {
+    fn search(
         nodes: &[FileNode],
         prefix: &mut Vec<usize>,
-        depth: usize,
-        out: &mut Vec<FileDisplayRow>,
-    ) {
+        cursor: &mut usize,
+        target: usize,
+    ) -> Option<Vec<usize>> {
         for (index, node) in nodes.iter().enumerate() {
             prefix.push(index);
-            match node {
-                FileNode::Directory(directory) => {
-                    out.push(FileDisplayRow {
-                        path: prefix.clone(),
-                        depth,
-                        name: directory.name.clone(),
-                        directory: true,
-                        expanded: directory.expanded,
-                        selected: false,
-                    });
-                    if directory.expanded {
-                        collect(&directory.children, prefix, depth + 1, out);
+            if *cursor == target {
+                let path = prefix.clone();
+                prefix.pop();
+                return Some(path);
+            }
+            *cursor += 1;
+            if let FileNode::Directory(directory) = node {
+                if directory.expanded {
+                    if let Some(path) =
+                        search(&directory.children, prefix, cursor, target)
+                    {
+                        prefix.pop();
+                        return Some(path);
                     }
                 }
-                FileNode::File(file) => out.push(FileDisplayRow {
-                    path: prefix.clone(),
-                    depth,
-                    name: file.name.clone(),
-                    directory: false,
-                    expanded: false,
-                    selected: file.selected,
-                }),
             }
             prefix.pop();
         }
+        None
     }
-
-    let mut rows = Vec::new();
     let mut prefix = Vec::new();
-    collect(nodes, &mut prefix, 0, &mut rows);
-    rows
+    let mut cursor = 0;
+    search(nodes, &mut prefix, &mut cursor, target)
+}
+
+fn section_tabs() -> [SidePanelTab<'static>; 3] {
+    SidePanelSection::ALL.map(|section| SidePanelTab {
+        key: section.key(),
+        label: section.label(),
+        icon: None,
+        closable: true,
+    })
+}
+
+fn active_tab_index(section: SidePanelSection) -> Option<usize> {
+    SidePanelSection::ALL
+        .iter()
+        .position(|candidate| *candidate == section)
+}
+
+fn check_views(checks: &[CheckItem]) -> Vec<CheckItemView<'_>> {
+    checks
+        .iter()
+        .map(|item| CheckItemView {
+            label: &item.label,
+            status: match item.status {
+                CheckStatus::Passed => CheckStatusView::Passed,
+                CheckStatus::Failed => CheckStatusView::Failed,
+                CheckStatus::Pending => CheckStatusView::Pending,
+            },
+        })
+        .collect()
+}
+
+fn context_view(context: Option<&ContextSummary>) -> Option<ContextCardView<'_>> {
+    context.map(|summary| ContextCardView {
+        model: summary.model.as_deref(),
+        usage: summary.usage.as_deref(),
+        notes: &summary.notes,
+    })
 }
 
 /// 观察模型变化的侧面板实体。
@@ -271,32 +372,36 @@ impl SidePanel {
         cx.notify();
     }
 
-    fn section_handler(
-        &self,
-        cx: &mut Context<Self>,
-        section: SidePanelSection,
-    ) -> ClickHandler {
-        Box::new(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-            if this.model.set_section(section) {
-                cx.notify();
+    fn apply_action(&mut self, action: SidePanelAction, cx: &mut Context<Self>) {
+        match action {
+            SidePanelAction::SelectTab(index) => {
+                let Some(section) = SidePanelSection::ALL.get(index).copied() else {
+                    return;
+                };
+                if self.model.set_section(section) {
+                    cx.notify();
+                }
             }
-        }))
-    }
-
-    fn row_handler(&self, cx: &mut Context<Self>, row: &FileDisplayRow) -> ClickHandler {
-        let path = row.path.clone();
-        if row.directory {
-            Box::new(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                if this.model.toggle_directory(&path) {
+            SidePanelAction::ToggleDirectory(row) => {
+                let Some(path) = visible_path_at(&self.model.files, row) else {
+                    return;
+                };
+                if self.model.toggle_directory(&path) {
                     cx.notify();
                 }
-            }))
-        } else {
-            Box::new(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                if this.model.select_file(&path) {
+            }
+            SidePanelAction::SelectFile(row) => {
+                let Some(path) = visible_path_at(&self.model.files, row) else {
+                    return;
+                };
+                if self.model.select_file(&path) {
                     cx.notify();
                 }
-            }))
+            }
+            // 新建、关闭与面板开关由外层面板宿主接线；当前模型只维护固定三个分区。
+            SidePanelAction::CloseTab(_)
+            | SidePanelAction::NewTab
+            | SidePanelAction::TogglePanel => {}
         }
     }
 }
@@ -310,57 +415,25 @@ impl Default for SidePanel {
 impl Render for SidePanel {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::from_appearance(window.appearance());
-        let tabs = SidePanelSection::ALL
-            .into_iter()
-            .map(|section| {
-                let handler = self.section_handler(cx, section);
-                section_tab(
-                    &theme,
-                    section,
-                    self.model.section == section,
-                    Some(handler),
-                )
-            })
-            .collect::<Vec<_>>();
-
-        let content = match self.model.section {
-            SidePanelSection::Files => {
-                let rows = visible_file_rows(&self.model.files);
-                let view = if rows.is_empty() {
-                    empty_hint(&theme, "还没有打开的文件。")
-                } else {
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap_0p5()
-                        .children(rows.iter().map(|row| {
-                            let handler = self.row_handler(cx, row);
-                            file_row(&theme, row, Some(handler))
-                        }))
-                };
-                view.into_any_element()
-            }
-            SidePanelSection::Context => match &self.model.context {
-                Some(summary) => context_summary(&theme, summary).into_any_element(),
-                None => empty_hint(&theme, "当前会话还没有上下文摘要。").into_any_element(),
-            },
-            SidePanelSection::Checks => {
-                if self.model.checks.is_empty() {
-                    empty_hint(&theme, "还没有检查结果。").into_any_element()
-                } else {
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap_1()
-                        .children(self.model.checks.iter().map(|item| {
-                            check_row(&theme, item)
-                        }))
-                        .into_any_element()
-                }
-            }
+        let tabs = section_tabs();
+        let rows = project_file_rows(&self.model.files);
+        let checks = check_views(&self.model.checks);
+        let context = context_view(self.model.context.as_ref());
+        let body = match self.model.section {
+            SidePanelSection::Files => SidePanelBody::Files(&rows),
+            SidePanelSection::Context => SidePanelBody::Context(context),
+            SidePanelSection::Checks => SidePanelBody::Checks(&checks),
         };
-
-        panel_shell(&theme, tabs, content).into_any_element()
+        let view = SidePanelView {
+            width: theme.layout.side_panel_width,
+            tabs: &tabs,
+            active_tab: active_tab_index(self.model.section),
+            body,
+        };
+        let this = cx.weak_entity();
+        ui::side_panel::render(&theme, &view, move |action, _window, cx| {
+            let _ = this.update(cx, |this, cx| this.apply_action(action, cx));
+        })
     }
 }
 
@@ -371,208 +444,22 @@ pub fn render(theme: &Theme) -> AnyElement {
 
 /// 用给定模型静态渲染侧面板；交互版本使用 [`SidePanel`] 实体。
 pub fn render_with(theme: &Theme, model: &SidePanelModel) -> AnyElement {
-    let tabs = SidePanelSection::ALL
-        .into_iter()
-        .map(|section| section_tab(theme, section, model.section == section, None))
-        .collect::<Vec<_>>();
-    let content = match model.section {
-        SidePanelSection::Files => {
-            let rows = visible_file_rows(&model.files);
-            if rows.is_empty() {
-                empty_hint(theme, "还没有打开的文件。").into_any_element()
-            } else {
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap_0p5()
-                    .children(rows.iter().map(|row| file_row(theme, row, None)))
-                    .into_any_element()
-            }
-        }
-        SidePanelSection::Context => match &model.context {
-            Some(summary) => context_summary(theme, summary).into_any_element(),
-            None => empty_hint(theme, "当前会话还没有上下文摘要。").into_any_element(),
-        },
-        SidePanelSection::Checks => {
-            if model.checks.is_empty() {
-                empty_hint(theme, "还没有检查结果。").into_any_element()
-            } else {
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap_1()
-                    .children(model.checks.iter().map(|item| check_row(theme, item)))
-                    .into_any_element()
-            }
-        }
+    let tabs = section_tabs();
+    let rows = project_file_rows(&model.files);
+    let checks = check_views(&model.checks);
+    let context = context_view(model.context.as_ref());
+    let body = match model.section {
+        SidePanelSection::Files => SidePanelBody::Files(&rows),
+        SidePanelSection::Context => SidePanelBody::Context(context),
+        SidePanelSection::Checks => SidePanelBody::Checks(&checks),
     };
-    panel_shell(theme, tabs, content).into_any_element()
-}
-
-fn panel_shell(theme: &Theme, tabs: Vec<AnyElement>, content: AnyElement) -> Div {
-    div()
-        .w(theme.layout.side_panel_width)
-        .h_full()
-        .flex_shrink_0()
-        .flex()
-        .flex_col()
-        .bg(theme.colors.main_bg)
-        .border_l_1()
-        .border_color(theme.colors.hairline)
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .gap_1()
-                .h(theme.layout.titlebar_height)
-                .px_4()
-                .border_b_1()
-                .border_color(theme.colors.hairline)
-                .children(tabs),
-        )
-        .child(
-            div()
-                .flex_1()
-                .min_h(px(0.))
-                .flex()
-                .flex_col()
-                .px_2()
-                .py_2()
-                .overflow_hidden()
-                .child(content),
-        )
-}
-
-fn section_tab(
-    theme: &Theme,
-    section: SidePanelSection,
-    selected: bool,
-    on_click: Option<ClickHandler>,
-) -> AnyElement {
-    let el = div()
-        .id(format!("side-panel-tab-{}", section.key()))
-        .when_some(on_click, |el, handler| el.on_click(handler))
-        .child(widgets::tab_chip(theme, section.label(), selected));
-    el.into_any_element()
-}
-
-fn file_row(
-    theme: &Theme,
-    row: &FileDisplayRow,
-    on_click: Option<ClickHandler>,
-) -> AnyElement {
-    let icon = if row.directory {
-        if row.expanded {
-            "▾"
-        } else {
-            "▸"
-        }
-    } else {
-        "·"
+    let view = SidePanelView {
+        width: theme.layout.side_panel_width,
+        tabs: &tabs,
+        active_tab: active_tab_index(model.section),
+        body,
     };
-    let el = div()
-        .id(format!("side-panel-file-{:?}", row.path))
-        .h(theme.layout.sidebar_row_height)
-        .flex()
-        .items_center()
-        .gap_2()
-        .pl(px(8.) + px(12. * row.depth as f32))
-        .pr_2()
-        .rounded(px(8.))
-        .text_size(px(13.))
-        .text_color(if row.selected {
-            theme.colors.text_base
-        } else {
-            theme.colors.text_row
-        })
-        .when(row.selected, |el| el.bg(theme.colors.raised_bg))
-        .when(on_click.is_some(), |el| {
-            el.cursor_pointer()
-                .hover(|style| style.bg(theme.colors.hover_bg))
-        })
-        .child(
-            div()
-                .w(px(12.))
-                .flex_shrink_0()
-                .text_size(px(11.))
-                .text_color(theme.colors.text_muted)
-                .child(icon),
-        )
-        .child(div().min_w(px(0.)).overflow_hidden().child(row.name.clone()));
-    match on_click {
-        Some(handler) => el.on_click(handler).into_any_element(),
-        None => el.into_any_element(),
-    }
-}
-
-fn context_summary(theme: &Theme, summary: &ContextSummary) -> Div {
-    div()
-        .flex()
-        .flex_col()
-        .gap_2()
-        .rounded(px(12.))
-        .border_1()
-        .border_color(theme.colors.hairline)
-        .bg(theme.colors.titlebar_bg)
-        .p_3()
-        .when_some(summary.model.as_ref(), |el, model| {
-            el.child(
-                div()
-                    .text_size(px(12.))
-                    .text_color(theme.colors.text_base)
-                    .child(model.clone()),
-            )
-        })
-        .when_some(summary.usage.as_ref(), |el, usage| {
-            el.child(
-                div()
-                    .text_size(px(12.))
-                    .text_color(theme.colors.text_muted)
-                    .child(usage.clone()),
-            )
-        })
-        .children(summary.notes.iter().map(|note| {
-            div()
-                .text_size(px(12.))
-                .line_height(px(18.))
-                .text_color(theme.colors.text_secondary)
-                .child(note.clone())
-        }))
-}
-
-fn check_row(theme: &Theme, item: &CheckItem) -> Div {
-    let (dot, status_color) = match item.status {
-        CheckStatus::Passed => (theme.colors.success, theme.colors.text_secondary),
-        CheckStatus::Failed => (theme.colors.danger, theme.colors.danger),
-        CheckStatus::Pending => (theme.colors.text_muted, theme.colors.text_muted),
-    };
-    div()
-        .h(theme.layout.sidebar_row_height)
-        .flex()
-        .items_center()
-        .gap_2()
-        .px_2()
-        .rounded(px(8.))
-        .text_size(px(13.))
-        .text_color(theme.colors.text_row)
-        .child(div().size(px(6.)).rounded_full().bg(dot))
-        .child(div().flex_1().min_w(px(0.)).child(item.label.clone()))
-        .child(
-            div()
-                .text_size(px(11.))
-                .text_color(status_color)
-                .child(item.status.label()),
-        )
-}
-
-fn empty_hint(theme: &Theme, text: &'static str) -> Div {
-    div()
-        .px_2()
-        .py_3()
-        .text_size(px(12.))
-        .line_height(px(18.))
-        .text_color(theme.colors.text_muted)
-        .child(text)
+    ui::side_panel::render_static(theme, &view).into_any_element()
 }
 
 /// 侧面板实体的别名，便于驱动层直接持有它。

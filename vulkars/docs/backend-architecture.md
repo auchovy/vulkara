@@ -18,10 +18,10 @@
 - 外部调用边界：模型 provider 适配只在 `kernel::provider`，工具外部动作只在
   `kernel::tool` 的执行接口；两者对外均不可见（`pub(crate)`），由 `kernel`
   公开的 `Kernel` 句柄统一触发。
-- 文件访问边界：工具层（read/write/edit/glob/grep）一律通过 `vfs::VFS` 与
-  `vfs::Path` 访问文件，禁止直接使用 `std::fs` 操作宿主文件系统；宿主目录由
-  `LocalFS` 挂载到虚拟路径，测试用 `MemoryFS`。`vfs` 缺少的能力交 VFS 层评审
-  补齐，而不是在工具里绕过。
+- 文件访问边界：工具层（read/write/edit/glob/grep）直接使用 `std::fs` 访问
+  工作目录，路径统一经 `resolve_path` 规范化并限制在工作目录内（`..` 越界
+  视为非法路径）；遍历跳过符号链接与 `.git`/`target`。工具测试使用临时目录
+  隔离宿主环境。
 - 依赖方向：`protocol` ← `kernel` ← `server`；`protocol` ← `client`；
   `app` 依赖 `client`、`ui`、`protocol`。
 
@@ -42,7 +42,6 @@
 | crate | 状态 | 职责 |
 | --- | --- | --- |
 | `protocol` | 已补齐核心契约 | 共享契约：ID、消息、事件、权限、会话、模型、配置、工作区等 |
-| `vfs` | 已有（工具接入评审完成） | 虚拟文件系统：`VFS`/`Path`/`Backend`/`LocalFS`/`MemoryFS`；工具层唯一文件访问入口 |
 | `kernel` | 阶段 1/2 已实现 | 唯一 AI 活动与外部调用内核：命令入口、事件、回合执行、provider 目录/协议适配/模型探测、模型目录/解析/重试、配置/凭据/账号/shell、工具、权限、会话、SQLite 存储 |
 | `server` | 核心 + 阶段 2 端点已实现 | axum HTTP 路由 + SSE 事件流 + `LocationResponse` 包装；鉴权/配对/CORS 待补齐；只调用 `kernel`/只读查询 |
 | `client` | 核心 + 阶段 2 API 已实现 | 与本地 `server` 的 HTTP/SSE 客户端（info/session/permission/event/config/provider/model/credential），供 `app` 使用 |
@@ -51,26 +50,13 @@
 | `platform` | 已有 | 桌面平台层：窗口、菜单、单实例、深链、更新 |
 | `app` / `ui` | 已有 | GPUI 界面，不直接接触后端存储或模型 |
 
-### 3.1 VFS 接口约定
+### 3.1 工具层路径约定
 
-工具层持有的 `vfs::VFS` 约定（由 VFS 会话评审后确定）：
-
-- `vfs::Path`：规范化 POSIX 风格虚拟绝对路径；`resolve` 对绝对路径忽略基准，
-  虚拟路径输入统一一次 `cwd.resolve(input)`；`strip_prefix(&base)` 按组件边界
-  返回相对后缀（相等返回 `Some("")`，不匹配 `None`）。
-- `VFS::write` 保持「父目录必须存在」的严格语义；`VFS::write_with_parents` 做
-  只读检查 + 自动建父目录 + 写入，供 `write` 工具使用。
-- `LocalFS` 挂载真实目录并拒绝越界（含符号链接/junction/驱动器前缀段）；
-  `LocalFS::root()` 与 `VFS::host_path(&Path)` 返回宿主真实路径，`MemoryFS`
-  等纯虚拟后端返回 `None`（`shell` 工具据此设置进程 cwd，且不向模型暴露
-  真实路径）。
-- `VFS::try_exists` 把 `NotFound`（含无挂载覆盖）视为 `false`，其它错误原样
-  返回；`exists` 保留为错误一律视为 `false` 的便捷方法。
-- `FileKind` 有 `File`/`Directory`/`Symlink`：`read_dir` 不跟随条目链接（Unix
-  symlink、Windows junction 均列为 `Symlink`），`stat` 仍跟随链接；工具层遍历
-  对 `Directory` 入栈、对 `File` 处理、`Symlink` 跳过，不会产生链接循环。
-- `VFS::walk`/glob/grep 不放进 vfs：忽略目录、大小阈值、非 UTF-8 跳过、
-  结果上限属于工具层策略，工具层基于 `VFS::read_dir` 组合。
+- 相对路径基于工作目录解析；绝对路径必须落在工作目录内。
+- `resolve_path` 消解 `.`/`..` 后校验前缀，越界或含 `\0` 的参数视为非法路径。
+- 文件工具直接调用 `std::fs`，`write` 自动创建缺失父目录；遍历跳过符号链接
+  与 `.git`/`target` 目录，防止越界和循环。
+- `shell` 以工作目录为进程 cwd；其子进程的文件操作不经过工具层。
 
 ## 4. kernel 内部模块（单一职责）
 
@@ -86,7 +72,7 @@
 | shell | `shell.rs` | 可用 shell 发现与选项列表 | `pub(crate)` |
 | 模型 | `model/` | `mod.rs`（`ModelRequest`、`ModelStreamEvent`）、`catalog.rs`（可用/默认/小模型与类型过滤）、`resolver.rs`（变体、凭据、设置与协议族解析）、`retry.rs`（通用与 one-shot 重试策略） | `pub(crate)` |
 | 模型适配 | `provider/` | `mod.rs`（协议族与 adapter 选择）、`catalog.rs`（provider 目录与模型合并）、`openai.rs`/`anthropic.rs`（HTTP 流式适配）、`http.rs`（超时与错误分类）、`models.rs`（`GET {baseURL}/models` 探测）、`overlays.rs`（覆盖合并）、`sse.rs`（SSE 解码）；**唯一模型外部出口** | `pub(crate)` |
-| 工具 | `tool.rs`、`tool/` | `ToolDefinition`/`ToolCatalog`、`ToolExecutor` 执行边界、本地工具执行器 `LocalToolExecutor`（`read`/`write`/`edit`/`glob`/`grep`/`shell`，文件操作只经 `vfs::VFS`） | 类型 `pub` 但执行器 `pub(crate)` |
+| 工具 | `tool.rs`、`tool/` | `ToolDefinition`/`ToolCatalog`、`ToolExecutor` 执行边界、本地工具执行器 `LocalToolExecutor`（`read`/`write`/`edit`/`glob`/`grep`/`shell`，经 `resolve_path` 限制在工作目录内） | 类型 `pub` 但执行器 `pub(crate)` |
 | 权限 | `permission.rs` | 挂起权限请求登记表、按会话答复/撤回、`oneshot` 等待 | `pub(crate)` |
 | 会话 | `session.rs` | 会话信息 + 消息时间线，追加与快照 | `pub(crate)` |
 | 存储 | `store.rs`、`store/` | `SessionStore` trait + `MemoryStore` + `SqliteStore`（rusqlite；完整 41 表 schema 迁移、旧库升级、会话/消息 part、KV、事件、inbox、turn diff；按 `database_path` 接入 runtime） | `pub(crate)` |
@@ -95,10 +81,10 @@
 | ID/时钟 | `ids.rs`、`clock.rs` | 本地生成 `ses_`/`msg_`/`trn_`/`per_`/`cred_` 等 ID，Unix 毫秒时间戳 | `pub(crate)` |
 | 测试 | `tests.rs` | 内核单元测试（假 provider、内存 store、权限审批、取消） | `cfg(test)` |
 
-工作区挂载：`runtime::start` 按 `KernelConfig::workspace_root` 构建 `vfs::VFS`：
-配置宿主目录时用 `LocalFS` 挂载到 `/workspace`，未配置时挂载 `MemoryFS`（纯内存
-沙箱，不触碰宿主文件）；工具执行器使用 `LocalToolExecutor::catalog()` 与
-`LocalToolExecutor::new(Arc<VFS>)`，相对路径基于 `/workspace`。
+工作目录：`runtime::start` 解析 `KernelConfig::workspace_root`：配置时校验并
+规范化宿主目录，未配置时退回进程当前目录；工具执行器使用
+`LocalToolExecutor::catalog()` 与 `LocalToolExecutor::new(PathBuf)`，相对路径
+基于该工作目录。
 
 事件合同：`protocol::event::Event` 现有 31 个事件变体：核心 11 种
 （`session.created`、`session.message.appended`、`session.turn.started`、
@@ -396,18 +382,18 @@ part、KV、durable 事件、inbox、turn diff、凭据与账号读写；`Memory
 | 子 agent | 负责目录 | 任务 | 状态 |
 | --- | --- | --- | --- |
 | `agent-protocol` | `crates/protocol/src/**` | 补全共享契约类型：config、agent、model/provider、权限规则、工作区/项目、设置、31 个事件、错误响应、`ServerInfo` | 完成 |
-| `agent-tools` | `crates/kernel/src/tool*.rs`、`tool/` | 本地工具执行器与内置工具（read/write/edit/glob/grep/shell），文件操作改经 `vfs::VFS`，测试用 `MemoryFS` | 完成（同步 VFS 新增 API） |
+| `agent-tools` | `crates/kernel/src/tool*.rs`、`tool/` | 本地工具执行器与内置工具（read/write/edit/glob/grep/shell），直接经 `std::fs` 访问工作目录，测试用临时目录隔离 | 完成 |
 | `agent-store` | `crates/kernel/src/store*.rs`、`store/` | `SqliteStore`（rusqlite）实现 `SessionStore` + 单测 | 完成（已接入 runtime） |
 | `agent-server` | `crates/server/src/**` | axum 核心 8 端点与 SSE `/api/event`、统一错误映射、9 个集成测试 | 完成 |
 | `agent-client` | `crates/client/src/**` | `Client` HTTP 方法、增量 SSE 解析 `EventStream`、`ClientError`、8 个单测 | 完成 |
-| 主 agent | `kernel/{runtime,config,tests}.rs`、文档 | 接入 `LocalToolExecutor` 与按配置挂载的 `VFS`、更新文档、统一验证 | 完成 |
+| 主 agent | `kernel/{runtime,config,tests}.rs`、文档 | 接入 `LocalToolExecutor` 与工作目录解析、更新文档、统一验证 | 完成 |
 
 并发约定：
 
 - 每个子 agent 只改自己表中的文件；跨模块通过已定义的 `pub(crate)` 接口对接，
   需要改公共接口时先停下来说明。
 - 所有子 agent 完成后由主 agent 统一执行 `cargo check --workspace` 与
-  `cargo test -p kernel -p server -p client -p vfs -p protocol` 并整合。
+  `cargo test -p kernel -p server -p client -p protocol` 并整合。
 
 ### 阶段 1.5（整合项）
 

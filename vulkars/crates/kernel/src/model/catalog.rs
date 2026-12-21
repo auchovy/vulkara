@@ -6,7 +6,6 @@ use protocol::model::{ModelInfo, ModelRef, ModelStatus, ProviderId};
 
 use crate::provider::{merge_compatibility, merge_headers, merge_overlay, model_settings, ProviderCatalog};
 
-#[allow(dead_code)] // 后续压缩/标题生成的小模型解析使用。
 const SMALL_FAMILIES: [&str; 4] = ["gpt-luna", "gemini-flash-lite", "gemini-flash", "claude-haiku"];
 
 /// 某个位置下可用的模型快照。
@@ -137,7 +136,6 @@ impl ModelCatalog {
     }
 
     /// `Model.small(providerID)`：按家族优先顺序找活跃文本小模型。
-    #[allow(dead_code)] // 后续压缩/标题生成使用。
     pub(crate) fn small(&self, provider_id: &ProviderId) -> Option<&ModelInfo> {
         let models: Vec<&ModelInfo> = self
             .available

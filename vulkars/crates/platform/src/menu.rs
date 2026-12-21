@@ -261,6 +261,11 @@ static FILE_ITEMS: &[Entry] = &[
             .accel(Platform::Macos, "cmd-n"),
     ),
     Entry::Item(
+        Item::new("file.open", "打开文件…")
+            .accel(Platform::Macos, "cmd-o")
+            .accel(Platform::Windows, "ctrl-o"),
+    ),
+    Entry::Item(
         Item::new("settings.open", "设置")
             .command(Command::SettingsOpen)
             .accel(Platform::Macos, "cmd-,")
