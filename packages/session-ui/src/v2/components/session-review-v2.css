@@ -236,6 +236,13 @@
   overflow: hidden;
 }
 
+/* A file's diff preview matches the artifact viewer's surface, including the Pierre canvas it hosts. */
+[data-component="session-review-v2"]
+  [data-slot="session-review-v2-preview"]:has(> [data-slot="session-review-v2-file-header"]) {
+  background: var(--v2-background-bg-layer-01);
+  --vulkara-diffs-bg: var(--v2-background-bg-layer-01);
+}
+
 [data-component="session-review-v2"] [data-slot="session-review-v2-toolbar"] {
   box-sizing: border-box;
   display: flex;
@@ -376,7 +383,7 @@
   position: relative;
   flex-shrink: 0;
   margin-inline-start: auto;
-  background-color: var(--v2-background-bg-base);
+  background-color: var(--v2-background-bg-layer-01);
 
   &::before {
     content: "";
@@ -387,11 +394,11 @@
     width: 16px;
     z-index: 1;
     pointer-events: none;
-    background: linear-gradient(90deg, transparent, var(--v2-background-bg-base));
+    background: linear-gradient(90deg, transparent, var(--v2-background-bg-layer-01));
   }
 
   &:dir(rtl)::before {
-    background: linear-gradient(270deg, transparent, var(--v2-background-bg-base));
+    background: linear-gradient(270deg, transparent, var(--v2-background-bg-layer-01));
   }
 
   &::after {
@@ -401,7 +408,7 @@
     inset-inline: 0 -16px;
     z-index: 0;
     pointer-events: none;
-    background-color: var(--v2-background-bg-base);
+    background-color: var(--v2-background-bg-layer-01);
   }
 
   [data-component="diff-changes"] {
