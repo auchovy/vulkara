@@ -1,53 +1,24 @@
 //! 探索市场的目录模型与纯逻辑（对应 `packages/app/src/explore/catalog.ts`、`route.tsx`、`skills.tsx`）。
+//!
+//! 插件、技能与市场条目共用 `protocol::plugin` 的 vkx 类型；这里只保留界面投影与展示辅助。
+
+use protocol::id::PluginId;
+
+pub use protocol::plugin::{
+    Category, ManifestRuntime, PluginDisplay, PluginFeatures, PluginInfo, PluginLocalVersion,
+    PluginSource, PluginState, SkillBrief,
+};
 
 /// 客户端定义的插件/技能分类，顺序即市场的展示顺序。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Category {
-    Automation,
-    Productivity,
-    Design,
-    DeveloperTools,
-    Data,
-}
+pub const CATEGORIES: [Category; 5] = Category::ALL;
 
-pub const CATEGORIES: [Category; 5] = [
-    Category::Automation,
-    Category::Productivity,
-    Category::Design,
-    Category::DeveloperTools,
-    Category::Data,
-];
-
-impl Category {
-    pub fn from_id(id: &str) -> Option<Self> {
-        match id {
-            "automation" => Some(Self::Automation),
-            "productivity" => Some(Self::Productivity),
-            "design" => Some(Self::Design),
-            "developer-tools" => Some(Self::DeveloperTools),
-            "data" => Some(Self::Data),
-            _ => None,
-        }
-    }
-
-    pub fn id(self) -> &'static str {
-        match self {
-            Self::Automation => "automation",
-            Self::Productivity => "productivity",
-            Self::Design => "design",
-            Self::DeveloperTools => "developer-tools",
-            Self::Data => "data",
-        }
-    }
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Automation => "自动化",
-            Self::Productivity => "效率",
-            Self::Design => "设计",
-            Self::DeveloperTools => "开发者工具",
-            Self::Data => "数据",
-        }
+pub fn category_label(category: Category) -> &'static str {
+    match category {
+        Category::Automation => "自动化",
+        Category::Productivity => "效率",
+        Category::Design => "设计",
+        Category::DeveloperTools => "开发者工具",
+        Category::Data => "数据",
     }
 }
 
@@ -56,24 +27,9 @@ pub fn category_of(input: Option<&str>) -> Option<Category> {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct CatalogVersion {
-    pub version: String,
-    pub file: String,
-    pub url: Option<String>,
-    pub sha256: Option<String>,
-    pub size: Option<u64>,
-}
-
-#[derive(Clone, Debug, PartialEq)]
 pub struct Bundle {
     pub file: String,
     pub format: String,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct SkillBrief {
-    pub name: String,
-    pub description: String,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -90,11 +46,11 @@ pub struct CatalogPlugin {
     pub integrated: bool,
     pub bundle: Option<Bundle>,
     pub version: Option<String>,
-    pub versions: Vec<CatalogVersion>,
+    pub versions: Vec<PluginLocalVersion>,
     pub tools: Vec<String>,
     pub mcp_servers: Vec<String>,
     pub skills: Vec<SkillBrief>,
-    pub runtime: bool,
+    pub runtime: Option<ManifestRuntime>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -105,62 +61,6 @@ pub struct CatalogSkill {
     pub icon: Option<String>,
     pub category: Option<Category>,
     pub instructions: String,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum PluginSource {
-    Builtin,
-    Package { target: String },
-    Local { path: String, version: Option<String> },
-    Sdk { target: Option<String> },
-    Project,
-    Other(String),
-}
-
-impl PluginSource {
-    pub fn kind(&self) -> &str {
-        match self {
-            Self::Builtin => "builtin",
-            Self::Package { .. } => "package",
-            Self::Local { .. } => "local",
-            Self::Sdk { .. } => "sdk",
-            Self::Project => "project",
-            Self::Other(kind) => kind.as_str(),
-        }
-    }
-
-    pub fn local_version(&self) -> Option<&str> {
-        match self {
-            Self::Local { version, .. } => version.as_deref(),
-            _ => None,
-        }
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct PluginDisplay {
-    pub name: String,
-    pub category: Option<Category>,
-    pub author: String,
-    pub description: String,
-    pub icon: Option<String>,
-    pub repository: String,
-    pub tools: Vec<String>,
-    pub skills: Vec<SkillBrief>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum PluginState {
-    Active,
-    Failed { reason: Option<String> },
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct PluginInfo {
-    pub id: Option<String>,
-    pub source: PluginSource,
-    pub display: Option<PluginDisplay>,
-    pub state: PluginState,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -244,17 +144,15 @@ pub fn plugin_label(plugin: &PluginInfo) -> String {
 
     if let Some(id) = &plugin.id {
         if !id.is_empty() {
-            return id.clone();
+            return id.to_string();
         }
     }
 
     match &plugin.source {
-        PluginSource::Package { target } => target.clone(),
+        PluginSource::Package { target, .. } => target.clone(),
         PluginSource::Local { path, .. } => path.clone(),
-        PluginSource::Sdk { target } => target.clone().unwrap_or_else(|| "sdk".to_string()),
-        PluginSource::Project => "project".to_string(),
+        PluginSource::Sdk => "sdk".to_string(),
         PluginSource::Builtin => "builtin".to_string(),
-        PluginSource::Other(kind) => kind.clone(),
     }
 }
 
@@ -300,7 +198,7 @@ pub fn filter_installed_plugins(plugins: &[PluginInfo]) -> Vec<PluginInfo> {
 pub fn own_skills(skills: &[InstalledSkill], plugins: &[PluginInfo]) -> Vec<InstalledSkill> {
     let contributed = plugins
         .iter()
-        .filter_map(|plugin| plugin.id.clone())
+        .filter_map(|plugin| plugin.id.as_ref().map(|id| id.to_string()))
         .collect::<std::collections::HashSet<_>>();
 
     skills
@@ -593,8 +491,9 @@ pub fn item_id(item: &ExploreItem) -> String {
     match item {
         ExploreItem::Plugin(plugin) => plugin
             .id
-            .clone()
+            .as_ref()
             .filter(|id| !id.is_empty())
+            .map(ToString::to_string)
             .unwrap_or_else(|| plugin_label(plugin)),
         ExploreItem::Skill(skill) => skill.id.clone(),
         ExploreItem::CatalogPlugin(entry) => entry.id.clone(),
@@ -881,7 +780,7 @@ fn sections_of(items: &[ExploreItem], plugins: &[PluginInfo], catalog_plugins: &
 
         sections.push(MarketSection {
             key: category.map_or_else(|| "other".to_string(), |category| category.id().to_string()),
-            title: category.map_or("其他", |category| category.label()).to_string(),
+            title: category.map_or("其他", category_label).to_string(),
             entries: group,
         });
     }
@@ -903,7 +802,7 @@ pub fn explore_groups(
     let known_skills = own_skills(installed_skills, &plugins);
     let installed_ids = plugins
         .iter()
-        .filter_map(|plugin| plugin.id.clone())
+        .filter_map(|plugin| plugin.id.as_ref().map(|id| id.to_string()))
         .collect::<std::collections::HashSet<_>>();
     let needle = query.trim().to_lowercase();
 
@@ -1036,42 +935,56 @@ pub fn detail_of(
 pub fn demo_installed_plugins() -> Vec<PluginInfo> {
     vec![
         PluginInfo {
-            id: Some("vulkara.git".to_string()),
+            id: Some(PluginId::new("vulkara.git")),
             source: PluginSource::Local {
                 path: "~/.vulkara/vkx/vulkara.git".to_string(),
                 version: Some("1.2.0".to_string()),
             },
+            features: PluginFeatures::server(),
+            state: PluginState::Active,
             display: Some(PluginDisplay {
                 name: "Git 工作台".to_string(),
-                category: Some(Category::DeveloperTools),
-                author: "Vulkara".to_string(),
                 description: "查看分支、差异与提交记录。".to_string(),
+                author: Some("Vulkara".to_string()),
+                repository: Some("https://example.test/vulkara-git".to_string()),
+                category: Some(Category::DeveloperTools),
                 icon: None,
-                repository: "https://example.test/vulkara-git".to_string(),
-                tools: vec!["git_status".to_string(), "git_diff".to_string()],
-                skills: vec![SkillBrief {
+                skills: Some(vec![SkillBrief {
+                    id: "commit-message".to_string(),
                     name: "提交信息整理".to_string(),
                     description: "根据差异生成清晰的提交信息。".to_string(),
-                }],
+                    icon: None,
+                }]),
+                tools: Some(vec![
+                    "git_status".to_string(),
+                    "git_diff".to_string(),
+                ]),
             }),
-            state: PluginState::Active,
+            details: None,
+            runtime: None,
         },
         PluginInfo {
-            id: Some("vulkara.notes".to_string()),
+            id: Some(PluginId::new("vulkara.notes")),
             source: PluginSource::Package {
                 target: "@vulkara/notes".to_string(),
+                version: None,
+                outdated: None,
+                updating: None,
             },
+            features: PluginFeatures::server(),
+            state: PluginState::Active,
             display: Some(PluginDisplay {
                 name: "知识笔记".to_string(),
-                category: Some(Category::Productivity),
-                author: "Vulkara".to_string(),
                 description: "把长对话整理为可检索的笔记。".to_string(),
+                author: Some("Vulkara".to_string()),
+                repository: Some("https://example.test/vulkara-notes".to_string()),
+                category: Some(Category::Productivity),
                 icon: None,
-                repository: "https://example.test/vulkara-notes".to_string(),
-                tools: vec!["notes_search".to_string()],
-                skills: Vec::new(),
+                skills: None,
+                tools: Some(vec!["notes_search".to_string()]),
             }),
-            state: PluginState::Active,
+            details: None,
+            runtime: None,
         },
     ]
 }
@@ -1122,14 +1035,14 @@ pub fn demo_catalog_plugins() -> Vec<CatalogPlugin> {
             }),
             version: Some("1.3.0".to_string()),
             versions: vec![
-                CatalogVersion {
+                PluginLocalVersion {
                     version: "1.3.0".to_string(),
                     file: "vulkara.git-1.3.0.vkx".to_string(),
                     url: None,
                     sha256: None,
                     size: None,
                 },
-                CatalogVersion {
+                PluginLocalVersion {
                     version: "1.2.0".to_string(),
                     file: "vulkara.git-1.2.0.vkx".to_string(),
                     url: None,
@@ -1140,10 +1053,12 @@ pub fn demo_catalog_plugins() -> Vec<CatalogPlugin> {
             tools: vec!["git_status".to_string(), "git_diff".to_string()],
             mcp_servers: Vec::new(),
             skills: vec![SkillBrief {
+                id: "commit-message".to_string(),
                 name: "提交信息整理".to_string(),
                 description: "根据差异生成清晰的提交信息。".to_string(),
+                icon: None,
             }],
-            runtime: false,
+            runtime: None,
         },
         CatalogPlugin {
             id: "acme.browser".to_string(),
@@ -1161,7 +1076,7 @@ pub fn demo_catalog_plugins() -> Vec<CatalogPlugin> {
                 format: "vkx".to_string(),
             }),
             version: Some("0.4.0".to_string()),
-            versions: vec![CatalogVersion {
+            versions: vec![PluginLocalVersion {
                 version: "0.4.0".to_string(),
                 file: "acme.browser-0.4.0.vkx".to_string(),
                 url: None,
@@ -1171,7 +1086,7 @@ pub fn demo_catalog_plugins() -> Vec<CatalogPlugin> {
             tools: vec!["browser_open".to_string()],
             mcp_servers: Vec::new(),
             skills: Vec::new(),
-            runtime: false,
+            runtime: None,
         },
     ]
 }
@@ -1207,7 +1122,7 @@ mod tests {
             version: versions.first().map(|version| version.to_string()),
             versions: versions
                 .iter()
-                .map(|version| CatalogVersion {
+                .map(|version| PluginLocalVersion {
                     version: version.to_string(),
                     file: format!("{id}-{version}.vkx"),
                     url: None,
@@ -1218,28 +1133,31 @@ mod tests {
             tools: Vec::new(),
             mcp_servers: Vec::new(),
             skills: Vec::new(),
-            runtime: false,
+            runtime: None,
         }
     }
 
     fn local_plugin(id: &str, version: Option<&str>) -> PluginInfo {
         PluginInfo {
-            id: Some(id.to_string()),
+            id: Some(PluginId::new(id)),
             source: PluginSource::Local {
                 path: format!("~/.vulkara/{id}"),
                 version: version.map(str::to_string),
             },
+            features: PluginFeatures::server(),
+            state: PluginState::Active,
             display: Some(PluginDisplay {
                 name: id.to_string(),
-                category: Some(Category::Productivity),
-                author: "作者".to_string(),
                 description: "描述".to_string(),
+                author: Some("作者".to_string()),
+                repository: None,
+                category: Some(Category::Productivity),
                 icon: None,
-                repository: String::new(),
-                tools: Vec::new(),
-                skills: Vec::new(),
+                skills: None,
+                tools: None,
             }),
-            state: PluginState::Active,
+            details: None,
+            runtime: None,
         }
     }
 
@@ -1297,27 +1215,37 @@ mod tests {
     #[test]
     fn filter_installed_plugins_hides_failed_and_undisplayed_builtin() {
         let mut failed = local_plugin("failed", None);
-        failed.state = PluginState::Failed { reason: None };
+        failed.state = PluginState::Failed {
+            error: String::new(),
+            reference: None,
+            reason: None,
+        };
         let builtin_hidden = PluginInfo {
-            id: Some("builtin".to_string()),
+            id: Some(PluginId::new("builtin")),
             source: PluginSource::Builtin,
-            display: None,
+            features: PluginFeatures::server(),
             state: PluginState::Active,
+            display: None,
+            details: None,
+            runtime: None,
         };
         let builtin_visible = PluginInfo {
-            id: Some("builtin-visible".to_string()),
+            id: Some(PluginId::new("builtin-visible")),
             source: PluginSource::Builtin,
+            features: PluginFeatures::server(),
+            state: PluginState::Active,
             display: Some(PluginDisplay {
                 name: "内置".to_string(),
-                category: None,
-                author: String::new(),
                 description: String::new(),
+                author: None,
+                repository: None,
+                category: None,
                 icon: None,
-                repository: String::new(),
-                tools: Vec::new(),
-                skills: Vec::new(),
+                skills: None,
+                tools: None,
             }),
-            state: PluginState::Active,
+            details: None,
+            runtime: None,
         };
         let plugins = vec![local_plugin("ok", None), failed, builtin_hidden, builtin_visible];
         let filtered = filter_installed_plugins(&plugins);

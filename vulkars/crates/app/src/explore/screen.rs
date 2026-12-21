@@ -11,8 +11,8 @@ use crate::navigation::{Navigation, Route};
 
 use super::catalog::{
     CatalogPlugin, CatalogSkill, ExploreItem, ExploreSection, InstalledSkill, MarketEntry,
-    MarketGroup, PluginInfo, PluginState, demo_catalog_plugins, demo_catalog_skills,
-    demo_installed_plugins, demo_installed_skills, explore_groups, item_id,
+    MarketGroup, PluginInfo, PluginState, category_label, demo_catalog_plugins,
+    demo_catalog_skills, demo_installed_plugins, demo_installed_skills, explore_groups, item_id,
 };
 
 pub struct Screen {
@@ -484,44 +484,49 @@ impl Screen {
 
         match item {
             ExploreItem::Plugin(plugin) => {
-                if let PluginState::Failed { reason } = &plugin.state {
-                    children.push(
-                        detail_note(
-                            theme,
-                            "加载失败",
-                            reason.clone().unwrap_or_else(|| "插件未能正常加载。".to_string()),
-                        )
-                        .into_any_element(),
-                    );
+                if let PluginState::Failed { error, .. } = &plugin.state {
+                    let message = if error.is_empty() {
+                        "插件未能正常加载。".to_string()
+                    } else {
+                        error.clone()
+                    };
+                    children.push(detail_note(theme, "加载失败", message).into_any_element());
                 }
 
                 if let Some(display) = &plugin.display {
-                    if !display.author.is_empty() {
+                    if let Some(author) = display
+                        .author
+                        .as_deref()
+                        .filter(|author| !author.is_empty())
+                    {
                         children.push(
-                            detail_kv(theme, "作者", display.author.clone()).into_any_element(),
+                            detail_kv(theme, "作者", author.to_string()).into_any_element(),
                         );
                     }
 
-                    if !display.repository.is_empty() {
+                    if let Some(repository) = display
+                        .repository
+                        .as_deref()
+                        .filter(|repository| !repository.is_empty())
+                    {
                         children.push(
-                            detail_kv(theme, "仓库", display.repository.clone()).into_any_element(),
+                            detail_kv(theme, "仓库", repository.to_string()).into_any_element(),
                         );
                     }
 
-                    if !display.tools.is_empty() {
+                    if let Some(tools) = display.tools.as_ref().filter(|tools| !tools.is_empty()) {
                         children.push(
-                            detail_list(theme, "工具", &display.tools).into_any_element(),
+                            detail_list(theme, "工具", tools).into_any_element(),
                         );
                     }
 
-                    if !display.skills.is_empty() {
-                        let skills = display
-                            .skills
+                    if let Some(skills) = display.skills.as_ref().filter(|skills| !skills.is_empty()) {
+                        let names = skills
                             .iter()
                             .map(|skill| skill.name.clone())
                             .collect::<Vec<_>>();
                         children.push(
-                            detail_list(theme, "附带技能", &skills).into_any_element(),
+                            detail_list(theme, "附带技能", &names).into_any_element(),
                         );
                     }
                 }
@@ -581,7 +586,7 @@ impl Screen {
                         "分类",
                         entry
                             .category
-                            .map_or_else(|| "其他".to_string(), |category| category.label().to_string()),
+                            .map_or_else(|| "其他".to_string(), |category| category_label(category).to_string()),
                     )
                     .into_any_element(),
                 );
