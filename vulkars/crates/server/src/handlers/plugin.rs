@@ -21,12 +21,12 @@ use crate::error::ApiError;
 use crate::location;
 
 #[derive(Deserialize)]
-struct GuiQuery {
+pub(crate) struct GuiQuery {
     id: PluginId,
 }
 
 #[derive(Deserialize)]
-struct ReadmeQuery {
+pub(crate) struct ReadmeQuery {
     id: PluginId,
     version: Option<String>,
 }
