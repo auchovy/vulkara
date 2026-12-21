@@ -1,0 +1,10 @@
+[package]
+name = "vulkars"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+gpui = "0.3.0"
+# runtime_shaders: 本机只装了 Command Line Tools、没有 xcrun metal，改在运行时编译 Metal 着色器。
+# font-kit: macOS 后端未启用它时会退化为 NoopTextSystem，界面不显示任何文字。
+gpui_platform = { version = "0.3.0", features = ["runtime_shaders", "font-kit"] }
