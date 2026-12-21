@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::error::SessionError;
-use crate::id::{MessageId, PermissionId, SessionId, TurnId};
+use crate::id::{CredentialId, MessageId, PermissionId, SessionId, TurnId};
 use crate::message::Message;
 use crate::model::{FinishReason, ModelSelection, TokenUsage};
 use crate::permission::{PermissionReply, PermissionRequest};
@@ -259,6 +259,21 @@ pub enum Event {
         at: u64,
         error: SessionError,
     },
+    #[serde(rename = "config.updated")]
+    ConfigUpdated {},
+    #[serde(rename = "provider.updated")]
+    ProviderUpdated {},
+    #[serde(rename = "model.updated")]
+    ModelUpdated {},
+    #[serde(rename = "credential.updated")]
+    CredentialUpdated {},
+    #[serde(rename = "credential.switched")]
+    CredentialSwitched {
+        #[serde(rename = "integrationID")]
+        integration_id: String,
+        #[serde(rename = "credentialID")]
+        credential_id: Option<CredentialId>,
+    },
 }
 
 impl Event {
@@ -296,6 +311,11 @@ impl Event {
             Self::ToolSuccess { .. } => "session.tool.success",
             Self::ToolFailed { .. } => "session.tool.failed",
             Self::RetryScheduled { .. } => "session.retry.scheduled",
+            Self::ConfigUpdated {} => "config.updated",
+            Self::ProviderUpdated {} => "provider.updated",
+            Self::ModelUpdated {} => "model.updated",
+            Self::CredentialUpdated {} => "credential.updated",
+            Self::CredentialSwitched { .. } => "credential.switched",
         }
     }
 }

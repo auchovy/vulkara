@@ -9,7 +9,7 @@ use crate::error::{Error, ErrorKind};
 use crate::fs::{Backend, DirEntry, Metadata};
 use crate::path::Path;
 
-pub struct Vfs {
+pub struct VFS {
     mounts: Vec<Mount>,
 }
 
@@ -19,7 +19,7 @@ struct Mount {
     read_only: bool,
 }
 
-impl Vfs {
+impl VFS {
     pub fn new() -> Self {
         Self { mounts: Vec::new() }
     }
@@ -154,7 +154,7 @@ impl Vfs {
     }
 
     /// 路径存在时返回 `true`；任何错误（包括未挂载、权限不足）都视为不存在。
-    /// 需要区分错误时用 [`Vfs::try_exists`]。
+    /// 需要区分错误时用 [`VFS::try_exists`]。
     pub fn exists(&self, path: &Path) -> bool {
         matches!(self.try_exists(path), Ok(true))
     }
@@ -176,20 +176,20 @@ impl Vfs {
     }
 }
 
-impl Default for Vfs {
+impl Default for VFS {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl fmt::Debug for Vfs {
+impl fmt::Debug for VFS {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let mounts: Vec<(&Path, bool)> = self
             .mounts
             .iter()
             .map(|mount| (&mount.path, mount.read_only))
             .collect();
-        f.debug_struct("Vfs").field("mounts", &mounts).finish()
+        f.debug_struct("VFS").field("mounts", &mounts).finish()
     }
 }
 

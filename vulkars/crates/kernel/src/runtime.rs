@@ -1,24 +1,30 @@
 //! 内核常驻任务：持有内核状态，分派命令，管理进行中的回合。
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
 
+use protocol::config::{ConfigEntry, ConfigPatch};
 use protocol::event::Event;
 use protocol::id::{SessionId, TurnId};
+use protocol::model::{ModelRef, ProviderId, ProviderInfo};
 use protocol::permission::PermissionReply;
 use tokio::sync::{mpsc, watch};
 
 use crate::bus::EventBus;
 use crate::command::Command;
-use crate::config::KernelConfig;
+use crate::config::{ConfigService, KernelConfig};
+use crate::credential::CredentialService;
 use crate::error::KernelError;
 use crate::ids;
 use crate::kernel::Kernel;
+use crate::model::{ModelCatalog, ModelResolver};
 use crate::permission::PermissionBroker;
-use crate::provider::ProviderRegistry;
+use crate::provider::{self, ProviderCatalog, ProviderRegistry};
 use crate::runner::{self, Run};
+use crate::shell;
 use crate::session::Session;
-use crate::store::{MemoryStore, SessionStore};
+use crate::store::{MemoryStore, SessionStore, SqliteStore};
 use crate::tool::{LocalToolExecutor, ToolCatalog, ToolExecutor};
 
 struct ActiveTurn {
@@ -87,7 +93,11 @@ impl Drop for TurnGuard {
 struct Runtime {
     config: KernelConfig,
     store: Arc<dyn SessionStore>,
-    providers: ProviderRegistry,
+    registry: ProviderRegistry,
+    config_service: ConfigService,
+    credentials: CredentialService,
+    providers: ProviderCatalog,
+    models: ModelCatalog,
     tools: ToolCatalog,
     executor: Arc<dyn ToolExecutor>,
     bus: EventBus,
@@ -98,28 +108,37 @@ struct Runtime {
 /// 默认虚拟工作目录；工具的相对路径都以它为基准。
 const WORKSPACE: &str = "/workspace";
 
-/// 启动默认内核：内存会话存储、配置驱动的 provider、经 VFS 访问文件的本地工具。
+/// 启动默认内核：按配置选择 SQLite 或内存会话存储、配置驱动的 provider、
+/// 经 VFS 访问文件的本地工具。
 pub(crate) fn start(config: KernelConfig) -> Result<Kernel, KernelError> {
     if tokio::runtime::Handle::try_current().is_err() {
         return Err(KernelError::RuntimeMissing);
     }
     let vfs = workspace_vfs(config.workspace_root.as_deref())?;
-    let providers = ProviderRegistry::from_config(&config);
-    start_with(
+    let store = session_store(config.database_path.as_deref())?;
+    start_runtime(
         config,
-        Arc::new(MemoryStore::new()),
-        providers,
+        store,
+        ProviderRegistry::default(),
         LocalToolExecutor::catalog(),
         Arc::new(LocalToolExecutor::new(vfs)),
     )
 }
 
+/// 配置了数据库路径时落盘 SQLite，否则使用内存存储隔离测试环境。
+fn session_store(path: Option<&std::path::Path>) -> Result<Arc<dyn SessionStore>, KernelError> {
+    match path {
+        Some(path) => Ok(Arc::new(SqliteStore::open(path)?)),
+        None => Ok(Arc::new(MemoryStore::new())),
+    }
+}
+
 /// 按配置挂载工作区：有宿主目录用本地后端，否则用内存后端隔离测试环境。
-fn workspace_vfs(root: Option<&std::path::Path>) -> Result<Arc<vfs::Vfs>, KernelError> {
-    let mut vfs = vfs::Vfs::new();
+fn workspace_vfs(root: Option<&std::path::Path>) -> Result<Arc<vfs::VFS>, KernelError> {
+    let mut vfs = vfs::VFS::new();
     let mounted = match root {
         Some(dir) => {
-            let local = vfs::LocalFs::new(dir).map_err(|error| {
+            let local = vfs::LocalFS::new(dir).map_err(|error| {
                 KernelError::InvalidRequest(format!(
                     "workspace root {} is unavailable: {error}",
                     dir.display()
@@ -127,7 +146,7 @@ fn workspace_vfs(root: Option<&std::path::Path>) -> Result<Arc<vfs::Vfs>, Kernel
             })?;
             vfs.mount(WORKSPACE, local)
         }
-        None => vfs.mount(WORKSPACE, vfs::MemoryFs::new()),
+        None => vfs.mount(WORKSPACE, vfs::MemoryFS::new()),
     };
     mounted
         .map_err(|error| KernelError::InvalidRequest(format!("cannot mount workspace: {error}")))?;
@@ -135,22 +154,46 @@ fn workspace_vfs(root: Option<&std::path::Path>) -> Result<Arc<vfs::Vfs>, Kernel
 }
 
 /// 用指定的存储、provider 与工具执行器启动内核；测试也走这条通道。
+#[cfg(test)]
 pub(crate) fn start_with(
     config: KernelConfig,
     store: Arc<dyn SessionStore>,
-    providers: ProviderRegistry,
+    registry: ProviderRegistry,
+    tools: ToolCatalog,
+    executor: Arc<dyn ToolExecutor>,
+) -> Result<Kernel, KernelError> {
+    start_runtime(config, store, registry, tools, executor)
+}
+
+fn start_runtime(
+    config: KernelConfig,
+    store: Arc<dyn SessionStore>,
+    registry: ProviderRegistry,
     tools: ToolCatalog,
     executor: Arc<dyn ToolExecutor>,
 ) -> Result<Kernel, KernelError> {
     if tokio::runtime::Handle::try_current().is_err() {
         return Err(KernelError::RuntimeMissing);
     }
+    let directory = config.config_directory.clone().unwrap_or_else(|| {
+        std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."))
+    });
+    let config_service =
+        ConfigService::new(directory, config.config_global_directory.clone());
+    let info = config_service.snapshot()?;
+    let providers = ProviderCatalog::build(&config, &info);
+    let models = ModelCatalog::build(&providers, requested_default(&config, &info));
     let (sender, receiver) = mpsc::unbounded_channel();
     let bus = EventBus::new();
+    let credentials = CredentialService::new(store.clone(), bus.clone());
     let runtime = Runtime {
         config,
         store,
+        registry,
+        config_service,
+        credentials,
         providers,
+        models,
         tools,
         executor,
         bus: bus.clone(),
@@ -161,20 +204,28 @@ pub(crate) fn start_with(
     Ok(Kernel::from_parts(sender, bus))
 }
 
+/// 配置里的默认模型：启动配置优先，其次配置文件里的 `model` 选择。
+fn requested_default(config: &KernelConfig, info: &protocol::config::ConfigInfo) -> Option<ModelRef> {
+    config
+        .default_model
+        .clone()
+        .or_else(|| info.model.clone().map(ModelRef::from))
+}
+
 /// 命令回复的接收端可能已经离开，此时忽略发送失败即可。
 fn respond<T>(reply: crate::command::Reply<T>, result: Result<T, KernelError>) {
     let _ = reply.send(result);
 }
 
 impl Runtime {
-    async fn run(self, mut commands: mpsc::UnboundedReceiver<Command>) {
+    async fn run(mut self, mut commands: mpsc::UnboundedReceiver<Command>) {
         while let Some(command) = commands.recv().await {
             self.handle(command);
         }
         self.turns.cancel_all();
     }
 
-    fn handle(&self, command: Command) {
+    fn handle(&mut self, command: Command) {
         match command {
             Command::CreateSession { title, reply } => {
                 respond(reply, self.create_session(title));
@@ -206,7 +257,77 @@ impl Runtime {
                     self.resolve_permission(&session_id, &request_id, decision),
                 );
             }
+            Command::GetConfig { reply } => {
+                respond(reply, self.config_entries());
+            }
+            Command::UpdateConfig { patch, reply } => {
+                respond(reply, self.update_config(&patch));
+            }
+            Command::ListShells { reply } => {
+                respond(reply, Ok(shell::list()));
+            }
+            Command::ListProviders { reply } => {
+                respond(reply, Ok(self.providers.available()));
+            }
+            Command::GetProvider {
+                provider_id,
+                reply,
+            } => {
+                respond(reply, self.get_provider(&provider_id));
+            }
+            Command::ListProviderModels { input, reply } => {
+                tokio::spawn(async move {
+                    let result =
+                        provider::list_models(&input.base_url, input.api_key.as_deref()).await;
+                    respond(reply, result);
+                });
+            }
+            Command::ListModels { types, reply } => {
+                respond(reply, Ok(self.models.available(types.as_deref())));
+            }
+            Command::DefaultModel { reply } => {
+                respond(reply, Ok(self.models.default().cloned()));
+            }
+            Command::ListCredentials { reply } => {
+                respond(reply, self.credentials.list());
+            }
+            Command::CreateCredential { input, reply } => {
+                respond(reply, self.credentials.create(input));
+            }
+            Command::UpdateCredential { id, update, reply } => {
+                respond(reply, self.credentials.update(&id, &update));
+            }
+            Command::ActivateCredential { id, reply } => {
+                respond(reply, self.credentials.activate(&id));
+            }
+            Command::DeleteCredential { id, reply } => {
+                respond(reply, self.credentials.remove(&id));
+            }
         }
+    }
+
+    fn config_entries(&self) -> Result<Vec<ConfigEntry>, KernelError> {
+        self.config_service.entries()
+    }
+
+    fn update_config(&mut self, patch: &ConfigPatch) -> Result<bool, KernelError> {
+        let changed = self.config_service.update(patch)?;
+        if !changed {
+            return Ok(false);
+        }
+        let info = self.config_service.snapshot()?;
+        self.providers = ProviderCatalog::build(&self.config, &info);
+        self.models = ModelCatalog::build(&self.providers, requested_default(&self.config, &info));
+        self.bus.publish(Event::ConfigUpdated {});
+        self.bus.publish(Event::ProviderUpdated {});
+        self.bus.publish(Event::ModelUpdated {});
+        Ok(true)
+    }
+
+    fn get_provider(&self, provider_id: &ProviderId) -> Result<ProviderInfo, KernelError> {
+        self.providers
+            .get(provider_id)
+            .ok_or_else(|| KernelError::ProviderNotFound(provider_id.clone()))
     }
 
     fn create_session(
@@ -232,7 +353,7 @@ impl Runtime {
         Ok(session.snapshot())
     }
 
-    fn submit_prompt(&self, session_id: SessionId, text: String) -> Result<(), KernelError> {
+    fn submit_prompt(&mut self, session_id: SessionId, text: String) -> Result<(), KernelError> {
         let session = self
             .store
             .load(&session_id)?
@@ -240,15 +361,17 @@ impl Runtime {
         if self.turns.contains(&session_id) {
             return Err(KernelError::TurnInProgress(session_id));
         }
-        let model = self
-            .config
-            .default_model
-            .clone()
-            .ok_or(KernelError::ModelNotConfigured)?;
-        let provider = self
-            .providers
-            .get(&model.provider)
-            .ok_or_else(|| KernelError::ProviderNotConfigured(model.provider.clone()))?;
+        let (resolution, provider) = {
+            let resolver = ModelResolver::new(&self.models, &self.providers, &self.credentials);
+            let resolution = resolver
+                .resolve(None)?
+                .ok_or(KernelError::ModelNotConfigured)?;
+            let provider = self
+                .registry
+                .get(&resolution.selected.provider_id)
+                .unwrap_or_else(|| provider::adapter(resolution.vendor));
+            (resolution, provider)
+        };
 
         let turn_id = ids::turn_id();
         let (cancel_tx, cancel_rx) = watch::channel(false);
@@ -264,7 +387,7 @@ impl Runtime {
             turn_id,
             text,
             config: self.config.clone(),
-            model,
+            resolution,
             provider,
             store: self.store.clone(),
             bus: self.bus.clone(),

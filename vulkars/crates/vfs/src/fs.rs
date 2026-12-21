@@ -28,7 +28,7 @@ pub struct Metadata {
     pub modified: Option<SystemTime>,
 }
 
-/// [`Vfs::read_dir`](crate::Vfs::read_dir) 返回的目录项，`path` 是完整虚拟路径。
+/// [`VFS::read_dir`](crate::VFS::read_dir) 返回的目录项，`path` 是完整虚拟路径。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DirEntry {
     pub path: Path,
@@ -42,11 +42,11 @@ pub struct Entry {
     pub metadata: Metadata,
 }
 
-/// 可挂载到 [`Vfs`](crate::Vfs) 的存储后端。
+/// 可挂载到 [`VFS`](crate::VFS) 的存储后端。
 ///
 /// 所有路径都是挂载点内的绝对虚拟路径：挂载点本身是 `/`，子路径如 `/src/main.rs`。
 /// 实现必须拒绝删除或改名 `/`，且任何操作都不应越过自己的存储根。
-/// 后端不负责只读挂载检查，[`Vfs`](crate::Vfs) 在路由层统一处理。
+/// 后端不负责只读挂载检查，[`VFS`](crate::VFS) 在路由层统一处理。
 pub trait Backend: Send + Sync {
     fn read(&self, path: &Path) -> Result<Vec<u8>, Error>;
 

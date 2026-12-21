@@ -2,10 +2,13 @@
 
 use serde::{Deserialize, Serialize};
 
-/// 所有失败响应共用的 JSON 体（`{ "error": string }`）。
+/// 所有失败响应共用的 JSON 体（`{ "error": string, "kind"?: string }`）。
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ErrorResponse {
     pub error: String,
+    /// 可选稳定错误分类，供客户端本地化或区分失败原因。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
 }
 
 /// 会话内记录的结构化错误（对应 TS `Session.StructuredError`）。

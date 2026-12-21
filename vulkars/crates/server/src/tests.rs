@@ -8,8 +8,29 @@ use kernel::{Kernel, KernelConfig};
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
+fn test_config() -> KernelConfig {
+    let isolated = std::env::temp_dir().join(format!(
+        "vulkars-server-test-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|duration| duration.as_nanos())
+            .unwrap_or(0)
+    ));
+    KernelConfig {
+        providers: Vec::new(),
+        default_model: None,
+        system_prompt: KernelConfig::default().system_prompt,
+        max_steps: KernelConfig::default().max_steps,
+        workspace_root: None,
+        database_path: None,
+        config_directory: Some(isolated.join("project")),
+        config_global_directory: Some(isolated.join("global")),
+    }
+}
+
 async fn test_app() -> (Kernel, Router) {
-    let kernel = Kernel::new(KernelConfig::default()).await.unwrap();
+    let kernel = Kernel::new(test_config()).await.unwrap();
     let app = crate::router(kernel.clone());
     (kernel, app)
 }
@@ -204,4 +225,179 @@ async fn event_stream_emits_data_frame() {
     let value: Value = serde_json::from_str(&payload).unwrap();
     assert_eq!(value["type"], "session.created");
     assert_eq!(value["session"]["id"], id.as_str());
+}
+
+#[tokio::test]
+async fn config_provider_and_model_endpoints() {
+    let (_kernel, app) = test_app().await;
+
+    let (status, entries) = send_json(&app, Method::GET, "/api/config", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(entries.is_array());
+
+    let (status, shells) = send_json(&app, Method::GET, "/api/config/shell", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(shells.is_array());
+
+    let patch = json!({
+        "providers": {
+            "acme": {
+                "name": "Acme",
+                "settings": { "baseURL": "http://127.0.0.1:9/v1" },
+                "models": {
+                    "m1": {
+                        "name": "Model One",
+                        "releaseDate": "2025-01-01",
+                        "limit": { "context": 128000, "output": 4096 }
+                    }
+                }
+            }
+        }
+    });
+    let (status, body) = send(
+        &app,
+        Method::PATCH,
+        "/api/experimental/config",
+        Some(&patch.to_string()),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NO_CONTENT, "body: {body}");
+    assert!(body.is_empty());
+
+    let (status, entries) = send_json(&app, Method::GET, "/api/config", None).await;
+    assert_eq!(status, StatusCode::OK);
+    let has_acme = entries.as_array().unwrap().iter().any(|entry| {
+        entry.get("type") == Some(&json!("document"))
+            && entry["info"]["providers"]["acme"]["name"] == "Acme"
+    });
+    assert!(has_acme, "config entries: {entries}");
+
+    let (status, providers) = send_json(
+        &app,
+        Method::GET,
+        "/api/provider?location%5Bdirectory%5D=%2Ftmp%2Fdemo",
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(providers["location"]["directory"], "/tmp/demo");
+    assert!(providers["location"].get("workspaceID").is_none());
+    assert_eq!(providers["location"]["project"]["directory"], "/tmp/demo");
+    let list = providers["data"].as_array().unwrap();
+    let acme = list.iter().find(|item| item["id"] == "acme").unwrap();
+    assert_eq!(acme["name"], "Acme");
+    assert_eq!(acme["activation"], "enabled");
+
+    let (status, provider) = send_json(&app, Method::GET, "/api/provider/acme", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(provider["data"]["id"], "acme");
+
+    let (status, missing) = send_json(&app, Method::GET, "/api/provider/missing", None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert!(missing["error"].as_str().unwrap().contains("missing"));
+
+    let (status, models) = send_json(&app, Method::GET, "/api/model", None).await;
+    assert_eq!(status, StatusCode::OK);
+    let list = models["data"].as_array().unwrap();
+    assert_eq!(list.len(), 1);
+    assert_eq!(list[0]["id"], "m1");
+    assert_eq!(list[0]["providerID"], "acme");
+    assert_eq!(list[0]["name"], "Model One");
+
+    let (status, images) = send_json(&app, Method::GET, "/api/model?types=image", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(images["data"], json!([]));
+
+    let (status, default) = send_json(&app, Method::GET, "/api/model/default", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(default["data"]["id"], "m1");
+
+    // 删除 provider 后目录同步重建，查询返回 404。
+    let (status, _) = send(
+        &app,
+        Method::PATCH,
+        "/api/experimental/config",
+        Some(r#"{"providers":{"acme":null}}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let (status, _) = send_json(&app, Method::GET, "/api/provider/acme", None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (status, default) = send_json(&app, Method::GET, "/api/model/default", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(default["data"].is_null());
+}
+
+#[tokio::test]
+async fn provider_models_failure_carries_kind() {
+    let (_kernel, app) = test_app().await;
+    let (status, value) = send_json(
+        &app,
+        Method::POST,
+        "/api/experimental/provider/models",
+        Some(json!({ "baseURL": "http://127.0.0.1:1/v1" })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(value["kind"], "provider.models.connection");
+    assert!(value["error"].is_string());
+}
+
+#[tokio::test]
+async fn credential_lifecycle_endpoints() {
+    let (_kernel, app) = test_app().await;
+
+    let (status, list) = send_json(&app, Method::GET, "/api/credential", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(list, json!({ "data": [] }));
+
+    let (status, created) = send_json(
+        &app,
+        Method::POST,
+        "/api/credential",
+        Some(json!({
+            "id": "cred_test",
+            "integrationID": "acme",
+            "label": "main",
+            "value": { "type": "key", "key": "secret" }
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(created["data"]["id"], "cred_test");
+    assert_eq!(created["data"]["active"], true);
+    assert_eq!(created["data"]["value"]["key"], "secret");
+
+    let (status, conflict) = send_json(
+        &app,
+        Method::POST,
+        "/api/credential",
+        Some(json!({
+            "id": "cred_test",
+            "integrationID": "acme",
+            "value": { "type": "key", "key": "other" }
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert!(conflict["error"].is_string());
+
+    let (status, body) = send(
+        &app,
+        Method::PATCH,
+        "/api/credential/cred_test",
+        Some(r#"{"label":"renamed"}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NO_CONTENT, "body: {body}");
+    let (_, list) = send_json(&app, Method::GET, "/api/credential", None).await;
+    assert_eq!(list["data"][0]["label"], "renamed");
+
+    let (status, body) = send(&app, Method::POST, "/api/credential/cred_test/activate", None).await;
+    assert_eq!(status, StatusCode::NO_CONTENT, "body: {body}");
+
+    let (status, body) = send(&app, Method::DELETE, "/api/credential/cred_test", None).await;
+    assert_eq!(status, StatusCode::NO_CONTENT, "body: {body}");
+    let (_, list) = send_json(&app, Method::GET, "/api/credential", None).await;
+    assert_eq!(list, json!({ "data": [] }));
 }

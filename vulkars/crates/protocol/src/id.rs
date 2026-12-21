@@ -52,3 +52,4 @@ identifier!("消息标识。", MessageId);
 identifier!("回合标识。", TurnId);
 identifier!("权限请求标识。", PermissionId);
 identifier!("项目标识。", ProjectId);
+identifier!("凭据标识。", CredentialId);

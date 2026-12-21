@@ -2,14 +2,14 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use vfs::{ErrorKind, FileKind, LocalFs, MemoryFs, Path, Vfs};
+use vfs::{ErrorKind, FileKind, LocalFS, MemoryFS, Path, VFS};
 
 fn path(input: &str) -> Path {
     Path::parse(input).unwrap()
 }
 
-/// 让 MemoryFs 与 LocalFs 跑同一套行为测试。
-fn backend_suite(vfs: &Vfs, root: &Path) {
+/// 让 MemoryFS 与 LocalFS 跑同一套行为测试。
+fn backend_suite(vfs: &VFS, root: &Path) {
     let hello = root.resolve("hello.txt").unwrap();
     assert!(matches!(
         vfs.read(&hello),
@@ -136,8 +136,8 @@ fn backend_suite(vfs: &Vfs, root: &Path) {
 
 #[test]
 fn memory_backend_operations() {
-    let mut vfs = Vfs::new();
-    vfs.mount("/ws", MemoryFs::new()).unwrap();
+    let mut vfs = VFS::new();
+    vfs.mount("/ws", MemoryFS::new()).unwrap();
     assert_eq!(vfs.host_path(&path("/ws/any.txt")).unwrap(), None);
     backend_suite(&vfs, &path("/ws"));
 }
@@ -145,8 +145,8 @@ fn memory_backend_operations() {
 #[test]
 fn local_backend_operations() {
     let dir = TempDir::new();
-    let mut vfs = Vfs::new();
-    vfs.mount("/ws", LocalFs::new(&dir.path).unwrap()).unwrap();
+    let mut vfs = VFS::new();
+    vfs.mount("/ws", LocalFS::new(&dir.path).unwrap()).unwrap();
     backend_suite(&vfs, &path("/ws"));
 }
 
@@ -154,9 +154,9 @@ fn local_backend_operations() {
 fn local_backend_maps_to_host_directory() {
     let dir = TempDir::new();
     let real_root = std::fs::canonicalize(&dir.path).unwrap();
-    let local = LocalFs::new(&dir.path).unwrap();
+    let local = LocalFS::new(&dir.path).unwrap();
     assert_eq!(local.root(), real_root);
-    let mut vfs = Vfs::new();
+    let mut vfs = VFS::new();
     vfs.mount("/ws", local).unwrap();
 
     vfs.write(&path("/ws/a.txt"), b"abc").unwrap();
@@ -181,11 +181,11 @@ fn local_backend_requires_a_directory() {
     let file = dir.path.join("file");
     std::fs::write(&file, b"").unwrap();
     assert!(matches!(
-        LocalFs::new(&file),
+        LocalFS::new(&file),
         Err(err) if err.kind() == ErrorKind::NotADirectory
     ));
     assert!(matches!(
-        LocalFs::new(dir.path.join("missing")),
+        LocalFS::new(dir.path.join("missing")),
         Err(err) if err.kind() == ErrorKind::NotFound
     ));
 }
@@ -206,8 +206,8 @@ fn local_backend_confines_symlinks() {
     symlink(&outside.path, inside.path.join("escape")).unwrap();
     symlink(&inside.path, inside.path.join("loop")).unwrap();
 
-    let mut vfs = Vfs::new();
-    vfs.mount("/ws", LocalFs::new(&inside.path).unwrap())
+    let mut vfs = VFS::new();
+    vfs.mount("/ws", LocalFS::new(&inside.path).unwrap())
         .unwrap();
 
     // read_dir 把目录链接按文件列出，递归遍历不会进入链接
@@ -268,8 +268,8 @@ fn local_backend_confines_junctions() {
         .unwrap();
     assert!(status.success());
 
-    let mut vfs = Vfs::new();
-    vfs.mount("/ws", LocalFs::new(&inside.path).unwrap())
+    let mut vfs = VFS::new();
+    vfs.mount("/ws", LocalFS::new(&inside.path).unwrap())
         .unwrap();
     // junction 在 read_dir 里同样按文件列出，递归遍历不会跟着它离开 root 或成环
     let entries = vfs.read_dir(&path("/ws")).unwrap();
@@ -296,8 +296,8 @@ fn local_backend_confines_junctions() {
 #[test]
 fn local_backend_rejects_drive_prefix_segments() {
     let dir = TempDir::new();
-    let mut vfs = Vfs::new();
-    vfs.mount("/ws", LocalFs::new(&dir.path).unwrap()).unwrap();
+    let mut vfs = VFS::new();
+    vfs.mount("/ws", LocalFS::new(&dir.path).unwrap()).unwrap();
     assert!(matches!(
         vfs.read(&path("/ws/C:/Windows/win.ini")),
         Err(err) if err.kind() == ErrorKind::PermissionDenied
@@ -310,9 +310,9 @@ fn local_backend_rejects_drive_prefix_segments() {
 
 #[test]
 fn vfs_routes_by_longest_mount_prefix() {
-    let mut vfs = Vfs::new();
-    vfs.mount("/workspace", MemoryFs::new()).unwrap();
-    vfs.mount_read_only("/workspace/ro", MemoryFs::new())
+    let mut vfs = VFS::new();
+    vfs.mount("/workspace", MemoryFS::new()).unwrap();
+    vfs.mount_read_only("/workspace/ro", MemoryFS::new())
         .unwrap();
     assert!(format!("{vfs:?}").contains("/workspace/ro"));
 
@@ -360,7 +360,7 @@ fn vfs_routes_by_longest_mount_prefix() {
     assert!(vfs.try_exists(&rookie).unwrap());
 
     // 根挂载作为兜底，同时不影响更长的挂载点
-    vfs.mount("/", MemoryFs::new()).unwrap();
+    vfs.mount("/", MemoryFS::new()).unwrap();
     vfs.write(&path("/top.txt"), b"top").unwrap();
     assert_eq!(vfs.read(&path("/top.txt")).unwrap(), b"top");
     assert_eq!(vfs.read(&path("/workspace/rookie")).unwrap(), b"ok");
@@ -368,19 +368,19 @@ fn vfs_routes_by_longest_mount_prefix() {
 
 #[test]
 fn vfs_validates_mount_points() {
-    let mut vfs = Vfs::new();
-    vfs.mount("/workspace", MemoryFs::new()).unwrap();
+    let mut vfs = VFS::new();
+    vfs.mount("/workspace", MemoryFS::new()).unwrap();
     assert!(matches!(
-        vfs.mount("/workspace", MemoryFs::new()),
+        vfs.mount("/workspace", MemoryFS::new()),
         Err(err) if err.kind() == ErrorKind::AlreadyExists
     ));
     assert!(matches!(
-        vfs.mount("relative", MemoryFs::new()),
+        vfs.mount("relative", MemoryFS::new()),
         Err(err) if err.kind() == ErrorKind::InvalidPath
     ));
 
     // 共享同一个后端句柄：经 Arc 挂载两份，写入对两边都可见
-    let shared: Arc<MemoryFs> = Arc::new(MemoryFs::new());
+    let shared: Arc<MemoryFS> = Arc::new(MemoryFS::new());
     vfs.mount("/one", shared.clone()).unwrap();
     vfs.mount("/two", shared).unwrap();
     vfs.write(&path("/one/a.txt"), b"shared").unwrap();
@@ -390,7 +390,7 @@ fn vfs_validates_mount_points() {
 #[test]
 fn vfs_is_send_and_sync() {
     fn assert_send_sync<T: Send + Sync>() {}
-    assert_send_sync::<Vfs>();
+    assert_send_sync::<VFS>();
     assert_send_sync::<vfs::Error>();
     assert_send_sync::<Path>();
 }

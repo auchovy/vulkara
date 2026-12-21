@@ -5,11 +5,13 @@
 
 use std::collections::BTreeMap;
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
 use crate::agent::AgentConfig;
-use crate::model::{ModelLimit, ModelSelection, ProviderId};
+use crate::model::{
+    Compatibility, ModelCost, ModelLimit, ModelSelection, ModelVariant, ProviderId,
+};
 use crate::permission::PermissionRuleset;
 
 /// 更新策略。
@@ -351,22 +353,69 @@ pub enum WarmingConfig {
     Settings(WarmingSettings),
 }
 
-/// 配置中的单个模型覆盖；过渡简化：省略 capabilities/variants/cost。
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+/// 模型能力覆盖（对应 TS `Config.Model.Capabilities`，字段都可省略）。
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct ModelCapabilitiesOverride {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tools: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub input: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub output: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub temperature: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reasoning: Option<Value>,
+}
+
+/// 配置中的模型定价，可为单个对象或数组。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum ModelCostList {
+    One(ModelCost),
+    Many(Vec<ModelCost>),
+}
+
+/// 配置中的单个模型覆盖（对应 TS `Config.Model`）。
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ModelConfig {
     #[serde(rename = "modelID", default, skip_serializing_if = "Option::is_none")]
     pub model_id: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub name: Option<String>,
+    #[serde(rename = "type", default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub family: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(
+        rename = "releaseDate",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub release_date: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub compatibility: Option<Compatibility>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub package: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub settings: Option<BTreeMap<String, Value>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub headers: Option<BTreeMap<String, String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub body: Option<BTreeMap<String, Value>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub capabilities: Option<ModelCapabilitiesOverride>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub variants: Option<Vec<ModelVariant>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cost: Option<ModelCostList>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub disabled: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub limit: Option<ModelLimit>,
 }
 
-/// 配置中的 provider 覆盖。
+/// 配置中的 provider 覆盖（对应 TS `Config.Provider.Info`）。
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ProviderConfig {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -377,6 +426,8 @@ pub struct ProviderConfig {
     pub env: Option<Vec<String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub package: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub compatibility: Option<Compatibility>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub settings: Option<BTreeMap<String, Value>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -398,6 +449,8 @@ pub struct ProviderPatch {
     pub env: Option<Vec<String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub package: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub compatibility: Option<Compatibility>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub settings: Option<BTreeMap<String, Value>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -496,22 +549,59 @@ pub struct ConfigInfo {
 
 /// 配置补丁（对应 TS `Config.Patch`）。
 ///
-/// 过渡简化：`shell` 与 `memory` 的显式 `null`（删除）和缺省（不修改）
-/// 暂都映射为 `None`，写入方按字段存在性决定删除时机。
+/// `shell` 与 `memory` 用两层 `Option` 表达三种状态：外层 `None` 表示不修改，
+/// `Some(None)` 表示显式 `null` 删除，`Some(Some(value))` 表示写入。
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ConfigPatch {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub shell: Option<String>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "deserialize_nullable",
+        serialize_with = "serialize_nullable"
+    )]
+    pub shell: Option<Option<String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plugins: Option<Vec<String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub providers: Option<BTreeMap<String, Option<ProviderPatch>>>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub memory: Option<MemoryConfig>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "deserialize_nullable",
+        serialize_with = "serialize_nullable"
+    )]
+    pub memory: Option<Option<MemoryConfig>>,
+}
+
+fn deserialize_nullable<'de, D, T>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
+where
+    D: Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    Option::<T>::deserialize(deserializer).map(Some)
+}
+
+fn serialize_nullable<S, T>(value: &Option<Option<T>>, serializer: S) -> Result<S::Ok, S::Error>
+where
+    S: Serializer,
+    T: Serialize,
+{
+    match value {
+        Some(Some(value)) => value.serialize(serializer),
+        _ => serializer.serialize_none(),
+    }
 }
 
 /// 配置更新请求；当前与 [`ConfigPatch`] 同义。
 pub type ConfigUpdate = ConfigPatch;
+
+/// 可用于终端与代理执行的 shell（对应 TS `ConfigShell.Option`）。
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ShellOption {
+    pub path: String,
+    pub name: String,
+    pub acceptable: bool,
+}
 
 /// 一份配置来源：文档或目录（对应 TS `Config.Entry`）。
 /// 枚举仅出现在配置条目列表中，不放进热路径；不为此把 `ConfigInfo` 装箱。

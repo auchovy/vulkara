@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use serde::Deserialize;
 use serde_json::{Value, json};
-use vfs::{FileKind, Path, Vfs};
+use vfs::{FileKind, Path, VFS};
 
 use crate::error::KernelError;
 use crate::tool::{ToolDefinition, blocking, parse_args, resolve_path, vfs_error};
@@ -74,7 +74,7 @@ pub(super) fn grep_definition() -> ToolDefinition {
 }
 
 pub(super) async fn glob(
-    vfs: Arc<Vfs>,
+    vfs: Arc<VFS>,
     cwd: Path,
     arguments: Value,
 ) -> Result<String, KernelError> {
@@ -83,7 +83,7 @@ pub(super) async fn glob(
 }
 
 pub(super) async fn grep(
-    vfs: Arc<Vfs>,
+    vfs: Arc<VFS>,
     cwd: Path,
     arguments: Value,
 ) -> Result<String, KernelError> {
@@ -91,7 +91,7 @@ pub(super) async fn grep(
     blocking(move || grep_files(&vfs, &cwd, &args)).await
 }
 
-fn glob_files(vfs: &Vfs, cwd: &Path, args: &GlobArgs) -> Result<String, KernelError> {
+fn glob_files(vfs: &VFS, cwd: &Path, args: &GlobArgs) -> Result<String, KernelError> {
     let base = resolve_path(cwd, args.path.as_deref().unwrap_or("."))?;
     let metadata = vfs
         .stat(&base)
@@ -124,7 +124,7 @@ fn glob_files(vfs: &Vfs, cwd: &Path, args: &GlobArgs) -> Result<String, KernelEr
     Ok(output)
 }
 
-fn grep_files(vfs: &Vfs, cwd: &Path, args: &GrepArgs) -> Result<String, KernelError> {
+fn grep_files(vfs: &VFS, cwd: &Path, args: &GrepArgs) -> Result<String, KernelError> {
     if args.pattern.is_empty() {
         return Err(KernelError::InvalidRequest(
             "pattern must not be empty".to_owned(),
@@ -174,7 +174,7 @@ fn grep_files(vfs: &Vfs, cwd: &Path, args: &GrepArgs) -> Result<String, KernelEr
     Ok(output)
 }
 
-fn search_files(vfs: &Vfs, target: &Path, glob: Option<&str>) -> Result<Vec<Path>, KernelError> {
+fn search_files(vfs: &VFS, target: &Path, glob: Option<&str>) -> Result<Vec<Path>, KernelError> {
     let metadata = vfs
         .stat(target)
         .map_err(|error| vfs_error("inspect", target, error))?;
@@ -198,7 +198,7 @@ fn search_files(vfs: &Vfs, target: &Path, glob: Option<&str>) -> Result<Vec<Path
 
 /// 递归收集普通文件的完整虚拟路径。
 /// 跳过 `.git`、`target` 目录，避免进入巨型目录；不可读目录直接跳过。
-fn collect_files(vfs: &Vfs, base: &Path) -> Vec<Path> {
+fn collect_files(vfs: &VFS, base: &Path) -> Vec<Path> {
     let mut files = Vec::new();
     let mut directories = vec![base.clone()];
     while let Some(directory) = directories.pop() {

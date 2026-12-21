@@ -10,7 +10,11 @@ pub enum ClientError {
     Transport(String),
     /// 服务端返回非 2xx 状态码。
     #[error("HTTP {status}: {message}")]
-    Status { status: u16, message: String },
+    Status {
+        status: u16,
+        message: String,
+        kind: Option<String>,
+    },
     /// 响应体或事件帧无法解析。
     #[error("decode error: {0}")]
     Decode(String),

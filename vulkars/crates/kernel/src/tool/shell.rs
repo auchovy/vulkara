@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use serde::Deserialize;
 use serde_json::{Value, json};
-use vfs::{Path, Vfs};
+use vfs::{Path, VFS};
 
 use crate::error::KernelError;
 use crate::tool::{ToolDefinition, blocking, parse_args, vfs_error};
@@ -48,7 +48,7 @@ pub(super) fn definition() -> ToolDefinition {
 }
 
 pub(super) async fn shell(
-    vfs: Arc<Vfs>,
+    vfs: Arc<VFS>,
     cwd: Path,
     arguments: Value,
 ) -> Result<String, KernelError> {
@@ -62,9 +62,9 @@ pub(super) async fn shell(
 }
 
 // shell 是进程执行而非文件访问，保留 std::process；若虚拟 cwd 能映射到宿主
-// 真实目录（如 LocalFs），就用它作为进程工作目录；MemoryFs 等纯虚拟后端
+// 真实目录（如 LocalFS），就用它作为进程工作目录；MemoryFS 等纯虚拟后端
 // 没有宿主路径，保持继承当前进程目录。错误信息只带虚拟路径。
-fn run_shell(vfs: &Vfs, cwd: &Path, args: &ShellArgs) -> Result<String, KernelError> {
+fn run_shell(vfs: &VFS, cwd: &Path, args: &ShellArgs) -> Result<String, KernelError> {
     let timeout_ms = args
         .timeout_ms
         .unwrap_or(DEFAULT_TIMEOUT_MS)

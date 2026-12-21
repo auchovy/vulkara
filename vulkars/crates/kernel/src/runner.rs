@@ -6,7 +6,7 @@ use futures_util::StreamExt;
 use protocol::event::Event;
 use protocol::id::TurnId;
 use protocol::message::{ContentPart, Message, Role, ToolCall, ToolResult};
-use protocol::model::{ModelRef, TokenUsage};
+use protocol::model::TokenUsage;
 use protocol::permission::PermissionReply;
 use tokio::sync::watch;
 
@@ -15,7 +15,7 @@ use crate::clock::now_millis;
 use crate::config::KernelConfig;
 use crate::error::KernelError;
 use crate::ids;
-use crate::model::{ModelRequest, ModelStreamEvent};
+use crate::model::{ModelRequest, ModelStreamEvent, ResolvedModel, RetryDecision, RetryPolicy};
 use crate::permission::PermissionBroker;
 use crate::provider::ModelProvider;
 use crate::session::Session;
@@ -28,7 +28,7 @@ pub(crate) struct Run {
     pub(crate) turn_id: TurnId,
     pub(crate) text: String,
     pub(crate) config: KernelConfig,
-    pub(crate) model: ModelRef,
+    pub(crate) resolution: ResolvedModel,
     pub(crate) provider: Arc<dyn ModelProvider>,
     pub(crate) store: Arc<dyn SessionStore>,
     pub(crate) bus: EventBus,
@@ -124,59 +124,110 @@ async fn run_turn(run: &mut Run) -> Result<Outcome, KernelError> {
 
 struct StepOutput {
     text: String,
+    reasoning: String,
     calls: Vec<ToolCall>,
     usage: Option<TokenUsage>,
 }
 
 async fn model_step(run: &mut Run) -> Result<Option<StepOutput>, KernelError> {
-    let request = ModelRequest {
-        model: run.model.clone(),
-        system_prompt: run.config.system_prompt.clone(),
-        messages: run.session.messages.clone(),
-        tools: run.tools.definitions().to_vec(),
-    };
-    let mut stream = run.provider.stream(request);
-    let mut text = String::new();
-    let mut calls = Vec::new();
-    let mut usage = None;
+    let mut policy = RetryPolicy::new();
     loop {
-        let next = tokio::select! {
-            biased;
-            _ = wait_cancelled(run.cancel.clone()) => return Ok(None),
-            item = stream.next() => item,
-        };
-        match next {
-            Some(Ok(ModelStreamEvent::TextDelta(delta))) => {
-                text.push_str(&delta);
-                run.bus.publish(Event::AssistantDelta {
-                    session_id: run.session.info.id.clone(),
-                    turn_id: run.turn_id.clone(),
-                    text: delta,
-                });
-            }
-            Some(Ok(ModelStreamEvent::ToolCall {
-                id,
-                name,
-                arguments,
-            })) => {
-                calls.push(ToolCall {
+        let request = build_request(run);
+        let mut stream = run.provider.stream(request);
+        let mut text = String::new();
+        let mut reasoning = String::new();
+        let mut calls = Vec::new();
+        let mut usage = None;
+        let mut emitted = false;
+        let mut retry: Option<RetryDecision> = None;
+        loop {
+            let next = tokio::select! {
+                biased;
+                _ = wait_cancelled(run.cancel.clone()) => return Ok(None),
+                item = stream.next() => item,
+            };
+            match next {
+                Some(Ok(ModelStreamEvent::TextDelta(delta))) => {
+                    emitted = true;
+                    text.push_str(&delta);
+                    run.bus.publish(Event::AssistantDelta {
+                        session_id: run.session.info.id.clone(),
+                        turn_id: run.turn_id.clone(),
+                        text: delta,
+                    });
+                }
+                Some(Ok(ModelStreamEvent::ReasoningDelta(delta))) => {
+                    emitted = true;
+                    reasoning.push_str(&delta);
+                }
+                Some(Ok(ModelStreamEvent::ToolCall {
                     id,
                     name,
                     arguments,
-                });
+                })) => {
+                    emitted = true;
+                    calls.push(ToolCall {
+                        id,
+                        name,
+                        arguments,
+                    });
+                }
+                Some(Ok(ModelStreamEvent::Finished { usage: step_usage })) => {
+                    usage = step_usage;
+                }
+                Some(Err(error)) if !emitted => {
+                    let KernelError::Provider(failure) = &error else {
+                        return Err(error);
+                    };
+                    match policy.decide(failure) {
+                        Some(decision) if decision.retry => {
+                            retry = Some(decision);
+                            break;
+                        }
+                        _ => return Err(error),
+                    }
+                }
+                Some(Err(error)) => return Err(error),
+                None => break,
             }
-            Some(Ok(ModelStreamEvent::Finished { usage: step_usage })) => {
-                usage = step_usage;
-            }
-            Some(Err(error)) => return Err(error),
-            None => break,
         }
+        if let Some(decision) = retry {
+            if !wait_delay(&run.cancel, decision.delay_ms).await {
+                return Ok(None);
+            }
+            continue;
+        }
+        return Ok(Some(StepOutput {
+            text,
+            reasoning,
+            calls,
+            usage,
+        }));
     }
-    Ok(Some(StepOutput { text, calls, usage }))
+}
+
+fn build_request(run: &Run) -> ModelRequest {
+    ModelRequest {
+        api_model_id: run.resolution.api_model_id(),
+        system_prompt: run.config.system_prompt.clone(),
+        messages: run.session.messages.clone(),
+        tools: run.tools.definitions().to_vec(),
+        settings: run.resolution.settings.clone(),
+        headers: run.resolution.headers.clone(),
+        body: run.resolution.body.clone(),
+        compatibility: run.resolution.compatibility(),
+        api_key: run.resolution.api_key.clone(),
+        auth_token: run.resolution.auth_token.clone(),
+    }
 }
 
 fn assistant_parts(step: &StepOutput) -> Vec<ContentPart> {
     let mut parts = Vec::new();
+    if !step.reasoning.is_empty() {
+        parts.push(ContentPart::Reasoning {
+            text: step.reasoning.clone(),
+        });
+    }
     if !step.text.is_empty() {
         parts.push(ContentPart::Text {
             text: step.text.clone(),
@@ -271,4 +322,13 @@ fn record(run: &mut Run, role: Role, parts: Vec<ContentPart>) -> Result<(), Kern
 
 async fn wait_cancelled(mut cancel: watch::Receiver<bool>) {
     let _ = cancel.wait_for(|cancelled| *cancelled).await;
+}
+
+/// 等待重试前的退避；期间收到取消信号返回 `false`。
+async fn wait_delay(cancel: &watch::Receiver<bool>, delay_ms: u64) -> bool {
+    tokio::select! {
+        biased;
+        _ = wait_cancelled(cancel.clone()) => false,
+        _ = tokio::time::sleep(std::time::Duration::from_millis(delay_ms)) => true,
+    }
 }

@@ -18,9 +18,9 @@
 - 外部调用边界：模型 provider 适配只在 `kernel::provider`，工具外部动作只在
   `kernel::tool` 的执行接口；两者对外均不可见（`pub(crate)`），由 `kernel`
   公开的 `Kernel` 句柄统一触发。
-- 文件访问边界：工具层（read/write/edit/glob/grep）一律通过 `vfs::Vfs` 与
+- 文件访问边界：工具层（read/write/edit/glob/grep）一律通过 `vfs::VFS` 与
   `vfs::Path` 访问文件，禁止直接使用 `std::fs` 操作宿主文件系统；宿主目录由
-  `LocalFs` 挂载到虚拟路径，测试用 `MemoryFs`。`vfs` 缺少的能力交 VFS 层评审
+  `LocalFS` 挂载到虚拟路径，测试用 `MemoryFS`。`vfs` 缺少的能力交 VFS 层评审
   补齐，而不是在工具里绕过。
 - 依赖方向：`protocol` ← `kernel` ← `server`；`protocol` ← `client`；
   `app` 依赖 `client`、`ui`、`protocol`。
@@ -42,10 +42,10 @@
 | crate | 状态 | 职责 |
 | --- | --- | --- |
 | `protocol` | 已补齐核心契约 | 共享契约：ID、消息、事件、权限、会话、模型、配置、工作区等 |
-| `vfs` | 已有（工具接入评审完成） | 虚拟文件系统：`Vfs`/`Path`/`Backend`/`LocalFs`/`MemoryFs`；工具层唯一文件访问入口 |
-| `kernel` | 核心执行链可运行 | 唯一 AI 活动与外部调用内核：命令入口、事件、回合执行、provider、工具、权限、会话、存储 |
-| `server` | 首批核心端点已实现 | axum HTTP 路由 + SSE 事件流；鉴权/配对/CORS；只调用 `kernel`/只读查询 |
-| `client` | 核心已实现 | 与本地 `server` 的 HTTP/SSE 客户端（info/session/prompt/interrupt/permission/event），供 `app` 使用 |
+| `vfs` | 已有（工具接入评审完成） | 虚拟文件系统：`VFS`/`Path`/`Backend`/`LocalFS`/`MemoryFS`；工具层唯一文件访问入口 |
+| `kernel` | 阶段 1/2 已实现 | 唯一 AI 活动与外部调用内核：命令入口、事件、回合执行、provider 目录/协议适配/模型探测、模型目录/解析/重试、配置/凭据/账号/shell、工具、权限、会话、SQLite 存储 |
+| `server` | 核心 + 阶段 2 端点已实现 | axum HTTP 路由 + SSE 事件流 + `LocationResponse` 包装；鉴权/配对/CORS 待补齐；只调用 `kernel`/只读查询 |
+| `client` | 核心 + 阶段 2 API 已实现 | 与本地 `server` 的 HTTP/SSE 客户端（info/session/permission/event/config/provider/model/credential），供 `app` 使用 |
 | `store` | 占位 | 本地应用持久化：设置、窗口状态、草稿、路径解析 |
 | `service` | 占位 | 本地后台 CLI 服务：暂存、启动、探活、子进程环境 |
 | `platform` | 已有 | 桌面平台层：窗口、菜单、单实例、深链、更新 |
@@ -53,49 +53,52 @@
 
 ### 3.1 VFS 接口约定
 
-工具层持有的 `vfs::Vfs` 约定（由 VFS 会话评审后确定）：
+工具层持有的 `vfs::VFS` 约定（由 VFS 会话评审后确定）：
 
 - `vfs::Path`：规范化 POSIX 风格虚拟绝对路径；`resolve` 对绝对路径忽略基准，
   虚拟路径输入统一一次 `cwd.resolve(input)`；`strip_prefix(&base)` 按组件边界
   返回相对后缀（相等返回 `Some("")`，不匹配 `None`）。
-- `Vfs::write` 保持「父目录必须存在」的严格语义；`Vfs::write_with_parents` 做
+- `VFS::write` 保持「父目录必须存在」的严格语义；`VFS::write_with_parents` 做
   只读检查 + 自动建父目录 + 写入，供 `write` 工具使用。
-- `LocalFs` 挂载真实目录并拒绝越界（含符号链接/junction/驱动器前缀段）；
-  `LocalFs::root()` 与 `Vfs::host_path(&Path)` 返回宿主真实路径，`MemoryFs`
+- `LocalFS` 挂载真实目录并拒绝越界（含符号链接/junction/驱动器前缀段）；
+  `LocalFS::root()` 与 `VFS::host_path(&Path)` 返回宿主真实路径，`MemoryFS`
   等纯虚拟后端返回 `None`（`shell` 工具据此设置进程 cwd，且不向模型暴露
   真实路径）。
-- `Vfs::try_exists` 把 `NotFound`（含无挂载覆盖）视为 `false`，其它错误原样
+- `VFS::try_exists` 把 `NotFound`（含无挂载覆盖）视为 `false`，其它错误原样
   返回；`exists` 保留为错误一律视为 `false` 的便捷方法。
 - `FileKind` 有 `File`/`Directory`/`Symlink`：`read_dir` 不跟随条目链接（Unix
   symlink、Windows junction 均列为 `Symlink`），`stat` 仍跟随链接；工具层遍历
   对 `Directory` 入栈、对 `File` 处理、`Symlink` 跳过，不会产生链接循环。
-- `Vfs::walk`/glob/grep 不放进 vfs：忽略目录、大小阈值、非 UTF-8 跳过、
-  结果上限属于工具层策略，工具层基于 `Vfs::read_dir` 组合。
+- `VFS::walk`/glob/grep 不放进 vfs：忽略目录、大小阈值、非 UTF-8 跳过、
+  结果上限属于工具层策略，工具层基于 `VFS::read_dir` 组合。
 
 ## 4. kernel 内部模块（单一职责）
 
 | 模块 | 文件 | 职责 | 可见性 |
 | --- | --- | --- | --- |
 | 门面 | `kernel.rs` | `Kernel` 句柄：克隆安全的命令发送器 + 事件订阅入口 | `pub` 类型，内部实现 |
-| 命令 | `command.rs` | `Command` 枚举：外部进入内核的唯一入口（建会话/列出/查快照/提交提示词/取消回合/答复权限） | `pub(crate)` |
-| 运行时 | `runtime.rs` | 常驻 tokio 任务：持有 store、bus、permission、进行中的回合表，分派命令 | `pub(crate)` |
-| 回合执行 | `runner.rs` | 单回合执行链：模型循环、工具调用、权限门禁、取消、usage 汇总、事件发布 | `pub(crate)` |
-| 模型适配 | `provider.rs` | OpenAI 兼容 HTTP 流式请求（reqwest + SSE 解析）；**唯一模型外部出口** | `pub(crate)` |
-| 模型契约 | `model.rs` | 内部 `ModelRequest` 与折叠后的 `ModelStreamEvent` | `pub(crate)` |
-| 工具 | `tool.rs`、`tool/` | `ToolDefinition`/`ToolCatalog`、`ToolExecutor` 执行边界、本地工具执行器 `LocalToolExecutor`（`read`/`write`/`edit`/`glob`/`grep`/`shell`，文件操作只经 `vfs::Vfs`） | 类型 `pub` 但执行器 `pub(crate)` |
+| 命令 | `command.rs` | `Command` 枚举：外部进入内核的唯一入口（会话、配置、provider、模型、凭据） | `pub(crate)` |
+| 运行时 | `runtime.rs` | 常驻 tokio 任务：持有 store、bus、permission、配置/凭据服务、provider/模型目录、进行中的回合表，分派命令 | `pub(crate)` |
+| 回合执行 | `runner.rs` | 单回合执行链：模型循环、重试、工具调用、权限门禁、取消、usage 汇总、事件发布 | `pub(crate)` |
+| 配置 | `config/` | `mod.rs`（`KernelConfig`、`ProviderConfig`）、`discovery.rs`（来源发现）、`variable.rs`（`{env}`/`{file}` 替换）、`jsonc.rs`（JSONC 解析与编辑）、`update.rs`（补丁写入）、`service.rs`（加载/合并/快照） | `KernelConfig`/`ProviderConfig` 为 `pub` |
+| 凭据 | `credential.rs` | 凭据列表/创建/更新标签/激活/删除、当前选中推导与 `credential.*` 事件 | `pub(crate)` |
+| 账号 | `account.rs` | 账号状态与选择查询（`account` 表） | `pub(crate)` |
+| shell | `shell.rs` | 可用 shell 发现与选项列表 | `pub(crate)` |
+| 模型 | `model/` | `mod.rs`（`ModelRequest`、`ModelStreamEvent`）、`catalog.rs`（可用/默认/小模型与类型过滤）、`resolver.rs`（变体、凭据、设置与协议族解析）、`retry.rs`（通用与 one-shot 重试策略） | `pub(crate)` |
+| 模型适配 | `provider/` | `mod.rs`（协议族与 adapter 选择）、`catalog.rs`（provider 目录与模型合并）、`openai.rs`/`anthropic.rs`（HTTP 流式适配）、`http.rs`（超时与错误分类）、`models.rs`（`GET {baseURL}/models` 探测）、`overlays.rs`（覆盖合并）、`sse.rs`（SSE 解码）；**唯一模型外部出口** | `pub(crate)` |
+| 工具 | `tool.rs`、`tool/` | `ToolDefinition`/`ToolCatalog`、`ToolExecutor` 执行边界、本地工具执行器 `LocalToolExecutor`（`read`/`write`/`edit`/`glob`/`grep`/`shell`，文件操作只经 `vfs::VFS`） | 类型 `pub` 但执行器 `pub(crate)` |
 | 权限 | `permission.rs` | 挂起权限请求登记表、按会话答复/撤回、`oneshot` 等待 | `pub(crate)` |
 | 会话 | `session.rs` | 会话信息 + 消息时间线，追加与快照 | `pub(crate)` |
-| 存储 | `store.rs`、`store/` | `SessionStore` trait + `MemoryStore`；`SqliteStore`（rusqlite，`session`/`session_message` 表，已测，待 runtime 切换） | `pub(crate)` |
+| 存储 | `store.rs`、`store/` | `SessionStore` trait + `MemoryStore` + `SqliteStore`（rusqlite；完整 41 表 schema 迁移、旧库升级、会话/消息 part、KV、事件、inbox、turn diff；按 `database_path` 接入 runtime） | `pub(crate)` |
 | 事件总线 | `bus.rs` | tokio `broadcast` 事件分发（容量 1024） | `pub(crate)` |
-| 配置 | `config.rs` | `KernelConfig`（provider 列表、默认模型、系统提示词、最大步数、`workspace_root`）、`ProviderConfig`（Debug 脱敏 api_key） | `pub` |
-| 错误 | `error.rs` | `KernelError`（会话/模型/provider/存储/权限/运行时错误） | `pub` |
-| ID/时钟 | `ids.rs`、`clock.rs` | 本地生成 `ses_`/`msg_`/`trn_`/`per_` ID，Unix 毫秒时间戳 | `pub(crate)` |
+| 错误 | `error.rs` | `KernelError`（会话/模型/provider/存储/权限/运行时错误）与 provider 失败分类 | `pub` |
+| ID/时钟 | `ids.rs`、`clock.rs` | 本地生成 `ses_`/`msg_`/`trn_`/`per_`/`cred_` 等 ID，Unix 毫秒时间戳 | `pub(crate)` |
 | 测试 | `tests.rs` | 内核单元测试（假 provider、内存 store、权限审批、取消） | `cfg(test)` |
 
-工作区挂载：`runtime::start` 按 `KernelConfig::workspace_root` 构建 `vfs::Vfs`：
-配置宿主目录时用 `LocalFs` 挂载到 `/workspace`，未配置时挂载 `MemoryFs`（纯内存
+工作区挂载：`runtime::start` 按 `KernelConfig::workspace_root` 构建 `vfs::VFS`：
+配置宿主目录时用 `LocalFS` 挂载到 `/workspace`，未配置时挂载 `MemoryFS`（纯内存
 沙箱，不触碰宿主文件）；工具执行器使用 `LocalToolExecutor::catalog()` 与
-`LocalToolExecutor::new(Arc<Vfs>)`，相对路径基于 `/workspace`。
+`LocalToolExecutor::new(Arc<VFS>)`，相对路径基于 `/workspace`。
 
 事件合同：`protocol::event::Event` 现有 31 个事件变体：核心 11 种
 （`session.created`、`session.message.appended`、`session.turn.started`、
@@ -172,10 +175,11 @@ runner 细化时接入。
 `server` crate 迁移顺序建议：先接上 `server.info`、`event.subscribe`、
 `session.*`、`permission.*`、`model.list`、`agent.list`；其余 group 按域跟进。
 
-### 6.1 Rust 首批核心接口约定
+### 6.1 Rust 已实现接口约定
 
-JSON 字段以 `protocol` 类型的 serde 序列化为准（snake_case），请求/响应体为
-UTF-8 JSON；SSE 帧格式为 `data: <Event JSON>\n\n`。
+JSON 字段以便于 `protocol` 类型的 serde 序列化为准（响应字段与 TS schema 对齐，
+配置/模型相关字段使用 camelCase，如 `providerID`、`baseURL`、`integrationID`）；
+请求/响应体为 UTF-8 JSON；SSE 帧格式为 `data: <Event JSON>\n\n`。
 
 | 方法与路径 | 请求体 | 响应 |
 | --- | --- | --- |
@@ -187,22 +191,51 @@ UTF-8 JSON；SSE 帧格式为 `data: <Event JSON>\n\n`。
 | `POST /api/session/:session_id/interrupt` | — | `204 No Content` |
 | `POST /api/session/:session_id/permission/:request_id/reply` | `{ "reply": "once" \| "always" \| "reject" }` | `204 No Content` |
 | `GET /api/event` | — | `text/event-stream`，每帧一个 `Event` |
+| `GET /api/config` | — | `ConfigEntry[]`（裸数组，低到高优先级） |
+| `GET /api/config/shell` | — | `ShellOption[]` |
+| `PATCH /api/experimental/config` | `ConfigPatch` | `204 No Content`，成功后重建 provider/模型目录并发布事件 |
+| `GET /api/provider` | — | `LocationResponse<ProviderInfo[]>`（仅可用 provider） |
+| `GET /api/provider/:provider_id` | — | `LocationResponse<ProviderInfo>`；不存在 404 |
+| `POST /api/experimental/provider/models` | `{ "baseURL": string, "apiKey"?: string }` | `{ "data": [{ "id", "name"? }] }`；失败 400 且带 `kind` |
+| `GET /api/model` | `types`（可重复，缺省 `chat`） | `LocationResponse<ModelInfo[]>` |
+| `GET /api/model/default` | — | `LocationResponse<ModelInfo \| null>` |
+| `GET /api/credential` | — | `{ "data": CredentialEntry[] }` |
+| `POST /api/credential` | `CredentialCreateInput` | `{ "data": CredentialEntry }`；重复 id 409 |
+| `PATCH /api/credential/:credential_id` | `{ "label": string }` | `204 No Content` |
+| `POST /api/credential/:credential_id/activate` | — | `204 No Content` |
+| `DELETE /api/credential/:credential_id` | — | `204 No Content` |
 
-错误响应统一为 `{ "error": string }`，状态码映射：
-`SessionNotFound`/`PermissionNotFound` → 404，`TurnInProgress` → 409，
-`ModelNotConfigured`/`ProviderNotConfigured`/`InvalidRequest` → 400，
-其余 → 500。
+位置上下文：优先查询参数 `location[directory]`，其次请求头
+`x-vulkara-directory`（URL 解码失败保留原值），否则为服务进程当前目录。响应
+`location` 仅含 `directory` 与 `project`（`id`/`directory`/`canonical`），不输出
+`workspaceID`。
+
+错误响应统一为 `{ "error": string, "kind"?: string }`，状态码映射：
+`SessionNotFound`/`PermissionNotFound`/`ProviderNotFound` → 404，
+`TurnInProgress`/`CredentialExists` → 409，
+`ModelNotConfigured`/`ProviderNotConfigured`/`ModelNotFound`/`VariantUnavailable`/
+`ProviderModels`/`InvalidRequest` → 400，`Provider` → 502，其余 → 500。
+`ProviderModels` 与 provider 探测失败在 `kind` 中给出稳定分类：
+`provider.models.timeout`、`provider.models.auth`、`provider.models.address`、
+`provider.models.connection`、`provider.models`。
 
 ## 7. 配置体系
 
 ### 7.1 配置文件来源与优先级
 
-- 文档链：全局配置目录 → 项目各级目录 → 环境变量 `VULKARA_CONFIG_CONTENT`。
-- 文件名：`vulkara.jsonc` / `vulkara.json`；旧目录保留 `aicraft.json(c)` 兼容读取。
-- 支持目录条目（`type: "directory"`）和文档条目（`type: "document"`，含
-  `writable` 标记）；`Config.update` 写回最近的可写文档。
-- 配置监听 `config/watch.ts`，变更广播 `config.updated` 事件。
-- 凭据（provider key 等）存凭据库/`credential` 表，不写进配置文件。
+- 文档链（低到高）：全局配置目录 → 显式文件（预留）→ 目录树的 `vulkara.json(c)`
+  （含 legacy `aicraft.json(c)`，存在当前文件名时不再读 legacy）→ 祖先目录中的
+  项目配置目录 `.vulkara`/`.aicraft` → 系统托管目录（macOS
+  `/Library/Application Support/vulkara`、Windows `ProgramData/vulkara`、其他
+  `/etc/vulkara`，目录不存在时忽略）。
+- 全局配置目录：`VULKARS_CONFIG_DIR`，否则 `$XDG_CONFIG_HOME/vulkars`，否则
+  `~/.config/vulkars`。`vulkars-server` 另有独立启动配置文件（见 7.4）。
+- 每个来源可含 `type: "document"`（带 `writable` 标记）或 `type: "directory"`
+  条目；`PATCH /api/experimental/config` 写入全局可写文件（默认
+  `vulkara.jsonc`），字段保留在声明它的文件中，其余写入默认目标。
+- 读取前执行 `{env:NAME}` 与 `{file:path}` 变量替换，值按 JSON 字符串转义。
+- 配置监听（文件变化自动重载与广播）尚未接入，留待后续阶段。
+- 凭据（provider key 等）存凭据表，不写进配置文件。
 
 ### 7.2 `Config.Info` 字段
 
@@ -252,9 +285,36 @@ UTF-8 JSON；SSE 帧格式为 `data: <Event JSON>\n\n`。
 （directory/project/claude/file/content）、`windows`（gitbash）、`fs`
 （filewatcher/fff）。
 
-Rust 侧：`kernel::KernelConfig`（providers、default_model、system_prompt、
-max_steps、workspace_root）与 `ProviderConfig`（id、base_url、api_key）先承接
-运行所需；`server` crate 后续承载监听地址、密码、CORS 等服务端参数。
+Rust 侧：`kernel::KernelConfig`（`providers`、`default_model`、`system_prompt`、
+`max_steps`、`workspace_root`、`database_path`、`config_directory`、
+`config_global_directory`）与 `ProviderConfig`（id、base_url、api_key）承接运行
+所需；`server::config::ServerConfig` 在其上补齐监听地址。启动配置的
+`providers` 作为最低优先级来源参与 provider 目录合并，并保留为运行时凭据回退
+（无凭据库条目时使用），避免破坏既有联调配置。
+
+### 7.4 `vulkars-server` 启动与配置
+
+- 可执行入口：`cargo run -p server --bin vulkars-server -- --config <path>`；
+  配置读取顺序：`--config <path>` → 环境变量 `VULKARS_CONFIG` →
+  `~/.config/vulkars/config.json`（不存在时视为空配置，完全由环境变量提供）。
+- 配置文件字段：`host`（默认 `127.0.0.1`）、`port`（默认 `4096`）、
+  `workspace_root`、`database`（SQLite 路径，缺省用内存存储）、
+  `system_prompt`、`max_steps`、`default_model: { provider, model }`、
+  `providers: { <id>: { base_url, api_key?, api_key_file? } }`。示例见根目录
+  `config.example.json`。
+- 解析前执行 `{env:VAR}` 与 `{file:path}` 替换（`file` 相对配置文件目录并支持
+  `~`，替换值按 JSON 字符串转义），便于把密钥留给环境变量或独立文件。
+- 环境变量覆盖：`VULKARS_HOST`、`VULKARS_PORT`、`VULKARS_WORKSPACE_ROOT`、
+  `VULKARS_DATABASE`、`VULKARS_SYSTEM_PROMPT`、`VULKARS_MAX_STEPS`；
+  `VULKARS_PROVIDER` 配合可选 `VULKARS_BASE_URL`/`VULKARS_API_KEY` 覆盖或新增
+  provider（未设置 `VULKARS_PROVIDER` 时忽略这两个变量，避免与占位符冲突）；
+  `VULKARS_MODEL` 设置默认模型名（provider 依次取 `VULKARS_PROVIDER`、
+  `default_model.provider`、唯一已配置的 provider）。
+- 内核配置目录：`KernelConfig.config_directory` 指定项目/配置位置（server 启动
+  时取 `workspace_root`，其次配置文件所在目录，再次当前目录）；
+  `config_global_directory` 缺省用平台全局配置目录。
+- `app` 通过 `VULKARS_SERVER_URL`（默认 `http://127.0.0.1:4096`）连接后端；
+  `runtime::backend` 在进程级 tokio 运行时里维护 HTTP/SSE 连接、重连与命令通道。
 
 ## 8. 数据后端
 
@@ -284,11 +344,13 @@ Bun/Node/workerd 三种适配（Rust 侧用 rusqlite/SQLite 即可）。
 （盘符 `C:/...` 或 UNC `//...` 也视为绝对路径），读出时按当前平台还原分隔符；
 `directory` 列允许历史空串。
 
-Rust 存储策略：`kernel::store::SessionStore`（`list`/`load`/`save`）当前默认由
-`MemoryStore` 承接；`SqliteStore`（rusqlite 0.32 bundled）已实现同一接口并带
-单测，当前建 `session` 与 `session_message`（`parts` 以 JSON 列保存）两张表，
-重复 `save` 按事务覆盖、消息按 `seq` 保持顺序，`list` 按 `updated_at DESC`。
-`event`/`event_sequence` 等 durable 表与旧 TS 41 表完整兼容留待后续确认后接入。
+Rust 存储策略：`KernelConfig::database_path` 选择实现——配置后 `runtime::start`
+使用 `SqliteStore::open`（自动创建父目录），未配置时退回 `MemoryStore`（测试与
+临时运行）。`SqliteStore`（rusqlite bundled）按 `store/schema.rs` 中的 90 个
+migration id 建完整 41 张表与 33 个索引，支持旧数据库升级，并已实现会话/消息
+part、KV、durable 事件、inbox、turn diff、凭据与账号读写；`MemoryStore` 对等
+实现 `SessionStore` trait 供测试使用。`BASELINE_PROJECT_ID = "prj_local"` 作为
+本地默认项目。
 
 ## 9. 事件体系
 
@@ -319,8 +381,9 @@ Rust 存储策略：`kernel::store::SessionStore`（`list`/`load`/`save`）当�
   `session.retry.scheduled`。
 - SSE 公共流只转发 `isVulkaraEvent` 白名单内的事件；`frame()` 输出
   `data: <JSON>\n\n`。
-- Rust 现状：`protocol::event::Event` 已定义 11 种核心事件，`kernel::bus`
-  用 tokio broadcast 分发；后续按需扩展事件枚举与 durable 存储。
+- Rust 现状：`protocol::event::Event` 已定义 31 种事件（11 核心 + 20 执行链
+  细化），`kernel::bus` 用 tokio broadcast 分发；阶段 2 已发布配置/provider/
+  模型/凭据相关事件，durable 事件写入与其余执行链事件随后续阶段接入。
 
 ## 10. 迁移阶段与子 agent 拆分
 
@@ -333,11 +396,11 @@ Rust 存储策略：`kernel::store::SessionStore`（`list`/`load`/`save`）当�
 | 子 agent | 负责目录 | 任务 | 状态 |
 | --- | --- | --- | --- |
 | `agent-protocol` | `crates/protocol/src/**` | 补全共享契约类型：config、agent、model/provider、权限规则、工作区/项目、设置、31 个事件、错误响应、`ServerInfo` | 完成 |
-| `agent-tools` | `crates/kernel/src/tool*.rs`、`tool/` | 本地工具执行器与内置工具（read/write/edit/glob/grep/shell），文件操作改经 `vfs::Vfs`，测试用 `MemoryFs` | 完成（同步 VFS 新增 API） |
-| `agent-store` | `crates/kernel/src/store*.rs`、`store/` | `SqliteStore`（rusqlite）实现 `SessionStore` + 单测 | 完成（待 runtime 切换） |
+| `agent-tools` | `crates/kernel/src/tool*.rs`、`tool/` | 本地工具执行器与内置工具（read/write/edit/glob/grep/shell），文件操作改经 `vfs::VFS`，测试用 `MemoryFS` | 完成（同步 VFS 新增 API） |
+| `agent-store` | `crates/kernel/src/store*.rs`、`store/` | `SqliteStore`（rusqlite）实现 `SessionStore` + 单测 | 完成（已接入 runtime） |
 | `agent-server` | `crates/server/src/**` | axum 核心 8 端点与 SSE `/api/event`、统一错误映射、9 个集成测试 | 完成 |
 | `agent-client` | `crates/client/src/**` | `Client` HTTP 方法、增量 SSE 解析 `EventStream`、`ClientError`、8 个单测 | 完成 |
-| 主 agent | `kernel/{runtime,config,tests}.rs`、文档 | 接入 `LocalToolExecutor` 与按配置挂载的 `Vfs`、更新文档、统一验证 | 完成 |
+| 主 agent | `kernel/{runtime,config,tests}.rs`、文档 | 接入 `LocalToolExecutor` 与按配置挂载的 `VFS`、更新文档、统一验证 | 完成 |
 
 并发约定：
 
@@ -346,20 +409,54 @@ Rust 存储策略：`kernel::store::SessionStore`（`list`/`load`/`save`）当�
 - 所有子 agent 完成后由主 agent 统一执行 `cargo check --workspace` 与
   `cargo test -p kernel -p server -p client -p vfs -p protocol` 并整合。
 
-### 阶段 1.5（待办整合项）
+### 阶段 1.5（整合项）
 
-- `runtime::start` 默认存储从 `MemoryStore` 切换到 `SqliteStore`，由
-  `KernelConfig` 提供数据库路径（需先确认是否兼容旧 TS 数据库）。
-- `server` 增加服务启动入口与鉴权/CORS（`ServerOptions` 语义），启动时按工作区
-  目录设置 `KernelConfig::workspace_root`。
-- `runner` 接入 20 种执行链细化事件；`provider` 补齐 retry、usage 与更多 provider
-  适配。
-- `protocol::config` 与配置文件发现/合并（`vulkara.jsonc`、`VULKARA_CONFIG_CONTENT`）
-  接入 `kernel`。
+- [x] `runtime::start` 存储按 `KernelConfig::database_path` 切换
+  `SqliteStore` / `MemoryStore`；完整 41 表 schema、旧库升级、会话/消息 part、
+  KV、事件、inbox、turn diff、凭据/账号存储已落地。
+- [x] `server` 增加 `vulkars-server` 启动入口与配置加载（见 7.4）。
+- [x] 配置文件发现/合并（`vulkara.json(c)`、legacy 文件名、项目配置目录、
+  系统目录、`{env}`/`{file}` 替换）已接入 `kernel`/`server`。
+- [x] `provider` 接入双协议流式适配（OpenAI Chat / Anthropic Messages）、错误
+  分类与重试、usage、模型探测。
+- [ ] 鉴权/密码/CORS（`ServerOptions` 语义）、配置监听自动重载、`runner`
+  接入 20 种执行链细化事件。
 
-### 阶段 2（后续按域跟进）
+### 阶段 2（配置、凭据与模型体系，已完成）
 
-按 `api-endpoints.md` 的 group 与 core 模块分批迁移：agent/command/fs/vcs/
-project/worktree/pty/shell/mcp/integration/plugin/knowledge/memory/schedule/form/
-credential/provider/voice/websearch/rpc/fleet 等，每个分组补齐 kernel 能力与
-server 路由，保持 `server` 零外部调用。
+按 packages 模块边界拆分实现：
+
+- [x] `protocol`：`config.rs`（完整 `Config.Info`/`Config.Patch`/`ConfigEntry`/
+  `ShellOption`）、`model.rs`（`ProviderId`/`ModelSelection`/`ProviderInfo`/
+  `ModelInfo` 等）、`credential.rs`、`account.rs`、`provider.rs`、
+  `location.rs`、`error.rs` `kind`。
+- [x] `kernel::config`：JSONC 解析编辑、发现顺序、`{env}`/`{file}` 变量替换、
+  复合配置合并、配置补丁写入与 provider 归属文件、legacy `provider` 映射、
+  `plugins`/`shell`/`memory` 补丁。
+- [x] `kernel::credential`：凭据 CRUD/标签更新/激活/删除、当前选中推导与
+  替代选择、`credential.*` 事件，SQLite/Memory 双实现。
+- [x] `kernel::account`、`kernel::shell`：账号状态查询与可用 shell 发现。
+- [x] `kernel::provider`：provider 目录合并（canonical/overlays）、OpenAI Chat
+  与 Anthropic Messages 流式适配、SSE 解码、超时/错误分类/Retry-After、
+  `GET {baseURL}/models` 探测与稳定错误 `kind`。
+- [x] `kernel::model`：模型目录（类型过滤、排序、启用、成本过滤、`supportsText`/
+  `default`/`small`）、解析器（变体、凭据注入、API key 包无认证处理）、通用与
+  one-shot 重试策略。
+- [x] `kernel` 运行时/命令接线：配置读取/更新、shell 列表、provider 列表/获取/
+  探测、模型列表/默认、凭据列表/创建/更新/激活/删除；配置更新重建目录并发布
+  `config.updated`/`provider.updated`/`model.updated`；回合执行接入模型解析、
+  reasoning 收集与无输出前重试。
+- [x] `server`：按域拆分 handlers（config/provider/model/credential/session）、
+  `LocationResponse` 包装、`{data}` 响应体、错误 404/409/400/502 与 `kind`
+  映射、路由与集成测试。
+- [x] `client`：阶段 2 API（config/shell/provider/model/credential）、位置
+  query 编码、错误 `kind` 解析、请求体契约单测。
+- [x] 验证：`cargo test -p protocol -p kernel -p server -p client` 全部通过，
+  `cargo check -p protocol -p kernel -p server -p client --tests` 无警告。
+
+### 阶段 3（下一步：协议事件与内核执行链，待开始）
+
+- [ ] 回合执行链细化事件与 durable 事件写入。
+- [ ] 会话消息持久化与事件重放、待办 inbox、turn diff。
+- [ ] 上下文组装、压缩与标题生成（复用 `ModelResolver`、`OneShotPolicy`）。
+- [ ] 会话级模型选择、agent/command 配置读取。

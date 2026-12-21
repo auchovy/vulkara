@@ -1,6 +1,6 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use protocol::id::{MessageId, PermissionId, SessionId, TurnId};
+use protocol::id::{CredentialId, MessageId, PermissionId, SessionId, TurnId};
 
 static SEQUENCE: AtomicU64 = AtomicU64::new(1);
 
@@ -24,4 +24,12 @@ pub(crate) fn turn_id() -> TurnId {
 
 pub(crate) fn permission_id() -> PermissionId {
     PermissionId::new(next("per"))
+}
+
+pub(crate) fn event_id() -> String {
+    next("evt")
+}
+
+pub(crate) fn credential_id() -> CredentialId {
+    CredentialId::new(next("cred"))
 }

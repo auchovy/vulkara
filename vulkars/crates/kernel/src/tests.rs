@@ -86,12 +86,20 @@ impl ToolExecutor for RecordingTools {
 }
 
 fn test_config() -> KernelConfig {
+    let isolated = std::env::temp_dir().join(format!("vulkars-kernel-test-{}", std::process::id()));
     KernelConfig {
-        providers: Vec::new(),
+        providers: vec![crate::config::ProviderConfig {
+            id: PROVIDER.into(),
+            base_url: "http://127.0.0.1:9/v1".to_owned(),
+            api_key: None,
+        }],
         default_model: Some(ModelRef::new(PROVIDER, MODEL)),
         system_prompt: "You are a test.".to_owned(),
         max_steps: 4,
         workspace_root: None,
+        database_path: None,
+        config_directory: Some(isolated.join("project")),
+        config_global_directory: Some(isolated.join("global")),
     }
 }
 
@@ -357,12 +365,14 @@ async fn session_crud_and_missing_session_error() {
 
 #[tokio::test]
 async fn prompt_without_model_is_rejected() {
-    let config = KernelConfig::default();
-    let registry = ProviderRegistry::from_config(&config);
+    let config = KernelConfig {
+        default_model: None,
+        ..KernelConfig::default()
+    };
     let kernel = runtime::start_with(
         config,
         Arc::new(MemoryStore::new()),
-        registry,
+        ProviderRegistry::default(),
         ToolCatalog::empty(),
         Arc::new(RecordingTools::default()),
     )

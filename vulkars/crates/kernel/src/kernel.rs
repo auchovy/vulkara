@@ -1,8 +1,12 @@
 //! 内核对外句柄。外部只能通过这里提交命令和订阅事件。
 
+use protocol::config::{ConfigEntry, ConfigPatch, ShellOption};
+use protocol::credential::{CredentialCreateInput, CredentialEntry, CredentialUpdate};
 use protocol::event::Event;
-use protocol::id::{PermissionId, SessionId};
+use protocol::id::{CredentialId, PermissionId, SessionId};
+use protocol::model::{ModelInfo, ProviderId, ProviderInfo};
 use protocol::permission::PermissionReply;
+use protocol::provider::{ProviderModelsEntry, ProviderModelsInput};
 use protocol::session::{SessionInfo, SessionSnapshot};
 use tokio::sync::{broadcast, mpsc, oneshot};
 
@@ -81,6 +85,79 @@ impl Kernel {
             reply,
         })
         .await
+    }
+
+    pub async fn get_config(&self) -> Result<Vec<ConfigEntry>, KernelError> {
+        self.request(|reply| Command::GetConfig { reply }).await
+    }
+
+    pub async fn update_config(&self, patch: ConfigPatch) -> Result<bool, KernelError> {
+        self.request(|reply| Command::UpdateConfig { patch, reply })
+            .await
+    }
+
+    pub async fn list_shells(&self) -> Result<Vec<ShellOption>, KernelError> {
+        self.request(|reply| Command::ListShells { reply }).await
+    }
+
+    pub async fn list_providers(&self) -> Result<Vec<ProviderInfo>, KernelError> {
+        self.request(|reply| Command::ListProviders { reply }).await
+    }
+
+    pub async fn get_provider(&self, provider_id: ProviderId) -> Result<ProviderInfo, KernelError> {
+        self.request(|reply| Command::GetProvider { provider_id, reply })
+            .await
+    }
+
+    pub async fn list_provider_models(
+        &self,
+        input: ProviderModelsInput,
+    ) -> Result<Vec<ProviderModelsEntry>, KernelError> {
+        self.request(|reply| Command::ListProviderModels { input, reply })
+            .await
+    }
+
+    pub async fn list_models(
+        &self,
+        types: Option<Vec<String>>,
+    ) -> Result<Vec<ModelInfo>, KernelError> {
+        self.request(|reply| Command::ListModels { types, reply })
+            .await
+    }
+
+    pub async fn default_model(&self) -> Result<Option<ModelInfo>, KernelError> {
+        self.request(|reply| Command::DefaultModel { reply }).await
+    }
+
+    pub async fn list_credentials(&self) -> Result<Vec<CredentialEntry>, KernelError> {
+        self.request(|reply| Command::ListCredentials { reply }).await
+    }
+
+    pub async fn create_credential(
+        &self,
+        input: CredentialCreateInput,
+    ) -> Result<CredentialEntry, KernelError> {
+        self.request(|reply| Command::CreateCredential { input, reply })
+            .await
+    }
+
+    pub async fn update_credential(
+        &self,
+        id: CredentialId,
+        update: CredentialUpdate,
+    ) -> Result<(), KernelError> {
+        self.request(|reply| Command::UpdateCredential { id, update, reply })
+            .await
+    }
+
+    pub async fn activate_credential(&self, id: CredentialId) -> Result<(), KernelError> {
+        self.request(|reply| Command::ActivateCredential { id, reply })
+            .await
+    }
+
+    pub async fn delete_credential(&self, id: CredentialId) -> Result<(), KernelError> {
+        self.request(|reply| Command::DeleteCredential { id, reply })
+            .await
     }
 
     async fn request<T>(

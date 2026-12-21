@@ -5,12 +5,14 @@
 //!   其他 crate（server、UI 等）只能通过 [`Kernel`] 提交命令并订阅 [`Event`]。
 //! - 内核是唯一允许发起外部调用的位置：模型 provider 适配在 `provider` 模块，
 //!   工具执行只经 `tool` 模块的执行边界；外部 crate 不能直接持有或调用它们。
-//! - 模块按职责拆分：配置、错误、ID、会话状态、持久化、事件总线、命令分派、
-//!   运行时、回合执行、模型契约、provider、工具、权限，各自只做一件事。
+//! - 模块按职责拆分：配置、凭据、账号、shell、错误、ID、会话状态、持久化、事件总线、
+//!   命令分派、运行时、回合执行、模型目录与解析、provider、工具、权限，各自只做一件事。
+mod account;
 mod bus;
 mod clock;
 mod command;
 mod config;
+mod credential;
 mod error;
 mod ids;
 mod kernel;
@@ -20,6 +22,7 @@ mod provider;
 mod runner;
 mod runtime;
 mod session;
+mod shell;
 mod store;
 #[cfg(test)]
 mod tests;

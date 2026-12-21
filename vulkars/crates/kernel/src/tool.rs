@@ -8,7 +8,7 @@ use protocol::message::ToolCall;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use vfs::{Path, Vfs};
+use vfs::{Path, VFS};
 
 use crate::error::KernelError;
 
@@ -61,15 +61,15 @@ pub(crate) trait ToolExecutor: Send + Sync {
 }
 
 /// 内置本地工具执行器：文件读写、搜索与 shell 命令。
-/// 文件类工具只通过 [`Vfs`] 访问文件，不直接触碰宿主文件系统。
+/// 文件类工具只通过 [`VFS`] 访问文件，不直接触碰宿主文件系统。
 pub(crate) struct LocalToolExecutor {
-    vfs: Arc<Vfs>,
+    vfs: Arc<VFS>,
     cwd: Path,
 }
 
 impl LocalToolExecutor {
     /// 在默认虚拟工作目录 `/workspace` 下创建执行器。
-    pub(crate) fn new(vfs: Arc<Vfs>) -> Self {
+    pub(crate) fn new(vfs: Arc<VFS>) -> Self {
         Self {
             vfs,
             cwd: Path::parse("/workspace").expect("default cwd is a valid virtual path"),

@@ -1,10 +1,10 @@
-//! 文件工具：read、write、edit；所有访问都经 [`Vfs`]。
+//! 文件工具：read、write、edit；所有访问都经 [`VFS`]。
 
 use std::sync::Arc;
 
 use serde::Deserialize;
 use serde_json::{Value, json};
-use vfs::{Path, Vfs};
+use vfs::{Path, VFS};
 
 use crate::error::KernelError;
 use crate::tool::{ToolDefinition, blocking, parse_args, resolve_path, vfs_error};
@@ -105,7 +105,7 @@ pub(super) fn edit_definition() -> ToolDefinition {
 }
 
 pub(super) async fn read(
-    vfs: Arc<Vfs>,
+    vfs: Arc<VFS>,
     cwd: Path,
     arguments: Value,
 ) -> Result<String, KernelError> {
@@ -114,7 +114,7 @@ pub(super) async fn read(
 }
 
 pub(super) async fn write(
-    vfs: Arc<Vfs>,
+    vfs: Arc<VFS>,
     cwd: Path,
     arguments: Value,
 ) -> Result<String, KernelError> {
@@ -123,7 +123,7 @@ pub(super) async fn write(
 }
 
 pub(super) async fn edit(
-    vfs: Arc<Vfs>,
+    vfs: Arc<VFS>,
     cwd: Path,
     arguments: Value,
 ) -> Result<String, KernelError> {
@@ -131,7 +131,7 @@ pub(super) async fn edit(
     blocking(move || edit_file(&vfs, &cwd, &args)).await
 }
 
-fn read_file(vfs: &Vfs, cwd: &Path, args: &ReadArgs) -> Result<String, KernelError> {
+fn read_file(vfs: &VFS, cwd: &Path, args: &ReadArgs) -> Result<String, KernelError> {
     let path = resolve_path(cwd, &args.path)?;
     let bytes = vfs
         .read(&path)
@@ -168,14 +168,14 @@ fn read_file(vfs: &Vfs, cwd: &Path, args: &ReadArgs) -> Result<String, KernelErr
     Ok(output)
 }
 
-fn write_file(vfs: &Vfs, cwd: &Path, args: &WriteArgs) -> Result<String, KernelError> {
+fn write_file(vfs: &VFS, cwd: &Path, args: &WriteArgs) -> Result<String, KernelError> {
     let path = resolve_path(cwd, &args.path)?;
     vfs.write_with_parents(&path, args.content.as_bytes())
         .map_err(|error| vfs_error("write", &path, error))?;
     Ok(format!("Wrote {} bytes to {path}", args.content.len()))
 }
 
-fn edit_file(vfs: &Vfs, cwd: &Path, args: &EditArgs) -> Result<String, KernelError> {
+fn edit_file(vfs: &VFS, cwd: &Path, args: &EditArgs) -> Result<String, KernelError> {
     if args.old_string.is_empty() {
         return Err(KernelError::InvalidRequest(
             "old_string must not be empty".to_owned(),

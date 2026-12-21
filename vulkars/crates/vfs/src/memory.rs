@@ -8,7 +8,7 @@ use crate::error::{Error, ErrorKind};
 use crate::fs::{Backend, Entry, FileKind, Metadata};
 use crate::path::Path;
 
-pub struct MemoryFs {
+pub struct MemoryFS {
     root: RwLock<Node>,
 }
 
@@ -51,7 +51,7 @@ impl Node {
     }
 }
 
-impl MemoryFs {
+impl MemoryFS {
     pub fn new() -> Self {
         Self {
             root: RwLock::new(Node::directory()),
@@ -67,7 +67,7 @@ impl MemoryFs {
     }
 }
 
-impl Default for MemoryFs {
+impl Default for MemoryFS {
     fn default() -> Self {
         Self::new()
     }
@@ -136,7 +136,7 @@ fn split_parent(path: &Path) -> Result<(Path, &str), Error> {
     Ok((parent, name))
 }
 
-impl Backend for MemoryFs {
+impl Backend for MemoryFS {
     fn read(&self, path: &Path) -> Result<Vec<u8>, Error> {
         let root = self.read_lock();
         match lookup(&root, path)? {

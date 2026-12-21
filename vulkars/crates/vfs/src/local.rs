@@ -8,12 +8,12 @@ use crate::error::{Error, ErrorKind};
 use crate::fs::{Backend, Entry, FileKind, Metadata};
 use crate::path::Path;
 
-pub struct LocalFs {
+pub struct LocalFS {
     /// 已规范化（canonicalize）的真实目录。
     root: PathBuf,
 }
 
-impl LocalFs {
+impl LocalFS {
     /// 打开 `root` 并规范化；之后所有访问都被限制在它之下。
     pub fn new(root: impl Into<PathBuf>) -> Result<Self, Error> {
         let root = fs::canonicalize(root.into()).map_err(Error::from_io)?;
@@ -130,7 +130,7 @@ fn metadata_from(metadata: &fs::Metadata) -> Metadata {
     }
 }
 
-impl Backend for LocalFs {
+impl Backend for LocalFS {
     fn read(&self, path: &Path) -> Result<Vec<u8>, Error> {
         let real = self.resolve(path, true)?;
         let metadata = fs::metadata(&real).map_err(Error::from_io)?;

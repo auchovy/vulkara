@@ -1,19 +1,19 @@
-//! 本地工具执行器与内置工具的集成测试；文件夹具全部放在 `MemoryFs`。
+//! 本地工具执行器与内置工具的集成测试；文件夹具全部放在 `MemoryFS`。
 
 use std::sync::Arc;
 
 use protocol::message::ToolCall;
 use serde_json::{Value, json};
-use vfs::{FileKind, LocalFs, MemoryFs, Path, Vfs};
+use vfs::{FileKind, LocalFS, MemoryFS, Path, VFS};
 
 use crate::error::KernelError;
 use crate::tool::{LocalToolExecutor, ToolExecutor};
 
 const WORKSPACE: &str = "/workspace";
 
-fn test_vfs() -> Arc<Vfs> {
-    let mut vfs = Vfs::new();
-    vfs.mount(WORKSPACE, MemoryFs::new())
+fn test_vfs() -> Arc<VFS> {
+    let mut vfs = VFS::new();
+    vfs.mount(WORKSPACE, MemoryFS::new())
         .expect("mount memory fs");
     Arc::new(vfs)
 }
@@ -22,7 +22,7 @@ fn workspace(child: &str) -> String {
     format!("{WORKSPACE}/{child}")
 }
 
-fn put_file(vfs: &Vfs, child: &str, content: impl AsRef<[u8]>) {
+fn put_file(vfs: &VFS, child: &str, content: impl AsRef<[u8]>) {
     let path = Path::parse(&workspace(child)).expect("valid fixture path");
     if let Some(parent) = path.parent() {
         vfs.create_dir_all(&parent)
@@ -31,7 +31,7 @@ fn put_file(vfs: &Vfs, child: &str, content: impl AsRef<[u8]>) {
     vfs.write(&path, content.as_ref()).expect("write fixture");
 }
 
-fn file_text(vfs: &Vfs, child: &str) -> String {
+fn file_text(vfs: &VFS, child: &str) -> String {
     let path = Path::parse(&workspace(child)).expect("valid fixture path");
     let bytes = vfs.read(&path).expect("read file");
     String::from_utf8(bytes).expect("fixture is UTF-8")
@@ -313,7 +313,7 @@ async fn shell_runs_without_host_cwd_on_memory_fs() {
     let cwd = Path::parse(WORKSPACE).expect("valid workspace path");
     assert!(
         vfs.host_path(&cwd).expect("host path query").is_none(),
-        "MemoryFs has no host path"
+        "MemoryFS has no host path"
     );
     let executor = LocalToolExecutor::new(vfs);
     let output = run(&executor, "shell", json!({ "command": "echo ok" }))
@@ -324,9 +324,9 @@ async fn shell_runs_without_host_cwd_on_memory_fs() {
 
 #[tokio::test]
 async fn shell_uses_host_cwd_for_local_fs() {
-    let local = LocalFs::new(std::env::temp_dir()).expect("temp dir is a mount root");
+    let local = LocalFS::new(std::env::temp_dir()).expect("temp dir is a mount root");
     let root = local.root().to_path_buf();
-    let mut vfs = Vfs::new();
+    let mut vfs = VFS::new();
     vfs.mount(WORKSPACE, local).expect("mount local fs");
     let executor = LocalToolExecutor::new(Arc::new(vfs));
     let command = if cfg!(windows) { "cd" } else { "pwd" };

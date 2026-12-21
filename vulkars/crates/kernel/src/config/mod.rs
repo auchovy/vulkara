@@ -1,7 +1,20 @@
+//! 内核配置：启动配置（`KernelConfig`）与 Vulkara 配置文件服务。
+//!
+//! 配置服务按 `packages/core/src/config*` 的模块边界拆分为变量替换、来源发现、
+//! JSONC 读写、加载合并与补丁写入；文档按优先级从低到高排列，后者覆盖前者。
+
+mod discovery;
+pub(crate) mod jsonc;
+mod service;
+mod update;
+mod variable;
+
 use std::fmt;
 use std::path::PathBuf;
 
 use protocol::model::{ModelRef, ProviderId};
+
+pub(crate) use service::ConfigService;
 
 /// 内核启动配置。
 #[derive(Clone, Debug)]
@@ -17,6 +30,12 @@ pub struct KernelConfig {
     /// 工具工作区的宿主目录；挂载到虚拟路径 `/workspace`。
     /// 未配置时使用纯内存文件系统，不触碰宿主文件。
     pub workspace_root: Option<PathBuf>,
+    /// SQLite 会话数据库路径；未配置时使用内存存储，重启即丢失。
+    pub database_path: Option<PathBuf>,
+    /// 项目配置发现目录；未配置时使用进程当前目录。
+    pub config_directory: Option<PathBuf>,
+    /// 全局配置目录；未配置时使用平台默认目录（或 `VULKARS_CONFIG_DIR`）。
+    pub config_global_directory: Option<PathBuf>,
 }
 
 impl Default for KernelConfig {
@@ -27,6 +46,9 @@ impl Default for KernelConfig {
             system_prompt: "You are Vulkara, an AI coding assistant.".to_owned(),
             max_steps: 16,
             workspace_root: None,
+            database_path: None,
+            config_directory: None,
+            config_global_directory: None,
         }
     }
 }

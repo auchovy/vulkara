@@ -3,8 +3,10 @@
 //! 这里只做协议适配：把请求转成 `kernel` 命令或只读查询，把 `kernel` 事件
 //! 转成 SSE 帧。不得持有模型客户端、工具实现或直接发起外部调用。
 
+pub mod config;
 mod error;
 mod handlers;
+mod location;
 mod routes;
 mod sse;
 

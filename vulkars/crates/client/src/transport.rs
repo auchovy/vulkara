@@ -39,10 +39,14 @@ pub(crate) async fn read_json<T: DeserializeOwned>(response: Response) -> Result
         .map_err(|error| ClientError::Decode(format!("invalid JSON response: {error}")))
 }
 
-/// 从 `{ "error": string }` 提取错误消息；否则退回原文或状态短语。
+/// 从 `{ "error": string, "kind"?: string }` 提取错误消息；否则退回原文或状态短语。
 pub(crate) fn error_from_body(status: u16, body: &str) -> ClientError {
-    if let Some(message) = extract_error_message(body) {
-        return ClientError::Status { status, message };
+    if let Some((message, kind)) = extract_error(body) {
+        return ClientError::Status {
+            status,
+            message,
+            kind,
+        };
     }
     let trimmed = body.trim();
     let message = if trimmed.is_empty() {
@@ -54,18 +58,27 @@ pub(crate) fn error_from_body(status: u16, body: &str) -> ClientError {
     } else {
         trimmed.to_owned()
     };
-    ClientError::Status { status, message }
+    ClientError::Status {
+        status,
+        message,
+        kind: None,
+    }
 }
 
-fn extract_error_message(body: &str) -> Option<String> {
+fn extract_error(body: &str) -> Option<(String, Option<String>)> {
     #[derive(Deserialize)]
     struct ErrorBody {
-        error: String,
+        #[serde(default)]
+        error: Option<String>,
+        #[serde(default)]
+        message: Option<String>,
+        #[serde(default)]
+        kind: Option<String>,
     }
 
-    serde_json::from_str::<ErrorBody>(body)
-        .ok()
-        .map(|parsed| parsed.error)
+    let parsed = serde_json::from_str::<ErrorBody>(body).ok()?;
+    let message = parsed.error.or(parsed.message)?;
+    Some((message, parsed.kind))
 }
 
 /// 增量解析 SSE 字节流：缓存半行数据，在空行处组装一帧的 `data` 负载。
@@ -149,7 +162,24 @@ mod tests {
             ClientError::Status {
                 status: 404,
                 ref message,
+                kind: None,
             } if message == "boom"
+        ));
+    }
+
+    #[test]
+    fn error_body_keeps_kind() {
+        let error = error_from_body(
+            400,
+            r#"{"error":"bad endpoint","kind":"provider.models.address"}"#,
+        );
+        assert!(matches!(
+            error,
+            ClientError::Status {
+                status: 400,
+                ref message,
+                ref kind,
+            } if message == "bad endpoint" && kind.as_deref() == Some("provider.models.address")
         ));
     }
 
@@ -161,6 +191,7 @@ mod tests {
             ClientError::Status {
                 status: 500,
                 ref message,
+                kind: None,
             } if message == "raw failure"
         ));
         let empty = error_from_body(409, "  ");
@@ -169,6 +200,7 @@ mod tests {
             ClientError::Status {
                 status: 409,
                 ref message,
+                kind: None,
             } if message == "Conflict"
         ));
     }
