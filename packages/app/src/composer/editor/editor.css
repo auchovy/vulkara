@@ -445,13 +445,6 @@
   [data-component="composer-editor"]::highlight(composer-md-v2-text-text-base) {
     color: var(--v2-text-text-base);
   }
-
-  /* Pinyin being composed keeps its own underline instead of relying on the platform's preedit painting. */
-  [data-component="composer-editor"]::highlight(composer-ime) {
-    text-decoration: underline;
-    text-decoration-thickness: 1px;
-    text-underline-offset: 2px;
-  }
 }
 
 @supports not selector(:host-context(*)) {
@@ -522,12 +515,6 @@
 
   ::highlight(composer-md-v2-text-text-base) {
     color: var(--v2-text-text-base);
-  }
-
-  ::highlight(composer-ime) {
-    text-decoration: underline;
-    text-decoration-thickness: 1px;
-    text-underline-offset: 2px;
   }
 }
 

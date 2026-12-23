@@ -36,9 +36,6 @@ type Snapshot = { text: string; caret: Caret | undefined }
  *  painting a range the chip holds would erase the chip's rounded ends. */
 const CODE_HIGHLIGHT = "composer-md-code"
 
-/** The IME's uncommitted composition (pinyin) range, underlined while the composition is active. */
-const IME_HIGHLIGHT = "composer-ime"
-
 /** Token highlights share one name per syntax colour so each unique palette entry is a single highlight. */
 const TOKEN_HIGHLIGHT_PREFIX = "composer-md-"
 
@@ -58,9 +55,6 @@ export function createCodeDecoration(editor: HTMLElement) {
   let decorating = false
   let disposed = false
   let composing = false
-  // The source offset where the active IME composition started and its latest preedit length.
-  let imeStart: number | undefined
-  let imeLength = 0
   // Set by select-all and cleared by anything that moves the caret; a delete right after it clears the draft
   // including hidden fences.
   let selectedAll = false
@@ -75,37 +69,6 @@ export function createCodeDecoration(editor: HTMLElement) {
 
     for (const name of tokenHighlights) CSS.highlights.delete(name)
     tokenHighlights.clear()
-  }
-
-  const clearImePaint = () => {
-    imeStart = undefined
-    imeLength = 0
-
-    if (typeof CSS === "undefined" || !CSS.highlights) return
-
-    CSS.highlights.delete(IME_HIGHLIGHT)
-  }
-
-  const paintIme = (length: number) => {
-    imeLength = length
-
-    if (typeof CSS === "undefined" || !CSS.highlights) return
-
-    if (imeStart === undefined || length <= 0) {
-      CSS.highlights.delete(IME_HIGHLIGHT)
-
-      return
-    }
-
-    const range = toRange(textNodes(editor), imeStart, imeStart + length)
-
-    if (!range) {
-      CSS.highlights.delete(IME_HIGHLIGHT)
-
-      return
-    }
-
-    CSS.highlights.set(IME_HIGHLIGHT, new Highlight(range))
   }
 
   const paint = (text: string, segments: Segment[]) => {
@@ -778,13 +741,9 @@ export function createCodeDecoration(editor: HTMLElement) {
     selectedAll = false
     const data = event instanceof InputEvent ? event.data : null
 
-    // While the IME owns the draft, touch only the underline range: stripping placeholders, unwrapping
-    // formatted spans or rebuilding the decoration here would edit the DOM under an active composition.
-    if (composing) {
-      paintIme(data === null ? imeLength : data.length)
-
-      return
-    }
+    // While the IME owns the draft, stripping placeholders, unwrapping formatted spans or rebuilding the
+    // decoration here would edit the DOM under an active composition.
+    if (composing) return
 
     stripPlaceholders()
     separateClosingFence()
@@ -1191,13 +1150,8 @@ export function createCodeDecoration(editor: HTMLElement) {
   const observer = new MutationObserver(() => {
     if (decorating) return
 
-    // The IME changes the draft's text while it composes. Only the underline follows those edits; the
-    // decoration itself waits for the commit.
-    if (composing) {
-      paintIme(imeLength)
-
-      return
-    }
+    // The IME changes the draft's text while it composes; the decoration waits for the commit.
+    if (composing) return
 
     const text = cleanText()
 
@@ -1218,19 +1172,10 @@ export function createCodeDecoration(editor: HTMLElement) {
 
   const onCompositionStart = () => {
     composing = true
-    imeStart = capture(editor)?.start
-    imeLength = 0
-  }
-
-  const onCompositionUpdate = (event: CompositionEvent) => {
-    if (!composing) return
-
-    imeLength = event.data?.length ?? 0
   }
 
   const onCompositionEnd = () => {
     composing = false
-    clearImePaint()
     stripPlaceholders()
     stripFormats()
     schedule()
@@ -1286,7 +1231,6 @@ export function createCodeDecoration(editor: HTMLElement) {
   // behaviour.
   editor.addEventListener("keydown", onKeyDown, true)
   editor.addEventListener("compositionstart", onCompositionStart)
-  editor.addEventListener("compositionupdate", onCompositionUpdate)
   editor.addEventListener("compositionend", onCompositionEnd)
   editor.addEventListener("focus", onFocus)
   editor.addEventListener("pointerdown", onPointerDown)
@@ -1314,7 +1258,6 @@ export function createCodeDecoration(editor: HTMLElement) {
       editor.removeEventListener("beforeinput", onBeforeInput)
       editor.removeEventListener("keydown", onKeyDown, true)
       editor.removeEventListener("compositionstart", onCompositionStart)
-      editor.removeEventListener("compositionupdate", onCompositionUpdate)
       editor.removeEventListener("compositionend", onCompositionEnd)
       editor.removeEventListener("focus", onFocus)
       editor.removeEventListener("pointerdown", onPointerDown)
@@ -1328,7 +1271,6 @@ export function createCodeDecoration(editor: HTMLElement) {
       if (idle !== undefined) clearTimeout(idle)
       tokenCache.clear()
       clearPaint()
-      clearImePaint()
     },
   }
 
