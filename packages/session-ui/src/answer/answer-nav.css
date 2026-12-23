@@ -92,6 +92,7 @@
   transition:
     height 0.24s cubic-bezier(0.22, 1, 0.36, 1),
     gap 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    padding 0.24s cubic-bezier(0.22, 1, 0.36, 1),
     background-color 0.12s ease-out,
     color 0.18s ease-out;
 }
@@ -99,6 +100,8 @@
 [data-component="answer-nav"][data-expanded] [data-slot="answer-nav-item"] {
   height: 28px;
   gap: 8px;
+  /* Breathing room between the label and tick and the row's hover/active surface. */
+  padding: 0 6px;
 }
 
 [data-slot="answer-nav-item"]:hover {
