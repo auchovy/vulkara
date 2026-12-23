@@ -25,6 +25,40 @@ test("a fresh local plugin generation observes edited helper exports", async () 
   expect(before.module).toMatchObject({ default: "before" })
 })
 
+test("concurrent locations share one evaluation and each watches its files", async () => {
+  await using dir = await tmpdir()
+  const root = pathToFileURL(dir.path + path.sep)
+  const entry = new URL("tui.ts", root)
+  const helper = new URL("helper.ts", root)
+  const marker = path.join(dir.path, "marker")
+  await Bun.write(helper, "export const value = 1")
+  await Bun.write(
+    entry,
+    `import { appendFileSync } from "node:fs"
+import { value } from "./helper"
+appendFileSync(${JSON.stringify(marker)}, "evaluated\\n")
+export default value`,
+  )
+  const watched = [[], []] as string[][]
+  const first = createPluginSources(async (file) => {
+    watched[0].push(file)
+  })
+  const second = createPluginSources(async (file) => {
+    watched[1].push(file)
+  })
+  try {
+    const [a, b] = await Promise.all([first.read(entry.href), second.read(entry.href)])
+    expect(a.module).toMatchObject({ default: 1 })
+    expect(b).toBe(a)
+    expect(await Bun.file(marker).text()).toBe("evaluated\n")
+    expect(watched[0]).toContain(fileURLToPath(helper))
+    expect(watched[1]).toContain(fileURLToPath(helper))
+  } finally {
+    first.dispose()
+    second.dispose()
+  }
+})
+
 test("tracks transitive imports through the Solid runtime transform", async () => {
   const watched: string[] = []
   await using sources = await fixture(async (file) => {
