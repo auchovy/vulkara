@@ -147,7 +147,16 @@ const setup: Plugin.Setup = (ctx) => {
 }
 
 function describe(cause: unknown) {
-  return cause instanceof Error ? cause.message : String(cause)
+  if (cause instanceof Error) return cause.message
+  if (
+    typeof cause === "object" &&
+    cause !== null &&
+    "message" in cause &&
+    typeof cause.message === "string"
+  ) {
+    return cause.message
+  }
+  return String(cause)
 }
 
 export default Plugin.define({ main, setup, i18n: catalog })

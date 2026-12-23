@@ -6,10 +6,8 @@
 import { cp, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 
-const root = new URL("../", import.meta.url).pathname
-
 /** 包内出厂配置：流程模板、档案示例、请求示例。 */
-export const builtin = join(root, "config")
+export const builtin = join(import.meta.dir, "..", "config")
 
 export async function ensureConfig(data: string) {
   const target = join(data, "config")
