@@ -19,14 +19,30 @@ test("renders sent Markdown with the shared component", async ({ page }) => {
   await view.editor.press("Shift+Enter")
   await view.editor.pressSequentially("```")
   await view.editor.press("Shift+Enter")
+  await expect(view.editor.locator("[data-md-code-block]")).toBeVisible()
+  await view.editor.press("ArrowDown")
+  await view.editor.press("ArrowUp")
+  await view.editor.press("ArrowDown")
+  await view.editor.press("ArrowUp")
   await view.editor.pressSequentially("const value = 1")
-  await view.editor.press("Shift+Enter")
-  await view.editor.pressSequentially("```")
+  await view.editor.press("ArrowDown")
+  await view.editor.pressSequentially("After the block")
 
+  const gap = await view.editor.evaluate((editor) => {
+    const block = editor.querySelector("[data-md-code-block]")!.getBoundingClientRect()
+    const caret = window.getSelection()!.getRangeAt(0).getBoundingClientRect()
+
+    return Math.round(caret.top - block.bottom)
+  })
+
+  expect(gap).toBeLessThan(20)
+
+  await view.editor.press("ArrowUp")
+  await view.editor.pressSequentially("!")
   await view.editor.press("Enter")
 
   await expect.poll(() => prompts.length).toBe(1)
-  expect(prompts[0]?.text).toBe("Run `npm test`\n```\nconst value = 1\n```")
+  expect(prompts[0]?.text).toBe("Run `npm test`\n```\nconst value = 1!\n```\nAfter the block")
 
   const message = page.locator('[data-timeline-row="UserMessage"]')
   await expect(message.locator('[data-component="markdown"] :not(pre) > code')).toHaveText("npm test")

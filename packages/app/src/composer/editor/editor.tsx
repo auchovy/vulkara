@@ -492,7 +492,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
                 // with the line break Shift+Enter inserts. Only beforeinput is cancelled, so iOS still applies its
                 // autocorrection and capitalization around the Return.
                 onBeforeInput={(event) => {
-                  if (event.inputType !== "insertParagraph") return
+                  if (event.inputType !== "insertParagraph" || event.defaultPrevented) return
 
                   event.preventDefault()
                   document.execCommand("insertLineBreak")
