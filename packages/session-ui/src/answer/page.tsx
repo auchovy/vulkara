@@ -1,5 +1,6 @@
 import {
   For,
+  Index,
   Show,
   createContext,
   createEffect,
@@ -3414,6 +3415,21 @@ function ToolRow(props: {
 
   const output = () => toolOutput(props.tool) ?? toolError(props.tool) ?? ""
 
+  const outputLines = createMemo(() => {
+    const text = output()
+
+    if (!text) return []
+
+    const lines = text.split("\n")
+
+    // A trailing newline closes the last line rather than opening an empty numbered one.
+    if (lines.length > 1 && lines.at(-1) === "") lines.pop()
+
+    return lines
+  })
+
+  const outputNumberWidth = () => `${String(Math.max(outputLines().length, 1)).length}ch`
+
   const diffs = createMemo(() => toolDiffs(props.tool))
   const images = createMemo(() => toolImages(props.tool))
   // A memory call opens onto the entries themselves; every other tool keeps the raw input/output card.
@@ -3508,9 +3524,18 @@ function ToolRow(props: {
           style={{ background: "var(--answer-surface)" }}
         >
           <section class="flex flex-col gap-1">
-            <span class="font-mono text-[11px] leading-[20px]" style={{ color: "var(--answer-ink-tertiary)" }}>
-              {i18n.t("ui.answer.io.input")}
-            </span>
+            <div class="flex min-w-0 items-center gap-2">
+              <span class="font-mono text-[11px] leading-[20px]" style={{ color: "var(--answer-ink-tertiary)" }}>
+                {i18n.t("ui.answer.io.input")}
+              </span>
+              <span
+                data-slot="answer-io-size"
+                class="shrink-0 font-mono text-[11px] leading-[20px] tabular-nums"
+                style={{ color: "var(--answer-ink-tertiary)" }}
+              >
+                {toolPayloadSize(input())}
+              </span>
+            </div>
             <pre
               class="whitespace-pre-wrap break-words font-mono text-[11px] leading-[20px] [overflow-wrap:anywhere]"
               style={{ color: "var(--answer-ink-secondary)" }}
@@ -3521,8 +3546,17 @@ function ToolRow(props: {
           <div class="h-[0.5px] w-full bg-v2-border-border-muted" />
           <section data-slot="answer-io-output" class="flex flex-col gap-1" data-error={failed() ? "" : undefined}>
             <div data-slot="answer-io-output-head" class="flex min-w-0 items-center justify-between gap-2">
-              <span class="font-mono text-[11px] leading-[20px]" style={{ color: "var(--answer-ink-tertiary)" }}>
-                {i18n.t("ui.answer.io.output")}
+              <span class="flex min-w-0 items-center gap-2">
+                <span class="font-mono text-[11px] leading-[20px]" style={{ color: "var(--answer-ink-tertiary)" }}>
+                  {i18n.t("ui.answer.io.output")}
+                </span>
+                <span
+                  data-slot="answer-io-size"
+                  class="shrink-0 font-mono text-[11px] leading-[20px] tabular-nums"
+                  style={{ color: "var(--answer-ink-tertiary)" }}
+                >
+                  {toolPayloadSize(output())}
+                </span>
               </span>
               <button
                 type="button"
@@ -3534,13 +3568,33 @@ function ToolRow(props: {
                 {copied() ? i18n.t("ui.answer.copied") : i18n.t("ui.answer.copy")}
               </button>
             </div>
-            <pre
+            <div
               data-slot="answer-io-output-text"
-              class="whitespace-pre-wrap break-words font-mono text-[11px] leading-[20px] [overflow-wrap:anywhere]"
-              style={{ color: failed() ? "var(--v2-state-fg-danger)" : "var(--answer-ink-secondary)" }}
+              class="flex flex-col font-mono text-[11px] leading-[20px]"
+              style={{
+                color: failed() ? "var(--v2-state-fg-danger)" : "var(--answer-ink-secondary)",
+                "--answer-io-number-width": outputNumberWidth(),
+              }}
             >
-              {output()}
-            </pre>
+              <Index each={outputLines()}>
+                {(line, index) => (
+                  <div
+                    data-slot="answer-io-output-line"
+                    class="grid min-h-[20px] grid-cols-[var(--answer-io-number-width)_1fr] gap-x-2"
+                  >
+                    <span
+                      data-slot="answer-io-output-number"
+                      aria-hidden="true"
+                      class="select-none text-right tabular-nums"
+                      style={{ color: "var(--answer-ink-tertiary)" }}
+                    >
+                      {index + 1}
+                    </span>
+                    <span class="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{line()}</span>
+                  </div>
+                )}
+              </Index>
+            </div>
           </section>
           <button
             type="button"
@@ -3753,6 +3807,17 @@ function useImageUrl(source: () => { uri: string; mime: string; fallbackPath?: s
   })
 
   return { url, broken, setBroken }
+}
+
+/** UTF-8 payload size of a tool input or output, shown beside its panel label. */
+function toolPayloadSize(text: string) {
+  const bytes = new TextEncoder().encode(text).length
+
+  if (bytes < 1024) return `${bytes} B`
+
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
 /** The one-line summary a reasoning row previews beside its title. */
