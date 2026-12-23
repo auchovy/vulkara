@@ -2,6 +2,7 @@ import { NodeHttpClient } from "@effect/platform-node"
 import { Browser } from "@vulkara/plugin-browser/rpc"
 import { Vulkara } from "@vulkara/client/effect"
 import { SessionID } from "@vulkara/schema/session-id"
+import { Hash } from "@vulkara/util/hash"
 import electron, { type BrowserWindow } from "electron"
 import { Cause, Deferred, Effect, ManagedRuntime, Option, Queue, Schedule, Schema, Stream } from "effect"
 import { HttpClient, HttpClientRequest } from "effect/http"
@@ -80,6 +81,12 @@ export function createBrowserPane(input: {
 }) {
   const machine: PaneMachine = { state: createPaneState() }
   const handles = new Map<string, Handle>()
+  // Electron sessions cannot be destroyed: fromPartition keeps one per name for the life of the app. A guard
+  // therefore lives with its stable partition and reads the bindings attached to it now.
+  const guards = new Map<string, Map<string, () => readonly string[]>>()
+  // Clearing a released partition runs in the background; a new attachment on the same partition waits for it so the
+  // previous attachment's storage cannot be wiped under a page that already started loading.
+  const releases = new Map<string, Promise<void>>()
   const restore = createBrowserRestoreStore(input.storage)
   const shared: Shared = { ref: createRefs(input.refs) }
   // Page disposals in flight. Finishing a trace or CPU profile can hold a page open, and the pane's own disposal waits
@@ -91,6 +98,7 @@ export function createBrowserPane(input: {
 
   // One resolution for the whole pane: two windows registering together must not launch two Chromes into one profile.
   let resolved: Promise<Backend> | undefined
+
   const backend = () =>
     (resolved ??= resolveBackend(
       {
@@ -124,15 +132,8 @@ export function createBrowserPane(input: {
       if (win.isDestroyed() || win.webContents.isDestroyed()) throw new Error("browser.pane.owner.unavailable")
       const sessionID = SessionID.make(target.session)
       const storageKey = `${target.server}\n${sessionID}`
-      const partition = `vulkara-browser-${crypto.randomUUID()}`
-
-      // Navigation guards cover documents; subresources (img, script, fetch) also must not read
-      // file: URLs outside the roots. One listener per partition covers every page in this attachment.
-      electron.session
-        .fromPartition(partition)
-        .webRequest.onBeforeRequest({ urls: ["file://*/*"] }, (details, callback) =>
-          callback({ cancel: !fileURLWithin(details.url, selectFileRoots(machine.state, binding)) }),
-        )
+      // Stable per server and session: a retry reuses its Electron session instead of leaving a new one behind.
+      const partition = `vulkara-browser-${Hash.sha256(storageKey).slice(0, 16)}`
 
       const closed = () => dispatchBinding(binding, { type: "owner.closed" })
 
@@ -197,9 +198,21 @@ export function createBrowserPane(input: {
             const rpc = client.rpc(Browser.Definition)
             handle.backend = yield* Effect.promise(backend)
 
-            // An embedded page loads through the server's tunnel; a local Chrome uses the user's own network.
-            if (handle.backend.mode === "embedded")
+            // An embedded page loads through the server's tunnel; a local Chrome uses the user's own network and
+            // never touches this partition.
+            if (handle.backend.mode === "embedded") {
+              const cleaning = releases.get(partition)
+
+              if (cleaning) yield* Effect.promise(() => cleaning)
+
+              // The pane may have closed while the backend or a partition cleanup was awaited.
+              if (!handles.has(binding)) return "closed"
+              // Navigation guards cover documents; subresources (img, script, fetch) also must not read
+              // file: URLs outside the roots. One listener per partition covers every page in this attachment.
+              guardPartition(partition, binding, () => selectFileRoots(machine.state, binding))
               handle.network = yield* createBrowserNetwork({ rpc, attachment, location: options.location, partition })
+            }
+
             const connected = yield* Deferred.make<void>()
             const outbound = yield* Queue.unbounded<Effect.Effect<void>>()
 
@@ -390,8 +403,10 @@ export function createBrowserPane(input: {
       // Each pane owns its WebSocket; the local Chrome itself outlives the app so the user keeps their tabs.
       if (resolved) {
         const value = await resolved
+
         if (value.mode === "external") value.cdp.dispose()
       }
+
       await Promise.all(releasing)
       await runtime.dispose()
     },
@@ -447,6 +462,7 @@ export function createBrowserPane(input: {
 
         if (page) release(page)
       })
+    releasePartition(handle.partition, effect.binding)
     handles.delete(effect.binding)
     clearTimeout(handle.timer)
     handle.registered.reject(new Error("browser.pane.registration.closed"))
@@ -472,6 +488,44 @@ export function createBrowserPane(input: {
     disposals.set(page, done)
     releasing.add(settled)
     void settled.finally(() => releasing.delete(settled))
+  }
+
+  function guardPartition(partition: string, binding: string, roots: () => readonly string[]) {
+    const present = guards.get(partition)
+
+    if (present) return void present.set(binding, roots)
+
+    const bindings = new Map([[binding, roots]])
+    guards.set(partition, bindings)
+    electron.session
+      .fromPartition(partition)
+      .webRequest.onBeforeRequest({ urls: ["file://*/*"] }, (details, callback) =>
+        callback({
+          cancel: !fileURLWithin(
+            details.url,
+            Array.from(bindings.values(), (read) => read()).flat(),
+          ),
+        }),
+      )
+  }
+
+  function releasePartition(partition: string, binding: string) {
+    const bindings = guards.get(partition)
+
+    if (!bindings) return
+    bindings.delete(binding)
+
+    if (bindings.size > 0) return
+    guards.delete(partition)
+    const session = electron.session.fromPartition(partition)
+    session.webRequest.onBeforeRequest(null)
+
+    // The session outlives this attachment, so drop what the pane left in it.
+    const cleaning = Promise.allSettled([session.clearStorageData(), session.clearCache()]).then(() => {
+      if (releases.get(partition) === cleaning) releases.delete(partition)
+    })
+
+    releases.set(partition, cleaning)
   }
 
   function inventory(binding: string): Browser.State {
@@ -529,6 +583,7 @@ export function createBrowserPane(input: {
 
     if (handle.backend.mode === "external") {
       const current = () => isCurrentPage(machine.state, binding, id, attempt)
+
       const page = createExternalPage({
         cdp: handle.backend.cdp,
         shared,
@@ -625,6 +680,8 @@ export function createBrowserPane(input: {
         // A popup is always an embedded page: only the embedded branch opens windows.
         if (!background) dispatchBinding(binding, { type: "tab.focused", tabID: popup.state().id })
 
+        // SAFETY: only an embedded page opens a popup, so this pane's backend is embedded and `create` returns a
+        // BrowserPage.
         return (popup as BrowserPage).contents
       },
     })
