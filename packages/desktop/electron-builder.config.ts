@@ -188,8 +188,7 @@ const getBase = (appId: string): Configuration => {
       if ((await stat(version)).size === 0) throw new Error(`Bundled CLI version must be a non-empty file: ${version}`)
 
       // vkx 按自身所在安装根目录查找 CLI 和 SDK：Unix 用启动脚本，Windows 在安装时由 NSIS 创建 vkx.exe 硬链接。
-      const platformRoot =
-        context.electronPlatformName === "darwin" ? path.join(context.appOutDir, "Contents") : context.appOutDir
+      const platformRoot = context.electronPlatformName === "darwin" ? path.dirname(resources) : context.appOutDir
 
       if (context.electronPlatformName === "win32") {
         // 不在 appOutDir 里放 vkx.exe：7za 打包时不会带 -snh，会把硬链接实体化成第二份 230 MB 文件。
