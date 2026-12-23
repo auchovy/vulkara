@@ -77,6 +77,7 @@ export const api: ElectronAPI = {
     invoke("FilesReadClipboardImage").then((image) =>
       image ? { ...image, buffer: toArrayBuffer(image.buffer) } : null,
     ),
+  readClipboardFilePaths: () => invoke("FilesReadClipboardFilePaths").then(mutable),
   writeClipboardText: (text) => invoke("FilesWriteClipboardText", { text }),
   getWindowFocused: () => invoke("WindowGetFocused"),
   requestMicrophone: () => invoke("WindowRequestMicrophone"),

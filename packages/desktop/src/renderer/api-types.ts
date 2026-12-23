@@ -152,6 +152,7 @@ export type ElectronAPI = {
   openPath(path: string, app?: string): Promise<string | undefined>
   revealPath(path: string): Promise<boolean>
   readClipboardImage(): Promise<ClipboardImage | null>
+  readClipboardFilePaths(): Promise<string[]>
   writeClipboardText(text: string): Promise<void>
   getWindowFocused(): Promise<boolean>
   requestMicrophone(): Promise<boolean>

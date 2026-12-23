@@ -2,6 +2,7 @@ import { onCleanup, onMount } from "solid-js"
 import { createStore } from "solid-js/store"
 import { makeEventListener } from "@solid-primitives/event-listener"
 import { createBlobReference } from "@/runtime/persistence/drafts"
+import { getFilename } from "@vulkara/util/path"
 import { uuid } from "@vulkara/util/uuid"
 import type { ComposerPrompt } from "../types"
 import type { ImageAttachmentPart, PathAttachmentPart } from "../state"
@@ -27,6 +28,7 @@ export type ComposerAttachmentConfig = {
   onError: (error: unknown) => void
   readClipboardImage?: () => Promise<File | null>
   getPathForFile?: (file: File) => string
+  readClipboardFilePaths?: () => Promise<string[]>
   onDragCancel?: (callback: () => void) => () => void
   store?: (file: File) => Promise<{ id: string; url: string }>
 }
@@ -59,10 +61,10 @@ export function createComposerAttachments(
   // Media the model reads natively travels inline with the prompt, so its bytes live in the draft
   // store. Everything else, including text, reaches the model as a path on the server that its
   // tools open; those bytes never enter the store, and never get base64-encoded into the request.
-  const add = async (file: File, target = capture(), clipboard = false) => {
+  const add = async (file: File, target = capture(), clipboard = false, path?: string) => {
     if (!target) return false
     const destination = input.destination()
-    const sourcePath = input.getPathForFile?.(file) || undefined
+    const sourcePath = path ?? (input.getPathForFile?.(file) || undefined)
 
     const mime = await attachmentMime(file).catch((error) => {
       // A folder dropped from the file manager arrives as an untyped File whose bytes Chromium refuses
@@ -71,7 +73,8 @@ export function createComposerAttachments(
       throw error
     })
 
-    if (native(mime, destination.input) && file.size <= MAX_INLINE_BYTES) return addInline(file, mime, target, clipboard)
+    if (native(mime, destination.input) && file.size <= MAX_INLINE_BYTES)
+      return addInline(file, mime, target, clipboard, destination.local ? sourcePath : undefined)
 
     if (destination.local && sourcePath) return addPath(target, { filename: file.name, mime, path: sourcePath })
     void stage(file, mime, target, destination)
@@ -79,9 +82,14 @@ export function createComposerAttachments(
     return true
   }
 
-  const addInline = async (file: File, mime: string, target: NonNullable<ReturnType<typeof capture>>, clipboard: boolean) => {
+  const addInline = async (
+    file: File,
+    mime: string,
+    target: NonNullable<ReturnType<typeof capture>>,
+    clipboard: boolean,
+    sourcePath: string | undefined,
+  ) => {
     const blob = input.store ? await input.store(file) : await createBlobReference(file)
-    const sourcePath = input.getPathForFile?.(file) || undefined
 
     // Native clipboard images arrive with a fresh timestamped filename on every paste, so identical
     // clipboard content is matched on bytes alone.
@@ -147,18 +155,35 @@ export function createComposerAttachments(
 
   // Callers start this without awaiting it, so a failure (for example a blob write on a full disk)
   // is reported through onError instead of escaping as an unhandled rejection.
-  const addAttachments = (files: File[], target = capture(), clipboard = false) =>
+  const addAttachments = (files: File[], target = capture(), clipboard = false, paths?: Array<string | undefined>) =>
     files
-      .reduce(async (result, file) => {
+      .reduce(async (result, file, index) => {
         const previous = await result
 
-        return (await add(file, target, clipboard)) || previous
+        return (await add(file, target, clipboard, paths?.[index])) || previous
       }, Promise.resolve(false))
       .catch((error) => {
         input.onError(error)
 
         return false
       })
+
+  // Chromium hands pasted files to the renderer as cloned File objects, so getPathForFile cannot resolve them.
+  const clipboardPaths = async (files: File[]) => {
+    if (!input.readClipboardFilePaths || files.every((file) => input.getPathForFile?.(file))) return undefined
+    const paths = await input.readClipboardFilePaths().catch(() => [])
+
+    if (paths.length === 0) return undefined
+    const remaining = new Set(paths)
+
+    return files.map((file) => {
+      const path = paths.find((candidate) => remaining.has(candidate) && getFilename(candidate) === file.name)
+
+      if (path) remaining.delete(path)
+
+      return path
+    })
+  }
 
   const handlePaste = async (event: ClipboardEvent) => {
     const clipboardData = event.clipboardData
@@ -178,7 +203,7 @@ export function createComposerAttachments(
     })
 
     if (files.length > 0) {
-      await addAttachments(files, target)
+      await addAttachments(files, target, false, await clipboardPaths(files))
 
       return
     }

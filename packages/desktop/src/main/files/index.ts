@@ -1,6 +1,7 @@
 export * as DesktopFiles from "./index"
 
 import { execFile, spawn } from "node:child_process"
+import { fileURLToPath } from "node:url"
 import { clipboard, dialog, nativeImage, shell } from "electron"
 import { Context, Effect, FileSystem, Layer, Path } from "effect"
 import type { DirectoryPickerOptions, FilePickerOptions, SaveFilePickerOptions } from "../../shared/ipc-contract"
@@ -147,10 +148,37 @@ function make(fs: FileSystem.FileSystem, path: Path.Path) {
 
       return { buffer: new Uint8Array(image.toPNG()), width: size.width, height: size.height }
     }),
+    readClipboardFilePaths: Effect.fn("DesktopFiles.readClipboardFilePaths")(function* () {
+      const items = yield* Effect.promise(() => clipboard.read())
+      const paths: string[] = []
+
+      for (const item of items) {
+        if (!item.types.includes("text/uri-list")) continue
+        const payload = yield* Effect.promise(() => item.getType("text/uri-list"))
+
+        paths.push(...uriListPaths(yield* Effect.promise(() => payload.text())))
+      }
+
+      return paths
+    }),
     writeClipboardText: Effect.fn("DesktopFiles.writeClipboardText")(function* (text: string) {
       yield* Effect.promise(() => clipboard.writeText(text))
     }),
   }
+}
+
+function uriListPaths(value: string) {
+  return value.split(/\r?\n/).flatMap((line) => {
+    const uri = line.trim()
+
+    if (!uri.startsWith("file:")) return []
+
+    try {
+      return [fileURLToPath(uri)]
+    } catch {
+      return []
+    }
+  })
 }
 
 // Chromium exposes copied bitmaps as image/png; JPEG only appears when an app placed one explicitly.

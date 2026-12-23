@@ -196,6 +196,9 @@ type PlatformBase = {
   /** Resolve the native source path for a desktop File. */
   getPathForFile?(file: File): string
 
+  /** Read the full paths of files copied to the OS clipboard (desktop only). */
+  readClipboardFilePaths?(): Promise<string[]>
+
   /** Observe native drag cancellation that does not reach the renderer event loop. */
   onDragCancel?(callback: () => void): () => void
 

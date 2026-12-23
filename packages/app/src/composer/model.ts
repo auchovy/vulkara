@@ -526,6 +526,7 @@ export function createComposerModel(
         }),
       readClipboardImage: platform.readClipboardImage,
       getPathForFile: platform.getPathForFile,
+      readClipboardFilePaths: platform.readClipboardFilePaths,
       onDragCancel: platform.onDragCancel,
       store: platform.draftStore?.putBlob,
     },

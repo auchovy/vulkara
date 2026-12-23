@@ -28,6 +28,7 @@ function fileApi(events: string[]): Parameters<typeof createDesktopFiles>[0] {
     openPath: async () => undefined,
     revealPath: async () => false,
     readClipboardImage: async () => null,
+    readClipboardFilePaths: async () => [],
     writeClipboardText: async (text: string) => {
       events.push(`clipboard:${text}`)
     },

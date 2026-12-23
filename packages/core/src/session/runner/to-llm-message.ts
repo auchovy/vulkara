@@ -12,6 +12,7 @@ import {
 import { Model } from "@vulkara/schema/model"
 import { Provider } from "@vulkara/schema/provider"
 import { Option, Schema } from "effect"
+import path from "path"
 import { fileURLToPath } from "url"
 import { SessionMessage } from "../message.js"
 import { SessionHistory } from "../history.js"
@@ -27,14 +28,17 @@ const media = (file: FileAttachment): MediaPart => ({
 })
 
 const attachmentLocation = (file: FileAttachment) => {
-  if (file.source.type !== "uri") return undefined
-  const url = URL.parse(file.source.uri)
-  if (url?.protocol !== "file:") return undefined
-  try {
-    return fileURLToPath(url)
-  } catch {
-    return undefined
+  if (file.source.type === "uri") {
+    const url = URL.parse(file.source.uri)
+    if (url?.protocol !== "file:") return undefined
+    try {
+      return fileURLToPath(url)
+    } catch {
+      return undefined
+    }
   }
+  // Inline media from a local client carries its original absolute path in `name`; expose it so the model can reach it.
+  return file.name !== undefined && path.isAbsolute(file.name) ? file.name : undefined
 }
 
 const textAttachment = (file: FileAttachment): TextPart => ({

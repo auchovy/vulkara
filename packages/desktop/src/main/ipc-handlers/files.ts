@@ -35,6 +35,7 @@ export const fileHandlers = FileRpcs.toLayer(
         ),
       FilesRevealPath: ({ path }) => files.revealPath(path),
       FilesReadClipboardImage: () => files.readClipboardImage(),
+      FilesReadClipboardFilePaths: () => files.readClipboardFilePaths(),
       FilesWriteClipboardText: ({ text }) => files.writeClipboardText(text),
     })
   }),
