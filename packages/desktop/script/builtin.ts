@@ -13,5 +13,7 @@ await rm(builtin, { recursive: true, force: true })
 await mkdir(builtin, { recursive: true })
 
 const playwright = path.dirname(Bun.resolveSync("playwright-core/package.json", path.join(repo, "packages/core")))
+
 await cp(playwright, path.join(builtin, "webright", "playwright-core"), { recursive: true })
+
 console.log("bundled built-in asset webright/playwright-core")
