@@ -17,7 +17,7 @@ import {
   type SessionPanelMenuItem,
 } from "@vulkara/vkx/gui"
 import { useCommand } from "@/shell/commands/command"
-import { guardClosingFocus, setPanelResizing } from "@/shell/panel-motion"
+import { guardClosingFocus } from "@/shell/panel-motion"
 import { useLanguage } from "@/runtime/i18n/language"
 import { same } from "@/runtime/persistence/equality"
 import { useLayout } from "@/shell/state/layout"
@@ -228,7 +228,6 @@ export function SideRegion(props: {
 
                             if (column.height > 0) view().split.resize(1 - height / column.height)
                           }}
-                          onDraggingChange={setPanelResizing}
                         />
                       </div>
                     </Show>

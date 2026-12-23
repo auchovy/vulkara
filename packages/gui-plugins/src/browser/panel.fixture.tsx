@@ -64,8 +64,8 @@ type PaneHost = {
     dialog: () => boolean
     moving: () => boolean
   }): Embeds
-  /** The host's panel motion, whose resize drags hide native views like flights do. */
-  panelMotion: { panelsMoving(): boolean; setPanelResizing(dragging: boolean): void }
+  /** The host's panel motion, which hides native views while a panel flies open or closed. */
+  panelMotion: { panelsMoving(): boolean }
   LanguageProvider: Component<{ locale: string; children: JSX.Element }>
   UiI18nBridge: ParentComponent
   useLanguage(): { t(key: string): string }
@@ -578,7 +578,6 @@ export function mountBrowserPane(input: PaneHost) {
               min={320}
               max={800}
               onResize={(width) => setStore("width", width)}
-              onDraggingChange={input.panelMotion.setPanelResizing}
             />
           </div>
           <ul data-testid="fixture-comments">
