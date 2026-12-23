@@ -489,6 +489,7 @@ export function fromPromise(plugin: Plugin) {
           skill: {
             list: adaptApiMethod(SkillEndpoints["skill.list"], host.skill.list),
             local: adaptApiMethod(SkillEndpoints["skill.local"], host.skill.local),
+            catalog: adaptApiMethod(SkillEndpoints["skill.catalog"], host.skill.catalog),
             transform: transform(host.skill),
             reload: () => run(host.skill.reload()),
           },

@@ -34,6 +34,21 @@ export const SkillGroup = HttpApiGroup.make("server.skill")
         }),
       ),
   )
+  .add(
+    HttpApiEndpoint.get("skill.catalog", "/api/experimental/skill/catalog", {
+      query: LocationQuery,
+      success: Location.response(Schema.Array(Skill.CatalogEntry)),
+    })
+      .annotateMerge(locationQueryOpenApi)
+      .annotateMerge(
+        OpenApi.annotations({
+          identifier: "experimental.skill.catalog",
+          summary: "List the skill catalog",
+          description:
+            "Experimental: may change without compatibility guarantees. List this machine's local skill bundles merged with the ones the configured registry publishes.",
+        }),
+      ),
+  )
   .annotateMerge(
     OpenApi.annotations({
       title: "skill",

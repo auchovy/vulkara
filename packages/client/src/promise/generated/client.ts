@@ -252,6 +252,8 @@ import type {
   SkillListOutput,
   ExperimentalSkillLocalInput,
   ExperimentalSkillLocalOutput,
+  ExperimentalSkillCatalogInput,
+  ExperimentalSkillCatalogOutput,
   RpcCallInput,
   RpcCallOutput,
   EventSubscribeInput,
@@ -1246,6 +1248,18 @@ export function make(options: ClientOptions) {
             {
               method: "GET",
               path: `/api/experimental/skill/local`,
+              query: { location: input?.["location"] },
+              successStatus: 200,
+              declaredStatuses: [400, 401, 404],
+              empty: false,
+            },
+            requestOptions,
+          ),
+        catalog: (input?: ExperimentalSkillCatalogInput, requestOptions?: RequestOptions) =>
+          request<ExperimentalSkillCatalogOutput>(
+            {
+              method: "GET",
+              path: `/api/experimental/skill/catalog`,
               query: { location: input?.["location"] },
               successStatus: 200,
               declaredStatuses: [400, 401, 404],
@@ -3379,6 +3393,8 @@ export function make(options: ClientOptions) {
       ...client.skill,
       /** @deprecated Use `client.experimental.skill.local`. Removed in the next minor. */
       local: client.experimental.skill.local,
+      /** @deprecated Use `client.experimental.skill.catalog`. Removed in the next minor. */
+      catalog: client.experimental.skill.catalog,
     },
     config: {
       ...client.config,

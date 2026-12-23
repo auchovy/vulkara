@@ -23,6 +23,8 @@ export type Source = Skill.Source
 
 export const Info = Skill.Info
 export type Info = Skill.Info
+export const CatalogEntry = Skill.CatalogEntry
+export type CatalogEntry = Skill.CatalogEntry
 export const ID = Skill.ID
 export type ID = Skill.ID
 export const Name = Skill.Name

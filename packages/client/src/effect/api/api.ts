@@ -2488,6 +2488,9 @@ export interface SkillApi<E = never> {
 
   /** @deprecated Use `client.experimental.skill.local`. Removed in the next minor. */
   readonly local: ExperimentalSkillLocalOperation<E>
+
+  /** @deprecated Use `client.experimental.skill.catalog`. Removed in the next minor. */
+  readonly catalog: ExperimentalSkillCatalogOperation<E>
 }
 
 export type ExperimentalSkillLocalInput = {
@@ -2501,8 +2504,20 @@ export type ExperimentalSkillLocalOperation<E = never> = (
   input?: ExperimentalSkillLocalInput,
 ) => Effect.Effect<ExperimentalSkillLocalOutput, E>
 
+export type ExperimentalSkillCatalogInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+}
+export type ExperimentalSkillCatalogOutput = {
+  readonly location: Location.PublicRef
+  readonly data: ReadonlyArray<Skill.CatalogEntry>
+}
+export type ExperimentalSkillCatalogOperation<E = never> = (
+  input?: ExperimentalSkillCatalogInput,
+) => Effect.Effect<ExperimentalSkillCatalogOutput, E>
+
 export interface ExperimentalSkillApi<E = never> {
   readonly local: ExperimentalSkillLocalOperation<E>
+  readonly catalog: ExperimentalSkillCatalogOperation<E>
 }
 
 export type RpcCallInput = {
@@ -3980,6 +3995,15 @@ export type SkillLocalOutput = ExperimentalSkillLocalOutput
 
 /** @deprecated Use `ExperimentalSkillLocalOperation`. Removed in the next minor. */
 export type SkillLocalOperation<E = never> = ExperimentalSkillLocalOperation<E>
+
+/** @deprecated Use `ExperimentalSkillCatalogInput`. Removed in the next minor. */
+export type SkillCatalogInput = ExperimentalSkillCatalogInput
+
+/** @deprecated Use `ExperimentalSkillCatalogOutput`. Removed in the next minor. */
+export type SkillCatalogOutput = ExperimentalSkillCatalogOutput
+
+/** @deprecated Use `ExperimentalSkillCatalogOperation`. Removed in the next minor. */
+export type SkillCatalogOperation<E = never> = ExperimentalSkillCatalogOperation<E>
 
 /** @deprecated Use `ExperimentalConfigUpdateInput`. Removed in the next minor. */
 export type ConfigUpdateInput = ExperimentalConfigUpdateInput

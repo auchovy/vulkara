@@ -647,6 +647,15 @@ export type SkillInfo = {
   plugin?: string
 }
 
+export type SkillCatalogEntry = {
+  id: SkillID
+  name: SkillName
+  description?: string
+  content: string
+  icon?: string
+  category?: CatalogCategory
+}
+
 export type SessionInboxSynthetic = {
   id: SessionMessageID
   sessionID: SessionID
@@ -4764,6 +4773,12 @@ export type ExperimentalSkillLocalInput = {
 
 export type ExperimentalSkillLocalOutput = { location: LocationPublicRef; data: Array<SkillInfo> }
 
+export type ExperimentalSkillCatalogInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+}
+
+export type ExperimentalSkillCatalogOutput = { location: LocationPublicRef; data: Array<SkillCatalogEntry> }
+
 export type RpcCallInput = {
   readonly rpcID: string
   readonly method: string
@@ -5670,6 +5685,12 @@ export type SkillLocalInput = ExperimentalSkillLocalInput
 
 /** @deprecated Use `ExperimentalSkillLocalOutput`. Removed in the next minor. */
 export type SkillLocalOutput = ExperimentalSkillLocalOutput
+
+/** @deprecated Use `ExperimentalSkillCatalogInput`. Removed in the next minor. */
+export type SkillCatalogInput = ExperimentalSkillCatalogInput
+
+/** @deprecated Use `ExperimentalSkillCatalogOutput`. Removed in the next minor. */
+export type SkillCatalogOutput = ExperimentalSkillCatalogOutput
 
 /** @deprecated Use `ExperimentalConfigUpdateInput`. Removed in the next minor. */
 export type ConfigUpdateInput = ExperimentalConfigUpdateInput

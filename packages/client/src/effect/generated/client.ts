@@ -254,6 +254,8 @@ import type {
   SkillListOutput,
   ExperimentalSkillLocalInput,
   ExperimentalSkillLocalOutput,
+  ExperimentalSkillCatalogInput,
+  ExperimentalSkillCatalogOutput,
   RpcCallInput,
   RpcCallOutput,
   EventSubscribeInput,
@@ -1704,7 +1706,15 @@ const EndpointExperimentalSkillLocal = (raw: RawClient["server.skill"]) => (inpu
     raw["skill.local"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
   )
 
-const adaptGroupExperimentalSkill = (raw: RawClient["server.skill"]) => ({ local: EndpointExperimentalSkillLocal(raw) })
+const EndpointExperimentalSkillCatalog = (raw: RawClient["server.skill"]) => (input?: ExperimentalSkillCatalogInput) =>
+  preserveEffect<ExperimentalSkillCatalogOutput>()(
+    raw["skill.catalog"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
+  )
+
+const adaptGroupExperimentalSkill = (raw: RawClient["server.skill"]) => ({
+  local: EndpointExperimentalSkillLocal(raw),
+  catalog: EndpointExperimentalSkillCatalog(raw),
+})
 
 const EndpointRpcCall = (raw: RawClient["server.rpc"]) => (input: RpcCallInput) =>
   preserveEffect<RpcCallOutput>()(
@@ -2585,6 +2595,8 @@ const adaptClient = (raw: RawClient) => {
       ...client.skill,
       /** @deprecated Use `client.experimental.skill.local`. Removed in the next minor. */
       local: client.experimental.skill.local,
+      /** @deprecated Use `client.experimental.skill.catalog`. Removed in the next minor. */
+      catalog: client.experimental.skill.catalog,
     },
     config: {
       ...client.config,

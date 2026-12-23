@@ -154,10 +154,12 @@ export const PluginHandler = HttpApiBuilder.group(Api, "server.plugin", (handler
         // A registry that is down or unconfigured must not take the local catalog with it.
         const published = yield* Effect.promise(() => catalog()).pipe(
           Effect.catch((error) =>
-            Effect.logWarning("registry catalog unavailable", { cause: error }).pipe(Effect.as([])),
+            Effect.logWarning("registry catalog unavailable", { cause: error }).pipe(
+              Effect.as({ plugins: [], skills: [] }),
+            ),
           ),
         )
-        return yield* response(Effect.succeed(merge(local, published)))
+        return yield* response(Effect.succeed(merge(local, published.plugins)))
       }),
     )
     .handle("plugin.readme", (ctx) =>

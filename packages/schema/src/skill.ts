@@ -43,6 +43,17 @@ export const Info = Schema.Struct({
   plugin: Schema.String.pipe(optional),
 }).annotate({ identifier: "Skill.Info" })
 
+/** One installable skill as the catalog lists it, whether from this machine or from the registry. */
+export interface CatalogEntry extends Schema.Schema.Type<typeof CatalogEntry> {}
+export const CatalogEntry = Schema.Struct({
+  id: ID,
+  name: Name,
+  description: Schema.String.pipe(optional),
+  content: Schema.String,
+  icon: Schema.String.pipe(optional),
+  category: Catalog.Category.pipe(optional),
+}).annotate({ identifier: "Skill.CatalogEntry" })
+
 const Updated = ephemeral({ type: "skill.updated", schema: {} })
 export const Event = { Updated, Definitions: inventory(Updated) }
 

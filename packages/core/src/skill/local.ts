@@ -36,6 +36,18 @@ async function read(directory: string, name: string): Promise<Skill.Info | undef
   return icon ? { ...parsed.skill, icon } : parsed.skill
 }
 
+/** A discovered skill as the catalog lists it, without the file location the catalog does not show. */
+export function catalogEntry(skill: Skill.Info): Skill.CatalogEntry {
+  return {
+    id: skill.id,
+    name: skill.name,
+    content: skill.content,
+    ...(skill.description === undefined ? {} : { description: skill.description }),
+    ...(skill.icon === undefined ? {} : { icon: skill.icon }),
+    ...(skill.category === undefined ? {} : { category: skill.category }),
+  }
+}
+
 /** A skill ships its mark beside the manifest, so one folder is the whole package. */
 async function readIcon(folder: string) {
   const icon = await Bun.file(path.join(folder, "icon.svg"))

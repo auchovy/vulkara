@@ -522,6 +522,13 @@ export const make = Effect.fn("PluginHost.make")(function* (
     skill: {
       list: () => response(skill.list()),
       local: () => response(Effect.promise(() => SkillLocal.list({ home: global.home }))),
+      // A plugin host talks only to this machine; the registry merge lives in the server's skill catalog route.
+      catalog: () =>
+        response(
+          Effect.promise(() => SkillLocal.list({ home: global.home })).pipe(
+            Effect.map((skills) => skills.map(SkillLocal.catalogEntry)),
+          ),
+        ),
       reload: skill.reload,
       transform: (callback) =>
         skill.transform((editor) => {

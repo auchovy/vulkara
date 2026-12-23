@@ -74,30 +74,30 @@ export type CatalogSource = {
   skills: readonly CatalogSkill[]
 }
 
+type CatalogSkillEntry = {
+  id: string
+  name: string
+  description?: string
+  content: string
+  icon?: string
+  category?: Catalog.Category
+}
+
 export type CatalogServer = {
   api: {
     experimental: {
       plugin: { local: () => Promise<{ data: PluginLocalEntry[] }> }
-      skill: { local: () => Promise<{ data: readonly LocalSkill[] }> }
+      skill: { catalog: () => Promise<{ data: readonly CatalogSkillEntry[] }> }
     }
   }
 }
 
-type LocalSkill = {
-  id: string
-  name: string
-  description?: string
-  icon?: string
-  category?: string
-  content: string
-}
-
 /**
- * The skills shelf reads the local distribution directory, where each skill is a directory with a `SKILL.md`.
- * Results are newest first by id, matching how the plugin shelf lists bundle versions.
+ * The skills shelf reads this machine's local distribution directory plus the skills the registry publishes.
+ * Results are sorted by id.
  */
 export function loadCatalog(server: CatalogServer): Promise<CatalogSource> {
-  return server.api.experimental.skill.local().then((result) => ({
+  return server.api.experimental.skill.catalog().then((result) => ({
     plugins: [],
     skills: result.data.map((skill) => {
       const entry: CatalogSkill = {
@@ -109,7 +109,7 @@ export function loadCatalog(server: CatalogServer): Promise<CatalogSource> {
 
       if (skill.icon) entry.icon = skill.icon
 
-      if (Catalog.isCategory(skill.category)) entry.category = skill.category
+      if (skill.category !== undefined) entry.category = skill.category
 
       return entry
     }),

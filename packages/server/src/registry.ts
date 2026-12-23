@@ -1,5 +1,8 @@
+import { SkillLocal } from "@vulkara/core/skill/local"
+import { Catalog } from "@vulkara/schema/catalog"
 import { Plugin } from "@vulkara/schema/plugin"
 import { PluginManifest } from "@vulkara/schema/plugin-manifest"
+import { Skill } from "@vulkara/schema/skill"
 import { PluginLocal } from "@vulkara/vkx/local"
 import { Schema } from "effect"
 import path from "node:path"
@@ -28,10 +31,25 @@ const Entry = Schema.Struct({
   ),
 })
 
-const Catalog = Schema.Struct({ plugins: Schema.Array(Entry) })
+// The store validates the category when a skill is published, but an older store may not send the field at all.
+const SkillEntry = Schema.Struct({
+  id: Schema.String,
+  name: Schema.String,
+  description: Schema.String.pipe(Schema.optional),
+  category: Schema.String.pipe(Schema.optional),
+  icon: Schema.String.pipe(Schema.optional),
+  content: Schema.String,
+})
+
+const PublishedCatalog = Schema.Struct({
+  plugins: Schema.Array(Entry),
+  skills: Schema.Array(SkillEntry).pipe(Schema.optional),
+})
+
+type PublishedSkills = readonly (typeof SkillEntry.Type)[]
 
 /** A registry entry as this machine's catalog speaks it: the same shape, with the download fields kept. */
-const fromRegistry = (entries: typeof Catalog.Type.plugins): Plugin.LocalEntry[] =>
+const fromRegistry = (entries: readonly (typeof Entry.Type)[]): Plugin.LocalEntry[] =>
   entries.map((entry) => ({
     id: entry.id,
     ...(entry.display === undefined ? {} : { display: entry.display }),
@@ -43,6 +61,16 @@ const fromRegistry = (entries: typeof Catalog.Type.plugins): Plugin.LocalEntry[]
       sha256: version.sha256,
       size: version.size,
     })),
+  }))
+
+const skillsFromRegistry = (entries: PublishedSkills): Skill.CatalogEntry[] =>
+  entries.map((entry) => ({
+    id: Skill.ID.make(entry.id),
+    name: Skill.Name.make(entry.name),
+    content: entry.content,
+    ...(entry.description === undefined ? {} : { description: entry.description }),
+    ...(entry.icon === undefined || entry.icon === "" ? {} : { icon: entry.icon }),
+    ...(entry.category === undefined || !Catalog.isCategory(entry.category) ? {} : { category: entry.category }),
   }))
 
 /**
@@ -72,6 +100,18 @@ function versions(local: Plugin.LocalEntry["versions"], registry: Plugin.LocalEn
   return [...byVersion.values()].sort((a, b) => -PluginLocal.compareVersions(a.version, b.version))
 }
 
+/**
+ * One entry per skill id, sorted by id. A local discover bundle wins over the registry entry with the same id: it
+ * is what this machine already has, so the catalog shows it instead of a second copy.
+ */
+export function mergeSkills(local: readonly Skill.Info[], registry: readonly Skill.CatalogEntry[]): Skill.CatalogEntry[] {
+  const entries = new Map<string, Skill.CatalogEntry>(registry.map((entry) => [entry.id, entry]))
+
+  for (const skill of local) entries.set(skill.id, SkillLocal.catalogEntry(skill))
+
+  return [...entries.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+}
+
 function settings() {
   return { url: process.env.VULKARA_REGISTRY_URL?.trim() ?? "", ca: process.env.VULKARA_REGISTRY_CA?.trim() ?? "" }
 }
@@ -83,13 +123,15 @@ function settings() {
  */
 const CATALOG_FRESH_MS = 60_000
 
-let cached: { url: string; at: number; etag?: string; entries: Plugin.LocalEntry[] } | undefined
+type CatalogEntries = { plugins: Plugin.LocalEntry[]; skills: Skill.CatalogEntry[] }
+
+let cached: { url: string; at: number; etag?: string; entries: CatalogEntries } | undefined
 
 /** The registry's published catalog, or nothing when this deployment configures no registry. */
-export async function catalog(): Promise<Plugin.LocalEntry[]> {
+export async function catalog(): Promise<CatalogEntries> {
   const { url } = settings()
 
-  if (url === "") return []
+  if (url === "") return { plugins: [], skills: [] }
 
   const now = Date.now()
   const hit = cached?.url === url ? cached : undefined
@@ -105,7 +147,11 @@ export async function catalog(): Promise<Plugin.LocalEntry[]> {
 
   if (!response.ok) throw new Error(`The registry answered ${response.status} for its catalog.`)
 
-  const entries = fromRegistry(Schema.decodeUnknownSync(Catalog)(await response.json()).plugins)
+  const published = Schema.decodeUnknownSync(PublishedCatalog)(await response.json())
+  const entries = {
+    plugins: fromRegistry(published.plugins),
+    skills: skillsFromRegistry(published.skills ?? []),
+  }
   const etag = response.headers.get("etag")
   cached = { url, at: now, ...(etag === null ? {} : { etag }), entries }
 
