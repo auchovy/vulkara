@@ -288,6 +288,8 @@ const kbd = (text) => {
 
 const popup = document.createElement("div");
 popup.setAttribute("data-vulkara-picker-note", "");
+// Modal dialogs trap focus to their content; a top-layer marker keeps the note field focusable above them.
+popup.setAttribute("data-kb-top-layer", "");
 
 const sourceText = document.createElement("span");
 sourceText.setAttribute("data-slot", "source-text");
