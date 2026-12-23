@@ -3,6 +3,7 @@ import { $ } from "bun"
 import fs from "fs/promises"
 import path from "path"
 import { Duration, Effect, Layer, Stream } from "effect"
+import { TestClock } from "effect/testing"
 import { eq } from "drizzle-orm"
 import { AppNodeBuilder } from "@vulkara/core/effect/app-node-builder"
 import { LayerNode } from "@vulkara/util/effect/layer-node"
@@ -12,6 +13,8 @@ import { Project, TRASH_RETENTION } from "@vulkara/core/project"
 import { ProjectSchema } from "@vulkara/core/project/schema"
 import { ProjectTable } from "@vulkara/core/project/sql"
 import { SessionTable } from "@vulkara/core/session/sql"
+import { SessionProjector } from "@vulkara/core/session/projector"
+import { SessionStore } from "@vulkara/core/session/store"
 import { WorktreeTable } from "@vulkara/core/worktree/sql"
 import { SessionEvent } from "@vulkara/schema/session-event"
 import { Session } from "@vulkara/schema/session"
@@ -25,6 +28,18 @@ import { tmpdirScoped } from "./fixture/tmpdir"
 import { testEffect } from "./lib/effect"
 
 const it = testEffect(AppNodeBuilder.build(LayerNode.group([Project.node, Database.node, Bus.node, Global.node])))
+const itSessions = testEffect(
+  AppNodeBuilder.build(
+    LayerNode.group([
+      Project.node,
+      Database.node,
+      Bus.node,
+      Global.node,
+      SessionProjector.node,
+      SessionStore.node,
+    ]),
+  ),
+)
 
 describe("Project.list", () => {
   it.effect("returns complete projects ordered by recent activity", () =>
@@ -974,6 +989,7 @@ describe("Project.trash", () => {
         })
         .run()
 
+      yield* TestClock.adjust(1)
       const trashed = yield* project.trash(id)
       expect(trashed.time.trashed).toBeGreaterThan(0)
       expect(yield* project.list()).toEqual([])
@@ -985,6 +1001,172 @@ describe("Project.trash", () => {
       expect((yield* project.restore(id)).time.trashed).toBeUndefined()
       expect((yield* project.list()).map((item) => item.id)).toEqual([id])
       expect(yield* project.list({ trashed: true })).toEqual([])
+    }),
+  )
+
+  itSessions.effect("hides its sessions with the Project and brings back only the ones it took", () =>
+    Effect.gen(function* () {
+      const db = (yield* Database.Service).db
+      const project = yield* Project.Service
+      const store = yield* SessionStore.Service
+      const bus = yield* Bus.Service
+      const id = Project.ID.make("trash-sessions")
+      const alone = Session.ID.make("ses_trashed_alone")
+      const together = Session.ID.make("ses_trashed_with_project")
+      yield* db
+        .insert(ProjectTable)
+        .values({
+          id,
+          worktree: abs("/trash-sessions"),
+          sandboxes: [],
+          time_created: 1,
+          time_updated: 1,
+          time_active: 1,
+        })
+        .run()
+      yield* db
+        .insert(SessionTable)
+        .values([
+          {
+            id: alone,
+            project_id: id,
+            slug: "alone",
+            directory: abs("/trash-sessions"),
+            path: "",
+            version: "1",
+            time_trashed: 1,
+          },
+          {
+            id: together,
+            project_id: id,
+            slug: "together",
+            directory: abs("/trash-sessions"),
+            path: "",
+            version: "1",
+          },
+        ])
+        .run()
+      yield* TestClock.adjust(1_000)
+
+      const trashed: Session.ID[] = []
+      const restored: Session.ID[] = []
+      yield* bus.subscribe(SessionEvent.Trashed).pipe(
+        Stream.runForEach((event) => Effect.sync(() => trashed.push(event.data.sessionID))),
+        Effect.forkScoped({ startImmediately: true }),
+      )
+      yield* bus.subscribe(SessionEvent.Restored).pipe(
+        Stream.runForEach((event) => Effect.sync(() => restored.push(event.data.sessionID))),
+        Effect.forkScoped({ startImmediately: true }),
+      )
+
+      yield* project.trash(id)
+      yield* Effect.yieldNow
+
+      expect(trashed).toEqual([together])
+      expect((yield* store.get(together))?.time.trashed).toBeDefined()
+      expect((yield* store.get(alone))?.time.trashed).toBeDefined()
+      expect(yield* store.list({ project: id })).toEqual([])
+
+      yield* project.restore(id)
+      yield* Effect.yieldNow
+
+      expect(restored).toEqual([together])
+      expect((yield* store.get(together))?.time.trashed).toBeUndefined()
+      // A session trashed on its own before the Project stays in the trash after the Project is restored.
+      expect((yield* store.get(alone))?.time.trashed).toBeDefined()
+    }),
+  )
+
+  itSessions.effect("announces every session when the Project is deleted for good", () =>
+    Effect.gen(function* () {
+      const db = (yield* Database.Service).db
+      const project = yield* Project.Service
+      const store = yield* SessionStore.Service
+      const bus = yield* Bus.Service
+      const id = Project.ID.make("remove-sessions")
+      const sessionID = Session.ID.make("ses_remove_with_project")
+      yield* db
+        .insert(ProjectTable)
+        .values({
+          id,
+          worktree: abs("/remove-sessions"),
+          sandboxes: [],
+          time_created: 1,
+          time_updated: 1,
+          time_active: 1,
+          time_trashed: 1,
+        })
+        .run()
+      yield* db
+        .insert(SessionTable)
+        .values({
+          id: sessionID,
+          project_id: id,
+          slug: "remove",
+          directory: abs("/remove-sessions"),
+          path: "",
+          version: "1",
+          time_trashed: 1,
+        })
+        .run()
+      expect(yield* store.projectSessions(id)).toEqual([sessionID])
+
+      const deleted: Session.ID[] = []
+      yield* bus.subscribe(SessionEvent.Deleted).pipe(
+        Stream.runForEach((event) => Effect.sync(() => deleted.push(event.data.sessionID))),
+        Effect.forkScoped({ startImmediately: true }),
+      )
+
+      yield* project.remove(id)
+      yield* Effect.yieldNow
+
+      expect(deleted).toEqual([sessionID])
+      expect(yield* store.get(sessionID)).toBeUndefined()
+    }),
+  )
+
+  itSessions.effect("announces sessions of Projects swept out of the trash", () =>
+    Effect.gen(function* () {
+      const db = (yield* Database.Service).db
+      const project = yield* Project.Service
+      const bus = yield* Bus.Service
+      const id = Project.ID.make("sweep-sessions")
+      const sessionID = Session.ID.make("ses_sweep_with_project")
+      yield* db
+        .insert(ProjectTable)
+        .values({
+          id,
+          worktree: abs("/sweep-sessions"),
+          sandboxes: [],
+          time_created: 1,
+          time_updated: 1,
+          time_active: 1,
+          time_trashed: Date.now() - Duration.toMillis(TRASH_RETENTION) - 1_000,
+        })
+        .run()
+      yield* db
+        .insert(SessionTable)
+        .values({
+          id: sessionID,
+          project_id: id,
+          slug: "sweep",
+          directory: abs("/sweep-sessions"),
+          path: "",
+          version: "1",
+          time_trashed: Date.now() - Duration.toMillis(TRASH_RETENTION) - 1_000,
+        })
+        .run()
+
+      const deleted: Session.ID[] = []
+      yield* bus.subscribe(SessionEvent.Deleted).pipe(
+        Stream.runForEach((event) => Effect.sync(() => deleted.push(event.data.sessionID))),
+        Effect.forkScoped({ startImmediately: true }),
+      )
+
+      yield* project.sweep()
+      yield* Effect.yieldNow
+
+      expect(deleted).toEqual([sessionID])
     }),
   )
 

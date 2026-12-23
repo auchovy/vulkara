@@ -17,19 +17,17 @@ export const ProjectHandler = HttpApiBuilder.group(Api, "server.project", (handl
     const execution = yield* SessionExecution.Service
 
     // Session.remove first, so a running turn is interrupted and clients see session.deleted; the project row's
-    // cascade then sweeps anything the list did not reach.
+    // cascade then sweeps anything the removal did not reach. Listing misses a trashed Project's sessions because
+    // every list hides them, so read the rows that belong to the Project directly.
     const removeSessions = (projectID: Project.ID): Effect.Effect<void> =>
-      session.list({ project: projectID, limit: 200 }).pipe(
-        Effect.orDie,
-        Effect.flatMap((page) => {
-          if (page.data.length === 0) return Effect.void
-
-          return Effect.forEach(
-            page.data,
-            (item) => session.remove(item.id).pipe(Effect.catchTag("Session.NotFoundError", () => Effect.void)),
+      session.projectSessions(projectID).pipe(
+        Effect.flatMap((ids) =>
+          Effect.forEach(
+            ids,
+            (sessionID) => session.remove(sessionID).pipe(Effect.catchTag("Session.NotFoundError", () => Effect.void)),
             { concurrency: 1, discard: true },
-          ).pipe(Effect.flatMap(() => removeSessions(projectID)))
-        }),
+          ),
+        ),
       )
 
     return handlers

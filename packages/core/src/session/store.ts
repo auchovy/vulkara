@@ -83,6 +83,8 @@ export type MessageSearchInput = {
 export interface Interface {
   readonly get: (sessionID: Session.ID) => Effect.Effect<Session.Info | undefined>
   readonly list: (input?: ListInput) => Effect.Effect<Session.Info[]>
+  /** Every Session ID owned by a Project, regardless of trash state. */
+  readonly projectSessions: (projectID: Project.ID) => Effect.Effect<ReadonlyArray<Session.ID>>
   readonly messages: (input: MessagesInput) => Effect.Effect<SessionMessage.Info[], MessageDecodeError>
   readonly context: (sessionID: Session.ID) => Effect.Effect<SessionMessage.Info[], MessageDecodeError>
   readonly message: (
@@ -230,6 +232,15 @@ const layer = Layer.effect(
           Effect.orDie,
         )
         return (direction === "previous" ? rows.toReversed() : rows).map((row) => fromRow(row))
+      }),
+      projectSessions: Effect.fn("SessionStore.projectSessions")(function* (projectID) {
+        const rows = yield* db
+          .select({ id: SessionTable.id })
+          .from(SessionTable)
+          .where(eq(SessionTable.project_id, projectID))
+          .all()
+          .pipe(Effect.orDie)
+        return rows.map((row) => row.id)
       }),
       messages: Effect.fn("SessionStore.messages")(function* (input) {
         const messages = yield* SessionHistory.decodeMessageRows(db, yield* messageRows(input))

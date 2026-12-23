@@ -1,6 +1,6 @@
 export * as Project from "./project.js"
 
-import { Cache, Context, Duration, Effect, Layer, Schedule, Schema, Scope } from "effect"
+import { Cache, Clock, Context, Duration, Effect, Layer, Schedule, Schema, Scope } from "effect"
 import { SessionEvent } from "@vulkara/schema/session-event"
 import { ChildProcess } from "effect/process"
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, sql } from "drizzle-orm"
@@ -375,6 +375,33 @@ const layer = Layer.effect(
       )
     })
 
+    // A Project in the trash hides every Session in it, and clients only learn that from `session.trashed`.
+    // Stamping the rows keeps them hidden after a restore of their own, and the restore threshold tells them
+    // apart from Sessions that entered the trash before the Project did.
+    const trashProjectSessions = Effect.fnUntraced(function* (projectID: ID) {
+      const sessions = yield* db
+        .select({ id: SessionTable.id })
+        .from(SessionTable)
+        .where(and(eq(SessionTable.project_id, projectID), isNull(SessionTable.time_trashed)))
+        .all()
+        .pipe(Effect.orDie)
+      yield* Effect.forEach(sessions, (session) => bus.publish(SessionEvent.Trashed, { sessionID: session.id }), {
+        discard: true,
+      })
+    })
+
+    const restoreProjectSessions = Effect.fnUntraced(function* (projectID: ID, since: number) {
+      const sessions = yield* db
+        .select({ id: SessionTable.id })
+        .from(SessionTable)
+        .where(and(eq(SessionTable.project_id, projectID), gte(SessionTable.time_trashed, since)))
+        .all()
+        .pipe(Effect.orDie)
+      yield* Effect.forEach(sessions, (session) => bus.publish(SessionEvent.Restored, { sessionID: session.id }), {
+        discard: true,
+      })
+    })
+
     const update = Effect.fn("Project.update")(function* (input: UpdateInput) {
       const previous = yield* db
         .select({ canonical: ProjectTable.worktree })
@@ -435,6 +462,14 @@ const layer = Layer.effect(
     })
 
     const remove = Effect.fn("Project.remove")(function* (projectID: ID) {
+      // Sessions go before the cascade deletes their rows, so clients learn each `session.deleted` instead of
+      // keeping ghosts of them in lists cached before the deletion.
+      const sessions = yield* db
+        .select({ id: SessionTable.id })
+        .from(SessionTable)
+        .where(eq(SessionTable.project_id, projectID))
+        .all()
+        .pipe(Effect.orDie)
       const row = yield* db
         .delete(ProjectTable)
         .where(eq(ProjectTable.id, projectID))
@@ -443,6 +478,15 @@ const layer = Layer.effect(
         .pipe(Effect.orDie)
       if (!row) return yield* new NotFoundError({ projectID })
       yield* bus.publish(ProjectSchema.Event.Deleted, { projectID })
+      yield* Effect.forEach(
+        sessions,
+        (session) =>
+          Effect.gen(function* () {
+            yield* bus.publish(SessionEvent.Deleted, { sessionID: session.id })
+            yield* bus.remove(session.id)
+          }),
+        { discard: true },
+      )
     })
 
     // Trashing only moves the Project out of the lists: the row, its sessions and their history stay in the database
@@ -457,9 +501,12 @@ const layer = Layer.effect(
         .pipe(Effect.orDie)
       if (!existing) return yield* new NotFoundError({ projectID })
       if (existing.time_trashed !== null) return fromRow(existing)
+      // Read the trash time from the same clock the bus stamps events with, so the sessions trashed with the Project
+      // compare at or after this value when the Project is restored.
+      const trashedAt = yield* Clock.currentTimeMillis
       const row = yield* db
         .update(ProjectTable)
-        .set({ time_trashed: Date.now() })
+        .set({ time_trashed: trashedAt })
         .where(and(eq(ProjectTable.id, projectID), isNull(ProjectTable.time_trashed)))
         .returning()
         .get()
@@ -467,10 +514,18 @@ const layer = Layer.effect(
       if (!row) return fromRow(existing)
       const project = fromRow(row)
       yield* bus.publish(ProjectSchema.Event.Updated, project)
+      yield* trashProjectSessions(projectID)
       return project
     })
 
     const restore = Effect.fn("Project.restore")(function* (projectID: ID) {
+      const existing = yield* db
+        .select({ time_trashed: ProjectTable.time_trashed })
+        .from(ProjectTable)
+        .where(eq(ProjectTable.id, projectID))
+        .get()
+        .pipe(Effect.orDie)
+      if (!existing) return yield* new NotFoundError({ projectID })
       const row = yield* db
         .update(ProjectTable)
         .set({ time_trashed: null })
@@ -478,9 +533,9 @@ const layer = Layer.effect(
         .returning()
         .get()
         .pipe(Effect.orDie)
-      if (!row) return yield* new NotFoundError({ projectID })
       const project = fromRow(row)
       yield* bus.publish(ProjectSchema.Event.Updated, project)
+      if (existing.time_trashed !== null) yield* restoreProjectSessions(projectID, existing.time_trashed)
       return project
     })
 
@@ -722,14 +777,22 @@ const layer = Layer.effect(
     const create = Effect.fn("Project.create")(function* (input: AbsolutePath) {
       const resolved = yield* ensureOwner(input)
       // Adding the folder again is the user asking for the Project back, so it leaves the trash it may have sat in.
+      const trashed = yield* db
+        .select({ time_trashed: ProjectTable.time_trashed })
+        .from(ProjectTable)
+        .where(and(eq(ProjectTable.id, resolved.id), isNotNull(ProjectTable.time_trashed)))
+        .get()
+        .pipe(Effect.orDie)
+      if (!trashed || trashed.time_trashed === null) return resolved
       const row = yield* db
         .update(ProjectTable)
         .set({ time_trashed: null })
-        .where(and(eq(ProjectTable.id, resolved.id), isNotNull(ProjectTable.time_trashed)))
+        .where(eq(ProjectTable.id, resolved.id))
         .returning()
         .get()
         .pipe(Effect.orDie)
-      if (row) yield* bus.publish(ProjectSchema.Event.Updated, fromRow(row))
+      yield* bus.publish(ProjectSchema.Event.Updated, fromRow(row))
+      yield* restoreProjectSessions(resolved.id, trashed.time_trashed)
       return resolved
     })
 
@@ -737,19 +800,42 @@ const layer = Layer.effect(
       // A Project that has waited out the retention window is deleted for good: its sessions and their stored data
       // cascade with the row, and the folders on disk stay where they are.
       const expired = yield* db
-        .delete(ProjectTable)
-        .where(
-          and(
-            isNotNull(ProjectTable.time_trashed),
-            lt(ProjectTable.time_trashed, Date.now() - Duration.toMillis(TRASH_RETENTION)),
-          ),
+        .transaction((tx) =>
+          Effect.gen(function* () {
+            const projects = yield* tx
+              .select({ id: ProjectTable.id })
+              .from(ProjectTable)
+              .where(
+                and(
+                  isNotNull(ProjectTable.time_trashed),
+                  lt(ProjectTable.time_trashed, Date.now() - Duration.toMillis(TRASH_RETENTION)),
+                ),
+              )
+              .all()
+            if (projects.length === 0) return { projects: [], sessions: [] }
+            const ids = projects.map((project) => project.id)
+            const sessions = yield* tx
+              .select({ id: SessionTable.id })
+              .from(SessionTable)
+              .where(inArray(SessionTable.project_id, ids))
+              .all()
+            yield* tx.delete(ProjectTable).where(inArray(ProjectTable.id, ids)).run()
+            return { projects: ids, sessions: sessions.map((session) => session.id) }
+          }),
         )
-        .returning({ id: ProjectTable.id })
-        .all()
         .pipe(Effect.orDie)
-      yield* Effect.forEach(expired, (row) => bus.publish(ProjectSchema.Event.Deleted, { projectID: row.id }), {
+      yield* Effect.forEach(expired.projects, (projectID) => bus.publish(ProjectSchema.Event.Deleted, { projectID }), {
         discard: true,
       })
+      yield* Effect.forEach(
+        expired.sessions,
+        (sessionID) =>
+          Effect.gen(function* () {
+            yield* bus.publish(SessionEvent.Deleted, { sessionID })
+            yield* bus.remove(sessionID)
+          }),
+        { discard: true },
+      )
 
       const cutoff = Date.now() - Duration.toMillis(SWEEP_INTERVAL)
       // Projects touched since the cutoff are left alone. Checking again in the update means a
