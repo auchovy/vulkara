@@ -345,6 +345,7 @@ const source = {
   "ui.answer.io.output": "Output",
   "ui.answer.inspect": "Inspect",
   "ui.answer.inspect.close": "Close",
+  "ui.answer.nav.label": "Prompts",
   "ui.answer.copy": "Copy",
   "ui.answer.copied": "Copied",
   "ui.answer.command.copy": "Copy output",

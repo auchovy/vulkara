@@ -49,7 +49,8 @@ import { createImagePreview } from "../components/image-preview"
 import { localImagePath } from "../components/markdown-image"
 import { DataContext } from "../context/data"
 import { useMarkdown } from "../context/markdown"
-import { flowGapPx, projectTimeline } from "./project"
+import type { AnswerNavItem, AnswerNavigator } from "./answer-nav"
+import { flowGapPx, projectTimeline, promptLabel } from "./project"
 import {
   toolActivity,
   toolDescription,
@@ -195,6 +196,8 @@ export interface AnswerPageProps {
   readonly onRestorePlaced?: (target: { readonly key: string; readonly offset: number }) => void
   /** Reports the row under the top edge, so the host can remember where the reader stopped. */
   readonly onPositionChange?: (position: { readonly key: string; readonly offset: number }) => void
+  /** Registers the prompt outline, so the host can float it beside the scrollport and detach follow on a jump. */
+  readonly setNavigator?: (navigator: AnswerNavigator | undefined) => void
   /**
    * Registers this page's own reveal. A row's content may sit outside the mounted window, where the host's DOM search
    * finds only a reserved box; this reveal expands what hides the row, mounts it, and scrolls it into view.
@@ -207,6 +210,9 @@ export interface AnswerPageProps {
   /** Fetches full bodies for summary messages when a step is opened. */
   readonly hydrateStep?: (messageIDs: readonly string[]) => void
 }
+
+/** Space between the sticky header and the prompt a jump places at the top edge. */
+const NAV_ANCHOR_INSET = 12
 
 /** Rows mounted per frame when an opened step is very long; small steps mount at once. */
 const GROUP_MOUNT_CHUNK = 32
@@ -582,6 +588,74 @@ export function AnswerPage(props: AnswerPageProps) {
     return map
   })
 
+  // The prompt outline: one entry per input row in transcript order. Items are reused while their prompt is unchanged,
+  // so a streamed projection updates the list without rebuilding the outline's rows.
+  const navCache = new Map<string, AnswerNavItem>()
+
+  const navItems = createMemo<readonly AnswerNavItem[]>(() => {
+    const items: AnswerNavItem[] = []
+    const nodes = snapshot().nodes
+
+    for (const entry of snapshot().entries) {
+      if (entry.kind !== "node") continue
+      const node = nodes.get(entry.key)
+
+      if (!node || node.payload.kind !== "input" || node.messageID === undefined) continue
+      const label = promptLabel(node.payload.text)
+      // The row carries its entry key (`node:input:…`), so the outline keys straight off the DOM row it jumps to.
+      const rowKey = `node:${node.key}`
+      const cached = navCache.get(rowKey)
+
+      if (cached && cached.messageID === node.messageID && cached.label === label) {
+        items.push(cached)
+
+        continue
+      }
+
+      const item = { key: rowKey, messageID: node.messageID, label }
+      navCache.set(rowKey, item)
+      items.push(item)
+    }
+
+    if (navCache.size > items.length) {
+      const live = new Set(items.map((item) => item.key))
+
+      for (const key of navCache.keys()) if (!live.has(key)) navCache.delete(key)
+    }
+
+    return items
+  })
+
+  const navKeys = createMemo(() => navItems().map((item) => item.key).join("\n"))
+
+  const [navActive, setNavActive] = createSignal<string>()
+  const [navRoom, setNavRoom] = createSignal(0)
+  const [columnElement, setColumnElement] = createSignal<HTMLDivElement>()
+
+  // A click writes the offset once; that scroll event must not immediately replace the prompt the reader chose.
+  let navJump = false
+
+  // The outline sits in the gutter right of the content column. Measuring against the scrollport makes an opened side
+  // panel or a narrower window shrink the outline away instead of letting it overlap the answer.
+  createEffect(() => {
+    const root = props.viewport?.()
+    const column = columnElement()
+
+    if (!root || !column) return
+
+    const measure = () =>
+      setNavRoom(Math.max(0, Math.floor(root.getBoundingClientRect().right - column.getBoundingClientRect().right)))
+
+    measure()
+
+    if (typeof ResizeObserver === "undefined") return
+    const observer = new ResizeObserver(measure)
+
+    observer.observe(root)
+    observer.observe(column)
+    onCleanup(() => observer.disconnect())
+  })
+
   // The footer reports facts the projection leaves out: the model and agent that produced a reply, and when it
   // finished. Keep them keyed by message so each row reads only its own.
   const assistantByID = createMemo(() => {
@@ -736,6 +810,66 @@ export function AnswerPage(props: AnswerPageProps) {
 
   const findRow = (root: HTMLElement, key: string) =>
     [...root.querySelectorAll<HTMLElement>("[data-answer-key]")].find((node) => node.dataset.answerKey === key)
+
+  // The outline marks the prompt at the viewport's top edge. The line sits below the sticky header, so a prompt the
+  // outline jumped to reads as the current one instead of the answer it displaced. At the reachable end the last
+  // prompt owns the mark: a short closing answer cannot raise its row to the line.
+  const measureActiveInput = (root: HTMLDivElement) => {
+    if (navJump) {
+      navJump = false
+
+      return
+    }
+
+    const items = navItems()
+
+    if (items.length === 0) return
+    const frame = root.getBoundingClientRect()
+    const header = root.querySelector<HTMLElement>("[data-session-title]")
+    const line = frame.top + (header?.getBoundingClientRect().height ?? 0) + NAV_ANCHOR_INSET + 2
+    const rows = root.querySelectorAll<HTMLElement>('[data-answer-key^="node:input:"]')
+    let key = rows[0]?.dataset.answerKey
+
+    if (root.scrollTop + root.clientHeight < root.scrollHeight - 1) {
+      for (const row of rows) {
+        if (row.getBoundingClientRect().top > line) break
+        key = row.dataset.answerKey ?? key
+      }
+    } else {
+      key = rows[rows.length - 1]?.dataset.answerKey ?? key
+    }
+
+    if (key !== undefined && key !== navActive()) setNavActive(key)
+  }
+
+  // Jump to the prompt's row under the sticky header and keep its mark until the reader moves themselves.
+  const navigate = (key: string) => {
+    const root = props.viewport?.()
+
+    if (!root) return
+    const row = findRow(root, key)
+
+    if (!row) return
+    const header = root.querySelector<HTMLElement>("[data-session-title]")
+    const line = (header?.getBoundingClientRect().height ?? 0) + NAV_ANCHOR_INSET
+    const top = root.scrollTop + row.getBoundingClientRect().top - root.getBoundingClientRect().top - line
+
+    navJump = true
+    root.scrollTop = Math.max(0, top)
+    setNavActive(key)
+    // A jump that writes no offset (the row is already under the line) fires no scroll event to consume the flag.
+    setTimeout(() => (navJump = false), 200)
+  }
+
+  onMount(() =>
+    props.setNavigator?.({
+      items: navItems,
+      active: navActive,
+      room: navRoom,
+      navigate,
+    }),
+  )
+  onCleanup(() => props.setNavigator?.(undefined))
 
   // A settle folds everything the turn did: no row in view and no step the reader opened keeps it open past the answer
   // they were waiting for. The next input still opens the newest turn when the reader chose "on next message".
@@ -935,6 +1069,8 @@ export function AnswerPage(props: AnswerPageProps) {
 
         if (!root.isConnected) return
 
+        measureActiveInput(root)
+
         // A following view sits at the end, and that place is already remembered as the end. Measuring its top row on
         // every streamed frame would force a layout per frame for a position nothing reads.
         if (props.following?.() === true) return
@@ -954,6 +1090,19 @@ export function AnswerPage(props: AnswerPageProps) {
       if (frame !== undefined) cancelAnimationFrame(frame)
     })
   })
+
+  // Prompts can arrive or page in without a scroll (first render, history page); mark the right one once rows exist.
+  createEffect(
+    on(
+      () => [props.viewport?.(), navKeys()] as const,
+      ([root]) => {
+        if (!root) return
+        requestAnimationFrame(() => {
+          if (root.isConnected) untrack(() => measureActiveInput(root))
+        })
+      },
+    ),
+  )
 
   // A page-in adds keys; the remembered row may be among them, so give the restore another chance once rows exist.
   createEffect(() => {
@@ -1146,7 +1295,10 @@ export function AnswerPage(props: AnswerPageProps) {
               class={`answer-scope flex w-full min-w-0 max-w-full flex-col overflow-x-clip ${props.class ?? ""}`}
               data-component="answer-page"
             >
-              <div class="mx-auto flex w-full min-w-0 max-w-[min(var(--container-session,840px),calc(100%_-_2_*_max(14px,10%)))] flex-col px-4 pt-4 pb-10">
+              <div
+                ref={setColumnElement}
+                class="mx-auto flex w-full min-w-0 max-w-[min(var(--container-session,840px),calc(100%_-_2_*_max(14px,10%)))] flex-col px-4 pt-4 pb-10"
+              >
                 <For each={keys()}>{(key) => renderEntry(key)}</For>
               </div>
             </div>

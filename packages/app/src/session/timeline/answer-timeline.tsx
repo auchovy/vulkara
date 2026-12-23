@@ -2,7 +2,13 @@ import { Show, createRenderEffect, createSignal, on, onCleanup, onMount, type JS
 import type { SessionMessageInfo } from "@vulkara/client/promise"
 import { Icon } from "@vulkara/ui/icon"
 import { ScrollView } from "@vulkara/ui/scroll-view"
-import { AnswerPage, type CollapseTiming, type TranscriptView } from "@vulkara/session-ui/answer"
+import {
+  AnswerNav,
+  AnswerPage,
+  type AnswerNavigator,
+  type CollapseTiming,
+  type TranscriptView,
+} from "@vulkara/session-ui/answer"
 import type { SessionUserActions } from "@vulkara/session-ui/actions"
 import { useLanguage } from "@/runtime/i18n/language"
 import { usePluginHost } from "@/runtime/plugin/host"
@@ -90,6 +96,7 @@ export function AnswerTimeline(props: {
   const data = useData()
   const [visible, setVisible] = createSignal<HTMLDivElement>()
   const [viewportElement, setViewportElement] = createSignal<HTMLDivElement>()
+  const [navigator, setNavigator] = createSignal<AnswerNavigator>()
   let viewport: HTMLDivElement | undefined
   // Where the reader stopped last time. Re-read on each activation: the cached view outlives its DOM node, so a value
   // captured at first mount would describe a session the reader has long since left.
@@ -972,6 +979,7 @@ export function AnswerTimeline(props: {
           }}
           onRestoreMiss={restoreMissed}
           onPositionChange={rememberPosition}
+          setNavigator={setNavigator}
           setReveal={(next) => (pageReveal = next)}
           onOpenFile={(path, from) =>
             links.open({ href: path, origin: "review", from, session: attachment.current() })
@@ -993,6 +1001,20 @@ export function AnswerTimeline(props: {
         </div>
         <div aria-hidden="true" data-timeline-inset class="shrink-0" style={{ height: `${props.bottomInset}px` }} />
       </ScrollView>
+      <Show when={navigator()}>
+        {(nav) => (
+          <AnswerNav
+            navigator={nav()}
+            bottomInset={props.bottomInset}
+            onSelect={(key) => {
+              // A jump is the reader choosing a place: release a restored anchor and leave follow before writing it.
+              props.follow.dispatch({ type: "release" })
+              props.follow.dispatch({ type: "detach" })
+              nav().navigate(key)
+            }}
+          />
+        )}
+      </Show>
       <div
         ref={(element) => {
           setVisible(element)

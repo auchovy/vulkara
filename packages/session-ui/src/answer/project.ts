@@ -538,6 +538,16 @@ function promptText(message: SessionMessageUser) {
 }
 
 /**
+ * A prompt's outline label: its first non-empty line, without a markdown heading marker, with whitespace collapsed
+ * so a pasted command or paragraph reads as one line.
+ */
+export function promptLabel(text: string) {
+  const line = text.split(/\r?\n/).find((value) => value.trim() !== "")
+
+  return line === undefined ? "" : line.trim().replace(/^#{1,6}\s+/, "").replace(/\s+/g, " ").trim()
+}
+
+/**
  * Project the loaded message window into ordered turns: one input, one process run, and the answer
  * per turn. Streaming parts keep their identity, so a delta updates a row instead of replacing it.
  * `previous` is the last projection: a row whose payload did not change keeps that payload object, so a

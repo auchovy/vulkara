@@ -1,3 +1,5 @@
+export { AnswerNav, type AnswerNavItem, type AnswerNavigator } from "./answer-nav"
+
 export { AnswerPage, type AnswerPageProps, type CollapseTiming, type TranscriptView } from "./page"
 
 export { projectTimeline } from "./project"

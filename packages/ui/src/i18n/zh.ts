@@ -433,6 +433,7 @@ export const dict = {
   "ui.answer.io.output": "输出",
   "ui.answer.inspect": "查看",
   "ui.answer.inspect.close": "关闭",
+  "ui.answer.nav.label": "提问导航",
   "ui.answer.copy": "复制",
   "ui.answer.copied": "已复制",
   "ui.answer.deepDivingFor": "深度求索中，用时 {{duration}}",

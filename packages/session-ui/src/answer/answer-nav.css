@@ -1,0 +1,165 @@
+/* The answer's prompt outline. Collapsed it is only a compact column of ticks in the gutter right of the content
+   column; hovering or focusing it opens the full card. The card lives outside the scrollport, so it never scrolls
+   with the transcript. */
+[data-component="answer-nav"] {
+  /* At most this many prompts show at once; a longer history scrolls inside the list. */
+  --answer-nav-visible: 16;
+  position: absolute;
+  top: calc(50% - var(--answer-nav-inset, 0px) / 2);
+  right: 12px;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 32px;
+  max-height: calc(100% - var(--answer-nav-inset, 0px) - 24px);
+  padding: 6px 8px;
+  transform: translateY(-50%);
+  border-radius: var(--radius-lg);
+  pointer-events: auto;
+  transition: width 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* The card surface fades in with the expansion, so the collapsed state is just ticks on the timeline background. */
+[data-component="answer-nav"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--v2-background-bg-layer-02);
+  box-shadow: var(--v2-elevation-floating);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease-out;
+}
+
+[data-component="answer-nav"][data-expanded] {
+  width: var(--answer-nav-width);
+}
+
+[data-component="answer-nav"][data-expanded]::before {
+  opacity: 1;
+}
+
+[data-slot="answer-nav-list"] {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  /* Compact ticks: 8px each with 2px gaps (10px pitch, minus the trailing gap). */
+  max-height: calc(var(--answer-nav-visible) * 10px - 2px);
+  margin: 0;
+  padding: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  scrollbar-width: none;
+  transition: max-height 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-component="answer-nav"][data-expanded] [data-slot="answer-nav-list"] {
+  /* Prompt rows: 28px each with 2px gaps (30px pitch, minus the trailing gap). */
+  max-height: calc(var(--answer-nav-visible) * 30px - 2px);
+}
+
+[data-slot="answer-nav-list"]::-webkit-scrollbar {
+  display: none;
+}
+
+[data-slot="answer-nav-item"] {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0;
+  box-sizing: border-box;
+  width: 100%;
+  height: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--v2-text-text-muted);
+  font-family: var(--font-family-sans);
+  font-size: 13px;
+  font-weight: var(--font-weight-regular);
+  line-height: var(--line-height-compact);
+  text-align: start;
+  cursor: pointer;
+  transition:
+    height 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    gap 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.12s ease-out,
+    color 0.18s ease-out;
+}
+
+[data-component="answer-nav"][data-expanded] [data-slot="answer-nav-item"] {
+  height: 28px;
+  gap: 8px;
+}
+
+[data-slot="answer-nav-item"]:hover {
+  background: var(--v2-overlay-simple-overlay-hover);
+  color: var(--v2-text-text-base);
+}
+
+[data-slot="answer-nav-item"]:focus-visible {
+  outline: 1px solid var(--v2-border-border-focus);
+  outline-offset: -1px;
+}
+
+[data-slot="answer-nav-item"][data-active] {
+  color: var(--v2-text-text-accent);
+  font-weight: var(--font-weight-medium);
+}
+
+[data-slot="answer-nav-label"] {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateX(6px);
+  transition:
+    opacity 0.16s ease-out,
+    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-component="answer-nav"][data-expanded] [data-slot="answer-nav-label"] {
+  opacity: 1;
+  transform: none;
+  transition-delay: 0.04s;
+}
+
+[data-slot="answer-nav-tick"] {
+  flex: none;
+  width: 8px;
+  height: 2px;
+  border-radius: var(--radius-pill);
+  background: var(--v2-icon-icon-muted);
+  transition:
+    width 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.2s ease-out;
+}
+
+[data-slot="answer-nav-item"]:hover [data-slot="answer-nav-tick"] {
+  background: var(--v2-icon-icon-base);
+}
+
+[data-slot="answer-nav-item"][data-active] [data-slot="answer-nav-tick"] {
+  width: 16px;
+  background: var(--v2-text-text-accent);
+}
+
+:root[data-motion="reduce"] [data-component="answer-nav"],
+:root[data-motion="reduce"] [data-component="answer-nav"]::before,
+:root[data-motion="reduce"] [data-slot="answer-nav-list"],
+:root[data-motion="reduce"] [data-slot="answer-nav-item"],
+:root[data-motion="reduce"] [data-slot="answer-nav-label"],
+:root[data-motion="reduce"] [data-slot="answer-nav-tick"] {
+  transition: none;
+}
