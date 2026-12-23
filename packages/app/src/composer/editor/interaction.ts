@@ -290,7 +290,7 @@ export function createComposerEditor(input: {
       return [...fixed, ...sessions, ...recent, ...found.files.filter((item) => !seen.has(item.id))]
     },
     key: (item) => item.id,
-    filterKeys: ["label"],
+    filterKeys: ["label", "search"],
     skipFilter: (item) => item.kind === "session" || (item.kind === "file" && !item.recent),
     groupBy: (item) => {
       if (item.kind === "session") return "session"

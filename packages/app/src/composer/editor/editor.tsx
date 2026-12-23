@@ -1890,7 +1890,15 @@ function ComposerSuggestionIcon(props: { item: ComposerSuggestion }) {
 
   if (props.item.kind === "agent") return <Icon name="brain" size="small" class="shrink-0 text-icon-info-active" />
 
-  if (props.item.kind === "skill") return <Icon name="post-skill" size="small" class="shrink-0" />
+  if (props.item.kind === "skill")
+    return (
+      <Show
+        when={props.item.icon}
+        fallback={<Icon name="post-skill" size="small" class="shrink-0" />}
+      >
+        {(icon) => <span class="composer-suggestion-mark" innerHTML={icon()} aria-hidden="true" />}
+      </Show>
+    )
 
   if (props.item.kind === "command")
     return <Icon name="code-slash" size="small" class="shrink-0 text-v2-icon-icon-muted" />

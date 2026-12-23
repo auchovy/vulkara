@@ -83,6 +83,13 @@ export const Plugin = define({
         if (result.some((item) => Skill.Source.equals(item, source))) return
         result.push(source)
       }
+      // User-installed skills live under the home install root and are available from every location.
+      add(
+        Skill.DirectorySource.make({
+          type: "directory",
+          path: AbsolutePath.make(path.join(global.home, ".vulkara", "skill")),
+        }),
+      )
       const directories = loaded.entries.flatMap((entry) => (entry.type === "directory" ? [entry.path] : []))
       const items = loaded.entries.flatMap((entry) => (entry.type === "document" ? (entry.info.skills ?? []) : []))
       for (const directory of directories) {

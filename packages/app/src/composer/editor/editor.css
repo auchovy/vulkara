@@ -659,6 +659,20 @@
 
 /* The suggestion panel takes the shared overlay surface, so it no longer needs a scheme-specific fill. */
 
+/* A skill's own mark in the suggestion list, drawn at the same size as the shared glyphs it replaces. */
+.composer-suggestion-mark {
+  display: block;
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.composer-suggestion-mark > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
 /* The drag-in-progress state must override the shared composer surface, and the dock sets that surface
    inline, so the retained-state override needs a forced value — allowed by the acceptance standard when
    the reason is written down. */

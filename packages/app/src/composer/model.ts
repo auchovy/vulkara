@@ -254,7 +254,9 @@ export function createComposerModel(
       id: `skill:${skill.id}`,
       kind: "skill" as const,
       label: `@${skill.id}`,
+      search: skill.name,
       description: skill.description,
+      icon: skill.icon,
       mention: {
         type: "skill" as const,
         id: Skill.ID.make(skill.id),

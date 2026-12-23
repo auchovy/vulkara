@@ -188,6 +188,7 @@ describe("ConfigSkillPlugin.Plugin", () => {
           const home = path.join(tmp.path, "home")
           const directory = path.join(tmp.path, "project")
           const expected = [
+            path.join(home, ".vulkara", "skill"),
             path.join(claude, "skills"),
             path.join(agents, "skills"),
             path.join(vulkara, "skill"),
@@ -208,7 +209,44 @@ describe("ConfigSkillPlugin.Plugin", () => {
             { claude: [AbsolutePath.make(claude)], agents: [AbsolutePath.make(agents)] },
           )
           const watcher = yield* Watcher.Test
-          expect(yield* watcher.subscriptions()).toEqual(expected.map((item) => ({ path: item, type: "directory", ignore: SkillScan.ignore.toSorted() })))
+          const subscriptions = yield* watcher.subscriptions()
+          expect(subscriptions).toHaveLength(expected.length)
+          expect(subscriptions).toEqual(
+            expect.arrayContaining(
+              expected.map((item) => ({ path: item, type: "directory", ignore: SkillScan.ignore.toSorted() })),
+            ),
+          )
+        }),
+      ),
+    ),
+  )
+
+  it.live("loads skills installed under the home root for a project location", () =>
+    Effect.acquireDisposable(Effect.promise(() => tmpdir())).pipe(
+      Effect.flatMap((tmp) =>
+        Effect.gen(function* () {
+          const home = path.join(tmp.path, "home")
+          const project = path.join(tmp.path, "project")
+          const installed = path.join(home, ".vulkara", "skill")
+          const config = path.join(project, ".vulkara")
+          yield* Effect.promise(async () => {
+            await fs.mkdir(path.join(installed, "review"), { recursive: true })
+            await fs.mkdir(path.join(installed, "deploy"), { recursive: true })
+            await fs.mkdir(path.join(config, "skill", "review"), { recursive: true })
+            await write(installed, "review", "Global")
+            await write(installed, "deploy", "Global deploy")
+            await write(path.join(config, "skill"), "review", "Project")
+          })
+
+          const skill = yield* startEntries(
+            [new Directory({ type: "directory", path: AbsolutePath.make(config) })],
+            project,
+            home,
+          )
+          const skills = yield* skill.list()
+
+          expect(skills.find((item) => item.id === "review")?.description).toBe("Project")
+          expect(skills.find((item) => item.id === "deploy")?.description).toBe("Global deploy")
         }),
       ),
     ),
@@ -372,9 +410,11 @@ describe("ConfigSkillPlugin.Plugin", () => {
           const source = path.join(tmp.path, "source")
           const first = path.join(tmp.path, "first")
           const second = path.join(tmp.path, "second")
+          const installed = path.join(tmp.path, ".vulkara", "skill")
           yield* Effect.promise(async () => {
             await fs.mkdir(path.join(first, "bro"), { recursive: true })
             await fs.mkdir(path.join(second, "bro"), { recursive: true })
+            await fs.mkdir(installed, { recursive: true })
             await write(first, "bro", "First")
             await write(second, "bro", "Second")
             await fs.symlink(first, source, process.platform === "win32" ? "junction" : undefined)
@@ -383,10 +423,15 @@ describe("ConfigSkillPlugin.Plugin", () => {
           const skill = yield* start([source], tmp.path)
           const watcher = yield* Watcher.Test
           expect((yield* skill.list()).find((item) => item.id === "bro")?.description).toBe("First")
-          expect(yield* watcher.subscriptions()).toEqual([
-            { path: first, type: "directory", ignore: SkillScan.ignore.toSorted() },
-            { path: source, type: "file" },
-          ])
+          const initial = yield* watcher.subscriptions()
+          expect(initial).toHaveLength(3)
+          expect(initial).toEqual(
+            expect.arrayContaining([
+              { path: installed, type: "directory", ignore: SkillScan.ignore.toSorted() },
+              { path: first, type: "directory", ignore: SkillScan.ignore.toSorted() },
+              { path: source, type: "file" },
+            ]),
+          )
 
           yield* Effect.promise(async () => {
             await fs.unlink(source)
@@ -395,12 +440,17 @@ describe("ConfigSkillPlugin.Plugin", () => {
           yield* emitAndWait({ type: "update", path: source })
 
           expect((yield* skill.list()).find((item) => item.id === "bro")?.description).toBe("Second")
-          expect(yield* watcher.subscriptions()).toEqual([
-            { path: first, type: "directory", ignore: SkillScan.ignore.toSorted() },
-            { path: source, type: "file" },
-            { path: second, type: "directory", ignore: SkillScan.ignore.toSorted() },
-            { path: source, type: "file" },
-          ])
+          const reloaded = yield* watcher.subscriptions()
+          expect(reloaded).toHaveLength(6)
+          expect(reloaded).toEqual(
+            expect.arrayContaining([
+              { path: installed, type: "directory", ignore: SkillScan.ignore.toSorted() },
+              { path: first, type: "directory", ignore: SkillScan.ignore.toSorted() },
+              { path: second, type: "directory", ignore: SkillScan.ignore.toSorted() },
+              { path: source, type: "file" },
+            ]),
+          )
+          expect(reloaded.filter((item) => item.path === source)).toHaveLength(2)
         }),
       ),
     ),
@@ -411,10 +461,15 @@ describe("ConfigSkillPlugin.Plugin", () => {
       Effect.flatMap((tmp) =>
         Effect.gen(function* () {
           const source = path.join(tmp.path, "generated", "skills")
+          const installed = path.join(tmp.path, ".vulkara", "skill")
+          yield* Effect.promise(() => fs.mkdir(installed, { recursive: true }))
           const skill = yield* start([source], tmp.path)
           const watcher = yield* Watcher.Test
           expect(yield* skill.list()).toEqual([])
-          expect(yield* watcher.subscriptions()).toEqual([{ path: path.join(tmp.path, "generated"), type: "file" }])
+          expect(yield* watcher.subscriptions()).toEqual([
+            { path: installed, type: "directory", ignore: SkillScan.ignore.toSorted() },
+            { path: path.join(tmp.path, "generated"), type: "file" },
+          ])
 
           yield* Effect.promise(() => fs.mkdir(path.join(tmp.path, "generated")))
           yield* watcher.emit({ type: "create", path: path.join(tmp.path, "generated") })

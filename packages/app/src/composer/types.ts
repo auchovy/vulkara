@@ -51,8 +51,11 @@ export type ComposerSuggestion = {
   kind: "agent" | "command" | "file" | "reference" | "resource" | "skill" | "session" | "history"
   label: string
   title?: string
+  /** Extra search terms, such as a skill's display name, that the label does not carry. */
+  search?: string
   trigger?: string
   description?: string
+  icon?: string
   path?: string
   keybind?: string[]
   recent?: boolean
