@@ -429,7 +429,7 @@ export async function undoQueuedPrompt<A>(input: {
   return pinned
 }
 
-// A stored file re-admits by the URI it came from, as the TUI does, so a file:// reference keeps its
+// A stored file re-admits by the URI it came from, as the CLI does, so a file:// reference keeps its
 // provenance (review comment files stay recognizable) instead of turning into an inline snapshot.
 function storedFileUri(file: PromptAttachment) {
   const source = file.source

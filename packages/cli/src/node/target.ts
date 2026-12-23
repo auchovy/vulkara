@@ -33,10 +33,3 @@ export function nodeTarget(platform: string, arch: string) {
 export const photonWasmAsset = "@silvia-odwyer/photon-node/photon_rs_bg.wasm"
 export const nodeExecArgv = ["--experimental-ffi", "--use-system-ca", "--disable-warning=ExperimentalWarning"] as const
 
-export const attentionSoundAssets = [
-  "@vulkara/ui/audio/bip-bop-01.aac",
-  "@vulkara/ui/audio/bip-bop-03.aac",
-  "@vulkara/ui/audio/staplebops-06.aac",
-  "@vulkara/ui/audio/nope-03.aac",
-  "@vulkara/ui/audio/yup-01.aac",
-] as const

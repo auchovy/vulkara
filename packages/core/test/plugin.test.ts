@@ -154,8 +154,7 @@ it.live("serves a local plugin's GUI bundle, and reloads it alone when only the 
     expect(served?.revision).toMatch(/^[0-9a-f]{64}$/)
     expect(yield* plugins.gui(Plugin.ID.make("missing"))).toBeUndefined()
 
-    // Editing only the bundle reloads the GUI, as editing a TUI entry reloads only the TUI: the server entry keeps
-    // running, and the app hears of the new bundle.
+    // Editing only the bundle reloads the GUI: the server entry keeps running, and the app hears of the new bundle.
     yield* Effect.promise(() => writeFile(path.join(directory, "gui-experimental.js"), `${bundle}\n// edited`))
     const edited = yield* load
     const published = updates.length

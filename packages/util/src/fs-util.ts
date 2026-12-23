@@ -49,8 +49,6 @@ export namespace FSUtil {
 
   export class Service extends Context.Service<Service, Interface>()("@vulkara/FSUtil") {}
 
-  // Exported so simulation can wrap this layer and override the methods that
-  // bypass the injected FileSystem (scan, globUp).
   export const layer = Layer.effect(
     Service,
     Effect.gen(function* () {

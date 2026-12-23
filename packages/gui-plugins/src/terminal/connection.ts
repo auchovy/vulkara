@@ -6,7 +6,7 @@ export type TerminalSize = { cols: number; rows: number }
 
 export type TerminalFailure = "disconnected" | "failed" | "outdated"
 
-// One attachment to a persistent PTY, following the TUI's terminal pane: the snapshot restores the screen, then
+// One attachment to a persistent PTY, following the CLI's terminal pane: the snapshot restores the screen, then
 // socket output, canonical resizes and the end of the replay apply in order through one queue. Input goes live once
 // the replay completes, and size frames take control at the pane's size.
 export function terminalConnection(input: {

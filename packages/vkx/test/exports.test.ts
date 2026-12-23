@@ -14,7 +14,6 @@ const baselineSubpaths = [
   "./effect",
   "./host",
   "./runtime",
-  "./tui",
   "./gui",
   "./gui/main",
   "./gui/host",

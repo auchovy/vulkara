@@ -220,7 +220,7 @@ function progressHooks(record: (update: (items: Array<ExecuteCall>) => Array<Exe
       return start(call, { tool: call.name, status: "running", ...(shown ? { input: shown } : {}) })
     },
     "tool.after": settle,
-    // Only listed extension functions get a row; anything else stays out of the TUI.
+    // Only listed extension functions get a row.
     "extension.before": (call) => {
       switch (call.name) {
         case "fetch":

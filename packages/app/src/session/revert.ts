@@ -63,7 +63,7 @@ export function createSessionRevert(input: {
     const owner = input.session.ownership.capture()
     const target = prompt.capture()
 
-    // An undelivered prompt has no history to rewind. Withdraw it like the TUI
+    // An undelivered prompt has no history to rewind. Withdraw it like the CLI
     // instead of interrupting the work it is waiting behind.
     if (data.session.input.has(sessionID, message.id)) {
       // The cancel releases the prompt's blob refs and sweeps blobs nothing else references, so the draft takes
@@ -85,14 +85,14 @@ export function createSessionRevert(input: {
 
     // Interrupt acknowledges before the execution settles, and staging a busy Session fails. The
     // local status can lag the server either way, so always settle first; both are idle no-ops.
-    // Like the TUI, stop at the first failure instead of waiting on work that was never interrupted.
+    // Like the CLI, stop at the first failure instead of waiting on work that was never interrupted.
     if (!(await request(() => server.api.session.interrupt({ sessionID })))) return false
 
     if (!(await request(() => server.api.experimental.session.wait({ sessionID })))) return false
 
     if (!(await request(() => server.api.session.revert.stage({ sessionID, messageID: message.id })))) return false
 
-    // Like the TUI, pending inputs are left alone: the revert hides them, committing it drops them,
+    // Like the CLI, pending inputs are left alone: the revert hides them, committing it drops them,
     // and redo delivers them.
     restore(target, message)
     owner.run(() => input.setActiveMessage(previous))
@@ -129,7 +129,7 @@ export function createSessionRevert(input: {
     if (!sessionID || !reverted) return
     const owner = input.session.ownership.capture()
 
-    // Like the TUI, redo restores every reverted message at once and leaves the composer alone.
+    // Like the CLI, redo restores every reverted message at once and leaves the composer alone.
     if (!(await request(() => server.api.session.revert.clear({ sessionID })))) return
     owner.run(() =>
       input.setActiveMessage(

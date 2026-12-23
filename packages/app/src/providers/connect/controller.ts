@@ -16,7 +16,7 @@ import {
 } from "./machine"
 
 // The OpenCode Console account is the `opencode` integration. OpenCode Go is its own integration
-// and connects with its own methods, the same as the TUI.
+// and connects with its own methods, the same as the CLI.
 export const CONSOLE_INTEGRATION = "opencode"
 
 export const CLAUDE_AGENT_INTEGRATION = "claude-agent"

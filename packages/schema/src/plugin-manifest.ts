@@ -9,8 +9,8 @@ export * as PluginManifest from "./plugin-manifest.js"
 import { Schema } from "effect"
 import { Catalog } from "./catalog.js"
 
-/** The four parts a plugin can ship. Each one lives in a directory of the same name, with a `main` file inside. */
-export const Kind = Schema.Literals(["server", "gui", "tui", "rpc"])
+/** The parts a plugin can ship. Each one lives in a directory of the same name, with a `main` file inside. */
+export const Kind = Schema.Literals(["server", "gui", "rpc"])
 export type Kind = typeof Kind.Type
 
 /**
@@ -19,7 +19,6 @@ export type Kind = typeof Kind.Type
  */
 export const Extensions = {
   server: [".ts", ".tsx", ".js", ".mjs"],
-  tui: [".ts", ".tsx", ".js", ".mjs"],
   rpc: [".ts", ".tsx", ".js", ".mjs"],
   gui: [".js", ".cjs"],
 } as const satisfies Record<Kind, readonly string[]>
@@ -41,7 +40,6 @@ export type Entrypoint = typeof Entrypoint.Type
 export const Entry = Schema.Struct({
   server: Schema.optional(Entrypoint),
   gui: Schema.optional(Entrypoint),
-  tui: Schema.optional(Entrypoint),
   rpc: Schema.optional(Entrypoint),
 }).annotate({ identifier: "PluginManifest.Entry" })
 export type Entry = typeof Entry.Type

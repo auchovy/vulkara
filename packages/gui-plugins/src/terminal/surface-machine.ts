@@ -8,7 +8,7 @@ export type Surface = {
   readonly connection: number
   /**
    * `live` while it has, or is opening, its socket. `failed` once the socket ended while it showed: it stays mounted
-   * to say why. Like the TUI, a terminal doesn't reconnect by itself.
+   * to say why. Like the CLI, a terminal doesn't reconnect by itself.
    */
   readonly status: "live" | "failed"
 }

@@ -6873,6 +6873,20 @@
               "description": "Filter by message type before pagination. When omitted, all message types are returned. Pass the same type when following cursors."
             },
             "required": false
+          },
+          {
+            "name": "summary",
+            "in": "query",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": ["true", "false"]
+                }
+              ],
+              "description": "Return lightweight assistant rows: tool bodies, heavy metadata, and file patches are omitted and hydrate later with the single-message endpoint."
+            },
+            "required": false
           }
         ],
         "security": [],
@@ -12705,10 +12719,6 @@
                     "websearch.updated",
                     "session.status",
                     "session.idle",
-                    "tui.prompt.append",
-                    "tui.command.execute",
-                    "tui.toast.show",
-                    "tui.session.select",
                     "installation.updated",
                     "installation.update-available",
                     "vcs.branch.updated",
@@ -12820,10 +12830,6 @@
                           "websearch.updated",
                           "session.status",
                           "session.idle",
-                          "tui.prompt.append",
-                          "tui.command.execute",
-                          "tui.toast.show",
-                          "tui.session.select",
                           "installation.updated",
                           "installation.update-available",
                           "vcs.branch.updated",
@@ -24985,10 +24991,6 @@
             "type": "boolean",
             "enum": [true]
           },
-          "tui": {
-            "type": "boolean",
-            "enum": [true]
-          },
           "rpc": {
             "type": "boolean",
             "enum": [true]
@@ -29567,18 +29569,6 @@
             "$ref": "#/components/schemas/session.idle"
           },
           {
-            "$ref": "#/components/schemas/tui.prompt.append"
-          },
-          {
-            "$ref": "#/components/schemas/tui.command.execute"
-          },
-          {
-            "$ref": "#/components/schemas/tui.toast.show"
-          },
-          {
-            "$ref": "#/components/schemas/tui.session.select"
-          },
-          {
             "$ref": "#/components/schemas/installation.updated"
           },
           {
@@ -33750,6 +33740,9 @@
               },
               "delta": {
                 "type": "string"
+              },
+              "stepTitle": {
+                "type": "string"
               }
             },
             "required": ["sessionID", "assistantMessageID", "ordinal", "delta"],
@@ -33809,6 +33802,9 @@
                 "maximum": 9007199254740991
               },
               "text": {
+                "type": "string"
+              },
+              "stepTitle": {
                 "type": "string"
               },
               "native": {
@@ -34727,189 +34723,6 @@
             "not": {
               "type": "null"
             }
-          }
-        },
-        "required": ["id", "created", "type", "data"],
-        "additionalProperties": false
-      },
-      "tui.command.execute": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "$ref": "#/components/schemas/Event.ID"
-          },
-          "created": {
-            "type": "number"
-          },
-          "metadata": {
-            "type": "object"
-          },
-          "type": {
-            "type": "string",
-            "enum": ["tui.command.execute"]
-          },
-          "location": {
-            "$ref": "#/components/schemas/Location.Ref"
-          },
-          "data": {
-            "type": "object",
-            "properties": {
-              "command": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "enum": [
-                      "session.list",
-                      "session.new",
-                      "session.interrupt",
-                      "session.background",
-                      "session.compact",
-                      "session.page.up",
-                      "session.page.down",
-                      "session.line.up",
-                      "session.line.down",
-                      "session.half.page.up",
-                      "session.half.page.down",
-                      "session.first",
-                      "session.last",
-                      "prompt.clear",
-                      "prompt.submit",
-                      "agent.cycle"
-                    ]
-                  },
-                  {
-                    "type": "string"
-                  }
-                ]
-              }
-            },
-            "required": ["command"],
-            "additionalProperties": false
-          }
-        },
-        "required": ["id", "created", "type", "data"],
-        "additionalProperties": false
-      },
-      "tui.prompt.append": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "$ref": "#/components/schemas/Event.ID"
-          },
-          "created": {
-            "type": "number"
-          },
-          "metadata": {
-            "type": "object"
-          },
-          "type": {
-            "type": "string",
-            "enum": ["tui.prompt.append"]
-          },
-          "location": {
-            "$ref": "#/components/schemas/Location.Ref"
-          },
-          "data": {
-            "type": "object",
-            "properties": {
-              "text": {
-                "type": "string"
-              }
-            },
-            "required": ["text"],
-            "additionalProperties": false
-          }
-        },
-        "required": ["id", "created", "type", "data"],
-        "additionalProperties": false
-      },
-      "tui.session.select": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "$ref": "#/components/schemas/Event.ID"
-          },
-          "created": {
-            "type": "number"
-          },
-          "metadata": {
-            "type": "object"
-          },
-          "type": {
-            "type": "string",
-            "enum": ["tui.session.select"]
-          },
-          "location": {
-            "$ref": "#/components/schemas/Location.Ref"
-          },
-          "data": {
-            "type": "object",
-            "properties": {
-              "sessionID": {
-                "allOf": [
-                  {
-                    "$ref": "#/components/schemas/Session.ID"
-                  },
-                  {
-                    "description": "Session ID to navigate to"
-                  }
-                ]
-              }
-            },
-            "required": ["sessionID"],
-            "additionalProperties": false
-          }
-        },
-        "required": ["id", "created", "type", "data"],
-        "additionalProperties": false
-      },
-      "tui.toast.show": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "$ref": "#/components/schemas/Event.ID"
-          },
-          "created": {
-            "type": "number"
-          },
-          "metadata": {
-            "type": "object"
-          },
-          "type": {
-            "type": "string",
-            "enum": ["tui.toast.show"]
-          },
-          "location": {
-            "$ref": "#/components/schemas/Location.Ref"
-          },
-          "data": {
-            "type": "object",
-            "properties": {
-              "title": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              },
-              "variant": {
-                "type": "string",
-                "enum": ["info", "success", "warning", "error"]
-              },
-              "duration": {
-                "anyOf": [
-                  {
-                    "type": "integer",
-                    "maximum": 9007199254740991,
-                    "exclusiveMinimum": 0
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              }
-            },
-            "required": ["message", "variant"],
-            "additionalProperties": false
           }
         },
         "required": ["id", "created", "type", "data"],

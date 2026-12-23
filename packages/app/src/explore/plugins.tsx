@@ -22,12 +22,11 @@ import type { CatalogPlugin } from "./catalog"
 
 const featureLabels = {
   server: "explore.plugins.feature.server",
-  tui: "explore.plugins.feature.tui",
   rpc: "explore.plugins.feature.rpc",
   gui: "explore.plugins.feature.gui",
 } as const
 
-const featureKeys: Array<keyof typeof featureLabels> = ["server", "tui", "rpc", "gui"]
+const featureKeys: Array<keyof typeof featureLabels> = ["server", "rpc", "gui"]
 
 const featuresOf = (plugin: PluginInfo) => featureKeys.filter((key) => plugin.features[key])
 

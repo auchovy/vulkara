@@ -12,7 +12,6 @@ import { VULKARA_ARTIFACT, VULKARA_CHANNEL, VULKARA_LOCAL, VULKARA_VERSION } fro
 import { LayerNode } from "@vulkara/util/effect/layer-node"
 import { Global } from "@vulkara/util/global"
 import { AppProcess } from "@vulkara/util/process"
-import { Config } from "./config"
 import { Npm } from "@vulkara/util/npm"
 import { EffectFlock } from "@vulkara/util/effect-flock"
 import { Heap } from "./heap"
@@ -49,7 +48,6 @@ const Handlers = asVkx
       install: () => import("./commands/handlers/vkx/install"),
     })
   : Runtime.handlers(Commands, {
-      $: () => import("./commands/handlers/default"),
       upgrade: () => import("./commands/handlers/upgrade"),
       uninstall: () => import("./commands/handlers/uninstall"),
       acp: () => import("./commands/handlers/acp"),
@@ -74,16 +72,8 @@ const Handlers = asVkx
         auth: () => import("./commands/handlers/mcp/auth"),
         logout: () => import("./commands/handlers/mcp/logout"),
       },
-      plugin: {
-        list: () => import("./commands/handlers/plugin/list"),
-        add: () => import("./commands/handlers/plugin/add"),
-        check: () => import("./commands/handlers/plugin/check"),
-        update: () => import("./commands/handlers/plugin/update"),
-        remove: () => import("./commands/handlers/plugin/remove"),
-      },
       models: () => import("./commands/handlers/models"),
       stats: () => import("./commands/handlers/stats"),
-      mini: () => import("./commands/handlers/mini"),
       run: () => import("./commands/handlers/run"),
       pair: () => import("./commands/handlers/pair"),
       reload: () => import("./commands/handlers/reload"),
@@ -144,7 +134,6 @@ Effect.gen(function* () {
     }).pipe(Effect.andThen(Effect.failCause(cause))),
   ),
   Effect.annotateLogs({ role: "cli" }),
-  Effect.provide(Config.layer),
   Effect.provide(Updater.layer),
   Effect.provide(
     LayerNode.compile(LayerNode.group([Global.node, AppProcess.node, Npm.node, EffectFlock.node]), {

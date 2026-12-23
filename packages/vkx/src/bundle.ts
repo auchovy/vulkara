@@ -198,9 +198,8 @@ async function readManifest(entries: Map<string, File>, vulkaraVersion?: string)
 function requireEntries(id: string, declared: PluginManifest.Entry, entries: Map<string, File>): PluginManifest.Entry {
   const server = resolveKind(id, declared, entries, "server")
   const gui = resolveKind(id, declared, entries, "gui")
-  const tui = resolveKind(id, declared, entries, "tui")
   const rpc = resolveKind(id, declared, entries, "rpc")
-  return { server, ...(gui ? { gui } : {}), ...(tui ? { tui } : {}), ...(rpc ? { rpc } : {}) }
+  return { server, ...(gui ? { gui } : {}), ...(rpc ? { rpc } : {}) }
 }
 
 /**

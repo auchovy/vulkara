@@ -66,11 +66,11 @@ describe("PTY websocket tickets", () => {
     Effect.gen(function* () {
       const tickets = yield* PtyTicket.Service
       const pty = yield* tickets.issue({ ptyID: Pty.ID.ascending(), directory: "/tmp/a" })
-      const mcp = yield* tickets.issue({ mcpClient: "tui", directory: "/tmp/a" })
+      const mcp = yield* tickets.issue({ mcpClient: "acme", directory: "/tmp/a" })
 
-      expect(yield* tickets.consume({ mcpClient: "tui", directory: "/tmp/a", ticket: pty.ticket })).toBe(false)
+      expect(yield* tickets.consume({ mcpClient: "acme", directory: "/tmp/a", ticket: pty.ticket })).toBe(false)
       expect(yield* tickets.consume({ mcpClient: "web", directory: "/tmp/a", ticket: mcp.ticket })).toBe(false)
-      expect(yield* tickets.consume({ mcpClient: "tui", directory: "/tmp/a", ticket: mcp.ticket })).toBe(true)
+      expect(yield* tickets.consume({ mcpClient: "acme", directory: "/tmp/a", ticket: mcp.ticket })).toBe(true)
     }),
   )
 })

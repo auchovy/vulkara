@@ -8,7 +8,7 @@ const OUTPUT_TOKEN_MIN = 1_024
 
 /**
  * The assistant step whose tokens fill the context window now: the latest one after the last completed
- * compaction and before the revert boundary. Every client shows context usage from this step, so the TUI
+ * compaction and before the revert boundary. Every client shows context usage from this step, so the CLI
  * and the desktop app agree on it.
  */
 export function lastAssistantWithUsage(messages: ReadonlyArray<SessionMessageInfo>, boundary?: string) {

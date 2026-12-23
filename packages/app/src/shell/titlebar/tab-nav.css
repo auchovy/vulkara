@@ -464,7 +464,7 @@
   }
 }
 
-/* A prompt that arrives in a background tab rings it once, like the TUI's prompt pulse. */
+/* A prompt that arrives in a background tab rings it once, like the CLI's prompt pulse. */
 [data-titlebar-tab] [data-slot="tab-prompt-pulse"] {
   position: absolute;
   inset: 0;

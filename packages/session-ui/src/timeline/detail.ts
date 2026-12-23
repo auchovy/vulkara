@@ -114,7 +114,7 @@ export function timelineCategory(
   return "tools"
 }
 
-// Like the TUI, background work reports its outcome as its own row where it finished, never folded into a group.
+// Like the CLI, background work reports its outcome as its own row where it finished, never folded into a group.
 // A subagent's outcome follows the subagent setting, so it shows wherever its launch does.
 export function timelineNoticePlacement(message: SessionMessageInfo, detail: TimelineDetail): TimelinePlacement {
   const source = message.type === "synthetic" ? message.metadata?.source : undefined

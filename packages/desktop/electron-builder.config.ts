@@ -93,6 +93,7 @@ const getBase = (appId: string): Configuration => {
 
   return {
     artifactName: "vulkara-desktop-${version}-${os}-${arch}.${ext}",
+    electronLanguages: ["en", "zh_CN"],
     directories: {
       output: "dist",
       buildResources: "resources",
@@ -109,7 +110,6 @@ const getBase = (appId: string): Configuration => {
     files: [
       "out/**/*",
       "resources/**/*",
-      "!resources/distribution{,/**/*}",
       "!resources/vulkara-cli*",
       "!resources/vkx{,/**/*}",
       // The embedding runtime is ~70 MB of native binaries and model data; like the CLI it stays
@@ -148,11 +148,6 @@ const getBase = (appId: string): Configuration => {
         to: "",
         filter: ["vulkara-cli", "vulkara-cli.exe", "vulkara-cli.version"],
       },
-      // Copied into the user's ~/.distribution on launch; kept out of app.asar so the copy starts
-      // without parsing the whole archive header. Only the prod channel prepares this directory.
-      ...(existsSync(path.join(packageDir, "resources", "distribution"))
-        ? [{ from: "resources/distribution", to: "distribution" }]
-        : []),
       // File assets of built-in plugins: the sidecar reads them through VULKARA_BUILTIN_ASSETS.
       ...(existsSync(path.join(packageDir, "resources", "builtin"))
         ? [{ from: "resources/builtin", to: "builtin" }]

@@ -93,12 +93,11 @@ type ListedPlugin = {
 
 /**
  * What main keeps of the plugin listing besides the plugins: the ids a built-in claims, the plugins with a server
- * part and those that export `./tui` (Extensions › Plugins tags those parts), and the follow of the server.
+ * part (Extensions › Plugins tags that part), and the follow of the server.
  */
 type Inventory = {
   reserved: readonly string[]
   server: ReadonlySet<string>
-  tui: ReadonlySet<string>
   /** Plugins whose `os` leaves out this system: listed in Extensions › Plugins, never run. */
   unsupported: ReadonlySet<string>
   /**
@@ -197,7 +196,6 @@ export function createHost(input: {
   const inventory: Inventory = {
     reserved: [],
     server: new Set(),
-    tui: new Set(),
     unsupported: new Set(),
     unreadable: new Map(),
   }
@@ -406,7 +404,7 @@ export function createHost(input: {
     return sidecar.client
   }
 
-  // Follows the app's own server, as the TUI does: lists its plugins on each connection and each `plugin.updated`.
+  // Follows the app's own server: lists its plugins on each connection and each `plugin.updated`.
   // Every connection and reconnect of the server starts a new follow, so a new endpoint is followed at once.
   const watchPlugins = async () => {
     sidecar.module ??= await loadClient()
@@ -457,7 +455,6 @@ export function createHost(input: {
 
     const parts = {
       server: new Set(shipped.flatMap((plugin) => (plugin.features.server ? [plugin.id] : []))),
-      tui: new Set(shipped.flatMap((plugin) => (plugin.features.tui ? [plugin.id] : []))),
       unsupported: new Set<string>(),
       unreadable: new Map<string, string>(),
     }
@@ -513,7 +510,7 @@ export function createHost(input: {
   const applyPlugins = (
     next: ReadonlyMap<string, ListedPlugin>,
     reserved: readonly string[],
-    parts: Pick<Inventory, "server" | "tui" | "unsupported" | "unreadable">,
+    parts: Pick<Inventory, "server" | "unsupported" | "unreadable">,
   ) => {
     const removed = [...plugins.keys()].filter((id) => !next.has(id))
 
@@ -530,7 +527,6 @@ export function createHost(input: {
       changes.length === 0 &&
       reserved.join("\n") === inventory.reserved.join("\n") &&
       [...parts.server].join("\n") === [...inventory.server].join("\n") &&
-      [...parts.tui].join("\n") === [...inventory.tui].join("\n") &&
       [...parts.unsupported].join("\n") === [...inventory.unsupported].join("\n") &&
       [...parts.unreadable].join("\n") === [...inventory.unreadable].join("\n")
     )
@@ -539,7 +535,6 @@ export function createHost(input: {
     changes.forEach((change) => plugins.set(change.id, change.plugin))
     inventory.reserved = reserved
     inventory.server = parts.server
-    inventory.tui = parts.tui
     inventory.unsupported = parts.unsupported
     inventory.unreadable = parts.unreadable
     changed()
@@ -789,7 +784,7 @@ export function createHost(input: {
       ready: resolveMessages(loaded.i18n).then((messages) => {
         translation.messages = messages
       }),
-      // A returned cleanup is a finalizer, as a server or TUI plugin's returned cleanup runs when it stops.
+      // A returned cleanup is a finalizer, as a server plugin's returned cleanup runs when it stops.
       setup: () =>
         Promise.resolve(loaded.setup(context)).then((cleanup) => {
           if (Predicate.isFunction(cleanup)) instance.scope.addFinalizer(cleanup)
@@ -812,7 +807,6 @@ export function createHost(input: {
       builtin: false,
       enabled: manager.enabled(id),
       server: inventory.server.has(id),
-      tui: inventory.tui.has(id),
       ...failure(lifecycle.failure(id)),
     })),
 
@@ -821,7 +815,6 @@ export function createHost(input: {
       builtin: false,
       enabled: manager.enabled(id),
       server: inventory.server.has(id),
-      tui: inventory.tui.has(id),
       unsupported: true,
     })),
 
@@ -830,7 +823,6 @@ export function createHost(input: {
       builtin: false,
       enabled: manager.enabled(id),
       server: inventory.server.has(id),
-      tui: inventory.tui.has(id),
       error,
     })),
   ]

@@ -36,7 +36,7 @@ export const SettingsExtensions: Component<{
   const serverSdk = useServerSDK()
   const data = useData()
   const dialog = useDialog()
-  // MCP connections are per Location, so read and toggle them where the active session runs, as the TUI does. The
+  // MCP connections are per Location, so read and toggle them where the active session runs, as the CLI does. The
   // names come from the default Location so this page lists only the servers available to all projects.
   const location = () => (props.directory ? { directory: props.directory } : data.location.default())
   const toggleMcp = useMcpToggle(() => props.directory)

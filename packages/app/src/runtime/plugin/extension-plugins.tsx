@@ -215,7 +215,7 @@ function OwnServerPlugins(props: {
     const parts = () => {
       const item = input.id ? itemOf(input.id, part) : undefined
 
-      return { server: item?.server, tui: item?.tui }
+      return { server: item?.server }
     }
     // Reload follows the id: a row main could not read still needs its retry.
     const actionable = () => (input.id && (state() === "loaded" || state() === "unreadable") ? input.id : undefined)
@@ -263,7 +263,7 @@ function OwnServerPlugins(props: {
               {(source) => <PluginSource source={source()} />}
             </Show>
           </div>
-          <Show when={input.secondary || parts().server || parts().tui}>
+          <Show when={input.secondary || parts().server}>
             <div class="settings-provider-main settings-extension-note">
               <Show when={input.secondary}>
                 {(id) => (
@@ -272,12 +272,9 @@ function OwnServerPlugins(props: {
                   </bdi>
                 )}
               </Show>
-              {/* Quiet text instead of two more badges, so a row keeps one main badge at most. */}
+              {/* Quiet text instead of another badge, so a row keeps one main badge at most. */}
               <Show when={parts().server}>
                 <span>{language.t("settings.plugins.part.server")}</span>
-              </Show>
-              <Show when={parts().tui}>
-                <span>{language.t("settings.plugins.part.tui")}</span>
               </Show>
             </div>
           </Show>

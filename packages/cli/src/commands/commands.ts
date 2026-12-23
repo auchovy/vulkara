@@ -29,11 +29,6 @@ const ServerFlags = [Standalone, Server] as const
 
 declare const VULKARA_CLI_NAME: string | undefined
 
-const ServerParams = {
-  standalone: Standalone.flag,
-  server: Server.flag,
-}
-
 const PermissionParams = {
   auto: Flag.Boolean("auto").pipe(
     Flag.withDescription("Auto-approve permissions that are not explicitly denied"),
@@ -50,9 +45,9 @@ const vkxInit = Spec.make("init", {
   description: "Create a new plugin project",
   params: {
     directory: Argument.String("directory").pipe(Argument.withDescription("Directory to create")),
-    template: Flag.Literals("template", ["server", "gui", "tui"]).pipe(
+    template: Flag.Literals("template", ["server", "gui"]).pipe(
       Flag.withAlias("t"),
-      Flag.withDescription("Plugin template: server, gui, or tui"),
+      Flag.withDescription("Plugin template: server or gui"),
       Flag.withDefault("server"),
     ),
     name: Flag.String("name").pipe(
@@ -88,25 +83,6 @@ export const VkxCommands = Spec.make("vkx", {
 
 const Root = Spec.make(typeof VULKARA_CLI_NAME === "string" ? VULKARA_CLI_NAME : "vulkara", {
   description: "Vulkara command line interface",
-  params: {
-    ...ServerParams,
-    ...PermissionParams,
-    directory: Argument.String("directory").pipe(
-      Argument.withDescription("Directory to start Vulkara in"),
-      Argument.optional,
-    ),
-    continue: Flag.Boolean("continue").pipe(
-      Flag.withAlias("c"),
-      Flag.withDescription("Continue the last session"),
-      Flag.withDefault(false),
-    ),
-    session: Flag.String("session").pipe(
-      Flag.withAlias("s"),
-      Flag.withDescription("Session ID to continue, or to create if it does not exist"),
-      Flag.optional,
-    ),
-    prompt: Flag.String("prompt").pipe(Flag.withDescription("Prompt to use"), Flag.optional),
-  },
   commands: [
     Spec.make("upgrade", {
       description: "Upgrade Vulkara to the latest or a specific version",
@@ -319,53 +295,6 @@ const Root = Spec.make(typeof VULKARA_CLI_NAME === "string" ? VULKARA_CLI_NAME :
         }),
       ],
     }),
-    Spec.make("plugin", {
-      description: "Manage plugins",
-      commands: [
-        Spec.make("list", {
-          description: "List plugins",
-          globalFlags: ServerFlags,
-          params: {
-            builtin: Flag.Boolean("builtin").pipe(
-              Flag.withDescription("Include built-in server plugins"),
-              Flag.withDefault(false),
-            ),
-          },
-        }),
-        Spec.make("add", {
-          description: "Install a plugin and add it to the global configuration",
-          params: {
-            package: Argument.String("package").pipe(Argument.withDescription("npm registry or Git package specifier")),
-          },
-        }),
-        Spec.make("check", {
-          description: "Check package plugins for updates",
-          globalFlags: ServerFlags,
-          params: {
-            target: Argument.String("target").pipe(
-              Argument.withDescription("Configured package target"),
-              Argument.optional,
-            ),
-          },
-        }),
-        Spec.make("update", {
-          description: "Update package plugins",
-          globalFlags: ServerFlags,
-          params: {
-            target: Argument.String("target").pipe(
-              Argument.withDescription("Configured package target; omit to update all outdated plugins"),
-              Argument.optional,
-            ),
-          },
-        }),
-        Spec.make("remove", {
-          description: "Remove a plugin from global configuration",
-          params: {
-            package: Argument.String("package").pipe(Argument.withDescription("configured package specifier")),
-          },
-        }),
-      ],
-    }),
     Spec.make("models", {
       description: "List all available models",
       globalFlags: ServerFlags,
@@ -399,42 +328,6 @@ const Root = Spec.make(typeof VULKARA_CLI_NAME === "string" ? VULKARA_CLI_NAME :
           Flag.withDefault(5),
         ),
         json: Flag.Boolean("json").pipe(Flag.withDescription("Output statistics as JSON"), Flag.withDefault(false)),
-      },
-    }),
-    Spec.make("mini", {
-      description: "Start the minimal interactive interface",
-      globalFlags: ServerFlags,
-      params: {
-        continue: Flag.Boolean("continue").pipe(
-          Flag.withAlias("c"),
-          Flag.withDescription("Continue the last session"),
-          Flag.withDefault(false),
-        ),
-        session: Flag.String("session").pipe(
-          Flag.withAlias("s"),
-          Flag.withDescription("Session ID to continue, or to create if it does not exist"),
-          Flag.optional,
-        ),
-        fork: Flag.Boolean("fork").pipe(
-          Flag.withDescription("Fork the session when continuing"),
-          Flag.withDefault(false),
-        ),
-        replay: Flag.Boolean("replay").pipe(
-          Flag.withDescription("Restore session history on resume and resize (disable with --no-replay)"),
-          Flag.optional,
-        ),
-        replayLimit: Flag.Int("replay-limit").pipe(
-          Flag.withDescription("Limit replay to the newest N messages (default: 200)"),
-          Flag.optional,
-        ),
-        model: Flag.String("model").pipe(
-          Flag.withAlias("m"),
-          Flag.withDescription("Model to use in the format provider/model"),
-          Flag.optional,
-        ),
-        agent: Flag.String("agent").pipe(Flag.withDescription("Agent to use"), Flag.optional),
-        prompt: Flag.String("prompt").pipe(Flag.withDescription("Prompt to use"), Flag.optional),
-        demo: Flag.Boolean("demo").pipe(Flag.withDefault(false), Flag.withHidden),
       },
     }),
     Spec.make("run", {

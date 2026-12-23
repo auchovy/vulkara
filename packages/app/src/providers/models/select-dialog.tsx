@@ -530,7 +530,7 @@ function createProviderLabels(all: () => ModelItem[]) {
 
 type ModelGroup = { category: string; items: ModelItem[]; title?: string }
 
-// Favorites and recent models lead the list until a search narrows it. As in the TUI, they then leave their provider
+// Favorites and recent models lead the list until a search narrows it. As in the CLI, they then leave their provider
 // group, so no model is listed twice.
 function withSections(input: {
   groups: ModelGroup[]

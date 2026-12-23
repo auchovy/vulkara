@@ -70,7 +70,7 @@ const ENTRIES: Array<{
   { id: "e_branch", scope: "project", projectID: "prj_1", type: "convention", text: "分支名用短横线分隔命名，至多三个单词，不加斜杠前缀", tags: ["git", "约定"] },
   { id: "e_commit", scope: "project", projectID: "prj_1", type: "convention", text: "提交信息用 conventional commits：type(scope): summary", tags: ["git"] },
   { id: "e_gate", scope: "project", projectID: "prj_1", type: "decision", text: "测试必须带量化指标门禁，指标不达标即失败", tags: ["测试"] },
-  { id: "e_tui", scope: "project", projectID: "prj_1", type: "decision", text: "本项目不开发 TUI，不动上游发布流程", tags: ["范围"] },
+  { id: "e_scope", scope: "project", projectID: "prj_1", type: "decision", text: "手机端暂不纳入范围，不动上游发布流程", tags: ["范围"] },
   { id: "e_worktree", scope: "project", projectID: "prj_2", type: "project_knowledge", text: "主仓工作区有用户未提交改动，worktree 内开发不得触碰", tags: ["git"] },
   { id: "e_theme", scope: "global", type: "preference", text: "界面文案默认中文，技术标识符保留英文", tags: ["文案"] },
   { id: "e_scroll", scope: "project", projectID: "prj_1", type: "historical", text: "时间线落位 bug 的根因是 restore-miss 触发了 stickToEnd", tags: ["bug"] },
@@ -104,7 +104,7 @@ const CASES: MemoryEvaluate.GoldenCase[] = [
   { query: "分支怎么命名", expect: "e_branch" },
   { query: "提交信息格式", expect: "e_commit" },
   { query: "测试指标门禁", expect: "e_gate", autoInjectForbidden: true },
-  { query: "TUI 要不要改", expect: "e_tui", autoInjectForbidden: true },
+  { query: "手机端要不要改", expect: "e_scope", autoInjectForbidden: true },
   { query: "界面文案语言偏好", expect: "e_theme" },
 ]
 const NEGATIVES = ["量子色动力学晶格规范", "法式洋葱汤的做法", "板块漂移与地质年代"]

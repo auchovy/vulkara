@@ -260,7 +260,7 @@ export interface Context extends BaseContext {
    */
   readonly ui: Ui
   /**
-   * The running app: its version, release channel and platform, as `ctx.app` in server and TUI plugins.
+   * The running app: its version, release channel and platform, as `ctx.app` in server plugins.
    *
    * @example
    * ```ts

@@ -63,7 +63,6 @@ export const PluginInstalled = Schema.Struct({
   enabled: Schema.Boolean,
   error: Schema.optionalKey(Schema.String),
   server: Schema.optionalKey(Schema.Boolean),
-  tui: Schema.optionalKey(Schema.Boolean),
   unsupported: Schema.optionalKey(Schema.Boolean),
 })
 

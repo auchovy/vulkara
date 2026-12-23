@@ -124,11 +124,11 @@ it.live(
   () =>
     Effect.gen(function* () {
       const server = yield* serve()
-      const client = yield* connectClient(server.url({ name: "tui" }), { authorization })
+      const client = yield* connectClient(server.url({ name: "desktop" }), { authorization })
       const tools = () => Effect.runPromise(server.inLocation(Mcp.Service.use((mcp) => mcp.tools())))
 
       yield* until(async () => (await tools()).length > 0)
-      expect((yield* Effect.promise(tools)).map((tool) => [tool.server, tool.name])).toEqual([["tui", "open_terminal"]])
+      expect((yield* Effect.promise(tools)).map((tool) => [tool.server, tool.name])).toEqual([["desktop", "open_terminal"]])
       yield* until(() =>
         Effect.runPromise(server.inLocation(registryIDs)).then((ids) => ids.includes("tui_open_terminal")),
       )
@@ -137,7 +137,7 @@ it.live(
         Effect.runPromise(
           server.inLocation(
             Mcp.Service.use((mcp) =>
-              mcp.callTool({ server: "tui", name: "open_terminal", sessionID: Session.ID.make(sessionID) }),
+              mcp.callTool({ server: "desktop", name: "open_terminal", sessionID: Session.ID.make(sessionID) }),
             ),
           ),
         )
@@ -146,7 +146,7 @@ it.live(
       expect(client.sessions).toEqual(["ses_client_mcp"])
 
       // A second client with the same name stacks on top: it takes the calls while the first stays open.
-      const newer = yield* connectClient(server.url({ name: "tui" }), { authorization })
+      const newer = yield* connectClient(server.url({ name: "desktop" }), { authorization })
       yield* until(() => call("ses_newer").then(() => newer.sessions.length > 0))
       expect(newer.sessions.every((session) => session === "ses_newer")).toBeTrue()
       expect(client.state.closed).toBeFalse()
@@ -191,7 +191,7 @@ it.live(
         Effect.sync(() =>
           connectClientMcp({
             url: server.base,
-            name: "tui",
+            name: "desktop",
             directory: server.directory,
             headers: { authorization },
             WebSocket: RecordingWebSocket,
@@ -311,7 +311,7 @@ it.live(
       const server = yield* serve()
       const state = yield* Effect.acquireRelease(
         Effect.sync(() => {
-          const socket = new WebSocket(server.url({ name: "tui" }), { headers: { authorization } })
+          const socket = new WebSocket(server.url({ name: "desktop" }), { headers: { authorization } })
           const state = { socket, closed: false, code: 0 }
           socket.addEventListener("message", (event) => {
             const message = JSON.parse(String(event.data))
@@ -357,7 +357,7 @@ it.live(
       const url = new URL("/api/experimental/client-mcp", HttpServer.formatAddress(server.address))
       url.protocol = "ws:"
       url.searchParams.set("location[directory]", directory)
-      url.searchParams.set("name", "tui")
+      url.searchParams.set("name", "desktop")
       const client = yield* connectClient(url, { authorization })
       yield* until(() => client.state.initialized)
 

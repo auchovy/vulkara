@@ -62,7 +62,7 @@ export function SessionContextUsage(props: {
       .toLocaleLowerCase(i18n.locale()),
   )
 
-  // Priced at Flash rates for every model. A root session's cost includes its subagent sessions, as in the TUI.
+  // Priced at Flash rates for every model. A root session's cost includes its subagent sessions, as in the CLI.
   const spend = createMemo(() => {
     const id = props.session.id
 

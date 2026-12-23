@@ -6,7 +6,7 @@ import { main } from "./dev"
 
 // A sandbox is a throwaway world, so several scenarios can run side by side and never touch the user's dev
 // world: its own userData (which scopes Electron's single-instance lock), its own XDG roots (the service and
-// its database never touch the real profile), its own home for `~/.vulkara` and `~/.distribution`, its own
+// its database never touch the real profile), its own home for `~/.vulkara`, its own
 // embedding port (a shared one would let several runs adopt each other's vector server), its own service
 // port (a shared one would let `heldServicePid` stop another run's service as if it were a stray of its
 // own), its own remote debugging port (the dev default 9222 is taken by the first window) and its own build

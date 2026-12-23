@@ -703,7 +703,7 @@ describe("Vcs", () => {
         const root = yield* review(".")
         expect(root.diff.map((row) => row.file)).toEqual(["keep.txt", "research/"])
         expect(root.diff[1]).toMatchObject({ status: "added", additions: 0, deletions: 0 })
-        // Callers that do not ask for folders, such as the TUI and plugins, still get every file.
+        // Callers that do not ask for folders, such as plugins, still get every file.
         expect(root.all).toHaveLength(1 + 50 + 1 + 505 + 1)
         expect(root.status).toHaveLength(1 + 50 + 1 + 505 + 1)
 

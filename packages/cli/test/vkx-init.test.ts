@@ -24,8 +24,6 @@ async function fakeSdk(root: string): Promise<SdkManifest> {
       vite: "7.3.7",
       "vite-plugin-solid": "2.11.10",
       "solid-js": "1.9.17",
-      "@opentui/core": "0.8.1",
-      "@opentui/solid": "0.8.1",
       "@tsconfig/bun": "1.0.9",
       "@types/bun": "1.4.3",
       typescript: "npm:@typescript/typescript6@6.0.2",
@@ -85,13 +83,13 @@ describe("vkx init", () => {
     expect(displayNameFromDirectory("acme-notes")).toBe("Acme Notes")
   })
 
-  test("scaffolds server, gui and tui projects with a vendored SDK", async () => {
+  test("scaffolds server and gui projects with a vendored SDK", async () => {
     const dir = await mkdtemp(path.join(os.tmpdir(), "vulkara-vkx-init-"))
     const sdkRoot = path.join(dir, "sdk")
     try {
       await fakeSdk(sdkRoot)
 
-      for (const template of ["server", "gui", "tui"] as const) {
+      for (const template of ["server", "gui"] as const) {
         const project = path.join(dir, template, "acme-notes")
         const result = await scaffold({ directory: project, template, name: "Acme Notes", sdkRoot })
         expect(result.id).toBe("acme-notes")
@@ -101,7 +99,6 @@ describe("vkx init", () => {
         expect(manifest.display).toEqual({ name: "Acme Notes", description: expect.any(String) })
         expect(manifest.entry.server).toBe("server/main")
         expect(manifest.entry.gui).toBe(template === "gui" ? "gui/main" : undefined)
-        expect(manifest.entry.tui).toBe(template === "tui" ? "tui/main" : undefined)
 
         const pkg = await Bun.file(path.join(project, "package.json")).json()
         for (const name of SDK_PACKAGES) {
@@ -120,7 +117,6 @@ describe("vkx init", () => {
         expect(await Bun.file(path.join(project, "script/pack.ts")).exists()).toBe(true)
         expect(await Bun.file(path.join(project, "gui/main.tsx")).exists()).toBe(template === "gui")
         expect(await Bun.file(path.join(project, "vite.config.ts")).exists()).toBe(template === "gui")
-        expect(await Bun.file(path.join(project, "tui/main.tsx")).exists()).toBe(template === "tui")
       }
     } finally {
       await rm(dir, { recursive: true, force: true })

@@ -18,10 +18,6 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@betteroffice/docx": "0.4.3",
-    "@betteroffice/fonts": "0.4.0",
-    "@betteroffice/pptx": "0.2.0",
-    "@betteroffice/xlsx": "0.3.0",
     "@effect/platform-node": "catalog:",
     "@kobalte/core": "catalog:",
     "@vulkara/client": "workspace:*",

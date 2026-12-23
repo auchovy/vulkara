@@ -32,14 +32,14 @@ export const useComposerCommands = (input: { model?: ModelSelection } = {}) => {
   const providerCommand = withCategory(language.t("command.category.provider"))
   const serverCommand = withCategory(language.t("command.category.server"))
 
-  // Mirrors the TUI's `/connect`, which the Console's setup steps tell people to run.
+  // Mirrors the CLI's `/connect`, which the Console's setup steps tell people to run.
   const connectProvider = async () => {
     const { DialogConnectProvider } = await import("@/providers/connect/dialog")
-    // Like the TUI, the model chosen after connecting applies to this composer.
+    // Like the CLI, the model chosen after connecting applies to this composer.
     void dialog.show(() => <DialogConnectProvider directory={workspace().directory} selection={model} />)
   }
 
-  // Mirrors the TUI's `/reload`. The server rebuilds every loaded location and announces the changed agents,
+  // Mirrors the CLI's `/reload`. The server rebuilds every loaded location and announces the changed agents,
   // commands, models and skills, so the data layer refreshes them without restarting the app.
   const reloadConfig = () => {
     const pending = showToast({

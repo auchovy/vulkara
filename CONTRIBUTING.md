@@ -29,13 +29,7 @@ bun install
 bun dev [directory]
 ```
 
-`bun dev` runs the V2 CLI and TUI. Pass a directory to open another project, or `.` to open this repository.
-
-To test a development TUI against your installed Vulkara V2 background service and live sessions:
-
-```bash
-bun run dev:live [directory]
-```
+`bun dev` runs the V2 CLI. Pass a directory to open another project, or `.` to open this repository.
 
 For web development, run the backend and app in separate terminals. Other interfaces have root scripts:
 
@@ -54,7 +48,6 @@ bun run dev:www
 - `packages/server`: HTTP server and runtime composition
 - `packages/client`: generated TypeScript clients
 - `packages/cli`: command-line entrypoint and service lifecycle
-- `packages/tui`: terminal interface
 - `packages/app`: shared web interface
 - `packages/desktop`: Electron desktop application
 - `packages/vkx`: plugin API
@@ -102,7 +95,7 @@ Use `type(scope): summary`. Supported types are `feat`, `fix`, `docs`, `chore`, 
 Examples:
 
 - `docs: update contributing guide`
-- `fix(tui): restore scroll position`
+- `fix(cli): restore scroll position`
 - `feat(app): add workspace search`
 
 ## Issues

@@ -214,7 +214,7 @@ export function extractPromptFromMessage(
 
 /**
  * The composer context a sent prompt restores: its comments, and the files it attached without a mention. Like the
- * TUI, an unmentioned file keeps its URI rather than becoming text; comment files are regenerated from the comments.
+ * CLI, an unmentioned file keeps its URI rather than becoming text; comment files are regenerated from the comments.
  */
 export function extractPromptContext(message: PromptSource, opts?: { directory?: string }) {
   const comments = (readPromptPresentation(message.metadata)?.comments ?? []).map(commentContextItem)

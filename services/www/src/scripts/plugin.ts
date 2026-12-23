@@ -1,15 +1,14 @@
 import type { BufferAttribute, Vector3 } from "three"
 import { hasHardwareWebGL, isSoftwareRenderer, warmShaderPrograms, yieldTask } from "./warm"
 
-// 插件是一个原子：核是清单 METAINF，六颗电子绕核运行，对应包里其余六部分。
-// 拆开时电子离开轨道，落成六角形排布的部件图标；合并时收回轨道。
+// 插件是一个原子：核是清单 METAINF，五颗电子绕核运行，对应包里其余五部分。
+// 拆开时电子离开轨道，落成五边形排布的部件图标；合并时收回轨道。
 const parts = [
   { mark: "package.json", icon: "pkg", orbit: 0, offset: 0, angle: 30, side: "right" },
-  { mark: "server", icon: "server", orbit: 1, offset: 0.4, angle: 90, side: "right" },
-  { mark: "gui", icon: "gui", orbit: 2, offset: 0, angle: 150, side: "left" },
-  { mark: "tui", icon: "tui", orbit: 0, offset: Math.PI, angle: 210, side: "left" },
-  { mark: "rpc", icon: "rpc", orbit: 1, offset: Math.PI + 0.4, angle: 270, side: "right" },
-  { mark: "skills", icon: "skills", orbit: 2, offset: Math.PI, angle: 330, side: "right" },
+  { mark: "server", icon: "server", orbit: 1, offset: 0.4, angle: 102, side: "right" },
+  { mark: "gui", icon: "gui", orbit: 2, offset: 0, angle: 174, side: "left" },
+  { mark: "rpc", icon: "rpc", orbit: 1, offset: Math.PI + 0.4, angle: 246, side: "left" },
+  { mark: "skills", icon: "skills", orbit: 2, offset: Math.PI, angle: 318, side: "right" },
 ]
 
 const orbits = [
@@ -642,9 +641,6 @@ function markSurface(kind: string) {
         context.arc(134 + dot * 46, 152, 12, 0, Math.PI * 2)
         context.fill()
       }
-      break
-    case "tui":
-      text(">_", 206)
       break
     case "rpc":
       context.beginPath()

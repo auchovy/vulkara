@@ -14,7 +14,6 @@ export interface Target {
 
 export interface Entrypoints {
   readonly server?: string
-  readonly tui?: string
   readonly rpc?: string
   /**
    * The prebuilt CommonJS GUI bundle (`gui/main.cjs` or `gui/main.js`). Each desktop app window runs its default
@@ -60,7 +59,6 @@ export interface Deprecation {
  */
 export const LegacyEntrypoints = {
   server: ["server/index", "src/index", "index"],
-  tui: ["tui/index", "tui"],
   rpc: ["rpc/index", "rpc"],
   gui: ["gui/index", "gui-experimental"],
 } as const satisfies Record<PluginManifest.Kind, readonly string[]>
@@ -74,7 +72,6 @@ export const LegacyEntrypoints = {
  */
 const PackageSubpaths = {
   server: ["server", ""],
-  tui: ["tui"],
   rpc: ["rpc"],
   gui: ["gui-experimental"],
 } as const satisfies Record<PluginManifest.Kind, readonly string[]>
@@ -95,13 +92,11 @@ export function resolve(input: Target): Entrypoints {
   const entry = manifest(input.directory).entry ?? {}
   const server = findEntry(input, entry.server, "server")
   const gui = findEntry(input, entry.gui, "gui")
-  const tui = findEntry(input, entry.tui, "tui")
   const rpc = findEntry(input, entry.rpc, "rpc")
-  const deprecated = [server, gui, tui, rpc].flatMap((part) => (part.deprecated ? [part.deprecated] : []))
+  const deprecated = [server, gui, rpc].flatMap((part) => (part.deprecated ? [part.deprecated] : []))
 
   return {
     server: server.entry,
-    tui: tui.entry,
     rpc: rpc.entry,
     gui: gui.entry,
     ...(deprecated.length === 0 ? {} : { deprecated }),

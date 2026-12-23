@@ -124,7 +124,6 @@ const processEffect = Effect.fnUntraced(function* (options: Options) {
           cors: options.cors ?? config.cors,
           password,
           pty: { handoff },
-          simulation: truthy(process.env.VULKARA_SIMULATE),
           database: {
             path: database,
           },

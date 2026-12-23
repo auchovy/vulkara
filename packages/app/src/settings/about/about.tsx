@@ -1,6 +1,5 @@
 import { createEffect, onCleanup } from "solid-js"
 import { createStore } from "solid-js/store"
-import { useDialog } from "@vulkara/ui/context/dialog"
 import { Tooltip } from "@vulkara/ui/tooltip"
 import { Icon } from "@vulkara/ui/icon"
 import { Button } from "@vulkara/ui/button"
@@ -20,7 +19,6 @@ const issues = "https://store.auchovy.com/issues"
 export function SettingsAbout() {
   const language = useLanguage()
   const platform = usePlatform()
-  const dialog = useDialog()
   const [copy, setCopy] = createStore({ pending: false, copied: false, forceCopied: false })
   const version = () => platform.version ?? language.t("settings.about.devVersion")
 
@@ -60,19 +58,6 @@ export function SettingsAbout() {
         }),
       )
       .finally(() => setCopy("pending", false))
-  }
-
-  const showNotices = async () => {
-    // The license texts load only when someone reads them.
-    const loaded = await import("./notices/dialog").catch(() => undefined)
-
-    if (!loaded) {
-      showToast({ variant: "error", title: language.t("settings.about.notices.loadFailed") })
-
-      return
-    }
-
-    void dialog.show(() => <loaded.default />)
   }
 
   return (
@@ -118,14 +103,6 @@ export function SettingsAbout() {
               </ExternalLink>
             ),
           })}
-        </p>
-      </div>
-
-      <div class="settings-about-details">
-        <p>
-          <button type="button" class="settings-about-link" onClick={() => void showNotices()}>
-            {language.t("settings.about.notices.title")}
-          </button>
         </p>
       </div>
 

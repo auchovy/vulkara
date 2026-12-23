@@ -230,7 +230,7 @@ test("follow-up preference controls Enter while Mod+Enter uses the alternate del
   await expect(view.input).toHaveText("")
 })
 
-test("a blank Enter leaves the running session alone while Stop still interrupts it, as in the TUI", async ({
+test("a blank Enter leaves the running session alone while Stop still interrupts it, as in the CLI", async ({
   page,
 }) => {
   const mock = createQueueMock([])
@@ -890,7 +890,7 @@ test("Undo preserves mentioned file and agent references on resubmission", async
   await expect(view.input).toHaveText("inspect @main.ts with @build")
   await view.input.press("Enter")
   await expect.poll(() => mock.prompts.length).toBe(1)
-  // Like the TUI, a restored mention points at the file it named rather than a snapshot of it.
+  // Like the CLI, a restored mention points at the file it named rather than a snapshot of it.
   expect(mock.prompts[0].files).toMatchObject([
     { uri: "file:///repo/main.ts", mention: { text: "@main.ts", start: 8, end: 16 } },
   ])
@@ -923,7 +923,7 @@ for (const delivery of ["kinbox", "steer"] as const) {
       await runSlash(page, view.input, "undo")
     }
 
-    // Like the TUI, the file returns attached without a mention, as a chip rather than prompt text.
+    // Like the CLI, the file returns attached without a mention, as a chip rather than prompt text.
     const chip = view.composer.locator('[data-slot="composer-context-file"]')
 
     await expect(view.input).toHaveText("inspect this file")
@@ -931,7 +931,7 @@ for (const delivery of ["kinbox", "steer"] as const) {
     await expect(chip).toContainText("main.ts")
     expect(mock.changes).toEqual([{ inboxID, action: "cancel" }])
 
-    // Like the TUI's blank Enter, a chip alone sends nothing: without text the draft reads as blank.
+    // Like the CLI's blank Enter, a chip alone sends nothing: without text the draft reads as blank.
     await expect(view.input).toBeFocused()
     await view.input.press("ControlOrMeta+a")
     await view.input.press("Backspace")
@@ -1010,7 +1010,7 @@ test("/undo withdraws a pending steer without interrupting the running session",
   expect(stops).toEqual([])
 })
 
-test("reverting a delivered prompt leaves queued prompts alone, as in the TUI", async ({ page }) => {
+test("reverting a delivered prompt leaves queued prompts alone, as in the CLI", async ({ page }) => {
   const mock = createQueueMock(
     ["U2: queued follow-up"],
     [{ id: "msg_queue_delivered", type: "user", text: "First prompt", time: { created: 1 } }],
@@ -1032,7 +1032,7 @@ test("reverting a delivered prompt leaves queued prompts alone, as in the TUI", 
   await expect(view.rows).toHaveCount(1)
 })
 
-test("a shell command cannot wait in the queue, as in the TUI", async ({ page }) => {
+test("a shell command cannot wait in the queue, as in the CLI", async ({ page }) => {
   const mock = createQueueMock([])
   const view = await openQueue(page, mock, "kinbox")
   const shells: string[] = []
@@ -1050,7 +1050,7 @@ test("a shell command cannot wait in the queue, as in the TUI", async ({ page })
   expect(mock.prompts).toEqual([])
 })
 
-test("/compact runs with the composer model and shows a queued compaction, as in the TUI", async ({ page }) => {
+test("/compact runs with the composer model and shows a queued compaction, as in the CLI", async ({ page }) => {
   const mock = createQueueMock(
     [],
     [{ id: "msg_queue_delivered", type: "user", text: "First prompt", time: { created: 1 } }],
@@ -1079,7 +1079,7 @@ for (const [action, status] of [
   ["Move to queue", "starting"],
   ["Delete", "starting"],
 ] as const) {
-  test(`${action} on a ${status} pending steer replaces Revert, as in the TUI`, async ({ page }) => {
+  test(`${action} on a ${status} pending steer replaces Revert, as in the CLI`, async ({ page }) => {
     // A steer waits behind work only once the running execution delivered input; before that it is starting.
     const delivered: SessionMessageInfo[] =
       status === "steering"

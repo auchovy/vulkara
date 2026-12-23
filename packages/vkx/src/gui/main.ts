@@ -207,7 +207,7 @@ export interface MainContext extends BaseContext {
    */
   readonly log: Log
   /**
-   * The running app, as `ctx.app` in server and TUI plugins; `platform` is always "desktop".
+   * The running app, as `ctx.app` in server plugins; `platform` is always "desktop".
    *
    * @example
    * ```ts

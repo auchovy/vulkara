@@ -56,7 +56,7 @@ vkx init acme-notes --template server --name "Acme Notes"
 cd acme-notes
 ```
 
-`--template` accepts `server`, `gui` or `tui`. Where `vkx` lives: the Windows installer adds a `vkx.exe` hard link
+`--template` accepts `server` or `gui`. Where `vkx` lives: the Windows installer adds a `vkx.exe` hard link
 in the install root to `PATH`, Linux deb/rpm link `/usr/bin/vkx` to the app's shim (login shells also get the
 environment variables), macOS carries it at `/Applications/Vulkara.app/Contents/vkx` without touching `PATH`, and
 AppImage runs no install scripts. When `vkx` is not on `PATH`, invoke that full path or create the project from the
@@ -155,8 +155,8 @@ The same plugin can later be packed and installed as a `.vkx`; nothing about the
 One rule decides every entry, and `METAINF.entry` is its only authority:
 
 - The path is relative to the plugin root, has no extension, and ends in `/main`, for example `server/main`.
-- Each part has its own directory, named after the part: `server/`, `gui/`, `tui/`, `rpc/`.
-- `server`, `rpc` and `tui` are found as `.ts → .tsx → .js → .mjs`.
+- Each part has its own directory, named after the part: `server/`, `gui/`, `rpc/`.
+- `server` and `rpc` are found as `.ts → .tsx → .js → .mjs`.
 - `gui` accepts a CommonJS build only (`.js` / `.cjs`); TypeScript sources and ESM cannot be a GUI entry.
 - Do not rely on the legacy fallbacks (`server/index`, `src/index`, `index`, `gui/index`, `gui-experimental`): they
   load, but log a deprecation warning every time.

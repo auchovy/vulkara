@@ -45,7 +45,7 @@ Unit tests of logic that carries a contract sit beside the code as `*.test.ts`, 
 
 Contracts are not declared: a plugin provides its own with `ctx.provide` and reads others' with `ctx.use` at runtime.
 
-- [`src/renderer.ts`](src/renderer.ts) and [`src/main.ts`](src/main.ts) list the built-ins, each through `compose` from `@vulkara/vkx/gui/host`. These are the only files that name built-ins. "Built-in" is the host's flag for what these lists load, as the TUI marks its built-ins; the definitions themselves are ordinary `Plugin.define` calls.
+- [`src/renderer.ts`](src/renderer.ts) and [`src/main.ts`](src/main.ts) list the built-ins, each through `compose` from `@vulkara/vkx/gui/host`. These are the only files that name built-ins. "Built-in" is the host's flag for what these lists load; the definitions themselves are ordinary `Plugin.define` calls.
 - Another plugin imports only your `contract.ts`.
 - A window entry loads with the app. Keep it small and put heavy UI behind `lazy()`.
 
@@ -105,7 +105,7 @@ stateDiagram-v2
 ```
 
 - A registration ends with the current Solid owner: a component, a `createKeyed` run, or else the plugin.
-- Teardown of other work: return a cleanup from setup, as server and TUI plugins do, or use `onCleanup` in the window and `ctx.onCleanup` in main.
+- Teardown of other work: return a cleanup from setup, as server plugins do, or use `onCleanup` in the window and `ctx.onCleanup` in main.
 - Window setup is synchronous: its `Cleanup | void` return type rejects async functions, and the host fails thenable-returning JavaScript setups instead of waiting for them. Put async work in `createKeyed` or `createLatest`, with `ctx.signal` or a signal derived from it. Only main setup may be async. After each `await` there is no owner; return if the signal aborted before registering or changing state. Late registrations remain safe: the host releases them when the owner or instance ended.
 
 The project menu (`src/details/location-menu.tsx`) keeps a session's uncommitted changes loaded only while review is
@@ -750,7 +750,6 @@ export const builtins = compose({
   updater: { ...updater, mainEntry: () => import("./updater/main") },
   ssh: { ...ssh, mainEntry: () => import("./ssh/main") },
   wsl: { ...wsl, mainEntry: () => import("./wsl/main") },
-  "microsoft-office": microsoftOffice,
   sources,
   references,
   goal,
@@ -776,7 +775,6 @@ export const builtins = compose({
   updater: { ...updater, windowEntry: eager(updaterRenderer) },
   ssh: { ...ssh, windowEntry: eager(sshRenderer) },
   wsl: { ...wsl, windowEntry: eager(wslRenderer) },
-  "microsoft-office": { ...microsoftOffice, windowEntry: eager(microsoftOfficeRenderer) },
   sources: { ...sources, windowEntry: eager(sourcesRenderer) },
   references: { ...references, windowEntry: eager(referencesRenderer) },
   goal: { ...goal, windowEntry: eager(goalRenderer) },

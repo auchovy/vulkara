@@ -23,8 +23,6 @@ import ssh from "./ssh"
 import sshRenderer from "./ssh/renderer"
 import wsl from "./wsl"
 import wslRenderer from "./wsl/renderer"
-import microsoftOffice from "./microsoft-office"
-import microsoftOfficeRenderer from "./microsoft-office/renderer"
 import sources from "./sources"
 import sourcesRenderer from "./sources/renderer"
 import references from "./references"
@@ -53,7 +51,6 @@ export const builtins = compose({
   updater: { ...updater, windowEntry: eager(updaterRenderer) },
   ssh: { ...ssh, windowEntry: eager(sshRenderer) },
   wsl: { ...wsl, windowEntry: eager(wslRenderer) },
-  "microsoft-office": { ...microsoftOffice, windowEntry: eager(microsoftOfficeRenderer) },
   sources: { ...sources, windowEntry: eager(sourcesRenderer) },
   references: { ...references, windowEntry: eager(referencesRenderer) },
   goal: { ...goal, windowEntry: eager(goalRenderer) },

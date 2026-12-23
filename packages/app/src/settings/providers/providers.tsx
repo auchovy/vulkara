@@ -405,7 +405,7 @@ export const SettingsProviders: Component<{
     )
   }
 
-  // Connection state comes from the integration list like the TUI: credential
+  // Connection state comes from the integration list like the CLI: credential
   // connections mean an API key or an account login, env connections mean detected
   // environment variables, and a connectionless integration is config-provided.
   const source = (item: ProviderItem): ProviderSource | undefined => {

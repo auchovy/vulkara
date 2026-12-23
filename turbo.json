@@ -32,12 +32,6 @@
     "@vulkara/server#typecheck:tsc": {
       "dependsOn": ["transit", "@vulkara/core#typecheck:tsc"]
     },
-    "@vulkara/simulation#typecheck:tsc": {
-      "dependsOn": ["transit", "@vulkara/core#typecheck:tsc"]
-    },
-    "@vulkara/tui#typecheck:tsc": {
-      "dependsOn": ["transit", "@vulkara/core#typecheck:tsc"]
-    },
     "test:components": {
       "outputs": [],
       "cache": false

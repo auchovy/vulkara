@@ -12,8 +12,6 @@ const Toolchain = Schema.Struct({
   vite: Schema.NonEmptyString,
   "vite-plugin-solid": Schema.NonEmptyString,
   "solid-js": Schema.NonEmptyString,
-  "@opentui/core": Schema.NonEmptyString,
-  "@opentui/solid": Schema.NonEmptyString,
   "@tsconfig/bun": Schema.NonEmptyString,
   "@types/bun": Schema.NonEmptyString,
   typescript: Schema.NonEmptyString,
@@ -27,7 +25,7 @@ const Sdk = Schema.Struct({
 })
 
 export type SdkManifest = typeof Sdk.Type
-export type Template = "server" | "gui" | "tui"
+export type Template = "server" | "gui"
 
 export const SDK_PACKAGES = [
   "@vulkara/vkx",
@@ -54,7 +52,6 @@ const ReservedIds = [
   "updater",
   "ssh",
   "wsl",
-  "microsoft-office",
   "sources",
   "references",
   "goal",
@@ -136,15 +133,10 @@ interface ProjectOptions {
 function projectFiles(options: ProjectOptions) {
   const { id, displayName, template, sdk } = options
   const description =
-    template === "gui"
-      ? "A Vulkara plugin with a desktop interface."
-      : template === "tui"
-        ? "A Vulkara plugin with a terminal interface."
-        : "A new Vulkara plugin."
+    template === "gui" ? "A Vulkara plugin with a desktop interface." : "A new Vulkara plugin."
 
   const entry: Record<string, string> = { server: "server/main" }
   if (template === "gui") entry.gui = "gui/main"
-  if (template === "tui") entry.tui = "tui/main"
 
   const manifest = {
     apiVersion: 1,
@@ -173,11 +165,6 @@ function projectFiles(options: ProjectOptions) {
     devDependencies.vite = sdk.toolchain.vite
     devDependencies["vite-plugin-solid"] = sdk.toolchain["vite-plugin-solid"]
   }
-  if (template === "tui") {
-    devDependencies["@opentui/core"] = sdk.toolchain["@opentui/core"]
-    devDependencies["@opentui/solid"] = sdk.toolchain["@opentui/solid"]
-    devDependencies["solid-js"] = sdk.toolchain["solid-js"]
-  }
 
   const packageJson = {
     $schema: "https://json.schemastore.org/package.json",
@@ -197,7 +184,6 @@ function projectFiles(options: ProjectOptions) {
 
   const include = ["server", "script"]
   if (template === "gui") include.push("gui", "vite.config.ts")
-  if (template === "tui") include.push("tui")
 
   const compilerOptions: Record<string, unknown> = {
     types: ["bun"],
@@ -208,10 +194,6 @@ function projectFiles(options: ProjectOptions) {
   if (template === "gui") {
     compilerOptions.jsx = "preserve"
     compilerOptions.jsxImportSource = "solid-js"
-  }
-  if (template === "tui") {
-    compilerOptions.jsx = "preserve"
-    compilerOptions.jsxImportSource = "@opentui/solid"
   }
 
   const files: Record<string, string> = {
@@ -231,7 +213,7 @@ function projectFiles(options: ProjectOptions) {
     "README.md": `# ${displayName}\n\n${description}\n`,
     ".gitignore": "node_modules/\ndist/\n",
     "server/main.ts": serverMain,
-    "script/build.ts": buildScript(template),
+    "script/build.ts": buildScript(),
     "script/pack.ts": packScript,
   }
 
@@ -239,7 +221,6 @@ function projectFiles(options: ProjectOptions) {
     files["gui/main.tsx"] = guiMain
     files["vite.config.ts"] = viteConfig
   }
-  if (template === "tui") files["tui/main.tsx"] = tuiMain(id)
 
   return files
 }
@@ -294,35 +275,7 @@ import { gui } from "@vulkara/vkx/gui/vite"
 export default defineConfig({ plugins: [gui()] })
 `
 
-function tuiMain(id: string) {
-  return `import { Plugin } from "@vulkara/vkx/tui"
-
-export default Plugin.define({
-  id: ${JSON.stringify(id)},
-  setup(context) {
-    context.ui.slot({
-      append: "sidebar.content",
-      render: () => <text>Hello from your Vulkara plugin</text>,
-    })
-    context.keymap.layer(() => ({
-      commands: [
-        {
-          id: ${JSON.stringify(`${id}.hello`)},
-          title: "Say hello",
-          run: () => context.ui.toast.show({ message: "Hello from your Vulkara plugin" }),
-        },
-      ],
-    }))
-  },
-})
-`
-}
-
-function buildScript(template: Template) {
-  const tui =
-    template === "tui"
-      ? `\n// TUI 宿主直接加载 .tsx 源码，所以把 tui 目录复制到服务端产物旁边。\nawait cp(join(root, "tui"), join(dist, "tui"), { recursive: true })\n`
-      : ""
+function buildScript() {
   return `import { existsSync } from "node:fs"
 import { cp, mkdir, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
@@ -353,7 +306,6 @@ if (existsSync(join(root, "skills"))) {
   await cp(join(root, "skills"), join(dist, "skills"), { recursive: true })
 }
 await cp(join(root, "METAINF"), join(dist, "METAINF"))
-${tui}
 await writeFile(
   join(dist, "package.json"),
   JSON.stringify(

@@ -38,11 +38,11 @@ Before this change, every `/api/event` connection called `EventV2.liveBounded`. 
 4. SSE framing.
 5. UTF-8 encoding.
 
-With `N` connected TUIs, schema and wire encoding therefore ran `N` times for every accepted event.
+With `N` connected clients, schema and wire encoding therefore ran `N` times for every accepted event.
 
 `liveBounded` was introduced before zero-argument `events.subscribe()` became the unified live interface. It stayed on deprecated `listen` because it provided a stronger contract than the shared unbounded Core PubSub: one slow subscriber could overflow and fail without blocking healthy subscribers.
 
-The global cross-location event stream is intentional. The endpoint is outside `LocationMiddleware`, and the TUI uses event location metadata to update state for multiple locations. The feed must not add request-location filtering.
+The global cross-location event stream is intentional. The endpoint is outside `LocationMiddleware`, and clients use event location metadata to update state for multiple locations. The feed must not add request-location filtering.
 
 ## Delivery Law
 
@@ -187,7 +187,7 @@ Because method, path, schema, and wire representation do not change:
 - OpenAPI does not change;
 - generated Promise clients do not change;
 - generated Effect clients do not change;
-- TUI decoding and reconnect behavior do not change;
+- Client decoding and reconnect behavior do not change;
 - client regeneration is not required.
 
 ## Core Cleanup

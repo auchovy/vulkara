@@ -35,7 +35,7 @@ export function discoverPluginRuntimeSpecifiers(
   for (const pkgName of packages) {
     const manifestPath = Bun.resolveSync(`${pkgName}/package.json`, from)
     const realDir = path.dirname(manifestPath)
-    // Resolve workspace @vulkara/vkx paths via node_modules so OpenTUI does not wrap host files in async rewrite loaders.
+    // Resolve workspace @vulkara/vkx paths via node_modules so plugin loaders share host files unchanged.
     const loadDir = findNodeModulesDir(pkgName, from, realDir)
     const toLoadPath = (resolved: string) =>
       loadDir === realDir ? resolved : path.join(loadDir, path.relative(realDir, resolved))
@@ -50,7 +50,7 @@ export function discoverPluginRuntimeSpecifiers(
     entries.set(`${pkgName}/package.json`, toLoadPath(manifestPath))
     for (const file of new Bun.Glob(`**/*${ext}`).scanSync({ cwd: scanDir })) {
       const normalized = file.replaceAll("\\", "/")
-      // The GUI SDK and its Vite preset (`gui/`) run in the desktop app and at build time, never in the server or the TUI.
+      // The GUI SDK and its Vite preset (`gui/`) run in the desktop app and at build time, never in the server.
       if (
         normalized.startsWith("internal/") ||
         normalized.includes("/internal/") ||

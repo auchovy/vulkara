@@ -94,7 +94,7 @@ export function McpDialog(props: {
       .sort((a, b) => a.name.localeCompare(b.name))
   })
 
-  // Like the TUI, a failed server's row opens its error; retrying and disabling happen there.
+  // Like the CLI, a failed server's row opens its error; retrying and disabling happen there.
   const failure = createMemo(() => {
     const server = servers().find((item) => item.name === store.detail)
 
@@ -152,7 +152,7 @@ export function McpDialog(props: {
   let backRef: HTMLButtonElement | undefined
 
   return (
-    // Like the model picker and the TUI, the list has no visible header; the search field leads.
+    // Like the model picker and the CLI, the list has no visible header; the search field leads.
     <Dialog
       class="command-palette command-palette-compact search-list-dialog mcp-dialog"
       containerClass="command-palette-container"
@@ -168,7 +168,7 @@ export function McpDialog(props: {
         }
       >
         {(current) => (
-          // Escape steps back to the list, like the TUI, instead of closing the dialog.
+          // Escape steps back to the list, like the CLI, instead of closing the dialog.
           <div class="contents" data-owns-escape onKeyDown={onDetailKeyDown}>
             <DialogHeader>
               <div class="mcp-error-heading">

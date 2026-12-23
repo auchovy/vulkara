@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 import { $ } from "bun"
-import { exists, rm } from "node:fs/promises"
+import { exists } from "node:fs/promises"
 import path from "node:path"
 import { buildCli, cliSourcePlan, copyBuiltCliToResources, downloadCliToResources, getCurrentCli, resolveChannel, staleCliSource } from "./utils"
 import { verifyBundles } from "./verify-bundles"
@@ -20,9 +20,8 @@ await $`bun ./script/copy-icons.ts ${channel}`
 
 await $`bun ./script/copy-metainfo.ts ${channel}`
 
-// Only a production install ships the official plugins and skills; other channels stay lean.
-if (channel === "prod") await $`bun ./script/distribution.ts`
-else await rm("resources/distribution", { recursive: true, force: true })
+// Webright's Playwright driver resolves its assets relative to its package directory, so it ships as files.
+await $`bun ./script/builtin.ts`
 
 // Every installer carries the plugin SDK: the creator skill resolves `@vulkara/*` from it, and those packages are
 // not published to npm. `bun run sdk` rebuilds it without packaging.

@@ -13,7 +13,7 @@
 ## Code
 
 - UI in both the main and the renderer process follows `docs/standard/design/` at the repository root (see Client UI in the root `AGENTS.md`). Visual decisions follow that spec; this file and `packages/app/AGENTS.md` only add implementation-level constraints.
-- Verify locally with `bun run dev:desktop` at the repository root; do not accept desktop interaction through the TUI or the plain Web build.
+- Verify locally with `bun run dev:desktop` at the repository root; do not accept desktop interaction through the plain Web build.
 - Follow Solid best practices, leave a comment when violating this: https://www.brenelz.com/posts/solid-js-best-practices/
 - Renderer code follows the Suspense rules in `packages/app/AGENTS.md`: never read a resource in render without the `state` guard. An unguarded read makes the UI flash on first load.
 - Fonts follow the Fonts section of `packages/app/AGENTS.md`: use the UI, code and terminal font roles from the design system. Never add font files, `@font-face` rules or literal font families here.

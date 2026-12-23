@@ -156,6 +156,7 @@ test("shared packaging defaults", async () => {
   const include = path.join(import.meta.dirname, "resources/windows/installer.nsh")
   expect(config.nsis?.include).toBe(include)
   expect(await Bun.file(include).exists()).toBe(true)
+  expect(config.electronLanguages).toEqual(["en", "zh_CN"])
   expect(config.files).toContain("!resources/vulkara-cli*")
   expect(config.files).toContain("!resources/vkx{,/**/*}")
   expect(config.files).toContain("!resources/embedding{,/**/*}")
@@ -172,7 +173,6 @@ test("shared packaging defaults", async () => {
 
   expect(config.extraResources).toEqual([
     { from: "resources/", to: "", filter: ["vulkara-cli", "vulkara-cli.exe", "vulkara-cli.version"] },
-    ...optional("distribution"),
     ...optional("builtin"),
     ...optional("sdk"),
     // Each installer carries the shared model plus only its own embedding target directory.

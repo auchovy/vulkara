@@ -49,7 +49,7 @@ describe("acp additional directories over the wire", () => {
     await using acp = await startWire()
     acp.server.sessions.set("ses_saved", {
       ...makeSession("ses_saved"),
-      metadata: { host: "tui", [key]: [old] },
+      metadata: { host: "app", [key]: [old] },
       permissions: [grant(old), userGrant, ...other],
     })
     await acp.initialize()
@@ -61,7 +61,7 @@ describe("acp additional directories over the wire", () => {
       mcpServers: [],
     })
     expect(acp.server.sessions.get("ses_saved")).toMatchObject({
-      metadata: { host: "tui", [key]: [sharedLib, productDocs] },
+      metadata: { host: "app", [key]: [sharedLib, productDocs] },
       permissions: [grant(sharedLib), grant(productDocs), userGrant, ...other],
     })
 
@@ -73,7 +73,7 @@ describe("acp additional directories over the wire", () => {
     expect(updates(acp)).toHaveLength(1)
 
     await acp.request("session/resume", { cwd: "/workspace", sessionId: "ses_saved" })
-    expect(acp.server.sessions.get("ses_saved")?.metadata).toEqual({ host: "tui" })
+    expect(acp.server.sessions.get("ses_saved")?.metadata).toEqual({ host: "app" })
     expect(acp.server.sessions.get("ses_saved")?.permissions).toEqual([userGrant, ...other])
     expect((await acp.request("session/list", { cwd: "/workspace" })).sessions[0]).not.toHaveProperty(
       "additionalDirectories",

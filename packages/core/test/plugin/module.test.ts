@@ -428,7 +428,7 @@ it.live(
       expect(discovered.get("@vulkara/vkx/effect")?.replaceAll("\\", "/")).toEndWith("src/effect/index.ts")
       expect(discovered.get("@vulkara/vkx/effect/plugin")?.replaceAll("\\", "/")).toEndWith("src/effect/plugin.ts")
       expect(discovered.has("@vulkara/vkx/unexported")).toBe(false)
-      // The GUI SDK runs in the app; the server and TUI runtime never load it.
+      // The GUI SDK runs in the app; the server never loads it.
       expect([...discovered.keys()].filter((specifier) => specifier.startsWith("@vulkara/vkx/gui"))).toEqual([])
 
       const hostDiscovered = discoverPluginRuntimeSpecifiers()
@@ -525,12 +525,12 @@ it.live("blocks a local plugin before module initialization and honors replaceme
 )
 
 it.live(
-  "loads a GUI-only package under its package name without running it, and leaves a TUI-only one to the TUI",
+  "loads a GUI-only package under its package name without running it, and refuses a package without a server entry",
   () =>
     Effect.gen(function* () {
       const directory = yield* tmpdirScoped()
       const gui = path.join(directory.path, "gui")
-      const tui = path.join(directory.path, "acme-tui")
+      const plain = path.join(directory.path, "acme-plain")
       const evaluated = 'throw new Error("A client part must not run on the server")'
       yield* Effect.promise(() =>
         writeFiles(directory.path, {
@@ -541,7 +541,7 @@ it.live(
             entry: { gui: "dist/gui/main" },
           }),
           "gui/dist/gui/main.cjs": evaluated,
-          "acme-tui/tui.tsx": evaluated,
+          "acme-plain/index.js": evaluated,
         }),
       )
       const modules = yield* PluginModule.make()
@@ -554,9 +554,8 @@ it.live(
         gui: { options: { region: "eu" } },
         source: { type: "local", path: gui },
       })
-      // The server lists a TUI-only directory as it always has: the TUI loads it from its own config.
-      const terminal = yield* modules.load({ type: "add", target: tui, options: {} }).pipe(Effect.flip)
-      expect(terminal.message).toBe(`Plugin entrypoint not found: ${tui}`)
+      const terminal = yield* modules.load({ type: "add", target: plain, options: {} }).pipe(Effect.flip)
+      expect(terminal.message).toBe(`Plugin entrypoint not found: ${plain}`)
       if ("pending" in loaded || "blocked" in loaded) return yield* Effect.die(new Error("The plugin was not loaded"))
 
       yield* plugins.activate([loaded])

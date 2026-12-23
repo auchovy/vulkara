@@ -135,16 +135,16 @@ it.live("attaches a client MCP server and routes its tools with the session", ()
   Effect.gen(function* () {
     const mcp = yield* Mcp.Service
     const changes = yield* toolsChanged
-    const client = yield* clientServer("tui", ["open_terminal"])
+    const client = yield* clientServer("demo", ["open_terminal"])
 
-    yield* mcp.attach("tui", client.client)
-    yield* waitUntil(() => changes.includes("tui"))
-    expect((yield* mcp.tools()).map((tool) => [tool.server, tool.name])).toEqual([["tui", "open_terminal"]])
+    yield* mcp.attach("demo", client.client)
+    yield* waitUntil(() => changes.includes("demo"))
+    expect((yield* mcp.tools()).map((tool) => [tool.server, tool.name])).toEqual([["demo", "open_terminal"]])
 
-    yield* registered("tui_open_terminal")
-    const result = yield* call("tui.open_terminal", Session.ID.make("ses_attached"))
+    yield* registered("demo_open_terminal")
+    const result = yield* call("demo.open_terminal", Session.ID.make("ses_attached"))
     expect(result.status).toBe("completed")
-    expect(result.output?.output).toBe("tui:open_terminal")
+    expect(result.output?.output).toBe("demo:open_terminal")
     expect(client.sessions).toEqual(["ses_attached"])
   }),
 )
@@ -153,18 +153,18 @@ it.live("removes an attached entry when its scope closes", () =>
   Effect.gen(function* () {
     const mcp = yield* Mcp.Service
     const changes = yield* toolsChanged
-    const client = yield* clientServer("tui", ["open_terminal"])
+    const client = yield* clientServer("demo", ["open_terminal"])
     const scope = yield* Scope.make()
 
-    yield* mcp.attach("tui", client.client).pipe(Scope.provide(scope))
-    yield* registered("tui_open_terminal")
+    yield* mcp.attach("demo", client.client).pipe(Scope.provide(scope))
+    yield* registered("demo_open_terminal")
     const before = changes.length
 
     yield* Scope.close(scope, Exit.void)
     expect(yield* mcp.tools()).toEqual([])
     yield* waitUntil(() => changes.length > before)
-    yield* registered("tui_open_terminal", false)
-    expect(yield* mcp.callTool({ server: "tui", name: "open_terminal" }).pipe(Effect.flip)).toBeInstanceOf(
+    yield* registered("demo_open_terminal", false)
+    expect(yield* mcp.callTool({ server: "demo", name: "open_terminal" }).pipe(Effect.flip)).toBeInstanceOf(
       Mcp.NotFoundError,
     )
   }),
@@ -173,7 +173,7 @@ it.live("removes an attached entry when its scope closes", () =>
 it.live("closes an attached transport once when the scope closes even if close fails", () =>
   Effect.gen(function* () {
     const mcp = yield* Mcp.Service
-    const client = yield* clientServer("tui", ["open_terminal"])
+    const client = yield* clientServer("demo", ["open_terminal"])
     const scope = yield* Scope.make()
     const wrapped = failingList(client.client)
     let closes = 0
@@ -184,13 +184,13 @@ it.live("closes an attached transport once when the scope closes even if close f
       throw new Error("already closed")
     }
 
-    yield* mcp.attach("tui", wrapped.transport).pipe(Scope.provide(scope))
-    yield* registered("tui_open_terminal")
+    yield* mcp.attach("demo", wrapped.transport).pipe(Scope.provide(scope))
+    yield* registered("demo_open_terminal")
 
     yield* Scope.close(scope, Exit.void)
     expect(closes).toBe(1)
     expect(yield* mcp.tools()).toEqual([])
-    yield* registered("tui_open_terminal", false)
+    yield* registered("demo_open_terminal", false)
     yield* Effect.promise(() => client.server.close())
   }),
 )
@@ -209,8 +209,8 @@ it.live("fails an attach whose initial tool list fails and closes its transport"
       return close()
     }
 
-    yield* mcp.attach("tui", first.client)
-    const error = yield* mcp.attach("tui", failing.transport).pipe(Effect.flip)
+    yield* mcp.attach("demo", first.client)
+    const error = yield* mcp.attach("demo", failing.transport).pipe(Effect.flip)
     expect(error.message).toContain("list failed")
     expect(closed).toBe(true)
     expect((yield* mcp.tools()).map((tool) => tool.name)).toEqual(["open_terminal"])
@@ -220,10 +220,10 @@ it.live("fails an attach whose initial tool list fails and closes its transport"
 it.live("routes an unknown tool on an attached-only name to the client", () =>
   Effect.gen(function* () {
     const mcp = yield* Mcp.Service
-    const client = yield* clientServer("tui", ["open_terminal"])
+    const client = yield* clientServer("demo", ["open_terminal"])
 
-    yield* mcp.attach("tui", client.client)
-    expect(yield* mcp.callTool({ server: "tui", name: "missing" }).pipe(Effect.flip)).toBeInstanceOf(Mcp.ToolCallError)
+    yield* mcp.attach("demo", client.client)
+    expect(yield* mcp.callTool({ server: "demo", name: "missing" }).pipe(Effect.flip)).toBeInstanceOf(Mcp.ToolCallError)
   }),
 )
 
@@ -231,16 +231,16 @@ it.live("removes an attached entry when the client closes the connection", () =>
   Effect.gen(function* () {
     const mcp = yield* Mcp.Service
     const changes = yield* toolsChanged
-    const client = yield* clientServer("tui", ["open_terminal"])
+    const client = yield* clientServer("demo", ["open_terminal"])
 
-    yield* mcp.attach("tui", client.client)
-    yield* registered("tui_open_terminal")
+    yield* mcp.attach("demo", client.client)
+    yield* registered("demo_open_terminal")
     const before = changes.length
 
     yield* Effect.promise(() => client.server.close())
     yield* waitUntil(() => changes.length > before)
     expect(yield* mcp.tools()).toEqual([])
-    yield* registered("tui_open_terminal", false)
+    yield* registered("demo_open_terminal", false)
   }),
 )
 
@@ -250,13 +250,13 @@ it.live("stacks a second attach under the same name and keeps the first connecte
     const first = yield* clientServer("first", ["old_tool", "shared"])
     const second = yield* clientServer("second", ["shared"])
 
-    yield* mcp.attach("tui", first.client)
-    yield* registered("tui_old_tool")
-    yield* mcp.attach("tui", second.client)
+    yield* mcp.attach("demo", first.client)
+    yield* registered("demo_old_tool")
+    yield* mcp.attach("demo", second.client)
     expect((yield* mcp.tools()).map((tool) => tool.name)).toEqual(["shared"])
-    yield* registered("tui_old_tool", false)
+    yield* registered("demo_old_tool", false)
 
-    const result = yield* call("tui.shared")
+    const result = yield* call("demo.shared")
     expect(result.output?.output).toBe("second:shared")
     expect(first.sessions).toEqual([])
     expect(first.server.isConnected()).toBe(true)
@@ -270,22 +270,22 @@ it.live("falls back to the previous connection when the top one closes", () =>
     const first = yield* clientServer("first", ["shared"])
     const second = yield* clientServer("second", ["shared"])
 
-    yield* mcp.attach("tui", first.client)
-    yield* mcp.attach("tui", second.client)
+    yield* mcp.attach("demo", first.client)
+    yield* mcp.attach("demo", second.client)
     // Changes on an idle connection stay hidden until it takes over.
     first.server.registerTool("added", { description: "first added" }, () => ({
       content: [{ type: "text", text: "first:added" }],
     }))
-    yield* registered("tui_shared")
+    yield* registered("demo_shared")
     expect((yield* mcp.tools()).map((tool) => tool.name)).toEqual(["shared"])
     const before = changes.length
 
     yield* Effect.promise(() => second.server.close())
     yield* waitUntil(() => changes.length > before)
     expect((yield* mcp.tools()).map((tool) => tool.name)).toEqual(["added", "shared"])
-    yield* registered("tui_added")
-    expect((yield* call("tui.shared")).output?.output).toBe("first:shared")
-    expect((yield* call("tui.added")).output?.output).toBe("first:added")
+    yield* registered("demo_added")
+    expect((yield* call("demo.shared")).output?.output).toBe("first:shared")
+    expect((yield* call("demo.added")).output?.output).toBe("first:added")
   }),
 )
 
@@ -299,19 +299,19 @@ it.live("falls back to a connection with the same tools without publishing a cha
     const marker = yield* clientServer("marker", ["done"])
     const scope = yield* Scope.make()
 
-    yield* mcp.attach("tui", first.client)
-    yield* mcp.attach("tui", second.client).pipe(Scope.provide(scope))
+    yield* mcp.attach("demo", first.client)
+    yield* mcp.attach("demo", second.client).pipe(Scope.provide(scope))
     yield* waitUntil(() => changes.length === 2)
-    yield* registered("tui_shared")
+    yield* registered("demo_shared")
 
     yield* Scope.close(scope, Exit.void)
-    yield* call("tui.shared", Session.ID.make("ses_fallback"))
+    yield* call("demo.shared", Session.ID.make("ses_fallback"))
     expect(first.sessions).toEqual(["ses_fallback"])
     expect(second.sessions).toEqual([])
     // Events arrive in order, so once the marker's attach shows up any fallback event would have too.
     yield* mcp.attach("marker", marker.client)
     yield* waitUntil(() => changes.includes("marker"))
-    expect(changes).toEqual(["tui", "tui", "marker"])
+    expect(changes).toEqual(["demo", "demo", "marker"])
   }),
 )
 
@@ -324,8 +324,8 @@ it.live("keeps the stored tools when the fallback re-list fails", () =>
     const failing = failingList(first.client)
     const scope = yield* Scope.make()
 
-    yield* mcp.attach("tui", failing.transport)
-    yield* mcp.attach("tui", second.client).pipe(Scope.provide(scope))
+    yield* mcp.attach("demo", failing.transport)
+    yield* mcp.attach("demo", second.client).pipe(Scope.provide(scope))
     first.server.registerTool("hidden", { description: "first hidden" }, () => ({
       content: [{ type: "text", text: "first:hidden" }],
     }))
@@ -335,8 +335,8 @@ it.live("keeps the stored tools when the fallback re-list fails", () =>
     yield* Scope.close(scope, Exit.void)
     expect((yield* mcp.tools()).map((tool) => tool.name)).toEqual(["kept"])
     yield* waitUntil(() => changes.length === 3)
-    yield* registered("tui_kept")
-    expect((yield* call("tui.kept")).output?.output).toBe("first:kept")
+    yield* registered("demo_kept")
+    expect((yield* call("demo.kept")).output?.output).toBe("first:kept")
   }),
 )
 
@@ -347,8 +347,8 @@ it.live("refreshes the top connection's tools when it reports a change", () =>
     const first = yield* clientServer("first", ["below"])
     const second = yield* clientServer("second", ["top"])
 
-    yield* mcp.attach("tui", first.client)
-    yield* mcp.attach("tui", second.client)
+    yield* mcp.attach("demo", first.client)
+    yield* mcp.attach("demo", second.client)
     yield* waitUntil(() => changes.length === 2)
 
     second.server.registerTool("added", { description: "second added" }, () => ({
@@ -356,8 +356,8 @@ it.live("refreshes the top connection's tools when it reports a change", () =>
     }))
     yield* waitUntil(() => changes.length === 3)
     expect((yield* mcp.tools()).map((tool) => tool.name)).toEqual(["added", "top"])
-    yield* registered("tui_added")
-    expect((yield* call("tui.added")).output?.output).toBe("second:added")
+    yield* registered("demo_added")
+    expect((yield* call("demo.added")).output?.output).toBe("second:added")
   }),
 )
 
@@ -369,16 +369,16 @@ it.live("closing a connection below the top changes nothing visible", () =>
     const second = yield* clientServer("second", ["shared"])
     const scope = yield* Scope.make()
 
-    yield* mcp.attach("tui", first.client).pipe(Scope.provide(scope))
-    yield* mcp.attach("tui", second.client)
+    yield* mcp.attach("demo", first.client).pipe(Scope.provide(scope))
+    yield* mcp.attach("demo", second.client)
     yield* waitUntil(() => changes.length === 2)
-    yield* registered("tui_shared")
+    yield* registered("demo_shared")
 
     yield* Scope.close(scope, Exit.void)
     yield* waitUntil(() => !first.server.isConnected())
     expect(changes).toHaveLength(2)
     expect((yield* mcp.tools()).map((tool) => tool.name)).toEqual(["shared"])
-    expect((yield* call("tui.shared")).output?.output).toBe("second:shared")
+    expect((yield* call("demo.shared")).output?.output).toBe("second:shared")
   }),
 )
 
@@ -388,40 +388,40 @@ it.live("removes the entry once every stacked connection closes", () =>
     const first = yield* clientServer("first", ["shared"])
     const second = yield* clientServer("second", ["shared"])
 
-    yield* mcp.attach("tui", first.client)
-    yield* mcp.attach("tui", second.client)
-    yield* registered("tui_shared")
+    yield* mcp.attach("demo", first.client)
+    yield* mcp.attach("demo", second.client)
+    yield* registered("demo_shared")
 
     yield* Effect.promise(() => second.server.close())
     yield* Effect.promise(() => first.server.close())
     yield* waitUntil(() => !first.server.isConnected() && !second.server.isConnected())
-    yield* registered("tui_shared", false)
+    yield* registered("demo_shared", false)
     expect(yield* mcp.tools()).toEqual([])
-    expect(yield* mcp.callTool({ server: "tui", name: "shared" }).pipe(Effect.flip)).toBeInstanceOf(Mcp.NotFoundError)
+    expect(yield* mcp.callTool({ server: "demo", name: "shared" }).pipe(Effect.flip)).toBeInstanceOf(Mcp.NotFoundError)
   }),
 )
 
 it.live("hides attached entries from server status and keeps them across config reconciles", () =>
   Effect.gen(function* () {
     const mcp = yield* Mcp.Service
-    const client = yield* clientServer("tui", ["open_terminal"])
+    const client = yield* clientServer("demo", ["open_terminal"])
 
-    yield* mcp.attach("tui", client.client)
+    yield* mcp.attach("demo", client.client)
     expect(yield* mcp.servers()).toEqual([])
 
     // A configured server sharing the client's name neither shows the client nor captures its tools.
-    yield* mcp.add("tui", new ConfigMCP.Local({ type: "local", command: ["unused"], disabled: true }))
+    yield* mcp.add("demo", new ConfigMCP.Local({ type: "local", command: ["unused"], disabled: true }))
     yield* mcp.add("other", new ConfigMCP.Local({ type: "local", command: ["unused"], disabled: true }))
     expect((yield* mcp.servers()).map((server) => [server.name, server.status.status])).toEqual([
       ["other", "disabled"],
-      ["tui", "disabled"],
+      ["demo", "disabled"],
     ])
-    yield* mcp.remove("tui")
+    yield* mcp.remove("demo")
     yield* mcp.reload()
     expect((yield* mcp.servers()).map((server) => server.name)).toEqual(["other"])
 
-    expect((yield* mcp.tools()).map((tool) => [tool.server, tool.name])).toEqual([["tui", "open_terminal"]])
-    const result = yield* mcp.callTool({ server: "tui", name: "open_terminal" })
-    expect(result.content).toEqual([{ type: "text", text: "tui:open_terminal" }])
+    expect((yield* mcp.tools()).map((tool) => [tool.server, tool.name])).toEqual([["demo", "open_terminal"]])
+    const result = yield* mcp.callTool({ server: "demo", name: "open_terminal" })
+    expect(result.content).toEqual([{ type: "text", text: "demo:open_terminal" }])
   }),
 )

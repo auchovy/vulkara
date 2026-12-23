@@ -10,7 +10,7 @@ import type {
 import { SessionMessage } from "@vulkara/schema/session-message"
 import { EOL } from "node:os"
 import { readFile } from "node:fs/promises"
-import { nonEmptyToolContent, toolOutputText, type MiniToolPart } from "@vulkara/tui/mini/tool"
+import { nonEmptyToolContent, toolOutputText } from "../util/tool-display"
 import { UI } from "./ui"
 
 type Model = {
@@ -57,6 +57,34 @@ type ToolState = StartedPart & {
   native?: SessionMessageAssistantTool["native"]
   metadata: Record<string, JsonValue>
   content: ToolContent[]
+}
+
+type RunToolState =
+  | {
+      status: "completed"
+      input: Record<string, unknown>
+      output: string
+      title?: string
+      metadata?: Record<string, unknown>
+      time: { start: number; end: number }
+    }
+  | {
+      status: "error"
+      input: Record<string, unknown>
+      error: string
+      metadata?: Record<string, unknown>
+      time: { start: number; end: number }
+    }
+
+// `--format json` 的 tool_use 行与 V1 兼容接口共用的载荷。
+type RunToolPart = {
+  partID: string
+  sessionID: string
+  messageID: string
+  type?: "tool"
+  id: string
+  tool: string
+  state: RunToolState
 }
 
 type V2Event = EventSubscribeOutput
@@ -142,7 +170,7 @@ export async function runNonInteractivePrompt(input: Input) {
   }
 
   // Subagents run in child sessions; their asks and questions belong to this run too. Other
-  // sessions on a shared server (e.g. the TUI's) must be left alone.
+  // sessions on a shared server must be left alone.
   const owned = new Map<string, Promise<boolean>>([[input.sessionID, Promise.resolve(true)]])
   const ownsSession = (sessionID: string): Promise<boolean> => {
     const known = owned.get(sessionID)
@@ -453,7 +481,7 @@ export async function runNonInteractivePrompt(input: Input) {
           },
           time: { created: current.timestamp, ran: current.timestamp, completed: time },
         }
-        const part: MiniToolPart = {
+        const part: RunToolPart = {
           partID: current.id,
           sessionID: input.sessionID,
           messageID: event.data.assistantMessageID,
@@ -501,7 +529,7 @@ export async function runNonInteractivePrompt(input: Input) {
           },
           time: { created: current.timestamp, ran: current.timestamp, completed: time },
         }
-        const part: MiniToolPart = {
+        const part: RunToolPart = {
           partID: current.id,
           sessionID: input.sessionID,
           messageID: event.data.assistantMessageID,
@@ -680,7 +708,7 @@ export async function runNonInteractivePrompt(input: Input) {
 
         const key = toolKey(message.id, item.id)
         if (renderedTools.has(key) || item.state.status === "streaming" || item.state.status === "running") continue
-        const part: MiniToolPart = {
+        const part: RunToolPart = {
           partID: projectedPartID(message.id, `tool-${item.id}`),
           sessionID: input.sessionID,
           messageID: message.id,

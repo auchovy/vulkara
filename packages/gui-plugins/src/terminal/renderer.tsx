@@ -41,7 +41,7 @@ const setup: Plugin.Setup<typeof Terminal> = (ctx) => {
     return { session, terminal: model.load(session) }
   }
 
-  // Servers without persistent terminals get no terminal commands, like the TUI.
+  // Servers without persistent terminals get no terminal commands, like the CLI.
   const enabled = createMemo(() => {
     const session = sessions.current()
 

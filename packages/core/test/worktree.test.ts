@@ -244,7 +244,7 @@ describe("Worktree", () => {
     }),
   )
 
-  it.live("defaults to the TUI worktree directory and suffixes duplicate names", () =>
+  it.live("defaults to the global worktree directory and suffixes duplicate names", () =>
     Effect.gen(function* () {
       const input = yield* setup()
       const worktree = yield* fixtureWorktree()

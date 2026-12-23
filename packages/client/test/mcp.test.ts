@@ -21,7 +21,7 @@ describe("connectClientMcp", () => {
     const server = serve()
     const connection = connectClientMcp({
       url: server.url + "?ticket=t1",
-      name: "tui",
+      name: "desktop",
       directory: "/repo",
       headers: { authorization: "Basic secret" },
       tools: [
@@ -47,7 +47,7 @@ describe("connectClientMcp", () => {
 
     const url = new URL(peer.request.url)
     expect(url.pathname).toBe("/api/experimental/client-mcp")
-    expect(url.searchParams.get("name")).toBe("tui")
+    expect(url.searchParams.get("name")).toBe("desktop")
     expect(url.searchParams.get("ticket")).toBe("t1")
     expect(url.searchParams.get("location[directory]")).toBe("/repo")
     expect(peer.request.headers.get("authorization")).toBe("Basic secret")
@@ -85,7 +85,7 @@ describe("connectClientMcp", () => {
     const server = serve()
     const connection = connectClientMcp({
       url: server.url,
-      name: "tui",
+      name: "desktop",
       tools: [{ name: "ping", handler: () => ({ content: [{ type: "text", text: "pong" }] }) }],
     })
     const first = await server.next()
@@ -103,7 +103,7 @@ describe("connectClientMcp", () => {
   test("close cancels a pending reconnect", async () => {
     const server = serve()
     const socket = trackedSocket()
-    const connection = connectClientMcp({ url: server.url, name: "tui", tools: [], WebSocket: socket.WebSocket })
+    const connection = connectClientMcp({ url: server.url, name: "desktop", tools: [], WebSocket: socket.WebSocket })
     const peer = await server.next()
 
     jest.useFakeTimers()
@@ -134,7 +134,7 @@ describe("connectClientMcp", () => {
     jest.useFakeTimers()
     const connection = connectClientMcp({
       url: server.url.href,
-      name: "tui",
+      name: "desktop",
       tools: [],
       WebSocket: socket.WebSocket,
     })

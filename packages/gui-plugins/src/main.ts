@@ -11,7 +11,6 @@ import pairing from "./pairing"
 import updater from "./updater"
 import ssh from "./ssh"
 import wsl from "./wsl"
-import microsoftOffice from "./microsoft-office"
 import sources from "./sources"
 import references from "./references"
 import goal from "./goal"
@@ -30,7 +29,6 @@ export const builtins = compose({
   updater: { ...updater, mainEntry: () => import("./updater/main") },
   ssh: { ...ssh, mainEntry: () => import("./ssh/main") },
   wsl: { ...wsl, mainEntry: () => import("./wsl/main") },
-  "microsoft-office": microsoftOffice,
   sources,
   references,
   goal,

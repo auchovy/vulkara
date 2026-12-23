@@ -199,11 +199,11 @@ describe("Npm.add", () => {
       name: "fixture-provider",
       exports: {
         ".": "./index.js",
-        "./tui": "./tui.js",
+        "./extra": "./extra.js",
       },
     })
     await Bun.write(path.join(tmp.path, "fixture-provider", "index.js"), "export const fixture = true\n")
-    await Bun.write(path.join(tmp.path, "fixture-provider", "tui.js"), "export const tui = true\n")
+    await Bun.write(path.join(tmp.path, "fixture-provider", "extra.js"), "export const extra = true\n")
 
     const spec = `fixture-provider@file:${path.join(tmp.path, "fixture-provider")}`
     await fs.mkdir(path.join(tmp.path, "cache", "npm", Npm.sanitize(spec)), { recursive: true })
@@ -351,10 +351,10 @@ describe("Npm.resolve", () => {
     await fs.mkdir(directory, { recursive: true })
     await writePackage(directory, {
       name: "fixture-plugin",
-      exports: { ".": "./index.js", "./tui": "./tui.js" },
+      exports: { ".": "./index.js", "./extra": "./extra.js" },
     })
     await Bun.write(path.join(directory, "index.js"), "export default {}\n")
-    await Bun.write(path.join(directory, "tui.js"), "export default {}\n")
+    await Bun.write(path.join(directory, "extra.js"), "export default {}\n")
 
     const resolved = await Effect.gen(function* () {
       const npm = yield* Npm.Service

@@ -1,7 +1,7 @@
 import { isAbsolute, resolve } from "node:path"
 import type { ToolCall, ToolCallContent, ToolCallLocation, ToolCallUpdate, ToolKind } from "@agentclientprotocol/sdk"
 import type { Tool } from "@vulkara/schema/tool"
-import { readDisplayText } from "@vulkara/tui/mini/tool"
+import { readDisplayText } from "../util/tool-display"
 import { Patch } from "@vulkara/util/patch"
 import { Result } from "effect"
 

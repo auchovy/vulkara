@@ -13,8 +13,8 @@ await Effect.runPromise(
   ).pipe(
     Effect.provideService(Updater.Service, {
       run: () => Effect.die("Manual upgrades must not check for automatic updates"),
-      check: () => Effect.die("Manual upgrades must not check for TUI updates"),
-      apply: () => Effect.die("Manual upgrades must not apply TUI updates"),
+      check: () => Effect.die("Manual upgrades must not check for automatic updates"),
+      apply: () => Effect.die("Manual upgrades must not apply automatic updates"),
       removal: () => undefined,
       method: () =>
         Effect.sync(() => {

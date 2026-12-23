@@ -320,7 +320,7 @@ it.live("applies custom CORS origins to HTTP responses and PTY ticket checks", (
           const invalidMcpTicket = yield* Effect.promise(() =>
             handler(
               new Request(
-                "http://vulkara.local/api/experimental/client-mcp?ticket=invalid&location[directory]=/tmp&name=tui",
+                "http://vulkara.local/api/experimental/client-mcp?ticket=invalid&location[directory]=/tmp&name=desktop",
                 {
                   headers: { origin },
                 },

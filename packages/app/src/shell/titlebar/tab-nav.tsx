@@ -154,7 +154,7 @@ export function TabNavItem(
     return conn ? servers.tag(conn) : undefined
   })
 
-  // Like the TUI, a prompt sent to a background tab's session pulses the tab once.
+  // Like the CLI, a prompt sent to a background tab's session pulses the tab once.
   createEffect(() => {
     const data = serverCtx()?.data
     const sessionID = props.session?.id

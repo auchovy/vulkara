@@ -434,7 +434,7 @@ describe("Composer submission", () => {
       agent: "build",
       model: { providerID: "provider-1", modelID: "model-1", variant: "balanced" },
     })
-    // A file chip goes with this prompt only, like the TUI's mentionless files.
+    // A file chip goes with this prompt only, like the CLI's mentionless files.
     expect(request.files).toMatchObject([{ name: "notes.md", description: "the failing version" }])
     expect(request.files?.[0]?.mention).toBeUndefined()
     expect(state.current()).toEqual([{ type: "text", content: "", start: 0, end: 0 }])

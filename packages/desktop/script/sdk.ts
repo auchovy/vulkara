@@ -53,8 +53,6 @@ const toolchain = {
   vite: root.workspaces.catalog.vite,
   "vite-plugin-solid": root.workspaces.catalog["vite-plugin-solid"],
   "solid-js": root.workspaces.catalog["solid-js"],
-  "@opentui/core": root.workspaces.catalog["@opentui/core"],
-  "@opentui/solid": root.workspaces.catalog["@opentui/solid"],
   "@tsconfig/bun": root.workspaces.catalog["@tsconfig/bun"],
   "@types/bun": root.workspaces.catalog["@types/bun"],
   typescript: root.workspaces.catalog.typescript,

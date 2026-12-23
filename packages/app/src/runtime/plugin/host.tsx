@@ -589,7 +589,7 @@ function createHost(input: HostInput) {
         untrack(() => {
           const returned = setup(effect.instance.context)
 
-          // A returned cleanup runs when the plugin goes away, as server and TUI plugins' do.
+          // A returned cleanup runs when the plugin goes away, as server plugins' do.
           if (Predicate.isFunction(returned)) return void effect.instance.own(returned)
 
           if (!Predicate.isPromiseLike(returned)) return

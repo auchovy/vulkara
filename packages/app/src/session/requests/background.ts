@@ -83,7 +83,7 @@ export function createSessionBackground(input: {
 
   const blocking = createMemo(() => history().blocking)
 
-  // Like the TUI, a subagent runs exactly while its session, or any session below it, is running. A blocking call
+  // Like the CLI, a subagent runs exactly while its session, or any session below it, is running. A blocking call
   // stands in only until its child session is known.
   const subagents = createMemo(() => {
     const id = input.sessionID()

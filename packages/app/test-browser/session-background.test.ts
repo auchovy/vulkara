@@ -98,7 +98,7 @@ describe("createSessionBackground", () => {
     })
   })
 
-  test("counts every running descendant, as the TUI's family does, and nothing outside it", () => {
+  test("counts every running descendant, as the CLI's family does, and nothing outside it", () => {
     createRoot((dispose) => {
       const background = createSessionBackground({
         sessionID: () => "root",

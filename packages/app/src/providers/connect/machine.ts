@@ -141,7 +141,7 @@ export type ProviderConnectTransition = {
   readonly effects: ReadonlyArray<ProviderConnectEffect>
 }
 
-// Same order as the TUI: browser and command sign-ins first, API keys last.
+// Same order as the CLI: browser and command sign-ins first, API keys last.
 export function connectMethods(integration: IntegrationInfo) {
   return integration.methods
     .filter((method): method is ProviderConnectMethod => method.type !== "env")

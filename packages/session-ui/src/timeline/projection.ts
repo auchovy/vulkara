@@ -502,7 +502,7 @@ export namespace Timeline {
       }),
     ]
 
-    // Like the TUI, a queued compaction waits after the active turn and ahead of every undelivered input:
+    // Like the CLI, a queued compaction waits after the active turn and ahead of every undelivered input:
     // steers, which own turns, and notices, which ride at the end of the active one until a background
     // wake delivered after its work opens a turn of its own.
     const pendingAt = rows.findIndex(

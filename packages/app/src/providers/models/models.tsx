@@ -150,7 +150,7 @@ const createModelsController = (directory: Accessor<string | undefined>) => {
     setStore("recent", uniq)
   }
 
-  // Newest favorite first, as in the TUI.
+  // Newest favorite first, as in the CLI.
   const toggleFavorite = (model: ModelKey) => {
     const key = modelKey(model)
     const rest = store.favorite.filter((item) => modelKey(item) !== key)

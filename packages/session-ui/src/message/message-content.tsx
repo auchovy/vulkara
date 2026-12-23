@@ -612,7 +612,7 @@ export function CurrentUserMessageDisplay(props: {
           </Show>
         </div>
       </Show>
-      {/* Like the TUI, a pending steer of only attachments still offers its actions. */}
+      {/* Like the CLI, a pending steer of only attachments still offers its actions. */}
       <Show
         when={props.text || attachments().length > 0 || references().length > 0 || comments().length > 0 || pending()}
       >

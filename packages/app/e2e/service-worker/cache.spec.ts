@@ -8,7 +8,7 @@ import { join, extname, relative, sep } from "node:path"
 import { tmpdir } from "node:os"
 import { fileURLToPath } from "node:url"
 import { build } from "vite"
-import { onDemandAsset, serviceWorker } from "../../vite.pwa"
+import { serviceWorker } from "../../vite.pwa"
 
 type Site = {
   url: string
@@ -380,22 +380,15 @@ fixture("does not substitute cached HTML for API or missing asset navigations", 
   expect(await asset?.text()).toBe("Not found")
 })
 
-test("the production build precaches every deployable file except on-demand Office assets", async ({
-  page,
-  context,
-}) => {
+test("the production build precaches every deployable file", async ({ page, context }) => {
   const directory = new URL("../../dist/", import.meta.url)
 
-  const deployable = (await readdir(directory, { recursive: true, withFileTypes: true }))
+  const files = (await readdir(directory, { recursive: true, withFileTypes: true }))
     .filter((entry) => entry.isFile())
     .map((entry) => "/" + relative(fileURLToPath(directory), join(entry.parentPath, entry.name)).split(sep).join("/"))
     .filter((path) => !path.endsWith(".map") && !["/_headers", "/_redirects", "/sw.js"].includes(path))
 
-  const files = deployable.filter((path) => !onDemandAsset(path))
-
   expect(files.length).toBeGreaterThan(1)
-  // The Office engines ship but load on demand, so a build without them would make this exclusion vacuous.
-  expect(deployable.some((path) => path.endsWith(".wasm") && onDemandAsset(path))).toBe(true)
 
   const server = createServer(async (request, response) => {
     const path = new URL(request.url ?? "/", "http://localhost").pathname

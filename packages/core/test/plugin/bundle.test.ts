@@ -322,7 +322,7 @@ it.effect("refuses a declared part whose file the bundle does not ship", () =>
     yield* Effect.promise(() =>
       publish({
         home: temp.path,
-        manifest: { ...base, entry: { server: "server/main", tui: "tui/main" } },
+        manifest: { ...base, entry: { server: "server/main", gui: "gui/main" } },
       }),
     )
 
@@ -333,7 +333,7 @@ it.effect("refuses a declared part whose file the bundle does not ship", () =>
       ),
     )
 
-    expect(message).toContain("tui/main")
+    expect(message).toContain("gui/main")
   }),
 )
 

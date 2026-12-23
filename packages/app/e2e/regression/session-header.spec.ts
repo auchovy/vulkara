@@ -693,7 +693,7 @@ test.describe("revert", () => {
     expect(settles).toEqual(["/interrupt", "/wait", "/revert/stage"])
   })
 
-  test("redo restores every reverted message at once, as in the TUI", async ({ page }) => {
+  test("redo restores every reverted message at once, as in the CLI", async ({ page }) => {
     const staged: { sessionID: string; messageID: string }[] = []
 
     const { editor } = await openSession(page, {

@@ -76,7 +76,7 @@ export function sessionRequests(ctx: ServerCtx, sessionId: string, root: boolean
 
 export type SessionRequests = ReturnType<typeof sessionRequests>
 
-// Like the TUI, work waiting in the inbox counts as busy; parked synthetic context does not.
+// Like the CLI, work waiting in the inbox counts as busy; parked synthetic context does not.
 export function sessionBusy(data: ServerData, sessionId: string) {
   return (
     data.session.status(sessionId) === "running" ||

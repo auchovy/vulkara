@@ -237,13 +237,12 @@ const load = Effect.fn("PluginModule.load")(function* (
         { discard: true },
       )
     const entrypoint = entrypoints.server
-    // A TUI-only package is not the server's to list; the TUI loads it from its own config.
     const found = entrypoint || entrypoints.gui
     if (!local && options?.install === false && !found) return { pending: true as const }
     if (!found) return yield* new LoadError({ message: `Plugin entrypoint not found: ${operation.target}` })
     yield* Effect.log({ msg: "loading plugin", id: operation.target, entrypoint: found })
-    // A package with only a GUI part (and maybe a TUI part) has nothing to run here: its id is its package name, and its
-    // other parts load from this listing.
+    // A package with only a GUI part has nothing to run here: its id is its package name, and its other parts load
+    // from this listing.
     const server = entrypoint
       ? yield* loadServer(entrypoint, local ? sources : undefined, installed?.revision, timeoutMillis, timedOut)
       : undefined
@@ -268,7 +267,7 @@ const load = Effect.fn("PluginModule.load")(function* (
   // when a reload's debounce window starts relative to a controlled test clock. The file is small and local.
   const manifest = directory === undefined ? undefined : yield* Effect.sync(() => readManifest(directory))
   // A local plugin's `./gui-experimental` bundle is outside the server entry's import graph: watch it, and let its
-  // content change the GUI's revision, so an edit reloads the GUI like a server or TUI edit reloads theirs. A package's
+  // content change the GUI's revision, so an edit reloads the GUI like a server edit reloads its own. A package's
   // bundle changes only with its installed version. The GUI's revision is a hash: windows receive it, and the operation
   // holds the options.
   const gui = local && prepared.entrypoints.gui ? fileURLToPath(prepared.entrypoints.gui) : undefined
@@ -290,7 +289,6 @@ const load = Effect.fn("PluginModule.load")(function* (
     ...(display === undefined ? {} : { display }),
     features: {
       ...(prepared.entrypoint ? { server: true as const } : {}),
-      ...(prepared.entrypoints.tui ? { tui: true as const } : {}),
       ...(prepared.entrypoint && prepared.entrypoints.rpc ? { rpc: true as const } : {}),
       ...(prepared.entrypoints.gui ? { gui: true as const } : {}),
     },

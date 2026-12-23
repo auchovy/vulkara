@@ -280,7 +280,7 @@ function submit(state: ComposerSubmitState, snapshot: SubmitSnapshot, done: Subm
       effects: [{ type: "command.run", attempt, prompt: snapshot.draft.prompt, run: snapshot.clientCommand }],
     }
 
-  // Like the TUI, a blank Enter never interrupts; only Stop, Escape and Ctrl+G do.
+  // Like the CLI, a blank Enter never interrupts; only Stop, Escape and Ctrl+G do.
   if (blank(snapshot)) return { state, effects: [{ type: "done", done, sent: false }] }
 
   if (!snapshot.selection) {
@@ -294,7 +294,7 @@ function submit(state: ComposerSubmitState, snapshot: SubmitSnapshot, done: Subm
     return { state, effects: [{ type: "notify.missing-selection" }, { type: "done", done, sent: false }] }
   }
 
-  // Like the TUI, a shell command runs now or not at all; it cannot wait in the queue.
+  // Like the CLI, a shell command runs now or not at all; it cannot wait in the queue.
   if (snapshot.mode === "shell" && snapshot.delivery === "kinbox")
     return { state, effects: [{ type: "notify.unqueueable" }, { type: "done", done, sent: false }] }
 
@@ -362,7 +362,7 @@ function quote(state: ComposerSubmitState, snapshot: QuoteSnapshot, done: Submit
 function blank(snapshot: SubmitSnapshot) {
   if (snapshot.text.trim()) return false
 
-  // A shell command needs text. Like the TUI's blank Enter, file chips alone send nothing; they wait for text.
+  // A shell command needs text. Like the CLI's blank Enter, file chips alone send nothing; they wait for text.
   return (
     snapshot.mode === "shell" ||
     (!snapshot.draft.prompt.some(isAttachment) && !snapshot.draft.context.some(isCommentItem))

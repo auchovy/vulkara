@@ -120,7 +120,7 @@ export function visibleTimelineMessages(
 
   if (inputs.size === 0) return visible
 
-  // Undelivered inputs do not own assistant work, so they stay below the active work like the TUI.
+  // Undelivered inputs do not own assistant work, so they stay below the active work like the CLI.
   // They keep admission order: the server delivers steers in that order, so delivery moves nothing.
   // A pre-promotion failure ends in a failed idle marker with no assistant work, so keep that marker
   // after the input that triggered it.

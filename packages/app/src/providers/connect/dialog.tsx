@@ -286,7 +286,7 @@ export const DialogConnectProvider: Component<{
 
 const CLAUDE_CODE_SETUP_URL = "https://code.claude.com/docs/en/setup"
 
-// The TUI's integration groups and order, with connected integrations pulled up into their own group first.
+// The CLI's integration groups and order, with connected integrations pulled up into their own group first.
 function ProviderPicker(props: { directory?: string; onSelect: (provider: string) => void; onPrepare?: () => void }) {
   const integrations = useIntegrations(() => props.directory)
   const language = useLanguage()
@@ -621,7 +621,7 @@ function ProviderConnection(props: {
       description: language.t("provider.connect.toast.connected.description", { provider: provider().name }),
     })
 
-    // Like the TUI, every connection continues to that provider's models, not just the first.
+    // Like the CLI, every connection continues to that provider's models, not just the first.
     const first = connectionGroups()[0]?.models[0]
 
     if (first) {
@@ -817,7 +817,7 @@ function ProviderConnection(props: {
     )
   })
 
-  // Asks one visible field at a time, like the TUI, so `when` conditions see every earlier answer.
+  // Asks one visible field at a time, like the CLI, so `when` conditions see every earlier answer.
   function AuthFormView() {
     const method = view().method
     const fields = method && method.type !== "command" ? (method.form ?? []) : []
@@ -1444,7 +1444,7 @@ function ProviderConnection(props: {
   const addAccount = () => {
     setState({ adding: true, direct: false, confirming: undefined })
 
-    // Like the TUI: a lone method starts directly, several show the method list. Claude Agent shows its setup first.
+    // Like the CLI: a lone method starts directly, several show the method list. Claude Agent shows its setup first.
     if (isClaudeAgent || view().methods.length !== 1) return
     setState("direct", true)
     controller.select(0)
@@ -1468,7 +1468,7 @@ function ProviderConnection(props: {
     })
     setState("switching", undefined)
 
-    // Removing the last account disconnects the integration, so the dialog is done, as in the TUI.
+    // Removing the last account disconnects the integration, so the dialog is done, as in the CLI.
     if (final && accounts().length === 0) dialog.close()
   }
 

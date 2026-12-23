@@ -134,7 +134,7 @@ export default function DebugBar(props: {
     { equals: (a, b) => a?.data === b?.data && a?.id === b?.id },
   )
 
-  // The numbers on the TUI's latest assistant footer, which follows a step that ended the turn, failed, or is retrying.
+  // The numbers on the CLI's latest assistant footer, which follows a step that ended the turn, failed, or is retrying.
   const turn = createMemo(() => {
     const current = target()
 
@@ -151,7 +151,7 @@ export default function DebugBar(props: {
     if (index === -1) return
 
     const options = { index, legacy: SessionTurn.legacy(messages) }
-    // The TUI hides a zero duration, which means the step has not completed.
+    // The CLI hides a zero duration, which means the step has not completed.
     const elapsed = SessionTurn.duration(messages, messages[index], options)
 
     return {

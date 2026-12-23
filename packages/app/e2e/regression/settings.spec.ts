@@ -1155,7 +1155,7 @@ test("providers: OpenCode Console signs in from its method list", async ({ page,
     .getByRole("button", { name: "Connect", exact: true })
     .click()
   const methods = page.getByRole("dialog", { name: "Connect OpenCode Console", exact: true })
-  // The methods come from the integration in the TUI's order: sign-ins first, API keys last.
+  // The methods come from the integration in the CLI's order: sign-ins first, API keys last.
   await expect(methods.locator('[data-action="provider-connect-method"]')).toHaveText([
     "OpenCode Console account",
     "API key (service account)",

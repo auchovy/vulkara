@@ -30,7 +30,6 @@ export type Source = typeof Source.Type
 
 export const Features = Schema.Struct({
   server: Schema.Literal(true).pipe(optional),
-  tui: Schema.Literal(true).pipe(optional),
   rpc: Schema.Literal(true).pipe(optional),
   /** The package exports `./gui-experimental`, the GUI bundle the desktop app loads. */
   gui: Schema.Literal(true).pipe(optional),

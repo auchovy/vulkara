@@ -8,7 +8,7 @@ const workspaceFiles = [
   "packages/session-ui/src/index.ts",
   "packages/session-ui/src/components/markdown.tsx",
   "packages/util/src/path.ts",
-  "packages/tui/src/util/path.ts",
+  "packages/core/src/util/path.ts",
 ]
 
 function fuzzyMatches(query: string, target: string) {
@@ -75,7 +75,7 @@ describe("findFileLink", () => {
     ["markdown.tsx", "packages/session-ui/src/components/markdown.tsx"],
     // Several files end with the name: the shallowest is the one a root-relative link meant.
     ["index.ts", "src/index.ts"],
-    ["util/path.ts", "packages/tui/src/util/path.ts"],
+    ["util/path.ts", "packages/core/src/util/path.ts"],
     ["console.log", undefined],
     ["session-ui/markdown.tsx", undefined],
   ])("%s", async (path, expected) => {

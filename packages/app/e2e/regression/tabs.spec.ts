@@ -987,7 +987,7 @@ test("a remote tab stays busy while a child session runs", async ({ page }) => {
   await expect(tabA.locator('[data-component="activity-ring"]')).toBeHidden()
 })
 
-test("inactive tabs stay busy while work waits in their inbox, and pulse on a new prompt, as in the TUI", async ({
+test("inactive tabs stay busy while work waits in their inbox, and pulse on a new prompt, as in the CLI", async ({
   page,
 }) => {
   const workspace = await openSession(page, {

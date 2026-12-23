@@ -41,10 +41,10 @@ export type Catalog = {
 /** A JSON value, as plugin options in `vulkara.json` hold. */
 export type Json = string | number | boolean | null | readonly Json[] | { readonly [key: string]: Json }
 
-/** A plugin's options from its `vulkara.json` entry, as server and TUI plugins receive them. */
+/** A plugin's options from its `vulkara.json` entry, as server plugins receive them. */
 export type PluginOptions = { readonly [key: string]: Json }
 
-/** The running app. One shape in the window and in main, with the fields server and TUI plugins get in `ctx.app`. */
+/** The running app. One shape in the window and in main, with the fields server plugins get in `ctx.app`. */
 export interface App {
   /** The app's name, `opencode`, as in a server plugin's `ctx.app.name`. */
   readonly name: string
@@ -328,7 +328,7 @@ export interface IpcProvider<S extends IpcSpec> {
  */
 export interface BaseContext {
   /**
-   * The plugin's options from `vulkara.json`, as `ctx.options` in its server and TUI halves. Empty for a built-in.
+   * The plugin's options from `vulkara.json`, as `ctx.options` in its server half. Empty for a built-in.
    *
    * @example
    * ```ts
@@ -338,7 +338,7 @@ export interface BaseContext {
    */
   readonly options: PluginOptions
   /**
-   * The client of the server that runs the plugin, the desktop app's own server, as `context.client` in a TUI plugin.
+   * The client of the server that runs the plugin, the desktop app's own server, as `context.client` in a server plugin.
    * Call the plugin's server part through it. A new client after that server restarts; read it where you call it.
    * While the server is unreachable, every call rejects. A built-in plugin gets a client whose calls all reject.
    *

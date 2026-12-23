@@ -191,7 +191,7 @@ describe("extractPromptFromMessage", () => {
         attachments: [{ name: "report.zip", mime: "application/zip", path: "/repo/report.zip" }],
       },
       files: [
-        // Display-width offsets, as the TUI records them after wide characters.
+        // Display-width offsets, as the CLI records them after wide characters.
         {
           data: "",
           mime: "text/plain",
@@ -239,7 +239,7 @@ describe("extractPromptFromMessage", () => {
       { type: "path", filename: "report.zip", path: "/repo/report.zip" },
     ])
 
-    // Unmentioned file references return as context chips, not mention text, as the TUI keeps them.
+    // Unmentioned file references return as context chips, not mention text, as the CLI keeps them.
     const context = extractPromptContext(message, { directory: "/repo" })
 
     expect(context.files).toEqual([

@@ -335,7 +335,7 @@ function clearSubmission(
   input.adapter.submitted()
 
   if (effect.kind.type === "prompt") {
-    // Like the TUI, sent context goes with the prompt rather than riding along on the next one.
+    // Like the CLI, sent context goes with the prompt rather than riding along on the next one.
     effect.draft.context.forEach((item) => target.context.remove(item.key))
     input.comments.clear()
   }
@@ -671,7 +671,7 @@ async function sendPrompt(
   // selection applies now; a queued follow-up must not reconfigure the turn it
   // waits behind, so it runs with the session selection at delivery time (the
   // intended selection stays recorded in its metadata).
-  // Like the TUI, a staged revert settles after the agent switch and before the model switch and admission. The
+  // Like the CLI, a staged revert settles after the agent switch and before the model switch and admission. The
   // server would otherwise commit it on admission and delete every row from its boundary on, the model switch too.
   const settle = async () => {
     if (session.current()?.revert) await session.api.revert.commit({ sessionID: session.id })

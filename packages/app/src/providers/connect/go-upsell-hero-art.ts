@@ -20,7 +20,7 @@ const PITCH = 8
 // How much light the letters' counters (shadow cells, holes, the gap) take, as a fraction of the strokes'.
 const COUNTER = 0.15
 
-// The Vulkara pixel letters (packages/tui/src/logo.ts `go`): 4×5 units per letter, s = shadow.
+// The Vulkara pixel letters: 4×5 units per letter, s = shadow.
 const GO = ["GGGG.OOOO", "G....O..O", "GsGG.OssO", "GssG.OssO", "GGGG.OOOO"]
 
 const LOGO_COLS = 18

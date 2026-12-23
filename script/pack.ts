@@ -26,7 +26,6 @@ await $`bun install`
 for (const name of [
   "schema",
   "codemode",
-  "theme",
   "ai",
   "util",
   "protocol",
@@ -34,7 +33,6 @@ for (const name of [
   "plugin",
   "plugin-browser",
   "core",
-  "simulation",
   "server",
   "sdk",
   "ui",

@@ -17,7 +17,6 @@ const names = [
   "plugin",
   "plugin-browser",
   "core",
-  "simulation",
   "server",
   "sdk",
 ]

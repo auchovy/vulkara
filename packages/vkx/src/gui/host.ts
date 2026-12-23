@@ -367,8 +367,6 @@ export interface Installed {
   readonly error?: string
   /** A plugin from the config with a server part, which this row's switch leaves running. */
   readonly server?: boolean
-  /** A plugin from the config that also exports `./tui`, which `cli.json` turns off; a built-in has no TUI part. */
-  readonly tui?: boolean
   /** A plugin from the config whose `os` leaves out this system: it never runs here; Extensions › Plugins says so. */
   readonly unsupported?: boolean
 }

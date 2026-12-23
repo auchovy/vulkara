@@ -57,7 +57,7 @@ const importGhostty = () => import("ghostty-web").then(async (mod) => ({ mod, gh
 type Ghostty = { shared?: ReturnType<typeof importGhostty> }
 
 /**
- * Mirrors each session's terminals from its server, like the TUI: the server's list is the only record of which
+ * Mirrors each session's terminals from its server, like the CLI: the server's list is the only record of which
  * terminals exist, refreshed on its terminal events and on every reconnect. Only the selected terminal per session is
  * stored. Each server's support and lists follow the machine in `./machine`; this runs its requests.
  */

@@ -93,7 +93,7 @@ export function DialogMcpSignIn(props: {
     input?.focus({ preventScroll: true })
     void poll()
   })
-  // Like the TUI, dismissing the dialog ends the attempt, so a late browser callback cannot connect the server.
+  // Like the CLI, dismissing the dialog ends the attempt, so a late browser callback cannot connect the server.
   onCleanup(() => {
     disposed = true
     clearTimeout(timer)

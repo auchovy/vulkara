@@ -218,7 +218,7 @@ The language itself offers no `>`, so it cannot be used to write one.
   `for ... | cat` does not parse. Run the pipeline inside the loop body.
 - **Interactive / full-screen programs** (`less`, `vi`/`vim`, `top`, `ssh`, ...).
   stdin is `/dev/null` and no key input is forwarded; the PTY exists so ordinary
-  commands see a terminal (colors, line buffering), not to run a TUI.
+  commands see a terminal (colors, line buffering), not to run full-screen programs.
 - **Heredocs and background jobs.**
 
 ## PTY mode

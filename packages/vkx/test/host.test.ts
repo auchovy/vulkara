@@ -35,12 +35,10 @@ describe("Host.resolve", () => {
     await using plugin = await fixture({
       METAINF: manifest({
         server: "server/main",
-        tui: "tui/main",
         rpc: "rpc/main",
         gui: "gui/main",
       }),
       "server/main.ts": source,
-      "tui/main.tsx": source,
       "rpc/main.ts": source,
       "gui/main.cjs": source,
       // Undeclared conventional names do not load.
@@ -48,7 +46,6 @@ describe("Host.resolve", () => {
     })
     assert.deepEqual(Host.resolve(plugin.target), {
       server: plugin.url("server/main.ts"),
-      tui: plugin.url("tui/main.tsx"),
       rpc: plugin.url("rpc/main.ts"),
       gui: plugin.url("gui/main.cjs"),
     })
@@ -124,13 +121,13 @@ describe("Host.resolve", () => {
   it("returns undefined for a declared entry whose file is missing and has no legacy replacement", async () => {
     await using plugin = await fixture({
       METAINF: manifest({ server: "server/main" }),
-      "tui/index.ts": source,
+      "rpc/index.ts": source,
     })
 
     const resolved = Host.resolve(plugin.target)
     assert.equal(resolved.server, undefined)
-    // The TUI part does have its legacy file, so it resolves while the server part does not.
-    assert.equal(resolved.tui, plugin.url("tui/index.ts"))
+    // The rpc part does have its legacy file, so it resolves while the server part does not.
+    assert.equal(resolved.rpc, plugin.url("rpc/index.ts"))
   })
 
   it("resolves only a CommonJS or JavaScript file as the GUI part", async () => {
@@ -145,19 +142,16 @@ describe("Host.resolve", () => {
   it("resolves a directory with no manifest through the legacy paths and reports each part", async () => {
     await using plugin = await fixture({
       "index.ts": source,
-      "tui/index.tsx": source,
       "rpc/index.ts": source,
       "gui/index.cjs": source,
     })
     assert.deepEqual(Host.resolve(plugin.target), {
       server: plugin.url("index.ts"),
-      tui: plugin.url("tui/index.tsx"),
       rpc: plugin.url("rpc/index.ts"),
       gui: plugin.url("gui/index.cjs"),
       deprecated: [
         { kind: "server", found: "index", expected: "server/main" },
         { kind: "gui", found: "gui/index", expected: "gui/main" },
-        { kind: "tui", found: "tui/index", expected: "tui/main" },
         { kind: "rpc", found: "rpc/index", expected: "rpc/main" },
       ],
     })
@@ -171,7 +165,6 @@ describe("Host.resolve", () => {
     })
     assert.deepEqual(Host.resolve(plugin.target), {
       server: plugin.url("server/main.ts"),
-      tui: undefined,
       rpc: undefined,
       gui: undefined,
     })
@@ -185,7 +178,6 @@ describe("Host.resolve", () => {
     })
     assert.deepEqual(Host.resolve(plugin.target), {
       server: plugin.url("server/index.js"),
-      tui: undefined,
       rpc: undefined,
       gui: undefined,
       deprecated: [{ kind: "server", found: "server/index", expected: "server/main" }],
@@ -210,7 +202,6 @@ describe("Host.resolve", () => {
     // Only the manifest and the legacy file paths count for a local directory.
     assert.deepEqual(Host.resolve(plugin.target), {
       server: plugin.url("index.ts"),
-      tui: undefined,
       rpc: undefined,
       gui: undefined,
       deprecated: [{ kind: "server", found: "index", expected: "server/main" }],
@@ -231,7 +222,6 @@ describe("Host.resolve", () => {
     )
     assert.deepEqual(Host.resolve(plugin.target), {
       server: plugin.url("dist/server.js"),
-      tui: undefined,
       rpc: undefined,
       gui: plugin.url("dist/gui-experimental.cjs"),
       deprecated: [
@@ -243,12 +233,11 @@ describe("Host.resolve", () => {
 
   it("does not return a declared entry whose file is missing, unless a legacy path exists", async () => {
     await using plugin = await fixture({
-      METAINF: manifest({ server: "server/main", tui: "tui/main" }),
+      METAINF: manifest({ server: "server/main", rpc: "rpc/main" }),
       "server/main.ts": source,
     })
     assert.deepEqual(Host.resolve(plugin.target), {
       server: plugin.url("server/main.ts"),
-      tui: undefined,
       rpc: undefined,
       gui: undefined,
     })
@@ -260,7 +249,7 @@ describe("Host.resolve", () => {
       "package.json": JSON.stringify({ name: "@acme/vulkara-gui" }),
     })
     await using named = await fixture({ "package.json": JSON.stringify({ name: "@acme/vulkara-gui" }) })
-    await using unnamed = await fixture({ "tui.tsx": source })
+    await using unnamed = await fixture({ "server.tsx": source })
     await using published = await fixture({ "package.json": JSON.stringify({ name }) }, true)
     assert.equal(Host.packageID(declared.target), name)
     assert.equal(Host.packageID(named.target), "@acme/vulkara-gui")
