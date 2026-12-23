@@ -1,5 +1,5 @@
 ---
-name: codereview
+name: 代码审查
 category: developer-tools
 description: "当用户要求审查代码改动、review 分支 diff 或把守合并质量时使用：以 Linux 内核式的严格标准核对正确性、并发与生命周期、边界条件与多余抽象，只报告确实值得修的问题并给出 P0–P3 严重级别。"
 icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="7" fill="#0f766e"/><circle cx="9.85" cy="9.85" r="5.2" fill="#ccfbf1" stroke="#f8fafc" stroke-width="1.6"/><line x1="13.5" y1="13.5" x2="19.35" y2="19.35" stroke="#f8fafc" stroke-width="1.6" stroke-linecap="round"/></svg>'
