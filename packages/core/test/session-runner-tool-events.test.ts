@@ -510,8 +510,8 @@ test("parses a leading step title out of streamed text and emits it with the tex
     Effect.forEach(
       [
         LLMEvent.textStart({ id: "text" }),
-        LLMEvent.textDelta({ id: "text", text: "<step>排查" }),
-        LLMEvent.textDelta({ id: "text", text: "问题</step>\n正文" }),
+        LLMEvent.textDelta({ id: "text", text: "<|STEP|>排查" }),
+        LLMEvent.textDelta({ id: "text", text: "问题</|STEP|>\n正文" }),
         LLMEvent.textEnd({ id: "text" }),
       ],
       publisher.publish,

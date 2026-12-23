@@ -179,7 +179,7 @@ const assistant = (
   const sameProvider = message.model.providerID === model.providerID
   const sameModel = sameProvider && message.model.id === model.id
   const reuseProviderMetadata = sameModel && message.error === undefined
-  // The parser strips `<step>…</step>` into metadata for the UI; replay the tag so the model keeps seeing
+  // The parser strips `<|STEP|>…</|STEP|>` into metadata for the UI; replay the tag so the model keeps seeing
   // the output contract in its own history.
   const stepTitle = typeof message.metadata?.stepTitle === "string" ? message.metadata.stepTitle.trim() : ""
   const titledIndex = stepTitle === "" ? -1 : message.content.findIndex((item) => item.type === "text")
@@ -195,7 +195,7 @@ const assistant = (
   const content = message.content.flatMap((item, index): Array<AssistantMessage["content"][number]> => {
     if (item.type === "text") {
       const prefix =
-        index === titledIndex && !item.text.trimStart().startsWith("<step>") ? `<step>${stepTitle}</step>\n` : ""
+        index === titledIndex && !item.text.trimStart().startsWith("<|STEP|>") ? `<|STEP|>${stepTitle}</|STEP|>\n` : ""
       return [
         {
           type: "text",
