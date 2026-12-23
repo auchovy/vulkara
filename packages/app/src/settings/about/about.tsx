@@ -12,7 +12,7 @@ import legal from "./legal.svg"
 
 const upstream = "https://github.com/auchovy/vulkara"
 
-const author = "https://github.com/auchovy"
+const author = "https://auchovy.com"
 
 const issues = "https://store.auchovy.com/issues"
 
