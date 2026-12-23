@@ -27,6 +27,7 @@ out-*/
 
 resources/vulkara-cli*
 resources/builtin
+resources/distribution
 resources/sdk
 resources/icons
 resources/*.metainfo.xml
