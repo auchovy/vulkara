@@ -110,7 +110,11 @@ export function Spotlight() {
   const attachment = usePluginAttachment()
 
   // The palette lists libraries the server owns, which nothing else loads until the workspace opens.
-  onMount(() => void libraries.refresh())
+  onMount(() => {
+    void libraries.refresh()
+    // Kobalte's dialog autofocus can run before the field is ready, leaving the previous input focused.
+    queueMicrotask(() => search?.focus())
+  })
   const host = usePluginHost()
   const openFile = createCommandPaletteFileOpener()
 
