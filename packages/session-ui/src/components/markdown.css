@@ -118,6 +118,36 @@
   /* Pretty wrapping would move settled words as each token arrives, so the growing block stays greedy until it completes. */
   &[data-streaming] > [data-markdown-block]:last-child {
     text-wrap-style: auto;
+
+    /* The command-line block cursor trails the newest streamed text and leaves with the stream. It rides the last
+       text element as a pseudo-element so the streamed deltas keep updating the text node in place. The cursor is
+       black in light and white in dark, so it uses the inverse surface token instead of the surrounding text color. */
+    > :is(p, h1, h2, h3, h4, h5, h6):last-child::after,
+    > :is(ul, ol):last-child > li:last-child::after,
+    > blockquote:last-child > :is(p, h1, h2, h3, h4, h5, h6):last-child::after {
+      content: "";
+      display: inline-block;
+      inline-size: 0.55em;
+      block-size: 1em;
+      margin-inline-start: 0.25em;
+      vertical-align: -0.15em;
+      border-radius: 1px;
+      background: var(--v2-background-bg-inverse);
+      pointer-events: none;
+      animation: markdown-cursor-blink 1.1s ease-in-out infinite;
+    }
+
+    > :is(pre, table, [data-component="markdown-code"]):last-child::after {
+      content: "";
+      display: inline-block;
+      inline-size: 0.55em;
+      block-size: 1em;
+      margin-block-start: 4px;
+      border-radius: 1px;
+      background: var(--v2-background-bg-inverse);
+      pointer-events: none;
+      animation: markdown-cursor-blink 1.1s ease-in-out infinite;
+    }
   }
 
   /* Headings: Sized by level, distinguished by color and spacing */
@@ -807,9 +837,28 @@
   }
 }
 
+@keyframes markdown-cursor-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+
 :root[data-motion="reduce"] {
   [data-component="markdown"] :is([data-markdown-word], code)[data-markdown-enter] {
     animation: none;
+  }
+
+  [data-component="markdown"][data-streaming] > [data-markdown-block]:last-child {
+    > :is(p, h1, h2, h3, h4, h5, h6):last-child::after,
+    > :is(ul, ol):last-child > li:last-child::after,
+    > blockquote:last-child > :is(p, h1, h2, h3, h4, h5, h6):last-child::after,
+    > :is(pre, table, [data-component="markdown-code"]):last-child::after {
+      animation: none;
+    }
   }
 
   [data-component="markdown"] :not(pre) > code[data-inline-code-kind="path"] {

@@ -198,6 +198,32 @@ story("keeps the text node of a streamed paragraph across deltas", async ({ page
   expect(result.startsWith).toBe(true)
 })
 
+story("shows a block cursor after the streamed text and removes it once the stream settles", async ({ page }) => {
+  await page.evaluate(async (fixture) => {
+    const { mountMarkdown } = await import(fixture)
+    await mountMarkdown({ text: "Checking the stream", streaming: true })
+  }, fixture)
+  const markdown = page.locator('[data-testid="markdown-fixture"] [data-component="markdown"]')
+  const paragraph = markdown.locator("p")
+  await expect(paragraph).toHaveText("Checking the stream")
+  expect(await paragraph.evaluate((node) => getComputedStyle(node, "::after").animationName)).toBe(
+    "markdown-cursor-blink",
+  )
+  expect(await paragraph.evaluate((node) => getComputedStyle(node, "::after").backgroundColor)).toBe(
+    "rgb(22, 22, 22)",
+  )
+
+  await page.evaluate(() => document.documentElement.setAttribute("data-color-scheme", "dark"))
+  expect(await paragraph.evaluate((node) => getComputedStyle(node, "::after").backgroundColor)).toBe(
+    "rgb(255, 255, 255)",
+  )
+  await page.evaluate(() => document.documentElement.removeAttribute("data-color-scheme"))
+
+  await page.locator('[aria-label="Streaming"]').uncheck()
+  await expect(markdown).not.toHaveAttribute("data-streaming")
+  expect(await paragraph.evaluate((node) => getComputedStyle(node, "::after").content)).toBe("none")
+})
+
 story("settles a streamed reply into the same DOM a completed render builds", async ({ page }) => {
   const deltas = streamedDeltas()
   const last = deltas[deltas.length - 1]!
