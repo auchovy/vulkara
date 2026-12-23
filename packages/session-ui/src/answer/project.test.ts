@@ -207,7 +207,6 @@ describe("answer projection", () => {
       } satisfies SessionMessageInfo,
     ])
 
-    expect(snapshot.turns.get(1)?.answering).toBe(false)
     expect(snapshot.turns.get(1)?.foldable).toBe(false)
   })
 
@@ -598,7 +597,7 @@ describe("answer projection", () => {
     expect(afterFinal.turns.get(1)?.status).toBe("open")
   })
 
-  test("starts folding a running turn's process when its closing answer streams", () => {
+  test("keeps a running turn's process open while its answer streams and folds once it settles", () => {
     const snapshot = projectTimeline([
       user("msg_1", "go", 1),
       assistant("msg_2", 2, [reasoning("thinking"), tool("tool_1")], 5),
@@ -606,10 +605,8 @@ describe("answer projection", () => {
     ])
 
     expect(snapshot.turns.get(1)?.status).toBe("open")
-    expect(snapshot.turns.get(1)?.answering).toBe(true)
-    expect(snapshot.turns.get(1)?.foldable).toBe(true)
+    expect(snapshot.turns.get(1)?.foldable).toBe(false)
 
-    // A finished answer keeps the process folded while the idle marker is still on its way.
     const finished = projectTimeline([
       user("msg_1", "go", 1),
       assistant("msg_2", 2, [reasoning("thinking"), tool("tool_1")], 5),
@@ -617,7 +614,17 @@ describe("answer projection", () => {
     ])
 
     expect(finished.turns.get(1)?.status).toBe("open")
-    expect(finished.turns.get(1)?.answering).toBe(true)
+    expect(finished.turns.get(1)?.foldable).toBe(false)
+
+    const settled = projectTimeline([
+      user("msg_1", "go", 1),
+      assistant("msg_2", 2, [reasoning("thinking"), tool("tool_1")], 5),
+      assistant("msg_3", 6, [text("streamed answer")], 8),
+      { id: "msg_idle", type: "idle", outcome: "succeeded", time: { created: 9 } } satisfies SessionMessageInfo,
+    ])
+
+    expect(settled.turns.get(1)?.status).toBe("closed")
+    expect(settled.turns.get(1)?.foldable).toBe(true)
   })
 
   test("does not fold a running turn while a later step follows the answer", () => {
@@ -628,7 +635,7 @@ describe("answer projection", () => {
     ])
 
     expect(snapshot.turns.get(1)?.status).toBe("open")
-    expect(snapshot.turns.get(1)?.answering).toBe(false)
+    expect(snapshot.turns.get(1)?.foldable).toBe(false)
   })
 
   // The idle marker closes a busy period, not the turn: a doorbell successor (a background job settling,

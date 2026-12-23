@@ -787,7 +787,7 @@ export function AnswerPage(props: AnswerPageProps) {
     if (!entry || entry.kind !== "fold" || !key) return false
     const value = snapshot().turns.get(entry.turn)
 
-    if (!value || (value.status !== "closed" && !value.answering)) return false
+    if (!value || value.status !== "closed") return false
     const explicit = folded[key]
 
     if (explicit !== undefined) return explicit
@@ -1395,7 +1395,7 @@ function FoldRow(props: {
   onToggle: () => void
   hydrateStep?: (messageIDs: readonly string[]) => void
 }) {
-  const expandable = () => props.turn.status === "closed" || props.turn.answering
+  const expandable = () => props.turn.status === "closed"
   const open = () => (expandable() ? props.open : true)
 
   // A stretch a steered prompt interrupted already did its work; what the run is doing now lives in the stretch below
@@ -1445,10 +1445,10 @@ function FoldRow(props: {
 
   return (
     <section data-slot="answer-fold" data-turn={props.turn.turn} data-state={state()} class="flex flex-col">
-      <Show when={props.closing && props.turn.status === "open" && !props.turn.answering}>
+      <Show when={props.closing && props.turn.status === "open"}>
         <RunningStatus elapsedMs={elapsedMs()} state={hasOutput() ? "working" : "loading"} />
       </Show>
-      <Show when={!props.closing || props.turn.status !== "open" || props.turn.answering}>
+      <Show when={!props.closing || props.turn.status !== "open"}>
         <RunHeader
           state={state()}
           elapsedMs={props.closing ? elapsedMs() : undefined}

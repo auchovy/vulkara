@@ -390,7 +390,6 @@ function reuseTurn(previous: TimelineTurn | undefined, next: TimelineTurn): Time
     previous.hasProcess === next.hasProcess &&
     previous.processStart === next.processStart &&
     previous.foldable === next.foldable &&
-    previous.answering === next.answering &&
     previous.interleaved === next.interleaved &&
     previous.startedAt === next.startedAt &&
     previous.completedAt === next.completedAt &&
@@ -919,26 +918,9 @@ export function projectTimeline(
     const status: TimelineTurn["status"] = draft.failure ?? (!lastTurn || draft.idle === true ? "closed" : "open")
 
     const process = draft.nodes.filter((node) => node.groupTree === "process")
-    // An open turn's closing answer can stream before the server marks the turn idle. Its text is the tail
-    // reply in a message that called no tools, with no later work after it; any other reply is a step's
-    // own commentary and must not fold the process under it.
-    const answerIndex = answer === undefined ? -1 : draft.nodes.indexOf(answer)
-
-    const answering =
-      status === "open" &&
-      answer !== undefined &&
-      process.length > 0 &&
-      answer.messageID !== undefined &&
-      !toolMessages.has(answer.messageID) &&
-      !stepTitles.has(answer.messageID) &&
-      draft.nodes
-        .slice(answerIndex + 1)
-        .every(
-          (node) =>
-            node.payload.kind !== "assistant" && node.payload.kind !== "tool" && node.payload.kind !== "reasoning",
-        )
-
-    const foldable = (status === "closed" || answering) && answer !== undefined && process.length > 0
+    // Only a settled turn folds its process: an open turn's text is still step output rather than the final
+    // answer, so the reader keeps seeing the steps while the answer streams.
+    const foldable = status === "closed" && answer !== undefined && process.length > 0
     const inputs = draft.nodes.filter((node) => node.payload.kind === "input")
     const firstInput = inputs[0]
     // Where each steered prompt cuts the process: how many rows were already laid out above it.
@@ -1157,7 +1139,6 @@ export function projectTimeline(
         hasProcess: process.length > 0,
         processStart: process[0]?.key ?? null,
         foldable,
-        answering,
         interleaved: inputs.length > 1,
         startedAt: draft.startedAt,
         completedAt: draft.completedAt,
