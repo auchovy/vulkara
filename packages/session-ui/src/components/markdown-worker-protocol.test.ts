@@ -114,6 +114,6 @@ test("rebuilds each streamed projection from the blocks that changed", () => {
 })
 
 test("prefixes pending and dispatched block keys with the component owner", () => {
-  expect(markdownBlockKey("owner", "message", 2, "code")).toBe("owner:message:2:code")
-  expect(markdownBlockKey("owner", undefined, 2, "code")).toBe("owner:block:2")
+  expect(markdownBlockKey("owner", "message", 2)).toBe("owner:message:2")
+  expect(markdownBlockKey("owner", undefined, 2)).toBe("owner:block:2")
 })

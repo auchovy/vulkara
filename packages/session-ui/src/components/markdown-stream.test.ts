@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { canReusePendingBlock } from "./markdown-projection"
+import { canReusePendingBlock, pendingProjection } from "./markdown-projection"
 import { project, stream } from "./markdown-stream"
 
 describe("markdown stream", () => {
@@ -194,17 +194,44 @@ describe("markdown stream", () => {
     ])
   })
 
-  test("only reuses pending blocks with compatible identity and content", () => {
+  test("only reuses pending blocks with identical content", () => {
     expect(
       canReusePendingBlock({ mode: "full", raw: "First\n\n" }, { mode: "full", raw: "# Inserted\n\n", src: "" }),
     ).toBe(false)
     expect(
-      canReusePendingBlock({ mode: "code", raw: "```ts\none" }, { mode: "code", raw: "```ts\none two", src: "" }),
+      canReusePendingBlock({ mode: "full", raw: "one", src: "one" }, { mode: "full", raw: "one", src: "one" }),
     ).toBe(true)
+    expect(
+      canReusePendingBlock({ mode: "full", raw: "one", src: "one" }, { mode: "full", raw: "one", src: "two" }),
+    ).toBe(false)
+    expect(
+      canReusePendingBlock({ mode: "code", raw: "```ts\none" }, { mode: "code", raw: "```ts\none two", src: "" }),
+    ).toBe(false)
     expect(canReusePendingBlock({ mode: "live", raw: "partial" }, { mode: "live", raw: "partial text", src: "" })).toBe(
-      true,
+      false,
     )
+    expect(canReusePendingBlock({ mode: "live", raw: "same" }, { mode: "live", raw: "same", src: "same" })).toBe(true)
     expect(canReusePendingBlock({ mode: "code", raw: "```ts\none" }, { mode: "live", raw: "one", src: "" })).toBe(false)
+  })
+
+  test("extends an open live or code tail and starts a new block after a settled one", () => {
+    const live = project(undefined, "[docs][1]\n\n[1]: https://example.com", true)
+    const next = pendingProjection(`${live.text} more`, live)
+
+    expect(next.blocks).toEqual([
+      { raw: "[docs][1]\n\n[1]: https://example.com more", src: "[docs][1]\n\n[1]: https://example.com more", mode: "live" },
+    ])
+
+    const openCode = project(undefined, "```ts\nconst x = 1", true)
+    expect(pendingProjection(`${openCode.text}\nconst y = 2`, openCode).blocks).toEqual([
+      { raw: "```ts\nconst x = 1\nconst y = 2", src: "const x = 1\nconst y = 2", mode: "code", language: "ts" },
+    ])
+
+    const settled = project(undefined, "Done.\n\nnext", true)
+    expect(pendingProjection(`${settled.text} more`, settled).blocks).toEqual([
+      { raw: "Done.\n\n", src: "Done.\n\n", mode: "full" },
+      { raw: "next more", src: "next more", mode: "live" },
+    ])
   })
 
   test("appends plain code deltas without reprojecting frozen blocks", () => {

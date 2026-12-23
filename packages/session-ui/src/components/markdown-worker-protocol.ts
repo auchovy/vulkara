@@ -48,8 +48,9 @@ export function applyProjectionBlocks(previous: Block[] | undefined, from: numbe
   return [...(previous ?? []).slice(0, from), ...blocks]
 }
 
-export function markdownBlockKey(owner: string, cacheKey: string | undefined, index: number, mode: string) {
-  return `${owner}:${cacheKey ? `${cacheKey}:${index}:${mode}` : `block:${index}`}`
+export function markdownBlockKey(owner: string, cacheKey: string | undefined, index: number) {
+  // Mode is not part of the key: a block that settles while streaming must keep its DOM node.
+  return `${owner}:${cacheKey ? `${cacheKey}:${index}` : `block:${index}`}`
 }
 
 export function applyMarkdownWorkerResponse(

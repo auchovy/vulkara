@@ -18,7 +18,7 @@ import { Icon } from "@vulkara/ui/icon"
 import { IconButton } from "@vulkara/ui/icon-button"
 import { Tooltip } from "@vulkara/ui/tooltip"
 import { parseSmallMarkdown } from "@vulkara/ui/context/marked-base"
-import { canReusePendingBlock, completedProjection } from "./markdown-projection"
+import { canReusePendingBlock, completedProjection, pendingProjection } from "./markdown-projection"
 import type { Block, Projection } from "./markdown-stream"
 import {
   disposeMarkdownProjection,
@@ -722,44 +722,28 @@ function initialResult(
 
       if (block.mode !== "full") touchCachedMarkdown(cacheKey, cached)
 
-      return [{ key: `${owner}:${cacheKey}`, mode: block.mode, ...cached }]
+      return [{ key: markdownBlockKey(owner, key, index), mode: block.mode, ...cached }]
     })
 
     if (blocks.length === projection.blocks.length) return { text, blocks, ready: true }
   }
+
+  const parsed = isServer ? undefined : parseSmallMarkdown(text)
 
   return {
     text,
     ready: false,
     blocks: [
       {
-        key: "initial",
+        key: markdownBlockKey(owner, key, 0),
         mode: "full",
         raw: text,
-        hash: checksum(text) ?? "",
-        html: fallback(text),
+        // Distinct from the parsed block's checksum so the first real render never gets skipped as unchanged.
+        hash: `fallback:${text.length}`,
+        html: parsed ? sanitizeMarkdown(parsed) : fallback(text),
       },
     ],
   }
-}
-
-function pendingProjection(text: string, previous?: Projection): Projection {
-  // Keep the last projection's block structure while it trails the latest text, appending only the new tail.
-  // Falling back to one block per delta changes every block key and makes the whole answer rebuild each token.
-  if (previous && text.startsWith(previous.text)) {
-    const last = previous.blocks[previous.blocks.length - 1]
-
-    if (last) {
-      const delta = text.slice(previous.text.length)
-      const blocks = previous.blocks.slice()
-
-      blocks[blocks.length - 1] = { ...last, raw: last.raw + delta, src: last.src + delta }
-
-      return { text, blocks }
-    }
-  }
-
-  return { text, blocks: text ? [{ raw: text, src: text, mode: "live" }] : [] }
 }
 
 export { hasMarkdownSyntax } from "./markdown-syntax"
@@ -892,7 +876,7 @@ export function Markdown(
 
       const render = async (block: Block, index: number): Promise<RenderedBlock> => {
         const key = base ? `${base}:${index}:${block.mode}` : undefined
-        const blockKey = markdownBlockKey(owner, src.key, index, block.mode)
+        const blockKey = markdownBlockKey(owner, src.key, index)
 
         if (block.mode === "code") {
           const cached = completedCode.get(blockKey)
@@ -979,7 +963,7 @@ export function Markdown(
                   ready: true,
                   blocks: [
                     {
-                      key: base ?? "fallback",
+                      key: markdownBlockKey(owner, src.key, 0),
                       mode: "full" as const,
                       raw: src.text,
                       hash: checksum(src.text) ?? "",
@@ -1233,13 +1217,13 @@ function pendingBlocks(
 
   if (!projection || result.text === projection.text) return result.blocks
 
-  const initial = result.blocks.length === 1 && result.blocks[0]?.key === "initial"
+  const initial = !result.ready && result.blocks.length === 1 && result.blocks[0]?.raw === result.text
 
   return projection.blocks.map((block, index) => {
     const current = initial ? undefined : result.blocks[index]
 
     if (current && canReusePendingBlock(current, block)) return current
-    const key = markdownBlockKey(owner, cacheKey, index, block.mode)
+    const key = markdownBlockKey(owner, cacheKey, index)
 
     if (block.mode !== "code") {
       // A plain-text stand-in has no paragraph or list structure, so its height differs from the parsed block and the
@@ -1251,7 +1235,8 @@ function pendingBlocks(
         key,
         mode: block.mode,
         raw: block.raw,
-        hash: String(block.raw.length),
+        // Prefixed so a pending block never matches the parsed block's checksum and skips the real render.
+        hash: `pending:${checksum(block.src) ?? block.raw.length}`,
         html: parsed ? sanitizeMarkdown(parsed) : fallback(block.src),
       }
     }
@@ -1341,6 +1326,8 @@ function updateBlock(
   }
 
   if (block.mode === "live") {
+    // The node may still hold a static full render with code hosts; release them before replacing its children.
+    if (!rendered) disposeCodeHosts(next)
     next.replaceChildren()
     renderedMarkdown.set(next, {
       renderer: createMarkdownRenderer(next, source),
