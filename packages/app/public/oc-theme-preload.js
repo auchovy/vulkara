@@ -2,7 +2,7 @@
   var key = "vulkara-theme-id"
   var themeId = localStorage.getItem(key) || "oc-2"
 
-  var scheme = localStorage.getItem("vulkara-color-scheme") || "system"
+  var scheme = localStorage.getItem("vulkara-color-scheme") || "light"
   var isDark = scheme === "dark" || (scheme === "system" && matchMedia("(prefers-color-scheme: dark)").matches)
   var mode = isDark ? "dark" : "light"
 

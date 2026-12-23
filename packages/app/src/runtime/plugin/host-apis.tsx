@@ -117,7 +117,6 @@ export function createHostApis() {
   // The session screen's breakpoint, negated, so no fractional width is both narrow and desktop.
   const desktop = createMediaQuery("(min-width: 768px)")
   const narrow = () => !desktop()
-  const systemDark = createMediaQuery("(prefers-color-scheme: dark)")
   const [attached, setAttached] = createSignal<Attached>()
   const removed = new Set<(value: { server: string; directory: string }) => void>()
   const memory = new Map<string, ReturnType<Storage["memory"]>>()
@@ -323,10 +322,10 @@ export function createHostApis() {
       direction: language.direction,
       setDirection: language.setDirection,
     }),
-    // Before the interface mounts, the default mono font and the system's color scheme.
+    // Before the interface mounts, the default mono font and the default light color scheme.
     appearance: () => ({
       font: () => current()?.font() ?? resolvedFontFamily("terminal", undefined),
-      mode: () => current()?.mode() ?? (systemDark() ? "dark" : "light"),
+      mode: () => current()?.mode() ?? "light",
     }),
     router: () => ({
       routing: () => current()?.routing() ?? false,

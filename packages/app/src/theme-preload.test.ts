@@ -23,6 +23,7 @@ beforeEach(() => {
 describe("theme preload", () => {
   test.each([
     { stored: undefined, systemDark: false, scheme: "light" },
+    { stored: undefined, systemDark: true, scheme: "light" },
     { stored: "dark", systemDark: false, scheme: "dark" },
     { stored: "light", systemDark: true, scheme: "light" },
     { stored: "system", systemDark: true, scheme: "dark" },
