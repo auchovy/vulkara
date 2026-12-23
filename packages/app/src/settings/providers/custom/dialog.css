@@ -310,10 +310,6 @@
   white-space: nowrap;
 }
 
-.settings-provider-dialog-models-filter {
-  width: 200px;
-}
-
 .settings-provider-dialog-models-count {
   color: var(--v2-text-text-faint);
   font-variant-numeric: tabular-nums;

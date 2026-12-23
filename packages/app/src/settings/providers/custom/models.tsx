@@ -144,7 +144,6 @@ export function ProviderModelPicker(props: {
           value={store.scope}
           // SAFETY: the control's value space is exactly the two items it renders below.
           onChange={(value) => value && setStore("scope", value as "all" | "selected")}
-          class="settings-provider-dialog-models-filter"
         >
           <SegmentedControlItem value="all">
             {language.t("settings.providers.custom.models.filter.all")}
