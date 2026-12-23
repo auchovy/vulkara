@@ -96,8 +96,16 @@ export const layer = Layer.effect(
       }),
       changes: () =>
         Stream.merge(
-          // Any config change can add, remove, or reorder a `plugins` entry, so a saved document must re-scan too.
-          config.changes().pipe(Stream.map(() => undefined)),
+          // A saved document reaches the supervisor as Config's Event.Updated; from the raw file feed only its plugin
+          // source directories matter, so edits to unrelated files under a config root cannot reload plugins.
+          config.changes().pipe(
+            Stream.filterEffect((update) =>
+              Effect.map(config.entries(), (entries) =>
+                ConfigEntryObserver.isDirectorySource(entries, update.path, PluginSourceDirectory.names),
+              ),
+            ),
+            Stream.map(() => undefined),
+          ),
           Stream.fromPubSub(configuredChanges),
         ),
     })

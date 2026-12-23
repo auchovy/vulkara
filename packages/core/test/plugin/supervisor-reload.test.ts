@@ -249,6 +249,59 @@ describe("PluginSupervisor reload", () => {
     )
   })
 
+  it.live("ignores updates to unrelated files under a config root", () =>
+    Effect.gen(function* () {
+      const directory = yield* tmpdirScoped()
+      const file = path.join(directory.path, ".vulkara/plugins/greeter.ts")
+      yield* Effect.promise(async () => {
+        await Bun.write(file, greeter("greet-v1"))
+        await fs.utimes(file, new Date(0), new Date(0))
+      })
+      const entered = yield* Deferred.make<void>()
+      const gate = yield* Deferred.make<void>()
+      const sdk = yield* SdkPlugins.Service
+      yield* sdk.register(
+        define({
+          id: "gated",
+          effect: () => Deferred.succeed(entered, undefined).pipe(Effect.andThen(Deferred.await(gate))),
+        }),
+      )
+      const watcher = yield* Watcher.Test
+      const locations = yield* LocationServiceMap.Service
+      yield* Effect.gen(function* () {
+        const plugins = yield* Plugin.Service
+        const commands = yield* Command.Service
+        yield* Deferred.await(entered)
+        // Runtime data lives under the home project's `.vulkara` too; its writes must not reload plugins.
+        yield* Effect.promise(async () => {
+          await Bun.write(file, greeter("greet-v2"))
+          await fs.utimes(file, new Date(), new Date())
+        })
+        yield* watcher.emit({
+          path: path.join(directory.path, ".vulkara/webright/ChromeFeatureState"),
+          type: "update",
+        })
+        const ready = yield* plugins.awaitActivation.pipe(Effect.forkScoped({ startImmediately: true }))
+        yield* Deferred.succeed(gate, undefined)
+        yield* settle(() => ready.pollUnsafe() !== undefined)
+        yield* Fiber.join(ready)
+        expect(yield* commands.get("greet-v1")).toBeDefined()
+        expect(yield* commands.get("greet-v2")).toBeUndefined()
+
+        // The plugin source feed stays live after unrelated updates.
+        yield* watcher.emit({ path: file, type: "update" })
+        yield* commands.get("greet-v2").pipe(
+          Effect.flatMap((command) => (command ? Effect.void : Effect.fail("activation pending"))),
+          Effect.retry({ times: 80, schedule: Schedule.spaced("25 millis") }),
+        )
+        expect(yield* commands.get("greet-v1")).toBeUndefined()
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(locations.get(Location.Ref.make({ directory: AbsolutePath.make(directory.path) }))),
+      )
+    }),
+  )
+
   it.live("keeps the running generation when an updated local plugin fails to import", () =>
     Effect.gen(function* () {
       const directory = yield* tmpdirScoped()
