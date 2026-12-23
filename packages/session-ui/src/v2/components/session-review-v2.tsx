@@ -10,7 +10,6 @@ import { ResizeHandle } from "@vulkara/ui/resize-handle"
 import { useLocale } from "@kobalte/core/i18n"
 import { makeEventListener } from "@solid-primitives/event-listener"
 import { Show, createEffect, createMemo, createSignal, type JSX } from "solid-js"
-import { getWorkerPool } from "../../pierre/worker"
 import { SessionFilePanelV2, SessionFilePanelV2Empty } from "./session-file-panel-v2"
 
 export const SESSION_REVIEW_V2_SIDEBAR_WIDTH_DEFAULT = 240
@@ -161,10 +160,6 @@ export function SessionReviewV2(props: SessionReviewV2Props) {
   const locale = useLocale()
   let previousButton: HTMLButtonElement | undefined
   let nextButton: HTMLButtonElement | undefined
-
-  createEffect(() => {
-    getWorkerPool()
-  })
 
   const fileIndex = () => {
     const files = props.files

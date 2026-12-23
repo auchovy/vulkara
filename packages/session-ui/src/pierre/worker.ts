@@ -6,12 +6,9 @@ function createPool(lineDiffType: "none" | "word-line") {
   const pool = new WorkerPoolManager(
     {
       workerFactory: () => new Worker(DiffsWorkerUrl, { type: "module" }),
-      // poolSize defaults to 8. More workers = more parallelism but
-      // also more memory. Too many can actually slow things down.
-      // NOTE: 2 is probably better for Vulkara, as I think 8 might be
-      // a bit overkill, especially because Safari has a significantly slower
-      // boot up time for workers
-      poolSize: 2,
+      // Every worker is a full isolate with its own highlighter and lexers. One keeps diffs highlighted while
+      // avoiding a second permanently resident copy.
+      poolSize: 1,
     },
     {
       ...highlightOptions,

@@ -63,6 +63,11 @@ const make = Effect.fn("DesktopCli.resolve")(function* () {
         command: [
           // Electron's executable is not Bun, and Windows may not resolve the Bun shim through PATH.
           process.env.VULKARA_DESKTOP_BUN ?? "bun",
+          // The dev CLI runs TypeScript sources directly, so its JSC heap is large; --smol collects more often
+          // instead of holding reserved pages for the lifetime of the process, and the cap scales JSC's
+          // growth heuristics down instead of reserving a multi-GB heap.
+          "--smol",
+          "--max-old-space-size=192",
           "run",
           "--cwd",
           development,

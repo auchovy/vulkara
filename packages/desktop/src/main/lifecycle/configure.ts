@@ -25,6 +25,9 @@ export function configureApplication() {
   app.setName(APP_NAME)
   app.setAppUserModelId(APP_ID)
   app.commandLine.appendSwitch("proxy-bypass-list", "<-loopback>")
+  // V8 defaults to a multi-GB old space in renderers, so garbage from long timelines piles up to hundreds of MB
+  // before a full GC runs. Cap it and favor smaller code and heap pages; live heaps stay near 100MB.
+  app.commandLine.appendSwitch("js-flags", "--max-old-space-size=256 --optimize-for-size")
   const features = app.commandLine.getSwitchValue("enable-features")
   app.commandLine.appendSwitch("enable-features", features ? `${jsCallStackFeature},${features}` : jsCallStackFeature)
 

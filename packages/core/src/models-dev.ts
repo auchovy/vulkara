@@ -15,7 +15,6 @@ import { AISDKNative } from "./aisdk-native.js"
 import { Provider } from "./provider.js"
 import { Variant } from "./variant.js"
 import { KV } from "./kv.js"
-import snapshotText from "./models-dev/snapshot.txt" with { type: "text" }
 import { isV1, toV2 } from "./models-dev/v1.js"
 
 // Only the fields vulkara reads are decoded. Unknown keys are ignored, and a model that
@@ -505,11 +504,14 @@ export const decodeSnapshot = (text: string) => decodeCatalog(text).pipe(Effect.
 // isolate: the snapshot is a multi-MB module-level constant and one isolate can
 // host many runtimes (Cloudflare colocates Durable Object instances), so
 // per-runtime decoding would multiply the cost.
+// The snapshot is loaded only when no cached catalog exists: importing it at module scope keeps its multi-MB
+// text and module record resident even when the KV cache serves every boot.
 let bundledCache: readonly Snapshot[] | undefined
 const bundledSnapshot = Effect.suspend(() =>
   bundledCache
     ? Effect.succeed(bundledCache)
-    : decodeSnapshot(snapshotText).pipe(
+    : Effect.promise(() => import("./models-dev/snapshot.txt", { with: { type: "text" } })).pipe(
+        Effect.flatMap(({ default: text }) => decodeSnapshot(text)),
         Effect.map((snapshot) => {
           bundledCache = snapshot
           return bundledCache

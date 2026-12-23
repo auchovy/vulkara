@@ -71,11 +71,15 @@ export default defineConfig(async ({ command }) => {
       },
       build: {
         ...outputDir("main"),
-        minify: command === "build",
+        // The main process keeps its parsed script source for its whole lifetime; minify dev builds too.
+        minify: true,
         rolldownOptions: {
           input: { index: "src/main/index.ts" },
           output: {
             format: "es",
+            // V8 stores a script's source as UTF-16 whenever it contains one non-ASCII character, doubling the
+            // memory of every bundle that has a localized string. Escaping keeps it one byte per character.
+            charset: "ascii",
             // DesktopPaths resolves resources from the main output directory,
             // including when the lazy desktop entry shares it with other chunks.
             chunkFileNames: "[name]-[hash].js",
@@ -149,13 +153,17 @@ export default defineConfig(async ({ command }) => {
       root: "src/renderer",
       build: {
         ...outputDir("renderer"),
-        minify: command === "build",
+        // The bundled dev build keeps every module's source in the renderer heap; minifying it cuts tens of MB
+        // of script source and bytecode without changing the served modules.
+        minify: true,
         sourcemap: true,
         rolldownOptions: {
           input: {
             main: "src/renderer/index.html",
           },
           output: {
+            // See the main output: one non-ASCII character makes V8 keep the whole script source as UTF-16.
+            charset: "ascii",
             codeSplitting: {
               groups: [{ name: (id) => (initialGraph.has(id) ? "app" : null), priority: 10 }],
             },

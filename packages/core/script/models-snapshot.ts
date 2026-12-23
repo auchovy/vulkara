@@ -37,22 +37,30 @@ const Catalog = Schema.fromJsonString(
   ),
 )
 
+// V8 and JSC both keep a string as UTF-16 when it contains one non-ASCII character, doubling the memory of
+// the whole catalog. JSON escapes decode to the same text, so the file stays valid and one byte per character.
+function asciiJson(json: string) {
+  return json.replace(/[\u007f-\uffff]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`)
+}
+
 function trim(text: string) {
   const catalog = Schema.decodeUnknownSync(Catalog)(text)
-  return JSON.stringify(
-    Object.fromEntries(
-      Object.entries(catalog).map(([id, provider]) => [
-        id,
-        {
-          ...provider,
-          models: Object.fromEntries(
-            Object.entries(provider.models).map(([modelID, model]) => [
-              modelID,
-              Object.fromEntries(Object.entries(model).filter(([key]) => !UNUSED_MODEL_FIELDS.has(key))),
-            ]),
-          ),
-        },
-      ]),
+  return asciiJson(
+    JSON.stringify(
+      Object.fromEntries(
+        Object.entries(catalog).map(([id, provider]) => [
+          id,
+          {
+            ...provider,
+            models: Object.fromEntries(
+              Object.entries(provider.models).map(([modelID, model]) => [
+                modelID,
+                Object.fromEntries(Object.entries(model).filter(([key]) => !UNUSED_MODEL_FIELDS.has(key))),
+              ]),
+            ),
+          },
+        ]),
+      ),
     ),
   )
 }
@@ -61,7 +69,7 @@ async function validateModelsSnapshot(text: string) {
   const providers = (await Effect.runPromise(ModelsDev.decodeSnapshot(text))).length
   if (providers < MINIMUM_PROVIDERS)
     throw new Error(`models.dev catalog has ${providers} providers, expected at least ${MINIMUM_PROVIDERS}`)
-  return { text, providers }
+  return { text: asciiJson(text), providers }
 }
 
 export async function bundledModelsSnapshot() {
