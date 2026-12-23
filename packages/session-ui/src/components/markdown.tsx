@@ -708,7 +708,6 @@ function initialResult(
   key: string | undefined,
   projection: Projection,
   owner: string,
-  deferUntilReady: boolean | undefined,
 ): RenderResult {
   if (!text) return { text, blocks: [], ready: true }
   const base = key ?? checksum(text)
@@ -729,8 +728,6 @@ function initialResult(
     if (blocks.length === projection.blocks.length) return { text, blocks, ready: true }
   }
 
-  if (deferUntilReady) return { text, blocks: [], ready: false }
-
   return {
     text,
     ready: false,
@@ -746,7 +743,22 @@ function initialResult(
   }
 }
 
-function pendingProjection(text: string): Projection {
+function pendingProjection(text: string, previous?: Projection): Projection {
+  // Keep the last projection's block structure while it trails the latest text, appending only the new tail.
+  // Falling back to one block per delta changes every block key and makes the whole answer rebuild each token.
+  if (previous && text.startsWith(previous.text)) {
+    const last = previous.blocks[previous.blocks.length - 1]
+
+    if (last) {
+      const delta = text.slice(previous.text.length)
+      const blocks = previous.blocks.slice()
+
+      blocks[blocks.length - 1] = { ...last, raw: last.raw + delta, src: last.src + delta }
+
+      return { text, blocks }
+    }
+  }
+
   return { text, blocks: text ? [{ raw: text, src: text, mode: "live" }] : [] }
 }
 
@@ -757,12 +769,11 @@ export function Markdown(
     text: string
     cacheKey?: string
     streaming?: boolean
-    deferUntilReady?: boolean
     class?: string
     classList?: Record<string, boolean>
   },
 ) {
-  const [local, others] = splitProps(props, ["text", "cacheKey", "streaming", "deferUntilReady", "class", "classList"])
+  const [local, others] = splitProps(props, ["text", "cacheKey", "streaming", "class", "classList"])
   const i18n = useI18n()
   const markdown = useMarkdown()
   const previewImages = createImagePreview()
@@ -814,13 +825,12 @@ export function Markdown(
 
   const currentProjection = () => {
     if (!(local.streaming ?? false) && !streamed) return completedProjection(local.text)
-    const value = projection.latest
+
+    const value = projection.state === "errored" ? undefined : projection.latest
 
     if (value?.text === local.text) return value
 
-    if (value?.text) return value
-
-    return pendingProjection(local.text)
+    return pendingProjection(local.text, value)
   }
 
   const initial = initialResult(
@@ -828,7 +838,6 @@ export function Markdown(
     local.cacheKey,
     local.streaming ? pendingProjection(local.text) : completedProjection(local.text),
     owner,
-    local.deferUntilReady,
   )
 
   const [html] = createResource(
@@ -839,7 +848,17 @@ export function Markdown(
           key: local.cacheKey,
           projection: pendingProjection(local.text),
         }
-      const value = !(local.streaming ?? false) && !streamed ? completedProjection(local.text) : projection.latest
+
+      if (!(local.streaming ?? false) && !streamed)
+        return {
+          text: local.text,
+          key: local.cacheKey,
+          projection: completedProjection(local.text),
+        }
+
+      if (projection.state === "errored") return
+
+      const value = projection.latest
 
       if (!value || value.text !== local.text) return
 
@@ -985,7 +1004,7 @@ export function Markdown(
     const container = root()
     const result = html.latest ?? html()
     const projected = currentProjection()
-    const content = local.text ? pendingBlocks(result, projected, local.cacheKey, owner, local.deferUntilReady) : []
+    const content = local.text ? pendingBlocks(result, projected, local.cacheKey, owner) : []
     const codeBlocks = markdown?.codeBlocks
     const match = codeBlocks?.current()
     const sessionLinks = markdown?.sessionTitle
@@ -1209,13 +1228,11 @@ function pendingBlocks(
   projection: Projection | undefined,
   cacheKey: string | undefined,
   owner: string,
-  deferUntilReady: boolean | undefined,
 ) {
   if (!result) return []
 
   if (!projection || result.text === projection.text) return result.blocks
 
-  if (deferUntilReady) return result.blocks
   const initial = result.blocks.length === 1 && result.blocks[0]?.key === "initial"
 
   return projection.blocks.map((block, index) => {

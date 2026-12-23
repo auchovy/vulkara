@@ -2714,7 +2714,6 @@ function Payload(props: {
             text={props.payload.text}
             cacheKey={props.cacheKey}
             streaming={props.payload.streaming}
-            deferUntilReady={props.payload.streaming}
             class="answer-markdown [overflow-wrap:anywhere]"
           />
           <ReplyFooter node={props.node} text={props.payload.text} />
@@ -2724,6 +2723,7 @@ function Payload(props: {
       return (
         <ReasoningRow
           text={props.payload.text}
+          cacheKey={props.cacheKey}
           streaming={props.payload.streaming}
           live={props.live}
           preview={props.view !== "compact"}
@@ -3337,6 +3337,7 @@ function DisclosureRow(props: {
 
 function ReasoningRow(props: {
   text: string
+  cacheKey: string
   streaming?: boolean
   live: boolean
   preview?: boolean
@@ -3467,9 +3468,8 @@ function ReasoningRow(props: {
       >
         <Markdown
           text={props.text}
-          cacheKey={props.text.length.toString()}
+          cacheKey={`${props.cacheKey}:reasoning`}
           streaming={streaming()}
-          deferUntilReady={streaming()}
           class="answer-markdown ps-[30px] py-1 [overflow-wrap:anywhere]"
         />
       </div>
