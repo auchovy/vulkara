@@ -39,7 +39,7 @@ const TONE_OK = ["packages/ui/src/styles/patterns/semantic-tone.css"]
 // Decorative colour is the only sanctioned use of the raw palette: category
 // tones, the quote highlight, the glow orb, and the token files themselves.
 const PALETTE_OK = [
-  "packages/ui/src/styles/tokens/",
+  "packages/theme/src/styles/",
   "packages/app/src/knowledge/knowledge.css",
   "packages/app/src/session/composer/session-status.css",
   "packages/session-ui/src/components/quote-highlight.css",

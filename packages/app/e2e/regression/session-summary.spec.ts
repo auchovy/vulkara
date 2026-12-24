@@ -838,7 +838,7 @@ test("long MCP lists stay in the viewport in a real RTL locale", async ({ page }
       status: { status: "connected" },
     })),
   })
-  await seed(page, { locale: "he", theme: { id: "oc-2", scheme: "dark" } })
+  await seed(page, { locale: "he", theme: { scheme: "dark" } })
   await page.goto(sessionHref(fixture.targetID))
   await page.getByRole("button", { name: "פרטי ההפעלה", exact: true }).click()
   const summary = page.getByRole("dialog", { name: "פרטי ההפעלה", exact: true })

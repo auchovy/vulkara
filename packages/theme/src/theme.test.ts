@@ -1,13 +1,10 @@
 import { describe, expect, test } from "bun:test"
-import { contrastRatio } from "../color"
-import type { DesktopTheme, HexColor, ResolvedV2Theme } from "../types"
-import { resolveThemeVariantV2 } from "./resolve"
 
 const css = (
-  await Bun.file(new URL("../../styles/tokens/theme.css", import.meta.url)).text()
+  await Bun.file(new URL("./styles/theme.css", import.meta.url)).text()
 ).replace(/\/\*[\s\S]*?\*\//g, "")
 
-function tokensIn(selector: string): ResolvedV2Theme {
+function tokensIn(selector: string): Record<string, string> {
   const start = css.indexOf(`${selector} {`)
 
   if (start === -1) throw new Error(`Missing ${selector} block in theme.css`)
@@ -33,24 +30,14 @@ function tokensIn(selector: string): ResolvedV2Theme {
 
 const root = tokensIn(":root")
 
-const oc2: Record<"light" | "dark", ResolvedV2Theme> = {
+const vulkara: Record<"light" | "dark", Record<string, string>> = {
   light: root,
   dark: { ...root, ...tokensIn('[data-color-scheme="dark"]') },
 }
 
-// A bundled theme with only a palette exercises the generated ramps custom themes fall back to.
-const custom: DesktopTheme = await Bun.file(new URL("../themes/amoled.json", import.meta.url)).json()
-
-const fallback = (mode: "light" | "dark") =>
-  resolveThemeVariantV2({ ...custom[mode], v2Overrides: undefined }, mode === "dark")
-
 describe("icon emphasis", () => {
-  test.each(["light", "dark"] as const)("OC-2 %s icons increase in contrast from faint to base", (mode) => {
-    expectIconEmphasis(oc2[mode])
-  })
-
-  test.each([false, true])("custom theme fallbacks preserve icon emphasis (dark: %s)", (dark) => {
-    expectIconEmphasis(fallback(dark ? "dark" : "light"))
+  test.each(["light", "dark"] as const)("Vulkara %s icons increase in contrast from faint to base", (mode) => {
+    expectIconEmphasis(vulkara[mode])
   })
 })
 
@@ -70,24 +57,37 @@ describe("input elevation", () => {
       button:
         "0px 1px 2px 0px var(--v2-alpha-dark-40), 0px 0px 0px 0.5px var(--v2-alpha-light-20), 0px -0.5px 0px 0px var(--v2-alpha-light-10)",
     },
-  ] as const)(
-    "$mode matches Figma in OC-2 and custom-theme fallbacks without changing buttons",
-    ({ mode, input, button }) => {
-      for (const tokens of [oc2[mode], fallback(mode)]) {
-        expect(tokens["v2-elevation-input"]).toBe(input)
-        expect(tokens["v2-elevation-button-neutral"]).toBe(button)
-      }
-    },
-  )
+  ] as const)("$mode matches Figma without changing buttons", ({ mode, input, button }) => {
+    expect(vulkara[mode]["v2-elevation-input"]).toBe(input)
+    expect(vulkara[mode]["v2-elevation-button-neutral"]).toBe(button)
+  })
 })
 
-function expectIconEmphasis(tokens: ResolvedV2Theme) {
+function expectIconEmphasis(tokens: Record<string, string>) {
   // SAFETY: these resolved background/icon color tokens are hex colors or references to other hex color tokens.
-  const resolve = (value: string): HexColor =>
-    value.startsWith("var(--") ? resolve(tokens[value.slice(6, -1)]) : (value as HexColor)
+  const resolve = (value: string): string =>
+    value.startsWith("var(--") ? resolve(tokens[value.slice(6, -1)]!) : value
 
-  const background = resolve(tokens["v2-background-bg-base"])
-  const contrast = (role: string) => contrastRatio(resolve(tokens[`v2-icon-icon-${role}`]), background)
+  const background = resolve(tokens["v2-background-bg-base"]!)
+  const contrast = (role: string) => contrastRatio(resolve(tokens[`v2-icon-icon-${role}`]!), background)
   expect(contrast("faint")).toBeLessThan(contrast("muted"))
   expect(contrast("muted")).toBeLessThan(contrast("base"))
+}
+
+function contrastRatio(foreground: string, background: string) {
+  const linear = (c: number) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
+
+  const luminance = (hex: string) => {
+    const num = parseInt(hex.replace("#", ""), 16)
+    const r = linear(((num >> 16) & 255) / 255)
+    const g = linear(((num >> 8) & 255) / 255)
+    const b = linear((num & 255) / 255)
+
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }
+
+  const fg = luminance(foreground)
+  const bg = luminance(background)
+
+  return (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05)
 }

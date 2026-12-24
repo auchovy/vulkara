@@ -51,7 +51,7 @@ export type SeedInput = {
   panes?: Record<string, Record<string, unknown>>
   settings?: Record<string, unknown>
   locale?: string
-  theme?: { id: string; scheme: "light" | "dark" }
+  theme?: { scheme: "light" | "dark" }
   // Any other storage key. Strings are written as is, other values as JSON.
   storage?: Record<string, unknown>
 }
@@ -121,7 +121,7 @@ function storageEntries(input: SeedInput): [string, string, boolean][] {
       : {}),
     ...(input.settings ? { "settings.v3": input.settings } : {}),
     ...(locale ? { "vulkara.global.dat:language": { locale } } : {}),
-    ...(input.theme ? { "vulkara-theme-id": input.theme.id, "vulkara-color-scheme": input.theme.scheme } : {}),
+    ...(input.theme ? { "vulkara-color-scheme": input.theme.scheme } : {}),
     ...input.storage,
   }
 

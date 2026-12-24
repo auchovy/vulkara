@@ -1,6 +1,6 @@
 @import "@vulkara/ui/styles/tailwind";
 @import "@vulkara/session-ui/styles";
-@import "@vulkara/ui/styles/tokens";
+@import "@vulkara/theme/styles";
 @import "tw-animate-css";
 
 /* Set on the timeline viewport and changed on every frame while the composer region grows. Neither inherits, so a change

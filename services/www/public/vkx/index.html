@@ -2579,11 +2579,10 @@ ctx.add(MainSurface, {
         <tr><td><code>match(link)</code>、<code>open(link)</code>、<code>exists(link)</code></td><td>判断与打开链接。</td></tr>
       </table>
 
-      <h4><code>Style</code> / <code>Theme</code></h4>
+      <h4><code>Style</code></h4>
       <table>
         <tr><th>注册表</th><th>值</th></tr>
         <tr><td><code>Style</code></td><td>一段 CSS 字符串。</td></tr>
-        <tr><td><code>Theme</code></td><td><code>{ name, id, light, dark }</code>，两套色板。</td></tr>
       </table>
 
       <h3 id="s4-10">4.10 插槽 SlotMap</h3>
@@ -3741,7 +3740,7 @@ ctx.add(InboxContent, {
 
       <h3>Q: 能不能直接改 Vulkara 的内置界面？</h3>
       <p>
-        不能替换内置组件的渲染逻辑。可以新增注册表条目、插槽内容，或注入 CSS 与主题；
+        不能替换内置组件的渲染逻辑。可以新增注册表条目、插槽内容，或注入 CSS；
         与内置插件同 id 的插件会被判定冲突，界面不加载。
       </p>
 

@@ -367,7 +367,7 @@ GUI constraints:
 
 - The build output is `dist/gui/main.cjs` and must be CommonJS, with no `import` / `export` statements.
 - Third-party GUIs load in the desktop app only, never in the web client.
-- Built-in component rendering cannot be replaced. New registry entries, slot content, CSS and themes are allowed.
+- Built-in component rendering cannot be replaced. New registry entries, slot content and CSS are allowed.
 - A GUI that reuses a built-in plugin id is rejected as a conflict and never loads.
 
 ## Build
@@ -554,7 +554,7 @@ touch the directory to trigger a reload. A plugin that entered load-failure back
 
 - Public APIs cover reading existing windows (`ctx.windows`) and page embeds (`ctx.embeds`). Creating a separate
   window needs `require("electron")`, which is not a public path and may break across upgrades.
-- Built-in component rendering cannot be replaced; only registry entries, slot content, CSS and themes can be added.
+- Built-in component rendering cannot be replaced; only registry entries, slot content and CSS can be added.
 - The manifest has no permission field and the installer shows no per-capability consent.
 - `configuration` does not render a settings page by itself; add one with `ctx.add(SettingsPage)`.
 - `ctx.inbox` is a user-facing list of items, not a session message queue; the user may delete any entry at any time.

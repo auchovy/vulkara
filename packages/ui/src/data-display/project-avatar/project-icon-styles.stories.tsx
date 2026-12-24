@@ -1,7 +1,7 @@
 import { createEffect, createMemo, For, on, onCleanup, onMount, Show, type JSX } from "solid-js"
 import { createStore } from "solid-js/store"
 import { Icon as Glyph } from "../../icons/icon/icon"
-import themeCss from "../../styles/tokens/theme.css?raw"
+import themeCss from "@vulkara/theme/styles/theme.css?raw"
 import { PROJECT_ICON_FAMILIES, PROJECT_ICON_STYLES, projectIconStyle, type ProjectIconStyle } from "./procedural"
 import "./project-avatar.css"
 

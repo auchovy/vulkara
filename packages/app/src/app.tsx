@@ -50,10 +50,7 @@ export function AppBaseProviders(
   return (
     <MetaProvider>
       <Title>Vulkara</Title>
-      <ThemeProvider
-        lockTheme="oc-2"
-        onThemeApplied={(mode, scheme) => props.onThemeApplied?.(mode, scheme)}
-      >
+      <ThemeProvider onThemeApplied={(mode, scheme) => props.onThemeApplied?.(mode, scheme)}>
         <LanguageProvider locale={props.locale} onNativeTranslations={props.onNativeTranslations}>
           <UiI18nBridge>
             <ErrorBoundary

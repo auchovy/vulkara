@@ -1,6 +1,6 @@
-import { withAlpha } from "@vulkara/ui/theme/color"
+import { withAlpha } from "@vulkara/theme"
 import { useTheme } from "@vulkara/ui/theme/context"
-import type { HexColor } from "@vulkara/ui/theme/types"
+import type { HexColor } from "@vulkara/theme"
 import { createPersistentPtyClient } from "@vulkara/client/solid"
 import type { FitAddon, Terminal as Term } from "ghostty-web"
 import { createMemo, createSignal, on, onCleanup, onMount, Show } from "solid-js"

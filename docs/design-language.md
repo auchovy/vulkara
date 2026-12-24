@@ -16,7 +16,7 @@
 
 | 层 | 例子 | 谁能用 |
 | --- | --- | --- |
-| 原始色 | `--v2-grey-300`、`--v2-red-800`、`--v2-alpha-dark-8` | 只有 `styles/tokens/theme.css` |
+| 原始色 | `--v2-grey-300`、`--v2-red-800`、`--v2-alpha-dark-8` | 只有 `packages/theme/src/styles/theme.css` |
 | 语义色 | `--v2-text-text-base`、`--v2-background-bg-layer-02`、`--v2-state-fg-danger` | 所有组件 |
 | 组件变量 | `--menu-v2-fg`、`--composer-code-block-surface` | 同组件的样式表内部 |
 
@@ -31,7 +31,7 @@
 
 禁止在组件里出现 `rgba()`、`#rrggbb`、`hsl()` 字面量。需要新透明度时用 `color-mix(in srgb, var(--v2-grey-1100) 8%, transparent)` 这类基于已有色的写法，而不是新造一个颜色。
 
-> 组件样式内的字面颜色已清理：样式表只引用语义 token；`mask-image` 渐变里的 `#000`/半透明黑是遮罩，不是配色。`styles/tokens/theme.css` 是唯一包含主题颜色值的文件，默认主题（`oc-2`）也由它静态定义，运行时不再注入第二份主题 token。`app/src/knowledge/workspace/workspace.css` 仍有少量既有 `palette-direct` 分类色，改动该文件时顺手收口。
+> 组件样式内的字面颜色已清理：样式表只引用语义 token；`mask-image` 渐变里的 `#000`/半透明黑是遮罩，不是配色。`packages/theme/src/styles/theme.css` 是唯一包含主题颜色值的文件，Vulkara 主题由它静态定义，运行时不再注入第二份主题 token。`app/src/knowledge/workspace/workspace.css` 仍有少量既有 `palette-direct` 分类色，改动该文件时顺手收口。
 
 ## 3. 材质：浮层只有一种配方
 
@@ -376,7 +376,7 @@ box-shadow: inset 0 0 0 0.5px var(--v2-border-border-muted);
 | `tone-per-value` | 组件 CSS 里出现 `[data-tone="warning"]` 这类逐档枚举 |
 | `tailwind-typography` | TSX 里 `text-[…px]` / `leading-[…px]` 超出阶梯 |
 
-白名单只有三处，且都写在脚本里：装饰色允许 `theme.css`、`tokens/`、`knowledge.css`、`session-status.css`、`quote-highlight.css`；`50%` 只允许光球；`[data-tone="…"]` 只允许 `patterns/semantic-tone.css`。全量跑 `bun script/check-design-language.ts`，只查改动加 `--changed --base=<ref>`；两者都已接进 `bun run lint` 与 `bun run lint:changed`。
+白名单只有三处，且都写在脚本里：装饰色允许 `packages/theme/src/styles/`、`knowledge.css`、`session-status.css`、`quote-highlight.css`；`50%` 只允许光球；`[data-tone="…"]` 只允许 `patterns/semantic-tone.css`。全量跑 `bun script/check-design-language.ts`，只查改动加 `--changed --base=<ref>`；两者都已接进 `bun run lint` 与 `bun run lint:changed`。
 
 ## 14. 语义色
 

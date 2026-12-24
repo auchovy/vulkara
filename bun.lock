@@ -73,6 +73,7 @@
         "@vulkara/gui-plugins": "workspace:*",
         "@vulkara/schema": "workspace:*",
         "@vulkara/session-ui": "workspace:*",
+        "@vulkara/theme": "workspace:*",
         "@vulkara/ui": "workspace:*",
         "@vulkara/util": "workspace:*",
         "@vulkara/vkx": "workspace:*",
@@ -360,6 +361,7 @@
         "@vulkara/plugin-browser": "workspace:*",
         "@vulkara/schema": "workspace:*",
         "@vulkara/session-ui": "workspace:*",
+        "@vulkara/theme": "workspace:*",
         "@vulkara/ui": "workspace:*",
         "@vulkara/util": "workspace:*",
         "@vulkara/vkx": "workspace:*",
@@ -547,6 +549,16 @@
         "vite-plugin-solid": "catalog:",
       },
     },
+    "packages/theme": {
+      "name": "@vulkara/theme",
+      "version": "3.6.3",
+      "devDependencies": {
+        "@tsconfig/bun": "catalog:",
+        "@types/bun": "catalog:",
+        "@typescript/native": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
     "packages/ui": {
       "name": "@vulkara/ui",
       "version": "3.6.3",
@@ -557,6 +569,7 @@
         "@pierre/highlights": "catalog:",
         "@solid-primitives/event-listener": "catalog:",
         "@solid-primitives/resize-observer": "catalog:",
+        "@vulkara/theme": "workspace:*",
         "@vulkara/util": "workspace:*",
         "fuzzysort": "catalog:",
         "katex": "0.18.11",
@@ -2246,6 +2259,8 @@
     "@vulkara/server": ["@vulkara/server@workspace:packages/server"],
 
     "@vulkara/session-ui": ["@vulkara/session-ui@workspace:packages/session-ui"],
+
+    "@vulkara/theme": ["@vulkara/theme@workspace:packages/theme"],
 
     "@vulkara/ui": ["@vulkara/ui@workspace:packages/ui"],
 

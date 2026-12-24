@@ -183,7 +183,6 @@
        separate from the brand blues below, which stay as the product accent for agent and syntax tokens. */
     --v2-system-accent: #007aff;
     --v2-system-accent-hover: #0063d1;
-    --v2-system-accent-soft: color-mix(in srgb, var(--v2-system-accent) 16%, transparent);
     --v2-focus-ring-color: color-mix(in srgb, var(--v2-system-accent) 45%, transparent);
 
     /* Vibrancy. Surfaces that float over content use a translucent fill plus a backdrop blur, the way a macOS
@@ -472,7 +471,6 @@
     --letter-spacing-normal: 0;
     --letter-spacing-tight: -0.1599999964237213;
     --letter-spacing-tightest: -0.3199999928474426;
-    --paragraph-spacing-base: 0;
 
     --spacing: 0.25rem;
 
@@ -540,16 +538,13 @@
       0 0 0 1px var(--border-weak-selected, rgba(0, 112, 255, 0.22)), 0 1px 2px -1px rgba(19, 16, 16, 0.04),
       0 1px 2px 0 rgba(19, 16, 16, 0.06), 0 1px 3px 0 rgba(19, 16, 16, 0.08);
     --shadow-xs-border-critical-base: 0 0 0 1px var(--border-critical-selected, #fc543a);
-    --shadow-xs-border-critical-focus:
-      0 0 0 3px var(--border-critical-weak, rgba(251, 34, 0, 0.18)), 0 0 0 1px var(--border-critical-selected, #fc543a),
-      0 1px 2px -1px rgba(19, 16, 16, 0.25), 0 1px 2px 0 rgba(19, 16, 16, 0.08), 0 1px 3px 0 rgba(19, 16, 16, 0.12);
     --shadow-lg-border-base:
       0 0 0 1px var(--border-weak-base, rgba(0, 0, 0, 0.07)), 0 36px 80px 0 rgba(0, 0, 0, 0.03),
       0 13.141px 29.201px 0 rgba(0, 0, 0, 0.04), 0 6.38px 14.177px 0 rgba(0, 0, 0, 0.05),
       0 3.127px 6.95px 0 rgba(0, 0, 0, 0.06), 0 1.237px 2.748px 0 rgba(0, 0, 0, 0.09);
 
 
-    /* OC-2 fallback variables (light) */
+    /* Vulkara fallback variables (light) */
     --background-base: #f8f8f8;
     --background-weak: #ededed;
     --background-strong: #f8f8f8;
@@ -577,7 +572,6 @@
     --surface-weak: #e2e2e2;
     --surface-weaker: #d8d8d7;
     --surface-strong: #fffbf5;
-    --surface-stronger-non-alpha: var(--surface-raised-stronger-non-alpha);
     --surface-raised-stronger-non-alpha: #fffbf5;
     --surface-brand-base: #dddf79;
     --surface-brand-hover: #d2d369;
@@ -624,10 +618,6 @@
     --text-weak: #8f8f8f;
     --text-weaker: #c7c7c7;
     --text-strong: #171717;
-    --text-invert-base: #f2f2f2;
-    --text-invert-weak: #ededed;
-    --text-invert-weaker: #e6e6e6;
-    --text-invert-strong: #f8f8f8;
     --text-interactive-base: #0445e6;
     --text-on-brand-base: #000000;
     --text-on-interactive-base: #000000;
@@ -651,7 +641,6 @@
     --text-on-brand-weak: #000000;
     --text-on-brand-weaker: #000000;
     --text-on-brand-strong: #000000;
-    --button-primary-base: #1d1917;
     --button-secondary-base: #f8f8f8;
     --button-secondary-hover: #f2f2f2;
     --button-ghost-hover: #ebebeb;
@@ -675,11 +664,6 @@
     --border-weak-disabled: #e1e0e0;
     --border-weak-focus: #c1c0c0;
     --border-weaker-base: #E8E8E8;
-    --border-weaker-hover: rgba(0, 0, 0, 0.075);
-    --border-weaker-active: rgba(0, 0, 0, 0.118);
-    --border-weaker-selected: rgba(3, 76, 255, 0.16);
-    --border-weaker-disabled: rgba(0, 0, 0, 0.034);
-    --border-weaker-focus: rgba(0, 0, 0, 0.118);
     --border-interactive-base: #a3c1fd;
     --border-interactive-hover: #83aaf7;
     --border-interactive-active: #054dfd;
@@ -791,18 +775,6 @@
     --markdown-image: #0040df;
     --markdown-image-text: #8c1896;
     --markdown-code-block: #6F6F6F;
-    --avatar-background-pink: #feeef8;
-    --avatar-background-mint: #e1fbf4;
-    --avatar-background-orange: #fff1e7;
-    --avatar-background-purple: #f9f1fe;
-    --avatar-background-cyan: #e7f9fb;
-    --avatar-background-lime: #eefadc;
-    --avatar-text-pink: #cd1d8d;
-    --avatar-text-mint: #147d6f;
-    --avatar-text-orange: #ed5f00;
-    --avatar-text-purple: #8445bc;
-    --avatar-text-cyan: #0894b3;
-    --avatar-text-lime: #5d770d;
     --text-stronger: #171717;
   }
   /* Explicit dark mode via data attribute (Storybook toggle, runtime JS) */
@@ -983,7 +955,7 @@
     --v2-replica-shadow-composer-edge:
       0 0 0 var(--hairline) rgb(255 255 255 / 10%), inset 0 var(--hairline) 0 rgb(255 255 255 / 6%);
 
-    /* OC-2 fallback variables (dark) */
+    /* Vulkara fallback variables (dark) */
     --background-base: #121212;
     --background-weak: #191919;
     --background-strong: #121212;
@@ -1011,7 +983,6 @@
     --surface-weak: #282727;
     --surface-weaker: #313030;
     --surface-strong: #5b5958;
-    --surface-stronger-non-alpha: var(--surface-raised-stronger-non-alpha);
     --surface-raised-stronger-non-alpha: #191919;
     --surface-brand-base: #e27618;
     --surface-brand-hover: #f88524;
@@ -1058,10 +1029,6 @@
     --text-weak: #707070;
     --text-weaker: #505050;
     --text-strong: #EDEDED;
-    --text-invert-base: #c9c6c2;
-    --text-invert-weak: #6e6c6a;
-    --text-invert-weaker: #4d4d4b;
-    --text-invert-strong: #ede8e4;
     --text-interactive-base: #c0d4fb;
     --text-on-brand-base: #000000;
     --text-on-interactive-base: #ffffff;
@@ -1085,7 +1052,6 @@
     --text-on-brand-weak: #000000;
     --text-on-brand-weaker: #000000;
     --text-on-brand-strong: #000000;
-    --button-primary-base: #ede8e4;
     --button-secondary-base: #191919;
     --button-secondary-hover: #1d1d1d;
     --button-ghost-hover: #202020;
@@ -1109,11 +1075,6 @@
     --border-weak-disabled: #373635;
     --border-weak-focus: #4d4c4a;
     --border-weaker-base: #232323;
-    --border-weaker-hover: rgba(255, 255, 255, 0.084);
-    --border-weaker-active: rgba(255, 255, 255, 0.138);
-    --border-weaker-selected: rgba(3, 76, 255, 0.32);
-    --border-weaker-disabled: rgba(255, 255, 255, 0.034);
-    --border-weaker-focus: rgba(255, 255, 255, 0.138);
     --border-interactive-base: #022fa6;
     --border-interactive-hover: #0643da;
     --border-interactive-active: #1456f7;
@@ -1225,18 +1186,6 @@
     --markdown-image: #cfdffd;
     --markdown-image-text: #facffe;
     --markdown-code-block: #A0A0A0;
-    --avatar-background-pink: #501b3f;
-    --avatar-background-mint: #033a34;
-    --avatar-background-orange: #5f2a06;
-    --avatar-background-purple: #432155;
-    --avatar-background-cyan: #0f3058;
-    --avatar-background-lime: #2b3711;
-    --avatar-text-pink: #e34ba9;
-    --avatar-text-mint: #95f3d9;
-    --avatar-text-orange: #ff802b;
-    --avatar-text-purple: #9d5bd2;
-    --avatar-text-cyan: #369eff;
-    --avatar-text-lime: #c4f042;
     --text-stronger: #EDEDED;
   }
 

@@ -559,7 +559,7 @@ function parseColor(ctx: CanvasRenderingContext2D, value: string, fallback: RGB)
   return fallback
 }
 
-/** The hero's colours, read from the v2 theme tokens so it follows light, dark and custom themes. */
+/** The hero's colours, read from the v2 theme tokens so it follows the light and dark schemes. */
 function readPalette(el: Element, ctx: CanvasRenderingContext2D): HeroPalette {
   const style = getComputedStyle(el)
   const token = (name: string, fallback: RGB) => parseColor(ctx, style.getPropertyValue(name).trim(), fallback)

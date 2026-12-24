@@ -62,6 +62,7 @@
     "@vulkara/gui-plugins": "workspace:*",
     "@vulkara/vkx": "workspace:*",
     "@vulkara/session-ui": "workspace:*",
+    "@vulkara/theme": "workspace:*",
     "@vulkara/ui": "workspace:*",
     "@vulkara/util": "workspace:*",
     "@pierre/highlights": "catalog:",

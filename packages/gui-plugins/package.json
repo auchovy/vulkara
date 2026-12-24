@@ -25,6 +25,7 @@
     "@vulkara/plugin-browser": "workspace:*",
     "@vulkara/schema": "workspace:*",
     "@vulkara/session-ui": "workspace:*",
+    "@vulkara/theme": "workspace:*",
     "@vulkara/ui": "workspace:*",
     "@vulkara/util": "workspace:*",
     "@pierre/trees": "1.0.0-beta.6",

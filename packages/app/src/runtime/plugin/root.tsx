@@ -8,7 +8,7 @@ import { PluginHostProvider, usePluginHost } from "./host"
 import { createIpcClients } from "./ipc"
 import { createPluginAttachment, createHostApis, PluginAttachmentProvider, type HostApis } from "./host-apis"
 import { PluginCommands } from "./commands"
-import { PluginStyles, PluginThemes } from "./render"
+import { PluginStyles } from "./render"
 import { PluginServersProvider } from "./servers"
 import { PluginServerEndpoints } from "./server-shell"
 import { createContext, useContext } from "solid-js"
@@ -98,7 +98,6 @@ export function PluginRoot(props: ParentProps) {
           ipcFailed={ipcs.failed}
         >
           <PluginStyles />
-          <PluginThemes loaded={() => plugins() !== undefined} />
           {PluginHotReload && (
             <Suspense>
               <PluginHotReload />

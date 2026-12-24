@@ -35,7 +35,7 @@ const genericFamilies = new Set([
 
 /**
  * The one place the interface's fonts are applied. The role stacks themselves are declared once, in
- * `packages/ui/src/styles/tokens/theme.css`; this component only puts the family the user picked in front of them, so changing
+ * `packages/theme/src/styles/theme.css`; this component only puts the family the user picked in front of them, so changing
  * a default face or its order never needs a second copy in TypeScript.
  *
  * A role with no stored choice clears its variable, which lets the stylesheet's own fallback stand.

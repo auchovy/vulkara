@@ -81,8 +81,7 @@ function EmbedView(props: EmbedProps & { input: Input; bridge: Bridge }) {
   canvas.width = canvas.height = 1
   const paint = canvas.getContext("2d", { willReadFrequently: true })
 
-  // Let the browser resolve colors, including custom themes using color formats
-  // that Electron's color parser cannot read.
+  // Let the browser resolve colors, including color formats Electron's parser cannot read.
   const resolve = (color: string) => {
     if (!paint) return undefined
     paint.clearRect(0, 0, 1, 1)
