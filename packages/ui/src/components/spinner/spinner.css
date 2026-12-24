@@ -44,6 +44,17 @@
 }
 
 /* Center particle: breathes in line with the outer two dots during `loading`, then ignites into the atomic nucleus. */
+[data-slot="spinner-core-bob"] {
+  position: absolute;
+  inset: 0;
+  translate: 0 0;
+  transition: translate calc(420ms * var(--_t)) ease-out;
+}
+
+[data-slot="spinner-dots"][data-state="loading"] [data-slot="spinner-core-bob"] {
+  animation: spinner-load-bob calc(1.5s * var(--_t)) ease-in-out calc(-0.26s * var(--_t)) infinite;
+}
+
 [data-slot="spinner-core"] {
   position: absolute;
   top: 50%;
@@ -53,11 +64,8 @@
   height: 23.125%;
   border-radius: var(--radius-pill);
   background: currentColor;
-  translate: 0 0;
   transform: translate(-50%, -50%) scale(1);
-  transition:
-    transform var(--_morph),
-    translate calc(420ms * var(--_t)) ease-out;
+  transition: transform var(--_morph);
   animation: spinner-core-pulse calc(1.15s * var(--_t)) ease-in-out infinite;
 }
 
@@ -73,9 +81,7 @@
 
 [data-slot="spinner-dots"][data-state="loading"] [data-slot="spinner-core"] {
   transform: translate(-50%, -50%) scale(0.73);
-  animation:
-    spinner-core-load-bob calc(1.5s * var(--_t)) ease-in-out calc(-0.26s * var(--_t)) infinite,
-    spinner-load-fade calc(1.5s * var(--_t)) ease-in-out calc(-0.26s * var(--_t)) infinite;
+  animation: spinner-load-fade calc(1.5s * var(--_t)) ease-in-out calc(-0.26s * var(--_t)) infinite;
 }
 
 [data-slot="spinner-dots"][data-state="loading"] [data-slot="spinner-core"]::after {
@@ -107,11 +113,11 @@
   transform: translateX(27.5%) rotate(0deg);
 }
 
-/* Comet tail along the tilted ellipse (`ry / rx = 2.3 / 6.2 = 0.37097`). One box carries the squash and the spin:
-   `scaleY` has to wrap the rotation, so a separate rotor would add a second composited layer per orbit. */
+/* Comet tail along the tilted ellipse (`ry / rx = 2.3 / 6.2 = 0.37097`). Only the HTML rotor spins. */
 [data-slot="spinner-tail"] {
   position: absolute;
   inset: 0;
+  transform: scaleY(0.37097);
   transform-origin: 50% 50%;
   opacity: 1;
   transition: opacity calc(380ms * var(--_t)) ease;
@@ -121,19 +127,40 @@
   opacity: 0;
 }
 
-[data-orbit="a"] [data-slot="spinner-tail"] {
-  transform: scaleY(0.37097) rotate(24deg);
-  animation: spinner-orbit-a-tail calc(1.4s * var(--_t)) linear infinite;
+[data-slot="spinner-tail-rotor"] {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 50%;
 }
 
-[data-orbit="b"] [data-slot="spinner-tail"] {
-  transform: scaleY(0.37097) rotate(144deg);
-  animation: spinner-orbit-b-tail calc(1.75s * var(--_t)) linear infinite;
+[data-orbit="a"] [data-slot="spinner-tail-rotor"] {
+  rotate: 24deg;
+  animation: spinner-orbit-a-major calc(1.4s * var(--_t)) linear infinite;
+}
+
+[data-orbit="b"] [data-slot="spinner-tail-rotor"] {
+  rotate: 144deg;
+  animation: spinner-orbit-b-major calc(1.75s * var(--_t)) linear infinite;
+}
+
+/* Vertical sine bob active only in `loading`; transitions smoothly back to 0 when captured into orbit. */
+[data-slot="spinner-bob"] {
+  position: absolute;
+  inset: 0;
+  translate: 0 0;
+  transition: translate calc(420ms * var(--_t)) ease-out;
+}
+
+[data-slot="spinner-dots"][data-state="loading"] [data-orbit="a"] [data-slot="spinner-bob"] {
+  animation: spinner-load-bob calc(1.5s * var(--_t)) ease-in-out infinite;
+}
+
+[data-slot="spinner-dots"][data-state="loading"] [data-orbit="b"] [data-slot="spinner-bob"] {
+  animation: spinner-load-bob calc(1.5s * var(--_t)) ease-in-out calc(-0.52s * var(--_t)) infinite;
 }
 
 /* Tusi-couple decomposition (`R1 = (6.2 + 2.3) / 32 = 26.5625%`, `R2 = (6.2 - 2.3) / 32 = 12.1875%`) traces the
-   exact `6.2 x 2.3` ellipse using pure rotations so the electron dot stays circular at every angle. The vertical
-   sine bob lives on `arm-major`'s `translate` so the loading pose adds no wrapper layer. */
+   exact `6.2 x 2.3` ellipse using pure rotations so the electron dot stays circular at every angle. */
 [data-slot="spinner-arm-major"],
 [data-slot="spinner-arm-minor"] {
   position: absolute;
@@ -143,11 +170,7 @@
 }
 
 [data-slot="spinner-arm-major"] {
-  translate: 0 0;
   transform: translateX(26.5625%);
-  transition:
-    transform var(--_morph),
-    translate calc(420ms * var(--_t)) ease-out;
 }
 
 [data-slot="spinner-arm-minor"] {
@@ -179,22 +202,10 @@
   animation: spinner-orbit-b-minor calc(1.75s * var(--_t)) linear infinite;
 }
 
-/* Loading bobs each particle in place; the major arm loop stays paused in the second slot of its animation list. */
-[data-slot="spinner-dots"][data-state="loading"] [data-orbit="a"] [data-slot="spinner-arm-major"] {
-  animation:
-    spinner-load-bob calc(1.5s * var(--_t)) ease-in-out infinite,
-    spinner-orbit-a-major calc(1.4s * var(--_t)) linear infinite paused;
-}
-
-[data-slot="spinner-dots"][data-state="loading"] [data-orbit="b"] [data-slot="spinner-arm-major"] {
-  animation:
-    spinner-load-bob calc(1.5s * var(--_t)) ease-in-out calc(-0.52s * var(--_t)) infinite,
-    spinner-orbit-b-major calc(1.75s * var(--_t)) linear infinite paused;
-}
-
-/* The tail only shows in `working`; holding it paused keeps it from spinning invisibly during `loading`.
-   `Spinner` re-pins it when the state switch resumes it. */
-[data-slot="spinner-dots"][data-state="loading"] [data-slot="spinner-tail"],
+/* Tail and arm loops only show in `working`; holding them paused keeps them from spinning invisibly during `loading`.
+   `Spinner` re-pins them when the state switch resumes them. */
+[data-slot="spinner-dots"][data-state="loading"] [data-slot="spinner-tail-rotor"],
+[data-slot="spinner-dots"][data-state="loading"] [data-slot="spinner-arm-major"],
 [data-slot="spinner-dots"][data-state="loading"] [data-slot="spinner-arm-minor"] {
   animation-play-state: paused;
 }
@@ -238,17 +249,6 @@
   }
 }
 
-/* The nucleus is 23.125% of the spinner box, so the 9.0625% bob becomes 39.189% of its own height. */
-@keyframes spinner-core-load-bob {
-  0%,
-  100% {
-    translate: 0 39.189%;
-  }
-  50% {
-    translate: 0 -39.189%;
-  }
-}
-
 @keyframes spinner-load-fade {
   0%,
   50%,
@@ -268,24 +268,6 @@
   }
   50% {
     scale: 1.06;
-  }
-}
-
-@keyframes spinner-orbit-a-tail {
-  from {
-    transform: scaleY(0.37097) rotate(24deg);
-  }
-  to {
-    transform: scaleY(0.37097) rotate(384deg);
-  }
-}
-
-@keyframes spinner-orbit-b-tail {
-  from {
-    transform: scaleY(0.37097) rotate(144deg);
-  }
-  to {
-    transform: scaleY(0.37097) rotate(-216deg);
   }
 }
 
