@@ -347,7 +347,7 @@ export const Plugin = define({
     yield* ctx.command.transform((editor) => {
       editor.add({
         name: "goal",
-        description: "keep working until an objective is met [pause|resume|clear]",
+        description: "持续工作直到达成目标 [pause|resume|clear]",
         execute: (input) =>
           Effect.gen(function* () {
             const text = unquote(input.prompt.text.trim())
