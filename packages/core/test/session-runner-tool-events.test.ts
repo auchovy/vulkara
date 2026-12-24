@@ -528,6 +528,30 @@ test("parses a leading step title out of streamed text and emits it with the tex
   })
 })
 
+test("strips a step title the model wrapped in inline code", async () => {
+  const { published, publisher } = capture()
+  await Effect.runPromise(
+    Effect.forEach(
+      [
+        LLMEvent.textStart({ id: "text" }),
+        LLMEvent.textDelta({ id: "text", text: "`<|STEP|>排查" }),
+        LLMEvent.textDelta({ id: "text", text: "问题</|STEP|>`\n正文" }),
+        LLMEvent.textEnd({ id: "text" }),
+      ],
+      publisher.publish,
+      { discard: true },
+    ),
+  )
+
+  expect(
+    published.filter((event) => event.type === "session.text.delta").map((event) => event.data),
+  ).toMatchObject([{ delta: "正文", stepTitle: "排查问题" }])
+  expect(published.find((event) => event.type === "session.text.ended.1")?.data).toMatchObject({
+    text: "正文",
+    stepTitle: "排查问题",
+  })
+})
+
 test("authoritative end values replace accumulated deltas in the durable ended events", async () => {
   const { published, publisher } = capture()
   await Effect.runPromise(

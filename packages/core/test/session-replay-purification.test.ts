@@ -98,6 +98,28 @@ test("cross-provider completed turns replay no reasoning and no reasoning-turned
   ])
 })
 
+test("replays a legacy step title from message text as the bare tag", () => {
+  const messages = toLLMMessages(
+    [assistant("legacy", [text("`<|STEP|>检查代码</|STEP|>`\n正文")])],
+    model,
+  )
+
+  expect(messages[0]?.content).toEqual([
+    { type: "text", text: "<|STEP|>检查代码</|STEP|>\n正文", providerMetadata: undefined },
+  ])
+})
+
+test("replays a persisted step title in front of the body", () => {
+  const messages = toLLMMessages(
+    [assistant("titled", [text("正文")], { metadata: { stepTitle: "检查代码" } })],
+    model,
+  )
+
+  expect(messages[0]?.content).toEqual([
+    { type: "text", text: "<|STEP|>检查代码</|STEP|>\n正文", providerMetadata: undefined },
+  ])
+})
+
 test("interrupted turn merges every reasoning segment into one annotated text part", () => {
   const messages = toLLMMessages(
     [

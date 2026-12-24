@@ -17,6 +17,7 @@ import { fileURLToPath } from "url"
 import { SessionMessage } from "../message.js"
 import { SessionHistory } from "../history.js"
 import { SessionRecentText } from "../recent-text.js"
+import { parseStepTitle } from "./step-title.js"
 import type { FileAttachment } from "@vulkara/schema/prompt"
 
 const imageMimes = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"])
@@ -182,7 +183,7 @@ const assistant = (
   // The parser strips `<|STEP|>…</|STEP|>` into metadata for the UI; replay the tag so the model keeps seeing
   // the output contract in its own history.
   const stepTitle = typeof message.metadata?.stepTitle === "string" ? message.metadata.stepTitle.trim() : ""
-  const titledIndex = stepTitle === "" ? -1 : message.content.findIndex((item) => item.type === "text")
+  const firstTextIndex = message.content.findIndex((item) => item.type === "text")
   const completed = turnCompleted(message)
   // An untouched "started" fragment committed empty by a hard kill reads as no output, so an empty segment
   // never counts as visible.
@@ -194,12 +195,19 @@ const assistant = (
   )
   const content = message.content.flatMap((item, index): Array<AssistantMessage["content"][number]> => {
     if (item.type === "text") {
+      const parsed = index === firstTextIndex ? parseStepTitle(item.text, false) : undefined
+      // Older messages can keep the tag (sometimes wrapped in inline code) in their text; normalize it to the
+      // bare tag so the model keeps seeing one output contract in its own history.
+      const body = parsed?.text ?? item.text
+      const title = stepTitle || parsed?.title || ""
       const prefix =
-        index === titledIndex && !item.text.trimStart().startsWith("<|STEP|>") ? `<|STEP|>${stepTitle}</|STEP|>\n` : ""
+        index === firstTextIndex && title !== "" && !body.trimStart().startsWith("<|STEP|>")
+          ? `<|STEP|>${title}</|STEP|>\n`
+          : ""
       return [
         {
           type: "text",
-          text: `${prefix}${item.text}`,
+          text: `${prefix}${body}`,
           // Text can carry provider-bound state (e.g. Gemini thought signatures),
           // which is only replayable against the model that produced it.
           providerMetadata: reuseProviderMetadata ? providerMetadata(providerMetadataKey, item.native) : undefined,
