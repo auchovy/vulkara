@@ -511,12 +511,6 @@
   animation-play-state: paused !important;
 }
 
-/* A backgrounded window holds every spinner loop where it stopped; focus return re-pins them together. */
-:root[data-spin-paused] [data-slot="spinner-dots"],
-:root[data-spin-paused] [data-slot="spinner-dots"] * {
-  animation-play-state: paused !important;
-}
-
 :root[data-motion="reduce"] [data-slot="spinner-dots"],
 :root[data-motion="reduce"] [data-slot="spinner-dots"] * {
   /* Freezes on a still three-dot ellipsis (`loading`) or a posed dual-orbit atom (`working`). */

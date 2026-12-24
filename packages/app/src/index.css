@@ -270,10 +270,6 @@
     }
   }
 
-  :root[data-spin-paused] [data-slot="titlebar-update-loader"] {
-    animation-play-state: paused !important;
-  }
-
   @keyframes titlebar-update-loader-spin {
     to {
       transform: rotate(360deg);
