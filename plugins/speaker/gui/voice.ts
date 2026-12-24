@@ -288,51 +288,54 @@ async function begin(ctx: Context, initialForm: HTMLElement, initialButton: HTML
               item.cost.length === 0 ||
               item.cost.some((cost) => cost.input > 0 || cost.output > 0)),
         )
-        // 当前会话模型必须参加对比，其余按名称挑偏快的模型补足名额。
+        // 当前会话模型排第一以保证入选，其余按名称挑偏快的模型补足名额；全部并发，谁先成功返回就选谁。
         const shortlist = usable
           .filter((item) => item.id === current.id || FAST_NAME.test(item.id))
           .toSorted((a, b) => Number(b.id === current.id) - Number(a.id === current.id))
           .slice(0, MAX_PROBE_MODELS)
         if (shortlist.length === 0) return pick(current)
-        let left = shortlist.length
+        let finished = 0
         for (const item of shortlist) {
-          const started = performance.now()
-          const model = { providerID: item.providerID, id: item.id }
-          const label = `${model.providerID}/${model.id}`
-          try {
-            const reply = await withTimeout(
-              session.server.client.experimental.generate.text({ prompt: PROBE_PROMPT, model }),
-              PROBE_TIMEOUT,
-            )
-            const ms = Math.round(performance.now() - started)
-            logUsage({
-              ts: Date.now(),
-              kind: "probe",
-              model: label,
-              ok: true,
-              input_tokens: estimateTokens(PROBE_PROMPT),
-              output_tokens: estimateTokens(reply.text),
-              ms,
-              text_in: PROBE_PROMPT,
-              text_out: reply.text.trim().slice(0, 120),
-            })
-            pick(model)
-          } catch (cause) {
-            const ms = Math.round(performance.now() - started)
-            logUsage({
-              ts: Date.now(),
-              kind: "probe",
-              model: label,
-              ok: false,
-              input_tokens: 0,
-              output_tokens: 0,
-              ms,
-              text_in: PROBE_PROMPT,
-              text_out: errorMessage(cause).slice(0, 200),
-            })
-            left -= 1
-            if (left === 0) pick(current)
-          }
+          void (async () => {
+            const started = performance.now()
+            const model = { providerID: item.providerID, id: item.id }
+            const label = `${model.providerID}/${model.id}`
+            try {
+              const reply = await withTimeout(
+                session.server.client.experimental.generate.text({ prompt: PROBE_PROMPT, model }),
+                PROBE_TIMEOUT,
+              )
+              pick(model)
+              const ms = Math.round(performance.now() - started)
+              logUsage({
+                ts: Date.now(),
+                kind: "probe",
+                model: label,
+                ok: true,
+                input_tokens: estimateTokens(PROBE_PROMPT),
+                output_tokens: estimateTokens(reply.text),
+                ms,
+                text_in: PROBE_PROMPT,
+                text_out: reply.text.trim().slice(0, 120),
+              })
+            } catch (cause) {
+              const ms = Math.round(performance.now() - started)
+              logUsage({
+                ts: Date.now(),
+                kind: "probe",
+                model: label,
+                ok: false,
+                input_tokens: 0,
+                output_tokens: 0,
+                ms,
+                text_in: PROBE_PROMPT,
+                text_out: errorMessage(cause).slice(0, 200),
+              })
+            } finally {
+              finished += 1
+              if (finished === shortlist.length) pick(current)
+            }
+          })()
         }
       }
       void run().catch(() => pick(current))
@@ -447,10 +450,14 @@ async function begin(ctx: Context, initialForm: HTMLElement, initialButton: HTML
     textEl.dataset.empty = value ? "false" : "true"
   }
 
+  let batchID = 0
+
   /** 把当前累积的原文发出去并清空，录音与流继续保持。不做实时修正，只在发送前统一调用一次模型。 */
   const flushPending = () => {
     if (leaving) return sending
     if (segments.length === 0 && !partial) return sending
+    // 每个批次记住序号：最终修正期间可能又说了下一句，旧批次不能覆盖新句的字幕或动画。
+    const myBatch = ++batchID
     const batch = segments
     const tail = partial
     segments = []
@@ -480,17 +487,17 @@ async function begin(ctx: Context, initialForm: HTMLElement, initialButton: HTML
         finalize_calls: finalCalls.length,
       })
       if (leaving) return
-      const fresh = segments.length === 0 && !partial
+      // 只有最新一段语音才接管字幕与发送动画；后续批次或新语音已经接管显示时不覆盖。
+      const latest = myBatch === batchID && segments.length === 0 && !partial
       if (!verdict.send) {
-        if (fresh) {
-          preview = undefined
-          showText()
-          flashSent("已忽略 · 继续聆听")
-        }
+        if (!latest) return
+        preview = undefined
+        showText()
+        flashSent("已忽略 · 继续聆听")
         return
       }
-      // 最终修正文本原地逐字飞入，停一小会儿让人看清，再淡出并发送。
-      if (fresh) {
+      if (latest) {
+        // 最终修正文本原地逐字飞入，停一小会儿让人看清，再淡出并发送。
         preview = verdict.text
         showText(true)
         await new Promise((resolve) => window.setTimeout(resolve, FINAL_PREVIEW_MS))
@@ -498,24 +505,20 @@ async function begin(ctx: Context, initialForm: HTMLElement, initialButton: HTML
           preview = undefined
           return
         }
+      }
+      const fading = latest && myBatch === batchID && segments.length === 0 && !partial
+      if (fading) {
         textEl.dataset.sending = "true"
         bar.classList.add("sent")
-      } else {
-        preview = undefined
-        showText()
       }
       const fadeStart = performance.now()
       const sent = await sendText(ctx, verdict.text)
       if (sent) {
-        if (!fresh) {
-          preview = undefined
-          showText()
-          return
-        }
+        if (!fading) return
         // 发送成功：等淡出动画结束再清空字幕，之后保持干净等下一句。
         const remaining = Math.max(0, SEND_OUT_MS - (performance.now() - fadeStart))
         window.setTimeout(() => {
-          if (leaving) return
+          if (leaving || myBatch !== batchID) return
           preview = undefined
           textEl.dataset.sending = "false"
           bar.classList.remove("sent")
@@ -523,11 +526,12 @@ async function begin(ctx: Context, initialForm: HTMLElement, initialButton: HTML
         }, remaining)
         return
       }
-      preview = undefined
-      textEl.dataset.sending = "false"
-      bar.classList.remove("sent")
+      if (fading) {
+        textEl.dataset.sending = "false"
+        bar.classList.remove("sent")
+      }
+      segments.unshift({ text: verdict.text })
       if (!leaving) {
-        segments.unshift({ text: verdict.text })
         showText()
         ctx.toast.show({ title: "语音已识别，但未能发送", description: verdict.text, variant: "error" })
       }

@@ -12,6 +12,9 @@
 - `SPEAKER_MODEL_DIR`：模型目录，默认 `~/.vulkara/models/sensevoice-small`
 - `SPEAKER_PYTHON`：Python 解释器，默认 `~/.vulkara/speaker/.venv` 下的解释器
 - `SPEAKER_LANGUAGE`：识别语言，默认 `zh`
+- `SPEAKER_THREADS`：CPU 线程数，默认最多 4
+- `SPEAKER_ITN`：是否启用数字与标点规整，默认开启
+- `SPEAKER_BRIDGE`：自定义 `bridge/server.py` 路径（排查问题用）
 
 ## 构建
 

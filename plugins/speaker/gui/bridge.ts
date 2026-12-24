@@ -7,8 +7,6 @@ import { dirname, join } from "node:path"
 import { SpeakerBridge } from "./ipc.js"
 import type { SpeakerStatus } from "./ipc.js"
 
-declare const __dirname: string
-
 const READY = /READY\s+(\S+)/
 
 function defaultModelDir(): string {
@@ -22,8 +20,18 @@ function resolvePython(): string {
   return existsSync(venv) ? venv : process.platform === "win32" ? "python" : "python3"
 }
 
+/**
+ * 安装后的插件根是 `~/.vulkara/vkx/<id>`；开发时从仓库根运行则回退到工作区路径。
+ *
+ * 不能用 `__dirname`：GUI 以 CJS 打包后由宿主 `new Function` 执行，Bun 会在构建时把它静态内联成构建机的绝对路径。
+ */
 function resolveBridge(): string | undefined {
-  const candidates = [join(__dirname, "..", "bridge", "server.py"), join(__dirname, "..", "..", "bridge", "server.py")]
+  const configured = process.env.SPEAKER_BRIDGE
+  const candidates = [
+    ...(configured ? [configured] : []),
+    join(homedir(), ".vulkara", "vkx", "speaker", "bridge", "server.py"),
+    join(process.cwd(), "plugins", "speaker", "bridge", "server.py"),
+  ]
   return candidates.find((path) => existsSync(path))
 }
 
@@ -210,7 +218,7 @@ export function provideSpeakerBridge(ctx: MainContext) {
   })
 
   // 插件加载即预热模型，用户第一次点麦克风时只等连接。
-  void ensure()
+  void ensure().catch((cause) => ctx.log.write("warn", "speaker bridge preheat failed", { error: describe(cause) }))
 
   return provider
 }

@@ -776,6 +776,8 @@
       "name": "@vulkara/plugin-speaker",
       "version": "0.1.0",
       "dependencies": {
+        "@vulkara/schema": "workspace:*",
+        "@vulkara/vkx": "workspace:*",
         "effect": "catalog:",
       },
       "devDependencies": {
@@ -784,8 +786,6 @@
         "@tsconfig/bun": "catalog:",
         "@types/bun": "catalog:",
         "@typescript/native": "catalog:",
-        "@vulkara/schema": "workspace:*",
-        "@vulkara/vkx": "workspace:*",
         "babel-preset-solid": "1.9.16",
         "solid-js": "catalog:",
         "typescript": "catalog:",

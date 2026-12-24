@@ -30,7 +30,17 @@ DEFAULT_MODEL_DIR = Path(os.environ.get("SPEAKER_MODEL_DIR", str(Path.home() / "
 PARTIAL_INTERVAL = 0.15
 MIN_PARTIAL_SECONDS = 0.2
 VAD_MIN_SILENCE = 1.0
-THREADS = min(4, os.cpu_count() or 4)
+
+
+def env_int(name: str, default: int) -> int:
+    try:
+        return max(1, int(os.environ.get(name, default)))
+    except ValueError:
+        return default
+
+
+THREADS = env_int("SPEAKER_THREADS", min(4, os.cpu_count() or 4))
+USE_ITN = os.environ.get("SPEAKER_ITN", "1").strip().lower() not in ("0", "false", "no", "off")
 
 
 def recognize(recognizer: sherpa_onnx.OfflineRecognizer, samples: np.ndarray | list[float]):
@@ -81,7 +91,7 @@ class Engine:
                 model=str(self.model_dir / "model.int8.onnx"),
                 tokens=str(self.model_dir / "tokens.txt"),
                 num_threads=THREADS,
-                use_itn=True,
+                use_itn=USE_ITN,
                 language=language,
                 provider=self.provider,
             )

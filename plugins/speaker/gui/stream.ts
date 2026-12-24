@@ -49,7 +49,7 @@ export function createStreamView(stage: HTMLElement, analyser: AnalyserNode): St
   let samples: Sample[] = []
   let speech = 0
   let lastSampleAt = 0
-  let rendered = ""
+  let rendered: string[] = []
   let chars: HTMLSpanElement[] = []
   const liveStart = performance.now()
 
@@ -166,8 +166,8 @@ export function createStreamView(stage: HTMLElement, analyser: AnalyserNode): St
 
   frame = requestAnimationFrame(draw)
 
-  /** 两次渲染的公共前缀长度：前缀内的字符原地保留，之后的字符重新飞入。 */
-  const sharedPrefix = (a: string, b: string) => {
+  /** 两次渲染的公共前缀长度：按码点比较，避免把代理对拆成两个半字符。 */
+  const sharedPrefix = (a: readonly string[], b: readonly string[]) => {
     const max = Math.min(a.length, b.length)
     let index = 0
     while (index < max && a[index] === b[index]) index += 1
@@ -179,19 +179,20 @@ export function createStreamView(stage: HTMLElement, analyser: AnalyserNode): St
    * 识别结果改写前缀、换到下一句或最终修正传 replay 时，新出现的文字都会重新飞入。
    */
   const renderText = (value: string, replay: boolean) => {
-    const prev = rendered
-    if (value === prev && !replay) return
-    rendered = value
+    const next = Array.from(value)
+    if (!replay && next.length === rendered.length && next.every((char, index) => char === rendered[index])) return
     textEl.dataset.empty = value ? "false" : "true"
-    if (!value) {
+    if (next.length === 0) {
+      rendered = []
       textEl.textContent = ""
       chars = []
       return
     }
-    const common = replay ? 0 : sharedPrefix(prev, value)
+    const common = replay ? 0 : sharedPrefix(rendered, next)
+    rendered = next
     while (chars.length > common) chars.pop()?.remove()
-    for (let index = common; index < value.length; index++) {
-      const char = value[index] === " " ? "\u00A0" : value[index]!
+    for (let index = common; index < next.length; index++) {
+      const char = next[index] === " " ? "\u00A0" : next[index]!
       const created = document.createElement("span")
       created.className = "speaker-char"
       created.style.animationDelay = `${Math.min(index - common, 6) * 16}ms`

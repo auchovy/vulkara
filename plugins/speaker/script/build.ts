@@ -68,8 +68,13 @@ if (!gui.success) {
 }
 
 // Python 转写桥接随包分发；模型权重不进入 dist，由 SPEAKER_MODEL_DIR 指向外部目录。
-await cp(join(root, "bridge"), join(dist, "bridge"), { recursive: true })
-await cp(join(root, "METAINF"), join(dist, "METAINF")).catch(() => undefined)
+// `__pycache__` 是本地运行残留，不能打进包。
+for (const item of ["bridge", "METAINF"]) {
+  await cp(join(root, item), join(dist, item), {
+    recursive: true,
+    filter: (source) => !source.split(/[\\/]/).includes("__pycache__"),
+  })
+}
 
 await writeFile(
   join(dist, "package.json"),

@@ -1,5 +1,6 @@
 import { Plugin, Style } from "@vulkara/vkx/gui"
 import type { Context } from "@vulkara/vkx/gui"
+import { createEffect } from "solid-js"
 import { provideSpeakerBridge } from "./bridge.js"
 import { SpeakerBridge } from "./ipc.js"
 import { css } from "./styles.js"
@@ -14,7 +15,7 @@ const setup: Plugin.Setup = (ctx) => {
   ctx.add(Style, css)
 
   const bridge = ctx.main(SpeakerBridge)
-  void bridge.ensure()
+  void bridge.ensure().catch((cause) => ctx.log.write("warn", "speaker bridge preheat failed", { error: String(cause) }))
 
   return mountMicButtons(ctx)
 }
@@ -61,15 +62,18 @@ function mountMicButtons(ctx: Context): () => void {
     queueMicrotask(() => {
       scheduled = false
       insert()
+      // 回到会话页时 composer 可能比屏幕信号晚挂载；DOM 就绪后再试一次恢复，不靠轮询。
+      resumeVoice(ctx)
     })
   })
   observer.observe(document.body, { childList: true, subtree: true })
   insert()
-  // 离开会话页时语音会关闭；切回会话页后在这里自动重新启用，按 Esc 退出则不会恢复。
-  const resumeTimer = window.setInterval(() => resumeVoice(ctx), 100)
+  // 离开会话页时语音会关闭；切回会话页后屏幕信号变化立即触发恢复，按 Esc 退出则不会恢复。
+  createEffect(() => {
+    if (ctx.screen.current()) resumeVoice(ctx)
+  })
 
   return () => {
-    window.clearInterval(resumeTimer)
     observer.disconnect()
     cancelVoice()
   }
