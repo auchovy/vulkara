@@ -120,6 +120,8 @@ type ReplyMeta = {
   closingReply: (turn: number) => string | undefined
   sessionTokens: () => ReplyTokens | undefined
   epochUsage: () => { tokens: ReplyTokens; partial: boolean } | undefined
+  /** Tokens summed over the turn's Step messages; the closing reply alone omits the tool steps before it. */
+  turnTokens: (turn: number) => ReplyTokens | undefined
   /** How many references the answer's turn used, so the book mark only appears when there is something to list. */
   referenceCount: (messageID: string) => number
   openReferences?: (messageID: string) => void
@@ -128,6 +130,7 @@ type ReplyMeta = {
 const ReplyMetaContext = createContext<ReplyMeta>({
   assistant: () => undefined,
   closingReply: () => undefined,
+  turnTokens: () => undefined,
   sessionTokens: () => undefined,
   epochUsage: () => undefined,
   referenceCount: () => 0,
@@ -677,23 +680,44 @@ export function AnswerPage(props: AnswerPageProps) {
     return index
   })
 
+  // Every Step of a turn is its own assistant message, so a reply's usage sums the messages the projection placed in
+  // that turn. The closing message alone is only the final request; tool outputs and their cache misses belong to the
+  // steps before it.
+  const turnUsage = createMemo(() => {
+    const seen = new Map<number, Set<string>>()
+    const usage = new Map<number, ReplyTokens>()
+
+    for (const node of snapshot().nodes.values()) {
+      if (node.messageID === undefined) continue
+      const message = assistantByID().get(node.messageID)
+
+      if (message?.tokens === undefined) continue
+      const ids = seen.get(node.turn) ?? new Set<string>()
+
+      if (ids.has(node.messageID)) continue
+      ids.add(node.messageID)
+      seen.set(node.turn, ids)
+      const tokens = usage.get(node.turn) ?? emptyTokens()
+      addTokens(tokens, message.tokens)
+      usage.set(node.turn, tokens)
+    }
+
+    return usage
+  })
+
   // Tokens spent since the newest completed compaction. A compaction advances the context epoch, so the stretch after
   // it is the current one. When the boundary predates the loaded window the sum only covers what is loaded, and the
   // footer says so instead of passing off a partial figure as the epoch total.
   const epochUsage = createMemo(() => {
     const list = messages()
     const boundary = list.findLastIndex((message) => message.type === "compaction" && message.status === "completed")
-    const tokens: ReplyTokens = { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } }
+    const tokens = emptyTokens()
     let counted = false
 
     for (const message of boundary === -1 ? list : list.slice(boundary + 1)) {
       if (message.type !== "assistant" || !message.tokens) continue
       counted = true
-      tokens.input += message.tokens.input
-      tokens.output += message.tokens.output
-      tokens.reasoning += message.tokens.reasoning
-      tokens.cache.read += message.tokens.cache.read
-      tokens.cache.write += message.tokens.cache.write
+      addTokens(tokens, message.tokens)
     }
 
     if (!counted) return
@@ -709,6 +733,7 @@ export function AnswerPage(props: AnswerPageProps) {
     const meta: ReplyMeta = {
       assistant: (messageID) => assistantByID().get(messageID),
       closingReply: (turn) => closingReplyKey().get(turn),
+      turnTokens: (turn) => turnUsage().get(turn),
       sessionTokens: () => props.sessionTokens?.(),
       epochUsage: () => epochUsage(),
       referenceCount: (messageID) => referenceTotals().get(messageID) ?? 0,
@@ -2336,7 +2361,7 @@ function ReplyFooter(props: { node: TimelineNode; text: string }) {
           </Tooltip>
         </Show>
         <ReplyUsageButton
-          tokens={() => message()?.tokens}
+          tokens={() => meta.turnTokens(props.node.turn) ?? message()?.tokens}
           epoch={() => meta.epochUsage()}
           session={() => meta.sessionTokens()}
         />
@@ -2364,9 +2389,9 @@ function ReplyFooter(props: { node: TimelineNode; text: string }) {
 }
 
 /**
- * The reply's token bill: this step, the current context epoch (everything after the newest completed compaction), and
- * the whole Session. The first two come from the loaded transcript; the Session total comes from its durable record, so
- * a paged history still reports the full figure.
+ * The reply's token bill: its turn's Steps, the current context epoch (everything after the newest completed
+ * compaction), and the whole Session. The first two come from the loaded transcript; the Session total comes from its
+ * durable record, so a paged history still reports the full figure.
  */
 function ReplyUsageButton(props: {
   tokens: () => ReplyTokens | undefined
@@ -2379,12 +2404,12 @@ function ReplyUsageButton(props: {
     const tokens = props.tokens()
 
     return tokens
-      ? `${i18n.t("ui.message.usage.label")} ${compactTokens(freshTokens(tokens))}`
+      ? `${i18n.t("ui.message.usage.label")} ${compactTokens(usageTotal(tokens))}`
       : i18n.t("ui.message.usage.label")
   }
 
   const total = (tokens: ReplyTokens) =>
-    i18n.t("ui.message.usage.tokens", { tokens: compactTokens(freshTokens(tokens)) })
+    i18n.t("ui.message.usage.tokens", { tokens: compactTokens(usageTotal(tokens)) })
 
   return (
     <HoverCard openDelay={180} closeDelay={120} placement="top" gutter={4}>
@@ -2405,11 +2430,20 @@ function ReplyUsageButton(props: {
               {(tokens) => (
                 <>
                   <UsageRow label={i18n.t("ui.message.usage.message")} value={total(tokens())} />
-                  <UsageRow sub label={i18n.t("ui.message.usage.prompt")} value={compactTokens(tokens().input)} />
+                  <UsageRow
+                    sub
+                    label={i18n.t("ui.message.usage.cacheMiss")}
+                    value={compactTokens(tokens().input + tokens().cache.write)}
+                  />
                   <UsageRow
                     sub
                     label={i18n.t("ui.message.usage.output")}
                     value={compactTokens(tokens().output + tokens().reasoning)}
+                  />
+                  <UsageRow
+                    sub
+                    label={i18n.t("ui.message.usage.cacheHit")}
+                    value={compactTokens(tokens().cache.read)}
                   />
                 </>
               )}
@@ -2440,9 +2474,22 @@ function ReplyUsageButton(props: {
   )
 }
 
-/** Cache reads and writes are omitted: the footer reports what the reply consumed, not what the prompt cache served. */
-function freshTokens(tokens: ReplyTokens) {
-  return tokens.input + tokens.output + tokens.reasoning
+function emptyTokens(): ReplyTokens {
+  return { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } }
+}
+
+function addTokens(target: ReplyTokens, tokens: ReplyTokens) {
+  target.input += tokens.input
+  target.output += tokens.output
+  target.reasoning += tokens.reasoning
+  target.cache.read += tokens.cache.read
+  target.cache.write += tokens.cache.write
+}
+
+// PMT ISSUE: Reply usage double-counted the cached prompt prefix every Step resent, so summing cache hits and misses
+// inflated a turn's total. Count each token once — new input and generated output — and report cache reuse separately.
+function usageTotal(tokens: ReplyTokens) {
+  return tokens.input + tokens.cache.write + tokens.output + tokens.reasoning
 }
 
 function compactTokens(value: number) {
