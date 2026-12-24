@@ -17,6 +17,10 @@
 - Follow the unified conventions in `packages/ui`; do not create your own CSS tokens.
 - Short names, at most three hyphen-separated words. Do not use slashes or type prefixes. Examples: `session-recovery`, `fix-scroll-state`, `regenerate-sdk`.
 
+## New feature or fix
+
+Feature or fix coding about prompt change use `// PMT ISSUE: <Description>` comment recording in about code.
+
 ## Commits
 
 `type(scope): summary`. Types: `feat`, `fix`, `docs`, `chore`, `refactor`, `test`. scope is optional (package or area). Examples: `fix(app): land a reopened timeline at the end it left`, `chore(sdk): regenerate types`.
