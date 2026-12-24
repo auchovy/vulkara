@@ -1,8 +1,7 @@
-/* A dialog paints the strong material, so a list inside it cuts that same translucent color out of the surface.
-   The opaque twin is what the token itself swaps in under reduced transparency, not a drop-in substitute: painting
-   it over glass reads as a brighter band than the panel around it. */
+/* A sticky header covers the rows that scroll under it, so it paints the dialog's composite colour as an opaque
+   band instead of letting the translucent material show them through. The fade beneath it starts from that colour. */
 [data-slot="dialog-container"] [data-component="search-list"] {
-  --search-list-surface: var(--v2-material-surface-strong);
+  --search-list-surface: var(--v2-material-surface-dialog-solid);
 }
 
 [data-component="search-list"] {

@@ -201,6 +201,9 @@
     --v2-material-surface-strong-opaque: var(--v2-background-bg-layer-02);
     --v2-material-surface-sheet: color-mix(in srgb, var(--v2-background-bg-layer-02) 58%, transparent);
     --v2-material-surface-sheet-opaque: var(--v2-background-bg-layer-02);
+    /* `surface-strong` composited over the dimmed page: an opaque stand-in for a sticky band inside a dialog, so
+       rows scrolling beneath it stay hidden without reading as a brighter stripe than the glass around it. */
+    --v2-material-surface-dialog-solid: #ebe8e2;
 
     /* ── Background ──
        Espresso & Parchment: warm paper surfaces; buttons and accents keep their own tokens. */
@@ -792,6 +795,7 @@
     --v2-material-surface-strong-opaque: var(--v2-background-bg-layer-02);
     --v2-material-surface-sheet: color-mix(in srgb, var(--v2-background-bg-layer-02) 44%, transparent);
     --v2-material-surface-sheet-opaque: var(--v2-background-bg-layer-02);
+    --v2-material-surface-dialog-solid: #262626;
     /* Dark mode inherits the light blur chain unless it defines its own; the compressed-then-darkened chain is
        what keeps a page of text from showing as clouds under the rows. */
     --v2-material-blur-sheet: blur(72px) saturate(200%) contrast(0.18) brightness(0.4);

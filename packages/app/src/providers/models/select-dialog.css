@@ -59,7 +59,7 @@
   }
 
   /*
-   * The compact block owns the header's typography, padding and material. The model list only adds the fade, since
+   * The compact block owns the header's typography and padding. The model list only adds the fade, since
    * `display: contents` leaves the shared list nothing to measure for its own top fade.
    */
   [data-component="search-list"] [data-slot="search-list-header"] {
@@ -69,7 +69,7 @@
       top: 100%;
       inset-inline: 0;
       height: 8px;
-      background: linear-gradient(var(--v2-material-surface-strong), transparent);
+      background: linear-gradient(var(--search-list-surface), transparent);
       content: "";
       opacity: 0;
       pointer-events: none;

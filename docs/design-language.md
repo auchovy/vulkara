@@ -101,6 +101,8 @@ box-shadow: var(--v2-elevation-overlay);      /* 菜单/下拉用 --v2-elevation
 
 所有模态弹窗共用这一套：设置、模型选择、未配置提供商的引导框、确认框、提供商连接表单、WSL/SSH 弹窗。不允许任何弹窗自己再写一层 `surface-strong` 或自绘边框阴影。
 
+面板内的粘性标题栏不透出下方滚动的行，也不另画更亮的底色：用 `--v2-material-surface-dialog-solid`（`surface-strong` 合成在压暗页面上的不透明色）铺实底，底部渐隐从同一颜色过渡到透明；`prefers-reduced-transparency` 下与面板一同切到不透明孪生。
+
 **卡片不适用这一节。** 静态卡片、列表容器、代码块是实色表面，用 `--v2-background-bg-layer-0x` 或 `var(--v2-material-surface)`，不加模糊、不加浮层阴影。
 
 ## 4. 圆角

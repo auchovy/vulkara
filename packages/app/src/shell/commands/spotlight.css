@@ -102,8 +102,6 @@
 .spotlight [data-slot="search-list-header"] {
   margin-inline: -8px;
   padding-inline: 20px;
-  background: transparent;
-  backdrop-filter: var(--v2-material-blur-thick);
   color: var(--v2-text-text-faint);
   font-size: 12px;
   font-weight: var(--font-weight-medium);

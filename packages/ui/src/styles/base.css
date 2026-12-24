@@ -473,6 +473,7 @@ input:where([type="button"], [type="reset"], [type="submit"]),
     --v2-material-surface: var(--v2-material-surface-opaque);
     --v2-material-surface-strong: var(--v2-material-surface-strong-opaque);
     --v2-material-surface-sheet: var(--v2-material-surface-sheet-opaque);
+    --v2-material-surface-dialog-solid: var(--v2-material-surface-strong-opaque);
   }
 }
 
