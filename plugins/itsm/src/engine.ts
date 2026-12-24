@@ -2,7 +2,7 @@
  * 通用执行引擎：读模板 + 档案 + 本次请求，按步骤交给登记的操作执行。
  * 这里不做任何页面判断——判断全在 YAML 和操作模块里；只有三种硬信号会打断执行并上报。
  */
-import { BrowserRuntime } from "@vulkara/core/tool/plugin/webright/browser"
+import { BrowserRuntime } from "@vulkara/webright/browser"
 
 import { guarded, quiet } from "./browser.js"
 import { NeedsHuman, type Event } from "./model.js"

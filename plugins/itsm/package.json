@@ -23,8 +23,8 @@
   "dependencies": {
     "@vulkara/vkx": "workspace:*",
     "@vulkara/client": "workspace:*",
-    "@vulkara/core": "workspace:*",
     "@vulkara/schema": "workspace:*",
+    "@vulkara/webright": "workspace:*",
     "effect": "catalog:",
     "playwright-core": "1.60.0"
   },

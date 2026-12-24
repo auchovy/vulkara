@@ -4,9 +4,9 @@ import type { Context } from "@vulkara/vkx/effect/plugin"
 import { SkillPackage } from "@vulkara/vkx/skill-package"
 import { Tool } from "@vulkara/schema/tool"
 import { Effect, Result, Schema } from "effect"
-import { BrowserRuntime } from "./webright/browser.js"
-import { Browser } from "./webright/rpc.js"
-import skillContent from "./webright/skill.md" with { type: "text" }
+import { BrowserRuntime } from "./browser.js"
+import { Browser } from "./rpc.js"
+import skillContent from "./skill.md" with { type: "text" }
 
 const register = Effect.fn("WebrightTool.register")(function* (
   ctx: Pick<Context, "tool" | "skill">,

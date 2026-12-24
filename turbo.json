@@ -24,13 +24,13 @@
       "dependsOn": ["transit"]
     },
     "@vulkara/cli#typecheck:tsc": {
-      "dependsOn": ["transit", "@vulkara/core#typecheck:tsc"]
+      "dependsOn": ["transit", "@vulkara/core#typecheck:tsc", "@vulkara/webright#typecheck:tsc"]
     },
     "@vulkara/sdk#typecheck:tsc": {
-      "dependsOn": ["transit", "@vulkara/core#typecheck:tsc"]
+      "dependsOn": ["transit", "@vulkara/core#typecheck:tsc", "@vulkara/webright#typecheck:tsc"]
     },
     "@vulkara/server#typecheck:tsc": {
-      "dependsOn": ["transit", "@vulkara/core#typecheck:tsc"]
+      "dependsOn": ["transit", "@vulkara/core#typecheck:tsc", "@vulkara/webright#typecheck:tsc"]
     },
     "test:components": {
       "outputs": [],

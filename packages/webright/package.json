@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json.schemastore.org/package.json",
+  "name": "@vulkara/webright",
+  "version": "3.6.3",
+  "description": "Vulkara's built-in Playwright browser automation tool",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/auchovy/vulkara.git",
+    "directory": "packages/webright"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": "./src/webright.ts",
+    "./browser": "./src/browser.ts",
+    "./rpc": "./src/rpc.ts"
+  },
+  "scripts": {
+    "build": "bun run script/build.ts",
+    "pack": "bun run script/pack.ts",
+    "test": "bun test",
+    "typecheck": "bun check --no-script -b -p tsconfig.test.json",
+    "typecheck:tsc": "tsc -b tsconfig.json tsconfig.test.json"
+  },
+  "dependencies": {
+    "@vulkara/schema": "workspace:*",
+    "@vulkara/vkx": "workspace:*",
+    "effect": "catalog:",
+    "playwright-core": "1.60.0"
+  },
+  "devDependencies": {
+    "@tsconfig/bun": "catalog:",
+    "@types/bun": "catalog:",
+    "@typescript/native": "catalog:",
+    "typescript": "catalog:"
+  }
+}

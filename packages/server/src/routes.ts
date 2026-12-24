@@ -31,6 +31,8 @@ import { InstructionDiscovery } from "@vulkara/core/instruction-discovery"
 import { LocationServiceMap } from "@vulkara/core/location-service-map"
 import { LocationActivity } from "@vulkara/core/location-activity"
 import { ModelsDev } from "@vulkara/core/models-dev"
+import { PluginBuiltin } from "@vulkara/core/plugin/builtin"
+import { WebrightTool } from "@vulkara/webright"
 import { SessionRestart } from "@vulkara/core/session/execution/restart"
 import { Schedule } from "@vulkara/core/schedule"
 import { PluginUpdate } from "@vulkara/core/plugin/update"
@@ -159,6 +161,7 @@ function makeRoutes<AuthError, AuthServices>(
       }),
     ),
     Fleet.node.replace(Fleet.configured({ enabled: options.fleet?.enabled ?? false })),
+    PluginBuiltin.node.replace(PluginBuiltin.configured({ pre: [WebrightTool.Plugin] })),
   ]
   const build = (overrides: LayerNode.Replacements) => {
     const replacements: LayerNode.Replacements = [

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, expect, mock, test } from "bun:test"
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { BrowserRuntime } from "@vulkara/core/tool/plugin/webright/browser"
+import { BrowserRuntime } from "@vulkara/webright/browser"
 
 type FakeContext = {
   readonly on: () => void

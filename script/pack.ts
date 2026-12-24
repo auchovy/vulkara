@@ -32,6 +32,7 @@ for (const name of [
   "client",
   "plugin",
   "plugin-browser",
+  "webright",
   "core",
   "server",
   "sdk",

@@ -13,6 +13,7 @@ import { Plugin } from "../plugin.js"
 import { InstancePlugins } from "./instance.js"
 import { installRoot } from "@vulkara/vkx/local"
 import { reconcileInstalled } from "@vulkara/vkx/bundle"
+import { PluginBuiltin } from "./builtin.js"
 import { PluginInternal } from "./internal.js"
 import { PluginModule } from "./module.js"
 import { SdkPlugins } from "./sdk.js"
@@ -424,6 +425,7 @@ const nodeDeps = [
   Npm.node,
   Watcher.node,
   Global.node,
+  PluginBuiltin.node,
   PluginInternal.requirements,
 ] as const
 

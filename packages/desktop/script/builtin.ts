@@ -12,7 +12,7 @@ await rm(builtin, { recursive: true, force: true })
 
 await mkdir(builtin, { recursive: true })
 
-const playwright = path.dirname(Bun.resolveSync("playwright-core/package.json", path.join(repo, "packages/core")))
+const playwright = path.dirname(Bun.resolveSync("playwright-core/package.json", path.join(repo, "packages/webright")))
 
 await cp(playwright, path.join(builtin, "webright", "playwright-core"), { recursive: true })
 

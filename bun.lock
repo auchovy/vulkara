@@ -263,7 +263,6 @@
         "jose": "6.0.11",
         "jsonc-parser": "3.3.1",
         "mime-types": "3.0.2",
-        "playwright-core": "1.60.0",
         "which": "6.0.1",
         "zod": "catalog:",
       },
@@ -506,6 +505,7 @@
         "@vulkara/protocol": "workspace:*",
         "@vulkara/schema": "workspace:*",
         "@vulkara/util": "workspace:*",
+        "@vulkara/webright": "workspace:*",
         "effect": "catalog:",
       },
       "devDependencies": {
@@ -670,6 +670,22 @@
         "vite-plugin-solid",
       ],
     },
+    "packages/webright": {
+      "name": "@vulkara/webright",
+      "version": "3.6.3",
+      "dependencies": {
+        "@vulkara/schema": "workspace:*",
+        "@vulkara/vkx": "workspace:*",
+        "effect": "catalog:",
+        "playwright-core": "1.60.0",
+      },
+      "devDependencies": {
+        "@tsconfig/bun": "catalog:",
+        "@types/bun": "catalog:",
+        "@typescript/native": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
     "plugins/dbro": {
       "name": "@vulkara/plugin-dbro",
       "version": "0.3.0",
@@ -716,9 +732,9 @@
       "version": "0.1.0",
       "dependencies": {
         "@vulkara/client": "workspace:*",
-        "@vulkara/core": "workspace:*",
         "@vulkara/schema": "workspace:*",
         "@vulkara/vkx": "workspace:*",
+        "@vulkara/webright": "workspace:*",
         "effect": "catalog:",
         "playwright-core": "1.60.0",
       },
@@ -2267,6 +2283,8 @@
     "@vulkara/util": ["@vulkara/util@workspace:packages/util"],
 
     "@vulkara/vkx": ["@vulkara/vkx@workspace:packages/vkx"],
+
+    "@vulkara/webright": ["@vulkara/webright@workspace:packages/webright"],
 
     "@vulkara/www": ["@vulkara/www@workspace:services/www"],
 

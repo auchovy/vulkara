@@ -2,7 +2,7 @@
  * 引擎与所有操作共用的最小类型：事件、失败码、浏览器句柄、需要人介入的异常。
  * 这里不放任何浏览器或页面逻辑，避免操作类反向依赖引擎。
  */
-import type { BrowserRuntime } from "@vulkara/core/tool/plugin/webright/browser"
+import type { BrowserRuntime } from "@vulkara/webright/browser"
 
 export type Event =
   | { t: "run.start"; template: string }

@@ -32,6 +32,7 @@
     "@vulkara/protocol": "workspace:*",
     "@vulkara/schema": "workspace:*",
     "@vulkara/util": "workspace:*",
+    "@vulkara/webright": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {

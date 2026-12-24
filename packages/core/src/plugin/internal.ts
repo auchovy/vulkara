@@ -102,11 +102,11 @@ import { Tool } from "../tool.js"
 import { ToolOutput } from "../tool-output.js"
 import { Git } from "../git.js"
 import { WebFetchTool } from "../tool/plugin/webfetch.js"
-import { WebrightTool } from "../tool/plugin/webright.js"
 import { WebSearchTool } from "../tool/plugin/websearch.js"
 import { WellKnown } from "../wellknown.js"
 import { WriteTool } from "../tool/plugin/write.js"
 import { AgentPlugin } from "./agent.js"
+import { PluginBuiltin } from "./builtin.js"
 import BrowserPlugin from "@vulkara/plugin-browser"
 import { CommandPlugin } from "./command.js"
 import { PlanPlugin } from "./plan.js"
@@ -291,10 +291,10 @@ const pre = [
   TodoTool.Plugin,
   WebFetchTool.Plugin,
   WebSearchTool.Plugin,
-  WebrightTool.Plugin,
   WriteTool.Plugin,
-  WarmingPlugin.Plugin,
 ] as const satisfies readonly InternalPlugin[]
+
+const trailingPre = [WarmingPlugin.Plugin] as const satisfies readonly InternalPlugin[]
 
 const post = [
   ConfigInstructionPlugin.Plugin,
@@ -323,6 +323,7 @@ const post = [
 export const guarded: ReadonlySet<string> = new Set([ConfigPolicyPlugin.Plugin.id])
 
 export const list = Effect.fn("PluginInternal.list")(function* () {
+  const builtin = yield* PluginBuiltin.Service
   // Capture only services; activation supplies the child Scope and batching context.
   const context = Context.pick(...services)(yield* Effect.context<Requirements>())
   const resolve = (plugins: readonly InternalPlugin[]) =>
@@ -346,7 +347,7 @@ export const list = Effect.fn("PluginInternal.list")(function* () {
         }) satisfies Generation,
     )
   return {
-    pre: resolve(pre),
-    post: resolve(post),
+    pre: resolve([...pre, ...builtin.pre, ...trailingPre]),
+    post: resolve([...post, ...builtin.post]),
   }
 })
