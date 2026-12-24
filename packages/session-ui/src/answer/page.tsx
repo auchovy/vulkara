@@ -2223,7 +2223,7 @@ function NodeRow(props: {
 
 /**
  * The closing reply's own facts: copy, the agent and model that produced it, and when it finished. They sit under
- * the answer and appear on hover, so a short exchange stays quiet until the reader points at the reply.
+ * the answer and stay visible.
  */
 function ReplyFooter(props: { node: TimelineNode; text: string }) {
   const i18n = useI18n()

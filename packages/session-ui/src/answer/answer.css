@@ -324,17 +324,13 @@
   padding-top: 4px;
 }
 
-/* The closing reply's facts take the same 20px row as the prompt's action line, and stay hidden until the reply
-   is hovered so a settled exchange reads as text alone. The row keeps its box, so revealing it never shifts the
-   transcript. */
+/* The closing reply's facts take the same 20px row as the prompt's action line and stay visible. */
 .answer-scope [data-slot="answer-reply-footer"] {
   height: 24px;
   margin-top: 8px;
   display: flex;
   align-items: center;
   gap: 4px;
-  opacity: 0;
-  pointer-events: none;
 }
 
 /* The usage control carries its figure next to the icon, so it sizes like a small pill rather than a square button. */
@@ -361,15 +357,6 @@
 
 .answer-scope .answer-usage-trigger:focus-visible {
   outline: none;
-}
-
-.answer-scope [data-slot="answer-row"]:hover [data-slot="answer-reply-footer"],
-.answer-scope [data-slot="answer-row"]:focus-within [data-slot="answer-reply-footer"],
-/* The usage card is portalled outside the row, so hovering it drops the row's :hover. Keep the footer up while the
-   card is open, so the trigger and its card read as one hover region. */
-.answer-scope [data-slot="answer-reply-footer"]:has(.answer-usage-trigger[data-expanded]) {
-  opacity: 1;
-  pointer-events: auto;
 }
 
 .answer-scope [data-slot="answer-reply-meta"] {
