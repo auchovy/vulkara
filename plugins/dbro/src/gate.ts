@@ -1,6 +1,9 @@
 export * as Gate from "./gate.js"
 
 import type { Sql } from "./dialect.js"
+import { Rejected } from "./driver.js"
+
+export { Rejected }
 
 /**
  * The read-only gate: the first of three defences, together with the read-only transaction in `executor.ts` and the
@@ -24,9 +27,6 @@ const ALLOWED_FIRST: Record<Sql, ReadonlySet<string>> = {
 
 const FORBIDDEN =
   /\binto\b|\bfor\s+update\b|\bfor\s+share\b|\block\s+in\s+share\s+mode\b|\bnextval\s*\(|\bsetval\s*\(|\bpg_(?:terminate|cancel)_backend\b|\bdblink_exec\b|\blo_(?:import|export|unlink|create)\b/i
-
-/** Raised when the statement is not one the read-only entry point admits. */
-export class Rejected extends Error {}
 
 interface Statement {
   /** The text to execute, comments included, trailing semicolon removed. */

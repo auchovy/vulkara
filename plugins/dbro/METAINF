@@ -1,12 +1,13 @@
 {
   "apiVersion": 1,
-  "id": "vulkara.dbro",
-  "version": "0.3.0",
+  "id": "dbro",
+  "version": "0.4.0",
   "requires": {
     "vulkara": "^2.2.5"
   },
   "entry": {
-    "server": "server/main"
+    "server": "server/main",
+    "gui": "gui/main"
   },
   "externals": [
     "effect",
@@ -27,7 +28,7 @@
       {
         "id": "dbro",
         "name": "DBRO",
-        "description": "通过 `dbro.query` 只读查询达梦 8、MySQL、PostgreSQL、Oracle、Redis、Elasticsearch、RabbitMQ 和 ActiveMQ。第一次查询前先加载本技能。"
+        "description": "通过 `dbro.query` 按数据源名称只读查询达梦 8、MySQL、PostgreSQL、Oracle、Redis、Elasticsearch、RabbitMQ 和 ActiveMQ；用户明确提供账号口令时可用 `dbro.direct`。第一次查询前先加载本技能。"
       }
     ]
   },
@@ -35,32 +36,8 @@
     {
       "id": "dbro",
       "name": "DBRO",
-      "description": "通过 `dbro.query` 只读查询达梦 8、MySQL、PostgreSQL、Oracle、Redis、Elasticsearch、RabbitMQ 和 ActiveMQ。第一次查询前先加载本技能。",
+      "description": "通过 `dbro.query` 按数据源名称只读查询达梦 8、MySQL、PostgreSQL、Oracle、Redis、Elasticsearch、RabbitMQ 和 ActiveMQ；用户明确提供账号口令时可用 `dbro.direct`。第一次查询前先加载本技能。",
       "path": "skills/dbro/SKILL.md"
     }
-  ],
-  "configuration": {
-    "title": "DBRO 设置",
-    "properties": {
-      "sources": {
-        "type": "array",
-        "items": {
-          "type": "string"
-        },
-        "default": []
-      },
-      "defaultSource": {
-        "type": "string",
-        "default": ""
-      },
-      "timeout": {
-        "type": "number",
-        "default": 30
-      },
-      "maxRows": {
-        "type": "number",
-        "default": 200
-      }
-    }
-  }
+  ]
 }

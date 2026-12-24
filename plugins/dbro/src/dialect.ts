@@ -85,3 +85,8 @@ export function parse(value: string): Dialect | undefined {
 export function is(value: string): value is Dialect {
   return parse(value) !== undefined
 }
+
+/** TLS applies to Redis (`rediss`) and the three HTTP engines (HTTPS); SQL drivers stay on plain connections. */
+export function supportsTls(dialect: Dialect) {
+  return dialect === "redis" || (HTTP as readonly string[]).includes(dialect)
+}

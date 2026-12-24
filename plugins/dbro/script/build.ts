@@ -1,3 +1,6 @@
+import { transformSync } from "@babel/core"
+import tsPreset from "@babel/preset-typescript"
+import solidPreset from "babel-preset-solid"
 import { cp, mkdir, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 
@@ -21,6 +24,53 @@ const build = await Bun.build({
 })
 if (!build.success) {
   for (const log of build.logs) console.error(log)
+  process.exit(1)
+}
+
+// The settings page runs in the desktop app's windows. Solid's JSX must go through Babel's Solid preset, and a
+// manifest's gui entry takes a CommonJS bundle.
+await mkdir(join(dist, "gui"), { recursive: true })
+const gui = await Bun.build({
+  entrypoints: [join(root, "gui", "main.tsx")],
+  target: "node",
+  format: "cjs",
+  outdir: join(dist, "gui"),
+  naming: "main.js",
+  external: [
+    "effect",
+    "@vulkara/vkx/gui",
+    "@vulkara/vkx/gui/main",
+    "@vulkara/vkx",
+    "@vulkara/client",
+    "solid-js",
+    "solid-js/web",
+    "solid-js/store",
+    "node:*",
+  ],
+  plugins: [
+    {
+      name: "solid-jsx",
+      setup(build) {
+        // Bun's automatic JSX runtime hands Solid already-evaluated props, so `when`/`each` lose reactivity and a
+        // state change never re-renders. Compile `.tsx` with Babel's Solid preset instead: props become getters and
+        // `insert` tracks the expressions inside them.
+        build.onLoad({ filter: /\.tsx$/ }, async (args) => {
+          const result = transformSync(await Bun.file(args.path).text(), {
+            filename: args.path,
+            presets: [[solidPreset, {}], [tsPreset, {}]],
+            babelrc: false,
+            configFile: false,
+            sourceMaps: "inline",
+          })
+          if (!result?.code) throw new Error(`failed to compile ${args.path}`)
+          return { contents: result.code, loader: "js" }
+        })
+      },
+    },
+  ],
+})
+if (!gui.success) {
+  for (const log of gui.logs) console.error(log)
   process.exit(1)
 }
 

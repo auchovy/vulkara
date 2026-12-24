@@ -14,52 +14,17 @@
 
 ## 配置数据源
 
-写在 `vulkara.json` 的插件 options 里，或者写在客户端插件设置的 `sources` 里。两处都认，同名的条目以插件设置为准，所以项目里的默认配置可以被本机覆盖。条目可以是字符串，也可以是对象，两种混着写没问题。
+打开 **设置 → DBRO** 管理数据源，不需要手写配置文件。
 
-```json
-{
-  "plugins": {
-    "vulkara.dbro": {
-      "defaultSource": "biz",
-      "sources": [
-        "biz=dm://SYSDBA@10.0.0.5:5236/BIZ",
-        "mysql://readonly@10.0.0.6:3306/im",
-        "cache=redis://10.0.0.9:6379/0",
-        "mq=rabbitmq://monitor@10.0.0.11:15672",
-        {
-          "name": "report",
-          "dialect": "pg",
-          "host": "10.0.0.7",
-          "port": 5432,
-          "user": "readonly",
-          "database": "analytics",
-          "secure": true,
-          "passwordEnv": "REPORT_PG_PASSWORD"
-        }
-      ]
-    }
-  }
-}
-```
+- **添加数据源**：填写名称、引擎、主机、端口、用户名、口令、库名（或服务名），按需打开 TLS。名称是助手调用时使用的唯一标识，最多 64 个字符。
+- **编辑**：名称保持固定，其余连接信息都可以改。
+- **设为默认**：助手没有指定名称时使用默认数据源；也可以清空默认设置。
+- **测试连接**：保存前或保存后都可以对当前填写的内容做一次轻量读取，结果直接显示在表单或列表里。
+- **删除**：删除数据源时会一并清除它保存的口令。
 
-字符串的格式是 `名字=方言://用户@主机:端口/库`。`名字=` 可以省略，省略时用方言和地址自动拼一个。方言写 `dm`、`mysql`、`pg`、`ora`、`redis`、`es`、`rabbitmq`、`activemq`，`dameng`、`postgres`、`oracle`、`elasticsearch` 这类别名也认。
+口令输入后由插件加密保存，页面上只显示“口令已保存 / 未保存口令”，不回显原文。编辑时口令留空表示不修改，打开“清除已保存的口令”并保存才会删除。
 
-`database` 的意思随引擎变：达梦是 schema，MySQL 是库名（必填），PostgreSQL 是连接的库（不写就用 `postgres`），Oracle 是服务名（必填），Redis 是逻辑库编号（不写就是 0）。三个 HTTP 引擎不用这一栏。
-
-Redis 和 HTTP 引擎要走 TLS，就写 `rediss://`，或者在末尾加 `?secure=true`。SQL 引擎不认这个参数，写了也还是明文连接。
-
-`defaultSource` 是助手没指定数据源时用的那个。
-
-口令按下面的顺序找，找到第一个就用：
-
-1. 插件里存的加密凭据 `source.<名字>.password`
-2. 条目里直接写的 `password`
-3. 条目里 `passwordEnv` 指定的环境变量
-4. 环境变量 `DBRO_<名字>_PASSWORD`
-5. 引擎自己的环境变量，比如 `PGPASSWORD`、`MYSQL_PASSWORD`
-6. 引擎自带默认值：达梦 `SYSDBA`、RabbitMQ `guest`、ActiveMQ `admin`，其余是空口令
-
-口令不用写进工具调用，助手也拿不到它。
+设置页底部还可以调整查询超时（1–120 秒）和 SQL 结果的最大行数（1–10000）。
 
 ## 支持的后端
 
@@ -71,6 +36,14 @@ Redis 和 HTTP 引擎要走 TLS，就写 `rediss://`，或者在末尾加 `?secu
 - Redis：一条 Redis 命令，比如 `HGETALL orders:42`。
 - Elasticsearch、RabbitMQ、ActiveMQ：一行 HTTP 请求，比如 `GET /orders/_search`。需要正文的读请求在请求行里写 `POST`，正文单独放在 `body` 字段。
 
+`database` 的含义随引擎变化：达梦是 schema，MySQL 是库名（必填），PostgreSQL 是连接的库（不写就用 `postgres`），Oracle 是服务名（必填），Redis 是逻辑库编号（不写就是 0）。三个 HTTP 引擎不用这一栏。TLS 只对 Redis（`rediss`）和三个 HTTP 引擎（HTTPS）生效。
+
+## 助手看到什么
+
+助手只能按数据源名称调用工具：`dbro.sources` 只返回名称列表和默认名称，`dbro.query` 只接受名称、语句、请求正文、超时和行数上限。连接信息与口令不会出现在工具参数、返回值或错误信息里。
+
+如果用户在对话中直接给出账号、口令等连接信息，助手可以用 `dbro.direct` 按这组凭据执行一条只读语句。
+
 ## 它不会做的事
 
 写入语句在请求发出去之前就被拒掉，服务端根本收不到，包括 `for update`、Redis 的 `EVAL`、RabbitMQ 管理接口上的写入。建表和改表也进不来。被拒的语句就按拒了处理，不会换个写法再试。
@@ -79,17 +52,13 @@ Redis 和 HTTP 引擎要走 TLS，就写 `rediss://`，或者在末尾加 `?secu
 
 一次调用只跑一条语句。想查两张表，分两次。
 
-`dbro.sources` 只告诉你口令是从哪个来源取到的，不会把口令原文返回。
-
 ## 连不上的时候
 
-先跑 `dbro.doctor`。它对每个数据源各做一次轻量读取，直接点名连不上的那个，并给出原因，不用一条一条猜。
-
-再跑 `dbro.sources` 看地址、库名和口令来源对不对。配置写错时它会直接报出来，不会悄悄丢掉那一条。
+先跑 `dbro.doctor`。它对每个数据源各做一次轻量读取，只报告名称、引擎、是否可连接和错误类别（`timeout`、`auth`、`connection`、`rejected`），再回到设置页检查对应数据源的配置。
 
 ## 几个限制
 
-SQL 结果默认最多 200 行，连接和语句超时默认 30 秒，都能在插件设置里改，超时上限 120 秒。
+SQL 结果默认最多 200 行，连接和语句超时默认 30 秒，都能在设置页里改，超时上限 120 秒。
 
 输出超过 20 万个字符会被截断，这时得自己加过滤条件或者先聚合再查。
 

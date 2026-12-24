@@ -8,7 +8,7 @@ export const id = Skill.ID.make("dbro")
 
 /** Model-visible, so it is English like every other prompt-side string. */
 export const description =
-  "Read-only queries over 达梦 8, MySQL, PostgreSQL, Oracle, Redis, Elasticsearch, RabbitMQ and ActiveMQ through `dbro.query`. Load this skill before the first query."
+  "Read-only queries over 达梦 8, MySQL, PostgreSQL, Oracle, Redis, Elasticsearch, RabbitMQ and ActiveMQ through `dbro.query` by data source name; `dbro.direct` only when the user explicitly provides credentials. Load this skill before the first query."
 
 /**
  * The body lives in `skills/dbro/SKILL.md` so the same file is both what the app lists and what the model reads.

@@ -1,32 +1,45 @@
 import { Plugin } from "@vulkara/vkx"
+import type { Manifest } from "@vulkara/schema/plugin-manifest"
+import { join } from "node:path"
+import { Dbro } from "../src/rpc.js"
 import { description, load } from "../src/skill.js"
+import { deleteSource, saveOptions, saveSource, setDefault, snapshot, testSource } from "../src/sources.js"
 import { register } from "../src/tools.js"
 
-// A plugin declares in code what an installed bundle declares in `METAINF`: identity, display and its user-level
-// configuration. Keeping it here means the registry has no file to read.
+// Source layout reads the root METAINF; a packed bundle reads dist/METAINF (rewritten with a manifest checksum,
+// same fields).
+const manifest = (await Bun.file(join(import.meta.dir, "..", "METAINF")).json()) as Manifest
+
 export default Plugin.define({
-  id: "vulkara.dbro",
+  id: manifest.id,
   display: {
-    name: "DBRO",
-    description:
-      "Read-only queries over 达梦 8, MySQL, PostgreSQL, Oracle, Redis, Elasticsearch, RabbitMQ and ActiveMQ.",
-    category: "data",
-    icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="7" fill="#0f6b60"/><path d="M6.6 6.75H17.4V17.25A5.4 2.1 0 0 1 6.6 17.25Z" fill="#f2fbf7" stroke="#064a42" stroke-width="1.2" stroke-linejoin="round"/><ellipse cx="12" cy="6.75" rx="5.4" ry="2.1" fill="#8ad9c8" stroke="#064a42" stroke-width="1.2"/><rect x="7.4" y="10.6" width="9.2" height="1.4" rx="0.7" fill="#0f8f7d"/><rect x="7.4" y="14.1" width="9.2" height="1.4" rx="0.7" fill="#0f8f7d"/></svg>',
-    tools: ["dbro.*"],
-    skills: [{ id: "dbro", name: "DBRO", description }],
-  },
-  // The drivers are bundled with the plugin, so the host prepares no per-plugin runtime and the query path needs
-  // nothing installed on the machine.
-  configuration: {
-    title: "DBRO 设置",
-    properties: {
-      sources: { type: "array", items: { type: "string" }, default: [] },
-      defaultSource: { type: "string", default: "" },
-      timeout: { type: "number", default: 30 },
-      maxRows: { type: "number", default: 200 },
-    },
+    ...manifest.display,
+    skills: manifest.skills?.map(({ id, name, description }) => ({ id, name, description })) ?? [
+      { id: "dbro", name: "DBRO", description },
+    ],
   },
   async activate(ctx) {
+    await ctx.rpc.register(Dbro.Definition, {
+      snapshot: () => snapshot(ctx),
+      saveSource: async (input, context) => {
+        const outcome = await saveSource(ctx, input)
+        return "error" in outcome ? context.error("invalid", outcome.error, {}) : outcome.snapshot
+      },
+      deleteSource: async (input, context) => {
+        const outcome = await deleteSource(ctx, input.name)
+        return "error" in outcome ? context.error("invalid", outcome.error, {}) : outcome.snapshot
+      },
+      setDefault: async (input, context) => {
+        const outcome = await setDefault(ctx, input.name)
+        return "error" in outcome ? context.error("invalid", outcome.error, {}) : outcome.snapshot
+      },
+      saveOptions: async (input, context) => {
+        const outcome = await saveOptions(ctx, input)
+        return "error" in outcome ? context.error("invalid", outcome.error, {}) : outcome.snapshot
+      },
+      testSource: (input) => testSource(ctx, input),
+    })
+
     const skill = await load()
     await ctx.skill.transform((editor) => {
       if (!editor.get(skill.id)) editor.add(skill)
