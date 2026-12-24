@@ -27,6 +27,8 @@ export interface Namespace {
 interface BaseOptions {
   readonly namespace?: string
   readonly permission?: string
+  /** The tool only observes state (read, search, fetch); the exploration guard counts it as an exploration step. */
+  readonly readonly?: boolean
 }
 
 export type Options = BaseOptions &

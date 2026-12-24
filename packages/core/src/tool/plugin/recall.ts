@@ -115,7 +115,7 @@ export const Plugin = {
         editor.add({
           name,
           icon: "tool-recall",
-          options: { codemode: false },
+          options: { codemode: false, readonly: true },
           description,
           input: Input,
           output: Output,

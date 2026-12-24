@@ -32,7 +32,7 @@ export const Plugin = {
           "Search the knowledge libraries assigned to this Project and return the best matching passages with their document paths. Use it to ground an answer in project knowledge.",
         input: Input,
         output: Output,
-        options: { codemode: false },
+        options: { codemode: false, readonly: true },
         execute: (input) =>
           Effect.gen(function* () {
             const projectID = ctx.location.project.id

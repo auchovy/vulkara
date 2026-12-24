@@ -58,7 +58,7 @@ export const Plugin = {
         editor.add({
           name,
           icon: "tool-glob",
-          options: { codemode: false },
+          options: { codemode: false, readonly: true },
           description: 'Search file paths using a glob pattern (examples: "**/*.ts", "src/**/*.tsx").',
           input: Input,
           output: Output,

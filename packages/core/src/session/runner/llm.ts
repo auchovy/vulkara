@@ -46,6 +46,16 @@ const CONTINUE_AFTER_INCOMPLETE_STREAM =
 const CONTINUE_AFTER_OUTPUT_LIMIT =
   "Your last response hit the output token limit (stop reason: length). Do not apologize, recap, or repeat yourself. Break the remaining work into smaller pieces."
 
+const EXPLORATION_WARNING_STEPS = 16
+const EXPLORATION_FINAL_WARNING_STEPS = 24
+const EXPLORATION_LIMIT_STEPS = 30
+const EXPLORATION_WARNING_16 =
+  "WARNING: ALREADY EXPLORED TOO MANY STEPS. START THE USER'S TASK IMMEDIATELY."
+const EXPLORATION_WARNING_24 =
+  "FINAL WARNING: 24 CONSECUTIVE EXPLORATION STEPS WITH NO ACTION. STOP EXPLORING AND START THE USER'S TASK NOW, OR THIS TURN WILL BE TERMINATED AT 30 STEPS."
+// PMT ISSUE: stop turns that keep exploring after the 24-step warning without ever taking action.
+const EXPLORATION_TERMINATED = "This turn was terminated after 30 consecutive exploration steps with no action."
+
 type DrainInput = Parameters<Interface["drain"]>[0]
 
 const layer = Layer.effect(
@@ -76,6 +86,7 @@ const layer = Layer.effect(
       let step = input.continuation?.step ?? 1
       let entering = true
       let stepped = input.stepped ?? false
+      let explorationSteps = 0
       const promotable = input.promotable ?? "input"
       if (!force && !continuing && !stepped) {
         const pending = yield* SessionInbox.nextPromotable(db, sessionID, "input")
@@ -224,11 +235,40 @@ const layer = Layer.effect(
       while (true) {
         const next = yield* advanceToStep()
         if (next._tag !== "Ready") return next
-        continuing = yield* runStep(next.context, step)
+        const result = yield* runStep(next.context, step)
+        continuing = result.needsContinuation
         stepped = true
         step++
         force = false
         entering = false
+        if (result.tools.length === 0) continue
+        const readOnly = new Set(
+          (yield* registry.list()).flatMap((tool) =>
+            tool.options?.readonly === true ? [effectiveName(tool)] : [],
+          ),
+        )
+        if (!result.tools.every((name) => readOnly.has(name))) {
+          explorationSteps = 0
+          continue
+        }
+        explorationSteps++
+        if (explorationSteps === EXPLORATION_WARNING_STEPS || explorationSteps === EXPLORATION_FINAL_WARNING_STEPS) {
+          yield* bus.publish(SessionEvent.Synthetic, {
+            sessionID,
+            text:
+              explorationSteps === EXPLORATION_WARNING_STEPS ? EXPLORATION_WARNING_16 : EXPLORATION_WARNING_24,
+            description: "exploration-guard",
+            metadata: { notice: "exploration-guard" },
+          })
+        } else if (explorationSteps >= EXPLORATION_LIMIT_STEPS) {
+          yield* bus.publish(SessionEvent.Synthetic, {
+            sessionID,
+            text: EXPLORATION_TERMINATED,
+            description: "exploration-guard",
+            metadata: { notice: "exploration-guard" },
+          })
+          return DrainResult.Complete()
+        }
       }
     })
 
@@ -461,7 +501,7 @@ const layer = Layer.effect(
               yield* compaction.precompute(
                 store.context(sessionID).pipe(Effect.map((messages) => ({ ...loaded, messages }))),
               )
-            return outcome.needsContinuation
+            return { needsContinuation: outcome.needsContinuation, tools: outcome.tools ?? [] }
           }),
           Retry: (outcome) =>
             retry.wait({
@@ -505,7 +545,7 @@ const layer = Layer.effect(
                   message: "Response still truncated after two output token limit continuations",
                 },
               })
-            if (outcome.needsContinuation) return true
+            if (outcome.needsContinuation) return { needsContinuation: true, tools: [] }
             yield* bus.publish(SessionEvent.Synthetic, { sessionID, text: CONTINUE_AFTER_OUTPUT_LIMIT })
             assistantMessageID = SessionMessage.ID.create()
           }),

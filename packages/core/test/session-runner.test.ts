@@ -241,6 +241,7 @@ const makeRunnerState = (compaction?: SessionRunnerModel.Resolved["compaction"])
     skillBaselines: new Map<Agent.ID, string>(),
     authorizations: new Array<Tool.Context>(),
     executions: new Array<string>(),
+    probes: 0,
     closedTransports: new Array<Session.ID>(),
     blockTools: (count = 1) =>
       Effect.acquireRelease(
@@ -306,39 +307,54 @@ const layer = Layer.unwrap(
     )
     const echo = Layer.effectDiscard(
       Tool.Service.use((registry) =>
-        transformTools(
-          registry,
-          {
-            echo: {
-              name: "echo",
-              description: "Echo text",
-              input: Schema.Struct({ text: Schema.String }),
-              output: Schema.Struct({ text: Schema.String }),
-              execute: ({ text }, context) =>
-                Effect.gen(function* () {
-                  state.authorizations.push(context)
-                  state.executions.push(text)
-                  yield* state.awaitToolBarrier
-                  return { output: { text }, content: text }
-                }),
+        Effect.gen(function* () {
+          yield* transformTools(
+            registry,
+            {
+              echo: {
+                name: "echo",
+                description: "Echo text",
+                input: Schema.Struct({ text: Schema.String }),
+                output: Schema.Struct({ text: Schema.String }),
+                execute: ({ text }, context) =>
+                  Effect.gen(function* () {
+                    state.authorizations.push(context)
+                    state.executions.push(text)
+                    yield* state.awaitToolBarrier
+                    return { output: { text }, content: text }
+                  }),
+              },
+              defect: {
+                name: "defect",
+                description: "Fail unexpectedly",
+                input: Schema.Struct({}),
+                output: Schema.Struct({}),
+                execute: () => state.awaitToolBarrier.pipe(Effect.andThen(Effect.die("unexpected tool defect"))),
+              },
+              storefail: {
+                name: "storefail",
+                description: "Produce output that cannot be persisted",
+                input: Schema.Struct({}),
+                output: Schema.Struct({}),
+                execute: () => Effect.succeed({ output: {} }),
+              },
             },
-            defect: {
-              name: "defect",
-              description: "Fail unexpectedly",
+            { codemode: false },
+          )
+          yield* transformTools(registry, {
+            probe: {
+              name: "probe",
+              description: "Read-only exploration probe",
               input: Schema.Struct({}),
               output: Schema.Struct({}),
-              execute: () => state.awaitToolBarrier.pipe(Effect.andThen(Effect.die("unexpected tool defect"))),
+              options: { codemode: false, readonly: true },
+              execute: () =>
+                Effect.sync(() => {
+                  state.probes++
+                }).pipe(Effect.as({ output: {} })),
             },
-            storefail: {
-              name: "storefail",
-              description: "Produce output that cannot be persisted",
-              input: Schema.Struct({}),
-              output: Schema.Struct({}),
-              execute: () => Effect.succeed({ output: {} }),
-            },
-          },
-          { codemode: false },
-        ),
+          })
+        }),
       ),
     )
     const echoNode = makeLocationNode({ name: "test/session-runner-tools", layer: echo, deps: [Tool.node] })
@@ -4802,6 +4818,21 @@ describe("SessionRunnerLLM", () => {
     expect((yield* s.context).map((message) => message.type)).toEqual(["user", "assistant", "user", "assistant"])
   })
 
+  scenario("steers an active tool continuation with newly recorded prompts", function* (s) {
+    yield* s.admit("Start working")
+    yield* s.llm.push(TestLLM.toolCall("call-echo", "echo", { text: "hello" }), TestLLM.stop())
+    const tools = yield* s.blockTools()
+    const run = yield* s.resume.pipe(Effect.forkChild)
+    yield* tools.started
+    yield* s.session.prompt({ sessionID, text: "Change direction" })
+    yield* tools.release
+    yield* Fiber.join(run)
+
+    expect(s.requests).toHaveLength(2)
+    expect(userTexts(s.requests[1])).toEqual(["Start working", "Change direction"])
+    expect((yield* s.context).map((message) => message.type)).toEqual(["user", "assistant", "user", "assistant"])
+  })
+
   scenario("promotes queued input after continuation ends", function* (s) {
     yield* s.admit("Start working")
 
@@ -7693,5 +7724,88 @@ describe("SessionRunnerLLM", () => {
     expect(defect).toBeInstanceOf(Error)
     if (!(defect instanceof Error)) return
     expect(defect.message).toBe("Tool input delta before start: call-1")
+  })
+})
+
+const EXPLORATION_WARNING_16 =
+  "WARNING: ALREADY EXPLORED TOO MANY STEPS. START THE USER'S TASK IMMEDIATELY."
+const EXPLORATION_WARNING_24 =
+  "FINAL WARNING: 24 CONSECUTIVE EXPLORATION STEPS WITH NO ACTION. STOP EXPLORING AND START THE USER'S TASK NOW, OR THIS TURN WILL BE TERMINATED AT 30 STEPS."
+const EXPLORATION_TERMINATED = "This turn was terminated after 30 consecutive exploration steps with no action."
+const explorationCalls = (count: number, prefix = "call-probe") =>
+  Array.from({ length: count }, (_, index) => TestLLM.toolCall(`${prefix}-${index}`, "probe", {}))
+const requestText = (request: LLMRequest | undefined) => JSON.stringify(request?.messages ?? [])
+
+describe("exploration guard", () => {
+  scenario("injects the 16 and 24 step warnings once into the next thinking step", function* (s) {
+    yield* s.llm.push(...explorationCalls(24), TestLLM.text("Done", "text-explored"))
+
+    yield* s.runPrompt("Explore the project")
+
+    expect(s.probes).toBe(24)
+    expect(s.requests).toHaveLength(25)
+    expect(requestText(s.requests[15])).not.toContain(EXPLORATION_WARNING_16)
+    expect(requestText(s.requests[16])).toContain(EXPLORATION_WARNING_16)
+    expect(requestText(s.requests[16])).not.toContain(EXPLORATION_WARNING_24)
+    expect(requestText(s.requests[23])).toContain(EXPLORATION_WARNING_16)
+    expect(requestText(s.requests[23])).not.toContain(EXPLORATION_WARNING_24)
+    expect(requestText(s.requests[24])).toContain(EXPLORATION_WARNING_24)
+    const synthetics = (yield* s.messages).filter((message) => message.type === "synthetic")
+    expect(synthetics.filter((message) => message.type === "synthetic" && message.text === EXPLORATION_WARNING_16)).toHaveLength(1)
+    expect(synthetics.filter((message) => message.type === "synthetic" && message.text === EXPLORATION_WARNING_24)).toHaveLength(1)
+  })
+
+  scenario("resets the consecutive exploration count after an action", function* (s) {
+    yield* s.llm.push(
+      ...explorationCalls(15),
+      TestLLM.toolCall("call-action", "echo", { text: "act" }),
+      ...explorationCalls(15, "call-probe-after"),
+      TestLLM.text("Done", "text-acted"),
+    )
+
+    yield* s.runPrompt("Explore then act")
+
+    expect(s.probes).toBe(30)
+    expect(s.executions).toEqual(["act"])
+    expect(s.requests.every((request) => !requestText(request).includes("WARNING:"))).toBe(true)
+  })
+
+  scenario("resets the exploration count on a new turn", function* (s) {
+    yield* s.llm.push(...explorationCalls(15), TestLLM.text("Done", "text-turn-1"))
+    yield* s.runPrompt("First turn")
+    yield* s.llm.push(...explorationCalls(15, "call-probe-turn-2"), TestLLM.text("Done", "text-turn-2"))
+    yield* s.runPrompt("Second turn")
+
+    expect(s.probes).toBe(30)
+    expect(s.requests.every((request) => !requestText(request).includes("WARNING:"))).toBe(true)
+  })
+
+  scenario("keeps exploration counts isolated per session", function* (s) {
+    yield* insertSession(otherSessionID)
+    yield* s.llm.push(...explorationCalls(15), TestLLM.text("Done", "text-other"))
+    yield* s.session.prompt({ sessionID: otherSessionID, text: "Other session", resume: false })
+    yield* s.session.resume(otherSessionID)
+    yield* s.llm.push(...explorationCalls(15, "call-probe-main"), TestLLM.text("Done", "text-main"))
+    yield* s.runPrompt("Main session")
+
+    expect(s.probes).toBe(30)
+    expect(s.requests.every((request) => !requestText(request).includes("WARNING:"))).toBe(true)
+  })
+
+  scenario("terminates the turn at 30 consecutive exploration steps", function* (s) {
+    yield* s.llm.push(...explorationCalls(30), TestLLM.text("Never reached", "text-never"))
+
+    yield* s.runPrompt("Explore forever")
+
+    expect(s.probes).toBe(30)
+    expect(s.requests).toHaveLength(30)
+    const messages = yield* s.messages
+    const synthetics = messages.filter((message) => message.type === "synthetic")
+    expect(synthetics.filter((message) => message.type === "synthetic" && message.text === EXPLORATION_TERMINATED)).toHaveLength(1)
+    const toolParts = messages.flatMap((message) =>
+      message.type === "assistant" ? message.content.filter((part) => part.type === "tool") : [],
+    )
+    expect(toolParts).toHaveLength(30)
+    expect(toolParts.every((part) => part.type === "tool" && part.state.status !== "streaming" && part.state.status !== "running")).toBe(true)
   })
 })

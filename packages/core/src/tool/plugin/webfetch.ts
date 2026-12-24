@@ -136,7 +136,7 @@ export const Plugin = {
         editor.add({
           name,
           icon: "tool-webfetch",
-          options: { codemode: false },
+          options: { codemode: false, readonly: true },
           description,
           input: Input,
           output: Output,
