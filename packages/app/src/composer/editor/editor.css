@@ -585,6 +585,15 @@
   transform: none;
 }
 
+/* The hidden glyph keeps its Loader mounted for the cross-fade; only the visible glyph may spin. */
+[data-slot="composer-submit-glyph"] [data-component="loader-v2"] {
+  animation-play-state: paused;
+}
+
+[data-slot="composer-submit-glyphs"][data-held] [data-glyph="loader"] [data-component="loader-v2"]:not([data-offscreen]) {
+  animation-play-state: running;
+}
+
 @media (prefers-reduced-motion: reduce) {
   [data-slot="composer-submit-glyph"] {
     transition: none;

@@ -19,6 +19,7 @@ import { createMediaQuery } from "@solid-primitives/media"
 import { FileIcon } from "@vulkara/ui/file-icon"
 import { Icon } from "@vulkara/ui/icon"
 import { IconButton } from "@vulkara/ui/icon-button"
+import { resyncSpinPhase } from "@vulkara/ui/hooks"
 import { Loader } from "@vulkara/ui/loader"
 import { ProviderModelIcon } from "@/providers/models/provider-group"
 import { useI18n } from "@vulkara/ui/context/i18n"
@@ -1681,6 +1682,14 @@ function ComposerEditorSubmitButton(props: {
   onSubmit: () => void
   onStop: () => void
 }) {
+  let loaderGlyph!: HTMLSpanElement
+  const holding = createMemo(() => Boolean(props.busy && !props.stopping))
+
+  // CSS pauses the mounted Loader while its glyph is hidden; pin it to the shared phase the moment it shows.
+  createEffect(() => {
+    if (holding()) resyncSpinPhase(loaderGlyph)
+  })
+
   return (
     <Tooltip
       placement="top"
@@ -1699,7 +1708,7 @@ function ComposerEditorSubmitButton(props: {
             data-stopping={props.stopping ? "" : undefined}
             data-held={props.busy && !props.stopping ? "" : undefined}
           >
-            <span data-slot="composer-submit-glyph" data-glyph="loader">
+            <span data-slot="composer-submit-glyph" data-glyph="loader" ref={loaderGlyph}>
               <Loader class="size-4" />
             </span>
             <span data-slot="composer-submit-glyph" data-glyph="send">

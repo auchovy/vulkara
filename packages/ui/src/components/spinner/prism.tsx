@@ -1,5 +1,5 @@
 import { For, createEffect, on, onCleanup, onMount } from "solid-js"
-import { onSpinVisibility } from "../../hooks/spin-phase"
+import { onSpinVisibility, onSpinWindowActive, spinWindowActive } from "../../hooks/spin-phase"
 import { frameLoop } from "../../motion/loop"
 import { observeReducedMotion, prefersReducedMotion } from "../../motion/reduced"
 import type { SpinnerState } from "./spinner"
@@ -145,6 +145,7 @@ export function PrismLayers(props: { state: SpinnerState }) {
     const host = svg.parentElement
     let timeScale = 1
     let visible = svg.checkVisibility()
+    let windowActive = true
     let stop: (() => void) | undefined
 
     const draw = (time: number) => {
@@ -165,7 +166,7 @@ export function PrismLayers(props: { state: SpinnerState }) {
 
     sync = () => {
       const reduced = prefersReducedMotion()
-      const hidden = !visible || (host?.hasAttribute("data-offscreen") ?? false)
+      const hidden = !visible || !windowActive || (host?.hasAttribute("data-offscreen") ?? false)
 
       readTimeScale()
 
@@ -200,11 +201,19 @@ export function PrismLayers(props: { state: SpinnerState }) {
 
     const stopReducedMotion = observeReducedMotion(sync)
 
+    const stopWindow = onSpinWindowActive(() => {
+      windowActive = spinWindowActive()
+      sync()
+    })
+
+    windowActive = spinWindowActive()
+
     onCleanup(() => {
       stopLoop()
       observer.disconnect()
       stopVisibility?.()
       stopReducedMotion()
+      stopWindow()
     })
 
     sync()

@@ -38,6 +38,11 @@
   animation-play-state: paused;
 }
 
+/* A backgrounded window holds every loader where it stopped. */
+:root[data-spin-paused] [data-component="loader-v2"] {
+  animation-play-state: paused !important;
+}
+
 :root[data-motion="reduce"] {
   [data-component="loader-v2"] {
     animation: none;

@@ -1,5 +1,58 @@
 import { onCleanup } from "solid-js"
 
+// Every indicator that syncs a phase registers here so focus return can pin them all to one phase in a single batch.
+const targets = new Set<Element>()
+
+let active = true
+
+let watching = false
+
+const activeListeners = new Set<() => void>()
+
+function windowActive() {
+  return typeof document === "undefined" || (document.visibilityState === "visible" && document.hasFocus())
+}
+
+function updateWindowActive() {
+  const next = windowActive()
+
+  if (next === active) return
+
+  active = next
+  document.documentElement.toggleAttribute("data-spin-paused", !active)
+  activeListeners.forEach((listener) => listener())
+
+  // `animation-play-state` holds each loop at its current time while the window is backgrounded. Re-pinning every
+  // visible loop on return also pulls loops mounted in the meantime onto the shared phase.
+  if (active) pinSpinPhases([...targets].filter((el) => !el.hasAttribute("data-offscreen")))
+}
+
+function watchWindow() {
+  if (watching || typeof window === "undefined" || typeof document === "undefined") return
+
+  watching = true
+  active = windowActive()
+  document.documentElement.toggleAttribute("data-spin-paused", !active)
+  window.addEventListener("focus", updateWindowActive)
+  window.addEventListener("blur", updateWindowActive)
+  document.addEventListener("visibilitychange", updateWindowActive)
+}
+
+/** Whether the window can afford to draw spin loops; backgrounded windows hold them paused. */
+export function spinWindowActive() {
+  return active
+}
+
+/** Calls `listener` when the window loses or regains focus or visibility. */
+export function onSpinWindowActive(listener: () => void) {
+  watchWindow()
+  activeListeners.add(listener)
+
+  return () => {
+    activeListeners.delete(listener)
+  }
+}
+
 // ResizeObserver delivers after style and layout but before paint, so a spinner that mounts or leaves `display: none`
 // (which restarts its CSS animation) paints its first frame already in phase.
 const resize =
@@ -49,11 +102,14 @@ const visibility =
 
 /** Use as a `ref` on a looping indicator so every instance on screen shares one phase and pauses while hidden. */
 export function syncSpinPhase(el: Element) {
+  watchWindow()
+  targets.add(el)
   resize?.observe(el)
   visibility?.observe(el)
   // Turning reduced motion back off restarts the animation without resizing anything.
   el.addEventListener("animationstart", () => resyncSpinPhase(el))
   onCleanup(() => {
+    targets.delete(el)
     resize?.unobserve(el)
     visibility?.unobserve(el)
   })
@@ -64,12 +120,14 @@ export function syncSpinPhase(el: Element) {
 // lost `data-offscreen` is running again by the time it is pinned.
 /** Re-pins visible loops after a spinner mounts, returns from `data-offscreen`, or switches state and resumes loops. */
 export function resyncSpinPhase(el: Element) {
-  if (el.hasAttribute("data-offscreen")) return
+  if (!active || el.hasAttribute("data-offscreen")) return
 
   pinSpinPhase(el)
 }
 
 function resyncSpinPhases(elements: readonly Element[]) {
+  if (!active) return
+
   pinSpinPhases(elements.filter((el) => !el.hasAttribute("data-offscreen")))
 }
 

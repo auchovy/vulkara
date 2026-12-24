@@ -94,25 +94,21 @@ function OrbitParticle(props: { orbit: "a" | "b" }) {
   return (
     <span data-slot="spinner-orbit" data-orbit={props.orbit} aria-hidden="true">
       <span data-slot="spinner-tail">
-        <span data-slot="spinner-tail-rotor">
-          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-            {arcs().map((arc) => (
-              <path
-                d={arc.d}
-                stroke="currentColor"
-                stroke-width={arc.width}
-                stroke-linecap="round"
-                opacity={arc.opacity}
-              />
-            ))}
-          </svg>
-        </span>
+        <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          {arcs().map((arc) => (
+            <path
+              d={arc.d}
+              stroke="currentColor"
+              stroke-width={arc.width}
+              stroke-linecap="round"
+              opacity={arc.opacity}
+            />
+          ))}
+        </svg>
       </span>
-      <span data-slot="spinner-bob">
-        <span data-slot="spinner-arm-major">
-          <span data-slot="spinner-arm-minor">
-            <span data-slot="spinner-electron" />
-          </span>
+      <span data-slot="spinner-arm-major">
+        <span data-slot="spinner-arm-minor">
+          <span data-slot="spinner-electron" />
         </span>
       </span>
     </span>
@@ -199,9 +195,7 @@ export function Spinner(
           </svg>
           <OrbitParticle orbit="a" />
           <OrbitParticle orbit="b" />
-          <span data-slot="spinner-core-bob" aria-hidden="true">
-            <span data-slot="spinner-core" />
-          </span>
+          <span data-slot="spinner-core" aria-hidden="true" />
         </>
       )}
     </span>
