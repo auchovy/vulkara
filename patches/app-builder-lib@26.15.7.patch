@@ -1,5 +1,22 @@
+diff --git a/templates/nsis/assistedInstaller.nsh b/templates/nsis/assistedInstaller.nsh
+index b7f4752..4f8662b 100644
+--- a/templates/nsis/assistedInstaller.nsh
++++ b/templates/nsis/assistedInstaller.nsh
+@@ -31,8 +31,10 @@
+ 
+     # sanitize the MUI_PAGE_DIRECTORY result to make sure it has a application name sub-folder
+     Function instFilesPre
+-      ${StrContains} $0 "${APP_FILENAME}" $INSTDIR
+-      ${If} $0 == ""
++      # OpenCode: an app ID directory such as changhong.vulkara.desktop contains the product name
++      # with different casing, so a case-sensitive search appended it a second time.
++      System::Call 'shlwapi::StrStrIW(w "$INSTDIR", w "${APP_FILENAME}") p .R0'
++      ${If} $R0 == 0
+         StrCpy $INSTDIR "$INSTDIR\${APP_FILENAME}"
+       ${endIf}
+     FunctionEnd
 diff --git a/templates/nsis/include/extractAppPackage.nsh b/templates/nsis/include/extractAppPackage.nsh
-index f5470bf52e923dc47266cea4684c76ef78ced451..6c4a4c193a2ca1dc2413482606b9be5c1c2aa1a9 100644
+index f5470bf..19ec978 100644
 --- a/templates/nsis/include/extractAppPackage.nsh
 +++ b/templates/nsis/include/extractAppPackage.nsh
 @@ -1,4 +1,11 @@
@@ -42,7 +59,7 @@ index f5470bf52e923dc47266cea4684c76ef78ced451..6c4a4c193a2ca1dc2413482606b9be5c
    CreateDirectory "$PLUGINSDIR\7z-out"
    ClearErrors
 diff --git a/templates/nsis/include/installer.nsh b/templates/nsis/include/installer.nsh
-index 300ef3dd699d0f5a081b1934fcc22dbe12025bdb..6bc1c7f368208024c52aff9ae53f299ce4b632f3 100644
+index 300ef3d..3ef8a89 100644
 --- a/templates/nsis/include/installer.nsh
 +++ b/templates/nsis/include/installer.nsh
 @@ -90,7 +90,21 @@
@@ -68,3 +85,37 @@ index 300ef3dd699d0f5a081b1934fcc22dbe12025bdb..6bc1c7f368208024c52aff9ae53f299c
        ${if} $installMode == "all"
          SetShellVarContext all
        ${endif}
+diff --git a/templates/nsis/installSection.nsh b/templates/nsis/installSection.nsh
+index 053772f..d3b0ca1 100644
+--- a/templates/nsis/installSection.nsh
++++ b/templates/nsis/installSection.nsh
+@@ -1,5 +1,11 @@
+ !include installer.nsh
+ 
++# OpenCode: the install mode page reloads $INSTDIR from the registry, so let the custom include put
++# a shared-directory migration back onto this channel's directory before anything reads $INSTDIR.
++!ifmacrodef customSectionInit
++  !insertmacro customSectionInit
++!endif
++
+ InitPluginsDir
+ 
+ ${IfNot} ${Silent}
+diff --git a/templates/nsis/multiUserUi.nsh b/templates/nsis/multiUserUi.nsh
+index 52a83df..f6f05e5 100644
+--- a/templates/nsis/multiUserUi.nsh
++++ b/templates/nsis/multiUserUi.nsh
+@@ -187,6 +187,13 @@ Var isForceCurrentInstall
+ 			!insertmacro setInstallModePerUser
+ 		${endif}
+ 
++		!ifndef BUILD_UNINSTALLER
++			# OpenCode: setInstallMode above reloaded $INSTDIR; let the custom include resume a path change.
++			!ifmacrodef customInstallModeLeave
++				!insertmacro customInstallModeLeave
++			!endif
++		!endif
++
+ 		!insertmacro MUI_PAGE_FUNCTION_CUSTOM LEAVE
+ 	FunctionEnd
+ 

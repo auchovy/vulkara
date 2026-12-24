@@ -589,6 +589,88 @@ windows(
   120_000,
 )
 
+// The install mode page reloads $INSTDIR from the registry when it is left, pointing back at the shared
+// directory customInit moved away from. An overwrite install must put it back on the app ID directory
+// before installing and must never let leaveSharedInstall remove the directory it just installed into.
+const resumeCases = [
+  { name: "the install mode page leave hook resumes the app ID directory", hook: "customInstallModeLeave" },
+  { name: "the section hook resumes the app ID directory", hook: "customSectionInit" },
+]
+
+windows(
+  "an overwrite install replaces the shared directory in one run",
+  async () => {
+    const installer = await harness()
+    const appId = "changhong.vulkara.desktop"
+
+    try {
+      for (const item of resumeCases) {
+        const root = path.join(installer.dir, item.name.replaceAll(" ", "-"))
+        const shared = path.join(root, "@vulkaradesktop")
+        const target = path.join(root, appId)
+        await mkdir(path.join(shared, "resources"), { recursive: true })
+        await Bun.write(path.join(shared, "Vulkara.exe"), "old")
+        await Bun.write(path.join(shared, "resources", "app.asar"), "old")
+
+        const exe = await installer.compile(
+          item.name.replaceAll(" ", "-"),
+          `  !insertmacro customInit
+  StrCpy $INSTDIR $sharedInstallDir
+  !insertmacro ${item.hook}
+  CreateDirectory $INSTDIR
+  FileOpen $0 "$INSTDIR\\Vulkara.exe" w
+  FileWrite $0 "new"
+  FileClose $0
+  !insertmacro leaveSharedInstall
+  FileOpen $1 "$EXEDIR\\instdir.txt" w
+  FileWrite $1 $INSTDIR
+  FileClose $1`,
+        )
+
+        expect((await installer.run([exe, `/D=${shared}`])).code, item.name).toBe(0)
+        expect(await Bun.file(path.join(installer.dir, "instdir.txt")).text(), item.name).toBe(target)
+        expect(await Bun.file(path.join(target, "Vulkara.exe")).text(), item.name).toBe("new")
+        expect(await Bun.file(shared).exists(), item.name).toBe(false)
+      }
+    } finally {
+      await installer.run(["reg.exe", "delete", `HKCU\\${uninstallKey}`, "/f"])
+      await installer.cleanup()
+    }
+  },
+  120_000,
+)
+
+windows(
+  "leaving the shared directory never removes the current install directory",
+  async () => {
+    const installer = await harness()
+
+    try {
+      const root = path.join(installer.dir, "guard")
+      const shared = path.join(root, "@vulkaradesktop")
+      await mkdir(path.join(shared, "resources"), { recursive: true })
+      await Bun.write(path.join(shared, "Vulkara.exe"), "old")
+      await Bun.write(path.join(shared, "resources", "app.asar"), "old")
+
+      const exe = await installer.compile(
+        "shared-guard",
+        `  !insertmacro customInit
+  ; Simulates a path selection that stays on the shared directory.
+  StrCpy $INSTDIR $sharedInstallDir
+  !insertmacro leaveSharedInstall`,
+      )
+
+      expect((await installer.run([exe, `/D=${shared}`])).code).toBe(0)
+      expect(await Bun.file(path.join(shared, "Vulkara.exe")).text()).toBe("old")
+      expect(await Bun.file(path.join(shared, "resources", "app.asar")).text()).toBe("old")
+    } finally {
+      await installer.run(["reg.exe", "delete", `HKCU\\${uninstallKey}`, "/f"])
+      await installer.cleanup()
+    }
+  },
+  120_000,
+)
+
 // Stand-ins for the app are copies of ping.exe: it exits with 0 when it finishes and 1 when terminated.
 const runningCases = [
   { name: "a manual install stops the app at once", args: [], pings: 30, exitCode: 1 },

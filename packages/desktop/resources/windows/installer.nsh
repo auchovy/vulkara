@@ -279,11 +279,34 @@
   !insertmacro vulkaraBroadcastEnvironment
 !macroend
 
+; The install mode page calls setInstallMode again when it is left, which reloads $INSTDIR from the
+; registry and points it back at the shared directory customInit moved away from. The directory is
+; recorded in $sharedInstallDir, so put $INSTDIR back onto this channel's directory before the
+; directory page and again when the install section starts.
+!macro vulkaraResumeInstallDir
+  ${If} $sharedInstallDir != ""
+  ${AndIf} $INSTDIR == $sharedInstallDir
+    ${StdUtils.GetParentPath} $R0 $sharedInstallDir
+    StrCpy $INSTDIR "$R0\${APP_ID}"
+  ${EndIf}
+!macroend
+
+!ifndef BUILD_UNINSTALLER
+  !macro customInstallModeLeave
+    !insertmacro vulkaraResumeInstallDir
+  !macroend
+
+  !macro customSectionInit
+    !insertmacro vulkaraResumeInstallDir
+  !macroend
+!endif
+
 ; Removes this channel's files from the shared directory, and the directory with the files every
 ; channel shared once no other channel's uninstaller is left in it. A taskbar pin still starts the
 ; old executable, so it is pointed at the new one.
 !macro leaveSharedInstall
   ${If} $sharedInstallDir != ""
+  ${AndIf} $sharedInstallDir != $INSTDIR
     Delete "$sharedInstallDir\${APP_EXECUTABLE_FILENAME}"
     Delete "$sharedInstallDir\${UNINSTALL_FILENAME}"
     !insertmacro removeStagedUpdates $sharedInstallDir
