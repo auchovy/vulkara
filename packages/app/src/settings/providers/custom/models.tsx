@@ -68,6 +68,9 @@ export function ProviderModelPicker(props: {
     )
   })
 
+  // Keyed by id so toggling one model updates that row instead of recreating every row (which drops focus and
+  // resets the list's scroll position).
+  const rowById = createMemo(() => new Map(rows().map((row) => [row.id, row])))
   const visibleIds = createMemo(() => rows().map((row) => row.id))
   const visibleSelected = createMemo(() => visibleIds().filter((id) => props.models.includes(id)).length)
   const allSelected = createMemo(() => visibleIds().length > 0 && visibleSelected() === visibleIds().length)
@@ -224,28 +227,32 @@ export function ProviderModelPicker(props: {
                 attribute="data-active"
                 class="settings-provider-dialog-models-marker"
               />
-              <For each={rows()}>
-                {(row) => (
-                  <Checkbox
-                    appearance="compact"
-                    class="settings-provider-dialog-model"
-                    data-model-id={row.id}
-                    data-active={store.active === row.id || undefined}
-                    checked={props.models.includes(row.id)}
-                    disabled={props.disabled}
-                    onChange={(checked) => props.onToggle(row.id, checked)}
-                  >
-                    <span class="settings-provider-dialog-model-id">{row.name}</span>
-                    <Show when={row.manual}>
-                      <span class="settings-provider-dialog-model-tag">
-                        {language.t("settings.providers.custom.models.manual.tag")}
-                      </span>
-                    </Show>
-                    <Show when={row.name !== row.id}>
-                      <span class="settings-provider-dialog-model-code">{row.id}</span>
-                    </Show>
-                  </Checkbox>
-                )}
+              <For each={visibleIds()}>
+                {(id) => {
+                  const row = () => rowById().get(id)!
+
+                  return (
+                    <Checkbox
+                      appearance="compact"
+                      class="settings-provider-dialog-model"
+                      data-model-id={id}
+                      data-active={store.active === id || undefined}
+                      checked={props.models.includes(id)}
+                      disabled={props.disabled}
+                      onChange={(checked) => props.onToggle(id, checked)}
+                    >
+                      <span class="settings-provider-dialog-model-id">{row().name}</span>
+                      <Show when={row().manual}>
+                        <span class="settings-provider-dialog-model-tag">
+                          {language.t("settings.providers.custom.models.manual.tag")}
+                        </span>
+                      </Show>
+                      <Show when={row().name !== row().id}>
+                        <span class="settings-provider-dialog-model-code">{row().id}</span>
+                      </Show>
+                    </Checkbox>
+                  )
+                }}
               </For>
             </MenuScroll>
           </Match>
