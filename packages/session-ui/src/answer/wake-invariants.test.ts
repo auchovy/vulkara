@@ -306,10 +306,10 @@ describe.each(Object.entries(samples))("wake invariants: %s", (_name, build) => 
       const next = kinds(snapshot.entries[i + 1])
 
       // The rules the banner was designed around, identical in every scenario:
-      // under a settled answer it rides that reply's 28px hover-action strip (0 flow gap);
-      // after a bubble it keeps the prompt's 26px rhythm; below it every row keeps the same
-      // 24px breathing room, so the bar never hugs the work it introduces.
-      if (previous === "assistant") expect(gaps[i], `gap under ${previous}`).toBe(0)
+      // under a settled answer it keeps the same 24px breathing room; after a bubble it preserves
+      // the prompt's 26px rhythm; below it every row keeps the same 24px, so the bar never hugs
+      // the work it introduces.
+      if (previous === "assistant") expect(gaps[i], `gap under ${previous}`).toBe(24)
       if (previous === "input") expect(gaps[i], `gap under ${previous}`).toBe(26)
       if (next === "fold") expect(gaps[i + 1], `gap over fold`).toBe(24)
       if (next === "assistant") expect(gaps[i + 1], `gap over reply`).toBe(24)

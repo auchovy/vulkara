@@ -1417,9 +1417,9 @@ describe("answer projection", () => {
   })
 
   test("the wake banner keeps one fixed gap above and below through streaming", () => {
-    // Above the banner: the answer's own 28px hover-action strip, no extra. Below: the same breathing room,
-    // so the bar reads centered in its segment instead of hugging the work it introduces.
-    expect(flowGaps(projectTimeline(mixed()))).toEqual([0, 26, 16, 0, 24, 16, 24, 26, 16])
+    // Above the banner: the same 24px breathing room it gets below, so the bar reads centered in its
+    // segment instead of hugging the reply above it.
+    expect(flowGaps(projectTimeline(mixed()))).toEqual([0, 26, 16, 24, 24, 16, 24, 26, 16])
 
     // Mid-stream, before the woke run replies, the banner holds the same place and the same gaps.
     const streaming = projectTimeline([
@@ -1431,7 +1431,7 @@ describe("answer projection", () => {
     ])
 
     expect(flowKeys(streaming)).toEqual(["input:msg_1", "fold>t1", "assistant:msg_2:0", "notice:msg_wake", "fold>t2"])
-    expect(flowGaps(streaming)).toEqual([0, 26, 16, 0, 24])
+    expect(flowGaps(streaming)).toEqual([0, 26, 16, 24, 24])
 
     // The reply landing on the streamed snapshot shifts nothing above the banner: spacing never jumps.
     const settled = projectTimeline(mixed().slice(0, 5), streaming)
@@ -1439,7 +1439,7 @@ describe("answer projection", () => {
     expect(flowGaps(settled).slice(0, 5)).toEqual(flowGaps(streaming))
   })
 
-  test("the wake banner keeps a gap whenever the row above ends with real content", () => {
+  test("the wake banner keeps the same 24px gap above regardless of what the row above ends in", () => {
     const gapAboveWake = (snapshot: Snapshot) => {
       const index = snapshot.entries.findIndex((entry) => entry.kind === "node" && entry.key === "notice:msg_wake")
 
@@ -1459,8 +1459,8 @@ describe("answer projection", () => {
       time: { created: 2, completed: 3 },
     })
 
-    // A changed-files block hangs under the closing reply, so the row ends with the file list rather than
-    // the invisible hover strip: the banner keeps the same gap above it as below, not flush on the last file.
+    // A changed-files block hangs under the closing reply: the banner keeps the same gap above it as
+    // below, not flush on the last file.
     const withChanges = projectTimeline([
       user("msg_1", "go", 1),
       assistant("msg_2", 2, [editTool("tool_1"), text("answer")], 10),
@@ -1471,7 +1471,7 @@ describe("answer projection", () => {
     expect(withChanges.changes.get(1)?.length).toBe(1)
     expect(gapAboveWake(withChanges)).toBe(24)
 
-    // An error card above the banner is content too; only hover-only elements never count.
+    // An error card above the banner gets the same gap.
     const failed = {
       ...assistant("msg_2", 2, [tool("tool_1")], 3),
       error: { type: "ProviderError", message: "boom" },
@@ -1481,8 +1481,8 @@ describe("answer projection", () => {
 
     expect(gapAboveWake(withError)).toBe(24)
 
-    // The plain reply's reserved hover strip stays the only zero-gap case.
-    expect(gapAboveWake(projectTimeline(mixed()))).toBe(0)
+    // A plain closing reply ends in its visible action line, so it keeps the same gap.
+    expect(gapAboveWake(projectTimeline(mixed()))).toBe(24)
   })
 })
 
