@@ -159,10 +159,26 @@ export function createCodeDecoration(editor: HTMLElement) {
     }
   }
 
+  // Chrome keeps a trailing line break as a line box placeholder at the end of a block body or the draft.
+  // textNodes() drops it from logical offsets, so reading the draft through the same entries keeps source
+  // offsets aligned with the DOM positions placePoint() resolves.
+  const sourceText = () => {
+    let text = ""
+
+    for (const entry of textNodes(editor)) text += entry.node.data.slice(0, entry.end - entry.start)
+
+    return text
+  }
+
+  const writeSource = (text: string) => {
+    // A draft ending in a line break needs one extra break in the DOM for the empty last line to have a box.
+    editor.textContent = text.endsWith("\n") ? `${text}\n` : text
+  }
+
   const refreshPaint = () => {
     if (disposed) return
 
-    const text = editor.textContent ?? ""
+    const text = sourceText()
     paint(text, view(text))
   }
 
@@ -170,7 +186,7 @@ export function createCodeDecoration(editor: HTMLElement) {
   // after `decorating` is clear, so this is what stops a render from scheduling the next one forever.
   let decoratedText: string | undefined
 
-  const cleanText = () => (editor.textContent ?? "").replaceAll(PLACEHOLDER, "")
+  const cleanText = () => sourceText().replaceAll(PLACEHOLDER, "")
 
   const replaceText = (node: Text, next: string, mapOffset: (offset: number) => number) => {
     const selection = window.getSelection()
@@ -241,6 +257,13 @@ export function createCodeDecoration(editor: HTMLElement) {
     const caret = restoreCaret ? capture(editor, true) : undefined
     decorating = true
 
+    // A block's trailing placeholder line break is rendering state, not source. Drop it before the span is
+    // unwrapped so the flat text nodes still describe the same draft.
+    for (const node of linePlaceholderTextNodes(editor)) {
+      if (!node.parentElement?.closest("[data-md-code-block]")) continue
+      node.data = node.data.slice(0, -1)
+    }
+
     // Unwrap instead of replacing with a fresh text node: the text nodes keep their identity, which keeps
     // native selection and undo anchored to the same characters.
     for (const element of decorated) element.replaceWith(...Array.from(element.childNodes))
@@ -276,7 +299,7 @@ export function createCodeDecoration(editor: HTMLElement) {
 
   const applySnapshot = (snapshot: Snapshot) => {
     undecorate(false)
-    editor.textContent = snapshot.text
+    writeSource(snapshot.text)
     lastEditAt = 0
 
     if (snapshot.caret) restore(editor, snapshot.caret)
@@ -350,7 +373,7 @@ export function createCodeDecoration(editor: HTMLElement) {
 
     const caret = capture(editor, true)
     stripPlaceholders()
-    const text = editor.textContent ?? ""
+    const text = sourceText()
     const segments = view(text)
     const fences = segments.filter((segment) => segment.kind === "fence")
     const ticks = segments.filter((segment) => segment.kind === "tick")
@@ -421,7 +444,12 @@ export function createCodeDecoration(editor: HTMLElement) {
         return
       }
 
-      wrapRange(entry, span, text.slice(segment.start, segment.end))
+      const content = text.slice(segment.start, segment.end)
+      wrapRange(entry, span, content)
+
+      // Chromium renders the empty line after a trailing newline only when the DOM carries one more line
+      // break; textNodes() ignores that placeholder, keeping source offsets on the logical content.
+      if (content.endsWith("\n")) span.appendChild(document.createTextNode("\n"))
     }
 
     function hideFence(segment: Segment) {
@@ -483,11 +511,12 @@ export function createCodeDecoration(editor: HTMLElement) {
 
     if (owner && editor.contains(owner)) {
       const start = elementStart(editor, owner)
+      const end = elementEnd(editor, owner)
       const offset = textOffset(editor, node, active.anchorOffset)
 
-      if (start === undefined || offset === undefined) return false
+      if (start === undefined || end === undefined || offset === undefined) return false
 
-      const content = owner.textContent ?? ""
+      const content = sourceText().slice(start, end)
       const relative = Math.max(0, Math.min(content.length, offset - start))
 
       if (direction === "up" && content.slice(0, relative).includes("\n")) return false
@@ -645,6 +674,42 @@ export function createCodeDecoration(editor: HTMLElement) {
 
       return true
     }
+  }
+
+  // Chromium treats a shifted Home/End inside a block's plain-text body as the edge of the whole editor,
+  // selecting the remaining lines and the closing fence. Select the visual line inside the block instead.
+  const selectBlockLine = (key: "Home" | "End") => {
+    const selection = window.getSelection()
+
+    if (!selection?.rangeCount || !selection.isCollapsed) return false
+
+    const node = selection.anchorNode
+
+    if (!node || !editor.contains(node)) return false
+
+    const block = (node instanceof Element ? node : node.parentElement)?.closest<HTMLElement>(
+      "[data-md-code-block]",
+    )
+
+    if (!block || !editor.contains(block)) return false
+
+    const start = elementStart(editor, block)
+    const end = elementEnd(editor, block)
+    const offset = textOffset(editor, node, selection.anchorOffset)
+
+    if (start === undefined || end === undefined || offset === undefined) return false
+
+    const source = sourceText()
+    const lineStart = Math.max(start, source.lastIndexOf("\n", offset - 1) + 1)
+    const upcoming = source.indexOf("\n", offset)
+    const lineEnd = upcoming === -1 || upcoming > end ? end : upcoming
+    const at = placePoint(key === "Home" ? lineStart : lineEnd, false)
+    const anchorNode = selection.anchorNode
+    const anchorOffset = selection.anchorOffset
+
+    selection.setBaseAndExtent(anchorNode, anchorOffset, at.node, at.offset)
+
+    return true
   }
 
   const leaveMarker = () => {
@@ -840,7 +905,7 @@ export function createCodeDecoration(editor: HTMLElement) {
 
     if (!caret || caret.start !== caret.end) return false
 
-    const source = editor.textContent ?? ""
+    const source = sourceText()
     const position = caret.start
     const lineStart = source.lastIndexOf("\n", position - 1) + 1
     const newline = source.indexOf("\n", position)
@@ -868,7 +933,7 @@ export function createCodeDecoration(editor: HTMLElement) {
     record(false)
     decoratedText = undefined
     const next = `${source.slice(0, position)}\n\n${open[1]}${source.slice(position)}`
-    editor.textContent = next
+    writeSource(next)
     const at = placePoint(position + 1, true)
     window.getSelection()?.setBaseAndExtent(at.node, at.offset, at.node, at.offset)
     editor.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertLineBreak" }))
@@ -883,7 +948,7 @@ export function createCodeDecoration(editor: HTMLElement) {
     const before = source.slice(0, start).replaceAll(PLACEHOLDER, "")
     const next = `${before}${source.slice(end)}`.replaceAll(PLACEHOLDER, "")
     decoratedText = undefined
-    editor.textContent = next
+    writeSource(next)
     const at = next === "" ? { node: editor, offset: 0 } : placePoint(Math.min(before.length, next.length), true)
     window.getSelection()?.setBaseAndExtent(at.node, at.offset, at.node, at.offset)
     editor.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" }))
@@ -900,7 +965,7 @@ export function createCodeDecoration(editor: HTMLElement) {
     const node = selection.anchorNode
 
     if (!node || !editor.contains(node)) return false
-    const source = editor.textContent ?? ""
+    const source = sourceText()
 
     if (!source.includes("```")) return false
     const caret = textOffset(editor, node, selection.anchorOffset)
@@ -926,7 +991,7 @@ export function createCodeDecoration(editor: HTMLElement) {
       event.preventDefault()
       record(false)
       decoratedText = undefined
-      editor.textContent = next
+      writeSource(next)
       const at = next === "" ? { node: editor, offset: 0 } : placePoint(Math.min(target, next.length), true)
       selection.setBaseAndExtent(at.node, at.offset, at.node, at.offset)
       editor.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" }))
@@ -949,7 +1014,7 @@ export function createCodeDecoration(editor: HTMLElement) {
     const node = selection.anchorNode
 
     if (!node || !editor.contains(node)) return false
-    const source = editor.textContent ?? ""
+    const source = sourceText()
     const caret = textOffset(editor, node, selection.anchorOffset)
 
     if (caret === undefined) return false
@@ -1112,7 +1177,7 @@ export function createCodeDecoration(editor: HTMLElement) {
       const selection = window.getSelection()
 
       if (selection?.rangeCount && selection.isCollapsed) {
-        const source = editor.textContent ?? ""
+        const source = sourceText()
 
         if (source.includes("```")) {
           const caretRange = document.createRange()
@@ -1175,8 +1240,8 @@ export function createCodeDecoration(editor: HTMLElement) {
       const selection = window.getSelection()
 
       if (selection?.rangeCount && selection.isCollapsed && selection.anchorNode) {
-        const source = editor.textContent ?? ""
-        const caret = offsetOf(editor, selection.anchorNode, selection.anchorOffset)
+        const source = sourceText()
+        const caret = textOffset(editor, selection.anchorNode, selection.anchorOffset)
         const blocks = view(source).filter((segment) => segment.kind === "block")
 
         if (caret !== undefined && blocks.length > 0) {
@@ -1219,8 +1284,9 @@ export function createCodeDecoration(editor: HTMLElement) {
 
       if (selection?.rangeCount && !selection.isCollapsed) {
         const range = selection.getRangeAt(0)
-        const source = editor.textContent ?? ""
-        const start = offsetOf(editor, range.startContainer, range.startOffset)
+        const source = sourceText()
+        const start = textOffset(editor, range.startContainer, range.startOffset)
+        const end = textOffset(editor, range.endContainer, range.endOffset)
         const fragment = range.cloneContents()
         const removed = fragment.textContent ?? ""
 
@@ -1235,15 +1301,15 @@ export function createCodeDecoration(editor: HTMLElement) {
             "[data-md-marker], [data-md-marker-block], [data-md-code], [data-md-code-block]",
           ) !== null
 
-        if (hidden && start !== undefined) {
+        if (hidden && start !== undefined && end !== undefined) {
           event.preventDefault()
           record(false)
 
           const before = source.slice(0, start).replaceAll(PLACEHOLDER, "")
-          const next = `${before}${source.slice(start + removed.length)}`.replaceAll(PLACEHOLDER, "")
+          const next = `${before}${source.slice(end)}`.replaceAll(PLACEHOLDER, "")
 
           decoratedText = undefined
-          editor.textContent = next
+          writeSource(next)
           const at = next === "" ? { node: editor, offset: 0 } : placePoint(Math.min(before.length, next.length), true)
           window.getSelection()?.setBaseAndExtent(at.node, at.offset, at.node, at.offset)
           editor.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" }))
@@ -1265,6 +1331,19 @@ export function createCodeDecoration(editor: HTMLElement) {
 
         return
       }
+    }
+
+    if (
+      event.shiftKey &&
+      (event.key === "Home" || event.key === "End") &&
+      !event.metaKey &&
+      !event.ctrlKey &&
+      !event.altKey &&
+      selectBlockLine(event.key)
+    ) {
+      event.preventDefault()
+
+      return
     }
 
     // A line break inside a zero-size marker would split the hidden span. Move the caret past the marker
@@ -1464,14 +1543,14 @@ export function createCodeDecoration(editor: HTMLElement) {
       if (probe.getBoundingClientRect().height > 0) return candidate
     }
 
-    if (!anchors) {
-      if (visible.length > 0) return visible[0]!
-      const boundary = boundaryRange(position)
-
-      return { node: boundary.range.startContainer, offset: boundary.range.startOffset }
-    }
+    // An empty line already has a native caret position in its line-break text node. Inserting a zero-width
+    // anchor beside it splits that node from the caret, so the browser stops replacing the placeholder line
+    // break on the next keystroke and leaves an extra newline in the draft.
+    if (visible.length > 0) return visible[0]!
 
     const boundary = boundaryRange(position)
+
+    if (!anchors) return { node: boundary.range.startContainer, offset: boundary.range.startOffset }
 
     if ((editor.textContent ?? "") === "") {
       return { node: boundary.range.startContainer, offset: boundary.range.startOffset }
@@ -1850,46 +1929,49 @@ function capture(editor: HTMLElement, ignorePlaceholders = false): Caret | undef
 function sourceOffset(editor: HTMLElement, node: Node, offset: number, ignorePlaceholders: boolean) {
   if (!editor.contains(node)) return
 
+  const clean = (value: string) => (ignorePlaceholders ? value.replaceAll(PLACEHOLDER, "") : value)
+  const entries = textNodes(editor)
+
   if (node instanceof Text) {
-    const text = node
-    const clean = (value: string) => (ignorePlaceholders ? value.replaceAll(PLACEHOLDER, "") : value)
     let total = 0
 
-    for (const entry of textNodes(editor)) {
-      if (entry.node === text) return total + clean(text.data.slice(0, offset)).length
-      total += clean(entry.node.data).length
+    for (const entry of entries) {
+      const length = entry.end - entry.start
+
+      if (entry.node === node) return total + clean(node.data.slice(0, Math.min(offset, length))).length
+      total += clean(entry.node.data.slice(0, length)).length
     }
   }
 
-  const range = document.createRange()
-  range.setStart(editor, 0)
-  range.setEnd(node, offset)
-  const value = range.toString()
+  // An element position has no text node of its own; count the logical text nodes that precede it.
+  const prefix = document.createRange()
+  prefix.setStart(editor, 0)
+  prefix.setEnd(node, offset)
+  let total = 0
 
-  return (ignorePlaceholders ? value.replaceAll(PLACEHOLDER, "") : value).length
+  for (const entry of entries) {
+    if (prefix.comparePoint(entry.node, 0) !== 0) break
+    total += clean(entry.node.data.slice(0, entry.end - entry.start)).length
+  }
+
+  return total
 }
 
 /** Offset of a DOM position in the editor's text order, counting hidden markers. */
 function textOffset(editor: HTMLElement, node: Node, offset: number) {
   if (!editor.contains(node)) return
 
-  const entry = textNodes(editor).find((item) => item.node === node)
+  if (node instanceof Text) {
+    for (const entry of textNodes(editor)) {
+      if (entry.node === node) return entry.start + Math.min(offset, entry.end - entry.start)
+    }
+  }
 
-  if (entry) return entry.start + offset
-
-  // An element position (an empty block's placeholder, or a boundary between rendered segments) has no
-  // text node of its own; measure it the way a selection would.
   return offsetOf(editor, node, offset)
 }
 
 function offsetOf(editor: HTMLElement, node: Node, offset: number) {
-  if (!editor.contains(node)) return
-
-  const range = document.createRange()
-  range.setStart(editor, 0)
-  range.setEnd(node, offset)
-
-  return range.toString().length
+  return sourceOffset(editor, node, offset, false)
 }
 
 /**
@@ -1922,16 +2004,13 @@ function elementStart(editor: HTMLElement, element: Element): number | undefined
 
   // An empty element (an empty fenced block) has no text of its own: its position is where the text before
   // it ends. Accumulate past every node that precedes it, and stop at the first node that follows it.
-  const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT)
   let offset = 0
 
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    if (!(node instanceof Text)) continue
+  for (const entry of nodes) {
+    if (element.contains(entry.node)) return offset
 
-    if (element.contains(node)) return offset
-
-    if (element.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING) return offset
-    offset += node.data.length
+    if (element.compareDocumentPosition(entry.node) & Node.DOCUMENT_POSITION_FOLLOWING) return offset
+    offset = entry.end
   }
 
   return offset
@@ -1947,7 +2026,45 @@ function elementEnd(editor: HTMLElement, element: Element): number | undefined {
   return elementStart(editor, element)
 }
 
+/**
+ * Text nodes whose final character is Chromium's line box placeholder newline: the last line break of a
+ * code block body or of the draft itself. The break gives an empty trailing line a box but is not source.
+ */
+export function linePlaceholderTextNodes(editor: HTMLElement) {
+  const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT)
+  const all: Text[] = []
+
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) if (node instanceof Text) all.push(node)
+
+  const meaningful = (node: Text) => node.data.replaceAll(PLACEHOLDER, "").length > 0
+  const lastByBlock = new Map<Element, Text>()
+  let lastContent: Text | undefined
+  let lastVisible: Text | undefined
+
+  for (const node of all) {
+    if (!meaningful(node)) continue
+
+    const parent = node.parentElement
+    const block = parent?.closest("[data-md-code-block]")
+    const hidden = parent?.closest("[data-md-marker], [data-md-marker-block]")
+
+    lastContent = node
+
+    if (block) lastByBlock.set(block, node)
+    else if (!hidden) lastVisible = node
+  }
+
+  const placeholders = new Set<Text>()
+
+  for (const node of lastByBlock.values()) if (node.data.endsWith("\n")) placeholders.add(node)
+
+  if (lastVisible && lastContent === lastVisible && lastContent.data.endsWith("\n")) placeholders.add(lastContent)
+
+  return placeholders
+}
+
 function textNodes(root: HTMLElement) {
+  const placeholders = linePlaceholderTextNodes(root)
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
   const nodes: { node: Text; start: number; end: number }[] = []
   let offset = 0
@@ -1955,9 +2072,9 @@ function textNodes(root: HTMLElement) {
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     if (!(node instanceof Text)) continue
 
-    const text = node
-    nodes.push({ node: text, start: offset, end: offset + text.data.length })
-    offset += text.data.length
+    const length = node.data.length - (placeholders.has(node) ? 1 : 0)
+    nodes.push({ node, start: offset, end: offset + length })
+    offset += length
   }
 
   return nodes

@@ -47,7 +47,7 @@ import type {
 import type { ComposerEditorModel, ComposerSelectControl } from "./interaction"
 import { isAttachment } from "../prompt-parts"
 import { QuoteCommentEditor } from "./quote-comment"
-import { createCodeDecoration } from "./code-decoration"
+import { createCodeDecoration, linePlaceholderTextNodes } from "./code-decoration"
 import "../attachments/attachments.css"
 import "../overlay.css"
 import "./editor.css"
@@ -709,6 +709,7 @@ function renderComposerEditor(editor: HTMLDivElement, prompt: ComposerPrompt) {
 
 function parseComposerEditor(editor: HTMLDivElement) {
   const parts: Exclude<ComposerPrompt[number], ComposerAttachment>[] = []
+  const placeholders = linePlaceholderTextNodes(editor)
   let buffer = ""
   let position = 0
 
@@ -780,8 +781,9 @@ function parseComposerEditor(editor: HTMLDivElement) {
   }
 
   const visit = (node: Node) => {
-    if (node.nodeType === Node.TEXT_NODE) {
-      buffer += node.textContent ?? ""
+    if (node instanceof Text) {
+      const text = node.data
+      buffer += placeholders.has(node) ? text.slice(0, -1) : text
 
       return
     }
