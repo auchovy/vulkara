@@ -3,75 +3,29 @@ import type { Platform } from "@vulkara/app/desktop"
 import { onCleanup, onMount, Show } from "solid-js"
 import "./splash.css"
 
-/** Half of a 200vw speed track; the two sets repeat so the loop wraps without a seam. */
-function TrackSet() {
-  return (
-    <div data-slot="splash-track-set">
-      <span data-slot="splash-flit" />
-      <span data-slot="splash-flit" />
-      <span data-slot="splash-flit" />
-      <span data-slot="splash-flit" />
-      <span data-slot="splash-flit" />
-      <span data-slot="splash-flit" />
-      <span data-slot="splash-flit" />
-      <span data-slot="splash-flit" />
-    </div>
-  )
-}
-
 /**
- * The GT-style launch stage: speed light keeps streaming across the canvas behind the wordmark, two slanted
- * convoys lead with red slashes, and a tachometer rail sweeps beneath it. Decorative layers carry no text, so the
- * wordmark keeps the accessible label.
+ * The GT-style launch stage: a few long light trails race behind the wordmark, and a hairline timing rail
+ * sweeps beneath it. Decorative layers carry no text, so the wordmark keeps the accessible label.
  */
 function SplashStage() {
   return (
     <div data-slot="splash-stage">
-      <div data-slot="splash-field" aria-hidden="true">
-        <div data-slot="splash-track" data-speed="near">
-          <TrackSet />
-          <TrackSet />
-        </div>
-        <div data-slot="splash-track" data-speed="far">
-          <TrackSet />
-          <TrackSet />
-        </div>
-      </div>
-      <div data-slot="splash-speed" aria-hidden="true">
-        <div data-slot="splash-convoy" data-weight="lead">
-          <span data-slot="splash-band" />
-          <span data-slot="splash-streak" data-kind="authority" />
-          <span data-slot="splash-streak" data-kind="spark" />
-          <span data-slot="splash-streak" data-kind="hairline" />
-          <span data-slot="splash-streak" data-kind="ghost" />
-          <span data-slot="splash-streak" data-kind="whisper" />
-        </div>
-        <div data-slot="splash-convoy" data-weight="trail">
-          <span data-slot="splash-streak" data-kind="hairline" />
-          <span data-slot="splash-streak" data-kind="danger" />
-          <span data-slot="splash-streak" data-kind="ghost" />
-          <span data-slot="splash-streak" data-kind="spark" />
-          <span data-slot="splash-streak" data-kind="whisper" />
-        </div>
+      <div data-slot="splash-trails" aria-hidden="true">
+        <span data-slot="splash-trail" />
+        <span data-slot="splash-trail" />
+        <span data-slot="splash-trail" />
+        <span data-slot="splash-trail" />
+        <span data-slot="splash-trail" />
+        <span data-slot="splash-trail" />
       </div>
       <div data-slot="splash-core">
         <div data-slot="splash-mark">
-          <div data-slot="splash-echoes" aria-hidden="true">
-            <span data-slot="splash-echo" data-depth="near">
-              <BrandWordmark />
-            </span>
-            <span data-slot="splash-echo" data-depth="far">
-              <BrandWordmark />
-            </span>
-          </div>
           <div data-slot="splash-wordmark">
             <BrandWordmark />
           </div>
         </div>
         <div data-slot="splash-rail" aria-hidden="true">
-          <span data-slot="splash-redline" />
-          <span data-slot="splash-rail-scan" />
-          <span data-slot="splash-runner" />
+          <span data-slot="splash-rail-sweep" />
         </div>
       </div>
     </div>
