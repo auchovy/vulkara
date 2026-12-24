@@ -2148,9 +2148,14 @@ export type McpResourceCatalogOperation<E = never> = (
   input?: McpResourceCatalogInput,
 ) => Effect.Effect<McpResourceCatalogOutput, E>
 
+export type McpToolsInput = { readonly location?: { readonly directory?: string | undefined } | undefined }
+export type McpToolsOutput = { readonly location: Location.PublicRef; readonly data: ReadonlyArray<Mcp.Tool> }
+export type McpToolsOperation<E = never> = (input?: McpToolsInput) => Effect.Effect<McpToolsOutput, E>
+
 export interface McpApi<E = never> {
   readonly list: McpListOperation<E>
   readonly resource: { readonly catalog: McpResourceCatalogOperation<E> }
+  readonly tools: McpToolsOperation<E>
 
   /** @deprecated Use `client.experimental.mcp.add`. Removed in the next minor. */
   readonly add: ExperimentalMcpAddOperation<E>
@@ -3271,6 +3276,18 @@ export type ExperimentalConfigUpdateInput = {
         readonly max_entries?: number | undefined
       }
     | null
+    | undefined
+  readonly mcp?: { readonly [x: string]: Mcp.LocalConfig | Mcp.RemoteConfig | null } | undefined
+  readonly lsp?:
+    | {
+        readonly [x: string]: {
+          readonly command: ReadonlyArray<string>
+          readonly extensions?: ReadonlyArray<string> | undefined
+          readonly disabled?: boolean | undefined
+          readonly env?: { readonly [x: string]: string } | undefined
+          readonly initialization?: { readonly [x: string]: unknown } | undefined
+        } | null
+      }
     | undefined
 }
 export type ExperimentalConfigUpdateOutput = void

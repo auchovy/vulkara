@@ -190,6 +190,8 @@ import type {
   McpListOutput,
   McpResourceCatalogInput,
   McpResourceCatalogOutput,
+  McpToolsInput,
+  McpToolsOutput,
   ExperimentalMcpAddInput,
   ExperimentalMcpAddOutput,
   ExperimentalMcpRemoveInput,
@@ -1392,9 +1394,15 @@ const EndpointMcpResourceCatalog = (raw: RawClient["server.mcp"]) => (input?: Mc
     raw["mcp.resource.catalog"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
   )
 
+const EndpointMcpTools = (raw: RawClient["server.mcp"]) => (input?: McpToolsInput) =>
+  preserveEffect<McpToolsOutput>()(
+    raw["mcp.tools"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
+  )
+
 const adaptGroupMcp = (raw: RawClient["server.mcp"]) => ({
   list: EndpointMcpList(raw),
   resource: { catalog: EndpointMcpResourceCatalog(raw) },
+  tools: EndpointMcpTools(raw),
 })
 
 const EndpointExperimentalMcpAdd = (raw: RawClient["server.mcp"]) => (input: ExperimentalMcpAddInput) =>
@@ -2233,6 +2241,8 @@ const EndpointExperimentalConfigUpdate = (raw: RawClient["server.config"]) => (i
         plugins: input?.["plugins"],
         providers: input?.["providers"],
         memory: input?.["memory"],
+        mcp: input?.["mcp"],
+        lsp: input?.["lsp"],
       },
     }).pipe(Effect.mapError(mapClientError)),
   )
