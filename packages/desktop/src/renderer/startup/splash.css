@@ -1,15 +1,264 @@
-[data-slot="first-launch-logo"] {
-  animation: first-launch-logo-in 900ms ease-out both;
+/* The GT-style launch stage: streaming light, slanted convoys, the wordmark and a tachometer rail. */
+[data-slot="splash-stage"] {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: hidden;
+  isolation: isolate;
 }
 
-[data-component="first-launch-splash"][data-drawing="pending"] [data-slot="first-launch-logo"] {
-  animation-play-state: paused;
+/* ── Streaming light field ─────────────────────────────────────────────────── */
+
+[data-slot="splash-field"] {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 28%, #000 72%, transparent 100%);
+}
+
+[data-slot="splash-track"] {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  inline-size: 200%;
+  block-size: 100%;
+  animation: splash-track-run 1200ms linear infinite;
+}
+
+[data-slot="splash-track"][data-speed="far"] {
+  opacity: 0.55;
+  animation-duration: 2000ms;
+}
+
+[data-slot="splash-track"][data-speed="far"] [data-slot="splash-flit"]:nth-child(even) {
+  display: none;
+}
+
+@keyframes splash-track-run {
+  from {
+    transform: translate3d(-50%, 0, 0);
+  }
+
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+[data-slot="splash-track-set"] {
+  position: relative;
+  flex: 0 0 50%;
+  block-size: 100%;
+}
+
+[data-slot="splash-flit"] {
+  --splash-flit-color: color-mix(in srgb, var(--v2-text-text-base) 34%, transparent);
+  position: absolute;
+  inset-inline-start: 0;
+  block-size: 1px;
+  inline-size: 140px;
+  background: linear-gradient(90deg, transparent, var(--splash-flit-color) 25%, var(--splash-flit-color) 75%, transparent);
+}
+
+[data-slot="splash-track-set"] > [data-slot="splash-flit"]:nth-child(1) {
+  inset-block-start: 22%;
+  inset-inline-start: 4%;
+  inline-size: 200px;
+  block-size: 2px;
+  --splash-flit-color: color-mix(in srgb, var(--v2-text-text-base) 42%, transparent);
+}
+
+[data-slot="splash-track-set"] > [data-slot="splash-flit"]:nth-child(2) {
+  inset-block-start: 58%;
+  inset-inline-start: 28%;
+  inline-size: 90px;
+  --splash-flit-color: color-mix(in srgb, var(--v2-text-text-base) 26%, transparent);
+}
+
+[data-slot="splash-track-set"] > [data-slot="splash-flit"]:nth-child(3) {
+  inset-block-start: 34%;
+  inset-inline-start: 52%;
+  inline-size: 260px;
+  block-size: 2px;
+  --splash-flit-color: color-mix(in srgb, var(--v2-brand-logo) 55%, transparent);
+}
+
+[data-slot="splash-track-set"] > [data-slot="splash-flit"]:nth-child(4) {
+  inset-block-start: 46%;
+  inset-inline-start: 12%;
+  inline-size: 150px;
+  --splash-flit-color: color-mix(in srgb, var(--v2-text-text-base) 34%, transparent);
+}
+
+[data-slot="splash-track-set"] > [data-slot="splash-flit"]:nth-child(5) {
+  inset-block-start: 66%;
+  inset-inline-start: 70%;
+  inline-size: 190px;
+  block-size: 2px;
+  --splash-flit-color: color-mix(in srgb, var(--v2-text-text-base) 30%, transparent);
+}
+
+[data-slot="splash-track-set"] > [data-slot="splash-flit"]:nth-child(6) {
+  inset-block-start: 40%;
+  inset-inline-start: 36%;
+  inline-size: 240px;
+  --splash-flit-color: color-mix(in srgb, var(--v2-brand-logo) 40%, transparent);
+}
+
+[data-slot="splash-track-set"] > [data-slot="splash-flit"]:nth-child(7) {
+  inset-block-start: 76%;
+  inset-inline-start: 82%;
+  inline-size: 120px;
+  block-size: 2px;
+  --splash-flit-color: color-mix(in srgb, var(--v2-text-text-base) 36%, transparent);
+}
+
+[data-slot="splash-track-set"] > [data-slot="splash-flit"]:nth-child(8) {
+  inset-block-start: 18%;
+  inset-inline-start: 85%;
+  inline-size: 70px;
+  block-size: 3px;
+  --splash-flit-color: color-mix(in srgb, var(--v2-brand-logo) 60%, transparent);
+}
+
+/* ── Speed convoys ─────────────────────────────────────────────────────────── */
+
+[data-slot="splash-speed"] {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+[data-slot="splash-convoy"] {
+  --splash-convoy-band: max(30vw, 260px);
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 0;
+  inline-size: 0;
+  block-size: 148px;
+  transform: translate3d(-60vw, -50%, 0);
+  animation: splash-convoy-run 2400ms linear infinite;
+}
+
+[data-slot="splash-convoy"][data-weight="lead"] {
+  animation-delay: -500ms;
+}
+
+[data-slot="splash-convoy"][data-weight="trail"] {
+  animation-delay: -1700ms;
+}
+
+@keyframes splash-convoy-run {
+  from {
+    transform: translate3d(-60vw, -50%, 0);
+  }
+
+  to {
+    transform: translate3d(150vw, -50%, 0);
+  }
+}
+
+[data-slot="splash-band"] {
+  position: absolute;
+  inset-block: 14px;
+  inset-inline-start: 0;
+  inline-size: var(--splash-convoy-band);
+  background: color-mix(in srgb, var(--v2-brand-logo) 12%, transparent);
+  transform: skewX(-24deg);
+}
+
+[data-slot="splash-streak"] {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(var(--splash-convoy-band) + 24px);
+  inline-size: 1px;
+  background: color-mix(in srgb, var(--v2-text-text-base) 38%, transparent);
+  transform: skewX(-24deg);
+}
+
+[data-slot="splash-streak"][data-kind="authority"] {
+  inset-inline-start: calc(var(--splash-convoy-band) - 2px);
+  inline-size: 6px;
+  background: var(--v2-brand-logo);
+}
+
+[data-slot="splash-streak"][data-kind="spark"] {
+  inset-block-start: 34px;
+  inset-block-end: 34px;
+  inset-inline-start: calc(var(--splash-convoy-band) + 10px);
+  inline-size: 2px;
+  background: color-mix(in srgb, var(--v2-brand-logo) 70%, transparent);
+}
+
+[data-slot="splash-streak"][data-kind="ghost"] {
+  inset-block-start: 28px;
+  inset-block-end: 28px;
+  inset-inline-start: calc(var(--splash-convoy-band) + 44px);
+  background: color-mix(in srgb, var(--v2-text-text-base) 20%, transparent);
+}
+
+[data-slot="splash-streak"][data-kind="whisper"] {
+  inset-block-start: 58px;
+  inset-block-end: 58px;
+  inset-inline-start: calc(var(--splash-convoy-band) + 66px);
+  inline-size: 3px;
+  background: color-mix(in srgb, var(--v2-brand-logo) 45%, transparent);
+}
+
+[data-slot="splash-convoy"][data-weight="trail"] [data-kind="hairline"] {
+  inset-inline-start: 0;
+  background: color-mix(in srgb, var(--v2-text-text-base) 26%, transparent);
+}
+
+[data-slot="splash-convoy"][data-weight="trail"] [data-kind="danger"] {
+  inset-inline-start: 22px;
+  inline-size: 4px;
+  background: color-mix(in srgb, var(--v2-brand-logo) 65%, transparent);
+}
+
+[data-slot="splash-convoy"][data-weight="trail"] [data-kind="ghost"] {
+  inset-block-start: 44px;
+  inset-block-end: 44px;
+  inset-inline-start: 44px;
+  background: color-mix(in srgb, var(--v2-text-text-base) 18%, transparent);
+}
+
+[data-slot="splash-convoy"][data-weight="trail"] [data-kind="spark"] {
+  inset-block-start: 18px;
+  inset-block-end: 46px;
+  inset-inline-start: 62px;
+  background: color-mix(in srgb, var(--v2-text-text-base) 32%, transparent);
+}
+
+[data-slot="splash-convoy"][data-weight="trail"] [data-kind="whisper"] {
+  inset-block-start: 74px;
+  inset-block-end: 0;
+  inset-inline-start: 88px;
+  inline-size: 1px;
+  background: color-mix(in srgb, var(--v2-brand-logo) 50%, transparent);
+}
+
+/* ── Wordmark, launch echoes and timing rail ───────────────────────────────── */
+
+[data-slot="splash-core"] {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 32px;
+  padding-inline: 32px;
+  animation: first-launch-logo-in 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 @keyframes first-launch-logo-in {
   from {
     opacity: 0;
-    transform: translateY(6px) scale(0.98);
+    transform: translate3d(-18px, 0, 0);
   }
 
   to {
@@ -18,34 +267,221 @@
   }
 }
 
-/* Waiting on startup: the product mark breathes instead of sitting still. */
-[data-component="startup-splash"] [data-component="brand-wordmark"] {
-  animation: startup-logo-breathe 1600ms ease-in-out infinite;
+[data-slot="splash-mark"] {
+  position: relative;
+  inline-size: clamp(260px, 42vw, 520px);
 }
 
-@keyframes startup-logo-breathe {
-  0%,
-  100% {
-    opacity: 0.45;
+[data-slot="splash-wordmark"] {
+  position: relative;
+  inline-size: 100%;
+  mask-image: linear-gradient(106deg, #000 0%, #000 40%, transparent 58%);
+  mask-size: 320% 100%;
+  mask-repeat: no-repeat;
+  animation: splash-wordmark-wipe 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes splash-wordmark-wipe {
+  from {
+    mask-position: 100% 0;
   }
 
-  50% {
-    opacity: 0.9;
+  to {
+    mask-position: 0 0;
   }
+}
+
+[data-slot="splash-echoes"] {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+[data-slot="splash-echo"] {
+  --splash-echo-alpha: 0.32;
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  animation: splash-echo-trail 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+[data-slot="splash-echo"][data-depth="far"] {
+  --splash-echo-alpha: 0.16;
+}
+
+@keyframes splash-echo-trail {
+  0% {
+    opacity: 0;
+    transform: translate3d(-4%, 0, 0) skewX(-8deg) scaleX(0.96);
+  }
+
+  22% {
+    opacity: var(--splash-echo-alpha);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate3d(-22%, 0, 0) skewX(-16deg) scaleX(1.04);
+    visibility: hidden;
+  }
+}
+
+[data-slot="splash-mark"] [data-component="brand-wordmark"] {
+  inline-size: 100%;
+}
+
+[data-slot="splash-rail"] {
+  --splash-rail-width: min(640px, 82vw);
+  --splash-rail-line: color-mix(in srgb, var(--v2-text-text-base) 24%, transparent);
+  --splash-rail-tick: color-mix(in srgb, var(--v2-text-text-base) 30%, transparent);
+  --splash-rail-tick-strong: color-mix(in srgb, var(--v2-text-text-base) 52%, transparent);
+  position: relative;
+  inline-size: var(--splash-rail-width);
+  block-size: 14px;
+  background-image:
+    repeating-linear-gradient(90deg, var(--splash-rail-tick-strong) 0 1px, transparent 1px 80px),
+    repeating-linear-gradient(90deg, var(--splash-rail-tick) 0 1px, transparent 1px 16px);
+  background-size: 100% 10px, 100% 6px;
+  background-position: left bottom, left bottom;
+  background-repeat: no-repeat;
+}
+
+[data-slot="splash-rail"]::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  block-size: 1px;
+  background: var(--splash-rail-line);
+}
+
+/* The last stretch is a redline zone, like the top of a tachometer. */
+[data-slot="splash-redline"] {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  inline-size: 14%;
+  background:
+    linear-gradient(var(--v2-brand-logo), var(--v2-brand-logo)) left top / 100% 1px no-repeat,
+    repeating-linear-gradient(90deg, var(--v2-brand-logo) 0 1px, transparent 1px 16px) left bottom / 100% 10px no-repeat;
+  opacity: 0.8;
+}
+
+/* A moving window lights the rail's own ticks red as the runner passes, so the sweep stays glued to the scale. */
+[data-slot="splash-rail-scan"] {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, var(--v2-brand-logo) 0 1px, transparent 1px 16px) left bottom / 100% 10px
+    no-repeat;
+  mask-image: linear-gradient(90deg, transparent 0%, #000 30%, #000 70%, transparent 100%);
+  mask-size: 140px 100%;
+  mask-repeat: no-repeat;
+  animation: splash-rail-scan 1800ms cubic-bezier(0.35, 0, 0.2, 1) infinite;
+}
+
+@keyframes splash-rail-scan {
+  0% {
+    mask-position: -140px 0;
+    opacity: 0;
+  }
+
+  10% {
+    opacity: 1;
+  }
+
+  86% {
+    opacity: 1;
+  }
+
+  100% {
+    mask-position: var(--splash-rail-width) 0;
+    opacity: 0;
+  }
+}
+
+[data-slot="splash-runner"] {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  inline-size: 140px;
+  block-size: 2px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--v2-brand-logo) 85%, transparent));
+  animation: splash-rail-sweep 1800ms cubic-bezier(0.35, 0, 0.2, 1) infinite;
+}
+
+[data-slot="splash-runner"]::after {
+  content: "";
+  position: absolute;
+  inset-block-start: -6px;
+  inset-inline-end: 0;
+  inline-size: 3px;
+  block-size: 18px;
+  background: var(--v2-brand-logo);
+  transform: skewX(-24deg);
+  transform-origin: center bottom;
+}
+
+@keyframes splash-rail-sweep {
+  0% {
+    opacity: 0;
+    transform: translate3d(-140px, 0, 0);
+  }
+
+  10% {
+    opacity: 1;
+  }
+
+  86% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--splash-rail-width), 0, 0);
+  }
+}
+
+/* The first-launch preview holds the whole stage until the window is visible and focused. */
+[data-component="first-launch-splash"][data-drawing="pending"] [data-slot="splash-stage"] * {
+  animation-play-state: paused;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-slot="first-launch-logo"] {
+  [data-slot="splash-core"],
+  [data-slot="splash-wordmark"],
+  [data-slot="splash-convoy"],
+  [data-slot="splash-echo"] {
     animation: none;
   }
 
-  [data-component="startup-splash"] [data-component="brand-wordmark"] {
-    animation: none;
-    opacity: 0.7;
+  [data-slot="splash-wordmark"] {
+    mask-image: none;
+  }
+
+  [data-slot="splash-field"],
+  [data-slot="splash-speed"],
+  [data-slot="splash-echoes"],
+  [data-slot="splash-rail-scan"],
+  [data-slot="splash-runner"] {
+    display: none;
   }
 }
 
-:root[data-motion="reduce"] [data-component="startup-splash"] [data-component="brand-wordmark"] {
+:root[data-motion="reduce"] [data-slot="splash-core"],
+:root[data-motion="reduce"] [data-slot="splash-wordmark"],
+:root[data-motion="reduce"] [data-slot="splash-convoy"],
+:root[data-motion="reduce"] [data-slot="splash-echo"] {
   animation: none;
-  opacity: 0.7;
+}
+
+:root[data-motion="reduce"] [data-slot="splash-wordmark"] {
+  mask-image: none;
+}
+
+:root[data-motion="reduce"] [data-slot="splash-field"],
+:root[data-motion="reduce"] [data-slot="splash-speed"],
+:root[data-motion="reduce"] [data-slot="splash-echoes"],
+:root[data-motion="reduce"] [data-slot="splash-rail-scan"],
+:root[data-motion="reduce"] [data-slot="splash-runner"] {
+  display: none;
 }

@@ -3,6 +3,81 @@ import type { Platform } from "@vulkara/app/desktop"
 import { onCleanup, onMount, Show } from "solid-js"
 import "./splash.css"
 
+/** Half of a 200vw speed track; the two sets repeat so the loop wraps without a seam. */
+function TrackSet() {
+  return (
+    <div data-slot="splash-track-set">
+      <span data-slot="splash-flit" />
+      <span data-slot="splash-flit" />
+      <span data-slot="splash-flit" />
+      <span data-slot="splash-flit" />
+      <span data-slot="splash-flit" />
+      <span data-slot="splash-flit" />
+      <span data-slot="splash-flit" />
+      <span data-slot="splash-flit" />
+    </div>
+  )
+}
+
+/**
+ * The GT-style launch stage: speed light keeps streaming across the canvas behind the wordmark, two slanted
+ * convoys lead with red slashes, and a tachometer rail sweeps beneath it. Decorative layers carry no text, so the
+ * wordmark keeps the accessible label.
+ */
+function SplashStage() {
+  return (
+    <div data-slot="splash-stage">
+      <div data-slot="splash-field" aria-hidden="true">
+        <div data-slot="splash-track" data-speed="near">
+          <TrackSet />
+          <TrackSet />
+        </div>
+        <div data-slot="splash-track" data-speed="far">
+          <TrackSet />
+          <TrackSet />
+        </div>
+      </div>
+      <div data-slot="splash-speed" aria-hidden="true">
+        <div data-slot="splash-convoy" data-weight="lead">
+          <span data-slot="splash-band" />
+          <span data-slot="splash-streak" data-kind="authority" />
+          <span data-slot="splash-streak" data-kind="spark" />
+          <span data-slot="splash-streak" data-kind="hairline" />
+          <span data-slot="splash-streak" data-kind="ghost" />
+          <span data-slot="splash-streak" data-kind="whisper" />
+        </div>
+        <div data-slot="splash-convoy" data-weight="trail">
+          <span data-slot="splash-streak" data-kind="hairline" />
+          <span data-slot="splash-streak" data-kind="danger" />
+          <span data-slot="splash-streak" data-kind="ghost" />
+          <span data-slot="splash-streak" data-kind="spark" />
+          <span data-slot="splash-streak" data-kind="whisper" />
+        </div>
+      </div>
+      <div data-slot="splash-core">
+        <div data-slot="splash-mark">
+          <div data-slot="splash-echoes" aria-hidden="true">
+            <span data-slot="splash-echo" data-depth="near">
+              <BrandWordmark />
+            </span>
+            <span data-slot="splash-echo" data-depth="far">
+              <BrandWordmark />
+            </span>
+          </div>
+          <div data-slot="splash-wordmark">
+            <BrandWordmark />
+          </div>
+        </div>
+        <div data-slot="splash-rail" aria-hidden="true">
+          <span data-slot="splash-redline" />
+          <span data-slot="splash-rail-scan" />
+          <span data-slot="splash-runner" />
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export function LoadingSplash(props: {
   deep: boolean
   firstLaunch: boolean
@@ -50,13 +125,13 @@ export function LoadingSplash(props: {
       fallback={
         <div
           data-component="startup-splash"
-          class="h-dvh w-screen flex flex-col items-center justify-center"
+          class="relative h-dvh w-screen overflow-hidden"
           classList={{
             "bg-v2-background-bg-deep": props.deep,
             "bg-v2-background-bg-base": !props.deep,
           }}
         >
-          <BrandWordmark class="w-[280px]" />
+          <SplashStage />
         </div>
       }
     >
@@ -64,7 +139,7 @@ export function LoadingSplash(props: {
         data-component="first-launch-splash"
         data-drawing={props.drawingPaused ? "pending" : "running"}
         aria-hidden="true"
-        class="h-dvh w-screen bg-v2-background-bg-base"
+        class="relative h-dvh w-screen overflow-hidden bg-v2-background-bg-base"
         style={{
           // Match the default session's titlebar and panel insets, so the app underneath does not move when this lifts.
           "padding-block-start": `calc(${titlebarHeight()} + ${props.platform.os === "windows" ? 1 : 8}px)`,
@@ -81,10 +156,8 @@ export function LoadingSplash(props: {
           tall display that put the mark well above the middle, which reads as a layout bug rather than a design
           choice, and a waiting mark has nothing to align with yet.
         */}
-        <div class="flex size-full items-center justify-center">
-          <div class="w-full max-w-[720px]" data-slot="first-launch-logo">
-            <BrandWordmark class="mx-auto w-[340px]" />
-          </div>
+        <div class="flex size-full items-center justify-center" data-slot="first-launch-logo">
+          <SplashStage />
         </div>
       </div>
     </Show>
