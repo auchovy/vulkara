@@ -47,6 +47,39 @@ const initialChunk: Plugin = {
   },
 }
 
+interface BundledDevOptions {
+  getRolldownOptions?: () => Promise<{ output?: { minify?: boolean } | Array<{ minify?: boolean }> }>
+}
+
+// Vite's bundled dev build overwrites `output.minify` with false after resolving build options, so
+// `build.minify` never reaches the served chunks. The renderer keeps every chunk's source and
+// bytecode for the window's lifetime, so restore minification before the dev engine starts.
+const bundledDevMinify: Plugin = {
+  name: "vulkara-desktop:bundled-dev-minify",
+  apply: "serve",
+  configureServer(server) {
+    const dev = server.environments.client?.bundledDev
+
+    if (!dev) return
+
+    // SAFETY: `bundledDev` is Vite's internal BundledDev instance; `getRolldownOptions` exists at
+    // runtime but the type marks it private.
+    const withOptions = dev as BundledDevOptions
+    const original = withOptions.getRolldownOptions?.bind(dev)
+
+    if (!original) return
+
+    withOptions.getRolldownOptions = async () => {
+      const options = await original()
+      const outputs = Array.isArray(options.output) ? options.output : options.output ? [options.output] : []
+
+      for (const output of outputs) output.minify = true
+
+      return options
+    }
+  },
+}
+
 export default defineConfig(async ({ command }) => {
   const channel = resolveChannel()
   const nodePtyPkg = nodePtyPackage()
@@ -148,7 +181,7 @@ export default defineConfig(async ({ command }) => {
           command === "serve" && process.env.VULKARA_TEST_ONBOARDING === "1",
         ),
       },
-      plugins: [pickerPlugin(), appPlugin, initialChunk],
+      plugins: [pickerPlugin(), appPlugin, initialChunk, bundledDevMinify],
       publicDir: "../../../app/public",
       root: "src/renderer",
       build: {

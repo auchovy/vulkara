@@ -7,7 +7,9 @@ export function selfCommand() {
   if (runtime !== "bun" && runtime !== "node" && runtime !== "nodejs") return [process.execPath]
   if (!entrypoint) throw new Error("Failed to resolve CLI entrypoint")
   if (runtime === "node" || runtime === "nodejs") return [process.execPath, ...nodeFlags(), entrypoint]
-  return [process.execPath, entrypoint]
+  // The CLI runs TypeScript sources directly and spawns the server the same way; --smol collects more
+  // often instead of holding reserved JSC heap pages for the whole process lifetime.
+  return [process.execPath, "--smol", entrypoint]
 }
 
 function nodeFlags() {

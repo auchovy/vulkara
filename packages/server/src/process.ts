@@ -1,5 +1,6 @@
 export * as ServerProcess from "./process"
 
+import { heapStats } from "bun:jsc"
 import { NodeHttpServer } from "@effect/platform-node"
 import { Bus } from "@vulkara/core/bus"
 import { Embedding } from "@vulkara/core/embedding"
@@ -145,6 +146,7 @@ export const start = Effect.fn("ServerProcess.start")(function* <E, R>(
     // Fleet membership lives with the server process: the import needs the Session database, and the heartbeat must not
     // stop because a window was minimized.
     yield* Effect.forkIn(Context.get(context, Fleet.Service).run, applicationScope)
+    yield* Effect.forkIn(trimHeap, applicationScope)
     yield* Ref.set(application, Option.some(Context.get(context, HttpRouter.HttpRouter).asHttpEffect()))
     yield* status.ready
     const bus = Context.get(context, Bus.Service)
@@ -271,6 +273,36 @@ function unavailable(status: Status.State) {
     { status: 503, headers: { "retry-after": "1" } },
   )
 }
+
+const HEAP_CHECK_INTERVAL = "60 seconds"
+const HEAP_SHRINK_GROWTH = 32 * 1024 * 1024
+const HEAP_SHRINK_FLOOR = 48 * 1024 * 1024
+
+/**
+ * Bun's JSC heap keeps its capacity near the high-water mark, so one burst of large temporary objects
+ * (a heap snapshot, catalog normalization, a long session history) leaves the service resident at that
+ * peak long after the garbage became unreachable. Collect once a minute only when capacity has grown
+ * 32 MB past the capacity left by the previous collection, or 48 MB past its live set. The first
+ * collection records that baseline after the boot burst.
+ */
+const trimHeap = Effect.gen(function* () {
+  let capacity = 0
+  let live = 0
+  while (true) {
+    yield* Effect.sleep(HEAP_CHECK_INTERVAL)
+    const before = heapStats()
+    if (before.heapCapacity <= Math.max(capacity + HEAP_SHRINK_GROWTH, live + HEAP_SHRINK_FLOOR)) continue
+    Bun.gc(true)
+    const after = heapStats()
+    capacity = after.heapCapacity
+    live = after.heapSize
+    yield* Effect.logInfo("trimmed server heap", {
+      capacityMB: Math.round(before.heapCapacity / 1024 / 1024),
+      liveMB: Math.round(after.heapSize / 1024 / 1024),
+      capacityAfterMB: Math.round(after.heapCapacity / 1024 / 1024),
+    })
+  }
+})
 
 /**
  * The managed server owns restart continuity: at boot it resumes Sessions whose execution claim was
