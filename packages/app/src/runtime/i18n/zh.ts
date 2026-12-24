@@ -96,7 +96,7 @@ export const dict = {
   "command.project.open": "打开项目",
 
   "command.provider.connect": "连接提供商",
-  "command.provider.connect.description": "登录 OpenCode Go、OpenCode Console 或其他模型提供商",
+  "command.provider.connect.description": "链接模型提供商",
 
   "command.config.reload": "重新加载配置",
   "command.config.reload.description": "从配置重新加载智能体、命令、技能、MCP 服务器和插件",

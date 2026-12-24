@@ -72,11 +72,11 @@ describe("CommandPlugin.Plugin", () => {
 
       expect(yield* command.get("init")).toMatchObject({
         name: "init",
-        description: "guided AGENTS.md setup",
+        description: "引导配置 AGENTS.md",
       })
       expect(yield* command.get("review")).toMatchObject({
         name: "review",
-        description: "review changes [commit|branch|pr], defaults to uncommitted",
+        description: "审查改动 [commit|branch|pr]，默认未提交改动",
       })
       yield* command.execute({
         name: "init",
@@ -117,7 +117,7 @@ describe("CommandPlugin.Plugin", () => {
           delivery: "kinbox",
         },
         {
-          text: PROMPT_REVIEW.replace("${path}", project).replaceAll("$ARGUMENTS", () => "branch $& $$ $` $'"),
+          text: PROMPT_REVIEW.replace("$ARGUMENTS", () => "branch $& $$ $` $'"),
           files: undefined,
           delivery: "steer",
         },
@@ -127,7 +127,7 @@ describe("CommandPlugin.Plugin", () => {
           delivery: "steer",
         },
         {
-          text: PROMPT_REVIEW.replace("${path}", project).replaceAll("$ARGUMENTS", ""),
+          text: PROMPT_REVIEW.replace("---------\n\n输入：$ARGUMENTS\n\n--------\n\n", ""),
           files: undefined,
           delivery: "steer",
         },

@@ -1367,23 +1367,25 @@ test("lists slash commands in their built-in order", async ({ page }) => {
   await expect(page.locator('[data-component="composer-suggestions"] [data-suggestion-id] bdi')).toHaveText([
     "/init",
     "/review",
-    "/new",
+    "/btw",
+    "/terminal",
+    "/model",
+    "/connect",
     "/undo",
+    "/redo",
     "/compact",
     "/fork",
     "/export",
-    "/open",
-    "/terminal",
     "/mcp",
-    "/model",
-    "/connect",
-    "/reload",
-    "/btw",
   ])
 })
 
-test("/reload reloads the server's configuration once and reports it", async ({ page }) => {
-  const { editor } = await openSession(page, { name: "ComposerReload", provider: NO_PROVIDER })
+test("reloads the server's configuration once and reports it", async ({ page }) => {
+  await openSession(page, {
+    name: "ComposerReload",
+    provider: NO_PROVIDER,
+    seed: { settings: { keybinds: { "config.reload": "mod+alt+r" } } },
+  })
   const reloaded = Promise.withResolvers<void>()
   let reloads = 0
   await page.route(/\/api\/location\/reload$/, async (route) => {
@@ -1392,14 +1394,11 @@ test("/reload reloads the server's configuration once and reports it", async ({ 
     await route.fulfill({ status: 204 })
   })
 
-  await editor.fill("/reload")
-  await expect(page.locator('[data-suggestion-id="config.reload"]')).toHaveAttribute("data-active", "")
-  await editor.press("Enter")
+  await page.keyboard.press("ControlOrMeta+Alt+r")
   await expect(page.getByText("Reloading configuration…", { exact: true })).toBeVisible()
   reloaded.resolve()
   await expect(page.getByText("Configuration reloaded", { exact: true })).toBeVisible()
   await expect(page.getByText("Reloading configuration…", { exact: true })).toBeHidden()
-  await expect(editor).toBeEmpty()
   expect(reloads).toBe(1)
 })
 

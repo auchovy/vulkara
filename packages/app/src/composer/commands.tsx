@@ -94,7 +94,6 @@ export const useComposerCommands = (input: { model?: ModelSelection } = {}) => {
       id: "config.reload",
       title: language.t("command.config.reload"),
       description: language.t("command.config.reload.description"),
-      slash: "reload",
       onSelect: reloadConfig,
     }),
     agentCommand({
@@ -102,7 +101,6 @@ export const useComposerCommands = (input: { model?: ModelSelection } = {}) => {
       title: language.t("command.agent.cycle"),
       description: language.t("command.agent.cycle.description"),
       keybind: "mod+.",
-      slash: "agent",
       disabled: !local.agent.visible(),
       onSelect: () => local.agent.move(1),
     }),

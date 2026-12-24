@@ -696,10 +696,11 @@ test.describe("revert", () => {
   test("redo restores every reverted message at once, as in the CLI", async ({ page }) => {
     const staged: { sessionID: string; messageID: string }[] = []
 
-    const { editor } = await openSession(page, {
+    await openSession(page, {
       ...workspace,
       sessions: [{ id: "ses_revert_redo", title: "Session message revert", revert: { messageID: "msg_first" } }],
       onRevertStage: (input) => staged.push(input),
+      seed: { settings: { keybinds: { "session.redo": "mod+alt+shift+r" } } },
     })
 
     const cleared = page.waitForResponse(
@@ -708,11 +709,7 @@ test.describe("revert", () => {
         new URL(response.url()).pathname === "/api/session/ses_revert_redo/revert",
     )
 
-    await editor.pressSequentially("/redo")
-    await expect(
-      page.locator('[data-component="composer-suggestions"] [data-suggestion-id][data-active]'),
-    ).toContainText("/redo")
-    await editor.press("Enter")
+    await page.keyboard.press("ControlOrMeta+Alt+Shift+r")
 
     expect((await cleared).ok()).toBe(true)
     expect(staged).toEqual([])

@@ -28,7 +28,7 @@ export const Plugin = define({
     yield* ctx.command.transform((editor) => {
       editor.add({
         name: "init",
-        description: "guided AGENTS.md setup",
+        description: "引导配置 AGENTS.md",
         execute: (input) =>
           ctx.session
             .prompt({
@@ -41,13 +41,13 @@ export const Plugin = define({
       })
       editor.add({
         name: "review",
-        description: "review changes [commit|branch|pr], defaults to uncommitted",
+        description: "审查改动 [commit|branch|pr]，默认未提交改动",
         execute: (input) =>
           ctx.session
             .prompt({
               ...input.prompt,
               sessionID: input.sessionID,
-              text: append(PROMPT_REVIEW.replace("${path}", location.project.directory), input.prompt.text),
+              text: reviewPrompt(PROMPT_REVIEW, input.prompt.text),
               delivery: input.delivery,
             })
             .pipe(Effect.asVoid),
@@ -87,6 +87,12 @@ function append(template: string, input: string) {
   const value = input.trim()
   if (template.includes("$ARGUMENTS")) return template.replaceAll("$ARGUMENTS", () => value)
   return [template, value].filter(Boolean).join("\n\n")
+}
+
+function reviewPrompt(template: string, input: string) {
+  const value = input.trim()
+  if (!value) return template.replace("---------\n\n输入：$ARGUMENTS\n\n--------\n\n", "")
+  return template.replace("$ARGUMENTS", () => value)
 }
 
 function parseArguments(input: string) {

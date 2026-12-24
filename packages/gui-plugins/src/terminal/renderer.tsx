@@ -88,7 +88,7 @@ const setup: Plugin.Setup<typeof Terminal> = (ctx) => {
       group: ctx.t("command.category.view"),
       section: "terminal",
       featured: true,
-      slash: { name: "terminal", after: "open" },
+      slash: { name: "terminal" },
       editable: true,
       enabled: enabled(),
       run() {
