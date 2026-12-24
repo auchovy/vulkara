@@ -117,6 +117,20 @@ export const makeMcpGroup = <LocationId extends HttpApiMiddleware.AnyId, Locatio
         ),
     )
     .add(
+      HttpApiEndpoint.get("mcp.tools", "/api/mcp/tool", {
+        query: LocationQuery,
+        success: Location.response(Schema.Array(Mcp.Tool)),
+      })
+        .annotateMerge(locationQueryOpenApi)
+        .annotateMerge(
+          OpenApi.annotations({
+            identifier: "mcp.tools",
+            summary: "List MCP tools",
+            description: "Retrieve tools exposed by connected MCP servers.",
+          }),
+        ),
+    )
+    .add(
       HttpApiEndpoint.post("mcp.clientToken", `${MCP_CLIENT_PATH}/token`, {
         query: McpClientQuery,
         headers: Schema.Struct({ [PTY_CONNECT_TOKEN_HEADER]: Schema.optional(Schema.String) }),

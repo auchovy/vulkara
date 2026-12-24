@@ -1,8 +1,11 @@
 import { Predicate } from "effect"
+import type { ConfigEntry } from "@vulkara/client/promise"
 import { Component, For, Show, createEffect, createMemo, onCleanup, type JSX } from "solid-js"
 import { createQuery } from "@tanstack/solid-query"
 import { useDialog } from "@vulkara/ui/context/dialog"
 import { Button } from "@vulkara/ui/button"
+import { Icon } from "@vulkara/ui/icon"
+import { IconButton } from "@vulkara/ui/icon-button"
 import { Switch } from "@vulkara/ui/switch"
 import { Tabs } from "@vulkara/ui/tabs"
 import { Loader } from "@vulkara/ui/loader"
@@ -12,6 +15,9 @@ import { useData } from "@/runtime/server/current"
 import { useServerSDK } from "@/runtime/server/client"
 import { useMcpToggle } from "@/providers/connect/mcp"
 import { DialogMcp } from "@/providers/connect/mcp-dialog"
+import { DialogAddExtension } from "@/settings/extensions/dialog"
+import { lspDraft, mcpDraft, type LspServerConfig, type McpServerConfig } from "@/settings/extensions/draft"
+import { DialogMcpTools } from "@/settings/extensions/tools-dialog"
 import { SettingsList } from "@/settings/list"
 import { configuredLanguageServers } from "@/settings/workspaces/project-lsp"
 import type { SettingsView } from "@/settings/surface"
@@ -62,27 +68,52 @@ export const SettingsExtensions: Component<{
     toggleMcp.mutate(name)
   }
 
-  // Language servers come from the same document the MCP note points at, and they are read-only here: enabling or
-  // disabling one belongs to vulkara.json, so this tab reports what is configured instead of editing it.
-  const languageServers = createQuery(() => ({
+  const configEntries = createQuery(() => ({
     queryKey: [serverSdk.scope, "settings-extensions-language-servers"],
     enabled: serverSdk.connection.status() === "connected",
     queryFn: () => serverSdk.api.config.get({ location: undefined }),
   }))
 
-  const configuredLanguageServersState = createMemo(() =>
-    configuredLanguageServers(
-      languageServers.isPending || languageServers.isError ? [] : (languageServers.data ?? []),
-    ),
+  const entries = createMemo<readonly ConfigEntry[]>(() =>
+    configEntries.isPending || configEntries.isError ? [] : (configEntries.data ?? []),
   )
 
-  onCleanup(serverSdk.event.on("config.updated", () => void languageServers.refetch()))
+  const configuredLanguageServersState = createMemo(() => configuredLanguageServers(entries()))
 
-  function SectionHeading(props: { description: string }) {
+  // Raw server definitions back the edit form; the list itself only carries status and display fields.
+  const mcpConfigs = createMemo(() => {
+    const servers: Record<string, McpServerConfig> = {}
+
+    entries().forEach((entry) => {
+      if (entry.type !== "document" || !entry.writable) return
+      Object.entries(entry.info.mcp?.servers ?? {}).forEach(([name, config]) => {
+        if (config) servers[name] = config
+      })
+    })
+
+    return servers
+  })
+
+  const lspConfigs = createMemo(() => {
+    const servers: Record<string, LspServerConfig | undefined> = {}
+
+    entries().forEach((entry) => {
+      if (entry.type !== "document" || !entry.writable || !entry.info.lsp || typeof entry.info.lsp === "boolean") return
+      Object.entries(entry.info.lsp).forEach(([name, config]) => {
+        servers[name] = config && "command" in config ? config : undefined
+      })
+    })
+
+    return servers
+  })
+
+  onCleanup(serverSdk.event.on("config.updated", () => void configEntries.refetch()))
+
+  function SectionHeading(props: { description: string; action: JSX.Element }) {
     return (
       <div class="flex items-center justify-between">
         <span class="settings-extension-heading">{props.description}</span>
-        <span class="settings-extension-note">{language.t("settings.extensions.manageConfig")}</span>
+        {props.action}
       </div>
     )
   }
@@ -112,9 +143,45 @@ export const SettingsExtensions: Component<{
 
           <Tabs.Content value="mcps">
             <div class="settings-section">
-              <SectionHeading description={language.t("settings.extensions.availableAll")} />
+              <SectionHeading
+                description={language.t("settings.extensions.availableAll")}
+                action={
+                  <div class="flex items-center gap-1">
+                    <Show when={mcps().length > 0}>
+                      <Button
+                        size="small"
+                        variant="ghost"
+                        icon="answer-tool"
+                        onClick={() =>
+                          dialog.show(() => <DialogMcpTools directory={location().directory} />)
+                        }
+                      >
+                        {language.t("settings.extensions.mcp.tools.view")}
+                      </Button>
+                    </Show>
+                    <Button
+                      size="small"
+                      variant="ghost"
+                      icon="plus"
+                      onClick={() =>
+                        dialog.show(() => (
+                          <DialogAddExtension kind="mcp" taken={mcps().map((item) => item.name)} />
+                        ))
+                      }
+                    >
+                      {language.t("settings.extensions.add")}
+                    </Button>
+                  </div>
+                }
+              />
               <SettingsList variant="catalog">
-                <For each={mcps()}>
+                <Show
+                  when={mcps().length > 0}
+                  fallback={
+                    <p class="settings-extension-state">{language.t("settings.extensions.mcp.empty.title")}</p>
+                  }
+                >
+                  <For each={mcps()}>
                   {(item) => {
                     const busy = () => {
                       const target = toggleMcp.isPending ? toggleMcp.variables : undefined
@@ -148,11 +215,45 @@ export const SettingsExtensions: Component<{
                               {language.t("dialog.mcp.error.view")}
                             </Button>
                           </Show>
+                          <IconButton
+                            variant="ghost-muted"
+                            size="small"
+                            icon={<Icon name="answer-tool" />}
+                            aria-label={language.t("settings.extensions.mcp.tools.viewServer", { name: item.name })}
+                            onClick={() =>
+                              dialog.show(() => <DialogMcpTools directory={location().directory} server={item.name} />)
+                            }
+                          />
+                          <Show when={mcpConfigs()[item.name]}>
+                            {(config) => (
+                              <IconButton
+                                variant="ghost-muted"
+                                size="small"
+                                icon={<Icon name="edit" />}
+                                aria-label={language.t("settings.extensions.editLabel", { name: item.name })}
+                                onClick={() =>
+                                  dialog.show(() => (
+                                    <DialogAddExtension
+                                      kind="mcp"
+                                      taken={mcps().map((server) => server.name)}
+                                      editing={{
+                                        name: item.name,
+                                        draft: mcpDraft(item.name, config()),
+                                        config: config(),
+                                      }}
+                                    />
+                                  ))
+                                }
+                              />
+                            )}
+                          </Show>
                           <Show
                             when={item.status.status === "needs_auth" && item.integrationID}
                             fallback={
                               <Switch
-                                checked={item.status.status !== "disabled"}
+                                checked={
+                                  item.status.status === "connected" || item.status.status === "pending"
+                                }
                                 disabled={item.status.status === "pending" || busy()}
                                 description={label()}
                                 class="[&_[data-slot=switch-description]]:sr-only"
@@ -181,19 +282,39 @@ export const SettingsExtensions: Component<{
                       </div>
                     )
                   }}
-                </For>
+                  </For>
+                </Show>
               </SettingsList>
             </div>
           </Tabs.Content>
 
           <Tabs.Content value="lsps">
             <div class="settings-section">
-              <SectionHeading description={language.t("project.settings.extensions.lsp.description")} />
+              <SectionHeading
+                description={language.t("project.settings.extensions.lsp.description")}
+                action={
+                  <Button
+                    size="small"
+                    variant="ghost"
+                    icon="plus"
+                    onClick={() =>
+                      dialog.show(() => (
+                        <DialogAddExtension
+                          kind="lsp"
+                          taken={configuredLanguageServersState().servers.map((server) => server.name)}
+                        />
+                      ))
+                    }
+                  >
+                    {language.t("settings.extensions.add")}
+                  </Button>
+                }
+              />
               <Show
-                when={!languageServers.isPending && !languageServers.isError}
+                when={!configEntries.isPending && !configEntries.isError}
                 fallback={
                   <Show
-                    when={languageServers.isError}
+                    when={configEntries.isError}
                     fallback={
                       <div class="settings-extension-state">
                         <Loader />
@@ -203,7 +324,7 @@ export const SettingsExtensions: Component<{
                   >
                     <div class="settings-extension-state">
                       <span>{language.t("settings.providers.config.failed")}</span>
-                      <Button size="small" variant="ghost" onClick={() => void languageServers.refetch()}>
+                      <Button size="small" variant="ghost" onClick={() => void configEntries.refetch()}>
                         {language.t("common.retry")}
                       </Button>
                     </div>
@@ -236,7 +357,7 @@ export const SettingsExtensions: Component<{
                             </span>
                             <TruncatedText text={server.name} class="settings-extension-name" />
                           </div>
-                          <div class="settings-extension-trailing">
+                          <div class="settings-extension-trailing gap-2">
                             <span class="settings-extension-note">
                               {server.disabled
                                 ? language.t("project.settings.extensions.lsp.status.disabled")
@@ -244,6 +365,23 @@ export const SettingsExtensions: Component<{
                                   ? server.extensions.join(", ")
                                   : language.t("project.settings.extensions.lsp.status.enabled")}
                             </span>
+                            <IconButton
+                              variant="ghost-muted"
+                              size="small"
+                              icon={<Icon name="edit" />}
+                              aria-label={language.t("settings.extensions.editLabel", { name: server.name })}
+                              onClick={() => {
+                                const config = lspConfigs()[server.name]
+
+                                dialog.show(() => (
+                                  <DialogAddExtension
+                                    kind="lsp"
+                                    taken={configuredLanguageServersState().servers.map((item) => item.name)}
+                                    editing={{ name: server.name, draft: lspDraft(server.name, config), config }}
+                                  />
+                                ))
+                              }}
+                            />
                           </div>
                         </div>
                       )}

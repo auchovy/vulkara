@@ -274,7 +274,7 @@ export function McpDialog(props: {
                       when={signIn()}
                       fallback={
                         <Switch
-                          checked={!!status() && status()?.status !== "disabled"}
+                          checked={status()?.status === "connected" || status()?.status === "pending"}
                           disabled={status()?.status === "pending" || busy()}
                           description={label()}
                           class="[&_[data-slot=switch-description]]:sr-only"

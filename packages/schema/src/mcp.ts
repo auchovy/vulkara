@@ -130,6 +130,14 @@ export const ResourceCatalog = Schema.Struct({
   templates: Schema.Array(ResourceTemplate),
 }).annotate({ identifier: "Mcp.ResourceCatalog" })
 
+export interface Tool extends Schema.Schema.Type<typeof Tool> {}
+export const Tool = Schema.Struct({
+  server: Schema.String,
+  name: Schema.String,
+  title: optional(Schema.String),
+  description: optional(Schema.String),
+}).annotate({ identifier: "Mcp.Tool" })
+
 export const ResourceContentPart = Schema.Union([
   Schema.Struct({
     type: Schema.Literal("text"),

@@ -7,6 +7,8 @@ import { applyEdits, modify, type ParseError, parse } from "jsonc-parser"
 import { Context, Effect, FiberMap, Layer, Option, PubSub, Schema, Semaphore, Stream } from "effect"
 import { Directory, Document, Info, ProviderPatch, type Patch, type Entry, Event } from "@vulkara/schema/config"
 import { ConfigMemory } from "@vulkara/schema/config/memory"
+import { ConfigMCP } from "@vulkara/schema/config/mcp"
+import { ConfigLSP } from "@vulkara/schema/config/lsp"
 import { Credential } from "./credential.js"
 import { Bus } from "./bus.js"
 import { Watcher } from "./filesystem/watcher.js"
@@ -143,6 +145,8 @@ export const layer = (options?: Options) =>
       const decodeInfo = Schema.decodeUnknownOption(Info, decodeOptions)
       const encodeProviderPatch = Schema.encodeSync(ProviderPatch)
       const encodeMemoryInfo = Schema.encodeSync(ConfigMemory.Info)
+      const encodeMcpServer = Schema.encodeSync(ConfigMCP.Server)
+      const encodeLspServer = Schema.encodeSync(ConfigLSP.Server)
       const parseInfo = Effect.fn("Config.parseInfo")(function* (text: string, source: string) {
         const errors: ParseError[] = []
         const input: unknown = parse(text, errors, { allowTrailingComma: true })
@@ -487,8 +491,9 @@ export const layer = (options?: Options) =>
         return { directory, existing }
       })
 
-      const object = (value: unknown) =>
-        value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {}
+      const isObject = (value: unknown): value is Record<string, unknown> =>
+        value !== null && typeof value === "object" && !Array.isArray(value)
+      const object = (value: unknown) => (isObject(value) ? value : {})
 
       // JSONC parsing returns undefined for malformed input instead of throwing, so a broken file simply has no
       // settings to merge into.
@@ -621,6 +626,58 @@ export const layer = (options?: Options) =>
 
               current = applyEdits(current, modify(current, ["memory"], memory, { formattingOptions }))
             }
+            const mcp = Object.entries(patch.mcp ?? {})
+            if (primary && mcp.length > 0) {
+              const parsed = documentSettings(current).mcp
+              const servers = Object.fromEntries(
+                mcp.flatMap(([name, server]) => (server === null ? [] : [[name, encodeMcpServer(server)]])),
+              )
+              // jsonc-parser refuses to descend into a primitive parent, so a malformed `mcp` or `mcp.servers` is
+              // replaced whole. A well-formed section keeps its formatting and comments through per-key edits.
+              if (!isObject(parsed)) {
+                if (Object.keys(servers).length > 0) {
+                  current = applyEdits(current, modify(current, ["mcp"], { servers }, { formattingOptions }))
+                }
+              } else if (parsed.servers !== undefined && !isObject(parsed.servers)) {
+                if (Object.keys(servers).length > 0) {
+                  current = applyEdits(current, modify(current, ["mcp", "servers"], servers, { formattingOptions }))
+                }
+              } else {
+                for (const [name, server] of mcp) {
+                  current = applyEdits(
+                    current,
+                    modify(
+                      current,
+                      ["mcp", "servers", name],
+                      server === null ? undefined : encodeMcpServer(server),
+                      { formattingOptions },
+                    ),
+                  )
+                }
+              }
+            }
+            const lsp = Object.entries(patch.lsp ?? {})
+            if (primary && lsp.length > 0) {
+              // A boolean `lsp` is a whole-section switch, not an object to add keys to. Adding a named server turns it
+              // into the object form; a document that already has servers keeps its own JSONC edits in place.
+              if (!isObject(documentSettings(current).lsp)) {
+                const servers = Object.fromEntries(
+                  lsp.flatMap(([name, server]) => (server === null ? [] : [[name, encodeLspServer(server)]])),
+                )
+                if (Object.keys(servers).length > 0) {
+                  current = applyEdits(current, modify(current, ["lsp"], servers, { formattingOptions }))
+                }
+              } else {
+                for (const [name, server] of lsp) {
+                  current = applyEdits(
+                    current,
+                    modify(current, ["lsp", name], server === null ? undefined : encodeLspServer(server), {
+                      formattingOptions,
+                    }),
+                  )
+                }
+              }
+            }
             // One provider key at a time, so a provider edit never rewrites the rest of the document. The merge base
             // is the file's own JSONC node, not the decoded Info: `{file:…}` and `{env:…}` substitutions happen
             // before parsing, so merging the resolved Info would write a secret into the document.
@@ -641,7 +698,12 @@ export const layer = (options?: Options) =>
 
           // A file is only rewritten when the patch changes something in it, so an untouched document keeps its bytes
           // and does not trigger a reload.
-          const touches = (patch.plugins?.length ?? 0) > 0 || patch.shell !== undefined || patch.memory !== undefined
+          const touches =
+            (patch.plugins?.length ?? 0) > 0 ||
+            patch.shell !== undefined ||
+            patch.memory !== undefined ||
+            Object.keys(patch.mcp ?? {}).length > 0 ||
+            Object.keys(patch.lsp ?? {}).length > 0
           const writes = files.flatMap((file) => {
             const ids = assigned.get(file) ?? []
             const primary = file === fallback

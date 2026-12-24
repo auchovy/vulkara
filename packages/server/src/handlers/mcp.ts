@@ -70,6 +70,23 @@ export const McpHandler = HttpApiBuilder.group(Api, "server.mcp", (handlers) =>
         }),
       )
       .handle(
+        "mcp.tools",
+        Effect.fn(function* () {
+          const service = yield* Mcp.Service
+          const tools = yield* service.tools()
+          return yield* response(
+            Effect.succeed(
+              tools.map((tool) => ({
+                server: tool.server,
+                name: tool.name,
+                title: tool.title,
+                description: tool.description,
+              })),
+            ),
+          )
+        }),
+      )
+      .handle(
         "mcp.clientToken",
         Effect.fn(function* (ctx) {
           // The custom header forces a CORS preflight, so cross-origin pages cannot mint tickets.

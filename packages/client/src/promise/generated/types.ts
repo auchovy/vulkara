@@ -304,6 +304,8 @@ export type McpResourceTemplate = {
   mimeType?: string
 }
 
+export type McpTool = { server: string; name: string; title?: string; description?: string }
+
 export type PtyTicketConnectToken = { ticket: string; expires_in: number }
 
 export type CredentialKey = { type: "key"; key: string; metadata?: { [x: string]: JsonValue } }
@@ -4525,6 +4527,10 @@ export type McpResourceCatalogInput = { readonly location?: { readonly directory
 
 export type McpResourceCatalogOutput = { location: LocationPublicRef; data: McpResourceCatalog }
 
+export type McpToolsInput = { readonly location?: { readonly directory?: string | undefined } | undefined }
+
+export type McpToolsOutput = { location: LocationPublicRef; data: Array<McpTool> }
+
 export type ExperimentalMcpAddInput = {
   readonly server: string
   readonly location?: { readonly directory?: string | undefined } | undefined
@@ -5304,6 +5310,54 @@ export type ExperimentalConfigUpdateInput = {
         readonly max_entries?: number
       }
     | null
+    | undefined
+  readonly mcp?:
+    | {
+        readonly [x: string]:
+          | {
+              readonly type: "local"
+              readonly command: ReadonlyArray<string>
+              readonly cwd?: string
+              readonly environment?: { readonly [x: string]: string }
+              readonly disabled?: boolean
+              readonly codemode?: boolean
+              readonly timeout?: { readonly startup?: number; readonly catalog?: number; readonly execution?: number }
+              readonly protocol?: "legacy" | "auto" | "2026-07-28"
+              readonly pool?: boolean
+            }
+          | {
+              readonly type: "remote"
+              readonly url: string
+              readonly headers?: { readonly [x: string]: string }
+              readonly oauth?:
+                | {
+                    readonly client_id?: string
+                    readonly client_secret?: string
+                    readonly scope?: string
+                    readonly callback_port?: number
+                    readonly redirect_uri?: string
+                    readonly auth_server_metadata_url?: string
+                  }
+                | false
+              readonly disabled?: boolean
+              readonly codemode?: boolean
+              readonly timeout?: { readonly startup?: number; readonly catalog?: number; readonly execution?: number }
+              readonly protocol?: "legacy" | "auto" | "2026-07-28"
+              readonly pool?: boolean
+            }
+          | null
+      }
+    | undefined
+  readonly lsp?:
+    | {
+        readonly [x: string]: {
+          readonly command: ReadonlyArray<string>
+          readonly extensions?: ReadonlyArray<string>
+          readonly disabled?: boolean
+          readonly env?: { readonly [x: string]: string }
+          readonly initialization?: { readonly [x: string]: JsonValue }
+        } | null
+      }
     | undefined
 }
 

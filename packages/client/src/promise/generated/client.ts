@@ -184,6 +184,8 @@ import type {
   McpListOutput,
   McpResourceCatalogInput,
   McpResourceCatalogOutput,
+  McpToolsInput,
+  McpToolsOutput,
   ExperimentalMcpAddInput,
   ExperimentalMcpAddOutput,
   ExperimentalMcpRemoveInput,
@@ -1577,6 +1579,8 @@ export function make(options: ClientOptions) {
                 plugins: input?.["plugins"],
                 providers: input?.["providers"],
                 memory: input?.["memory"],
+                mcp: input?.["mcp"],
+                lsp: input?.["lsp"],
               },
               successStatus: 204,
               declaredStatuses: [400, 401, 404],
@@ -2541,6 +2545,18 @@ export function make(options: ClientOptions) {
             requestOptions,
           ),
       },
+      tools: (input?: McpToolsInput, requestOptions?: RequestOptions) =>
+        request<McpToolsOutput>(
+          {
+            method: "GET",
+            path: `/api/mcp/tool`,
+            query: { location: input?.["location"] },
+            successStatus: 200,
+            declaredStatuses: [400, 401, 404],
+            empty: false,
+          },
+          requestOptions,
+        ),
     },
     credential: {
       list: (requestOptions?: RequestOptions) =>

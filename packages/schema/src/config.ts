@@ -155,6 +155,17 @@ export const Patch = Schema.Struct({
    * for a field it does) survives the edit.
    */
   memory: Schema.NullOr(ConfigMemory.Info).pipe(optional),
+  /**
+   * MCP servers keyed by server name. An object adds or replaces that server under `mcp.servers`;
+   * `null` removes it. Other servers and keys in the `mcp` section are kept.
+   */
+  mcp: Schema.Record(Schema.String, Schema.NullOr(ConfigMCP.Server)).pipe(optional),
+  /**
+   * Language servers keyed by server name. An object adds or replaces that server under `lsp`;
+   * `null` removes it. Other servers and keys in the `lsp` section are kept. A boolean `lsp`
+   * section becomes an object when a server is added to it.
+   */
+  lsp: Schema.Record(Schema.String, Schema.NullOr(ConfigLSP.Server)).pipe(optional),
 }).annotate({ identifier: "Config.Patch" })
 export interface Patch extends Schema.Schema.Type<typeof Patch> {}
 
