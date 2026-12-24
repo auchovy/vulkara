@@ -772,6 +772,25 @@
         "typescript": "catalog:",
       },
     },
+    "plugins/speaker": {
+      "name": "@vulkara/plugin-speaker",
+      "version": "0.1.0",
+      "dependencies": {
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@babel/core": "7.29.7",
+        "@babel/preset-typescript": "7.27.1",
+        "@tsconfig/bun": "catalog:",
+        "@types/bun": "catalog:",
+        "@typescript/native": "catalog:",
+        "@vulkara/schema": "workspace:*",
+        "@vulkara/vkx": "workspace:*",
+        "babel-preset-solid": "1.9.16",
+        "solid-js": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
     "plugins/tank-arena": {
       "name": "@vulkara/plugin-tank-arena",
       "version": "0.1.25",
@@ -2265,6 +2284,8 @@
     "@vulkara/plugin-itsm": ["@vulkara/plugin-itsm@workspace:plugins/itsm"],
 
     "@vulkara/plugin-ptyctl": ["@vulkara/plugin-ptyctl@workspace:plugins/ptyctl"],
+
+    "@vulkara/plugin-speaker": ["@vulkara/plugin-speaker@workspace:plugins/speaker"],
 
     "@vulkara/plugin-tank-arena": ["@vulkara/plugin-tank-arena@workspace:plugins/tank-arena"],
 

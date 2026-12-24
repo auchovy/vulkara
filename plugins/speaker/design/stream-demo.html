@@ -1,0 +1,893 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>语音输入 · 输入框 → 声波条</title>
+<style>
+  /* 中性灰阶：没有彩色光效，只用明度分层，红色只留给唯一的终止/立即发送按钮。 */
+  :root {
+    --page-bg: #0c0c0d;
+    --page-fg: #f2f2f2;
+    --page-muted: rgba(255, 255, 255, 0.45);
+    --hair: rgba(255, 255, 255, 0.08);
+    --card-bg: #151516;
+    --card-border: rgba(255, 255, 255, 0.085);
+    --card-shadow: 0 24px 60px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.35);
+    --text: #f5f5f5;
+    --placeholder: rgba(255, 255, 255, 0.34);
+    --pill-bg: rgba(255, 255, 255, 0.06);
+    --pill-fg: rgba(255, 255, 255, 0.7);
+    --send-bg: #ededea;
+    --send-fg: #111112;
+    --mic-fg: rgba(255, 255, 255, 0.6);
+    --step-bg: rgba(255, 255, 255, 0.03);
+    --step-fg: rgba(255, 255, 255, 0.38);
+    --bar-bg: #111112;
+    --bar-border: rgba(255, 255, 255, 0.09);
+    --bar-shadow: 0 20px 50px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    --bar-icon-bg: rgba(255, 255, 255, 0.07);
+    --bar-icon-fg: rgba(255, 255, 255, 0.85);
+    --bar-icon-hover: rgba(255, 255, 255, 0.12);
+    --bar-ring: rgba(255, 255, 255, 0.42);
+    --bar-red: #d92d20;
+    --caption: #e6e6e6;
+    --caption-shadow: 0 2px 10px rgba(0, 0, 0, 0.55);
+    --sent-fg: #a3a3a3;
+    --brand-bg: #f2f2f2;
+    --brand-fg: #111112;
+  }
+  :root[data-theme="light"] {
+    --page-bg: #f4f4f2;
+    --page-fg: #161617;
+    --page-muted: rgba(22, 22, 23, 0.5);
+    --hair: rgba(22, 22, 23, 0.1);
+    --card-bg: #ffffff;
+    --card-border: rgba(22, 22, 23, 0.1);
+    --card-shadow: 0 20px 50px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.05);
+    --text: #161617;
+    --placeholder: rgba(22, 22, 23, 0.4);
+    --pill-bg: rgba(22, 22, 23, 0.05);
+    --pill-fg: rgba(22, 22, 23, 0.7);
+    --send-bg: #161617;
+    --send-fg: #ffffff;
+    --mic-fg: rgba(22, 22, 23, 0.6);
+    --step-bg: rgba(22, 22, 23, 0.035);
+    --step-fg: rgba(22, 22, 23, 0.42);
+    --bar-bg: #ffffff;
+    --bar-border: rgba(22, 22, 23, 0.1);
+    --bar-shadow: 0 18px 48px rgba(0, 0, 0, 0.1), 0 1px 3px rgba(0, 0, 0, 0.04);
+    --bar-icon-bg: rgba(22, 22, 23, 0.06);
+    --bar-icon-fg: #262626;
+    --bar-icon-hover: rgba(22, 22, 23, 0.1);
+    --bar-ring: rgba(22, 22, 23, 0.4);
+    --bar-red: #d92d20;
+    --caption: #262626;
+    --caption-shadow: none;
+    --sent-fg: #6b6b6b;
+    --brand-bg: #161617;
+    --brand-fg: #ffffff;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { min-height: 100%; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background: var(--page-bg);
+    color: var(--page-fg);
+    font-family: "PingFang SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+    transition: background 300ms ease, color 300ms ease;
+  }
+
+  .top {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 26px 34px 0;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 13px;
+    letter-spacing: 0.03em;
+    color: var(--page-muted);
+  }
+  .brand-mark {
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+    background: var(--brand-bg);
+    color: var(--brand-fg);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .brand-mark svg { width: 15px; height: 15px; display: block; }
+  .brand strong { color: var(--page-fg); font-weight: 500; letter-spacing: 0.02em; }
+
+  .theme-switch {
+    display: inline-flex;
+    padding: 3px;
+    border-radius: 999px;
+    border: 1px solid var(--hair);
+    background: var(--step-bg);
+    gap: 2px;
+  }
+  .theme-switch button {
+    border: 0;
+    background: transparent;
+    color: var(--page-muted);
+    font: inherit;
+    font-size: 12px;
+    padding: 5px 13px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background 160ms ease, color 160ms ease;
+  }
+  .theme-switch button.on {
+    background: var(--card-bg);
+    color: var(--page-fg);
+    box-shadow: 0 1px 6px rgba(0, 0, 0, 0.14);
+  }
+
+  .stage {
+    position: relative;
+    z-index: 1;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 32px 24px 26px;
+  }
+
+  .voice-stage {
+    position: relative;
+    width: min(880px, 100%);
+    height: 220px;
+    display: grid;
+    place-items: center;
+  }
+
+  /* ── 输入框卡片 ── */
+  .composer {
+    grid-area: 1 / 1;
+    position: relative;
+    z-index: 2;
+    width: min(740px, 100%);
+    height: 118px;
+    margin: 0;
+    overflow: hidden;
+    border-radius: 18px;
+    border: 1px solid var(--card-border);
+    background: var(--card-bg);
+    box-shadow: var(--card-shadow);
+    opacity: 1;
+    transform: scale(1) translateY(0);
+    filter: blur(0);
+    transition:
+      opacity 240ms ease,
+      transform 400ms cubic-bezier(0.22, 0.9, 0.3, 1),
+      filter 240ms ease;
+  }
+  .composer.dissolve {
+    opacity: 0;
+    transform: scale(0.955) translateY(8px);
+    filter: blur(3px);
+    pointer-events: none;
+  }
+
+  .composer-copy {
+    padding: 17px 18px 0;
+    font-size: 15px;
+    line-height: 22px;
+    color: var(--placeholder);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .toolbar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 52px;
+    padding: 0 13px 10px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+  }
+  .tools {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding-bottom: 2px;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    height: 28px;
+    padding: 0 10px;
+    border-radius: 99px;
+    font-size: 13px;
+    line-height: 20px;
+    color: var(--pill-fg);
+    background: transparent;
+  }
+
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .mic {
+    width: 34px;
+    height: 34px;
+    border: 0;
+    border-radius: 99px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    color: var(--mic-fg);
+    cursor: pointer;
+    transition: background 160ms ease, color 160ms ease, transform 160ms cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+  .mic:hover {
+    background: var(--pill-bg);
+    color: var(--text);
+  }
+  .mic:active { transform: scale(0.9); }
+  .mic svg { width: 18px; height: 18px; display: block; }
+  .send {
+    width: 34px;
+    height: 34px;
+    border: 0;
+    border-radius: 99px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--send-bg);
+    color: var(--send-fg);
+    opacity: 0.42;
+  }
+  .send svg { width: 16px; height: 16px; display: block; }
+
+  /* ── 通话风格的声波条 ── */
+  .voice-bar {
+    grid-area: 1 / 1;
+    position: relative;
+    z-index: 3;
+    width: min(740px, 100%);
+    height: 76px;
+    padding: 0 11px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border-radius: 24px;
+    background: var(--bar-bg);
+    border: 1px solid var(--bar-border);
+    box-shadow: var(--bar-shadow);
+    opacity: 0;
+    clip-path: inset(0 28% 0 28% round 24px);
+    pointer-events: none;
+    transition:
+      opacity 240ms ease,
+      clip-path 420ms cubic-bezier(0.22, 0.9, 0.3, 1);
+  }
+  .voice-bar.live {
+    opacity: 1;
+    clip-path: inset(0 0 0 0 round 24px);
+    pointer-events: auto;
+  }
+  .voice-bar.closing {
+    opacity: 0;
+    clip-path: inset(0 28% 0 28% round 24px);
+    transition:
+      opacity 220ms ease 60ms,
+      clip-path 300ms cubic-bezier(0.5, 0, 0.75, 0.4);
+  }
+  .voice-bar[hidden] { display: none; }
+
+  .bar-mic {
+    position: relative;
+    flex: none;
+    width: 46px;
+    height: 46px;
+    border-radius: 99px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bar-icon-bg);
+    color: var(--bar-icon-fg);
+  }
+  .bar-mic svg { width: 19px; height: 19px; display: block; }
+  .bar-mic::after {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: 99px;
+    border: 1.5px solid var(--bar-ring);
+    opacity: 0;
+    animation: mic-ring 2.4s cubic-bezier(0.2, 0.6, 0.35, 1) infinite;
+    pointer-events: none;
+  }
+  @keyframes mic-ring {
+    0% { transform: scale(1); opacity: 0.42; }
+    70%, 100% { transform: scale(1.52); opacity: 0; }
+  }
+
+  #canvas {
+    flex: 1;
+    align-self: stretch;
+    min-width: 0;
+    height: 100%;
+    display: block;
+  }
+
+  .bar-stop {
+    flex: none;
+    width: 46px;
+    height: 46px;
+    border: 0;
+    border-radius: 99px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bar-red);
+    color: #ffffff;
+    cursor: pointer;
+    box-shadow:
+      0 4px 14px rgba(0, 0, 0, 0.35),
+      inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    transition: transform 150ms cubic-bezier(0.2, 0.9, 0.3, 1), filter 150ms ease;
+  }
+  .bar-stop:hover { filter: brightness(1.1); }
+  .bar-stop:active { transform: scale(0.9); }
+  .bar-stop svg { width: 18px; height: 18px; display: block; }
+  .bar-stop .spin {
+    display: none;
+    width: 17px;
+    height: 17px;
+    border-radius: 99px;
+    border: 1.8px solid #fff;
+    border-top-color: transparent;
+    animation: spin 700ms linear infinite;
+  }
+  .bar-stop.busy { pointer-events: none; filter: brightness(0.9); }
+  .bar-stop.busy svg { display: none; }
+  .bar-stop.busy .spin { display: block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* 字幕与发送提示浮在声波条下方 */
+  .caption {
+    position: absolute;
+    left: 50%;
+    top: calc(50% + 52px);
+    z-index: 2;
+    transform: translate(-50%, 0);
+    max-width: min(86%, 660px);
+    color: var(--caption);
+    font-size: 14px;
+    line-height: 24px;
+    letter-spacing: 0.02em;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-shadow: var(--caption-shadow);
+    pointer-events: none;
+    transition:
+      opacity 180ms ease,
+      transform 220ms cubic-bezier(0.22, 0.9, 0.3, 1),
+      visibility 180ms linear;
+  }
+  .caption::before {
+    content: "";
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    margin-right: 9px;
+    border-radius: 99px;
+    background: currentColor;
+    opacity: 0.5;
+    vertical-align: 2px;
+    animation: caption-dot 1.3s ease-in-out infinite;
+  }
+  .caption[data-empty="true"] {
+    opacity: 0;
+    visibility: hidden;
+    transform: translate(-50%, 6px);
+  }
+  @keyframes caption-dot {
+    50% { opacity: 0.15; }
+  }
+
+  .sent {
+    position: absolute;
+    left: 50%;
+    top: calc(50% + 52px);
+    z-index: 2;
+    transform: translate(-50%, 0);
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--sent-fg);
+    font-size: 13px;
+    line-height: 24px;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .sent::before {
+    content: "";
+    width: 5px;
+    height: 5px;
+    border-radius: 99px;
+    background: currentColor;
+    box-shadow: 0 0 8px currentColor;
+  }
+  .sent.show { animation: sent-flash 1.5s ease both; }
+  @keyframes sent-flash {
+    0% { opacity: 0; transform: translate(-50%, 6px); }
+    14% { opacity: 1; transform: translate(-50%, 0); }
+    74% { opacity: 1; transform: translate(-50%, 0); }
+    100% { opacity: 0; transform: translate(-50%, -5px); }
+  }
+
+  /* ── 下方步骤条 ── */
+  .steps {
+    width: min(880px, 100%);
+    margin-top: 4px;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .step {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 36px;
+    padding: 7px 11px;
+    border-radius: 12px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--step-fg);
+    font-size: 12px;
+    line-height: 16px;
+    transition: color 240ms ease, background 240ms ease, border-color 240ms ease;
+  }
+  .step b {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 99px;
+    font-size: 10px;
+    font-weight: 600;
+    background: var(--step-bg);
+    border: 1px solid var(--hair);
+    color: inherit;
+    transition: background 240ms ease, color 240ms ease, border-color 240ms ease;
+  }
+  .step.active {
+    color: var(--page-fg);
+    background: var(--step-bg);
+    border-color: var(--hair);
+  }
+  .step.active b {
+    background: var(--page-fg);
+    border-color: transparent;
+    color: var(--page-bg);
+  }
+
+  .foot {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    padding: 0 24px 24px;
+    color: var(--page-muted);
+    font-size: 12px;
+    flex-wrap: wrap;
+  }
+  .ghost {
+    height: 30px;
+    padding: 0 14px;
+    border-radius: 99px;
+    border: 1px solid var(--hair);
+    background: transparent;
+    color: var(--page-fg);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    transition: background 160ms ease, transform 120ms ease;
+  }
+  .ghost:hover { background: var(--step-bg); }
+  .ghost:active { transform: scale(0.96); }
+  kbd {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 5px;
+    border: 1px solid var(--hair);
+    background: var(--step-bg);
+    color: var(--page-fg);
+    font: inherit;
+    font-size: 11px;
+    line-height: 16px;
+  }
+
+  @media (max-width: 680px) {
+    .top { padding: 18px 18px 0; }
+    .brand { font-size: 12px; }
+    .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .voice-stage { height: 200px; }
+    .composer { height: 104px; }
+    .voice-bar { height: 66px; }
+    .bar-mic, .bar-stop { width: 40px; height: 40px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .voice-bar, .composer, .caption { transition-duration: 1ms !important; }
+    .bar-mic::after { animation: none; }
+  }
+</style>
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 16 16" fill="none"><rect x="5.6" y="1.4" width="4.8" height="8" rx="2.4" fill="currentColor"/><path d="M3.2 7.2a4.8 4.8 0 0 0 9.6 0M8 12v2.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+      </span>
+      <span><strong>语音输入</strong> · 输入框 → 声波条</span>
+    </div>
+    <div class="theme-switch" role="group" aria-label="页面主题">
+      <button type="button" data-theme-btn="dark" class="on">深色</button>
+      <button type="button" data-theme-btn="light">浅色</button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <div id="voiceStage" class="voice-stage">
+      <form id="composer" class="composer" aria-label="输入框">
+        <div class="composer-copy">随便问点什么， / 可查看命令， @ 可添加上下文…</div>
+
+        <div class="toolbar">
+          <div class="tools">
+            <span class="pill">Build</span>
+            <span class="pill">选择模型</span>
+          </div>
+          <div class="actions">
+            <button type="button" id="mic" class="mic" aria-label="语音输入" title="点击开始语音输入">
+              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <rect x="5.7" y="1.4" width="4.6" height="7.8" rx="2.3" fill="currentColor"/>
+                <path d="M3.3 7.2a4.7 4.7 0 0 0 9.4 0M8 11.9v2.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+              </svg>
+            </button>
+            <button type="button" class="send" aria-label="发送" disabled>
+              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M8 12.8V3.4M4 7.1 8 3.1l4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </form>
+
+      <div id="voiceBar" class="voice-bar" hidden>
+        <span class="bar-mic" aria-hidden="true">
+          <svg viewBox="0 0 16 16" fill="none">
+            <rect x="5.7" y="1.5" width="4.6" height="7.8" rx="2.3" fill="currentColor"/>
+            <path d="M3.3 7.3a4.7 4.7 0 0 0 9.4 0M8 12v2.3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <canvas id="canvas"></canvas>
+        <button type="button" id="flush" class="bar-stop" aria-label="立即发送当前语音" title="立即发送，继续聆听（Esc 退出）">
+          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M8 12.7V3.5M4.2 7.3 8 3.4l3.8 3.9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span class="spin"></span>
+        </button>
+      </div>
+
+      <div id="caption" class="caption" data-empty="true"></div>
+      <div id="sent" class="sent">已发送 · 继续聆听</div>
+    </div>
+
+    <div class="steps" aria-label="动画时间线">
+      <div class="step active" data-step="1"><b>1</b>点击麦克风</div>
+      <div class="step" data-step="2"><b>2</b>输入框溶解，声波条展开</div>
+      <div class="step" data-step="3"><b>3</b>竖条声波随声音起伏，横向流动</div>
+      <div class="step" data-step="4"><b>4</b>只有 Esc 退出并复原输入框</div>
+    </div>
+  </main>
+
+  <footer class="foot">
+    <button type="button" id="reset" class="ghost">重置演示</button>
+    <span>点击麦克风开始 · <kbd>Esc</kbd> 退出 · 红色按钮立即发送但不退出</span>
+  </footer>
+
+<script>
+(() => {
+  const composer = document.getElementById("composer");
+  const voiceBar = document.getElementById("voiceBar");
+  const mic = document.getElementById("mic");
+  const flush = document.getElementById("flush");
+  const caption = document.getElementById("caption");
+  const sent = document.getElementById("sent");
+  const canvas = document.getElementById("canvas");
+  const ctx = canvas.getContext("2d");
+  const steps = [...document.querySelectorAll(".step")];
+
+  const PHRASES = [
+    "把刚才的改动重新跑一遍测试",
+    "然后告诉我还剩哪些问题",
+    "顺手把界面动效再调顺一点",
+  ];
+  const SPEAK_END = 3.35;
+  const SEND_AT = 3.78;
+  const CYCLE = 4.6;
+
+  // 竖条参数：每 30ms 产生一根新条，新条从左侧涌入，整条波形从左向右滚动。
+  const SAMPLE_EVERY = 0.03;
+  const BAR_W = 3;
+  const BAR_GAP = 4;
+  const PITCH = BAR_W + BAR_GAP;
+  const MAX_BAR_RATIO = 0.7;
+
+  const PALETTES = {
+    dark: { bar: "245, 245, 245", halo: 0.12 },
+    light: { bar: "22, 22, 23", halo: 0.09 },
+  };
+
+  let live = false;
+  let raf = 0;
+  let lastTs = 0;
+  let liveStart = 0;
+  let width = 0;
+  let height = 0;
+  let phraseIndex = 0;
+  let cycleStart = 0;
+  let cycleSent = false;
+  let speech = 0;
+  let samples = [];
+  let lastSampleAt = 0;
+
+  function setStep(index) {
+    for (const step of steps) step.classList.toggle("active", Number(step.dataset.step) === index);
+  }
+
+  function resize() {
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width < 8 || rect.height < 8) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    width = rect.width;
+    height = rect.height;
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  new ResizeObserver(resize).observe(canvas);
+
+  // 模拟说话的音节起伏：起音快、句内带停顿、句尾自然收掉。
+  function speechEnvelope(since) {
+    if (since < 0 || since > SPEAK_END + 0.22) return 0;
+    const attack = Math.min(1, since / 0.2);
+    const release = Math.min(1, Math.max(0, (SPEAK_END + 0.22 - since) / 0.3));
+    const syllables = 0.56 + 0.44 * Math.abs(Math.sin(since * 8.6) * Math.sin(since * 3.9 + 0.7));
+    const pause = (since > 1.18 && since < 1.4) || (since > 2.38 && since < 2.54) ? 0.22 : 1;
+    return attack * release * syllables * pause;
+  }
+
+  function flashSent() {
+    sent.classList.remove("show");
+    void sent.offsetWidth;
+    sent.classList.add("show");
+  }
+
+  function beginCycle(now, nextPhrase) {
+    cycleStart = now;
+    cycleSent = false;
+    if (nextPhrase) phraseIndex = (phraseIndex + 1) % PHRASES.length;
+  }
+
+  function maxSamples() {
+    return Math.max(8, Math.ceil(width / PITCH) + 3);
+  }
+
+  function fillSamples() {
+    samples = Array.from({ length: maxSamples() }, () => ({
+      level: 0.05 + Math.random() * 0.06,
+      jitter: 0.86 + Math.random() * 0.28,
+    }));
+  }
+
+  function draw(now) {
+    const time = now / 1000;
+    const delta = lastTs === 0 ? 0.016 : Math.min(0.05, time - lastTs);
+    lastTs = time;
+    if (width === 0 || height === 0) return;
+
+    const since = (now - cycleStart) / 1000;
+    if (since >= SEND_AT && !cycleSent) {
+      cycleSent = true;
+      caption.dataset.empty = "true";
+      flashSent();
+    }
+    if (since >= CYCLE) {
+      beginCycle(now, true);
+    }
+    const cycleNow = (now - cycleStart) / 1000;
+    if (!cycleSent) {
+      const phrase = PHRASES[phraseIndex];
+      const progress = Math.max(0, Math.min(1, (cycleNow - 0.1) / (SPEAK_END - 0.42)));
+      const count = Math.max(1, Math.floor(phrase.length * progress));
+      caption.textContent = phrase.slice(0, count);
+      caption.dataset.empty = count > 0 ? "false" : "true";
+    }
+
+    const target = cycleSent ? 0 : speechEnvelope(cycleNow);
+    speech += (target - speech) * (target > speech ? 0.55 : 0.12);
+    // 安静时保留一层很低的底噪起伏，波形不会塌成一条直线。
+    const idle = 0.045 + 0.05 * (0.5 + 0.5 * Math.sin(time * 2.1));
+    const sampleLevel = Math.max(speech, idle);
+
+    // 每 30ms 采样一次当前音量，新样本插在最左边。
+    if (lastSampleAt === 0) lastSampleAt = time;
+    let guard = 0;
+    while (time - lastSampleAt >= SAMPLE_EVERY && guard++ < 12) {
+      lastSampleAt += SAMPLE_EVERY;
+      samples.unshift({ level: sampleLevel, jitter: 0.86 + Math.random() * 0.28 });
+      if (samples.length > maxSamples()) samples.length = maxSamples();
+    }
+    const progress = Math.min(1, Math.max(0, (time - lastSampleAt) / SAMPLE_EVERY));
+
+    const enter = Math.min(1, Math.max(0, (now - liveStart) / 460));
+    const entryEase = 1 - Math.pow(1 - enter, 3);
+    const palette = document.documentElement.dataset.theme === "light" ? PALETTES.light : PALETTES.dark;
+    const centerY = height * 0.5;
+    const maxHeight = Math.max(8, height * MAX_BAR_RATIO);
+
+    ctx.clearRect(0, 0, width, height);
+
+    for (let i = 0; i < samples.length; i++) {
+      const sample = samples[i];
+      const x = (i + progress) * PITCH;
+      if (x < -BAR_W || x > width) continue;
+
+      const level = Math.min(1, sample.level * sample.jitter);
+      const heightPx = (2 + Math.pow(level, 0.82) * maxHeight) * entryEase;
+      const fadeRight = Math.min(1, Math.max(0, (width - x - BAR_W) / 88));
+      const fadeLeft = i === 0 ? Math.max(0, progress) : 1;
+      const alpha = (0.15 + level * 0.85) * fadeRight * fadeLeft;
+      if (alpha <= 0.004) continue;
+
+      const top = centerY - heightPx / 2;
+      if (level > 0.45) {
+        // 高峰的短条带一点柔光，保持参考图那种“亮起来的柱子”质感。
+        ctx.fillStyle = `rgba(${palette.bar}, ${alpha * palette.halo})`;
+        ctx.beginPath();
+        ctx.roundRect(x - 1.5, top - 1.5, BAR_W + 3, heightPx + 3, (BAR_W + 3) / 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = `rgba(${palette.bar}, ${alpha})`;
+      ctx.beginPath();
+      ctx.roundRect(x, top, BAR_W, heightPx, BAR_W / 2);
+      ctx.fill();
+    }
+  }
+
+  function frame(now) {
+    raf = 0;
+    if (!live) return;
+    draw(now);
+    raf = requestAnimationFrame(frame);
+  }
+
+  function start() {
+    if (live) return;
+    live = true;
+    liveStart = performance.now();
+    speech = 0;
+    lastTs = 0;
+    lastSampleAt = 0;
+    document.body.classList.add("is-live");
+    voiceBar.hidden = false;
+    voiceBar.classList.remove("closing", "live");
+    resize();
+    fillSamples();
+    void voiceBar.offsetWidth;
+    voiceBar.classList.add("live");
+    composer.classList.add("dissolve");
+    beginCycle(performance.now(), false);
+    caption.dataset.empty = "true";
+    sent.classList.remove("show");
+    flush.classList.remove("busy");
+    setStep(2);
+    window.setTimeout(() => { if (live) setStep(3); }, 430);
+    if (!raf) raf = requestAnimationFrame(frame);
+  }
+
+  function stop() {
+    if (!live) return;
+    live = false;
+    document.body.classList.remove("is-live");
+    composer.classList.remove("dissolve");
+    voiceBar.classList.add("closing");
+    voiceBar.classList.remove("live");
+    caption.dataset.empty = "true";
+    sent.classList.remove("show");
+    setStep(4);
+    window.setTimeout(() => {
+      if (live) return;
+      voiceBar.hidden = true;
+      voiceBar.classList.remove("closing");
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      setStep(1);
+    }, 400);
+  }
+
+  mic.addEventListener("click", start);
+  flush.addEventListener("click", () => {
+    if (!live || flush.classList.contains("busy")) return;
+    flush.classList.add("busy");
+    window.setTimeout(() => {
+      flush.classList.remove("busy");
+      if (!live) return;
+      caption.dataset.empty = "true";
+      flashSent();
+      beginCycle(performance.now(), true);
+    }, 420);
+  });
+
+  window.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && live) {
+      event.preventDefault();
+      stop();
+    }
+  });
+
+  document.getElementById("reset").addEventListener("click", () => {
+    if (live) {
+      live = false;
+      document.body.classList.remove("is-live");
+      composer.classList.remove("dissolve");
+      voiceBar.hidden = true;
+      voiceBar.classList.remove("live", "closing");
+      caption.dataset.empty = "true";
+      sent.classList.remove("show");
+      flush.classList.remove("busy");
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+    phraseIndex = 0;
+    speech = 0;
+    samples = [];
+    setStep(1);
+  });
+
+  const themeButtons = [...document.querySelectorAll("[data-theme-btn]")];
+  for (const button of themeButtons) {
+    button.addEventListener("click", () => {
+      document.documentElement.dataset.theme = button.dataset.themeBtn;
+      for (const other of themeButtons) other.classList.toggle("on", other === button);
+    });
+  }
+})();
+</script>
+</body>
+</html>

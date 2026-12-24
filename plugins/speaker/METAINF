@@ -1,0 +1,21 @@
+{
+  "apiVersion": 1,
+  "id": "speaker",
+  "version": "0.1.0",
+  "requires": {
+    "vulkara": "^3.6.0"
+  },
+  "entry": {
+    "server": "server/main",
+    "gui": "gui/main"
+  },
+  "externals": ["effect", "@vulkara/vkx", "@vulkara/schema"],
+  "display": {
+    "name": "语音输入",
+    "description": "本机 SenseVoiceSmall 语音输入：点击输入框旁的麦克风说话，识别完成直接发送并实时打断当前会话。",
+    "author": "vulkara",
+    "category": "productivity",
+    "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" aria-hidden=\"true\"><rect width=\"24\" height=\"24\" rx=\"7\" fill=\"#6366F1\"/><rect x=\"9.5\" y=\"4.4\" width=\"5\" height=\"8.4\" rx=\"2.5\" fill=\"#fff\"/><path d=\"M6.4 10.6a5.6 5.6 0 0 0 11.2 0M12 16.2v2.6\" stroke=\"#fff\" stroke-width=\"1.6\" stroke-linecap=\"round\"/></svg>"
+  },
+  "assets": []
+}
