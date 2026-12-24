@@ -118,7 +118,7 @@ export function createComposerAttachments(
 
   const addPath = (
     target: NonNullable<ReturnType<typeof capture>>,
-    attachment: Pick<PathAttachmentPart, "filename" | "mime" | "path">,
+    attachment: Pick<PathAttachmentPart, "filename" | "mime" | "path" | "pastedText">,
   ) => {
     if (target.prompt.current().some((part) => part.type === "path" && part.path === attachment.path)) {
       input.duplicate()
@@ -185,6 +185,53 @@ export function createComposerAttachments(
     })
   }
 
+  const putText = (text: string) => {
+    if (input.addPart({ type: "text", content: text, start: 0, end: 0 })) return true
+    input.focusEditor()
+
+    return input.addPart({ type: "text", content: text, start: 0, end: 0 })
+  }
+
+  // Long pastes become a txt attachment instead of flooding the editor. The original text stays on the
+  // attachment so the user can splice it back, and is restored to the editor if the upload fails.
+  const attachPastedText = async (text: string, target: NonNullable<ReturnType<typeof capture>>) => {
+    const destination = input.destination()
+    const filename = pastedTextFilename(target.prompt.current())
+    const mime = "text/plain"
+    let file: File
+
+    try {
+      file = new File([text], filename, { type: mime })
+    } catch (error) {
+      input.onError(error)
+      putText(text)
+
+      return false
+    }
+
+    const id = uuid()
+    setPending("ids", (ids) => [...ids, id])
+
+    const path = await uploads
+      .track({ id, filename, mime, size: file.size }, (report, signal) => destination.upload(file, report, signal))
+      .catch((error) => {
+        input.onError(error)
+
+        return undefined
+      })
+      .finally(() => setPending("ids", (ids) => ids.filter((item) => item !== id)))
+
+    if (path) {
+      addPath(target, { filename, mime, path, pastedText: text })
+
+      return true
+    }
+
+    putText(text)
+
+    return false
+  }
+
   const handlePaste = async (event: ClipboardEvent) => {
     const clipboardData = event.clipboardData
 
@@ -219,22 +266,21 @@ export function createComposerAttachments(
     if (!plainText) return
     const text = plainText.includes("\r") ? plainText.replace(/\r\n?/g, "\n") : plainText
 
-    const put = () => {
-      if (input.addPart({ type: "text", content: text, start: 0, end: 0 })) return true
-      input.focusEditor()
+    if (largePaste(text)) {
+      await attachPastedText(text, target)
 
-      return input.addPart({ type: "text", content: text, start: 0, end: 0 })
+      return
     }
 
-    if (text.includes("\n") || largePaste(text)) {
-      put()
+    if (text.includes("\n")) {
+      putText(text)
 
       return
     }
 
     // oxlint-disable-next-line anti-slop/no-runtime-typeof -- probing for a deprecated browser API that some environments lack
     if (typeof document.execCommand === "function" && document.execCommand("insertText", false, text)) return
-    put()
+    putText(text)
   }
 
   const handleDrop = async (event: DragEvent) => {
@@ -383,8 +429,25 @@ function cursorPosition(editor: HTMLElement) {
   return before.toString().replace(/\u200B/g, "").length
 }
 
-function largePaste(text: string) {
+// PMT ISSUE: convert oversized pasted text into a txt attachment before it reaches the editor.
+export function largePaste(text: string) {
   if (text.length >= 8000) return true
 
   return text.split("\n").length - 1 >= 120
+}
+
+function pastedTextFilename(prompt: ComposerPrompt, now = new Date()) {
+  const taken = new Set(uploads.items().map((item) => item.filename))
+
+  prompt.forEach((part) => {
+    if (part.type === "image" || part.type === "path") taken.add(part.filename)
+  })
+
+  const pad = (value: number) => String(value).padStart(2, "0")
+  const base = `pasted-text-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`
+  let name = `${base}.txt`
+
+  for (let index = 2; taken.has(name); index++) name = `${base}-${index}.txt`
+
+  return name
 }

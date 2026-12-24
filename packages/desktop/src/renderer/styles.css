@@ -50,6 +50,11 @@
   cursor: pointer !important;
 }
 
+/* A long pasted-text attachment pastes back into the draft when clicked. */
+[data-slot="composer-attachment-file"][role="button"]:not(:disabled) {
+  cursor: pointer !important;
+}
+
 .settings-extension-link {
   cursor: pointer;
 }

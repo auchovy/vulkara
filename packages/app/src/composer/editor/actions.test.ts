@@ -68,6 +68,52 @@ describe("Composer store", () => {
     expect(prompt.state.cursor).toBe(5)
   })
 
+  test("restores pasted text at the end and drops its attachment", () => {
+    const prompt = createPromptStore()
+    prompt.setPrompt(
+      [
+        { type: "text", content: "existing", start: 0, end: 8 },
+        {
+          type: "path",
+          id: "paste-1",
+          filename: "pasted-text-20261224-120000.txt",
+          mime: "text/plain",
+          path: "/tmp/pasted-text-20261224-120000.txt",
+          pastedText: "long text",
+        },
+      ],
+      3,
+    )
+
+    prompt.restorePastedText("paste-1", "long text")
+
+    expect(prompt.state.prompt).toEqual([{ type: "text", content: "existing\nlong text", start: 0, end: 18 }])
+    expect(prompt.state.cursor).toBe(18)
+  })
+
+  test("restores pasted text into an empty draft without a leading newline", () => {
+    const prompt = createPromptStore()
+    prompt.setPrompt(
+      [
+        { type: "text", content: "", start: 0, end: 0 },
+        {
+          type: "path",
+          id: "paste-1",
+          filename: "pasted-text-20261224-120000.txt",
+          mime: "text/plain",
+          path: "/tmp/pasted-text-20261224-120000.txt",
+          pastedText: "long text",
+        },
+      ],
+      0,
+    )
+
+    prompt.restorePastedText("paste-1", "long text")
+
+    expect(prompt.state.prompt).toEqual([{ type: "text", content: "long text", start: 0, end: 9 }])
+    expect(prompt.state.cursor).toBe(9)
+  })
+
   test("removes text before the cursor without touching mentions or later text", () => {
     const [state, setState] = createStore<ComposerPersistedState>({
       prompt: [

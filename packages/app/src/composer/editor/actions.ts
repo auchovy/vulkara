@@ -107,6 +107,22 @@ export function createComposerEditorActions(input: ComposerStateStoreInput) {
       setStore()("prompt", (parts) => parts.filter((part) => !isAttachment(part) || part.id !== id))
       clearRetry()
     },
+    // Puts a long paste saved as an attachment back into the draft, appended after any existing text.
+    restorePastedText(id: string, text: string) {
+      batch(() => {
+        const parts = withOffsets(store().prompt.filter((part) => !(isAttachment(part) && part.id === id)))
+        const existing = promptLength(parts)
+        const content = existing === 0 ? text : `\n${text}`
+        const last = parts[parts.length - 1]
+
+        const prompt =
+          last?.type === "text"
+            ? withOffsets([...parts.slice(0, -1), { ...last, content: last.content + content }])
+            : withOffsets([...parts, { type: "text" as const, content, start: 0, end: 0 }])
+
+        setStore()({ prompt, cursor: existing + content.length, retry: undefined })
+      })
+    },
   }
 }
 

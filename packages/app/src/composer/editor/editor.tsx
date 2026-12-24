@@ -378,6 +378,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
                 onAttachmentClick={props.controller.openAttachment}
                 preview={props.controller.previewAttachment}
                 onAttachmentRemove={(attachment) => props.controller.removeAttachment(attachment.id)}
+                onAttachmentPasteOriginal={(attachment) => props.controller.pasteOriginal(attachment)}
                 onUploadCancel={(upload) => {
                   // The cancel button unmounts with the upload, so hand focus back to the editor before it goes.
                   props.controller.restoreFocus()
@@ -849,6 +850,7 @@ function ComposerAttachments(props: {
   onAttachmentClick?: (attachment: ComposerAttachment, origin: HTMLElement) => void
   preview: (attachment: ComposerAttachment) => Promise<string | undefined>
   onAttachmentRemove: (attachment: ComposerAttachment) => void
+  onAttachmentPasteOriginal: (attachment: ComposerAttachment) => void
   onUploadCancel?: (upload: Upload) => void
   onCommentClick?: (comment: ComposerComment) => void
   onCommentRemove?: (comment: ComposerComment) => void
@@ -1014,6 +1016,7 @@ function ComposerAttachments(props: {
           <For each={props.attachments}>
             {(attachment) => {
               const image = attachment.mime.startsWith("image/")
+              const pasted = attachment.type === "path" ? attachment.pastedText : undefined
               // Restored drafts and history carry image ids only, and path attachments carry no bytes; both load when shown.
               const [url] = createResource(() => image && attachment, props.preview)
               // Read state rather than the resource so loading never suspends; the route boundary would detach the screen and drop editor focus.
@@ -1021,11 +1024,7 @@ function ComposerAttachments(props: {
               const missing = () => url.state === "errored" || (url.state === "ready" && !url())
 
               return (
-                <div
-                  data-slot="composer-attachment-frame"
-                  data-frame={frame()}
-                  class="relative group shrink-0"
-                >
+                <div data-slot="composer-attachment-frame" data-frame={frame()} class="relative group shrink-0">
                   <Tooltip
                     value={attachment.type === "path" ? attachment.path : attachment.filename}
                     placement="top"
@@ -1034,7 +1033,26 @@ function ComposerAttachments(props: {
                     <Show
                       when={image && !missing()}
                       fallback={
-                        <div data-slot="composer-attachment-file">
+                        <div
+                          data-slot="composer-attachment-file"
+                          classList={{ "cursor-pointer": pasted !== undefined }}
+                          role={pasted !== undefined ? "button" : undefined}
+                          tabIndex={pasted !== undefined ? 0 : undefined}
+                          onClick={
+                            pasted === undefined
+                              ? undefined
+                              : () => props.onAttachmentPasteOriginal(attachment)
+                          }
+                          onKeyDown={
+                            pasted === undefined
+                              ? undefined
+                              : (event) => {
+                                  if (event.key !== "Enter" && event.key !== " ") return
+                                  event.preventDefault()
+                                  props.onAttachmentPasteOriginal(attachment)
+                                }
+                          }
+                        >
                           <FileIcon
                             node={{ path: attachment.type === "path" ? attachment.path : attachment.filename, type: "file" }}
                           />

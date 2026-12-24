@@ -121,6 +121,8 @@ export const PathAttachmentPart = Persistence.struct({
   filename: Schema.String,
   mime: Schema.String,
   path: Schema.String,
+  // The original text of a long paste saved as a txt file, kept so the composer can splice it back.
+  pastedText: Persistence.optional(Schema.String),
 })
 
 export type PathAttachmentPart = typeof PathAttachmentPart.Type

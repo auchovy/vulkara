@@ -4,7 +4,7 @@ import { createStore, reconcile } from "solid-js/store"
 import { useFilteredList } from "@vulkara/ui/hooks"
 import { abort } from "@vulkara/util/abort"
 import { getFilename } from "@vulkara/util/path"
-import { createComposerAttachments, type ComposerAttachmentConfig } from "../attachments/attachments"
+import { createComposerAttachments, largePaste, type ComposerAttachmentConfig } from "../attachments/attachments"
 import type { Upload } from "../attachments/uploads"
 import { resolveBlobUrl } from "@/runtime/persistence/drafts"
 import { createComposerEditorActions, type ComposerStateStoreInput } from "./actions"
@@ -146,8 +146,10 @@ export function createComposerEditor(input: {
       (item): item is Extract<ComposerComment, { type: "file" }> => item.type === "file" && !item.comment?.trim(),
     )
 
+    // A long paste attachment keeps its card so its original text can be put back into the draft.
     const paths = draft.state.prompt.filter(
-      (part): part is Extract<ComposerPersistedState["prompt"][number], { type: "path" }> => part.type === "path",
+      (part): part is Extract<ComposerPersistedState["prompt"][number], { type: "path" }> =>
+        part.type === "path" && !part.pastedText,
     )
 
     if (!files.length && !paths.length) return
@@ -710,6 +712,12 @@ export function createComposerEditor(input: {
       resetCycle()
       draft.removeAttachment(id)
     },
+    pasteOriginal(attachment: ComposerAttachment) {
+      if (attachment.type !== "path" || attachment.pastedText === undefined) return
+      resetCycle()
+      draft.restorePastedText(attachment.id, attachment.pastedText)
+      restoreFocus()
+    },
     canSubmit() {
       if (input.view.submit.available?.() === false) return false
 
@@ -859,8 +867,19 @@ export function createComposerEditor(input: {
 
 export type ComposerEditorModel = ReturnType<typeof createComposerEditor>
 
-export function shouldHandlePasteAsAttachment(clipboard: DataTransfer | null, readClipboardImage: boolean) {
+type PasteClipboard = {
+  readonly items: ArrayLike<{ readonly kind: string }>
+  readonly types: ArrayLike<string>
+  readonly getData?: (type: string) => string
+}
+
+export function shouldHandlePasteAsAttachment(clipboard: PasteClipboard | null, readClipboardImage: boolean) {
   if (Array.from(clipboard?.items ?? []).some((item) => item.kind === "file")) return true
+
+  // PMT ISSUE: oversized pasted text becomes a txt attachment instead of flooding the editor.
+  const text = clipboard?.getData?.("text/plain")
+
+  if (text && largePaste(text)) return true
 
   if (Array.from(clipboard?.types ?? []).some((type) => type.startsWith("text/"))) return false
 
