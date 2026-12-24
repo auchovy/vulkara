@@ -322,18 +322,20 @@ function SessionPage() {
 
 function MarkSessionViewed(props: { sessionID: () => string | undefined }) {
   const notification = useNotification()
+  const active = useSessionLayerActive()
   const [focus, setFocus] = createStore({ window: document.hasFocus() })
   const update = () => setFocus("window", document.hasFocus())
   makeEventListener(window, "focus", update)
   makeEventListener(window, "blur", update)
   makeEventListener(document, "visibilitychange", update)
 
-  // Viewed state is shared by every client, so only a focused window reports what its user has seen.
+  // Viewed state is shared by every client, so only a focused window reports what its user has seen. A parked
+  // layer outlives its route, so a reply finishing in the background must not mark its session read.
   // markViewed reads the session's idle watermark, so a turn finishing while it stays open re-runs this.
   createEffect(() => {
     const sessionID = props.sessionID()
 
-    if (!sessionID || !focus.window) return
+    if (!sessionID || !active() || !focus.window) return
     notification.session.markViewed(sessionID)
   })
 

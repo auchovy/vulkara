@@ -1309,19 +1309,34 @@ export function createData(config: CreateDataInput) {
           for (const item of draft) if (item.type === "assistant" && item.retry) item.retry = undefined
         })
         if (event.type === "session.execution.interrupted" && event.data.reason === "shutdown") return
+        const outcome =
+          event.type === "session.execution.succeeded"
+            ? "succeeded"
+            : event.type === "session.execution.failed"
+              ? "failed"
+              : "interrupted"
         // Mirror the projected idle marker so turn boundaries match before the next message read.
         message.insert(event.data.sessionID, {
           id: SessionMessage.ID.fromEvent(event.id),
           type: "idle",
-          outcome:
-            event.type === "session.execution.succeeded"
-              ? "succeeded"
-              : event.type === "session.execution.failed"
-                ? "failed"
-                : "interrupted",
+          outcome,
           ...(event.type === "session.execution.failed" ? { error: event.data.error } : {}),
           time: { created: event.created },
         })
+        // The event carries the terminal watermark, so the session's unread dot and list place update without
+        // waiting for the revalidation below (which only runs for already-loaded sessions).
+        const current = store.session.info[event.data.sessionID]
+        if (current) {
+          const idle =
+            current.time.idle === undefined ? event.created : Math.max(event.created, current.time.idle + 1)
+          const updated = Math.max(current.time.updated, event.created)
+
+          batch(() => {
+            setStore("session", "info", event.data.sessionID, "outcome", outcome)
+            setStore("session", "info", event.data.sessionID, "time", "idle", idle)
+            setStore("session", "info", event.data.sessionID, "time", "updated", updated)
+          })
+        }
         if (
           store.session.message[event.data.sessionID]?.some(
             (item) =>

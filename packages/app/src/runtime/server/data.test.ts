@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test"
+import type { Data } from "@vulkara/client/solid"
 import type { SessionInfo } from "@vulkara/client/promise"
-import { createSessionMutations } from "./data"
+import { createRoot } from "solid-js"
+import { createDesktopData, createSessionMutations } from "./data"
 
 const session: SessionInfo = {
   id: "ses_test",
@@ -67,4 +69,68 @@ test("keeps a trashed session hidden until it is restored", async () => {
 
   mutation.restored(session.id)
   expect(mutation.apply([session])).toEqual([session])
+})
+
+type Listener = (event: { created: number; data: { sessionID: string; reason?: string } }) => void
+
+const mountDesktop = (list: () => SessionInfo[]) => {
+  const listeners = new Map<string, Listener[]>()
+
+  const stub = {
+    on(type: string, listener: Listener) {
+      listeners.set(type, [...(listeners.get(type) ?? []), listener])
+
+      return () => {}
+    },
+    session: { list },
+  }
+
+  // SAFETY: createDesktopData reads only `on` and `session.list`; the rest of Data is never touched.
+  // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- see SAFETY above
+  const data = stub as unknown as Data
+
+  const desktop = createRoot(() =>
+    createDesktopData({
+      data,
+      remove: async () => {},
+      trash: async () => {},
+    }),
+  )
+
+  return {
+    desktop,
+    emit(type: string, event: { created: number; data: { sessionID: string; reason?: string } }) {
+      listeners.get(type)?.forEach((listener) => listener(event))
+    },
+  }
+}
+
+test("advances a cached session's idle marker when its run finishes", () => {
+  const { desktop, emit } = mountDesktop(() => [session])
+
+  emit("session.execution.succeeded", { created: 100, data: { sessionID: session.id } })
+
+  const [applied] = desktop.session.apply([session])
+  expect(applied?.outcome).toBe("succeeded")
+  expect(applied?.time).toEqual({ created: 0, updated: 100, idle: 100 })
+})
+
+test("keeps the idle marker ahead on repeated terminals within one millisecond", () => {
+  const { desktop, emit } = mountDesktop(() => [session])
+
+  emit("session.execution.succeeded", { created: 100, data: { sessionID: session.id } })
+  emit("session.execution.failed", { created: 100, data: { sessionID: session.id } })
+
+  expect(desktop.session.apply([session])[0]?.time.idle).toBe(101)
+})
+
+test("leaves a shutdown interruption and a newer snapshot untouched", () => {
+  const { desktop, emit } = mountDesktop(() => [session])
+
+  emit("session.execution.interrupted", { created: 100, data: { sessionID: session.id, reason: "shutdown" } })
+  expect(desktop.session.apply([session])[0]).toBe(session)
+
+  emit("session.execution.succeeded", { created: 100, data: { sessionID: session.id } })
+  const newer: SessionInfo = { ...session, time: { ...session.time, idle: 150, updated: 150 } }
+  expect(desktop.session.apply([newer])[0]).toBe(newer)
 })

@@ -1116,13 +1116,19 @@ function ConversationNav() {
       const raise = (sessionID: string) => {
         if (pins.ids().includes(sessionID)) return
 
-        const current = order.recent
-        const at = current.indexOf(sessionID)
+        // Work against what the list renders now: an unranked session sits in creation order, so rewriting only
+        // the stored order would leave it behind the rows it was never listed with.
+        const rendered = recent().map((entry) => entry.session.id)
+        const at = rendered.indexOf(sessionID)
 
-        // A row the stored order does not list yet already renders above it.
         if (at <= 0) return
 
-        setOrder("recent", [sessionID, ...current.filter((id) => id !== sessionID)])
+        const listed = new Set(rendered)
+        setOrder("recent", [
+          sessionID,
+          ...rendered.filter((id) => id !== sessionID),
+          ...order.recent.filter((id) => !listed.has(id)),
+        ])
       }
 
       onCleanup(ctx.data.on("session.execution.succeeded", (event) => raise(event.data.sessionID)))

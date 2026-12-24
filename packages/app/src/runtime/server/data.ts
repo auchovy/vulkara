@@ -27,6 +27,8 @@ const SESSION_ACTIVITY = [
   "session.revert.committed",
 ] satisfies VulkaraEvent["type"][]
 
+type TerminalIdle = { readonly idle: number; readonly outcome: "succeeded" | "failed" | "interrupted" }
+
 export function createDesktopData(input: {
   data: Data
   remove: (sessionID: string) => Promise<void>
@@ -34,9 +36,18 @@ export function createDesktopData(input: {
 }) {
   const mutation = createSessionMutations({ remove: input.remove, trash: input.trash })
   const [activity, setActivity] = createStore<Record<string, number | undefined>>({})
+  // The projected idle watermark of each session's newest terminal execution, so a cached list (the Home index)
+  // shows the unread dot and re-sorts at the end of a reply before its session is loaded or refetched.
+  const [terminal, setTerminal] = createStore<Record<string, TerminalIdle | undefined>>({})
+
+  const forget = (sessionID: string) => {
+    setActivity(sessionID, undefined)
+    setTerminal(sessionID, undefined)
+  }
+
   onCleanup(
     input.data.on("session.deleted", (event) => {
-      setActivity(event.data.sessionID, undefined)
+      forget(event.data.sessionID)
       mutation.deleted(event.data.sessionID)
     }),
   )
@@ -44,7 +55,7 @@ export function createDesktopData(input: {
   // hidden mark instead of the session being gone for good.
   onCleanup(
     input.data.on("session.trashed", (event) => {
-      setActivity(event.data.sessionID, undefined)
+      forget(event.data.sessionID)
       mutation.deleted(event.data.sessionID)
     }),
   )
@@ -60,12 +71,60 @@ export function createDesktopData(input: {
     ),
   )
 
+  // A terminal execution advances the server's idle and updated stamps. Mirror both here; a shutdown interruption
+  // leaves the run unsettled and moves nothing.
+  const recordTerminal = (sessionID: string, created: number, outcome: TerminalIdle["outcome"]) => {
+    const previous = terminal[sessionID]?.idle
+    const idle = previous === undefined ? created : Math.max(created, previous + 1)
+
+    if (created > (activity[sessionID] ?? 0)) setActivity(sessionID, created)
+
+    if (terminal[sessionID]?.idle !== idle || terminal[sessionID]?.outcome !== outcome) {
+      setTerminal(sessionID, { idle, outcome })
+    }
+  }
+
+  onCleanup(
+    input.data.on("session.execution.succeeded", (event) =>
+      recordTerminal(event.data.sessionID, event.created, "succeeded"),
+    ),
+  )
+  onCleanup(
+    input.data.on("session.execution.failed", (event) =>
+      recordTerminal(event.data.sessionID, event.created, "failed"),
+    ),
+  )
+  onCleanup(
+    input.data.on("session.execution.interrupted", (event) => {
+      if (event.data.reason === "shutdown") return
+      recordTerminal(event.data.sessionID, event.created, "interrupted")
+    }),
+  )
+
   const apply = (sessions: readonly SessionInfo[], options?: { activity?: boolean }) =>
     mutation.apply(sessions).map((session) => {
       if (options?.activity === false) return session
-      const updated = activity[session.id]
 
-      return updated && updated > session.time.updated ? { ...session, time: { ...session.time, updated } } : session
+      const updated = activity[session.id]
+      const terminalIdle = terminal[session.id]
+      const previousIdle = session.time.idle
+
+      const idle =
+        terminalIdle && (previousIdle === undefined || terminalIdle.idle > previousIdle)
+          ? terminalIdle.idle
+          : previousIdle
+
+      const outcome = terminalIdle && idle === terminalIdle.idle ? terminalIdle.outcome : session.outcome
+      const nextUpdated = updated && updated > session.time.updated ? updated : session.time.updated
+
+      if (nextUpdated === session.time.updated && idle === previousIdle && outcome === session.outcome)
+        return session
+
+      const time = { ...session.time, updated: nextUpdated }
+
+      if (idle !== undefined) time.idle = idle
+
+      return { ...session, outcome, time }
     })
 
   return {
@@ -76,12 +135,12 @@ export function createDesktopData(input: {
       apply,
       remove: (sessionID: string) =>
         mutation.remove(sessionID).then(() => {
-          setActivity(sessionID, undefined)
+          forget(sessionID)
           input.data.session.forget(sessionID)
         }),
       trash: (sessionID: string) =>
         mutation.trash(sessionID).then(() => {
-          setActivity(sessionID, undefined)
+          forget(sessionID)
         }),
     },
   }
