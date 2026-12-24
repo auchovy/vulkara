@@ -24,6 +24,7 @@ type ProjectPending = {
 }
 
 type ParsePending = {
+  key?: string
   resolve: (html: string) => void
   reject: (error: Error) => void
 }
@@ -71,7 +72,20 @@ const projectTransport = createWorkerTransport<Extract<MarkdownWorkerRequest, { 
   },
 })
 
-export function parseMarkdown(text: string, signal: AbortSignal) {
+// A growing block asks for a fresh parse on every delta; keeping only the newest request per block stops the worker
+// from replaying markup that has already been replaced.
+const parseTransport = createWorkerTransport<Extract<MarkdownWorkerRequest, { type: "parse" }> & { key: string }>({
+  post: (request) => worker!.postMessage(request),
+  supersede: (request) => {
+    const result = parses.get(request.id)
+
+    if (!result) return
+    parses.delete(request.id)
+    result.reject(new MarkdownWorkerSupersededError())
+  },
+})
+
+export function parseMarkdown(text: string, signal: AbortSignal, key?: string) {
   if (signal.aborted) return Promise.reject(markdownWorkerDisposed)
   const instance = getWorker()
   const id = ++nextID
@@ -82,9 +96,12 @@ export function parseMarkdown(text: string, signal: AbortSignal) {
   }
 
   return new Promise<string>((resolve, reject) => {
-    parses.set(id, { resolve, reject })
+    parses.set(id, { key, resolve, reject })
     signal.addEventListener("abort", abort, { once: true })
-    instance.postMessage({ type: "parse", id, text } satisfies MarkdownWorkerRequest)
+
+    if (key) parseTransport.send({ type: "parse", id, key, text })
+
+    else instance.postMessage({ type: "parse", id, text } satisfies MarkdownWorkerRequest)
   }).finally(() => {
     signal.removeEventListener("abort", abort)
     parses.delete(id)
@@ -165,10 +182,12 @@ function getWorker() {
   worker.onmessage = (event: MessageEvent<MarkdownWorkerResponse>) => {
     if (event.data.type === "parse") {
       const result = parses.get(event.data.id)
-
-      if (!result) return
       parses.delete(event.data.id)
-      result.resolve(event.data.html)
+
+      // A disposed consumer already dropped its entry; the response still completes the transport so the next
+      // request for that block is sent instead of waiting forever.
+      if (event.data.key) parseTransport.complete(event.data.key, event.data.id)
+      result?.resolve(event.data.html)
 
       return
     }
@@ -197,10 +216,14 @@ function getWorker() {
 
       if (parsed) {
         parses.delete(event.data.id)
+
+        if (parsed.key) parseTransport.complete(parsed.key, event.data.id)
         parsed.reject(new Error(event.data.message))
 
         return
       }
+
+      if (event.data.key) parseTransport.complete(event.data.key, event.data.id)
 
       const projected = projects.get(event.data.id)
 
@@ -214,6 +237,17 @@ function getWorker() {
     }
 
     if (event.data.type === "superseded") {
+      const parsed = parses.get(event.data.id)
+
+      if (parsed) {
+        parses.delete(event.data.id)
+
+        if (parsed.key) parseTransport.complete(parsed.key, event.data.id)
+        parsed.reject(new MarkdownWorkerSupersededError())
+
+        return
+      }
+
       const projected = projects.get(event.data.id)
 
       if (projected) {
@@ -275,6 +309,7 @@ function getWorker() {
     disabled = error
     transport.reset()
     projectTransport.reset()
+    parseTransport.reset()
     pending.forEach((request) => request.reject(error))
     projects.forEach((request) => request.reject(error))
     parses.forEach((request) => request.reject(error))

@@ -61,9 +61,15 @@ self.onmessage = (event: MessageEvent<MarkdownWorkerRequest>) => {
 
 async function parse(request: Extract<MarkdownWorkerRequest, { type: "parse" }>) {
   try {
-    post({ type: "parse", id: request.id, html: await parser.parse(request.text) })
+    const html = await parser.parse(request.text)
+    post({ type: "parse", id: request.id, key: request.key, html })
   } catch (error) {
-    post({ type: "error", id: request.id, message: error instanceof Error ? error.message : String(error) })
+    post({
+      type: "error",
+      id: request.id,
+      key: request.key,
+      message: error instanceof Error ? error.message : String(error),
+    })
   }
 }
 

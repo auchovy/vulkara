@@ -3,13 +3,13 @@ import type { Block } from "./markdown-stream"
 export type MarkdownToken = [content: string, style: string]
 
 export type MarkdownWorkerRequest =
-  | { type: "parse"; id: number; text: string }
+  | { type: "parse"; id: number; text: string; key?: string }
   | { type: "project"; id: number; key: string; text: string; live: boolean }
   | { type: "highlight"; id: number; key: string; text: string; language: string; complete?: boolean }
   | { type: "dispose"; key: string }
 
 export type MarkdownWorkerResponse =
-  | { type: "parse"; id: number; html: string }
+  | { type: "parse"; id: number; key?: string; html: string }
   | { type: "project"; id: number; key: string; from: number; blocks: Block[] }
   | {
       type: "highlight"

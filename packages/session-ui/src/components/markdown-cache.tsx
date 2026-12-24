@@ -149,7 +149,12 @@ export function getReadyMarkdown(block: { raw: string; src: string }, key?: stri
   }
 }
 
-export async function renderCachedMarkdown(block: { raw: string; src: string }, key?: string, signal?: AbortSignal) {
+export async function renderCachedMarkdown(
+  block: { raw: string; src: string },
+  key?: string,
+  signal?: AbortSignal,
+  parseKey?: string,
+) {
   if (signal?.aborted) throw markdownWorkerDisposed
   const cached = key ? getCachedMarkdown(key) : undefined
 
@@ -161,7 +166,7 @@ export async function renderCachedMarkdown(block: { raw: string; src: string }, 
   }
 
   const current = key ? pending.get(key) : undefined
-  const job = current?.raw === block.src ? current : startMarkdown(block, key)
+  const job = current?.raw === block.src ? current : startMarkdown(block, key, parseKey)
   const consumer = Symbol()
   job.consumers.add(consumer)
 
@@ -186,10 +191,10 @@ export async function renderCachedMarkdown(block: { raw: string; src: string }, 
   })
 }
 
-function startMarkdown(block: { raw: string; src: string }, key?: string) {
+function startMarkdown(block: { raw: string; src: string }, key?: string, parseKey?: string) {
   const controller = new AbortController()
 
-  const promise = parseMarkdown(block.src, controller.signal)
+  const promise = parseMarkdown(block.src, controller.signal, parseKey ?? key)
     .then((html) => {
       if (controller.signal.aborted) throw markdownWorkerDisposed
       const hash = checksum(block.src)

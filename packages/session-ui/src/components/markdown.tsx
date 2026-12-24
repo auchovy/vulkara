@@ -730,6 +730,10 @@ function initialResult(
 
   const parsed = isServer ? undefined : parseSmallMarkdown(text)
 
+  // Nothing has been rendered yet and the block is too large for the synchronous parser. Stay empty until the worker
+  // answers instead of painting the raw Markdown and replacing it a frame later.
+  if (parsed === undefined && !isServer) return { text, ready: false, blocks: [] }
+
   return {
     text,
     ready: false,
@@ -773,6 +777,7 @@ export function Markdown(
   // The code block languages the blocks were decorated for; false before the first run.
   let decoratedMatch: MarkdownCodeBlockMatch | undefined | false = false
   let streamed = false
+
   // The inputs the last run applied. A streamed delta wakes this effect on every Markdown block in the timeline,
   // so a run that changes nothing must return before it touches the DOM.
   let applied:
@@ -840,14 +845,23 @@ export function Markdown(
           projection: completedProjection(local.text),
         }
 
-      if (projection.state === "errored") return
+      // The worker is gone: parse the whole message once so its render fails over to the escaped Markdown instead of
+      // leaving a long block empty.
+      if (projection.state === "errored")
+        return {
+          text: local.text,
+          key: local.cacheKey,
+          projection: completedProjection(local.text),
+        }
 
       const value = projection.latest
 
-      if (!value || value.text !== local.text) return
+      if (!value) return
 
+      // Render what the worker has projected even while a fast stream is ahead of it. Waiting for the projection to
+      // match `local.text` left the whole row on synchronous parsing and raw fallbacks whenever the worker trailed.
       return {
-        text: local.text,
+        text: value.text,
         key: local.cacheKey,
         projection: value,
       }
@@ -912,8 +926,8 @@ export function Markdown(
           }
         }
 
-        const ready = block.mode === "full" ? getReadyMarkdown(block, key) : undefined
-        const entry = ready ?? (await renderCachedMarkdown(block, key, lifetime.signal))
+        const ready = getReadyMarkdown(block, key)
+        const entry = ready ?? (await renderCachedMarkdown(block, key, lifetime.signal, blockKey))
 
         if (block.mode === "full") {
           const settled = {
@@ -988,7 +1002,18 @@ export function Markdown(
     const container = root()
     const result = html.latest ?? html()
     const projected = currentProjection()
-    const content = local.text ? pendingBlocks(result, projected, local.cacheKey, owner) : []
+
+    const content = local.text
+      ? pendingBlocks(
+          result,
+          projected,
+          local.cacheKey,
+          owner,
+          renderedBlocks,
+          streamed && projection.state !== "errored",
+        )
+      : []
+
     const codeBlocks = markdown?.codeBlocks
     const match = codeBlocks?.current()
     const sessionLinks = markdown?.sessionTitle
@@ -996,10 +1021,12 @@ export function Markdown(
     const localFileExists = markdown?.localFileExists
     const providerReadImage = markdown?.readImage
     const openLocalFile = markdown?.openLocalFile
+
     const labels = {
       copy: i18n.t("ui.message.copy"),
       copied: i18n.t("ui.message.copied"),
     }
+
     syncDiagramLabels({
       zoomIn: i18n.t("ui.message.diagram.zoomIn"),
       zoomOut: i18n.t("ui.message.diagram.zoomOut"),
@@ -1212,6 +1239,8 @@ function pendingBlocks(
   projection: Projection | undefined,
   cacheKey: string | undefined,
   owner: string,
+  previous: RenderedBlock[],
+  hold: boolean,
 ) {
   if (!result) return []
 
@@ -1219,42 +1248,82 @@ function pendingBlocks(
 
   const initial = !result.ready && result.blocks.length === 1 && result.blocks[0]?.raw === result.text
 
-  return projection.blocks.map((block, index) => {
+  return projection.blocks.map((next, index) => {
+    const key = markdownBlockKey(owner, cacheKey, index)
     const current = initial ? undefined : result.blocks[index]
 
-    if (current && canReusePendingBlock(current, block)) return current
-    const key = markdownBlockKey(owner, cacheKey, index)
+    if (current && current.key === key && canReusePendingBlock(current, next)) return current
 
-    if (block.mode !== "code") {
-      // A plain-text stand-in has no paragraph or list structure, so its height differs from the parsed block and the
-      // row changes height the moment the worker answers. Parse the block synchronously when it is small enough: the
-      // row then mounts at its final height and the reader never sees it settle.
-      const parsed = parseSmallMarkdown(block.src)
+    const shown = previous[index]
+
+    if (shown && shown.key === key && canReusePendingBlock(shown, next)) return shown
+
+    if (next.mode === "code") {
+      const fallbackToken: MarkdownToken = [next.src, ""]
 
       return {
         key,
-        mode: block.mode,
-        raw: block.raw,
-        // Prefixed so a pending block never matches the parsed block's checksum and skips the real render.
-        hash: `pending:${checksum(block.src) ?? block.raw.length}`,
-        html: parsed ? sanitizeMarkdown(parsed) : fallback(block.src),
+        mode: next.mode,
+        raw: next.raw,
+        hash: String(next.raw.length),
+        language: next.language ?? "text",
+        complete: !!next.complete,
+        stable: [],
+        generation: 0,
+        unstable: [fallbackToken],
       }
     }
 
-    const fallbackToken: MarkdownToken = [block.src, ""]
+    // A plain-text stand-in has no paragraph or list structure, so its height differs from the parsed block and the
+    // row changes height the moment the worker answers. Parse the block synchronously when it is small enough: the
+    // row then mounts at its final height and the reader never sees it settle.
+    const parsed = parseSmallMarkdown(next.src)
 
+    if (parsed !== undefined)
+      return {
+        key,
+        mode: next.mode,
+        raw: next.raw,
+        src: next.src,
+        // Prefixed so a pending block never matches the parsed block's checksum and skips the real render.
+        hash: `pending:${checksum(next.src) ?? next.raw.length}`,
+        html: sanitizeMarkdown(parsed),
+      }
+
+    // Long blocks (or blocks with code, math or HTML) stay on the parser worker, so a delta cannot be parsed
+    // synchronously. Keep the most recent rendered version of this block until the worker catches up instead of
+    // rebinding it to the raw Markdown and back on every delta, which rebuilds its DOM and reads as the row flashing.
+    if (hold) {
+      const held = [shown, current]
+        .filter(
+          (rendered): rendered is Exclude<RenderedBlock, { mode: "code" }> =>
+            rendered !== undefined &&
+            rendered.key === key &&
+            rendered.mode !== "code" &&
+            rendered.html !== "" &&
+            continuesPendingBlock(rendered, next),
+        )
+        .sort((a, b) => b.raw.length - a.raw.length)[0]
+
+      if (held) return held
+    }
+
+    // Nothing rendered for this block yet: keep its key and slot empty until the worker answers. Showing raw Markdown
+    // here is what made long thinking steps flash between source and markup.
     return {
       key,
-      mode: block.mode,
-      raw: block.raw,
-      hash: String(block.raw.length),
-      language: block.language ?? "text",
-      complete: !!block.complete,
-      stable: [],
-      generation: 0,
-      unstable: [fallbackToken],
+      mode: next.mode,
+      raw: next.raw,
+      src: next.src,
+      hash: "pending:empty",
+      html: "",
     }
   })
+}
+
+/** Whether the rendered version is still a prefix of the next block, so holding it cannot show unrelated text. */
+function continuesPendingBlock(rendered: Exclude<RenderedBlock, { mode: "code" }>, next: Block) {
+  return next.src.startsWith(rendered.raw) || next.raw.startsWith(rendered.raw)
 }
 
 function disposeCode(key: string) {
@@ -1299,9 +1368,13 @@ function updateBlock(
   const next = existing ?? document.createElement("div")
   // Writing the dataset only on change keeps a streamed delta from logging four attribute mutations
   // for values that did not move.
+
   if (next.dataset.markdownBlock !== "") next.dataset.markdownBlock = ""
+
   if (next.dataset.markdownKey !== block.key) next.dataset.markdownKey = block.key
+
   if (next.dataset.markdownHash !== block.hash) next.dataset.markdownHash = block.hash
+
   if (next.dataset.markdownMode !== block.mode) next.dataset.markdownMode = block.mode
   next.style.display = "contents"
   const rendered = renderedMarkdown.get(next)
@@ -1382,8 +1455,11 @@ function updateCodeBlock(
 
   const next = existing ?? document.createElement("div")
   // Same change-only dataset writes as the generic block path: streaming re-enters here per delta.
+
   if (next.dataset.markdownBlock !== "") next.dataset.markdownBlock = ""
+
   if (next.dataset.markdownKey !== block.key) next.dataset.markdownKey = block.key
+
   if (next.dataset.markdownHash !== block.hash) next.dataset.markdownHash = block.hash
   const complete = block.complete ? "true" : "false"
 
@@ -1396,6 +1472,7 @@ function updateCodeBlock(
     const wrapper = code.closest('[data-component="markdown-code"]')
 
     if (wrapper instanceof HTMLElement) applyCodeMetadata(wrapper, block.language)
+
     if (code.className !== `language-${block.language}`) code.className = `language-${block.language}`
     const tokens = [...block.stable, ...block.unstable]
 
@@ -1405,6 +1482,7 @@ function updateCodeBlock(
     // the prose path's text-level updates.
     while (code.children.length > tokens.length) code.lastElementChild?.remove()
     tokens.forEach((token, index) => {
+      // SAFETY: token spans are the only children left here, so an existing slot is one of them.
       const span = code.children[index] as HTMLElement | undefined
 
       if (!span) {
@@ -1414,6 +1492,7 @@ function updateCodeBlock(
       }
 
       if (sameTokenSpan(span, token)) return
+
       if (span.getAttribute("style") !== token[1]) span.setAttribute("style", token[1])
       const label = span.firstChild
 
