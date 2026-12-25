@@ -14,9 +14,9 @@ export type SpeakerStatus = typeof SpeakerStatus.Type
 /** 一次模型调用（或一句话的汇总）的用量记录，主进程追加写入 `~/.vulkara/speaker-usage.log`。 */
 export const UsageEntry = Schema.Struct({
   ts: Schema.Number,
-  /** `probe` 启动测速、`finalize` 发送前修正与把关、`utterance` 一句话汇总；`polish` 仅为兼容旧日志。 */
+  /** `finalize` 发送前修正与把关、`utterance` 一句话汇总；`probe`/`polish` 仅为兼容旧日志。 */
   kind: Schema.String,
-  /** `small` / `default` / `total`。 */
+  /** `small` / `total`。 */
   model: Schema.String,
   ok: Schema.Boolean,
   input_tokens: Schema.Number,

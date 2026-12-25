@@ -32,19 +32,6 @@ const CHAT_BUDGET = 1000
 const FINALIZE_TIMEOUT = 8000
 /** 字幕/提示默认文案。 */
 const SENT_LABEL = "已发送 · 继续聆听"
-/** 当前会话模型引用的形状，用于在 provider 内换小模型时保留 variant。 */
-type SessionModel = { readonly id: string; readonly providerID: string; readonly variant?: string | undefined }
-/** 本地部署的 provider 才可能用零成本模型。 */
-const LOCAL_PROVIDER = /local|ollama|lmstudio|vllm/i
-/**
- * 启动语音前测速用的短提示词、单模型超时和最多测试的模型数：用接近实际整理任务的短句测耗时，
- * 避免“短回复很快、长文本很慢”的模型误胜，同时保持 token 消耗很低。
- */
-const PROBE_PROMPT = "整理成一句通顺的话：呃那个，然后我们下午三点开会。"
-const PROBE_TIMEOUT = 3000
-const MAX_PROBE_MODELS = 6
-/** 测速优先覆盖命名上就偏快的模型；当前会话模型始终包含在候选中。 */
-const FAST_NAME = /flash|mini|lite|fast|haiku|highspeed|instant|turbo/i
 
 const Message = Schema.Struct({
   type: Schema.optional(Schema.String),
@@ -122,23 +109,6 @@ function joinText(head: string, tail: string): string {
 function errorMessage(cause: unknown): string {
   if (cause instanceof Error) return cause.message
   return String(cause)
-}
-
-/** 给一次模型调用加上超时，测速时不至于被某个卡住的模型拖住。 */
-function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = window.setTimeout(() => reject(new Error(`超过 ${ms}ms 未返回`)), ms)
-    void promise.then(
-      (value) => {
-        window.clearTimeout(timer)
-        resolve(value)
-      },
-      (cause) => {
-        window.clearTimeout(timer)
-        reject(cause)
-      },
-    )
-  })
 }
 
 /** 与宿主一致的中文 token 估算：CJK 记 1，其余记 0.25。 */
@@ -259,112 +229,23 @@ async function begin(ctx: Context, initialForm: HTMLElement, initialButton: HTML
     void bridge.log(entry).catch(() => undefined)
   }
 
-  const routed = ctx.sessions.current()
-  const currentModel = routed ? routed.server.data.session.get(routed.id)?.model : undefined
-
-  /**
-   * 每次开始语音前并发测一遍同 provider 下的候选模型：用极短提示词测首包延迟，
-   * 谁先成功返回就选谁（并发下最先返回即最快）；全部失败退回当前会话模型。
-   */
-  const selectModel = (session: NonNullable<typeof routed>, current: SessionModel) =>
-    new Promise<SessionModel>((resolve) => {
-      let decided = false
-      const pick = (model: SessionModel) => {
-        if (decided) return
-        decided = true
-        resolve(model)
-      }
-      const run = async () => {
-        const { data } = await session.server.client.model.list()
-        const usable = data.filter(
-          (item) =>
-            item.providerID === current.providerID &&
-            item.enabled &&
-            item.status === "active" &&
-            (item.type === undefined || item.type === "chat") &&
-            item.capabilities.input.some((name) => name.startsWith("text")) &&
-            item.capabilities.output.some((name) => name.startsWith("text")) &&
-            (LOCAL_PROVIDER.test(item.providerID) ||
-              item.cost.length === 0 ||
-              item.cost.some((cost) => cost.input > 0 || cost.output > 0)),
-        )
-        // 当前会话模型排第一以保证入选，其余按名称挑偏快的模型补足名额；全部并发，谁先成功返回就选谁。
-        const shortlist = usable
-          .filter((item) => item.id === current.id || FAST_NAME.test(item.id))
-          .toSorted((a, b) => Number(b.id === current.id) - Number(a.id === current.id))
-          .slice(0, MAX_PROBE_MODELS)
-        if (shortlist.length === 0) return pick(current)
-        let finished = 0
-        for (const item of shortlist) {
-          void (async () => {
-            const started = performance.now()
-            const model = { providerID: item.providerID, id: item.id }
-            const label = `${model.providerID}/${model.id}`
-            try {
-              const reply = await withTimeout(
-                session.server.client.experimental.generate.text({ prompt: PROBE_PROMPT, model }),
-                PROBE_TIMEOUT,
-              )
-              pick(model)
-              const ms = Math.round(performance.now() - started)
-              logUsage({
-                ts: Date.now(),
-                kind: "probe",
-                model: label,
-                ok: true,
-                input_tokens: estimateTokens(PROBE_PROMPT),
-                output_tokens: estimateTokens(reply.text),
-                ms,
-                text_in: PROBE_PROMPT,
-                text_out: reply.text.trim().slice(0, 120),
-              })
-            } catch (cause) {
-              const ms = Math.round(performance.now() - started)
-              logUsage({
-                ts: Date.now(),
-                kind: "probe",
-                model: label,
-                ok: false,
-                input_tokens: 0,
-                output_tokens: 0,
-                ms,
-                text_in: PROBE_PROMPT,
-                text_out: errorMessage(cause).slice(0, 200),
-              })
-            } finally {
-              finished += 1
-              if (finished === shortlist.length) pick(current)
-            }
-          })()
-        }
-      }
-      void run().catch(() => pick(current))
-    })
-
-  const selectedModel: Promise<SessionModel | undefined> =
-    routed && currentModel ? selectModel(routed, currentModel) : Promise.resolve(currentModel)
-
-  /** 调用一次模型并记录用量；失败也记一笔后抛出。使用启动时测速选出的最快模型。 */
+  /** 调用一次模型并记录用量；失败也记一笔后抛出。统一使用 small 模型。 */
   const complete = async (kind: "finalize", system: string, text: string, calls: CallStat[]) => {
     const started = performance.now()
     const session = ctx.sessions.current()
-    const model = session?.server.data.session.get(session.id)?.model
     const prompt = ["System:", system.trim(), "", "User:", text].join("\n")
-    // 切到其他会话后若 provider 变了，退回当前会话模型，绝不拿启动时另一 provider 的测速结果去调用。
-    const fastest = model && model.providerID === currentModel?.providerID ? await selectedModel : undefined
-    const chosen = session && model ? (fastest?.providerID === model.providerID ? fastest : model) : undefined
-    const label = chosen ? `${chosen.providerID}/${chosen.id}` : "default"
+    const label = "small"
     try {
       let reply: string
-      if (session && chosen) {
-        const result = await session.server.client.experimental.generate.text({ prompt, model: chosen })
+      if (session) {
+        const result = await session.server.client.experimental.generate.text({ prompt, small: true })
         reply = result.text.trim()
       } else {
         const result = await ctx.chat.complete({
           system,
           messages: [{ role: "user", content: text }],
           budget: CHAT_BUDGET,
-          small: false,
+          small: true,
         })
         reply = result.text.trim()
       }
