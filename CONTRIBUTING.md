@@ -1,37 +1,37 @@
-# Contributing to Vulkara
+# 为 Vulkara 做贡献
 
-The changes most likely to be accepted are:
+最有可能被接受的改动：
 
-- Bug fixes
-- Additional LSPs and formatters
-- LLM performance improvements
-- Environment-specific fixes
-- Missing standard behavior
-- Documentation improvements
+- 缺陷修复
+- 新增 LSP 和格式化工具
+- 改进 LLM 性能
+- 针对特定环境的修复
+- 补齐缺失的标准行为
+- 文档改进
 
-UI and core product features require design review before implementation. If you are unsure whether a change fits, ask a maintainer or choose an issue labeled [`help wanted`](https://github.com/anomalyco/opencode/issues?q=is%3Aissue%20state%3Aopen%20label%3Ahelp-wanted), [`good first issue`](https://github.com/anomalyco/opencode/issues?q=is%3Aissue%20state%3Aopen%20label%3A%22good%20first%20issue%22), [`bug`](https://github.com/anomalyco/opencode/issues?q=is%3Aissue%20state%3Aopen%20label%3Abug), or [`perf`](https://github.com/anomalyco/opencode/issues?q=is%3Aopen%20is%3Aissue%20label%3A%22perf%22).
+UI 和核心产品功能在实现前需要经过设计评审。如果不确定某项改动是否合适，请询问维护者，或选择一个带有 [`help wanted`](https://github.com/anomalyco/opencode/issues?q=is%3Aissue%20state%3Aopen%20label%3Ahelp-wanted)、[`good first issue`](https://github.com/anomalyco/opencode/issues?q=is%3Aissue%20state%3Aopen%20label%3A%22good%20first%20issue%22)、[`bug`](https://github.com/anomalyco/opencode/issues?q=is%3Aissue%20state%3Aopen%20label%3Abug)、[`perf`](https://github.com/anomalyco/opencode/issues?q=is%3Aopen%20is%3Aissue%20label%3A%22perf%22) 标签的 issue。
 
-Want to take on an issue? Leave a comment and a maintainer may assign it unless it is already being worked on.
+想认领某个 issue？留下一条评论，维护者可能会把它分配给你，除非该 issue 已有人在做。
 
 > [!NOTE]
-> PRs that ignore these guardrails will likely be closed.
+> 忽视这些准则的 PR 很可能会被关闭。
 
-## Adding Providers
+## 添加 Provider
 
-New providers should rarely require Vulkara changes. Add the provider to [models.dev](https://github.com/anomalyco/models.dev) first.
+新的 provider 通常不应需要修改 Vulkara。请先把 provider 添加到 [models.dev](https://github.com/anomalyco/models.dev)。
 
-## Development
+## 开发
 
-Vulkara requires Bun 1.3 or newer. From the repository root:
+Vulkara 需要 Bun 1.3 或更高版本。在仓库根目录运行：
 
 ```bash
 bun install
 bun dev [directory]
 ```
 
-`bun dev` runs the V2 CLI. Pass a directory to open another project, or `.` to open this repository.
+`bun dev` 运行 V2 CLI。传入目录可打开其他项目，传入 `.` 可打开当前仓库。
 
-For web development, run the backend and app in separate terminals. Other interfaces have root scripts:
+Web 开发时，请分别在不同终端启动后端和应用。其他界面有对应的根目录脚本：
 
 ```bash
 bun dev serve --port 4096
@@ -40,21 +40,21 @@ bun run dev:desktop
 bun run dev:www
 ```
 
-### Packages
+### 包
 
-- `packages/schema`: shared wire and storage contracts
-- `packages/core`: domain behavior and persistence
-- `packages/protocol`: public API definitions
-- `packages/server`: HTTP server and runtime composition
-- `packages/client`: generated TypeScript clients
-- `packages/cli`: command-line entrypoint and service lifecycle
-- `packages/app`: shared web interface
-- `packages/desktop`: Electron desktop application
-- `packages/vkx`: plugin API
+- `packages/schema`：共享的传输与存储契约
+- `packages/core`：领域行为与持久化
+- `packages/protocol`：公共 API 定义
+- `packages/server`：HTTP 服务器与运行时组合
+- `packages/client`：生成的 TypeScript 客户端
+- `packages/cli`：命令行入口与服务生命周期
+- `packages/app`：共享的 Web 界面
+- `packages/desktop`：Electron 桌面应用
+- `packages/vkx`：插件 API
 
-### Verification
+### 验证
 
-Run typechecks, and tests where defined, from the affected package rather than the repository root:
+在受影响的包目录下运行类型检查和测试（如有定义），不要在仓库根目录运行：
 
 ```bash
 cd packages/core
@@ -62,44 +62,44 @@ bun run test
 bun typecheck
 ```
 
-Follow package-specific instructions in nearby `AGENTS.md` files. After changing the public Protocol or Server `HttpApi`, run `bun run generate` from `packages/client`; never edit generated client files directly.
+遵循附近 `AGENTS.md` 文件中的包级说明。修改公共 Protocol 或 Server 的 `HttpApi` 后，请在 `packages/client` 下运行 `bun run generate`；永远不要直接编辑生成的客户端文件。
 
-Follow the repository [style guide](./AGENTS.md).
+遵循仓库的[风格指南](./AGENTS.md)。
 
-## Pull Requests
+## Pull Request
 
-### Link Issues When Required
+### 必要时关联 Issue
 
-Bug fixes, chores, and tests must reference an existing issue. Documentation, refactor, and feature PRs are exempt from the automated linked-issue check. When required, use `Fixes #123` or `Closes #123` in the PR description.
+缺陷修复、杂项和测试必须引用一个已有的 issue。文档、重构和功能 PR 可免于自动关联 issue 检查。需要关联时，在 PR 描述中使用 `Fixes #123` 或 `Closes #123`。
 
-Before implementing new functionality, open a feature request describing the problem, why it belongs in Vulkara, and your proposed approach if you have one. Wait for design approval before opening the implementation PR.
+实现新功能前，请先发起 feature request，描述问题、为什么它属于 Vulkara，以及你的实现方案（如果有）。等待设计批准后再提交实现 PR。
 
-Base branches on `dev` and complete the provided pull request template.
+以 `dev` 为基础分支，并完整填写提供的 pull request 模板。
 
-### Keep It Focused
+### 保持聚焦
 
-- Keep PRs small and focused.
-- Explain the problem and why the change fixes it.
-- Check whether the functionality already exists.
-- For UI changes, include before-and-after screenshots or video.
-- For logic changes, explain what you tested and how a reviewer can verify it.
+- 让 PR 保持小而聚焦。
+- 解释问题本身，以及为什么这项改动能修复它。
+- 先确认功能是否已经存在。
+- UI 改动请附前后对比截图或视频。
+- 逻辑改动请说明你测试了什么，以及审阅者如何验证。
 
-### Keep It Brief
+### 保持简洁
 
-Long, AI-generated PR descriptions and issues may be ignored. Write a short explanation in your own words. If the change cannot be explained briefly, the PR may be too large.
+冗长的、AI 生成的 PR 描述和 issue 可能被忽略。请用自己的话写简短说明。如果一项改动无法简短解释，可能 PR 太大了。
 
-### Use Conventional Titles
+### 使用约定式标题
 
-Use `type(scope): summary`. Supported types are `feat`, `fix`, `docs`, `chore`, `refactor`, and `test`. The scope is optional.
+使用 `type(scope): summary`。支持的类型有 `feat`、`fix`、`docs`、`chore`、`refactor` 和 `test`。scope 可选。
 
-Examples:
+示例：
 
 - `docs: update contributing guide`
 - `fix(cli): restore scroll position`
 - `feat(app): add workspace search`
 
-## Issues
+## Issue
 
-Bug reports and feature requests must use their issue templates. Blank issues are not allowed; ask support and how-to questions in the [Discord community](https://discord.gg/vulkara).
+缺陷报告和功能请求必须使用对应的 issue 模板。不允许创建空白 issue；支持与使用问题请到 [Discord 社区](https://discord.gg/vulkara) 提问。
 
-Automated checks flag missing templates, placeholder text, AI-generated walls of text, and missing meaningful content. You have two hours to correct a flagged issue before it closes automatically. Ask a maintainer if an issue was flagged incorrectly.
+自动检查会标记缺失模板、占位文本、AI 生成的长篇大论以及缺少实际内容的 issue。被标记的 issue 你有两小时时间修正，之后会自动关闭。如果 issue 被错误标记，请联系维护者。
