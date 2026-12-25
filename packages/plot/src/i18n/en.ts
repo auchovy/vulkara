@@ -11,6 +11,12 @@ export default {
   exitFullscreen: "Exit full screen",
   parameter: "Parameter {{name}}",
   parameterValue: "Value of {{name}}",
+  // PMT ISSUE [261225]: clicking a parameter name opens its range and step editor.
+  parameterRange: "Set range and step for {{name}}",
+  rangeMin: "Minimum of {{name}}",
+  rangeMax: "Maximum of {{name}}",
+  rangeStep: "Step of {{name}}",
+  step: "Step",
   // PMT ISSUE [261225]: copy for the editable expression panel and draggable points.
   add: "Add expression",
   remove: "Remove expression",

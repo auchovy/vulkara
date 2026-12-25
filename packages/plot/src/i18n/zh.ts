@@ -11,6 +11,12 @@ export default {
   exitFullscreen: "退出全屏",
   parameter: "参数 {{name}}",
   parameterValue: "{{name}} 的值",
+  // PMT ISSUE [261225]: 点击参数名展开范围和步长设置。
+  parameterRange: "设置 {{name}} 的范围和步长",
+  rangeMin: "{{name}} 的最小值",
+  rangeMax: "{{name}} 的最大值",
+  rangeStep: "{{name}} 的步长",
+  step: "步长",
   // PMT ISSUE [261225]: 可编辑表达式面板与可拖动点的文案。
   add: "添加表达式",
   remove: "删除表达式",

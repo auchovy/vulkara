@@ -7,7 +7,7 @@
 // PMT ISSUE [261225]: Index keeps each slider's range input mounted while only the value changes; For rebuilt the
 // control on every slider tick because buildRowView returns fresh RowSlider objects, which broke pointer dragging.
 // oxlint-disable-next-line no-restricted-imports -- draft hydration must subscribe to the persisted store signal.
-import { createEffect, createMemo, createSignal, createUniqueId, For, Index, onCleanup, onMount, Show, type Accessor, type JSX } from "solid-js"
+import { createEffect, createMemo, createSignal, For, Index, onCleanup, onMount, Show, type Accessor, type JSX } from "solid-js"
 import { createStore, reconcile } from "solid-js/store"
 import { Match } from "effect"
 import type { Params, Storage } from "@vulkara/vkx/gui"
@@ -16,7 +16,9 @@ import { IconButton } from "@vulkara/ui/icon-button"
 import katex from "katex"
 import type { ExpressionError, Expr } from "../core/expr"
 import { latexName, serializeExpr } from "../core/latex"
-import { formatValue, splitStatements } from "../core/syntax"
+// PMT ISSUE [261225]: the parameter range editor rewrites a row's trailing `[min, max, step]`, so it reads the
+// existing range through extractRange.
+import { extractRange, formatValue, splitStatements, type Range } from "../core/syntax"
 import { openDraft } from "../plot2d/draft"
 import { SERIES_COUNT, readPalette, type PlotPalette } from "./palette"
 
@@ -159,6 +161,9 @@ export function PlotWorkspace<T extends PanelDocument, E>(props: PlotWorkspacePr
   // PMT ISSUE [261225]: hidden rows live by item id, so editing or reordering rows keeps each eye toggle attached to
   // its formula; persistence maps ids back to one-based row numbers.
   const [hiddenIds, setHiddenIds] = createSignal<ReadonlySet<string>>(new Set())
+  // PMT ISSUE [261225]: the open range editor lives by parameter name here rather than in ParameterSlider, because
+  // rewriting a row replaces its item object and remounts the row.
+  const [rangeName, setRangeName] = createSignal<string | undefined>(undefined)
 
   // PMT ISSUE [261225]: code block props are read-only; edits go to a local draft keyed by session, block and source.
   const draft = openDraft(props.storage, props.code, props.sessionKey, props.blockId)
@@ -322,6 +327,28 @@ export function PlotWorkspace<T extends PanelDocument, E>(props: PlotWorkspacePr
       hidden: [...hiddenLines()],
     })
   }
+
+  // PMT ISSUE [261225]: setting range and step rewrites the parameter's own row with a trailing `[min,max,step]`;
+  // the row is the single source of truth, so both engines pick the new bounds up without a second range store.
+  const setParamRange = (name: string, range: Range) => {
+    const param = parsed().parameters.find((entry) => entry.name === name)
+
+    if (!param) return
+    const current = items()
+    const index = param.line - 1
+    const item = current[index]
+
+    if (!item) return
+    const existing = extractRange(item.latex)
+    const base = existing.kind === "range" ? existing.source : item.latex.trimEnd()
+    const latex = `${base}[${range.min},${range.max},${range.step}]`
+
+    if (latex === item.latex) return
+    // PMT ISSUE [261225]: changing bounds keeps the current slider override, so the value the user set stays put.
+    persist(current.map((entry, position) => (position === index ? { ...entry, latex } : entry)))
+  }
+
+  const toggleRange = (name: string) => setRangeName((open) => (open === name ? undefined : name))
 
   const startEdit = (item: PlotItem) => setEditing({ id: item.id, text: item.latex })
 
@@ -600,11 +627,14 @@ export function PlotWorkspace<T extends PanelDocument, E>(props: PlotWorkspacePr
                 row={props.describeRow(parsed(), index() + 1, environment(), resolved())}
                 editing={editing()?.id === item.id ? { text: editing()?.text ?? "" } : undefined}
                 hidden={hiddenIds().has(item.id)}
+                rangeName={rangeName()}
                 t={props.t}
                 onStartEdit={() => startEdit(item)}
                 onCommit={(text) => commitEdit(item, text)}
                 onCancel={cancelEdit}
                 onToggleHidden={() => toggleHidden(item)}
+                onToggleRange={toggleRange}
+                onRange={setParamRange}
                 onRemove={() => removeItem(item)}
                 // PMT ISSUE [261225]: slider changes both update the graph and persist the override in the draft.
                 onInput={(name, value) => setParamValue(name, value)}
@@ -738,11 +768,14 @@ function ItemRow(props: {
   readonly row: RowView
   readonly editing: { readonly text: string } | undefined
   readonly hidden: boolean
+  readonly rangeName: string | undefined
   readonly t: Translate
   readonly onStartEdit: () => void
   readonly onCommit: (text: string) => void
   readonly onCancel: () => void
   readonly onToggleHidden: () => void
+  readonly onToggleRange: (name: string) => void
+  readonly onRange: (name: string, range: Range) => void
   readonly onRemove: () => void
   readonly onInput: (name: string, value: number) => void
 }) {
@@ -813,8 +846,11 @@ function ItemRow(props: {
             <ParameterSlider
               param={param()}
               value={param().value}
+              open={props.rangeName === param().name}
               t={props.t}
               onInput={(value) => props.onInput(param().name, value)}
+              onToggleRange={() => props.onToggleRange(param().name)}
+              onRange={(range) => props.onRange(param().name, range)}
             />
           )}
         </Index>
@@ -892,21 +928,58 @@ function ParamEditor(props: {
 function ParameterSlider(props: {
   readonly param: RowSlider
   readonly value: number
+  readonly open: boolean
   readonly t: Translate
   readonly onInput: (value: number) => void
+  readonly onToggleRange: () => void
+  readonly onRange: (range: Range) => void
 }) {
-  const controlID = createUniqueId()
+  // PMT ISSUE [261225]: bounds and step commit per field; an invalid or unchanged entry snaps back to the parsed
+  // value so a typo never rewrites the row into a range error.
+  const commitBound = (field: "min" | "max" | "step", input: HTMLInputElement) => {
+    const next = {
+      min: props.param.min,
+      max: props.param.max,
+      step: props.param.step,
+      [field]: input.valueAsNumber,
+    }
+
+    if (
+      !Number.isFinite(next.min) ||
+      !Number.isFinite(next.max) ||
+      !Number.isFinite(next.step) ||
+      next.min >= next.max ||
+      next.step <= 0
+    ) {
+      input.value = String(props.param[field])
+
+      return
+    }
+
+    if (next.min === props.param.min && next.max === props.param.max && next.step === props.param.step) {
+      input.value = String(next[field])
+
+      return
+    }
+
+    props.onRange({ min: next.min, max: next.max, step: next.step })
+  }
 
   return (
     <div data-slot="plot-param">
-      <label
+      {/* PMT ISSUE [261225]: clicking the parameter name toggles its range and step editor instead of focusing the
+          slider, so the bounds are reachable without editing the formula text. */}
+      <button
+        type="button"
         data-slot="plot-param-name"
-        for={controlID}
+        aria-label={props.t("parameterRange", { name: props.param.name })}
+        aria-expanded={props.open}
+        title={props.t("parameterRange", { name: props.param.name })}
+        onClick={props.onToggleRange}
         innerHTML={katex.renderToString(latexName(props.param.name), { throwOnError: false, strict: "ignore" })}
       />
       <input
         data-slot="plot-param-range"
-        id={controlID}
         type="range"
         min={props.param.min}
         max={props.param.max}
@@ -932,6 +1005,43 @@ function ParameterSlider(props: {
           event.currentTarget.value = String(Number.isFinite(next) ? next : props.value)
         }}
       />
+      <Show when={props.open}>
+        {/* PMT ISSUE [261225]: Desmos-style bounds line: `[min] ≤ a ≤ [max] 步长 [step]`. */}
+        <div data-slot="plot-param-range-editor">
+          <input
+            data-slot="plot-param-bound"
+            type="number"
+            step="any"
+            value={props.param.min}
+            aria-label={props.t("rangeMin", { name: props.param.name })}
+            onChange={(event) => commitBound("min", event.currentTarget)}
+          />
+          <span data-slot="plot-param-inequality" aria-hidden="true">
+            <span>≤</span>
+            <span
+              innerHTML={katex.renderToString(latexName(props.param.name), { throwOnError: false, strict: "ignore" })}
+            />
+            <span>≤</span>
+          </span>
+          <input
+            data-slot="plot-param-bound"
+            type="number"
+            step="any"
+            value={props.param.max}
+            aria-label={props.t("rangeMax", { name: props.param.name })}
+            onChange={(event) => commitBound("max", event.currentTarget)}
+          />
+          <span data-slot="plot-param-step-label">{props.t("step")}:</span>
+          <input
+            data-slot="plot-param-bound"
+            type="number"
+            step="any"
+            value={props.param.step}
+            aria-label={props.t("rangeStep", { name: props.param.name })}
+            onChange={(event) => commitBound("step", event.currentTarget)}
+          />
+        </div>
+      </Show>
     </div>
   )
 }
