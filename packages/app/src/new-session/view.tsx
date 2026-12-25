@@ -28,6 +28,8 @@ import { Persist, persisted } from "@/runtime/persistence/storage"
 import { Persistence } from "@/runtime/persistence/schema"
 import type { NewSessionWorkspaceController } from "./workspace/controller"
 import { NewSessionBranch } from "./workspace/selector"
+// PMT ISSUE [261225]: the welcome page adds the sticker pack as an arch behind the wordmark and prompt.
+import { NewSessionStickers } from "@/new-session/stickers"
 
 const providerTipDismissalDuration = 30 * 24 * 60 * 60 * 1000
 
@@ -71,6 +73,8 @@ export function NewSessionView(props: {
           active={props.composer.state.drag === "active"}
           input={props.composer.model.selection.current()?.capabilities.input}
         />
+        {/* PMT ISSUE [261225]: draw the sticker arch behind the welcome content, before the grid that owns the prompt. */}
+        <NewSessionStickers />
         {/* The prompt is the anchor of the empty state: it sits on the panel's vertical center, and the welcome
             header stacks above it inside the flexible top row. Centering the whole column instead would push the
             input below the middle by half the height of the wordmark and its subtitle. Both columns share the
