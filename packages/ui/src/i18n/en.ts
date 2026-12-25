@@ -207,6 +207,7 @@ const source = {
   "ui.answer.notice.wakeShell": "Background script finished",
   "ui.answer.notice.wakeShellFailed": "Background script failed",
   "ui.answer.notice.wakeShellCancelled": "Background script cancelled",
+  "ui.answer.notice.exitCode": "exit {{code}}",
   "ui.answer.notice.wakeSubagent": "Subagent finished",
   "ui.answer.notice.wakeSubagentFailed": "Subagent failed",
   "ui.answer.notice.wakeSubagentCancelled": "Subagent cancelled",

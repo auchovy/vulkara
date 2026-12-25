@@ -300,6 +300,7 @@ export const dict = {
   "ui.answer.notice.wakeShell": "脚本执行完成通知",
   "ui.answer.notice.wakeShellFailed": "脚本执行失败通知",
   "ui.answer.notice.wakeShellCancelled": "脚本执行取消通知",
+  "ui.answer.notice.exitCode": "退出码 {{code}}",
   "ui.answer.notice.wakeSubagent": "子代理完成通知",
   "ui.answer.notice.wakeSubagentFailed": "子代理失败通知",
   "ui.answer.notice.wakeSubagentCancelled": "子代理取消通知",
