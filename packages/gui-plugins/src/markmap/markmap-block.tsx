@@ -135,43 +135,21 @@ export default function MarkmapBlock(props: MarkmapBlockProps) {
     map.zoom.translateBy(map.svg, dx, dy)
   }
 
-  // PMT ISSUE [261225]: full screen moves the card into the top layer as a manual popover, like the mermaid diagram,
-  // so the titlebar stays reachable and the timeline's isolate ancestor cannot trap the overlay.
-  const setFullscreen = (next: boolean) => {
+  // PMT ISSUE [261225]: full screen asks the browser for native full screen on the card, the same way the plot block
+  // does, so Escape leaves it without any overlay plumbing.
+  const toggleFullscreen = () => {
     const element = host
 
     if (!element) return
 
-    if (next) {
-      element.setAttribute("popover", "manual")
+    if (document.fullscreenElement === element) {
+      void document.exitFullscreen()
 
-      try {
-        element.showPopover()
-      } catch {
-        // A second open, or a Chromium without the popover API: the fixed overlay still renders.
-      }
+      return
     }
 
-    setState("fullscreen", next)
-    document.documentElement.toggleAttribute("data-diagram-fullscreen", next)
-
-    if (!next) {
-      try {
-        element.hidePopover()
-      } catch {
-        // The element was never in the top layer.
-      }
-
-      element.removeAttribute("popover")
-    }
-
-    // PMT ISSUE [261225]: the fitted scale depends on the new box, so refit once the layout has switched.
-    requestAnimationFrame(() => {
-      if (!disposed) void map?.fit()
-    })
+    void element.requestFullscreen().catch(() => undefined)
   }
-
-  const toggleFullscreen = () => setFullscreen(!state.fullscreen)
 
   onMount(() => {
     if (!host || !svg) return
@@ -255,14 +233,19 @@ export default function MarkmapBlock(props: MarkmapBlockProps) {
       void map.fit()
     })
 
-    // PMT ISSUE [261225]: Escape leaves full screen, matching the diagram overlay; the popover is manual, so nothing else does.
-    const escape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || !state.fullscreen) return
-      event.preventDefault()
-      setFullscreen(false)
+    // PMT ISSUE [261225]: the browser owns full screen; the toolbar follows the real state, including an Escape exit.
+    const fullscreenChange = () => {
+      const active = document.fullscreenElement === element
+
+      if (active === state.fullscreen) return
+      setState("fullscreen", active)
+      // PMT ISSUE [261225]: the fitted scale depends on the new box, so refit once the layout has switched.
+      requestAnimationFrame(() => {
+        if (!disposed) void map?.fit()
+      })
     }
 
-    document.addEventListener("keydown", escape)
+    document.addEventListener("fullscreenchange", fullscreenChange)
 
     observer.observe(element)
     start()
@@ -270,17 +253,7 @@ export default function MarkmapBlock(props: MarkmapBlockProps) {
     onCleanup(() => {
       disposed = true
       observer.disconnect()
-      document.removeEventListener("keydown", escape)
-      // PMT ISSUE [261225]: a block removed while full screen must give the titlebar its normal surface back.
-      document.documentElement.removeAttribute("data-diagram-fullscreen")
-
-      try {
-        element.hidePopover()
-      } catch {
-        // The element was never in the top layer.
-      }
-
-      element.removeAttribute("popover")
+      document.removeEventListener("fullscreenchange", fullscreenChange)
       map?.destroy()
       map = undefined
     })
@@ -293,8 +266,6 @@ export default function MarkmapBlock(props: MarkmapBlockProps) {
       data-component="markdown-markmap"
       data-slot="markmap"
       data-status={state.status}
-      // PMT ISSUE [261225]: full screen reuses the mermaid diagram's overlay: fixed under the titlebar by CSS.
-      data-fullscreen={state.fullscreen ? "" : undefined}
       role="figure"
       aria-label={props.t("diagram")}
       // PMT ISSUE [261225]: the fitted height lives in a custom property so full screen can override the card height.
