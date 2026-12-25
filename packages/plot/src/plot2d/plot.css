@@ -336,13 +336,32 @@
   gap: 6px;
 }
 
+/* PMT ISSUE [261225]: the parameter name is now a button that opens the range and step editor. */
 [data-component="markdown-plot"] [data-slot="plot-param-name"] {
+  display: block;
   overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--v2-text-text-base);
+  font: inherit;
   font-size: 12px;
   line-height: 16px;
+  text-align: left;
   white-space: nowrap;
   cursor: pointer;
+  transition: color 120ms ease-out;
+}
+
+[data-component="markdown-plot"] [data-slot="plot-param-name"]:hover,
+[data-component="markdown-plot"] [data-slot="plot-param-name"][aria-expanded="true"] {
+  color: var(--v2-text-text-accent);
+}
+
+[data-component="markdown-plot"] [data-slot="plot-param-name"]:focus-visible {
+  outline: 2px solid var(--v2-border-border-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
 }
 
 [data-component="markdown-plot"] [data-slot="plot-param-range"] {
@@ -381,6 +400,58 @@
 [data-component="markdown-plot"] [data-slot="plot-param-value"]:focus-visible {
   border-color: var(--v2-border-border-focus);
   outline: none;
+}
+
+/* PMT ISSUE [261225]: the expanded bounds line spans the slider's three grid columns under its controls. */
+[data-component="markdown-plot"] [data-slot="plot-param-range-editor"] {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  color: var(--v2-text-text-muted);
+  font-family: var(--font-family-sans);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+[data-component="markdown-plot"] [data-slot="plot-param-bound"] {
+  width: 42px;
+  min-width: 0;
+  height: 22px;
+  box-sizing: border-box;
+  padding: 0 4px;
+  appearance: textfield;
+  border: 1px solid var(--v2-border-border-base);
+  border-radius: var(--radius-sm);
+  background: var(--v2-background-bg-layer-02);
+  color: var(--v2-text-text-base);
+  font-family: var(--font-family-mono);
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+}
+
+[data-component="markdown-plot"] [data-slot="plot-param-bound"]::-webkit-inner-spin-button,
+[data-component="markdown-plot"] [data-slot="plot-param-bound"]::-webkit-outer-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+
+[data-component="markdown-plot"] [data-slot="plot-param-bound"]:focus-visible {
+  border-color: var(--v2-border-border-focus);
+  outline: none;
+}
+
+[data-component="markdown-plot"] [data-slot="plot-param-inequality"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--v2-text-text-base);
+}
+
+[data-component="markdown-plot"] [data-slot="plot-param-step-label"] {
+  margin-left: 4px;
 }
 
 [data-component="markdown-plot"] [data-slot="plot-errors"] {
