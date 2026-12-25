@@ -1,6 +1,7 @@
 import type { MainContext } from "@vulkara/vkx/gui/main"
 import { spawn, type ChildProcess } from "node:child_process"
-import { appendFileSync, existsSync, mkdirSync, statSync } from "node:fs"
+import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync } from "node:fs"
+import { copyFile, mkdir } from "node:fs/promises"
 import { homedir } from "node:os"
 import { createServer } from "node:net"
 import { dirname, join } from "node:path"
@@ -9,8 +10,26 @@ import type { SpeakerStatus } from "./ipc.js"
 
 const READY = /READY\s+(\S+)/
 
-function defaultModelDir(): string {
-  return process.env.SPEAKER_MODEL_DIR || join(homedir(), ".vulkara", "models", "sensevoice-small")
+const MODEL_FILES = ["model.int8.onnx", "tokens.txt", "silero_vad.onnx"]
+
+/** 模型目录带插件版本号：不同版本和不同插件之间互不覆盖。 */
+function modelName(script: string): string {
+  const manifest = JSON.parse(readFileSync(join(dirname(script), "..", "METAINF"), "utf8")) as { version?: unknown }
+  if (typeof manifest.version !== "string") throw new Error("插件 METAINF 缺少 version")
+  return `spk-sensevoice-small-v${manifest.version}`
+}
+
+/** 首次加载时把随包分发的模型复制到用户模型目录；已存在且大小一致的文件跳过。 */
+async function prepareModels(source: string, target: string): Promise<void> {
+  if (!existsSync(source)) return
+  await mkdir(target, { recursive: true })
+  for (const name of MODEL_FILES) {
+    const from = join(source, name)
+    if (!existsSync(from)) throw new Error(`随包模型缺少 ${name}`)
+    const to = join(target, name)
+    if (existsSync(to) && statSync(to).size === statSync(from).size) continue
+    await copyFile(from, to)
+  }
 }
 
 function resolvePython(): string {
@@ -66,8 +85,8 @@ function describe(cause: unknown): string {
 /**
  * 主进程半：按需拉起常驻 Python 转写服务，并把 WS 端点经 Ipc 推给窗口。
  *
- * 模型权重只从外部目录加载（`SPEAKER_MODEL_DIR`，默认 `~/.vulkara/models/sensevoice-small`），
- * 不进插件包；服务启动时预热模型，所以用户点麦克风时不用再等加载。
+ * 模型随包分发，首次加载时复制到用户模型目录（`SPEAKER_MODEL_DIR`，默认 `~/.vulkara/models/spk-sensevoice-small-v<插件版本>`）；
+ * 服务启动时预热模型，所以用户点麦克风时不用再等加载。
  */
 export function provideSpeakerBridge(ctx: MainContext) {
   let status: SpeakerStatus = { phase: "starting" }
@@ -139,7 +158,14 @@ export function provideSpeakerBridge(ctx: MainContext) {
       return status
     }
 
-    const modelDir = defaultModelDir()
+    const name = modelName(script)
+    const modelDir = process.env.SPEAKER_MODEL_DIR || join(homedir(), ".vulkara", "models", name)
+    try {
+      await prepareModels(join(dirname(script), "..", "models", name), modelDir)
+    } catch (cause) {
+      update({ phase: "failed", error: `语音模型准备失败：${describe(cause)}` })
+      return status
+    }
     const language = process.env.SPEAKER_LANGUAGE || "zh"
     const args = [
       "-u",

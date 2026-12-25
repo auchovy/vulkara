@@ -67,7 +67,7 @@ if (!gui.success) {
   process.exit(1)
 }
 
-// Python 转写桥接随包分发；模型权重不进入 dist，由 SPEAKER_MODEL_DIR 指向外部目录。
+// Python 转写桥接随包分发；模型权重不进构建，打包前手动复制到 dist/models/spk-sensevoice-small-v<version>/。
 // `__pycache__` 是本地运行残留，不能打进包。
 for (const item of ["bridge", "METAINF"]) {
   await cp(join(root, item), join(dist, item), {
@@ -75,6 +75,8 @@ for (const item of ["bridge", "METAINF"]) {
     filter: (source) => !source.split(/[\\/]/).includes("__pycache__"),
   })
 }
+
+
 
 await writeFile(
   join(dist, "package.json"),
