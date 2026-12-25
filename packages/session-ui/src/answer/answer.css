@@ -382,6 +382,75 @@
   max-width: calc(100vw - 16px);
 }
 
+/* Step stats rides the same surface in a portal, so the panel carries no `.answer-scope` ancestor. The hairline
+   border is painted as a ring instead of a border: Kobalte strokes the arrow with the panel's border-width and
+   colour, which turns this large arrow into a thick outline that hides its fill. */
+[data-component="hover-card-content"].answer-step-card {
+  width: 220px;
+  max-width: calc(100vw - 16px);
+  border: 0;
+  box-shadow:
+    0 0 0 var(--hairline) var(--v2-border-border-muted),
+    var(--shadow-md);
+}
+
+[data-slot="answer-step-stats"] {
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+}
+
+[data-slot="answer-step-stats-head"] {
+  padding-block: 4px;
+  padding-inline: 8px;
+  overflow: hidden;
+  font-size: var(--font-size-x-small);
+  font-weight: var(--font-weight-medium);
+  line-height: 18px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--v2-text-text-base);
+}
+
+[data-slot="answer-step-stats-row"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  padding-inline: 8px;
+  font-size: var(--font-size-x-small);
+  line-height: 18px;
+  color: var(--v2-text-text-muted);
+}
+
+[data-slot="answer-step-stats-row"][data-sub] {
+  color: var(--v2-text-text-faint);
+}
+
+[data-slot="answer-step-stats-label"] {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-inline-size: 0;
+}
+
+[data-slot="answer-step-stats-value"] {
+  font-variant-numeric: tabular-nums;
+  color: var(--v2-text-text-base);
+}
+
+[data-slot="answer-step-stats-row"][data-sub] [data-slot="answer-step-stats-value"] {
+  color: var(--v2-text-text-muted);
+}
+
+[data-slot="answer-step-stats-separator"] {
+  block-size: 1px;
+  margin: 4px;
+  background: var(--v2-border-border-muted);
+  transform: scaleY(0.5);
+}
+
 [data-slot="answer-usage-body"] {
   display: flex;
   flex-direction: column;
@@ -473,20 +542,32 @@
   pointer-events: none;
 }
 
-.answer-scope [data-slot="answer-step-dot"] {
+.answer-scope [data-slot="answer-step-trigger"] {
   position: absolute;
   top: var(--answer-step-origin);
   inset-inline: 0;
   z-index: 1;
-  width: 6px;
-  height: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
   margin-inline: auto;
-  border-radius: var(--radius-pill);
-  background: var(--answer-ink-tertiary);
   transform: translateY(-50%);
+  pointer-events: auto;
 }
 
-.answer-scope [data-slot="answer-step-dot"][data-live] {
+.answer-scope [data-slot="answer-step-dot"] {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--answer-ink-tertiary);
+  transition: background-color 120ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.answer-scope [data-slot="answer-step-dot"][data-live],
+.answer-scope [data-slot="answer-step-trigger"]:hover [data-slot="answer-step-dot"],
+.answer-scope [data-slot="answer-step-trigger"][data-expanded] [data-slot="answer-step-dot"] {
   background: var(--answer-ink);
 }
 
@@ -522,12 +603,12 @@
 @keyframes answer-step-dot-in {
   from {
     opacity: 0;
-    transform: translateY(-50%) scale(0);
+    transform: scale(0);
   }
 
   to {
     opacity: 1;
-    transform: translateY(-50%) scale(1);
+    transform: scale(1);
   }
 }
 
@@ -536,10 +617,18 @@
   animation: none;
 }
 
+:root[data-motion="reduce"] .answer-scope [data-slot="answer-step-dot"] {
+  transition: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .answer-scope [data-slot="answer-step-line"][data-enter],
   .answer-scope [data-slot="answer-step-dot"][data-enter] {
     animation: none;
+  }
+
+  .answer-scope [data-slot="answer-step-dot"] {
+    transition: none;
   }
 }
 

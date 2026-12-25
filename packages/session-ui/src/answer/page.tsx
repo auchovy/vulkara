@@ -257,6 +257,24 @@ const STEP_DONE = {
   tools: "ui.answer.step.done.tools",
 } as const
 
+const STEP_STATS = {
+  thinking: "ui.answer.step.stats.thinking",
+  read: "ui.answer.step.stats.read",
+  readImage: "ui.answer.step.stats.readImage",
+  search: "ui.answer.step.stats.search",
+  edit: "ui.answer.step.stats.edit",
+  commands: "ui.answer.step.stats.commands",
+  code: "ui.answer.step.stats.code",
+  webSearch: "ui.answer.step.stats.webSearch",
+  webFetch: "ui.answer.step.stats.webFetch",
+  subagents: "ui.answer.step.stats.subagents",
+  plan: "ui.answer.step.stats.plan",
+  questions: "ui.answer.step.stats.questions",
+  context: "ui.answer.step.stats.context",
+  memory: "ui.answer.step.stats.memory",
+  tools: "ui.answer.step.stats.tools",
+} as const satisfies Record<ProcessActivity, UiI18nOrdinaryKey>
+
 const ACTIVITY_ICONS: Record<ProcessActivity, IconName> = {
   thinking: "answer-thinking",
   read: "answer-read",
@@ -1560,17 +1578,31 @@ function FoldRow(props: {
                     data-group={group() === undefined ? undefined : ""}
                     class="answer-step flex flex-col gap-3"
                   >
-                    <Show when={group() !== undefined}>
-                      <span data-slot="answer-step-rail" aria-hidden="true">
-                        <span
-                          data-slot="answer-step-dot"
-                          data-live={live() ? "" : undefined}
-                          data-enter={entering() ? "" : undefined}
-                        />
-                        <Show when={block()?.next}>
-                          <span data-slot="answer-step-line" data-enter={lineEntering() ? "" : undefined} />
-                        </Show>
-                      </span>
+                    <Show when={group()}>
+                      {(groupKey) => (
+                        <span data-slot="answer-step-rail" aria-hidden="true">
+                          <HoverCard openDelay={160} closeDelay={120} placement="top" gutter={-8}>
+                            <HoverCard.Trigger as="span" data-slot="answer-step-trigger">
+                              <span
+                                data-slot="answer-step-dot"
+                                data-live={live() ? "" : undefined}
+                                data-enter={entering() ? "" : undefined}
+                              />
+                            </HoverCard.Trigger>
+                            <HoverCard.Portal>
+                              <HoverCard.Content data-component="hover-card-content" class="answer-step-card">
+                                <Show when={props.snapshot.groups.get(groupKey())}>
+                                  {(value) => <StepStats group={value()} />}
+                                </Show>
+                                <HoverCard.Arrow data-slot="answer-step-arrow" size={32} />
+                              </HoverCard.Content>
+                            </HoverCard.Portal>
+                          </HoverCard>
+                          <Show when={block()?.next}>
+                            <span data-slot="answer-step-line" data-enter={lineEntering() ? "" : undefined} />
+                          </Show>
+                        </span>
+                      )}
                     </Show>
                     <For each={children()}>
                       {(childKey) => (
@@ -1608,6 +1640,59 @@ function FoldRow(props: {
 }
 
 const NO_CHILDREN: readonly string[] = []
+
+/** One step's activity totals, shown when the reader points at its timeline origin. */
+function StepStats(props: { group: TimelineGroup }) {
+  const i18n = useI18n()
+
+  const toolTotal = () =>
+    props.group.counts.reduce((total, item) => (item.kind === "context" ? total : total + item.count), 0)
+
+  const hasSummary = () => props.group.thinking > 0 || toolTotal() > 0
+
+  return (
+    <div data-slot="answer-step-stats">
+      <div data-slot="answer-step-stats-head">{props.group.title ?? processTitle(i18n, props.group)}</div>
+      <Show when={props.group.thinking > 0}>
+        <StepStatsRow icon={ACTIVITY_ICONS.thinking} label={i18n.t(STEP_STATS.thinking)} value={props.group.thinking} />
+      </Show>
+      <Show when={toolTotal() > 0}>
+        <StepStatsRow
+          icon={ACTIVITY_ICONS.tools}
+          label={i18n.t("ui.answer.step.stats.toolCalls")}
+          value={toolTotal()}
+        />
+      </Show>
+      <Show when={props.group.counts.length > 0}>
+        <Show when={hasSummary()}>
+          <div data-slot="answer-step-stats-separator" />
+        </Show>
+        <For each={props.group.counts}>
+          {(item) => (
+            <StepStatsRow
+              sub
+              icon={ACTIVITY_ICONS[item.kind]}
+              label={i18n.t(STEP_STATS[item.kind])}
+              value={item.count}
+            />
+          )}
+        </For>
+      </Show>
+    </div>
+  )
+}
+
+function StepStatsRow(props: { icon: IconName; label: string; value: number; sub?: boolean }) {
+  return (
+    <div data-slot="answer-step-stats-row" data-sub={props.sub ? "" : undefined}>
+      <span data-slot="answer-step-stats-label">
+        <Icon name={props.icon} size="small" />
+        {props.label}
+      </span>
+      <span data-slot="answer-step-stats-value">{props.value}</span>
+    </div>
+  )
+}
 
 /** A group that holds only thought and the injections preceding it is the opening thought of its stretch; it reads
  * as the request being analyzed instead of as a context or tool summary. */
