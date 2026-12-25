@@ -775,13 +775,12 @@ html [data-settings] > [data-slot="replica-titlebar"] > [data-slot="replica-titl
 .settings-about-content a {
   color: inherit;
   cursor: pointer;
-  text-decoration: none;
+  text-decoration: underline;
 }
 
 .settings-about-content a:hover,
 .settings-about-content a:focus-visible {
   color: var(--v2-text-text-base);
-  text-decoration: underline;
 }
 
 /* The report entry sits at the very bottom, apart from the licences above it: it is an action, not a footnote. */

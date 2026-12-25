@@ -10,11 +10,11 @@ import { ExternalLink } from "@/runtime/platform/external-link"
 import { showToast } from "@/shell/notifications/toast"
 import legal from "./legal.svg"
 
-const upstream = "https://github.com/auchovy/vulkara"
+const upstream = "https://opencode.ai"
 
 const author = "https://auchovy.com"
 
-const issues = "https://store.auchovy.com/issues"
+const issues = "https://github.com/auchovy/vulkara/issues"
 
 export function SettingsAbout() {
   const language = useLanguage()
