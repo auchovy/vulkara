@@ -17,15 +17,21 @@ const EXIT_MS = 400
 const FINAL_PREVIEW_MS = 220
 /** 发送时字幕退场的动画时长，与样式里的 speaker-send-out 对齐。 */
 const SEND_OUT_MS = 180
-/** 发送前统一做一次最终修正与把关：不带上下文，把口语文本整理成一句通顺的话，并拦下误发。 */
-const FINAL_SYSTEM = `你是语音输入的整理与把关助手。用户会发来一段语音识别得到的口语文本，里面可能有大量口头禅、重复、停顿、犹豫、自我纠正和没有实际意义的思考碎片。
+/** 发送前统一做一次最终修正与把关：带上会话上下文，把口语文本整理成一句通顺的话，并拦下误发。 */
+const FINAL_SYSTEM = `你是语音输入的整理与把关助手。用户会发来当前会话的标题、最近几条用户消息，以及一段语音识别得到的口语文本，里面可能有大量口头禅、重复、停顿、犹豫、自我纠正和没有实际意义的思考碎片。
+请参考会话标题和最近用户消息理解正在讨论的话题、专有名词和用户意图，据此纠正识别中的同音错别字，但不要把历史消息的内容当成这次要发送的话。
 请完成两件事：
-1. 删除所有口头禅、语气词、停顿词、重复、自我纠正和与最终意思无关的内容，用最简洁的方式整理成一句通顺、可以直接发给 AI 助手的话；补上标点，不改数字、专有名词和语言，不增删信息，不加解释、引号或前缀。
-2. 判断是否值得发送：如果内容只是在测试（如"测试一下"）、要求忽略这句话、纯语气词或复读同一个词、明显误触、没有明确意图和意义，就判定为不发送。
+1. 删除所有口头禅、语气词、停顿词、重复、自我纠正和与最终意思无关的内容，用最简洁的方式整理成一句通顺、可以直接发给 AI 助手的话；补上标点，可结合上下文修正明显的同音错别字和专有名词，不改数字、不增删信息，不加解释、引号或前缀。
+2. 判断这句话是否要发出去：结合会话上下文，如果内容只是在测试（如"测试一下"）、要求忽略这句话、纯语气词或复读同一个词、明显误触、没有明确意图和意义，就判定为不发送。
 只输出严格 JSON，不要代码块和多余文字：
 {"send":true,"text":"整理后的话"}
 或
 {"send":false,"text":""}`
+/** 整理模型参考的最近用户消息上限：语音调用频繁，上下文不能太重。 */
+const MAX_CONTEXT_MESSAGES = 5
+/** 每条历史消息与标题保留的最大字数，避免上下文挤占 prompt。 */
+const MAX_CONTEXT_CHARS = 120
+const MAX_TITLE_CHARS = 60
 /** 备用通道调用模型时的 token 预算。 */
 const CHAT_BUDGET = 1000
 /** 模型迟迟不回就退回本地清理后的文本发送，不拖住语音输入。 */
@@ -175,6 +181,29 @@ function tidyPolish(text: string): string {
     .trim()
 }
 
+/** 压成单行并截到指定字数，上下文只保留开头。 */
+function clipLine(text: string, limit: number): string {
+  const flat = text.replace(/\s+/g, " ").trim()
+  return flat.length > limit ? `${flat.slice(0, limit)}…` : flat
+}
+
+/** 当前会话的标题与最近最多 5 条用户消息，供整理模型纠正识别和判断是否发送。 */
+function sessionContext(session: NonNullable<ReturnType<Context["sessions"]["current"]>>): string {
+  const info: { title?: string } | undefined = session.server.data.session.get(session.id)
+  const title = clipLine(info?.title ?? "", MAX_TITLE_CHARS)
+  const recent = session.server.data.session.message
+    .list(session.id)
+    .flatMap((message) => (message.type === "user" ? [clipLine(message.text, MAX_CONTEXT_CHARS)] : []))
+    .filter((text) => text.length > 0)
+    .slice(-MAX_CONTEXT_MESSAGES)
+  const lines: string[] = []
+  if (title) lines.push(`会话标题：${title}`)
+  if (recent.length > 0) {
+    lines.push("最近用户消息（从旧到新）：", ...recent.map((text, index) => `${index + 1}. ${text}`))
+  }
+  return lines.join("\n")
+}
+
 /**
  * 把识别文本以 steer 直接发给当前会话。
  * 先以 steer 入队（排在任何排队消息之前），若回合正在运行立刻 interrupt：
@@ -230,10 +259,10 @@ async function begin(ctx: Context, initialForm: HTMLElement, initialButton: HTML
   }
 
   /** 调用一次模型并记录用量；失败也记一笔后抛出。统一使用 small 模型。 */
-  const complete = async (kind: "finalize", system: string, text: string, calls: CallStat[]) => {
+  const complete = async (kind: "finalize", system: string, user: string, logText: string, calls: CallStat[]) => {
     const started = performance.now()
     const session = ctx.sessions.current()
-    const prompt = ["System:", system.trim(), "", "User:", text].join("\n")
+    const prompt = ["System:", system.trim(), "", "User:", user].join("\n")
     const label = "small"
     try {
       let reply: string
@@ -243,7 +272,7 @@ async function begin(ctx: Context, initialForm: HTMLElement, initialButton: HTML
       } else {
         const result = await ctx.chat.complete({
           system,
-          messages: [{ role: "user", content: text }],
+          messages: [{ role: "user", content: user }],
           budget: CHAT_BUDGET,
           small: true,
         })
@@ -261,7 +290,7 @@ async function begin(ctx: Context, initialForm: HTMLElement, initialButton: HTML
         input_tokens: input,
         output_tokens: output,
         ms,
-        text_in: text,
+        text_in: logText,
         text_out: reply,
       })
       return reply
@@ -276,7 +305,7 @@ async function begin(ctx: Context, initialForm: HTMLElement, initialButton: HTML
         input_tokens: 0,
         output_tokens: 0,
         ms,
-        text_in: text,
+        text_in: logText,
         text_out: errorMessage(cause),
       })
       throw cause
@@ -298,7 +327,11 @@ async function begin(ctx: Context, initialForm: HTMLElement, initialButton: HTML
 
   /** 发送前唯一一次模型调用：整理成通顺的一句并判断是否值得发送；失败或超时退回本地清理后照常发送。 */
   const finalize = (text: string, calls: CallStat[]): Promise<{ send: boolean; text: string }> => {
-    const request = complete("finalize", FINAL_SYSTEM, text, calls)
+    const session = ctx.sessions.current()
+    const context = session ? sessionContext(session) : ""
+    // 语音输入调用频繁：只附会话标题与最近几条用户消息，且都已截短。
+    const user = [context, `语音识别文本：\n${text}`].filter(Boolean).join("\n\n")
+    const request = complete("finalize", FINAL_SYSTEM, user, text, calls)
       .then((reply) => {
         const raw = reply
           .trim()
