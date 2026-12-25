@@ -257,6 +257,7 @@ const STEP_DONE = {
   tools: "ui.answer.step.done.tools",
 } as const
 
+// PMT ISSUE [261225]: label keys for every activity category shown in the timeline origin hover statistics.
 const STEP_STATS = {
   thinking: "ui.answer.step.stats.thinking",
   read: "ui.answer.step.stats.read",
@@ -1578,6 +1579,8 @@ function FoldRow(props: {
                     data-group={group() === undefined ? undefined : ""}
                     class="answer-step flex flex-col gap-3"
                   >
+                    {/* PMT ISSUE [261225]: hovering a timeline origin opens its step statistics card centered above
+                        the dot with an arrow pointing at it. */}
                     <Show when={group()}>
                       {(groupKey) => (
                         <span data-slot="answer-step-rail" aria-hidden="true">
@@ -1642,6 +1645,7 @@ function FoldRow(props: {
 const NO_CHILDREN: readonly string[] = []
 
 /** One step's activity totals, shown when the reader points at its timeline origin. */
+// PMT ISSUE [261225]: summarize a step as thinking, total tool calls, and per-category counts on origin hover.
 function StepStats(props: { group: TimelineGroup }) {
   const i18n = useI18n()
 
@@ -1682,6 +1686,7 @@ function StepStats(props: { group: TimelineGroup }) {
   )
 }
 
+// PMT ISSUE [261225]: one labeled count row inside the step statistics card.
 function StepStatsRow(props: { icon: IconName; label: string; value: number; sub?: boolean }) {
   return (
     <div data-slot="answer-step-stats-row" data-sub={props.sub ? "" : undefined}>

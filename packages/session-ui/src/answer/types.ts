@@ -146,6 +146,8 @@ export interface TimelineGroup {
   /** Categories ranked by call count, ties by first appearance. */
   readonly counts: readonly ActivityCount[]
   /** How many reasoning rows the group thought with. */
+  // PMT ISSUE [261225]: the timeline origin hover panel reports how many times a step thought, so carry the
+  // reasoning-row count on the group.
   readonly thinking: number
   /** The names of the group's tools that have no activity category of their own. */
   readonly uncategorized: readonly string[]

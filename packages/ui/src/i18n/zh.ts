@@ -325,6 +325,7 @@ export const dict = {
   "ui.answer.step.sharedPrefix": "已",
   "ui.answer.step.comma": "、",
   "ui.answer.step.more": "{{title}}等",
+  // PMT ISSUE [261225]: labels for the timeline origin hover statistics, one per activity category.
   "ui.answer.step.stats.thinking": "思考",
   "ui.answer.step.stats.toolCalls": "工具调用",
   "ui.answer.step.stats.read": "读取文件",

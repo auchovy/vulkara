@@ -232,6 +232,7 @@ const source = {
   "ui.answer.step.sharedPrefix": "",
   "ui.answer.step.comma": ", ",
   "ui.answer.step.more": "{{title}}, etc.",
+  // PMT ISSUE [261225]: labels for the timeline origin hover statistics, one per activity category.
   "ui.answer.step.stats.thinking": "Thinking",
   "ui.answer.step.stats.toolCalls": "Tool calls",
   "ui.answer.step.stats.read": "Read files",

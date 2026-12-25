@@ -382,9 +382,10 @@
   max-width: calc(100vw - 16px);
 }
 
-/* Step stats rides the same surface in a portal, so the panel carries no `.answer-scope` ancestor. The hairline
-   border is painted as a ring instead of a border: Kobalte strokes the arrow with the panel's border-width and
-   colour, which turns this large arrow into a thick outline that hides its fill. */
+/* PMT ISSUE [261225]: step statistics popover keeps the original compact panel layout and is centered above its
+   origin. Step stats rides the same surface in a portal, so the panel carries no `.answer-scope` ancestor. The
+   hairline border is painted as a ring instead of a border: Kobalte strokes the arrow with the panel's
+   border-width and colour, which turns this large arrow into a thick outline that hides its fill. */
 [data-component="hover-card-content"].answer-step-card {
   width: 220px;
   max-width: calc(100vw - 16px);
@@ -394,6 +395,7 @@
     var(--shadow-md);
 }
 
+/* PMT ISSUE [261225]: layout for the timeline origin hover statistics: title, summary rows, separator, details. */
 [data-slot="answer-step-stats"] {
   display: flex;
   flex-direction: column;
@@ -542,6 +544,7 @@
   pointer-events: none;
 }
 
+/* PMT ISSUE [261225]: give each origin a 16px hover target that opens the step statistics card. */
 .answer-scope [data-slot="answer-step-trigger"] {
   position: absolute;
   top: var(--answer-step-origin);
@@ -557,6 +560,7 @@
   pointer-events: auto;
 }
 
+/* PMT ISSUE [261225]: the hover trigger now centers the dot, and the dot fades its highlight on hover. */
 .answer-scope [data-slot="answer-step-dot"] {
   width: 6px;
   height: 6px;
@@ -565,6 +569,7 @@
   transition: background-color 120ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* PMT ISSUE [261225]: light the origin while its statistics card is hovered or open. */
 .answer-scope [data-slot="answer-step-dot"][data-live],
 .answer-scope [data-slot="answer-step-trigger"]:hover [data-slot="answer-step-dot"],
 .answer-scope [data-slot="answer-step-trigger"][data-expanded] [data-slot="answer-step-dot"] {
@@ -600,6 +605,8 @@
   }
 }
 
+/* PMT ISSUE [261225]: the trigger centers the dot, so its entrance animation scales in place instead of
+   translating itself. */
 @keyframes answer-step-dot-in {
   from {
     opacity: 0;
@@ -617,6 +624,7 @@
   animation: none;
 }
 
+/* PMT ISSUE [261225]: keep the origin hover highlight still when motion is reduced. */
 :root[data-motion="reduce"] .answer-scope [data-slot="answer-step-dot"] {
   transition: none;
 }
@@ -627,6 +635,7 @@
     animation: none;
   }
 
+  /* PMT ISSUE [261225]: keep the origin hover highlight still when the OS requests reduced motion. */
   .answer-scope [data-slot="answer-step-dot"] {
     transition: none;
   }
