@@ -72,7 +72,7 @@ function renderOverview() {
     <div class="ledger-cell">
       <span>已发布制品</span>
       <strong>${live.length}<em>条</em></strong>
-      <small>插件 ${counts.plugin} · 技能 ${counts.skill} · 安装包 ${counts.app}</small>
+      <small>插件 ${counts.plugin}、技能 ${counts.skill}、安装包 ${counts.app}</small>
     </div>
     <div class="ledger-cell">
       <span>插件版本</span>
@@ -151,16 +151,17 @@ function renderOverview() {
 function recentRow(item) {
   const meta =
     item.kind === "app"
-      ? `${item.channel || "—"} · ${item.platform ? platformLabel(item.platform) : "附属文件"}`
+      ? `${item.channel || "—"}，${item.platform ? platformLabel(item.platform) : "附属文件"}`
       : item.kind === "skill"
         ? `/${item.artifactId}`
         : item.artifactId;
+  const subtitle = item.version ? `v${item.version}（${meta}）` : meta;
   return `
     <div class="mini-card" data-open="${esc(item.id)}" role="button" tabindex="0" style="--accent-rgb: ${iconMeta(item).accent}">
       ${iconMarkup(item, "mini-icon")}
       <div class="mini-main">
         <strong title="${esc(item.name)}">${esc(item.name)}</strong>
-        <span title="${esc(meta)}">${item.version ? `v${esc(item.version)} · ` : ""}${esc(meta)}</span>
+        <span title="${esc(meta)}">${esc(subtitle)}</span>
       </div>
       <span class="mini-time">${item.createdAt ? esc(item.createdAt.slice(5, 10)) : "—"}</span>
     </div>
@@ -225,7 +226,7 @@ function artifactCard(item, body) {
       </div>
       <div class="card-body">${body}</div>
       <div class="card-foot">
-        <span class="card-meta">${formatSize(item.size)} · ${esc(item.createdAt || "—")}</span>
+        <span class="card-meta"><span>${formatSize(item.size)}</span><span>${esc(item.createdAt || "—")}</span></span>
         <div class="card-actions">${cardActions(item)}</div>
       </div>
     </article>
@@ -422,7 +423,7 @@ function renderChannels() {
         <div class="channel-card-head">
           ${channelTag(channel.id)}
           <strong>${esc(channel.id)}</strong>
-          <span>${items.length} 个文件 · ${platforms} 个平台</span>
+          <span>${items.length} 个文件，${platforms} 个平台</span>
         </div>
         <p>${esc(channel.note)}</p>
         <div class="channel-url">
