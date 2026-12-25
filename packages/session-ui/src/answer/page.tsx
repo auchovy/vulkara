@@ -3898,7 +3898,10 @@ function ToolRow(props: {
     const code = toolExitCode(props.tool)
 
     return code === undefined ? undefined : (
-      <ExitCodeBadge slot="answer-tool-exit" code={code} ok={!failed() && code === 0} />
+      // PMT ISSUE [261225]: 命令步骤行没有通知卡片的 px-5 内边距，补 20px 尾距才能与通知块的退出码胶囊右对齐。
+      <span class="me-5 flex items-center">
+        <ExitCodeBadge slot="answer-tool-exit" code={code} ok={!failed() && code === 0} />
+      </span>
     )
   }
 
