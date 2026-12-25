@@ -2,6 +2,15 @@ export * as SessionSystemPrompt from "./system-prompt.js"
 
 import PROMPT from "./runner/prompt/system.txt"
 
+// PMT ISSUE [261225]: graph blocks are advertised by one short `# Graph` section; the full grammar lives in built-in
+// skills that load on demand, so the prompt stays small until the user actually asks for a graph.
+const GRAPH_GUIDANCE = [
+  "- Use `plot2d` code blocks to draw 2D math graphs: functions, curves, equations, and points.",
+  "- Use `plot3d` code blocks to draw 3D math graphs: surfaces of two variables.",
+  "- Use `markmap` code blocks to draw mind maps.",
+  "- When the user asks for one of these, load the matching skill for the full syntax before writing the block.",
+].join("\n")
+
 // PMT ISSUE [261225]: step titles were buried in Mandatory Output Specification rule 3 without an example; a dedicated
 // Step Titles section with a concrete <|STEP|> example restores the output contract.
 export function make(tools: ReadonlyArray<string>) {
@@ -27,5 +36,8 @@ export function render(prompt: string, tools: ReadonlyArray<string>) {
       "- Use the edit tool for partial changes to existing text files. It replaces the exact text in `oldString` with `newString`, and the two values must differ. By default, `oldString` must match exactly once. If there are multiple matches, add more surrounding context to make it unique, or set `replaceAll` to true to replace every occurrence.",
     )
   }
-  return prompt.replace("${VULKARA_TOOL_GUIDANCE}", instructions.join("\n"))
+  // PMT ISSUE [261225]: fill the `# Graph` placeholder with the short guidance, like the tool guidance above it.
+  return prompt
+    .replace("${VULKARA_GRAPH_GUIDANCE}", GRAPH_GUIDANCE)
+    .replace("${VULKARA_TOOL_GUIDANCE}", instructions.join("\n"))
 }

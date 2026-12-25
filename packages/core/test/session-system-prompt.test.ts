@@ -5,8 +5,11 @@ test("renders the default system prompt instructions", () => {
   const prompt = SessionSystemPrompt.make(["edit", "read", "shell"])
   expect(prompt).not.toContain("${VULKARA_TOOL_GUIDANCE}")
   expect(prompt).toContain("Use the edit tool for partial changes to existing text files")
-  // PMT ISSUE [261225]: every session is told to answer function graph requests with a `plot` block.
-  expect(prompt).toContain("When the user asks to draw, plot or visualize a function, curve or equation graph")
-  // PMT ISSUE [261225]: every session is told to answer mind map requests with a `markmap` block.
-  expect(prompt).toContain("When the user asks for a mind map")
+  // PMT ISSUE [261225]: graph guidance is injected through the `# Graph` placeholder as short descriptions; the full
+  // syntax now lives in built-in skills.
+  expect(prompt).not.toContain("${VULKARA_GRAPH_GUIDANCE}")
+  expect(prompt).toContain("# Graph")
+  expect(prompt).toContain("Use `plot2d` code blocks to draw 2D math graphs")
+  expect(prompt).toContain("Use `plot3d` code blocks to draw 3D math graphs")
+  expect(prompt).toContain("Use `markmap` code blocks to draw mind maps")
 })
