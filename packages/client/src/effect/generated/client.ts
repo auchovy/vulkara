@@ -1165,7 +1165,9 @@ const adaptGroupModel = (raw: RawClient["server.model"]) => ({
 const EndpointExperimentalGenerateText =
   (raw: RawClient["server.generate"]) => (input: ExperimentalGenerateTextInput) =>
     preserveEffect<ExperimentalGenerateTextOutput>()(
-      raw["generate.text"]({ payload: { prompt: input["prompt"], small: input["small"], model: input["model"] } }).pipe(
+      raw["generate.text"]({
+        payload: { prompt: input["prompt"], small: input["small"], variant: input["variant"], model: input["model"] },
+      }).pipe(
         Effect.mapError(mapClientError),
         Effect.map((value) => value.data),
       ),

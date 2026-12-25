@@ -1873,6 +1873,7 @@ export interface ModelApi<E = never> {
 export type ExperimentalGenerateTextInput = {
   readonly prompt: string
   readonly small?: boolean | undefined
+  readonly variant?: Model.VariantID | undefined
   readonly model?: Model.Ref | undefined
 }
 export type ExperimentalGenerateTextOutput = { readonly text: string }

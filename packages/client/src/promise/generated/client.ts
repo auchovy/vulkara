@@ -994,7 +994,12 @@ export function make(options: ClientOptions) {
             {
               method: "POST",
               path: `/api/experimental/generate/text`,
-              body: { prompt: input["prompt"], small: input["small"], model: input["model"] },
+              body: {
+                prompt: input["prompt"],
+                small: input["small"],
+                variant: input["variant"],
+                model: input["model"],
+              },
               successStatus: 200,
               declaredStatuses: [400, 401, 404, 422, 502, 503],
               empty: false,

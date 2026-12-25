@@ -24,7 +24,12 @@ export const GenerateHandler = HttpApiBuilder.group(Api, "server.generate", (han
     const services = locations.get(Location.Ref.make({ directory: AbsolutePath.make(global.config) }))
     const text = Effect.fn("server.generate.text")(
       function* (request: {
-        readonly payload: { readonly prompt: string; readonly small?: boolean; readonly model?: Model.Ref }
+        readonly payload: {
+          readonly prompt: string
+          readonly small?: boolean
+          readonly variant?: Model.VariantID
+          readonly model?: Model.Ref
+        }
       }) {
         yield* awaitPlugins
         const generate = yield* Generate.Service

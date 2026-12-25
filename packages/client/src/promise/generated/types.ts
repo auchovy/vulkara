@@ -21,6 +21,8 @@ export type AgentID = string
 
 export type ProviderID = string
 
+export type ModelVariantID = string
+
 export type ProviderCompaction = { type: "summary" } | { type: "native" }
 
 export type ProviderCacheTTL = `${number}${"ms" | "s" | "m" | "h" | "d"}`
@@ -482,7 +484,7 @@ export type LocationPublicInfo = {
   project: { id: ProjectID; directory: AbsolutePath; canonical: AbsolutePath }
 }
 
-export type ModelRef = { id: string; providerID: ProviderID; variant?: string }
+export type ModelRef = { id: string; providerID: ProviderID; variant?: ModelVariantID }
 
 export type ProviderCache = { ttl?: ProviderCacheTTL; warming?: ProviderCacheWarming }
 
@@ -1285,7 +1287,7 @@ export type ConfigModelSettings = {
 } & { [x: string]: JsonValue | null }
 
 export type ModelVariant = {
-  id: string
+  id: ModelVariantID
   settings?: ModelVariantSettings
   headers?: { [x: string]: string }
   body?: { [x: string]: any }
@@ -2771,7 +2773,7 @@ export type ConfigEntry =
                 body?: { [x: string]: JsonValue }
                 capabilities?: ConfigModelCapabilities
                 variants?: Array<{
-                  id: string
+                  id: ModelVariantID
                   settings?: ConfigModelVariantSettings
                   headers?: { [x: string]: string }
                   body?: { [x: string]: JsonValue }
@@ -4352,6 +4354,7 @@ export type ModelDefaultOutput = { location: LocationPublicRef; data: ModelInfo 
 export type ExperimentalGenerateTextInput = {
   readonly prompt: string
   readonly small?: boolean | null | undefined
+  readonly variant?: string | null | undefined
   readonly model?: { readonly id: string; readonly providerID: string; readonly variant?: string } | null | undefined
 }
 

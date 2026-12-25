@@ -13,7 +13,10 @@ export type ID = typeof ID.Type
 const Updated = ephemeral({ type: "model.updated", schema: {} })
 export const Event = { Updated, Definitions: inventory(Updated) }
 
-export const VariantID = Schema.String.pipe(Schema.brand("Model.VariantID"))
+export const VariantID = Schema.String.pipe(
+  Schema.brand("Model.VariantID"),
+  Schema.annotate({ identifier: "Model.VariantID" }),
+)
 export type VariantID = typeof VariantID.Type
 
 export const Ref = Schema.Struct({

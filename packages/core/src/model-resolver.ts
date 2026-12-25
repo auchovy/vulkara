@@ -151,7 +151,8 @@ export type MediaError =
   | Integration.AuthorizationError
 
 export interface Interface {
-  readonly resolve: (requested?: Ref) => Effect.Effect<Resolved | undefined, Error>
+  /** Resolve a ref or the default model; the fallback variant applies only when the model declares it. */
+  readonly resolve: (requested?: Ref, variant?: VariantID) => Effect.Effect<Resolved | undefined, Error>
   readonly resolveModel: (model: Info, variant?: VariantID) => Effect.Effect<Resolved, Error>
   /** An enabled image model by ref, or undefined when no image model has that ref. */
   readonly resolveImage: (ref: Ref) => Effect.Effect<ImageModel | undefined, MediaError>
@@ -509,7 +510,7 @@ export const layer = Layer.effect(
       return yield* fromCatalogMedia(runtimeInfo, is, credential, dependencies)
     })
     return Service.of({
-      resolve: Effect.fn("ModelResolver.resolve")(function* (requested) {
+      resolve: Effect.fn("ModelResolver.resolve")(function* (requested, variant) {
         const selected = requested
           ? yield* models.get(requested.providerID, requested.id)
           : yield* models
@@ -524,7 +525,10 @@ export const layer = Layer.effect(
                 ),
               )
         if (!selected) return undefined
-        return yield* load(selected, requested?.variant)
+        const chosen =
+          requested?.variant ??
+          (variant && selected.variants.some((item) => item.id === variant) ? variant : undefined)
+        return yield* load(selected, chosen)
       }),
       resolveModel: load,
       resolveImage: Effect.fn("ModelResolver.resolveImage")(function* (ref) {

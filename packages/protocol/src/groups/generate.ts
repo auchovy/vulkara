@@ -27,6 +27,8 @@ const textContract = {
     prompt: Schema.String,
     /** Use the provider's smallest text model instead of the configured default. */
     small: Schema.optional(Schema.Boolean),
+    /** Reasoning variant; defaults to `none`, which turns reasoning off when the model supports it. */
+    variant: Schema.optional(Model.VariantID),
     model: Model.Ref.pipe(Schema.optional),
   }),
   success: Schema.Struct({

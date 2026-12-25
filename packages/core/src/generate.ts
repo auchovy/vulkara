@@ -17,6 +17,8 @@ export interface TextInput {
   readonly prompt: string
   /** Use the provider's smallest text model instead of the default one. */
   readonly small?: boolean
+  /** Reasoning variant; defaults to `none`, which turns reasoning off when the model supports it. */
+  readonly variant?: Model.VariantID
   readonly model?: Model.Ref
 }
 
@@ -94,7 +96,7 @@ export const layer = Layer.effect(
     const runText = Effect.fn("Generate.text")(function* (input: TextInput) {
       const requested = input.model ?? (input.small ? yield* smallModel() : undefined)
       const resolved = yield* resolver
-        .resolve(requested)
+        .resolve(requested, input.variant ?? Model.VariantID.make("none"))
         .pipe(
           Effect.catchTag(
             [
