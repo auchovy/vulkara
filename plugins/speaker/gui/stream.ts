@@ -1,8 +1,8 @@
 /**
- * 输入框溶解后浮出的竖条声波。
+ * 输入框溶解后浮出的声波。
  *
- * 每 30ms 从实时麦克风采一个音量样本插到左端，整条波形从左向右滚动、右侧渐隐；
- * 说话时竖条随音节起伏，安静时保留一层低底噪，不会塌成一条直线。
+ * 每 30ms 从实时麦克风采一个音量样本插到左端，作为振幅包络驱动几条相位错开的正弦流线：
+ * 整条波从左向右流动、两端渐隐；说话时随音节涌起，安静时保留一层低底噪，不会塌成直线。
  * 颜色跟随宿主的正文色：深色主题是浅灰，浅色主题是深灰。
  */
 export type StreamStage = "listening" | "recognizing"
@@ -14,18 +14,36 @@ export interface StreamView {
 }
 
 const SAMPLE_EVERY = 0.03
-const BAR_WIDTH = 3
-const BAR_GAP = 4
-const BAR_PITCH = BAR_WIDTH + BAR_GAP
-const MAX_BAR_RATIO = 0.7
-const HALO = 0.11
+/** 相邻样本在画布上占据的水平距离，同时决定整条波形的流动速度。 */
+const SAMPLE_PITCH = 7
+/** 路径采样步长，越小曲线越顺滑。 */
+const STEP = 2
+const MAX_AMP_RATIO = 0.34
+const FADE_RIGHT = 88
 /** 进入时波形振幅渐起的时长。 */
 const ENTER_MS = 460
 
-interface Sample {
-  level: number
-  jitter: number
+interface Flow {
+  readonly weight: number
+  readonly freq: number
+  readonly speed: number
+  readonly phase: number
 }
+
+interface Wave extends Flow {
+  readonly width: number
+  readonly alpha: number
+}
+
+/** 三条描边流线：频率、方向与相位错开，叠出流体的层次。 */
+const WAVES: readonly Wave[] = [
+  { weight: 1, freq: 0.043, speed: -2.2, phase: 0.4, width: 2, alpha: 0.9 },
+  { weight: 0.66, freq: 0.03, speed: 1.5, phase: 2.1, width: 1.3, alpha: 0.4 },
+  { weight: 0.42, freq: 0.061, speed: -1.4, phase: 3.7, width: 1, alpha: 0.22 },
+]
+
+/** 流体丝带：两条相位错开的同频曲线围成的扭转带。 */
+const RIBBON: Flow & { readonly shift: number } = { weight: 0.82, freq: 0.04, speed: -2.2, phase: 0.7, shift: 0.85 }
 
 export function createStreamView(stage: HTMLElement, analyser: AnalyserNode): StreamView {
   const canvas = stage.querySelector<HTMLCanvasElement>(".speaker-canvas")
@@ -50,20 +68,17 @@ export function createStreamView(stage: HTMLElement, analyser: AnalyserNode): St
   let frame = 0
   let disposed = false
   let stageName: StreamStage = "listening"
-  let samples: Sample[] = []
+  let samples: number[] = []
   let speech = 0
   let lastSampleAt = 0
   let rendered: string[] = []
   let chars: HTMLSpanElement[] = []
   const liveStart = performance.now()
 
-  const maxSamples = () => Math.max(8, Math.ceil(width / BAR_PITCH) + 3)
+  const maxSamples = () => Math.max(8, Math.ceil(width / SAMPLE_PITCH) + 3)
 
   const fillSamples = () => {
-    samples = Array.from({ length: maxSamples() }, () => ({
-      level: 0.05 + Math.random() * 0.06,
-      jitter: 0.86 + Math.random() * 0.28,
-    }))
+    samples = Array.from({ length: maxSamples() }, () => 0.05 + Math.random() * 0.06)
   }
 
   const resize = () => {
@@ -127,7 +142,7 @@ export function createStreamView(stage: HTMLElement, analyser: AnalyserNode): St
     let guard = 0
     while (time - lastSampleAt >= SAMPLE_EVERY && guard++ < 12) {
       lastSampleAt += SAMPLE_EVERY
-      samples.unshift({ level: sampleLevel, jitter: 0.86 + Math.random() * 0.28 })
+      samples.unshift(sampleLevel)
       if (samples.length > maxSamples()) samples.length = maxSamples()
     }
     const progress = Math.min(1, Math.max(0, (time - lastSampleAt) / SAMPLE_EVERY))
@@ -135,36 +150,76 @@ export function createStreamView(stage: HTMLElement, analyser: AnalyserNode): St
     const enter = Math.min(1, Math.max(0, (now - liveStart) / ENTER_MS))
     const entryEase = 1 - Math.pow(1 - enter, 3)
     const centerY = height * 0.5
-    const maxHeight = Math.max(8, height * MAX_BAR_RATIO)
+    const maxAmp = Math.max(8, height * MAX_AMP_RATIO)
+
+    /** 画布 x 处插值出的瞬时音量；样本越靠左对应的时刻越新。 */
+    const envelopeAt = (x: number) => {
+      if (samples.length === 0) return 0
+      const position = Math.max(0, x / SAMPLE_PITCH - progress)
+      const index = Math.min(samples.length - 1, Math.floor(position))
+      const next = Math.min(samples.length - 1, index + 1)
+      const blend = Math.min(1, position - index)
+      return samples[index]! * (1 - blend) + samples[next]! * blend
+    }
+
+    const yAt = (flow: Flow, shift: number, x: number) => {
+      const theta = x * flow.freq + time * flow.speed + flow.phase + shift
+      return (
+        centerY +
+        maxAmp * entryEase * flow.weight * envelopeAt(x) *
+          (0.67 * Math.sin(theta) + 0.33 * Math.sin(theta * 2.17 + flow.phase))
+      )
+    }
+
+    const steps = Math.max(1, Math.ceil(width / STEP))
+    const trace = (flow: Flow, shift = 0, reverse = false, move = true) => {
+      for (let step = 0; step <= steps; step++) {
+        const x = Math.min(width, (reverse ? steps - step : step) * STEP)
+        const y = yAt(flow, shift, x)
+        if (step === 0 && move) context.moveTo(x, y)
+        else context.lineTo(x, y)
+      }
+    }
 
     context.clearRect(0, 0, width, height)
-    context.fillStyle = tone || "#f5f5f5"
+    const ink = tone || "#f5f5f5"
+    context.lineCap = "round"
+    context.lineJoin = "round"
 
-    for (let index = 0; index < samples.length; index++) {
-      const sample = samples[index]!
-      const x = (index + progress) * BAR_PITCH
-      if (x < -BAR_WIDTH || x > width) continue
+    // 先铺一条淡色的扭转丝带，再叠三条方向、相位各异的流线。
+    context.beginPath()
+    trace(RIBBON, 0)
+    trace(RIBBON, RIBBON.shift, true, false)
+    context.closePath()
+    context.fillStyle = ink
+    context.globalAlpha = 0.13
+    context.fill()
 
-      const level = Math.min(1, sample.level * sample.jitter)
-      const barHeight = (2 + Math.pow(level, 0.82) * maxHeight) * entryEase
-      const fadeRight = Math.min(1, Math.max(0, (width - x - BAR_WIDTH) / 88))
-      const fadeLeft = index === 0 ? Math.max(0, progress) : 1
-      const alpha = (0.15 + level * 0.85) * fadeRight * fadeLeft
-      if (alpha <= 0.004) continue
-
-      const top = centerY - barHeight / 2
-      if (level > 0.45) {
-        // 高峰的短条带一点柔光，保持参考图那种“亮起来的柱子”质感。
-        context.globalAlpha = alpha * HALO
-        context.beginPath()
-        context.roundRect(x - 1.5, top - 1.5, BAR_WIDTH + 3, barHeight + 3, (BAR_WIDTH + 3) / 2)
-        context.fill()
-      }
-      context.globalAlpha = alpha
+    context.strokeStyle = ink
+    for (const layer of WAVES) {
       context.beginPath()
-      context.roundRect(x, top, BAR_WIDTH, barHeight, BAR_WIDTH / 2)
-      context.fill()
+      trace(layer)
+      context.globalAlpha = layer.alpha * 0.28
+      context.lineWidth = layer.width + 5
+      context.stroke()
+      context.globalAlpha = layer.alpha
+      context.lineWidth = layer.width
+      context.stroke()
     }
+
+    // 两端渐隐：左端从麦克风旁淡入，右端让流走的波形散开。
+    const left = Math.min(18, width * 0.15)
+    const right = Math.min(FADE_RIGHT, width * 0.35)
+    const fade = context.createLinearGradient(0, 0, width, 0)
+    fade.addColorStop(0, "rgba(0, 0, 0, 1)")
+    fade.addColorStop(left / width, "rgba(0, 0, 0, 0)")
+    fade.addColorStop(1 - right / width, "rgba(0, 0, 0, 0)")
+    fade.addColorStop(1, "rgba(0, 0, 0, 1)")
+    context.globalCompositeOperation = "destination-out"
+    context.globalAlpha = 1
+    context.fillStyle = fade
+    context.fillRect(0, 0, width, height)
+    context.globalCompositeOperation = "source-over"
     context.globalAlpha = 1
   }
 
