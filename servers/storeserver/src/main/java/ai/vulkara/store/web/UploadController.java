@@ -4,6 +4,7 @@ import ai.vulkara.store.artifact.Artifact;
 import ai.vulkara.store.artifact.ChunkedUploads;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -32,6 +33,11 @@ public class UploadController {
 
   public UploadController(ChunkedUploads uploads) {
     this.uploads = uploads;
+  }
+
+  @GetMapping
+  public List<ChunkedUploads.Summary> list() {
+    return uploads.list();
   }
 
   @PostMapping

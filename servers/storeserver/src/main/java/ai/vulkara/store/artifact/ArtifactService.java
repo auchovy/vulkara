@@ -33,12 +33,15 @@ import org.springframework.web.server.ResponseStatusException;
 public class ArtifactService {
 
   private final ArtifactRepository repository;
+  private final DownloadStats stats;
   private final ObjectMapper json;
   private final Path files;
   private final Path staging;
 
-  public ArtifactService(ArtifactRepository repository, StoreProperties properties, ObjectMapper json) {
+  public ArtifactService(
+      ArtifactRepository repository, DownloadStats stats, StoreProperties properties, ObjectMapper json) {
     this.repository = repository;
+    this.stats = stats;
     this.json = json;
     var root = Path.of(properties.dataDir()).toAbsolutePath().normalize();
     this.files = root.resolve("files");
@@ -209,6 +212,7 @@ public class ArtifactService {
       Files.createDirectories(directory);
       Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
 
+      repository.findAppFile(channelValue, fileName).ifPresent(previous -> stats.forget(previous.id()));
       repository.deleteAppFile(channelValue, fileName);
       var artifact =
           new Artifact(
@@ -240,6 +244,7 @@ public class ArtifactService {
             .find(id)
             .orElseThrow(() -> new NoSuchElementException("artifact not found: " + id));
     repository.delete(id);
+    stats.forget(id);
     removeStored(artifact);
   }
 

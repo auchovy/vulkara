@@ -5,7 +5,7 @@ import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.ViewControllerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
-/** Serves the admin page at `/admin/` and the issue board at `/issues`; the static handler only resolves the files. */
+/** Serves the admin page at `/admin/`; the static handler only resolves the files. */
 @Configuration
 public class WebConfig implements WebMvcConfigurer {
 
@@ -15,9 +15,6 @@ public class WebConfig implements WebMvcConfigurer {
     registry.addViewController("/").setViewName("forward:/admin/index.html");
     registry.addViewController("/admin").setViewName("forward:/admin/index.html");
     registry.addViewController("/admin/").setViewName("forward:/admin/index.html");
-    // 问题详情用页内 hash（#<id>）路由，所以这两个入口都落到同一份页面。
-    registry.addViewController("/issues").setViewName("forward:/issues/index.html");
-    registry.addViewController("/issues/").setViewName("forward:/issues/index.html");
   }
 
   /**
@@ -31,7 +28,9 @@ public class WebConfig implements WebMvcConfigurer {
         .addMapping("/api/v1/**")
         .allowedOriginPatterns("*")
         .allowedMethods("GET", "HEAD", "OPTIONS")
-        .exposedHeaders("ETag", "Content-Length")
+        // 分片并发下载要读 Content-Range / Accept-Ranges，浏览器下载器还要读 Content-Disposition。
+        .exposedHeaders(
+            "ETag", "Content-Length", "Content-Range", "Accept-Ranges", "Content-Disposition")
         .maxAge(3600);
   }
 }

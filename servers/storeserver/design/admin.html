@@ -1,0 +1,5415 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Vulkara 分发服务管理后台设计稿。" />
+    <meta name="theme-color" content="#f4f2ee" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -83 79.1 84.9'%3E%3Cpath d='M21.3 -75.4 39.5 -29.5 57.80 -75.4H79.10L47.30 0.0H31.70L0.0 -75.4Z' fill='%23d2442b'/%3E%3C/svg%3E"
+    />
+    <title>分发管理 · Vulkara Store</title>
+    <style>
+      /* ============================================================
+         Vulkara Distribution Console — 设计稿
+         深色幕布 / 红色核心 / 账本式布局。单文件，无外部依赖。
+         ============================================================ */
+
+      :root {
+        color-scheme: light;
+
+        --ink: #f4f2ee;
+        --ink-2: #ffffff;
+        --panel: #ffffff;
+        --panel-2: #ffffff;
+        --raised: #ffffff;
+        --text: #1a1714;
+        --text-soft: #403b35;
+        --muted: #655f57;
+        --faint: #837c73;
+        --line: rgba(26, 23, 20, 0.09);
+        --line-strong: rgba(26, 23, 20, 0.17);
+        --ember: #d2442b;
+        --ember-bright: #c23a22;
+        --ember-deep: #9e2b18;
+        --ember-soft: rgba(210, 68, 43, 0.1);
+        --sage: #2f7d55;
+        --sage-soft: rgba(47, 125, 85, 0.1);
+        --amber: #93651d;
+        --amber-soft: rgba(147, 101, 29, 0.1);
+        --bad: #c33a1d;
+
+        --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue",
+          "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+        --mono: ui-monospace, "SFMono-Regular", "Cascadia Code", "JetBrains Mono", Consolas,
+          "Liberation Mono", monospace;
+        --serif: "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC", "Songti TC",
+          Georgia, "Times New Roman", serif;
+
+        --r-sm: 6px;
+        --r-md: 8px;
+        --r-lg: 10px;
+        --r-xl: 14px;
+        --ease: cubic-bezier(0.22, 0.7, 0.2, 1);
+        --rail-w: 232px;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      [hidden] {
+        display: none !important;
+      }
+
+      html {
+        background: var(--ink);
+        scroll-behavior: smooth;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background:
+          radial-gradient(48% 36% at 96% -8%, rgba(210, 68, 43, 0.09), transparent 70%),
+          radial-gradient(40% 32% at 4% 104%, rgba(217, 154, 34, 0.07), transparent 70%),
+          var(--ink);
+        background-repeat: no-repeat;
+        background-attachment: fixed;
+        color: var(--text);
+        font-family: var(--sans);
+        font-size: 14px;
+        line-height: 1.6;
+        -webkit-font-smoothing: antialiased;
+        text-rendering: optimizeLegibility;
+      }
+
+      /* 极淡的纸纹，给暖白底一点触感，不抢内容。 */
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: 0;
+        pointer-events: none;
+        opacity: 0.05;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+      }
+
+      body.is-locked {
+        overflow: hidden;
+      }
+
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+
+      button,
+      input,
+      select,
+      textarea {
+        font: inherit;
+        color: inherit;
+      }
+
+      ::selection {
+        background: var(--ember);
+        color: #fff;
+      }
+
+      :focus-visible {
+        outline: 2px solid var(--ember-bright);
+        outline-offset: 2px;
+        border-radius: 3px;
+      }
+
+      .mono {
+        font-family: var(--mono);
+      }
+
+      /* ---------- 应用骨架 ---------- */
+
+      .app {
+        position: relative;
+        z-index: 1;
+        display: grid;
+        grid-template-columns: var(--rail-w) minmax(0, 1fr);
+        min-height: 100vh;
+      }
+
+      .rail {
+        position: sticky;
+        top: 0;
+        display: flex;
+        flex-direction: column;
+        height: 100vh;
+        padding: 20px 12px 14px;
+        border-right: 1px solid var(--line);
+        background: linear-gradient(180deg, #f8f7f4 0%, #eeece7 100%);
+        z-index: 30;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        padding: 2px 8px 0;
+      }
+
+      .brand svg {
+        display: block;
+        width: auto;
+        height: 17px;
+      }
+
+      .brand-tag {
+        padding: 0 7px;
+        border: 1px solid rgba(210, 68, 43, 0.4);
+        border-radius: 999px;
+        color: var(--ember-bright);
+        font-family: var(--mono);
+        font-size: 9.5px;
+        letter-spacing: 0.05em;
+        line-height: 17px;
+        white-space: nowrap;
+      }
+
+      .rail-note {
+        padding: 8px 9px 0;
+        color: var(--faint);
+        font-size: 11.5px;
+        letter-spacing: 0.02em;
+      }
+
+      .rail-nav {
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+        margin-top: 26px;
+        overflow-y: auto;
+        scrollbar-width: none;
+      }
+
+      .rail-nav::-webkit-scrollbar {
+        display: none;
+      }
+
+      .nav-group {
+        display: grid;
+        gap: 2px;
+      }
+
+      .nav-group > span {
+        padding: 0 10px 6px;
+        color: var(--faint);
+        font-size: 10.5px;
+        letter-spacing: 0.12em;
+      }
+
+      .nav-item {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        min-height: 34px;
+        padding: 0 10px;
+        border-radius: var(--r-md);
+        color: var(--muted);
+        font-size: 13px;
+        font-weight: 500;
+        transition: color 0.18s var(--ease), background 0.18s var(--ease);
+      }
+
+      .nav-item svg {
+        flex: none;
+        width: 15px;
+        height: 15px;
+        stroke: currentColor;
+        stroke-width: 1.6;
+        fill: none;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        opacity: 0.85;
+      }
+
+      .nav-item:hover {
+        background: rgba(26, 23, 20, 0.05);
+        color: var(--text-soft);
+      }
+
+      .nav-item[aria-current="page"] {
+        background: rgba(26, 23, 20, 0.075);
+        color: var(--text);
+      }
+
+      .nav-item[aria-current="page"]::before {
+        content: "";
+        position: absolute;
+        left: -12px;
+        top: 8px;
+        bottom: 8px;
+        width: 2px;
+        border-radius: 0 2px 2px 0;
+        background: var(--ember-bright);
+      }
+
+      .nav-item[aria-current="page"] svg {
+        color: var(--ember-bright);
+        opacity: 1;
+      }
+
+      .nav-count {
+        margin-left: auto;
+        color: var(--faint);
+        font-family: var(--mono);
+        font-size: 10.5px;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .nav-item[aria-current="page"] .nav-count {
+        color: var(--muted);
+      }
+
+      .rail-foot {
+        display: grid;
+        gap: 7px;
+        margin-top: auto;
+        padding-top: 14px;
+        border-top: 1px solid var(--line);
+      }
+
+      .rail-status {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        width: 100%;
+        padding: 6px 8px;
+        border: 0;
+        border-radius: var(--r-md);
+        background: transparent;
+        color: var(--muted);
+        font-size: 11.5px;
+        text-align: left;
+        cursor: pointer;
+        transition: background 0.18s var(--ease), color 0.18s var(--ease);
+      }
+
+      .rail-status:hover {
+        background: rgba(26, 23, 20, 0.05);
+        color: var(--text-soft);
+      }
+
+      .dot {
+        flex: none;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--faint);
+      }
+
+      .dot.live {
+        background: var(--sage);
+        box-shadow: 0 0 0 3px rgba(47, 125, 85, 0.14);
+      }
+
+      .dot.ember {
+        background: var(--ember);
+        box-shadow: 0 0 0 3px rgba(210, 68, 43, 0.14);
+      }
+
+      .dot.amber {
+        background: var(--amber);
+      }
+
+      .rail-status .rail-status-value {
+        margin-left: auto;
+        color: var(--faint);
+        font-family: var(--mono);
+        font-size: 10px;
+      }
+
+      /* ---------- 顶栏 ---------- */
+
+      .main {
+        min-width: 0;
+      }
+
+      .topbar {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        height: 58px;
+        padding: 0 clamp(18px, 2.6vw, 34px);
+        border-bottom: 1px solid var(--line);
+        background: rgba(244, 242, 238, 0.88);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+      }
+
+      .menu-toggle {
+        display: none;
+        align-items: center;
+        justify-content: center;
+        width: 32px;
+        height: 32px;
+        border: 1px solid var(--line);
+        border-radius: var(--r-md);
+        background: transparent;
+        color: var(--text-soft);
+        cursor: pointer;
+      }
+
+      .crumb {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        min-width: 0;
+        color: var(--faint);
+        font-size: 12px;
+        white-space: nowrap;
+      }
+
+      .crumb b {
+        color: var(--text-soft);
+        font-weight: 550;
+      }
+
+      .crumb i {
+        color: var(--faint);
+        font-style: normal;
+      }
+
+      .topbar-spacer {
+        flex: 1;
+      }
+
+      .search-trigger {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        width: 210px;
+        height: 32px;
+        padding: 0 9px 0 11px;
+        border: 1px solid var(--line);
+        border-radius: var(--r-md);
+        background: rgba(26, 23, 20, 0.025);
+        color: var(--faint);
+        font-size: 12px;
+        cursor: pointer;
+        transition: border-color 0.18s var(--ease), color 0.18s var(--ease);
+      }
+
+      .search-trigger:hover {
+        border-color: var(--line-strong);
+        color: var(--muted);
+      }
+
+      .search-trigger svg {
+        flex: none;
+        width: 13px;
+        height: 13px;
+        stroke: currentColor;
+        fill: none;
+        stroke-width: 1.7;
+        stroke-linecap: round;
+      }
+
+      .search-trigger kbd {
+        margin-left: auto;
+        padding: 1px 5px;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        color: var(--faint);
+        font-family: var(--mono);
+        font-size: 10px;
+        line-height: 1.4;
+      }
+
+      .token-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        height: 32px;
+        padding: 0 11px;
+        border: 1px solid var(--line);
+        border-radius: var(--r-md);
+        background: transparent;
+        color: var(--muted);
+        font-size: 12px;
+        cursor: pointer;
+        transition: border-color 0.18s var(--ease), color 0.18s var(--ease),
+          background 0.18s var(--ease);
+      }
+
+      .token-chip:hover {
+        border-color: var(--line-strong);
+        background: rgba(26, 23, 20, 0.035);
+        color: var(--text-soft);
+      }
+
+      .token-chip[data-authorized="true"] .dot {
+        background: var(--sage);
+      }
+
+      .token-chip[data-authorized="false"] .dot {
+        background: var(--amber);
+      }
+
+      /* ---------- 按钮与表单 ---------- */
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        height: 34px;
+        padding: 0 13px;
+        border: 1px solid var(--line-strong);
+        border-radius: var(--r-md);
+        background: transparent;
+        color: var(--text-soft);
+        font-size: 12.5px;
+        font-weight: 550;
+        white-space: nowrap;
+        cursor: pointer;
+        transition: background 0.18s var(--ease), border-color 0.18s var(--ease),
+          color 0.18s var(--ease), transform 0.18s var(--ease), box-shadow 0.18s var(--ease);
+      }
+
+      .btn:hover {
+        border-color: rgba(26, 23, 20, 0.3);
+        background: rgba(26, 23, 20, 0.04);
+        color: var(--text);
+      }
+
+      .btn:active {
+        transform: translateY(1px);
+      }
+
+      .btn:disabled {
+        opacity: 0.4;
+        cursor: default;
+        transform: none;
+      }
+
+      .btn.primary {
+        border-color: transparent;
+        background: var(--text);
+        color: #fff;
+        font-weight: 600;
+      }
+
+      .btn.primary:hover {
+        background: #000;
+        color: #fff;
+        box-shadow: 0 8px 24px rgba(210, 68, 43, 0.22);
+      }
+
+      .btn.danger {
+        border-color: rgba(195, 58, 29, 0.35);
+        color: var(--bad);
+      }
+
+      .btn.danger:hover {
+        border-color: rgba(195, 58, 29, 0.58);
+        background: rgba(195, 58, 29, 0.07);
+        color: var(--bad);
+      }
+
+      .btn.ghost {
+        border-color: transparent;
+        color: var(--muted);
+      }
+
+      .btn.ghost:hover {
+        border-color: transparent;
+        background: rgba(26, 23, 20, 0.045);
+        color: var(--text-soft);
+      }
+
+      .btn.sm {
+        height: 28px;
+        padding: 0 10px;
+        font-size: 12px;
+      }
+
+      .icon-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        padding: 0;
+        border: 1px solid transparent;
+        border-radius: var(--r-md);
+        background: transparent;
+        color: var(--muted);
+        cursor: pointer;
+        transition: background 0.18s var(--ease), color 0.18s var(--ease),
+          border-color 0.18s var(--ease);
+      }
+
+      .icon-btn:hover {
+        border-color: var(--line);
+        background: rgba(26, 23, 20, 0.05);
+        color: var(--text);
+      }
+
+      .icon-btn svg {
+        width: 14px;
+        height: 14px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.7;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      .input,
+      .select {
+        height: 34px;
+        padding: 0 11px;
+        border: 1px solid var(--line-strong);
+        border-radius: var(--r-md);
+        outline: none;
+        background: var(--panel);
+        color: var(--text);
+        font-size: 12.5px;
+        transition: border-color 0.18s var(--ease), box-shadow 0.18s var(--ease),
+          background 0.18s var(--ease);
+      }
+
+      .input::placeholder {
+        color: var(--faint);
+      }
+
+      input[type="search"]::-webkit-search-cancel-button,
+      input[type="search"]::-webkit-search-decoration {
+        -webkit-appearance: none;
+        appearance: none;
+      }
+
+      .input:focus,
+      .select:focus {
+        border-color: rgba(255, 106, 69, 0.65);
+        background: var(--ink-2);
+        box-shadow: 0 0 0 3px var(--ember-soft);
+      }
+
+      .select {
+        appearance: none;
+        padding-right: 28px;
+        background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+          linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+        background-position: calc(100% - 14px) 14px, calc(100% - 9px) 14px;
+        background-size: 5px 5px, 5px 5px;
+        background-repeat: no-repeat;
+        background-color: var(--panel);
+        cursor: pointer;
+      }
+
+      .select option {
+        background: var(--panel-2);
+        color: var(--text);
+      }
+
+      /* ---------- 页面容器 ---------- */
+
+      .content {
+        width: 100%;
+        max-width: 1420px;
+        margin: 0 auto;
+        padding: 26px clamp(18px, 2.6vw, 34px) 60px;
+      }
+
+      .readonly-banner {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 16px;
+        padding: 10px 13px;
+        border: 1px solid rgba(147, 101, 29, 0.28);
+        border-radius: var(--r-lg);
+        background: rgba(147, 101, 29, 0.07);
+        color: #7c5416;
+        font-size: 12.5px;
+      }
+
+      .readonly-banner button {
+        margin-left: auto;
+      }
+
+      .is-readonly .write-only {
+        display: none !important;
+      }
+
+      .hint {
+        color: var(--faint);
+        font-size: 11.5px;
+      }
+
+      .page-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 12px 24px;
+        margin-bottom: 20px;
+      }
+
+      .page-head .eyebrow {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 7px;
+        color: var(--ember-bright);
+        font-family: var(--mono);
+        font-size: 10px;
+        letter-spacing: 0.16em;
+        line-height: 1.4;
+        text-transform: uppercase;
+      }
+
+      .page-head .eyebrow::before {
+        content: "";
+        width: 16px;
+        height: 1px;
+        background: currentColor;
+        opacity: 0.75;
+      }
+
+      .page-head .eyebrow span {
+        color: var(--faint);
+        letter-spacing: 0.08em;
+      }
+
+      .page-head h1 {
+        font-family: var(--serif);
+        font-size: clamp(1.7rem, 2.4vw, 2.05rem);
+        font-weight: 600;
+        line-height: 1.18;
+        letter-spacing: -0.01em;
+      }
+
+      .page-head p {
+        margin-top: 6px;
+        max-width: 54em;
+        color: var(--muted);
+        font-size: 12.5px;
+      }
+
+      .page-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+
+      /* ---------- 账本式指标条 ---------- */
+
+      .ledger {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        border: 1px solid var(--line);
+        border-radius: var(--r-lg);
+        background: var(--panel);
+        overflow: hidden;
+      }
+
+      .ledger-cell {
+        position: relative;
+        padding: 16px 20px 15px;
+      }
+
+      .ledger-cell + .ledger-cell {
+        border-left: 1px solid var(--line);
+      }
+
+      .ledger-cell > span {
+        display: block;
+        color: var(--muted);
+        font-size: 11.5px;
+      }
+
+      .ledger-cell strong {
+        display: block;
+        margin-top: 2px;
+        font-family: var(--serif);
+        font-size: 32px;
+        font-weight: 600;
+        line-height: 1.15;
+        letter-spacing: -0.02em;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .ledger-cell strong em {
+        margin-left: 4px;
+        color: var(--faint);
+        font-family: var(--sans);
+        font-size: 12px;
+        font-style: normal;
+        font-weight: 450;
+        letter-spacing: 0;
+      }
+
+      .ledger-cell small {
+        display: block;
+        margin-top: 4px;
+        color: var(--faint);
+        font-size: 11px;
+      }
+
+      .ledger-cell[data-tone="ember"] strong {
+        color: var(--ember-bright);
+      }
+
+      /* ---------- 面板 ---------- */
+
+      .panel {
+        border: 1px solid var(--line);
+        border-radius: var(--r-lg);
+        background: var(--panel);
+        overflow: clip;
+      }
+
+      .panel-head {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 48px;
+        padding: 10px 16px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .panel-head h2 {
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+      }
+
+      .panel-head .hint {
+        color: var(--faint);
+        font-size: 11.5px;
+      }
+
+      .panel-head .spacer {
+        flex: 1;
+      }
+
+      .panel-body {
+        padding: 16px;
+      }
+
+      .link {
+        color: var(--ember-bright);
+        font-size: 12px;
+        font-weight: 550;
+      }
+
+      .link:hover {
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+
+      /* ---------- 概览布局 ---------- */
+
+      .overview-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.65fr) minmax(280px, 1fr);
+        gap: 14px;
+        margin-top: 14px;
+        align-items: start;
+      }
+
+      .overview-col {
+        display: grid;
+        gap: 14px;
+        min-width: 0;
+      }
+
+      /* ---------- 通道矩阵 ---------- */
+
+      .matrix-wrap {
+        overflow-x: auto;
+      }
+
+      .matrix {
+        width: 100%;
+        min-width: 620px;
+        border-collapse: collapse;
+        font-size: 12px;
+      }
+
+      .matrix th {
+        padding: 9px 16px;
+        border-bottom: 1px solid var(--line);
+        color: var(--faint);
+        font-size: 10.5px;
+        font-weight: 500;
+        letter-spacing: 0.06em;
+        text-align: left;
+        white-space: nowrap;
+      }
+
+      .matrix th:first-child {
+        width: 128px;
+      }
+
+      .matrix td {
+        padding: 13px 16px;
+        border-bottom: 1px solid var(--line);
+        vertical-align: top;
+      }
+
+      .matrix tr:last-child td {
+        border-bottom: 0;
+      }
+
+      .matrix tr:hover td {
+        background: rgba(26, 23, 20, 0.024);
+      }
+
+      .matrix tr[data-channel] td:first-child {
+        box-shadow: inset 2px 0 0 rgba(var(--channel-rgb, 131, 123, 112), 0.55);
+      }
+
+      .channel-cell {
+        display: grid;
+        gap: 3px;
+      }
+
+      .channel-name {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        color: var(--text);
+        font-family: var(--mono);
+        font-size: 12px;
+        font-weight: 600;
+      }
+
+      .channel-cell small {
+        color: var(--faint);
+        font-size: 10.5px;
+      }
+
+      .matrix-release {
+        display: grid;
+        gap: 3px;
+      }
+
+      .matrix-release strong {
+        color: var(--text);
+        font-family: var(--mono);
+        font-size: 15px;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+      }
+
+      .matrix-release span {
+        overflow: hidden;
+        max-width: 190px;
+        color: var(--faint);
+        font-family: var(--mono);
+        font-size: 10px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .matrix-release[data-missing="true"] strong {
+        color: var(--faint);
+        font-weight: 400;
+      }
+
+      .matrix-release[data-missing="true"] span {
+        opacity: 0.6;
+      }
+
+      /* ---------- 最近发布 · 小卡片 ---------- */
+
+      .mini-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        padding: 14px 16px;
+      }
+
+      .mini-card {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+        padding: 10px 11px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: #ffffff;
+        overflow: hidden;
+        cursor: pointer;
+        transition: transform 0.2s var(--ease), border-color 0.2s var(--ease),
+          box-shadow 0.2s var(--ease);
+      }
+
+      .mini-card::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(86% 130% at 4% 0%, rgba(var(--accent-rgb, 210, 68, 43), 0.11), transparent 66%);
+        pointer-events: none;
+      }
+
+      .mini-card:hover {
+        transform: translateY(-1px);
+        border-color: rgba(var(--accent-rgb, 210, 68, 43), 0.32);
+        box-shadow: 0 10px 22px -16px rgba(26, 23, 20, 0.4);
+      }
+
+      .mini-card:hover .mini-icon {
+        transform: scale(1.05);
+      }
+
+      .mini-icon {
+        position: relative;
+        flex: none;
+        width: 32px;
+        height: 32px;
+        border-radius: 9px;
+        overflow: hidden;
+        box-shadow: 0 5px 12px -7px rgba(26, 23, 20, 0.45), 0 0 0 1px rgba(26, 23, 20, 0.05);
+        transition: transform 0.2s var(--ease);
+      }
+
+      .mini-icon svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+
+      .mini-main {
+        position: relative;
+        display: grid;
+        gap: 1px;
+        flex: 1;
+        min-width: 0;
+      }
+
+      .mini-main strong {
+        overflow: hidden;
+        color: var(--text);
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .mini-main span {
+        overflow: hidden;
+        color: var(--faint);
+        font-family: var(--mono);
+        font-size: 9.5px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .mini-time {
+        position: relative;
+        flex: none;
+        align-self: flex-start;
+        padding-top: 2px;
+        color: var(--faint);
+        font-family: var(--mono);
+        font-size: 9px;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+
+      /* ---------- 类型与状态标签 ---------- */
+
+      .kind-tag {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: fit-content;
+        padding: 1px 7px;
+        border: 1px solid var(--line-strong);
+        border-radius: 4px;
+        font-family: var(--mono);
+        font-size: 9.5px;
+        font-weight: 500;
+        letter-spacing: 0.03em;
+        line-height: 17px;
+        white-space: nowrap;
+      }
+
+      .kind-tag[data-kind="plugin"] {
+        border-color: rgba(210, 68, 43, 0.32);
+        background: rgba(210, 68, 43, 0.07);
+        color: #ad371e;
+      }
+
+      .kind-tag[data-kind="skill"] {
+        border-color: rgba(47, 125, 85, 0.32);
+        background: rgba(47, 125, 85, 0.08);
+        color: var(--sage);
+      }
+
+      .kind-tag[data-kind="app"] {
+        border-color: rgba(147, 101, 29, 0.32);
+        background: rgba(147, 101, 29, 0.08);
+        color: var(--amber);
+      }
+
+      .status {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        color: var(--muted);
+        font-size: 11.5px;
+        white-space: nowrap;
+      }
+
+      .status .dot {
+        width: 5px;
+        height: 5px;
+      }
+
+      .status[data-state="published"] {
+        color: var(--sage);
+      }
+
+      .status[data-state="published"] .dot {
+        background: var(--sage);
+        box-shadow: 0 0 0 2.5px rgba(47, 125, 85, 0.16);
+      }
+
+      .status[data-state="draft"] {
+        color: var(--faint);
+      }
+
+      .status[data-state="draft"] .dot {
+        background: transparent;
+        box-shadow: inset 0 0 0 1px currentColor;
+      }
+
+      .tag {
+        display: inline-flex;
+        align-items: center;
+        padding: 1px 7px;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        background: rgba(26, 23, 20, 0.025);
+        color: var(--muted);
+        font-family: var(--mono);
+        font-size: 10px;
+        line-height: 17px;
+        white-space: nowrap;
+      }
+
+      .tag.channel-latest {
+        border-color: rgba(47, 125, 85, 0.3);
+        color: var(--sage);
+      }
+
+      .tag.channel-beta {
+        border-color: rgba(147, 101, 29, 0.3);
+        color: var(--amber);
+      }
+
+      .tag.channel-dev {
+        border-color: var(--line-strong);
+        color: var(--muted);
+      }
+
+      /* ---------- 存储构成 ---------- */
+
+      .storage-list {
+        display: grid;
+        gap: 13px;
+      }
+
+      .storage-item {
+        display: grid;
+        gap: 6px;
+      }
+
+      .storage-item-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 10px;
+        font-size: 12px;
+      }
+
+      .storage-item-head span {
+        color: var(--muted);
+      }
+
+      .storage-item-head strong {
+        color: var(--text-soft);
+        font-family: var(--mono);
+        font-size: 10.5px;
+        font-weight: 500;
+      }
+
+      .storage-track {
+        height: 4px;
+        overflow: hidden;
+        border-radius: 999px;
+        background: rgba(26, 23, 20, 0.08);
+      }
+
+      .storage-track i {
+        display: block;
+        height: 100%;
+        border-radius: inherit;
+        background: var(--ember);
+      }
+
+      .storage-item[data-kind="skill"] .storage-track i {
+        background: var(--sage);
+      }
+
+      .storage-item[data-kind="app"] .storage-track i {
+        background: var(--amber);
+      }
+
+      .storage-total {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        margin-top: 14px;
+        padding-top: 12px;
+        border-top: 1px solid var(--line);
+        color: var(--muted);
+        font-size: 11.5px;
+      }
+
+      .storage-total strong {
+        color: var(--text);
+        font-family: var(--mono);
+        font-size: 14px;
+        font-weight: 550;
+      }
+
+      /* ---------- 端点列表 ---------- */
+
+      .endpoint-list {
+        display: grid;
+      }
+
+      .endpoint {
+        display: grid;
+        grid-template-columns: 46px minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 16px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .endpoint:last-child {
+        border-bottom: 0;
+      }
+
+      .endpoint:hover {
+        background: rgba(26, 23, 20, 0.024);
+      }
+
+      .method {
+        display: inline-flex;
+        justify-content: center;
+        padding: 1px 0;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        color: var(--muted);
+        font-family: var(--mono);
+        font-size: 9.5px;
+        line-height: 17px;
+      }
+
+      .method[data-method="GET"] {
+        border-color: rgba(47, 125, 85, 0.3);
+        color: var(--sage);
+      }
+
+      .method[data-method="POST"] {
+        border-color: rgba(210, 68, 43, 0.32);
+        color: #ad371e;
+      }
+
+      .method[data-method="PATCH"] {
+        border-color: rgba(147, 101, 29, 0.32);
+        color: var(--amber);
+      }
+
+      .method[data-method="PUT"] {
+        border-color: rgba(147, 101, 29, 0.32);
+        color: var(--amber);
+      }
+
+      .method[data-method="DELETE"] {
+        border-color: rgba(195, 58, 29, 0.36);
+        color: var(--bad);
+      }
+
+      .endpoint-path {
+        overflow: hidden;
+        color: var(--text-soft);
+        font-family: var(--mono);
+        font-size: 11.5px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .endpoint-desc {
+        margin-top: 2px;
+        color: var(--faint);
+        font-size: 11px;
+      }
+
+      .quick-endpoint {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 16px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .quick-endpoint:last-child {
+        border-bottom: 0;
+      }
+
+      .quick-endpoint code {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        color: var(--text-soft);
+        font-family: var(--mono);
+        font-size: 11px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .quick-endpoint span {
+        flex: none;
+        color: var(--faint);
+        font-size: 11px;
+      }
+
+      /* ---------- 工具条 ---------- */
+
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 12px;
+      }
+
+      .toolbar .spacer {
+        flex: 1;
+      }
+
+      .toolbar .input {
+        width: 220px;
+      }
+
+      .toolbar-count {
+        color: var(--faint);
+        font-family: var(--mono);
+        font-size: 10.5px;
+        white-space: nowrap;
+      }
+
+      .seg {
+        display: inline-flex;
+        gap: 2px;
+        padding: 3px;
+        border: 1px solid var(--line);
+        border-radius: var(--r-md);
+        background: var(--panel);
+      }
+
+      .seg button {
+        height: 26px;
+        padding: 0 12px;
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        color: var(--muted);
+        font-size: 11.5px;
+        font-weight: 500;
+        cursor: pointer;
+        transition: background 0.18s var(--ease), color 0.18s var(--ease);
+      }
+
+      .seg button:hover {
+        color: var(--text-soft);
+      }
+
+      .seg button[aria-pressed="true"] {
+        background: var(--text);
+        color: #fff;
+      }
+
+      .seg button small {
+        margin-left: 4px;
+        font-family: var(--mono);
+        font-size: 9.5px;
+        opacity: 0.65;
+      }
+
+      /* ---------- 数据表 ---------- */
+
+      .table-wrap {
+        overflow-x: auto;
+      }
+
+      .table {
+        width: 100%;
+        min-width: 760px;
+        border-collapse: collapse;
+        font-size: 12.5px;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .table th {
+        padding: 10px 14px;
+        border-bottom: 1px solid var(--line);
+        color: var(--faint);
+        font-size: 10.5px;
+        font-weight: 500;
+        letter-spacing: 0.06em;
+        text-align: left;
+        white-space: nowrap;
+      }
+
+      .table th:first-child,
+      .table td:first-child {
+        padding-left: 16px;
+      }
+
+      .table th:last-child,
+      .table td:last-child {
+        padding-right: 16px;
+      }
+
+      .table td {
+        padding: 11px 14px;
+        border-bottom: 1px solid var(--line);
+        color: var(--muted);
+        vertical-align: middle;
+        white-space: nowrap;
+      }
+
+      .table tbody tr {
+        cursor: pointer;
+        transition: background 0.15s var(--ease);
+      }
+
+      .table tbody tr:last-child td {
+        border-bottom: 0;
+      }
+
+      .table tbody tr:hover {
+        background: rgba(26, 23, 20, 0.028);
+      }
+
+      .table tbody tr:hover td {
+        color: var(--text-soft);
+      }
+
+      .table .cell-num {
+        font-family: var(--mono);
+        font-size: 11px;
+      }
+
+      .table .cell-version {
+        color: var(--text-soft);
+        font-family: var(--mono);
+        font-size: 11.5px;
+      }
+
+      .row-link {
+        border: 0;
+        padding: 3px 6px;
+        border-radius: 5px;
+        background: transparent;
+        color: var(--ember-bright);
+        font-size: 11.5px;
+        font-weight: 550;
+        cursor: pointer;
+      }
+
+      .row-link:hover {
+        background: rgba(210, 68, 43, 0.08);
+      }
+
+      .row-link.danger {
+        color: var(--bad);
+      }
+
+      .row-link.danger:hover {
+        background: rgba(195, 58, 29, 0.08);
+      }
+
+      .file-cell {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .file-cell .mini-icon {
+        width: 26px;
+        height: 26px;
+        border-radius: 7px;
+      }
+
+      .file-cell strong {
+        max-width: 280px;
+        overflow: hidden;
+        color: var(--text);
+        font-family: var(--mono);
+        font-size: 11.5px;
+        font-weight: 500;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .file-cell[data-aux="true"] strong {
+        color: var(--muted);
+        font-weight: 400;
+      }
+
+      .empty {
+        padding: 44px 16px;
+        color: var(--faint);
+        font-size: 12.5px;
+        text-align: center;
+      }
+
+      /* ---------- 制品卡片 ---------- */
+
+      .card-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+        gap: 14px;
+      }
+
+      .card-grid.compact {
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 256px), 1fr));
+        gap: 12px;
+      }
+
+      .card {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        min-height: 196px;
+        padding: 16px 16px 12px;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: #ffffff;
+        overflow: hidden;
+        cursor: pointer;
+        transition: transform 0.22s var(--ease), border-color 0.22s var(--ease),
+          box-shadow 0.22s var(--ease);
+      }
+
+      .card::before {
+        content: "";
+        position: absolute;
+        inset: 0 0 auto 0;
+        height: 112px;
+        background: radial-gradient(92% 100% at 4% 0%, rgba(var(--accent-rgb, 210, 68, 43), 0.12), transparent 70%);
+        pointer-events: none;
+      }
+
+      .card:hover {
+        transform: translateY(-3px);
+        border-color: rgba(var(--accent-rgb, 210, 68, 43), 0.32);
+        box-shadow: 0 18px 36px -22px rgba(26, 23, 20, 0.45), 0 2px 6px rgba(26, 23, 20, 0.04);
+      }
+
+      .card:hover .card-icon {
+        transform: scale(1.05) rotate(-2deg);
+      }
+
+      .card-grid.compact .card {
+        min-height: 168px;
+      }
+
+      .card.is-draft {
+        background: linear-gradient(180deg, #fdfcfa 0%, #faf8f5 100%);
+      }
+
+      .card.is-draft .card-icon {
+        filter: grayscale(0.7);
+        opacity: 0.72;
+      }
+
+      .card.is-draft .card-title h3,
+      .card.is-draft .card-file {
+        color: var(--text-soft);
+      }
+
+      .card-top {
+        position: relative;
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 10px;
+      }
+
+      .card-icon {
+        flex: none;
+        width: 40px;
+        height: 40px;
+        border-radius: 10px;
+        overflow: hidden;
+        box-shadow: 0 8px 18px -10px rgba(26, 23, 20, 0.5), 0 0 0 1px rgba(26, 23, 20, 0.05);
+        transition: transform 0.22s var(--ease);
+      }
+
+      .card-icon svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+
+      .card-top-meta {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding-top: 2px;
+      }
+
+      .card-body {
+        position: relative;
+        display: grid;
+        gap: 3px;
+      }
+
+      .card-title {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        min-width: 0;
+      }
+
+      .card-title h3 {
+        min-width: 0;
+        overflow: hidden;
+        color: var(--text);
+        font-size: 15.5px;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+        line-height: 1.35;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .card-ver {
+        flex: none;
+        color: var(--faint);
+        font-family: var(--mono);
+        font-size: 10.5px;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .card-id {
+        overflow: hidden;
+        color: var(--faint);
+        font-family: var(--mono);
+        font-size: 10.5px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .card-desc {
+        display: -webkit-box;
+        min-height: 2.9em;
+        margin-top: 3px;
+        overflow: hidden;
+        color: var(--muted);
+        font-size: 12px;
+        line-height: 1.45;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+      }
+
+      .card-file {
+        display: -webkit-box;
+        min-height: 2.9em;
+        margin-top: 2px;
+        overflow: hidden;
+        color: var(--text);
+        font-family: var(--mono);
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+        line-height: 1.45;
+        overflow-wrap: anywhere;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+      }
+
+      .card-tags {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 5px;
+        margin-top: 5px;
+      }
+
+      .card-foot {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: auto;
+        padding-top: 10px;
+        border-top: 1px solid var(--line);
+      }
+
+      .card-meta {
+        min-width: 0;
+        overflow: hidden;
+        color: var(--faint);
+        font-family: var(--mono);
+        font-size: 10px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .card-actions {
+        display: flex;
+        flex: none;
+        align-items: center;
+        gap: 2px;
+        margin-left: auto;
+      }
+
+      .card .row-link {
+        padding: 3px 7px;
+        font-size: 11px;
+      }
+
+      .card-empty {
+        grid-column: 1 / -1;
+        padding: 56px 16px;
+        border: 1px dashed var(--line-strong);
+        border-radius: 16px;
+        background: rgba(26, 23, 20, 0.018);
+        color: var(--faint);
+        font-size: 12.5px;
+        text-align: center;
+      }
+
+      /* ---------- 通道页 ---------- */
+
+      .channel-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 14px;
+        margin-bottom: 14px;
+      }
+
+      .channel-card {
+        display: grid;
+        gap: 12px;
+        padding: 16px;
+        border: 1px solid var(--line);
+        border-radius: var(--r-lg);
+        background: var(--panel);
+      }
+
+      .channel-card-head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .channel-card-head strong {
+        font-family: var(--mono);
+        font-size: 13px;
+        font-weight: 600;
+      }
+
+      .channel-card-head span {
+        margin-left: auto;
+        color: var(--faint);
+        font-size: 11px;
+      }
+
+      .channel-card p {
+        color: var(--muted);
+        font-size: 11.5px;
+        line-height: 1.6;
+      }
+
+      .channel-url {
+        display: grid;
+        gap: 6px;
+        padding-top: 11px;
+        border-top: 1px solid var(--line);
+      }
+
+      .channel-url label {
+        color: var(--faint);
+        font-size: 10px;
+        letter-spacing: 0.06em;
+      }
+
+      .channel-url-row {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+      }
+
+      .channel-url-row code {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        color: var(--text-soft);
+        font-family: var(--mono);
+        font-size: 10.5px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      /* ---------- 状态页 ---------- */
+
+      .status-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr);
+        gap: 14px;
+        align-items: start;
+      }
+
+      .status-stack {
+        display: grid;
+        gap: 14px;
+      }
+
+      .health-hero {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px;
+        padding: 20px;
+      }
+
+      .health-hero .dot {
+        width: 9px;
+        height: 9px;
+      }
+
+      .health-hero strong {
+        font-size: 20px;
+        font-weight: 600;
+        letter-spacing: -0.03em;
+      }
+
+      .health-hero .health-sub {
+        flex-basis: 100%;
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      .health-hero .health-sub code {
+        color: var(--text-soft);
+        font-family: var(--mono);
+        font-size: 11px;
+      }
+
+      .kv {
+        display: grid;
+        grid-template-columns: 130px minmax(0, 1fr);
+        font-size: 12px;
+      }
+
+      .kv > div {
+        padding: 10px 16px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .kv > div:nth-last-child(-n + 2) {
+        border-bottom: 0;
+      }
+
+      .kv dt {
+        color: var(--faint);
+      }
+
+      .kv dd {
+        margin: 0;
+        color: var(--text-soft);
+        overflow-wrap: anywhere;
+      }
+
+      .kv dd code {
+        color: var(--text-soft);
+        font-family: var(--mono);
+        font-size: 11px;
+      }
+
+      .token-form {
+        display: grid;
+        gap: 10px;
+        padding: 16px;
+      }
+
+      .token-form label {
+        color: var(--faint);
+        font-size: 11px;
+      }
+
+      .token-row {
+        display: flex;
+        gap: 8px;
+      }
+
+      .token-row .input {
+        flex: 1;
+        min-width: 0;
+      }
+
+      .token-form p {
+        color: var(--faint);
+        font-size: 11px;
+        line-height: 1.65;
+      }
+
+      /* ---------- 侧边抽屉 ---------- */
+
+      .scrim {
+        position: fixed;
+        inset: 0;
+        z-index: 40;
+        background: rgba(26, 23, 20, 0.34);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.22s var(--ease);
+      }
+
+      .scrim.is-open {
+        opacity: 1;
+        pointer-events: auto;
+      }
+
+      .drawer {
+        position: fixed;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 45;
+        display: flex;
+        flex-direction: column;
+        width: min(460px, 100vw);
+        border-left: 1px solid var(--line-strong);
+        background: #ffffff;
+        box-shadow: -24px 0 60px rgba(26, 23, 20, 0.14);
+        transform: translateX(102%);
+        transition: transform 0.26s var(--ease);
+      }
+
+      .drawer.is-open {
+        transform: translateX(0);
+      }
+
+      .drawer-head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 54px;
+        padding: 10px 18px;
+        border-bottom: 1px solid var(--line);
+        background: linear-gradient(90deg, rgba(var(--drawer-accent, 210, 68, 43), 0.07), transparent 64%);
+      }
+
+      .drawer-head .spacer {
+        flex: 1;
+      }
+
+      .drawer-body {
+        flex: 1;
+        overflow-y: auto;
+        padding: 20px 18px 28px;
+      }
+
+      .drawer-title-row {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+      }
+
+      .drawer-icon {
+        flex: none;
+        width: 48px;
+        height: 48px;
+        border-radius: 12px;
+        overflow: hidden;
+        box-shadow: 0 10px 24px -12px rgba(26, 23, 20, 0.45), 0 0 0 1px rgba(26, 23, 20, 0.05);
+      }
+
+      .drawer-icon svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+
+      .drawer-title {
+        display: grid;
+        gap: 4px;
+        min-width: 0;
+      }
+
+      .drawer-title h2 {
+        font-family: var(--serif);
+        font-size: 22px;
+        font-weight: 600;
+        line-height: 1.25;
+        letter-spacing: -0.01em;
+      }
+
+      .drawer-title code {
+        color: var(--faint);
+        font-family: var(--mono);
+        font-size: 11px;
+      }
+
+      .drawer-desc {
+        margin-top: 12px;
+        color: var(--muted);
+        font-size: 12px;
+        line-height: 1.7;
+      }
+
+      .drawer-section {
+        margin-top: 22px;
+      }
+
+      .drawer-section > h3 {
+        margin-bottom: 8px;
+        color: var(--faint);
+        font-size: 10.5px;
+        font-weight: 500;
+        letter-spacing: 0.1em;
+      }
+
+      .meta-grid {
+        display: grid;
+        grid-template-columns: 92px minmax(0, 1fr);
+        border: 1px solid var(--line);
+        border-radius: var(--r-md);
+        background: rgba(26, 23, 20, 0.022);
+        font-size: 12px;
+      }
+
+      .meta-grid > span,
+      .meta-grid > div {
+        padding: 8px 11px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .meta-grid > span:nth-last-of-type(1),
+      .meta-grid > div:last-child {
+        border-bottom: 0;
+      }
+
+      .meta-grid > span {
+        color: var(--faint);
+        border-right: 1px solid var(--line);
+      }
+
+      .meta-grid > div {
+        min-width: 0;
+        overflow-wrap: anywhere;
+        color: var(--text-soft);
+      }
+
+      .meta-grid .hash {
+        font-family: var(--mono);
+        font-size: 10.5px;
+        line-height: 1.7;
+        color: var(--muted);
+      }
+
+      .url-row {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        padding: 7px 10px;
+        border: 1px solid var(--line);
+        border-radius: var(--r-md);
+        background: rgba(26, 23, 20, 0.022);
+      }
+
+      .url-row + .url-row {
+        margin-top: 6px;
+      }
+
+      .url-row code {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        color: var(--muted);
+        font-family: var(--mono);
+        font-size: 10.5px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .readme {
+        padding: 13px 14px;
+        border: 1px solid var(--line);
+        border-radius: var(--r-md);
+        background: rgba(26, 23, 20, 0.022);
+        color: var(--muted);
+        font-size: 12px;
+        line-height: 1.75;
+      }
+
+      .readme h4 {
+        margin: 0 0 4px;
+        color: var(--text);
+        font-size: 13px;
+        font-weight: 600;
+      }
+
+      .readme p + p {
+        margin-top: 8px;
+      }
+
+      .readme code {
+        padding: 1px 4px;
+        border-radius: 4px;
+        background: rgba(26, 23, 20, 0.065);
+        color: var(--text-soft);
+        font-family: var(--mono);
+        font-size: 10.5px;
+      }
+
+      .drawer-foot {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 12px 18px;
+        border-top: 1px solid var(--line);
+        background: #fbfaf8;
+      }
+
+      .drawer-foot .spacer {
+        flex: 1;
+      }
+
+      /* ---------- 弹窗 ---------- */
+
+      .modal-layer {
+        position: fixed;
+        inset: 0;
+        z-index: 60;
+        display: flex;
+        align-items: flex-start;
+        justify-content: center;
+        padding: clamp(16px, 6vh, 72px) 16px 24px;
+        background: rgba(26, 23, 20, 0.38);
+        overflow-y: auto;
+      }
+
+      .modal {
+        width: min(640px, 100%);
+        border: 1px solid var(--line-strong);
+        border-radius: var(--r-xl);
+        background: #ffffff;
+        box-shadow: 0 32px 90px rgba(26, 23, 20, 0.2);
+        overflow: hidden;
+      }
+
+      .modal.sm {
+        width: min(420px, 100%);
+      }
+
+      .modal-head {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 15px 18px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .modal-head h2 {
+        font-size: 15px;
+        font-weight: 600;
+        letter-spacing: -0.015em;
+      }
+
+      .modal-head .spacer {
+        flex: 1;
+      }
+
+      .modal-body {
+        padding: 18px;
+      }
+
+      .modal-foot {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 12px 18px;
+        border-top: 1px solid var(--line);
+        background: rgba(26, 23, 20, 0.025);
+      }
+
+      .modal-foot .spacer {
+        flex: 1;
+      }
+
+      /* ---------- 上传弹窗 ---------- */
+
+      .upload-head {
+        align-items: flex-start;
+        padding: 16px 18px 15px;
+        background: linear-gradient(96deg, rgba(var(--upload-accent, 210, 68, 43), 0.09), transparent 68%);
+      }
+
+      .upload-icon {
+        flex: none;
+        width: 40px;
+        height: 40px;
+        border-radius: 10px;
+        overflow: hidden;
+        box-shadow: 0 8px 18px -10px rgba(26, 23, 20, 0.5), 0 0 0 1px rgba(26, 23, 20, 0.05);
+      }
+
+      .upload-icon svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+
+      .upload-head-title {
+        display: grid;
+        gap: 3px;
+        min-width: 0;
+        padding-top: 3px;
+      }
+
+      .upload-head-title h2 {
+        font-family: var(--serif);
+        font-size: 18px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+        line-height: 1.3;
+      }
+
+      .upload-head-title p {
+        color: var(--muted);
+        font-size: 11.5px;
+        line-height: 1.5;
+      }
+
+      .upload-menu {
+        position: fixed;
+        z-index: 80;
+        width: min(276px, calc(100vw - 24px));
+        padding: 6px;
+        border: 1px solid var(--line-strong);
+        border-radius: 14px;
+        background: #ffffff;
+        box-shadow: 0 22px 50px -18px rgba(26, 23, 20, 0.35), 0 2px 6px rgba(26, 23, 20, 0.06);
+      }
+
+      .upload-menu-item {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        width: 100%;
+        padding: 8px 9px;
+        border: 0;
+        border-radius: 10px;
+        background: transparent;
+        text-align: left;
+        cursor: pointer;
+        transition: background 0.15s var(--ease);
+      }
+
+      .upload-menu-item:hover {
+        background: rgba(26, 23, 20, 0.045);
+      }
+
+      .upload-menu-icon {
+        flex: none;
+        width: 32px;
+        height: 32px;
+        border-radius: 9px;
+        overflow: hidden;
+        box-shadow: 0 6px 14px -8px rgba(26, 23, 20, 0.5), 0 0 0 1px rgba(26, 23, 20, 0.05);
+      }
+
+      .upload-menu-icon svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+
+      .upload-menu-main {
+        display: grid;
+        gap: 1px;
+        min-width: 0;
+      }
+
+      .upload-menu-main strong {
+        color: var(--text);
+        font-size: 12.5px;
+        font-weight: 600;
+      }
+
+      .upload-menu-main small {
+        overflow: hidden;
+        color: var(--faint);
+        font-size: 10.5px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .upload-form {
+        display: grid;
+        gap: 13px;
+      }
+
+      .upload-form .form-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 12px;
+      }
+
+      .field {
+        display: grid;
+        gap: 5px;
+        min-width: 0;
+      }
+
+      .field > span {
+        color: var(--muted);
+        font-size: 11px;
+      }
+
+      .field .input,
+      .field .select {
+        width: 100%;
+      }
+
+      .field-hint {
+        color: var(--faint);
+        font-size: 10.5px;
+        line-height: 1.6;
+      }
+
+      .dropzone {
+        position: relative;
+        display: grid;
+        justify-items: center;
+        gap: 5px;
+        padding: 24px 16px;
+        border: 1px dashed var(--line-strong);
+        border-radius: var(--r-lg);
+        background: rgba(26, 23, 20, 0.022);
+        text-align: center;
+        cursor: pointer;
+        transition: border-color 0.18s var(--ease), background 0.18s var(--ease);
+      }
+
+      .dropzone:hover,
+      .dropzone.is-drag {
+        border-color: rgba(255, 106, 69, 0.6);
+        background: rgba(226, 69, 43, 0.055);
+      }
+
+      .dropzone svg {
+        width: 22px;
+        height: 22px;
+        fill: none;
+        stroke: var(--muted);
+        stroke-width: 1.5;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      .dropzone strong {
+        color: var(--text-soft);
+        font-size: 12.5px;
+        font-weight: 550;
+      }
+
+      .dropzone span {
+        color: var(--faint);
+        font-size: 11px;
+      }
+
+      .dropzone input {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        opacity: 0;
+        cursor: pointer;
+      }
+
+      .picked {
+        display: grid;
+        gap: 6px;
+      }
+
+      .picked-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 7px 10px;
+        border: 1px solid var(--line);
+        border-radius: var(--r-md);
+        background: rgba(26, 23, 20, 0.025);
+        font-size: 11.5px;
+      }
+
+      .picked-item strong {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        color: var(--text-soft);
+        font-family: var(--mono);
+        font-size: 11px;
+        font-weight: 500;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .picked-item span {
+        flex: none;
+        color: var(--faint);
+        font-family: var(--mono);
+        font-size: 10px;
+      }
+
+      .form-error {
+        display: flex;
+        gap: 6px;
+        color: var(--bad);
+        font-size: 11.5px;
+      }
+
+      .upload-progress {
+        display: grid;
+        gap: 11px;
+        padding: 14px;
+        border: 1px solid var(--line);
+        border-radius: var(--r-lg);
+        background: rgba(26, 23, 20, 0.022);
+      }
+
+      .upload-progress-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+        font-size: 12px;
+      }
+
+      .upload-progress-head span:first-child {
+        overflow: hidden;
+        color: var(--text-soft);
+        font-family: var(--mono);
+        font-size: 11px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .upload-progress-head span:last-child {
+        flex: none;
+        color: var(--ember-bright);
+        font-family: var(--mono);
+        font-size: 11px;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .lanes {
+        display: grid;
+        gap: 7px;
+      }
+
+      .lane {
+        display: grid;
+        grid-template-columns: 58px minmax(0, 1fr);
+        align-items: center;
+        gap: 9px;
+      }
+
+      .lane span {
+        color: var(--faint);
+        font-family: var(--mono);
+        font-size: 9.5px;
+      }
+
+      .lane-track {
+        height: 3px;
+        overflow: hidden;
+        border-radius: 999px;
+        background: rgba(26, 23, 20, 0.09);
+      }
+
+      .lane-track i {
+        display: block;
+        width: 0%;
+        height: 100%;
+        border-radius: inherit;
+        background: var(--ember-bright);
+        transition: width 80ms linear;
+      }
+
+      .upload-progress[data-state="processing"] .lane-track i {
+        background: var(--amber);
+      }
+
+      .upload-progress p {
+        color: var(--faint);
+        font-size: 11px;
+      }
+
+      /* ---------- 搜索 ---------- */
+
+      .search-modal {
+        width: min(560px, 100%);
+      }
+
+      .search-modal .modal-body {
+        padding: 12px 12px 8px;
+      }
+
+      .search-field {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0 4px 10px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .search-field svg {
+        flex: none;
+        width: 15px;
+        height: 15px;
+        fill: none;
+        stroke: var(--muted);
+        stroke-width: 1.7;
+        stroke-linecap: round;
+      }
+
+      .search-field input {
+        flex: 1;
+        min-width: 0;
+        height: 32px;
+        border: 0;
+        outline: none;
+        background: transparent;
+        color: var(--text);
+        font-size: 14px;
+      }
+
+      .search-field input::placeholder {
+        color: var(--faint);
+      }
+
+      .search-results {
+        display: grid;
+        max-height: min(340px, 48vh);
+        margin-top: 6px;
+        overflow-y: auto;
+      }
+
+      .search-result {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 9px 8px;
+        border: 0;
+        border-radius: var(--r-md);
+        background: transparent;
+        text-align: left;
+        cursor: pointer;
+      }
+
+      .search-result:hover {
+        background: rgba(26, 23, 20, 0.045);
+      }
+
+      .search-result .mini-icon {
+        width: 30px;
+        height: 30px;
+        border-radius: 8px;
+      }
+
+      .search-result-main {
+        display: grid;
+        flex: 1;
+        gap: 1px;
+        min-width: 0;
+      }
+
+      .search-result-main strong {
+        overflow: hidden;
+        color: var(--text);
+        font-size: 12.5px;
+        font-weight: 550;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .search-result-main small {
+        color: var(--faint);
+        font-family: var(--mono);
+        font-size: 9.5px;
+      }
+
+      .search-result-ver {
+        flex: none;
+        color: var(--faint);
+        font-family: var(--mono);
+        font-size: 10.5px;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .search-empty {
+        padding: 24px 8px;
+        color: var(--faint);
+        font-size: 12px;
+        text-align: center;
+      }
+
+      .search-foot {
+        display: flex;
+        gap: 12px;
+        padding: 8px 12px;
+        border-top: 1px solid var(--line);
+        color: var(--faint);
+        font-size: 10.5px;
+      }
+
+      .search-foot kbd {
+        margin-right: 4px;
+        padding: 0 4px;
+        border: 1px solid var(--line);
+        border-radius: 3px;
+        font-family: var(--mono);
+        font-size: 9.5px;
+      }
+
+      /* ---------- Toast ---------- */
+
+      .toast {
+        position: fixed;
+        right: 24px;
+        bottom: 24px;
+        z-index: 80;
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        max-width: min(360px, calc(100vw - 32px));
+        padding: 11px 14px;
+        border: 1px solid var(--line-strong);
+        border-left: 3px solid var(--ember-bright);
+        border-radius: var(--r-lg);
+        background: var(--raised);
+        color: var(--text);
+        font-size: 12.5px;
+        box-shadow: 0 18px 50px rgba(26, 23, 20, 0.18);
+      }
+
+      .toast[data-tone="ok"] {
+        border-left-color: var(--sage);
+      }
+
+      .toast[data-tone="bad"] {
+        border-left-color: var(--bad);
+      }
+
+      /* ---------- 响应式 ---------- */
+
+      @media (max-width: 1080px) {
+        .app {
+          grid-template-columns: minmax(0, 1fr);
+        }
+
+        .rail {
+          position: fixed;
+          inset: 0 auto 0 0;
+          z-index: 50;
+          width: var(--rail-w);
+          transform: translateX(-102%);
+          transition: transform 0.24s var(--ease);
+        }
+
+        .rail.is-open {
+          transform: translateX(0);
+        }
+
+        .menu-toggle {
+          display: inline-flex;
+        }
+
+        .overview-grid,
+        .status-grid {
+          grid-template-columns: minmax(0, 1fr);
+        }
+
+        .channel-grid {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+
+      @media (max-width: 760px) {
+        .topbar {
+          gap: 8px;
+        }
+
+        .search-trigger {
+          width: 32px;
+          padding: 0;
+          justify-content: center;
+        }
+
+        .search-trigger span,
+        .search-trigger kbd {
+          display: none;
+        }
+
+        .token-chip {
+          display: none;
+        }
+
+        .ledger {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .ledger-cell:nth-child(3) {
+          border-left: 0;
+        }
+
+        .ledger-cell:nth-child(n + 3) {
+          border-top: 1px solid var(--line);
+        }
+
+        .mini-grid {
+          grid-template-columns: minmax(0, 1fr);
+        }
+
+        .toolbar .input {
+          flex: 1;
+          width: auto;
+          min-width: 140px;
+        }
+
+        .drawer {
+          width: 100vw;
+        }
+
+        .toast {
+          right: 16px;
+          bottom: 16px;
+          left: 16px;
+          max-width: none;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+
+        *,
+        *::before,
+        *::after {
+          transition-duration: 0.01ms !important;
+          animation-duration: 0.01ms !important;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <div class="app">
+      <aside class="rail" id="rail">
+        <a class="brand" href="#/overview" aria-label="Vulkara Store 概览">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0.00 -83.00 379.88 84.90" width="379.88" height="84.9" aria-hidden="true">
+            <path d="M21.3 -75.4 39.5 -29.5 57.80 -75.4H79.10L47.30 0.0H31.70L0.0 -75.4ZM91.48 -51.30V-22.40Q91.48 -12.9 100.68 -12.9Q109.88 -12.9 109.88 -22.40V-51.30H127.98V-18.90Q127.98 -8.5 121.13 -3.3Q114.28 1.90 100.68 1.90Q87.08 1.90 80.23 -3.3Q73.38 -8.5 73.38 -18.90V-51.30ZM151.38 -83.0V0.0H133.28V-83.0ZM174.88 -83.0V-32.80L193.88 -51.30H218.68L192.98 -27.6L220.18 0.0H194.78L174.88 -20.90V0.0H156.78V-83.0ZM229.98 -25.8Q229.98 -23.3 230.88 -21.15Q231.78 -19.0 233.33 -17.4Q234.88 -15.8 237.03 -14.9Q239.18 -14.0 241.68 -14.0Q244.08 -14.0 246.23 -14.9Q248.38 -15.8 249.93 -17.4Q251.48 -19.0 252.43 -21.1Q253.38 -23.20 253.38 -25.6Q253.38 -28.0 252.43 -30.15Q251.48 -32.30 249.93 -33.90Q248.38 -35.5 246.23 -36.40Q244.08 -37.30 241.68 -37.30Q239.18 -37.30 237.03 -36.40Q234.88 -35.5 233.33 -33.90Q231.78 -32.30 230.88 -30.25Q229.98 -28.20 229.98 -25.8ZM252.78 -51.30H270.98V0.0H252.78V-5.7Q246.98 1.6 237.08 1.6Q231.48 1.6 226.78 -0.45Q222.08 -2.5 218.58 -6.2Q215.08 -9.9 213.13 -14.90Q211.18 -19.90 211.18 -25.8Q211.18 -31.3 213.08 -36.25Q214.98 -41.2 218.38 -44.90Q221.78 -48.6 226.48 -50.75Q231.18 -52.90 236.88 -52.90Q246.48 -52.90 252.78 -46.2ZM276.28 -51.30H294.38V-42.90Q297.28 -47.5 301.48 -49.95Q305.68 -52.40 311.28 -52.40Q311.98 -52.40 312.83 -52.40Q313.68 -52.40 314.78 -52.2V-34.9Q311.18 -36.7 306.98 -36.7Q300.68 -36.7 297.53 -32.95Q294.38 -29.20 294.38 -22.0V0.0H276.28Z M 338.88 -25.8 Q 338.88 -23.3 339.78 -21.15 Q 340.68 -19.0 342.23 -17.4 Q 343.78 -15.8 345.93 -14.9 Q 348.08 -14.0 350.58 -14.0 Q 352.98 -14.0 355.13 -14.9 Q 357.28 -15.8 358.83 -17.4 Q 360.38 -19.0 361.33 -21.1 Q 362.28 -23.20 362.28 -25.6 Q 362.28 -28.0 361.33 -30.15 Q 360.38 -32.30 358.83 -33.90 Q 357.28 -35.5 355.13 -36.40 Q 352.98 -37.30 350.58 -37.30 Q 348.08 -37.30 345.93 -36.40 Q 343.78 -35.5 342.23 -33.90 Q 340.68 -32.30 339.78 -30.25 Q 338.88 -28.20 338.88 -25.8 Z M 361.68 -51.30 H 379.88 V 0.0 H 361.68 V -5.7 Q 355.88 1.6 345.98 1.6 Q 340.38 1.6 335.68 -0.45 Q 330.98 -2.5 327.48 -6.2 Q 323.98 -9.9 322.03 -14.90 Q 320.08 -19.90 320.08 -25.8 Q 320.08 -31.3 321.98 -36.25 Q 323.88 -41.2 327.28 -44.90 Q 330.68 -48.6 335.38 -50.75 Q 340.08 -52.90 345.78 -52.90 Q 355.38 -52.90 361.68 -46.2 Z" fill="#d2442b"/>
+          </svg>
+          <span class="brand-tag">Store</span>
+        </a>
+        <p class="rail-note">分发管理</p>
+
+        <nav class="rail-nav" aria-label="主导航">
+          <div class="nav-group">
+            <span>工作台</span>
+            <a class="nav-item" href="#/overview" data-page="overview">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+              概览
+            </a>
+          </div>
+          <div class="nav-group">
+            <span>制品</span>
+            <a class="nav-item" href="#/plugins" data-page="plugins">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 20.2 7v10L12 21.2 3.8 17V7L12 2.8Z"/><path d="M3.8 7 12 11.3 20.2 7M12 11.3v9.9"/></svg>
+              插件
+              <span class="nav-count" id="count-plugin"></span>
+            </a>
+            <a class="nav-item" href="#/skills" data-page="skills">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2v5.3M12 15.5v5.3M3.2 12h5.3M15.5 12h5.3M6 6l3.4 3.4M14.6 14.6 18 18M18 6l-3.4 3.4M9.4 14.6 6 18"/></svg>
+              技能
+              <span class="nav-count" id="count-skill"></span>
+            </a>
+            <a class="nav-item" href="#/apps" data-page="apps">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
+              安装包
+              <span class="nav-count" id="count-app"></span>
+            </a>
+          </div>
+          <div class="nav-group">
+            <span>分发</span>
+            <a class="nav-item" href="#/channels" data-page="channels">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="12" r="2.5"/><circle cx="18.5" cy="6" r="2.5"/><circle cx="18.5" cy="18" r="2.5"/><path d="M8 12h4.2M10.2 11.2l6-4.2M10.2 12.8l6 4.2"/></svg>
+              分发通道
+            </a>
+            <a class="nav-item" href="#/endpoints" data-page="endpoints">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 14.5 14.5 9.5M7.8 10.2 5.6 12.4a3.8 3.8 0 0 0 5.4 5.4l2.2-2.2M16.2 13.8l2.2-2.2a3.8 3.8 0 0 0-5.4-5.4l-2.2 2.2"/></svg>
+              接入端点
+            </a>
+          </div>
+          <div class="nav-group">
+            <span>系统</span>
+            <a class="nav-item" href="#/status" data-page="status">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2.2-6.5L13.4 18l2.2-6H21"/></svg>
+              服务状态
+            </a>
+          </div>
+        </nav>
+
+        <div class="rail-foot">
+          <button type="button" class="rail-status" id="health-chip" title="查看服务状态">
+            <span class="dot live"></span>
+            服务在线
+            <span class="rail-status-value">v0.1.0</span>
+          </button>
+          <button type="button" class="rail-status" id="rail-token" data-action="open-token" title="管理令牌">
+            <span class="dot live" id="rail-token-dot"></span>
+            <span id="rail-token-label">管理令牌已授权</span>
+            <span class="rail-status-value" id="rail-token-value">ADMIN</span>
+          </button>
+        </div>
+      </aside>
+
+      <div class="main">
+        <header class="topbar">
+          <button type="button" class="menu-toggle" id="menu-toggle" aria-label="打开导航">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+          </button>
+          <nav class="crumb" id="crumb" aria-label="当前位置">
+            <span>分发服务</span><i>/</i><b>概览</b>
+          </nav>
+          <div class="topbar-spacer"></div>
+          <button type="button" class="search-trigger" id="search-trigger" aria-label="搜索制品">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+            <span>搜索制品</span>
+            <kbd>/</kbd>
+          </button>
+          <button type="button" class="btn primary write-only" id="top-upload" data-action="open-upload">上传制品</button>
+          <button type="button" class="token-chip" id="token-chip" data-action="open-token" data-authorized="true">
+            <span class="dot"></span>
+            <span id="token-chip-label">已授权</span>
+          </button>
+        </header>
+
+        <main class="content">
+          <div class="readonly-banner" id="readonly-banner" hidden>
+            <span class="dot amber"></span>
+            <span>只读模式：当前可以浏览目录和详情，输入管理令牌后可上传、下架与删除。</span>
+            <button type="button" class="btn sm" data-action="open-token">输入管理令牌</button>
+          </div>
+
+          <!-- ============ 概览 ============ -->
+          <section class="view" data-view="overview" hidden>
+            <header class="page-head">
+              <div>
+                <div class="eyebrow">Distribution Desk <span>/ 分发中枢</span></div>
+                <h1>分发总览</h1>
+                <p>插件、技能与安装包在这里统一发布，客户端从目录和更新 feed 拉取。</p>
+              </div>
+              <div class="page-actions">
+                <a class="btn" href="#/endpoints">查看接入端点</a>
+                <button type="button" class="btn primary write-only" data-action="open-upload">上传制品</button>
+              </div>
+            </header>
+
+            <section class="ledger" id="overview-ledger" aria-label="分发概况"></section>
+
+            <div class="overview-grid">
+              <div class="overview-col">
+                <section class="panel">
+                  <div class="panel-head">
+                    <h2>通道矩阵</h2>
+                    <span class="hint">每个平台当前生效的版本</span>
+                    <span class="spacer"></span>
+                    <a class="link" href="#/channels">全部分发通道</a>
+                  </div>
+                  <div class="matrix-wrap" id="overview-matrix"></div>
+                </section>
+
+                <section class="panel">
+                  <div class="panel-head">
+                    <h2>最近发布</h2>
+                    <span class="hint">按上传时间倒序</span>
+                    <span class="spacer"></span>
+                    <a class="link" href="#/plugins">查看制品</a>
+                  </div>
+                  <div class="mini-grid" id="overview-recent"></div>
+                </section>
+              </div>
+
+              <div class="overview-col">
+                <section class="panel">
+                  <div class="panel-head">
+                    <h2>接入端点</h2>
+                    <span class="spacer"></span>
+                    <a class="link" href="#/endpoints">全部</a>
+                  </div>
+                  <div id="overview-endpoints"></div>
+                </section>
+
+                <section class="panel">
+                  <div class="panel-head">
+                    <h2>存储构成</h2>
+                    <span class="hint">已发布制品占用</span>
+                  </div>
+                  <div class="panel-body">
+                    <div class="storage-list" id="overview-storage"></div>
+                    <div class="storage-total">
+                      <span>全部制品</span>
+                      <strong id="overview-storage-total"></strong>
+                    </div>
+                  </div>
+                </section>
+              </div>
+            </div>
+          </section>
+
+          <!-- ============ 插件 ============ -->
+          <section class="view" data-view="plugins" hidden>
+            <header class="page-head">
+              <div>
+                <div class="eyebrow">Plugins <span>/ 能力扩展</span></div>
+                <h1>插件</h1>
+                <p>以 .vkx 包分发。id 与版本由包内 METAINF 决定，同一版本只允许发布一次。</p>
+              </div>
+              <div class="page-actions">
+                <button type="button" class="btn primary write-only" data-action="open-upload" data-kind="plugin">上传插件</button>
+              </div>
+            </header>
+            <div class="toolbar">
+              <input class="input" type="search" id="plugin-search" placeholder="搜索名称或 id" autocomplete="off" aria-label="搜索插件" />
+              <select class="select" id="plugin-status" aria-label="发布状态">
+                <option value="all">全部状态</option>
+                <option value="published">已发布</option>
+                <option value="draft">已下架</option>
+              </select>
+              <span class="spacer"></span>
+              <span class="toolbar-count" id="plugin-count"></span>
+            </div>
+            <div class="card-grid" id="plugin-cards"></div>
+          </section>
+
+          <!-- ============ 技能 ============ -->
+          <section class="view" data-view="skills" hidden>
+            <header class="page-head">
+              <div>
+                <div class="eyebrow">Skills <span>/ 智能技能</span></div>
+                <h1>技能</h1>
+                <p>单个 SKILL.md 即一个技能版本；目录内联正文，客户端无需另行下载。</p>
+              </div>
+              <div class="page-actions">
+                <button type="button" class="btn primary write-only" data-action="open-upload" data-kind="skill">上传技能</button>
+              </div>
+            </header>
+            <div class="toolbar">
+              <input class="input" type="search" id="skill-search" placeholder="搜索名称或 id" autocomplete="off" aria-label="搜索技能" />
+              <select class="select" id="skill-status" aria-label="发布状态">
+                <option value="all">全部状态</option>
+                <option value="published">已发布</option>
+                <option value="draft">已下架</option>
+              </select>
+              <span class="spacer"></span>
+              <span class="toolbar-count" id="skill-count"></span>
+            </div>
+            <div class="card-grid" id="skill-cards"></div>
+          </section>
+
+          <!-- ============ 安装包 ============ -->
+          <section class="view" data-view="apps" hidden>
+            <header class="page-head">
+              <div>
+                <div class="eyebrow">Installers <span>/ 桌面构建</span></div>
+                <h1>安装包</h1>
+                <p>按通道与平台分发桌面构建。同名文件会覆盖，latest 只认各平台 semver 最大的版本。</p>
+              </div>
+              <div class="page-actions">
+                <button type="button" class="btn primary write-only" data-action="open-upload" data-kind="app">上传文件</button>
+              </div>
+            </header>
+            <div class="toolbar">
+              <div class="seg" id="app-channel-seg" role="group" aria-label="通道筛选"></div>
+              <input class="input" type="search" id="app-search" placeholder="搜索文件或版本" autocomplete="off" aria-label="搜索安装包" />
+              <select class="select" id="app-status" aria-label="发布状态">
+                <option value="all">全部状态</option>
+                <option value="published">已发布</option>
+                <option value="draft">已下架</option>
+              </select>
+              <span class="spacer"></span>
+              <span class="toolbar-count" id="app-count"></span>
+            </div>
+            <div class="card-grid compact" id="app-cards"></div>
+          </section>
+
+          <!-- ============ 分发通道 ============ -->
+          <section class="view" data-view="channels" hidden>
+            <header class="page-head">
+              <div>
+                <div class="eyebrow">Channels <span>/ 更新轨道</span></div>
+                <h1>分发通道</h1>
+                <p>更新 feed、下载清单与通道矩阵都从这里的构建文件生成。</p>
+              </div>
+              <div class="page-actions">
+                <a class="btn" href="#/apps">管理安装包</a>
+              </div>
+            </header>
+
+            <div class="channel-grid" id="channel-cards"></div>
+
+            <section class="panel">
+              <div class="panel-head">
+                <h2>通道矩阵</h2>
+                <span class="hint">每个通道、每个平台当前生效的版本</span>
+              </div>
+              <div class="matrix-wrap" id="channel-matrix"></div>
+            </section>
+
+            <section class="panel" style="margin-top: 14px">
+              <div class="panel-head">
+                <h2>构建记录</h2>
+                <span class="hint">所有通道下的安装包与附属文件</span>
+              </div>
+              <div class="table-wrap" id="channel-history"></div>
+            </section>
+          </section>
+
+          <!-- ============ 接入端点 ============ -->
+          <section class="view" data-view="endpoints" hidden>
+            <header class="page-head">
+              <div>
+                <div class="eyebrow">Endpoints <span>/ 接入面</span></div>
+                <h1>接入端点</h1>
+                <p>客户端、安装器与更新器实际访问的地址。只读接口匿名开放，管理接口需要 Bearer 令牌。</p>
+              </div>
+            </header>
+
+            <div class="overview-grid" style="margin-top: 0">
+              <div class="overview-col">
+                <section class="panel">
+                  <div class="panel-head">
+                    <h2>只读 API</h2>
+                    <span class="hint">匿名可读 · 开启 CORS · 支持 ETag / Range</span>
+                  </div>
+                  <div class="endpoint-list" id="endpoint-public"></div>
+                </section>
+              </div>
+              <div class="overview-col">
+                <section class="panel">
+                  <div class="panel-head">
+                    <h2>管理 API</h2>
+                    <span class="hint">Authorization: Bearer</span>
+                  </div>
+                  <div class="endpoint-list" id="endpoint-admin"></div>
+                </section>
+
+                <section class="panel">
+                  <div class="panel-head">
+                    <h2>接入地址</h2>
+                    <span class="hint">STORE_PUBLIC_URL</span>
+                  </div>
+                  <div class="quick-endpoint">
+                    <span>目录</span>
+                    <code>/api/v1/catalog</code>
+                    <button type="button" class="icon-btn" data-copy="/api/v1/catalog" aria-label="复制目录地址">
+                      <svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+                    </button>
+                  </div>
+                  <div class="quick-endpoint">
+                    <span>更新源</span>
+                    <code>/api/v1/updates/latest/</code>
+                    <button type="button" class="icon-btn" data-copy="/api/v1/updates/latest/" aria-label="复制更新源地址">
+                      <svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+                    </button>
+                  </div>
+                  <div class="quick-endpoint">
+                    <span>下载清单</span>
+                    <code>/api/v1/apps/latest</code>
+                    <button type="button" class="icon-btn" data-copy="/api/v1/apps/latest" aria-label="复制下载清单地址">
+                      <svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+                    </button>
+                  </div>
+                </section>
+              </div>
+            </div>
+          </section>
+
+          <!-- ============ 服务状态 ============ -->
+          <section class="view" data-view="status" hidden>
+            <header class="page-head">
+              <div>
+                <div class="eyebrow">Service <span>/ 运行状态</span></div>
+                <h1>服务状态</h1>
+                <p>服务健康、运行参数与当前浏览器保存的管理令牌。</p>
+              </div>
+            </header>
+
+            <div class="status-grid">
+              <div class="status-stack">
+                <section class="panel">
+                  <div class="health-hero">
+                    <span class="dot live" id="health-dot"></span>
+                    <strong id="health-title">服务在线</strong>
+                    <span class="spacer"></span>
+                    <button type="button" class="btn sm" id="health-check">重新检测</button>
+                    <p class="health-sub">
+                      存活检查 <code>GET /api/v1/health</code> · 最近检测 <span id="health-time">2026-12-25 10:42:18</span> · 耗时
+                      <span id="health-latency">8 ms</span>
+                    </p>
+                  </div>
+                </section>
+
+                <section class="panel">
+                  <div class="panel-head">
+                    <h2>运行参数</h2>
+                    <span class="hint">由服务环境变量决定，修改后重启生效</span>
+                  </div>
+                  <dl class="kv">
+                    <div><dt>公开地址</dt></div>
+                    <div><dd>未设置（返回相对路径）</dd></div>
+                    <div><dt>数据目录</dt></div>
+                    <div><dd><code>./data</code> · SQLite + 制品文件</dd></div>
+                    <div><dt>单文件上限</dt></div>
+                    <div><dd><code>1024 MB</code></dd></div>
+                    <div><dt>分块上传</dt></div>
+                    <div><dd>超过 <code>16 MB</code> 自动切换 · 4 路并发 · 每片 <code>8 MB</code></dd></div>
+                    <div><dt>下载并发上限</dt></div>
+                    <div><dd>Tomcat 线程池 <code>400</code></dd></div>
+                    <div><dt>只读 CORS</dt></div>
+                    <div><dd><code>/api/v1/**</code> 开放 <code>GET / HEAD / OPTIONS</code></dd></div>
+                  </dl>
+                </section>
+              </div>
+
+              <div class="status-stack">
+                <section class="panel">
+                  <div class="panel-head">
+                    <h2>管理令牌</h2>
+                    <span class="spacer"></span>
+                    <span class="status" id="status-token-state" data-state="published"><span class="dot"></span>已授权</span>
+                  </div>
+                  <div class="token-form">
+                    <label for="status-token">STORE_ADMIN_TOKEN</label>
+                    <div class="token-row">
+                      <input class="input" type="password" id="status-token" placeholder="输入管理令牌" autocomplete="off" spellcheck="false" />
+                      <button type="button" class="btn primary" id="status-token-save">保存</button>
+                    </div>
+                    <p>令牌只保存在当前浏览器的 localStorage 中，以 <code>Authorization: Bearer</code> 发送。留空保存会切换到只读浏览。</p>
+                  </div>
+                </section>
+
+                <section class="panel">
+                  <div class="panel-head">
+                    <h2>其他凭据</h2>
+                  </div>
+                  <dl class="kv">
+                    <div><dt>下载令牌</dt></div>
+                    <div><dd><code>STORE_DOWNLOAD_TOKEN</code> · 仅由服务端持有</dd></div>
+                    <div><dt>跨机令牌</dt></div>
+                    <div><dd><code>STORE_FLEET_TOKEN</code> · 仅由服务端持有</dd></div>
+                  </dl>
+                </section>
+              </div>
+            </div>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <div class="scrim" id="rail-scrim"></div>
+    <div class="scrim" id="drawer-scrim"></div>
+
+    <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+      <header class="drawer-head">
+        <span class="kind-tag" id="drawer-kind" data-kind="plugin">插件</span>
+        <span class="status" id="drawer-status" data-state="published"><span class="dot"></span>已发布</span>
+        <span class="spacer"></span>
+        <button type="button" class="icon-btn" id="drawer-close" aria-label="关闭详情">
+          <svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </header>
+      <div class="drawer-body" id="drawer-body"></div>
+      <footer class="drawer-foot" id="drawer-foot"></footer>
+    </aside>
+
+    <!-- 上传插件弹窗 -->
+    <div class="modal-layer" id="upload-plugin-modal" data-upload-modal="plugin" hidden style="--upload-accent: 210, 68, 43">
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="upload-plugin-title">
+        <header class="modal-head upload-head">
+          <span class="upload-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="7" fill="#d2442b"/><path d="M12 5.2 18 8.4v7.2L12 18.8 6 15.6V8.4Z" fill="#fff" fill-opacity=".94"/><path d="M6 8.4 12 11.6l6-3.2M12 11.6v7.2" fill="none" stroke="#d2442b" stroke-width="1.3" stroke-linejoin="round"/></svg></span>
+          <div class="upload-head-title">
+            <h2 id="upload-plugin-title">上传插件</h2>
+            <p>把新的 .vkx 包交给分发服务，客户端目录会立刻看到它。</p>
+          </div>
+          <span class="spacer"></span>
+          <button type="button" class="icon-btn" data-upload-close aria-label="关闭上传窗口">
+            <svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>
+          </button>
+        </header>
+        <div class="modal-body">
+          <form class="upload-form" id="upload-plugin-form" novalidate>
+            <div data-upload-fields>
+              <div class="field">
+                <span>插件包（.vkx）</span>
+                <label class="dropzone">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7.5 8.5 12 4l4.5 4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+                  <strong>拖入 .vkx 包，或点击选择</strong>
+                  <span>id 与版本从包内 METAINF 读取，上传时逐项校验包内文件哈希</span>
+                  <input type="file" accept=".vkx" />
+                </label>
+                <div class="picked" data-picked></div>
+                <span class="field-hint">同一 id 与版本只允许发布一次；命名示例 <code>vulkara.dbro-0.5.0.vkx</code>。</span>
+              </div>
+            </div>
+            <div class="upload-progress" data-upload-progress hidden data-state="uploading">
+              <div class="upload-progress-head">
+                <span data-upload-progress-name></span>
+                <span data-upload-progress-percent>0%</span>
+              </div>
+              <div class="lanes" data-upload-lanes></div>
+              <p data-upload-progress-note>分片 4 路并发上传，中断后可续传未到达的分片。</p>
+            </div>
+            <p class="form-error" data-upload-error hidden></p>
+          </form>
+        </div>
+        <footer class="modal-foot">
+          <span class="hint">上传完成后立即生效，可在详情里下架或删除</span>
+          <span class="spacer"></span>
+          <button type="button" class="btn ghost" data-upload-cancel>取消</button>
+          <button type="submit" class="btn primary" data-upload-submit form="upload-plugin-form">上传并发布</button>
+        </footer>
+      </div>
+    </div>
+
+    <!-- 上传技能弹窗 -->
+    <div class="modal-layer" id="upload-skill-modal" data-upload-modal="skill" hidden style="--upload-accent: 109, 79, 214">
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="upload-skill-title">
+        <header class="modal-head upload-head">
+          <span class="upload-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="7" fill="#6d4fd6"/><path d="M12 5.4 13.6 9.4 17.6 11 13.6 12.6 12 16.6 10.4 12.6 6.4 11 10.4 9.4Z" fill="#fff" fill-opacity=".94"/><circle cx="17.2" cy="16.6" r="1.4" fill="#e6dcff"/></svg></span>
+          <div class="upload-head-title">
+            <h2 id="upload-skill-title">上传技能</h2>
+            <p>一份 SKILL.md 就是一个技能版本，目录会内联正文。</p>
+          </div>
+          <span class="spacer"></span>
+          <button type="button" class="icon-btn" data-upload-close aria-label="关闭上传窗口">
+            <svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>
+          </button>
+        </header>
+        <div class="modal-body">
+          <form class="upload-form" id="upload-skill-form" novalidate>
+            <div data-upload-fields>
+              <div class="form-grid">
+                <label class="field">
+                  <span>技能 id</span>
+                  <input class="input" name="skill-id" placeholder="例如 creator" autocomplete="off" spellcheck="false" />
+                </label>
+                <label class="field">
+                  <span>版本</span>
+                  <input class="input" name="skill-version" placeholder="例如 1.0.0" autocomplete="off" spellcheck="false" />
+                </label>
+              </div>
+              <div class="field">
+                <span>SKILL.md</span>
+                <label class="dropzone">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7.5 8.5 12 4l4.5 4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+                  <strong>拖入 SKILL.md，或点击选择</strong>
+                  <span>单个文件即一个技能版本；图标写在 frontmatter 的 icon 字段</span>
+                  <input type="file" accept=".md,text/markdown" />
+                </label>
+                <div class="picked" data-picked></div>
+                <span class="field-hint">分类只接受 automation、productivity、design、developer-tools、data。</span>
+              </div>
+            </div>
+            <div class="upload-progress" data-upload-progress hidden data-state="uploading">
+              <div class="upload-progress-head">
+                <span data-upload-progress-name></span>
+                <span data-upload-progress-percent>0%</span>
+              </div>
+              <div class="lanes" data-upload-lanes></div>
+              <p data-upload-progress-note>分片 4 路并发上传，中断后可续传未到达的分片。</p>
+            </div>
+            <p class="form-error" data-upload-error hidden></p>
+          </form>
+        </div>
+        <footer class="modal-foot">
+          <span class="hint">同一技能 id 与版本只能发布一次</span>
+          <span class="spacer"></span>
+          <button type="button" class="btn ghost" data-upload-cancel>取消</button>
+          <button type="submit" class="btn primary" data-upload-submit form="upload-skill-form">上传并发布</button>
+        </footer>
+      </div>
+    </div>
+
+    <!-- 上传安装包弹窗 -->
+    <div class="modal-layer" id="upload-app-modal" data-upload-modal="app" hidden style="--upload-accent: 217, 154, 34">
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="upload-app-title">
+        <header class="modal-head upload-head">
+          <span class="upload-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="7" fill="#d99a22"/><path d="M12 5.6v8m0 0 3.3-3.3M12 13.6 8.7 10.3" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M5.9 15.4v2a1.8 1.8 0 0 0 1.8 1.8h8.6a1.8 1.8 0 0 0 1.8-1.8v-2" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+          <div class="upload-head-title">
+            <h2 id="upload-app-title">上传安装包</h2>
+            <p>按通道与平台分发桌面构建，更新 feed 由这些文件生成。</p>
+          </div>
+          <span class="spacer"></span>
+          <button type="button" class="icon-btn" data-upload-close aria-label="关闭上传窗口">
+            <svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>
+          </button>
+        </header>
+        <div class="modal-body">
+          <form class="upload-form" id="upload-app-form" novalidate>
+            <div data-upload-fields>
+              <div class="form-grid">
+                <label class="field">
+                  <span>通道</span>
+                  <select class="select" name="app-channel">
+                    <option value="latest">latest · 稳定通道</option>
+                    <option value="beta">beta · 测试通道</option>
+                    <option value="dev">dev · 开发通道</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>平台</span>
+                  <select class="select" name="app-platform">
+                    <option value="">不指定（yml / blockmap）</option>
+                    <option value="win-x64">Windows x64</option>
+                    <option value="darwin-arm64">macOS Apple 芯片</option>
+                    <option value="darwin-x64">macOS Intel</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>版本（可选）</span>
+                  <input class="input" name="app-version" placeholder="例如 3.6.4" autocomplete="off" spellcheck="false" />
+                </label>
+              </div>
+              <div class="field">
+                <span>构建文件</span>
+                <label class="dropzone">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7.5 8.5 12 4l4.5 4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+                  <strong>拖入安装包、latest*.yml 或 .blockmap</strong>
+                  <span>可一次选择多个文件，逐个上传；同名文件按通道覆盖</span>
+                  <input type="file" multiple />
+                </label>
+                <div class="picked" data-picked></div>
+                <span class="field-hint">latest 只认各平台 semver 最大的版本，回铸的旧版不会变成最新。</span>
+              </div>
+            </div>
+            <div class="upload-progress" data-upload-progress hidden data-state="uploading">
+              <div class="upload-progress-head">
+                <span data-upload-progress-name></span>
+                <span data-upload-progress-percent>0%</span>
+              </div>
+              <div class="lanes" data-upload-lanes></div>
+              <p data-upload-progress-note>分片 4 路并发上传，中断后可续传未到达的分片。</p>
+            </div>
+            <p class="form-error" data-upload-error hidden></p>
+          </form>
+        </div>
+        <footer class="modal-foot">
+          <span class="hint">同名文件按通道覆盖，可一次上传多个构建文件</span>
+          <span class="spacer"></span>
+          <button type="button" class="btn ghost" data-upload-cancel>取消</button>
+          <button type="submit" class="btn primary" data-upload-submit form="upload-app-form">上传并发布</button>
+        </footer>
+      </div>
+    </div>
+
+    <!-- 上传类型菜单 -->
+    <div class="upload-menu" id="upload-menu" role="menu" aria-label="选择上传类型" hidden>
+      <button type="button" class="upload-menu-item" role="menuitem" data-upload-pick="plugin">
+        <span class="upload-menu-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="7" fill="#d2442b"/><path d="M12 5.2 18 8.4v7.2L12 18.8 6 15.6V8.4Z" fill="#fff" fill-opacity=".94"/><path d="M6 8.4 12 11.6l6-3.2M12 11.6v7.2" fill="none" stroke="#d2442b" stroke-width="1.3" stroke-linejoin="round"/></svg></span>
+        <span class="upload-menu-main"><strong>上传插件</strong><small>.vkx 包，id 与版本取自 METAINF</small></span>
+      </button>
+      <button type="button" class="upload-menu-item" role="menuitem" data-upload-pick="skill">
+        <span class="upload-menu-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="7" fill="#6d4fd6"/><path d="M12 5.4 13.6 9.4 17.6 11 13.6 12.6 12 16.6 10.4 12.6 6.4 11 10.4 9.4Z" fill="#fff" fill-opacity=".94"/><circle cx="17.2" cy="16.6" r="1.4" fill="#e6dcff"/></svg></span>
+        <span class="upload-menu-main"><strong>上传技能</strong><small>一份 SKILL.md 就是一个技能版本</small></span>
+      </button>
+      <button type="button" class="upload-menu-item" role="menuitem" data-upload-pick="app">
+        <span class="upload-menu-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="7" fill="#d99a22"/><path d="M12 5.6v8m0 0 3.3-3.3M12 13.6 8.7 10.3" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M5.9 15.4v2a1.8 1.8 0 0 0 1.8 1.8h8.6a1.8 1.8 0 0 0 1.8-1.8v-2" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+        <span class="upload-menu-main"><strong>上传安装包</strong><small>桌面构建、latest*.yml 与 blockmap</small></span>
+      </button>
+    </div>
+
+    <!-- 令牌弹窗 -->
+    <div class="modal-layer" id="token-modal" hidden>
+      <div class="modal sm" role="dialog" aria-modal="true" aria-labelledby="token-title">
+        <header class="modal-head">
+          <h2 id="token-title">管理令牌</h2>
+          <span class="spacer"></span>
+          <button type="button" class="icon-btn" id="token-close" aria-label="关闭令牌窗口">
+            <svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>
+          </button>
+        </header>
+        <div class="modal-body">
+          <div class="field">
+            <span>Bearer token（STORE_ADMIN_TOKEN）</span>
+            <input class="input" type="password" id="token-input" placeholder="输入管理令牌" autocomplete="off" spellcheck="false" />
+            <span class="field-hint">令牌保存在当前浏览器。留空保存会以只读模式浏览，只隐藏写操作，不影响查看。</span>
+          </div>
+        </div>
+        <footer class="modal-foot">
+          <span class="spacer"></span>
+          <button type="button" class="btn ghost" id="token-cancel">取消</button>
+          <button type="button" class="btn primary" id="token-save">保存令牌</button>
+        </footer>
+      </div>
+    </div>
+
+    <!-- 确认弹窗 -->
+    <div class="modal-layer" id="confirm-modal" hidden>
+      <div class="modal sm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
+        <header class="modal-head">
+          <h2 id="confirm-title">删除制品</h2>
+        </header>
+        <div class="modal-body">
+          <p id="confirm-text" style="color: var(--muted); font-size: 12.5px; line-height: 1.7"></p>
+        </div>
+        <footer class="modal-foot">
+          <span class="spacer"></span>
+          <button type="button" class="btn ghost" id="confirm-cancel">取消</button>
+          <button type="button" class="btn danger" id="confirm-ok">删除</button>
+        </footer>
+      </div>
+    </div>
+
+    <!-- 搜索弹窗 -->
+    <div class="modal-layer" id="search-modal" hidden>
+      <div class="modal search-modal" role="dialog" aria-modal="true" aria-label="搜索制品">
+        <div class="modal-body">
+          <div class="search-field">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+            <input type="search" id="search-input" placeholder="搜索名称、id、文件或版本" autocomplete="off" spellcheck="false" />
+            <button type="button" class="icon-btn" id="search-close" aria-label="关闭搜索">
+              <svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>
+            </button>
+          </div>
+          <div class="search-results" id="search-results"></div>
+        </div>
+        <div class="search-foot">
+          <span><kbd>↑</kbd><kbd>↓</kbd>选择</span>
+          <span><kbd>↵</kbd>打开详情</span>
+          <span><kbd>esc</kbd>关闭</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast" role="status" hidden></div>
+
+    <script>
+      (() => {
+        "use strict";
+
+        /* ============ 常量与模拟数据 ============ */
+
+        const TOKEN_KEY = "vulkara.store.token";
+        const PAGES = {
+          overview: "概览",
+          plugins: "插件",
+          skills: "技能",
+          apps: "安装包",
+          channels: "分发通道",
+          endpoints: "接入端点",
+          status: "服务状态",
+        };
+        const KIND_PAGE = { plugin: "plugins", skill: "skills", app: "apps" };
+        const KIND_LABEL = { plugin: "插件", skill: "技能", app: "安装包" };
+        const CHANNELS = [
+          { id: "latest", label: "稳定通道", note: "面向全部用户的默认下载与自动更新" },
+          { id: "beta", label: "测试通道", note: "新版本验收与小范围试用" },
+          { id: "dev", label: "开发通道", note: "每日构建与联调验证" },
+        ];
+        const PLATFORMS = [
+          { id: "win-x64", label: "Windows x64" },
+          { id: "darwin-arm64", label: "macOS Apple 芯片" },
+          { id: "darwin-x64", label: "macOS Intel" },
+        ];
+
+        // 图标取自仓库 METAINF / SKILL.md；mock 数据按制品标识取图。
+        const ARTIFACT_ICONS = {
+          dbro: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><rect width=\"24\" height=\"24\" rx=\"7\" fill=\"#0f6b60\"/><path d=\"M6.6 6.75H17.4V17.25A5.4 2.1 0 0 1 6.6 17.25Z\" fill=\"#f2fbf7\" stroke=\"#064a42\" stroke-width=\"1.2\" stroke-linejoin=\"round\"/><ellipse cx=\"12\" cy=\"6.75\" rx=\"5.4\" ry=\"2.1\" fill=\"#8ad9c8\" stroke=\"#064a42\" stroke-width=\"1.2\"/><rect x=\"7.4\" y=\"10.6\" width=\"9.2\" height=\"1.4\" rx=\"0.7\" fill=\"#0f8f7d\"/><rect x=\"7.4\" y=\"14.1\" width=\"9.2\" height=\"1.4\" rx=\"0.7\" fill=\"#0f8f7d\"/></svg>",
+          hytim: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" aria-hidden=\"true\"> <defs> <linearGradient id=\"hytim-cartoon-body\" x1=\"0\" y1=\"0\" x2=\"24\" y2=\"24\" gradientUnits=\"userSpaceOnUse\"> <stop stop-color=\"#FF6159\"/> <stop offset=\"1\" stop-color=\"#CE2230\"/> </linearGradient> </defs> <rect width=\"24\" height=\"24\" rx=\"7\" fill=\"url(#hytim-cartoon-body)\"/> <path d=\"M10.1 18.7c-.93 1.6-2.4 2.93-4 3.47.8-1.6 1.33-2.67 1.47-3.47Z\" fill=\"#fff\"/> <rect x=\"3.8\" y=\"4.4\" width=\"16.4\" height=\"14.4\" rx=\"4.6\" fill=\"#fff\"/> <circle cx=\"6.8\" cy=\"13.2\" r=\".85\" fill=\"#FFB0AB\"/> <circle cx=\"17.2\" cy=\"13.2\" r=\".85\" fill=\"#FFB0AB\"/> <circle cx=\"9\" cy=\"10.7\" r=\"1.25\" fill=\"#CE2230\"/> <circle cx=\"15\" cy=\"10.7\" r=\"1.25\" fill=\"#CE2230\"/> <circle cx=\"8.55\" cy=\"10.3\" r=\".36\" fill=\"#fff\"/> <circle cx=\"14.55\" cy=\"10.3\" r=\".36\" fill=\"#fff\"/> <path d=\"M9.6 13.5c.83 1.47 3.97 1.47 4.8 0\" stroke=\"#CE2230\" stroke-width=\"1.2\" stroke-linecap=\"round\"/> </svg>",
+          itsm: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" aria-hidden=\"true\"><defs><linearGradient id=\"changhong-itsm-body\" x1=\"4\" y1=\"3\" x2=\"20\" y2=\"21\" gradientUnits=\"userSpaceOnUse\"><stop stop-color=\"#3B82F6\"/><stop offset=\"1\" stop-color=\"#06B6D4\"/></linearGradient></defs><rect width=\"24\" height=\"24\" rx=\"7\" fill=\"url(#changhong-itsm-body)\"/><path d=\"M7.5 7.5h6M7.5 11h4\" stroke=\"#fff\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-opacity=\".92\"/><path d=\"M12.4 15.5l1.8 1.8 3.1-3.5\" stroke=\"#fff\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
+          ptyctl: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" aria-hidden=\"true\"><rect width=\"24\" height=\"24\" rx=\"7\" fill=\"#1e40af\"/><rect x=\"4.5\" y=\"5.5\" width=\"15\" height=\"13\" rx=\"3\" fill=\"#fff\"/><path d=\"M8.2 9.4 11 12l-2.8 2.6\" stroke=\"#1e40af\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M12.8 14.6h3.4\" stroke=\"#1e40af\" stroke-width=\"1.6\" stroke-linecap=\"round\"/></svg>",
+          speaker: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" aria-hidden=\"true\"><rect width=\"24\" height=\"24\" rx=\"7\" fill=\"#6366F1\"/><rect x=\"9.5\" y=\"4.4\" width=\"5\" height=\"8.4\" rx=\"2.5\" fill=\"#fff\"/><path d=\"M6.4 10.6a5.6 5.6 0 0 0 11.2 0M12 16.2v2.6\" stroke=\"#fff\" stroke-width=\"1.6\" stroke-linecap=\"round\"/></svg>",
+          "tank-arena": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" aria-hidden=\"true\"><defs><linearGradient id=\"tank-arena-body\" x1=\"3\" y1=\"3\" x2=\"21\" y2=\"21\" gradientUnits=\"userSpaceOnUse\"><stop stop-color=\"#FB923C\"/><stop offset=\"1\" stop-color=\"#DC2626\"/></linearGradient></defs><rect width=\"24\" height=\"24\" rx=\"7\" fill=\"url(#tank-arena-body)\"/><rect x=\"8\" y=\"8\" width=\"6.6\" height=\"4.2\" rx=\"1.6\" fill=\"#fff\"/><path d=\"M14.2 10.1h5.4\" stroke=\"#fff\" stroke-width=\"1.8\" stroke-linecap=\"round\"/><rect x=\"3.5\" y=\"11.8\" width=\"15\" height=\"4.6\" rx=\"2.3\" fill=\"#fff\"/></svg>",
+          creator: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><rect width=\"24\" height=\"24\" rx=\"7\" fill=\"#6d4fd6\"/><rect x=\"7.8\" y=\"5.8\" width=\"3.6\" height=\"3.4\" rx=\"1.5\" fill=\"#e6dcff\" stroke=\"#3d2790\" stroke-width=\"1.2\" stroke-linejoin=\"round\"/><rect x=\"12.6\" y=\"5.8\" width=\"3.6\" height=\"3.4\" rx=\"1.5\" fill=\"#e6dcff\" stroke=\"#3d2790\" stroke-width=\"1.2\" stroke-linejoin=\"round\"/><rect x=\"5.6\" y=\"9.2\" width=\"12.8\" height=\"9\" rx=\"2.2\" fill=\"#f4efff\" stroke=\"#3d2790\" stroke-width=\"1.3\" stroke-linejoin=\"round\"/><path d=\"M8.2 11.8c1-.6 2.3-.8 3.4-.5\" stroke=\"#c9b8ff\" stroke-width=\"1.1\" stroke-linecap=\"round\" fill=\"none\"/></svg>",
+          "frontend-design": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><rect width=\"24\" height=\"24\" rx=\"7\" fill=\"#6a45e0\"/><g transform=\"translate(-0.64 0.64)\"><g transform=\"rotate(45 12 12)\"><rect x=\"10.2\" y=\"2.6\" width=\"3.6\" height=\"13.6\" rx=\"1.8\" fill=\"#fdf4e6\" stroke=\"#3a1f8f\" stroke-width=\"1.1\"/><polygon points=\"12,21.4 9.5,16 14.5,16\" fill=\"#e94b5c\" stroke=\"#3a1f8f\" stroke-width=\"1.1\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/></g></g></svg>",
+          "icon-design": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><rect width=\"24\" height=\"24\" rx=\"7\" fill=\"#d99a22\"/><rect x=\"5.6\" y=\"5.6\" width=\"12.8\" height=\"12.8\" rx=\"3.6\" fill=\"#fffaf0\"/><circle cx=\"12\" cy=\"12\" r=\"3.2\" fill=\"#b87316\"/><circle cx=\"16.4\" cy=\"7.6\" r=\"1.6\" fill=\"#8a5210\"/></svg>",
+          webright: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><rect width=\"24\" height=\"24\" rx=\"7\" fill=\"#0f8a72\"/><path d=\"M6.5 3.8v14l3.6-3.6 2.4 6 2.8-1.2-2.4-5.8h4.6z\" fill=\"#f2fbf6\" stroke=\"#064f42\" stroke-width=\"1.3\" stroke-linejoin=\"round\"/></svg>",
+          "catalog-helper": `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="7" fill="#8b8175"/><path d="m12 6.1 5.4 2.9-5.4 2.9-5.4-2.9Z" fill="#f7f3ec"/><path d="m6.6 12 5.4 2.9 5.4-2.9M6.6 15.3l5.4 2.9 5.4-2.9" fill="none" stroke="#f7f3ec" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+        };
+
+        const ARTIFACT_ACCENTS = {
+          dbro: "15, 107, 96",
+          hytim: "206, 34, 48",
+          itsm: "47, 116, 232",
+          ptyctl: "30, 64, 175",
+          speaker: "99, 102, 241",
+          "tank-arena": "226, 88, 42",
+          creator: "109, 79, 214",
+          "frontend-design": "106, 69, 224",
+          "icon-design": "217, 154, 34",
+          webright: "15, 138, 114",
+          "catalog-helper": "139, 129, 117",
+        };
+
+        const PLATFORM_ICONS = {
+          win: {
+            accent: "53, 103, 214",
+            svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="7" fill="#2f62cf"/><rect x="5.4" y="6" width="6" height="5.2" rx="1.1" fill="#fff"/><rect x="12.6" y="6" width="6" height="5.2" rx="1.1" fill="#fff"/><rect x="5.4" y="12.8" width="6" height="5.2" rx="1.1" fill="#fff"/><rect x="12.6" y="12.8" width="6" height="5.2" rx="1.1" fill="#fff"/></svg>`,
+          },
+          mac: {
+            accent: "43, 40, 37",
+            svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="7" fill="#2c2926"/><path d="M9 9H7.5A1.5 1.5 0 1 1 9 7.5V9Zm6 0h1.5A1.5 1.5 0 1 0 15 7.5V9ZM9 15H7.5A1.5 1.5 0 1 0 9 16.5V15Zm6 0h1.5a1.5 1.5 0 1 1-1.5 1.5V15ZM9 9h6v6H9V9Z" fill="none" stroke="#f7f3ec" stroke-width="1.5" stroke-linejoin="round"/></svg>`,
+          },
+          aux: {
+            accent: "139, 129, 117",
+            svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="7" fill="#8b8175"/><path d="M8 5.8h5.4l3 3v9.4H8Z" fill="#fff" fill-opacity=".92"/><path d="M13.4 5.8v3h3" fill="none" stroke="#8b8175" stroke-width="1.2" stroke-linejoin="round"/><path d="M10.2 12.1h4M10.2 14.7h3" stroke="#8b8175" stroke-width="1.1" stroke-linecap="round"/></svg>`,
+          },
+        };
+
+        const FALLBACK_ICONS = {
+          plugin: {
+            accent: "210, 68, 43",
+            svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="7" fill="#d2442b"/><path d="M12 5.2 18 8.4v7.2L12 18.8 6 15.6V8.4Z" fill="#fff" fill-opacity=".94"/><path d="M6 8.4 12 11.6l6-3.2M12 11.6v7.2" fill="none" stroke="#d2442b" stroke-width="1.3" stroke-linejoin="round"/></svg>`,
+          },
+          skill: {
+            accent: "109, 79, 214",
+            svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="7" fill="#6d4fd6"/><path d="M12 5.4 13.6 9.4 17.6 11 13.6 12.6 12 16.6 10.4 12.6 6.4 11 10.4 9.4Z" fill="#fff" fill-opacity=".94"/><circle cx="17.2" cy="16.6" r="1.4" fill="#e6dcff"/></svg>`,
+          },
+        };
+
+        const iconMeta = (item) => {
+          if (item.kind === "app") {
+            if (item.platform === "win-x64") return PLATFORM_ICONS.win;
+            if (item.platform === "darwin-arm64" || item.platform === "darwin-x64") return PLATFORM_ICONS.mac;
+            return PLATFORM_ICONS.aux;
+          }
+          const key = item.kind === "plugin" ? item.artifactId.split(".").pop() : item.artifactId;
+          const svg = ARTIFACT_ICONS[key];
+          if (!svg) return FALLBACK_ICONS[item.kind] || FALLBACK_ICONS.plugin;
+          return { accent: ARTIFACT_ACCENTS[key] || "210, 68, 43", svg };
+        };
+
+        const iconMarkup = (item, className = "card-icon") => {
+          const meta = iconMeta(item);
+          return `<span class="${className}" aria-hidden="true">${meta.svg}</span>`;
+        };
+
+        const hashFor = (seed) => {
+          let h = 2166136261;
+          let out = "";
+          for (let i = 0; i < 64; i += 1) {
+            h ^= seed.charCodeAt(i % seed.length) + i * 31;
+            h = Math.imul(h, 16777619) >>> 0;
+            out += (h % 16).toString(16);
+          }
+          return out;
+        };
+
+        const artifact = (data) => {
+          const id = data.id;
+          return {
+            channel: "",
+            platform: "",
+            category: "",
+            description: "",
+            storagePath: "",
+            ...data,
+            sha256: data.sha256 || hashFor(id),
+          };
+        };
+
+        const initialArtifacts = [
+          // ---- 插件 ----
+          artifact({
+            id: "plugin:vulkara.dbro@0.4.0",
+            kind: "plugin",
+            artifactId: "vulkara.dbro",
+            name: "DBRO",
+            version: "0.4.0",
+            fileName: "vulkara.dbro-0.4.0.vkx",
+            size: 438274,
+            published: true,
+            createdAt: "2026-12-24 10:22",
+            description: "用一条工具对达梦 8、MySQL、PostgreSQL、Oracle、Redis、Elasticsearch、RabbitMQ、ActiveMQ 执行只读查询。",
+            storagePath: "files/plugins/vulkara.dbro/0.4.0/vulkara.dbro-0.4.0.vkx",
+            readme: "## DBRO\n\n用一条工具对达梦 8、MySQL、PostgreSQL、Oracle、Redis、Elasticsearch、RabbitMQ、ActiveMQ 执行只读查询。\n\n连接配置只保存在本机，查询结果默认以表格展示，支持导出 CSV。",
+          }),
+          artifact({
+            id: "plugin:vulkara.dbro@0.3.0",
+            kind: "plugin",
+            artifactId: "vulkara.dbro",
+            name: "DBRO",
+            version: "0.3.0",
+            fileName: "vulkara.dbro-0.3.0.vkx",
+            size: 391842,
+            published: true,
+            createdAt: "2026-12-12 16:08",
+            description: "用一条工具对达梦 8、MySQL、PostgreSQL、Oracle、Redis、Elasticsearch、RabbitMQ、ActiveMQ 执行只读查询。",
+            storagePath: "files/plugins/vulkara.dbro/0.3.0/vulkara.dbro-0.3.0.vkx",
+            readme: "## DBRO\n\n上一个发布版本，保留供旧配置回退。",
+          }),
+          artifact({
+            id: "plugin:vulkara.hytim@0.6.7",
+            kind: "plugin",
+            artifactId: "vulkara.hytim",
+            name: "虹云通",
+            version: "0.6.7",
+            fileName: "vulkara.hytim-0.6.7.vkx",
+            size: 3355444,
+            published: true,
+            createdAt: "2026-12-23 15:40",
+            description: "虹云通 AI 运维助手：读本地消息库、收发消息、积累知识库、学习说话风格并收集任务。",
+            storagePath: "files/plugins/vulkara.hytim/0.6.7/vulkara.hytim-0.6.7.vkx",
+            readme: "## 虹云通\n\n读本地消息库、收发消息、积累知识库、学习说话风格并收集任务。\n\nmacOS 与 Windows 可连接原生 bridge，Linux 只支持读取。",
+          }),
+          artifact({
+            id: "plugin:vulkara.itsm@0.1.0",
+            kind: "plugin",
+            artifactId: "vulkara.itsm",
+            name: "ITSM 工单",
+            version: "0.1.0",
+            fileName: "vulkara.itsm-0.1.0.vkx",
+            size: 831488,
+            published: true,
+            createdAt: "2026-12-20 11:15",
+            description: "长虹 ITSM 工单自动填报：模板 + 个人档案驱动确定性重放。",
+            storagePath: "files/plugins/vulkara.itsm/0.1.0/vulkara.itsm-0.1.0.vkx",
+            readme: "## ITSM 工单\n\n模板与个人档案驱动确定性重放，不上传任何工单内容。",
+          }),
+          artifact({
+            id: "plugin:vulkara.ptyctl@0.1.0",
+            kind: "plugin",
+            artifactId: "vulkara.ptyctl",
+            name: "PTY 控制台",
+            version: "0.1.0",
+            fileName: "vulkara.ptyctl-0.1.0.vkx",
+            size: 1153024,
+            published: true,
+            createdAt: "2026-12-19 09:32",
+            description: "通过 ptyctl 在授权的服务器节点上执行一行命令。",
+            storagePath: "files/plugins/vulkara.ptyctl/0.1.0/vulkara.ptyctl-0.1.0.vkx",
+            readme: "## PTY 控制台\n\n通过 ptyctl 在授权的服务器节点上执行一行命令，每次执行都需要确认。",
+          }),
+          artifact({
+            id: "plugin:vulkara.speaker@0.1.0",
+            kind: "plugin",
+            artifactId: "vulkara.speaker",
+            name: "语音输入",
+            version: "0.1.0",
+            fileName: "vulkara.speaker-0.1.0.vkx",
+            size: 25742541,
+            published: true,
+            createdAt: "2026-12-21 14:05",
+            description: "本机 SenseVoiceSmall 语音输入：识别完成后直接发送并实时打断当前会话。",
+            storagePath: "files/plugins/vulkara.speaker/0.1.0/vulkara.speaker-0.1.0.vkx",
+            readme: "## 语音输入\n\n本机 SenseVoiceSmall 语音输入：识别完成后直接发送并实时打断当前会话。\n\n模型权重随包分发，首次加载时复制到用户模型目录。",
+          }),
+          artifact({
+            id: "plugin:vulkara.tank-arena@0.1.25",
+            kind: "plugin",
+            artifactId: "vulkara.tank-arena",
+            name: "坦克竞技场",
+            version: "0.1.25",
+            fileName: "vulkara.tank-arena-0.1.25.vkx",
+            size: 1887437,
+            published: true,
+            createdAt: "2026-12-22 18:30",
+            description: "模型竞技：每个角色开一个 Agent 会话，由它写好坦克脚本，然后开打。",
+            storagePath: "files/plugins/vulkara.tank-arena/0.1.25/vulkara.tank-arena-0.1.25.vkx",
+            readme: "## 坦克竞技场\n\n每个角色开一个 Agent 会话，由它写好坦克脚本，然后开打。",
+          }),
+          artifact({
+            id: "plugin:vulkara.tank-arena@0.1.24",
+            kind: "plugin",
+            artifactId: "vulkara.tank-arena",
+            name: "坦克竞技场",
+            version: "0.1.24",
+            fileName: "vulkara.tank-arena-0.1.24.vkx",
+            size: 1862711,
+            published: false,
+            createdAt: "2026-12-18 20:12",
+            description: "模型竞技：每个角色开一个 Agent 会话，由它写好坦克脚本，然后开打。",
+            storagePath: "files/plugins/vulkara.tank-arena/0.1.24/vulkara.tank-arena-0.1.24.vkx",
+            readme: "## 坦克竞技场\n\n已下架的旧版本，不再出现在目录和更新源中。",
+          }),
+
+          // ---- 技能 ----
+          artifact({
+            id: "skill:creator@1.0.0",
+            kind: "skill",
+            artifactId: "creator",
+            name: "Plugin Creator",
+            version: "1.0.0",
+            category: "developer-tools",
+            fileName: "SKILL.md",
+            size: 6554,
+            published: true,
+            createdAt: "2026-12-18 17:20",
+            description: "创建、修改或打包 Vulkara 插件与随包技能。",
+            storagePath: "files/skills/creator/1.0.0/SKILL.md",
+            content: "创建、修改或打包 Vulkara 插件（.vkx）与随包技能。覆盖 SDK 定位、项目骨架、METAINF、服务端与 GUI 入口、构建打包和图标规范。",
+          }),
+          artifact({
+            id: "skill:frontend-design@1.0.0",
+            kind: "skill",
+            artifactId: "frontend-design",
+            name: "前端设计",
+            version: "1.0.0",
+            category: "design",
+            fileName: "SKILL.md",
+            size: 5312,
+            published: true,
+            createdAt: "2026-12-19 10:04",
+            description: "从零搭建新界面，或重塑现有界面的视觉方向。",
+            storagePath: "files/skills/frontend-design/1.0.0/SKILL.md",
+            content: "从零搭建新界面或重塑现有界面时，给出有辨识度、有意图的视觉设计方向，在配色、排版与布局上做明确取舍，避免模板化默认稿。",
+          }),
+          artifact({
+            id: "skill:icon-design@1.0.0",
+            kind: "skill",
+            artifactId: "icon-design",
+            name: "图标设计",
+            version: "1.0.0",
+            category: "design",
+            fileName: "SKILL.md",
+            size: 4420,
+            published: true,
+            createdAt: "2026-12-19 10:06",
+            description: "24px 画布上的彩色方形图标，缩到 24px 仍可辨。",
+            storagePath: "files/skills/icon-design/1.0.0/SKILL.md",
+            content: "为技能、插件或条目设计身份标图标：24px 画布上的彩色方形图标，要求视觉居中、圆润卡通，并避免手写曲线、字母头像与灰底灰图。",
+          }),
+          artifact({
+            id: "skill:webright@1.0.0",
+            kind: "skill",
+            artifactId: "webright",
+            name: "Webright",
+            version: "1.0.0",
+            category: "automation",
+            fileName: "SKILL.md",
+            size: 13107,
+            published: true,
+            createdAt: "2026-12-21 09:12",
+            description: "通过 Playwright 驱动专用浏览器完成页面操作与抓取。",
+            storagePath: "files/skills/webright/1.0.0/SKILL.md",
+            content: "通过 webright.* 工具操作 Playwright 浏览器：列出和切换标签页、读取页面结构、点击与填写表单、执行页面脚本、截图与抓取内容。",
+          }),
+          artifact({
+            id: "skill:catalog-helper@0.9.0",
+            kind: "skill",
+            artifactId: "catalog-helper",
+            name: "旧目录助手",
+            version: "0.9.0",
+            category: "productivity",
+            fileName: "SKILL.md",
+            size: 3188,
+            published: false,
+            createdAt: "2026-11-30 15:33",
+            description: "已停用的旧目录整理助手。",
+            storagePath: "files/skills/catalog-helper/0.9.0/SKILL.md",
+            content: "已停用的旧目录整理助手，保留记录用于追溯。",
+          }),
+
+          // ---- 安装包 ----
+          artifact({
+            id: "app:latest:win-x64:Vulkara-Setup-3.6.3.exe",
+            kind: "app",
+            artifactId: "latest",
+            name: "Vulkara-Setup-3.6.3.exe",
+            version: "3.6.3",
+            channel: "latest",
+            platform: "win-x64",
+            fileName: "Vulkara-Setup-3.6.3.exe",
+            size: 124153856,
+            published: true,
+            createdAt: "2026-12-24 09:00",
+            storagePath: "files/apps/latest/Vulkara-Setup-3.6.3.exe",
+          }),
+          artifact({
+            id: "app:latest:darwin-arm64:Vulkara-3.6.3-arm64.dmg",
+            kind: "app",
+            artifactId: "latest",
+            name: "Vulkara-3.6.3-arm64.dmg",
+            version: "3.6.3",
+            channel: "latest",
+            platform: "darwin-arm64",
+            fileName: "Vulkara-3.6.3-arm64.dmg",
+            size: 149632000,
+            published: true,
+            createdAt: "2026-12-24 09:05",
+            storagePath: "files/apps/latest/Vulkara-3.6.3-arm64.dmg",
+          }),
+          artifact({
+            id: "app:latest:darwin-x64:Vulkara-3.6.3.dmg",
+            kind: "app",
+            artifactId: "latest",
+            name: "Vulkara-3.6.3.dmg",
+            version: "3.6.3",
+            channel: "latest",
+            platform: "darwin-x64",
+            fileName: "Vulkara-3.6.3.dmg",
+            size: 158544000,
+            published: true,
+            createdAt: "2026-12-24 09:10",
+            storagePath: "files/apps/latest/Vulkara-3.6.3.dmg",
+          }),
+          artifact({
+            id: "app:latest::latest.yml",
+            kind: "app",
+            artifactId: "latest",
+            name: "latest.yml",
+            version: "3.6.3",
+            channel: "latest",
+            platform: "",
+            fileName: "latest.yml",
+            size: 1246,
+            published: true,
+            createdAt: "2026-12-24 09:02",
+            storagePath: "files/apps/latest/latest.yml",
+          }),
+          artifact({
+            id: "app:latest::latest-mac.yml",
+            kind: "app",
+            artifactId: "latest",
+            name: "latest-mac.yml",
+            version: "3.6.3",
+            channel: "latest",
+            platform: "",
+            fileName: "latest-mac.yml",
+            size: 2804,
+            published: true,
+            createdAt: "2026-12-24 09:08",
+            storagePath: "files/apps/latest/latest-mac.yml",
+          }),
+          artifact({
+            id: "app:latest::Vulkara-Setup-3.6.3.exe.blockmap",
+            kind: "app",
+            artifactId: "latest",
+            name: "Vulkara-Setup-3.6.3.exe.blockmap",
+            version: "",
+            channel: "latest",
+            platform: "",
+            fileName: "Vulkara-Setup-3.6.3.exe.blockmap",
+            size: 132480,
+            published: true,
+            createdAt: "2026-12-24 09:01",
+            storagePath: "files/apps/latest/Vulkara-Setup-3.6.3.exe.blockmap",
+          }),
+          artifact({
+            id: "app:beta:win-x64:Vulkara-Setup-3.7.0-beta.2.exe",
+            kind: "app",
+            artifactId: "beta",
+            name: "Vulkara-Setup-3.7.0-beta.2.exe",
+            version: "3.7.0-beta.2",
+            channel: "beta",
+            platform: "win-x64",
+            fileName: "Vulkara-Setup-3.7.0-beta.2.exe",
+            size: 126048000,
+            published: true,
+            createdAt: "2026-12-23 20:10",
+            storagePath: "files/apps/beta/Vulkara-Setup-3.7.0-beta.2.exe",
+          }),
+          artifact({
+            id: "app:beta:darwin-arm64:Vulkara-3.7.0-beta.2-arm64.dmg",
+            kind: "app",
+            artifactId: "beta",
+            name: "Vulkara-3.7.0-beta.2-arm64.dmg",
+            version: "3.7.0-beta.2",
+            channel: "beta",
+            platform: "darwin-arm64",
+            fileName: "Vulkara-3.7.0-beta.2-arm64.dmg",
+            size: 151010000,
+            published: true,
+            createdAt: "2026-12-23 20:14",
+            storagePath: "files/apps/beta/Vulkara-3.7.0-beta.2-arm64.dmg",
+          }),
+          artifact({
+            id: "app:beta::beta.yml",
+            kind: "app",
+            artifactId: "beta",
+            name: "beta.yml",
+            version: "3.7.0-beta.2",
+            channel: "beta",
+            platform: "",
+            fileName: "beta.yml",
+            size: 1208,
+            published: true,
+            createdAt: "2026-12-23 20:11",
+            storagePath: "files/apps/beta/beta.yml",
+          }),
+          artifact({
+            id: "app:dev:win-x64:Vulkara-Setup-3.7.0-dev.12.exe",
+            kind: "app",
+            artifactId: "dev",
+            name: "Vulkara-Setup-3.7.0-dev.12.exe",
+            version: "3.7.0-dev.12",
+            channel: "dev",
+            platform: "win-x64",
+            fileName: "Vulkara-Setup-3.7.0-dev.12.exe",
+            size: 127516672,
+            published: true,
+            createdAt: "2026-12-25 08:40",
+            storagePath: "files/apps/dev/Vulkara-Setup-3.7.0-dev.12.exe",
+          }),
+          artifact({
+            id: "app:dev:darwin-arm64:Vulkara-3.7.0-dev.12-arm64.dmg",
+            kind: "app",
+            artifactId: "dev",
+            name: "Vulkara-3.7.0-dev.12-arm64.dmg",
+            version: "3.7.0-dev.12",
+            channel: "dev",
+            platform: "darwin-arm64",
+            fileName: "Vulkara-3.7.0-dev.12-arm64.dmg",
+            size: 152043520,
+            published: false,
+            createdAt: "2026-12-25 08:45",
+            storagePath: "files/apps/dev/Vulkara-3.7.0-dev.12-arm64.dmg",
+          }),
+        ];
+
+        const readStoredToken = () => {
+          try {
+            return localStorage.getItem(TOKEN_KEY);
+          } catch {
+            return null;
+          }
+        };
+        const writeStoredToken = (token) => {
+          try {
+            localStorage.setItem(TOKEN_KEY, token);
+          } catch {
+            // 隐私模式禁用存储时只影响刷新后的状态，当前会话仍然可用。
+          }
+        };
+
+        const state = {
+          page: "overview",
+          // 演示稿默认已授权；一旦在令牌弹窗里保存了空值，就以保存的令牌为准进入只读模式。
+          authorized: readStoredToken() === null ? true : readStoredToken().length > 0,
+          artifacts: initialArtifacts,
+          filters: {
+            plugins: { q: "", status: "all" },
+            skills: { q: "", status: "all" },
+            apps: { q: "", status: "all", channel: "all" },
+          },
+          drawerId: null,
+          uploadKind: "plugin",
+          uploadFiles: [],
+          uploading: false,
+          searchIndex: 0,
+          searchMatches: [],
+        };
+
+        /* ============ 小工具 ============ */
+
+        const $ = (selector, root = document) => root.querySelector(selector);
+        const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+
+        const esc = (value) =>
+          String(value ?? "")
+            .replaceAll("&", "&amp;")
+            .replaceAll("<", "&lt;")
+            .replaceAll(">", "&gt;")
+            .replaceAll('"', "&quot;");
+
+        const formatSize = (bytes) => {
+          if (!Number.isFinite(bytes) || bytes <= 0) return "—";
+          const units = ["B", "KB", "MB", "GB"];
+          let value = bytes;
+          let index = 0;
+          while (value >= 1024 && index < units.length - 1) {
+            value /= 1024;
+            index += 1;
+          }
+          return `${value.toFixed(index === 0 ? 0 : value >= 100 ? 0 : 1)} ${units[index]}`;
+        };
+
+        const platformLabel = (id) => PLATFORMS.find((p) => p.id === id)?.label || id || "—";
+        const channelLabel = (id) => CHANNELS.find((c) => c.id === id)?.label || id || "—";
+
+        const findArtifact = (id) => state.artifacts.find((item) => item.id === id);
+
+        let toastTimer;
+        function toast(message, tone = "") {
+          const node = $("#toast");
+          node.textContent = message;
+          node.dataset.tone = tone;
+          node.hidden = false;
+          clearTimeout(toastTimer);
+          toastTimer = setTimeout(() => {
+            node.hidden = true;
+          }, 2800);
+        }
+
+        async function copyText(text) {
+          try {
+            await navigator.clipboard.writeText(text);
+          } catch {
+            const area = document.createElement("textarea");
+            area.value = text;
+            area.style.position = "fixed";
+            area.style.opacity = "0";
+            document.body.append(area);
+            area.select();
+            document.execCommand("copy");
+            area.remove();
+          }
+          toast("已复制");
+        }
+
+        const compareSemver = (a, b) => {
+          const parse = (v) =>
+            String(v || "")
+              .replace(/^v/, "")
+              .split("-")
+              .map((part, index) => (index === 0 ? part.split(".").map(Number) : [part]));
+          const pa = parse(a);
+          const pb = parse(b);
+          const mainA = pa[0] || [];
+          const mainB = pb[0] || [];
+          for (let i = 0; i < 3; i += 1) {
+            const diff = (mainA[i] || 0) - (mainB[i] || 0);
+            if (diff !== 0) return diff;
+          }
+          const preA = pa[1]?.[0] || "";
+          const preB = pb[1]?.[0] || "";
+          if (preA === preB) return 0;
+          if (!preA) return 1;
+          if (!preB) return -1;
+          return preA.localeCompare(preB, undefined, { numeric: true });
+        };
+
+        const latestFor = (channel, platform) =>
+          state.artifacts
+            .filter(
+              (item) =>
+                item.kind === "app" &&
+                item.published &&
+                item.channel === channel &&
+                item.platform === platform &&
+                item.version,
+            )
+            .sort((a, b) => compareSemver(b.version, a.version))[0] || null;
+
+        const isAuxAppFile = (item) =>
+          item.kind === "app" && (!item.platform || !item.version);
+
+        /* ============ 公共渲染 ============ */
+
+        function renderChrome() {
+          const counts = { plugin: 0, skill: 0, app: 0 };
+          for (const item of state.artifacts) counts[item.kind] += 1;
+          $("#count-plugin").textContent = counts.plugin;
+          $("#count-skill").textContent = counts.skill;
+          $("#count-app").textContent = counts.app;
+
+          document.body.classList.toggle("is-readonly", !state.authorized);
+          $("#readonly-banner").hidden = state.authorized;
+
+          const chip = $("#token-chip");
+          chip.dataset.authorized = String(state.authorized);
+          $("#token-chip-label").textContent = state.authorized ? "已授权" : "只读";
+
+          $("#rail-token-dot").className = `dot ${state.authorized ? "live" : "amber"}`;
+          $("#rail-token-label").textContent = state.authorized ? "管理令牌已授权" : "只读浏览";
+          $("#rail-token-value").textContent = state.authorized ? "ADMIN" : "READ";
+
+          const tokenState = $("#status-token-state");
+          if (tokenState) {
+            tokenState.dataset.state = state.authorized ? "published" : "draft";
+            tokenState.innerHTML = `<span class="dot"></span>${state.authorized ? "已授权" : "只读"}`;
+          }
+          const statusInput = $("#status-token");
+          if (statusInput && document.activeElement !== statusInput) {
+            statusInput.value = readStoredToken() || "";
+          }
+        }
+
+        const statusPill = (published) =>
+          `<span class="status" data-state="${published ? "published" : "draft"}"><span class="dot"></span>${published ? "已发布" : "已下架"}</span>`;
+
+        const channelTag = (channel) =>
+          `<span class="tag channel-${channel}">${esc(channel)}</span>`;
+
+        /* ============ 概览 ============ */
+
+        function renderOverview() {
+          const live = state.artifacts.filter((item) => item.published);
+          const publishedBytes = live.reduce((sum, item) => sum + item.size, 0);
+          const counts = { plugin: 0, skill: 0, app: 0 };
+          for (const item of live) counts[item.kind] += 1;
+
+          $("#overview-ledger").innerHTML = `
+            <div class="ledger-cell">
+              <span>已发布制品</span>
+              <strong>${live.length}<em>条</em></strong>
+              <small>插件 ${counts.plugin} · 技能 ${counts.skill} · 安装包 ${counts.app}</small>
+            </div>
+            <div class="ledger-cell">
+              <span>插件版本</span>
+              <strong>${counts.plugin}<em>已发布</em></strong>
+              <small>${state.artifacts.filter((i) => i.kind === "plugin").length} 个版本记录</small>
+            </div>
+            <div class="ledger-cell">
+              <span>技能条目</span>
+              <strong>${counts.skill}<em>个</em></strong>
+              <small>目录内联正文，随目录更新</small>
+            </div>
+            <div class="ledger-cell" data-tone="ember">
+              <span>分发占用</span>
+              <strong>${formatSize(publishedBytes)}</strong>
+              <small>${state.artifacts.filter((i) => !i.published).length} 条已下架记录不计入</small>
+            </div>
+          `;
+
+          $("#overview-matrix").innerHTML = matrixMarkup();
+
+          const recent = [...state.artifacts]
+            .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+            .slice(0, 6);
+          $("#overview-recent").innerHTML = recent.map(recentRow).join("");
+
+          $("#overview-endpoints").innerHTML = `
+            <div class="quick-endpoint">
+              <span>目录</span>
+              <code>/api/v1/catalog</code>
+              <button type="button" class="icon-btn" data-copy="/api/v1/catalog" aria-label="复制目录地址">
+                <svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+              </button>
+            </div>
+            <div class="quick-endpoint">
+              <span>更新源</span>
+              <code>/api/v1/updates/latest/</code>
+              <button type="button" class="icon-btn" data-copy="/api/v1/updates/latest/" aria-label="复制更新源地址">
+                <svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+              </button>
+            </div>
+            <div class="quick-endpoint">
+              <span>下载清单</span>
+              <code>/api/v1/apps/latest</code>
+              <button type="button" class="icon-btn" data-copy="/api/v1/apps/latest" aria-label="复制下载清单地址">
+                <svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+              </button>
+            </div>
+            <div class="quick-endpoint">
+              <span>健康检查</span>
+              <code>/api/v1/health</code>
+              <button type="button" class="icon-btn" data-copy="/api/v1/health" aria-label="复制健康检查地址">
+                <svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+              </button>
+            </div>
+          `;
+
+          const totals = { plugin: 0, skill: 0, app: 0 };
+          for (const item of live) totals[item.kind] += item.size;
+          const max = Math.max(1, ...Object.values(totals));
+          $("#overview-storage").innerHTML = ["plugin", "skill", "app"]
+            .map(
+              (kind) => `
+              <div class="storage-item" data-kind="${kind}">
+                <div class="storage-item-head">
+                  <span>${KIND_LABEL[kind]}</span>
+                  <strong>${formatSize(totals[kind])}</strong>
+                </div>
+                <div class="storage-track"><i style="width: ${Math.max(2, Math.round((totals[kind] / max) * 100))}%"></i></div>
+              </div>`,
+            )
+            .join("");
+          $("#overview-storage-total").textContent = formatSize(publishedBytes);
+        }
+
+        function recentRow(item) {
+          const meta =
+            item.kind === "app"
+              ? `${item.channel || "—"} · ${item.platform ? platformLabel(item.platform) : "附属文件"}`
+              : item.kind === "skill"
+                ? `/${item.artifactId}`
+                : item.artifactId;
+          return `
+            <div class="mini-card" data-open="${esc(item.id)}" role="button" tabindex="0" style="--accent-rgb: ${iconMeta(item).accent}">
+              ${iconMarkup(item, "mini-icon")}
+              <div class="mini-main">
+                <strong title="${esc(item.name)}">${esc(item.name)}</strong>
+                <span title="${esc(meta)}">${item.version ? `v${esc(item.version)} · ` : ""}${esc(meta)}</span>
+              </div>
+              <span class="mini-time">${esc(item.createdAt.slice(5, 10))}</span>
+            </div>
+          `;
+        }
+
+        function matrixMarkup() {
+          const head = `
+            <thead>
+              <tr>
+                <th>通道</th>
+                ${PLATFORMS.map((platform) => `<th>${platform.label}</th>`).join("")}
+              </tr>
+            </thead>
+          `;
+          const rows = CHANNELS.map((channel) => {
+            const cells = PLATFORMS.map((platform) => {
+              const release = latestFor(channel.id, platform.id);
+              if (!release) {
+                return `
+                  <td>
+                    <div class="matrix-release" data-missing="true">
+                      <strong>—</strong>
+                      <span>暂无发布</span>
+                    </div>
+                  </td>
+                `;
+              }
+              return `
+                <td>
+                  <div class="matrix-release" data-open="${esc(release.id)}" role="button" tabindex="0" style="cursor: pointer">
+                    <strong>${esc(release.version)}</strong>
+                    <span title="${esc(release.fileName)}">${esc(release.fileName)}</span>
+                  </div>
+                </td>
+              `;
+            }).join("");
+            const channelInfo = CHANNELS.find((c) => c.id === channel.id);
+            return `
+              <tr>
+                <td>
+                  <div class="channel-cell">
+                    <span class="channel-name"><span class="dot ${channel.id === "latest" ? "live" : channel.id === "beta" ? "amber" : ""}"></span>${channel.id}</span>
+                    <small>${esc(channelInfo.label)}</small>
+                  </div>
+                </td>
+                ${cells}
+              </tr>
+            `;
+          }).join("");
+          return `<table class="matrix">${head}<tbody>${rows}</tbody></table>`;
+        }
+
+        /* ============ 制品列表 ============ */
+
+        function artifactCard(item, body) {
+          return `
+            <article class="card${item.published ? "" : " is-draft"}" data-open="${esc(item.id)}" role="button" tabindex="0" style="--accent-rgb: ${iconMeta(item).accent}">
+              <div class="card-top">
+                ${iconMarkup(item)}
+                <div class="card-top-meta">${statusPill(item.published)}</div>
+              </div>
+              <div class="card-body">${body}</div>
+              <div class="card-foot">
+                <span class="card-meta">${formatSize(item.size)} · ${esc(item.createdAt)}</span>
+                <div class="card-actions">${cardActions(item)}</div>
+              </div>
+            </article>
+          `;
+        }
+
+        function renderPlugins() {
+          const filter = state.filters.plugins;
+          const items = state.artifacts
+            .filter((item) => item.kind === "plugin")
+            .filter((item) => {
+              const q = filter.q.trim().toLowerCase();
+              const matchQuery =
+                !q ||
+                item.name.toLowerCase().includes(q) ||
+                item.artifactId.toLowerCase().includes(q) ||
+                item.version.toLowerCase().includes(q);
+              const matchStatus =
+                filter.status === "all" ||
+                (filter.status === "published" ? item.published : !item.published);
+              return matchQuery && matchStatus;
+            })
+            .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+          $("#plugin-count").textContent = `${items.length} / ${state.artifacts.filter((i) => i.kind === "plugin").length} 条版本`;
+          $("#plugin-cards").innerHTML =
+            items.length === 0
+              ? `<div class="card-empty">还没有插件；上传一个 .vkx 包开始分发。</div>`
+              : items
+                  .map((item) =>
+                    artifactCard(
+                      item,
+                      `
+                        <div class="card-title">
+                          <h3 title="${esc(item.name)}">${esc(item.name)}</h3>
+                          <span class="card-ver">v${esc(item.version)}</span>
+                        </div>
+                        <code class="card-id">${esc(item.artifactId)}</code>
+                        <p class="card-desc">${esc(item.description || "—")}</p>
+                      `,
+                    ),
+                  )
+                  .join("");
+        }
+
+        function renderSkills() {
+          const filter = state.filters.skills;
+          const items = state.artifacts
+            .filter((item) => item.kind === "skill")
+            .filter((item) => {
+              const q = filter.q.trim().toLowerCase();
+              const matchQuery =
+                !q ||
+                item.name.toLowerCase().includes(q) ||
+                item.artifactId.toLowerCase().includes(q) ||
+                item.category.toLowerCase().includes(q);
+              const matchStatus =
+                filter.status === "all" ||
+                (filter.status === "published" ? item.published : !item.published);
+              return matchQuery && matchStatus;
+            })
+            .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+          $("#skill-count").textContent = `${items.length} / ${state.artifacts.filter((i) => i.kind === "skill").length} 条版本`;
+          $("#skill-cards").innerHTML =
+            items.length === 0
+              ? `<div class="card-empty">还没有技能；上传一个 SKILL.md 开始分发。</div>`
+              : items
+                  .map((item) =>
+                    artifactCard(
+                      item,
+                      `
+                        <div class="card-title">
+                          <h3 title="${esc(item.name)}">${esc(item.name)}</h3>
+                          <span class="card-ver">v${esc(item.version)}</span>
+                        </div>
+                        <code class="card-id">/${esc(item.artifactId)}</code>
+                        <p class="card-desc">${esc(item.description || "—")}</p>
+                        <div class="card-tags">
+                          <span class="tag">${esc(item.category || "未分类")}</span>
+                        </div>
+                      `,
+                    ),
+                  )
+                  .join("");
+        }
+
+        function renderApps() {
+          const filter = state.filters.apps;
+          const all = state.artifacts.filter((item) => item.kind === "app");
+
+          const channelCounts = { all: all.length };
+          for (const channel of CHANNELS) {
+            channelCounts[channel.id] = all.filter((item) => item.channel === channel.id).length;
+          }
+          $("#app-channel-seg").innerHTML = [
+            ["all", "全部"],
+            ...CHANNELS.map((c) => [c.id, c.id]),
+          ]
+            .map(
+              ([value, label]) => `
+              <button type="button" data-app-channel="${value}" aria-pressed="${filter.channel === value}">
+                ${label}<small>${channelCounts[value] ?? 0}</small>
+              </button>`,
+            )
+            .join("");
+
+          const items = all
+            .filter((item) => filter.channel === "all" || item.channel === filter.channel)
+            .filter((item) => {
+              const q = filter.q.trim().toLowerCase();
+              const matchQuery =
+                !q ||
+                item.fileName.toLowerCase().includes(q) ||
+                (item.version || "").toLowerCase().includes(q) ||
+                platformLabel(item.platform).toLowerCase().includes(q);
+              const matchStatus =
+                filter.status === "all" ||
+                (filter.status === "published" ? item.published : !item.published);
+              return matchQuery && matchStatus;
+            })
+            .sort((a, b) => {
+              if (a.channel !== b.channel) return CHANNELS.findIndex((c) => c.id === a.channel) - CHANNELS.findIndex((c) => c.id === b.channel);
+              return b.createdAt.localeCompare(a.createdAt);
+            });
+
+          $("#app-count").textContent = `${items.length} / ${all.length} 个文件`;
+          $("#app-cards").innerHTML =
+            items.length === 0
+              ? `<div class="card-empty">这个筛选条件下没有安装包文件。</div>`
+              : items
+                  .map((item) =>
+                    artifactCard(
+                      item,
+                      `
+                        <p class="card-file" title="${esc(item.fileName)}">${esc(item.fileName)}</p>
+                        <div class="card-tags">
+                          ${channelTag(item.channel)}
+                          <span class="tag">${item.platform ? esc(platformLabel(item.platform)) : "附属文件"}</span>
+                          ${item.version ? `<span class="card-ver">v${esc(item.version)}</span>` : ""}
+                        </div>
+                      `,
+                    ),
+                  )
+                  .join("");
+        }
+
+        function tableMarkup(columns, items, rowMarkup, emptyText) {
+          if (items.length === 0) {
+            return `<div class="empty">${esc(emptyText)}</div>`;
+          }
+          return `
+            <table class="table">
+              <thead>
+                <tr>${columns.map((column) => `<th>${column}</th>`).join("")}</tr>
+              </thead>
+              <tbody>
+                ${items
+                  .map(
+                    (item) => `
+                  <tr data-open="${esc(item.id)}" tabindex="0">
+                    ${rowMarkup(item)}
+                  </tr>`,
+                  )
+                  .join("")}
+              </tbody>
+            </table>
+          `;
+        }
+
+        function cardActions(item) {
+          if (!state.authorized) {
+            return `<button type="button" class="row-link" data-action="open-detail" data-id="${esc(item.id)}">详情</button>`;
+          }
+          return `
+            <button type="button" class="row-link" data-action="toggle" data-id="${esc(item.id)}">${item.published ? "下架" : "发布"}</button>
+            <button type="button" class="row-link danger" data-action="delete" data-id="${esc(item.id)}">删除</button>
+          `;
+        }
+
+        /* ============ 分发通道 ============ */
+
+        function renderChannels() {
+          $("#channel-cards").innerHTML = CHANNELS.map((channel) => {
+            const items = state.artifacts.filter((item) => item.kind === "app" && item.channel === channel.id && item.published);
+            const platforms = PLATFORMS.filter((p) => latestFor(channel.id, p.id)).length;
+            return `
+              <div class="channel-card">
+                <div class="channel-card-head">
+                  ${channelTag(channel.id)}
+                  <strong>${esc(channel.id)}</strong>
+                  <span>${items.length} 个文件 · ${platforms} 个平台</span>
+                </div>
+                <p>${esc(channel.note)}</p>
+                <div class="channel-url">
+                  <label>更新源</label>
+                  <div class="channel-url-row">
+                    <code>/api/v1/updates/${channel.id}/</code>
+                    <button type="button" class="icon-btn" data-copy="/api/v1/updates/${channel.id}/" aria-label="复制 ${channel.id} 更新源">
+                      <svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+                    </button>
+                  </div>
+                </div>
+                <div class="channel-url">
+                  <label>下载清单与历史</label>
+                  <div class="channel-url-row">
+                    <code>/api/v1/apps/${channel.id}</code>
+                    <button type="button" class="icon-btn" data-copy="/api/v1/apps/${channel.id}" aria-label="复制 ${channel.id} 下载清单">
+                      <svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join("");
+
+          $("#channel-matrix").innerHTML = matrixMarkup();
+
+          const items = state.artifacts
+            .filter((item) => item.kind === "app")
+            .sort((a, b) => {
+              const ca = CHANNELS.findIndex((c) => c.id === a.channel);
+              const cb = CHANNELS.findIndex((c) => c.id === b.channel);
+              if (ca !== cb) return ca - cb;
+              return b.createdAt.localeCompare(a.createdAt);
+            });
+
+          $("#channel-history").innerHTML = tableMarkup(
+            ["文件", "通道", "平台", "版本", "大小", "上传时间", "状态"],
+            items,
+            (item) => `
+              <td>
+                <div class="file-cell" data-aux="${isAuxAppFile(item)}">
+                  ${iconMarkup(item, "mini-icon")}
+                  <strong title="${esc(item.fileName)}">${esc(item.fileName)}</strong>
+                </div>
+              </td>
+              <td>${channelTag(item.channel)}</td>
+              <td>${item.platform ? esc(platformLabel(item.platform)) : `<span style="color: var(--faint)">附属文件</span>`}</td>
+              <td class="cell-version">${item.version ? `v${esc(item.version)}` : "—"}</td>
+              <td class="cell-num">${formatSize(item.size)}</td>
+              <td class="cell-num">${esc(item.createdAt)}</td>
+              <td>${statusPill(item.published)}</td>
+            `,
+            "还没有安装包。",
+          );
+        }
+
+        /* ============ 接入端点 ============ */
+
+        const PUBLIC_ENDPOINTS = [
+          ["GET", "/api/v1/catalog", "插件与技能目录，带 ETag，可用 If-None-Match 换 304"],
+          ["GET", "/api/v1/plugins/{id}/{version}/bundle", "下载指定版本的 .vkx，支持 Range 与 If-Range"],
+          ["GET", "/api/v1/plugins/{id}/latest/bundle", "下载最新发布版本的 .vkx"],
+          ["GET", "/api/v1/plugins/{id}/readme", "从已发布包内现读 README.md"],
+          ["GET", "/api/v1/apps/{channel}", "每个平台一条最新发布包"],
+          ["GET", "/api/v1/apps/{channel}/history", "各平台的历史版本"],
+          ["GET", "/api/v1/updates/{channel}/{fileName}", "electron-updater generic feed"],
+          ["GET", "/api/v1/health", "存活检查"],
+        ];
+
+        const ADMIN_ENDPOINTS = [
+          ["GET", "/api/admin/artifacts?kind=", "列出全部记录，含已下架"],
+          ["POST", "/api/admin/artifacts", "multipart 上传插件、技能或安装包"],
+          ["PATCH", "/api/admin/artifacts/{id}", "发布或下架"],
+          ["DELETE", "/api/admin/artifacts/{id}", "删除记录与文件"],
+          ["POST", "/api/admin/uploads", "建立分块上传会话"],
+          ["PUT", "/api/admin/uploads/{id}/chunks/{index}", "上传单个分片，可乱序、可重发"],
+          ["POST", "/api/admin/uploads/{id}/complete", "组装、校验并发布"],
+          ["DELETE", "/api/admin/uploads/{id}", "放弃会话并清理已上传分片"],
+        ];
+
+        function renderEndpoints() {
+          const markup = ([method, path, desc]) => `
+            <div class="endpoint">
+              <span class="method" data-method="${method}">${method}</span>
+              <div style="min-width: 0">
+                <div class="endpoint-path" title="${esc(path)}">${esc(path)}</div>
+                <div class="endpoint-desc">${esc(desc)}</div>
+              </div>
+              <button type="button" class="icon-btn" data-copy="${esc(path)}" aria-label="复制 ${esc(path)}">
+                <svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+              </button>
+            </div>
+          `;
+          $("#endpoint-public").innerHTML = PUBLIC_ENDPOINTS.map(markup).join("");
+          $("#endpoint-admin").innerHTML = ADMIN_ENDPOINTS.map(markup).join("");
+        }
+
+        /* ============ 详情抽屉 ============ */
+
+        function openDrawer(id) {
+          const item = findArtifact(id);
+          if (!item) return;
+          state.drawerId = id;
+          renderDrawer();
+          $("#drawer").classList.add("is-open");
+          $("#drawer").setAttribute("aria-hidden", "false");
+          $("#drawer-scrim").classList.add("is-open");
+          document.body.classList.add("is-locked");
+        }
+
+        function closeDrawer() {
+          state.drawerId = null;
+          $("#drawer").classList.remove("is-open");
+          $("#drawer").setAttribute("aria-hidden", "true");
+          $("#drawer-scrim").classList.remove("is-open");
+          if ([...$$(".modal-layer")].some((layer) => !layer.hidden)) return;
+          document.body.classList.remove("is-locked");
+        }
+
+        function renderDrawer() {
+          const item = findArtifact(state.drawerId);
+          if (!item) return;
+
+          $("#drawer").style.setProperty("--drawer-accent", iconMeta(item).accent);
+          $("#drawer-kind").dataset.kind = item.kind;
+          $("#drawer-kind").textContent = KIND_LABEL[item.kind];
+
+          const drawerStatus = $("#drawer-status");
+          drawerStatus.dataset.state = item.published ? "published" : "draft";
+          drawerStatus.innerHTML = `<span class="dot"></span>${item.published ? "已发布" : "已下架"}`;
+
+          const kindSpecific =
+            item.kind === "plugin"
+              ? `
+                <span>标识</span><div><code>${esc(item.artifactId)}</code></div>
+                <span>版本</span><div><code>${esc(item.version)}</code></div>
+                <span>下载地址</span>
+                <div>
+                  ${urlRow(`/api/v1/plugins/${item.artifactId}/${item.version}/bundle`)}
+                  ${urlRow(`/api/v1/plugins/${item.artifactId}/latest/bundle`)}
+                  ${urlRow(`/api/v1/plugins/${item.artifactId}/readme?version=${item.version}`)}
+                </div>`
+              : item.kind === "skill"
+                ? `
+                  <span>标识</span><div><code>${esc(item.artifactId)}</code></div>
+                  <span>版本</span><div><code>${esc(item.version)}</code></div>
+                  <span>分类</span><div><span class="tag">${esc(item.category || "—")}</span></div>`
+                : `
+                  <span>通道</span><div>${channelTag(item.channel)}</div>
+                  <span>平台</span><div>${item.platform ? esc(platformLabel(item.platform)) : "附属文件"}</div>
+                  <span>版本</span><div><code>${item.version || "—"}</code></div>
+                  <span>更新路径</span><div>${urlRow(`/api/v1/updates/${item.channel}/${item.fileName}`)}</div>`;
+
+          const preview =
+            item.kind === "plugin" && item.readme
+              ? `
+                <div class="drawer-section">
+                  <h3>README 预览</h3>
+                  <div class="readme">
+                    ${item.readme
+                      .split("\n\n")
+                      .map((block) =>
+                        block.startsWith("## ")
+                          ? `<h4>${esc(block.slice(3))}</h4>`
+                          : `<p>${esc(block).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")}</p>`,
+                      )
+                      .join("")}
+                  </div>
+                </div>`
+              : item.kind === "skill" && item.content
+                ? `
+                  <div class="drawer-section">
+                    <h3>正文节选</h3>
+                    <div class="readme"><p>${esc(item.content)}</p></div>
+                  </div>`
+                : "";
+
+          $("#drawer-body").innerHTML = `
+            <div class="drawer-title-row">
+              ${iconMarkup(item, "drawer-icon")}
+              <div class="drawer-title">
+                <h2 id="drawer-title">${esc(item.name)}</h2>
+                <code>${esc(item.kind === "app" ? item.id : `${item.artifactId}${item.version ? `@${item.version}` : ""}`)}</code>
+              </div>
+            </div>
+            ${item.description ? `<p class="drawer-desc">${esc(item.description)}</p>` : ""}
+
+            <div class="drawer-section">
+              <h3>制品信息</h3>
+              <div class="meta-grid">
+                ${kindSpecific}
+                <span>文件名</span><div><code>${esc(item.fileName)}</code></div>
+                <span>大小</span><div>${formatSize(item.size)}</div>
+                <span>创建时间</span><div>${esc(item.createdAt)}</div>
+                <span>SHA-256</span>
+                <div style="display: flex; align-items: flex-start; gap: 4px">
+                  <span class="hash" style="flex: 1">${esc(item.sha256)}</span>
+                  <button type="button" class="icon-btn" data-copy="${esc(item.sha256)}" aria-label="复制 SHA-256">
+                    <svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+                  </button>
+                </div>
+                <span>存储路径</span><div class="hash">${esc(item.storagePath || "—")}</div>
+              </div>
+            </div>
+            ${preview}
+          `;
+
+          if (state.authorized) {
+            $("#drawer-foot").innerHTML = `
+              <button type="button" class="btn danger" data-action="delete" data-id="${esc(item.id)}">删除</button>
+              <span class="spacer"></span>
+              <button type="button" class="btn" data-action="toggle" data-id="${esc(item.id)}">${item.published ? "下架" : "重新发布"}</button>
+            `;
+          } else {
+            $("#drawer-foot").innerHTML = `<span class="hint" style="color: var(--faint); font-size: 11.5px">只读模式不提供写操作</span>`;
+          }
+        }
+
+        function urlRow(path) {
+          return `
+            <div class="url-row">
+              <code title="${esc(path)}">${esc(path)}</code>
+              <button type="button" class="icon-btn" data-copy="${esc(path)}" aria-label="复制 ${esc(path)}">
+                <svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+              </button>
+            </div>
+          `;
+        }
+
+        /* ============ 动作 ============ */
+
+        function togglePublished(id) {
+          const item = findArtifact(id);
+          if (!item) return;
+          item.published = !item.published;
+          toast(item.published ? `已发布 ${item.name}` : `已下架 ${item.name}`, "ok");
+          renderActivePage();
+          if (state.drawerId === id) renderDrawer();
+          renderChrome();
+        }
+
+        let pendingDeleteId = null;
+        function askDelete(id) {
+          const item = findArtifact(id);
+          if (!item) return;
+          pendingDeleteId = id;
+          const version = item.version ? ` ${item.version}` : "";
+          $("#confirm-text").textContent = `删除 ${item.name}${version}？记录和磁盘上的文件会一并移除，该操作不可撤销。`;
+          openModal("confirm-modal");
+        }
+
+        function confirmDelete() {
+          const item = findArtifact(pendingDeleteId);
+          closeModal("confirm-modal");
+          if (!item) return;
+          state.artifacts = state.artifacts.filter((entry) => entry.id !== pendingDeleteId);
+          pendingDeleteId = null;
+          if (state.drawerId === item.id) closeDrawer();
+          toast(`已删除 ${item.name}`, "ok");
+          renderChrome();
+          renderActivePage();
+        }
+
+        /* ============ 弹窗基础 ============ */
+
+        function openModal(id) {
+          closeRail();
+          $(`#${id}`).hidden = false;
+          document.body.classList.add("is-locked");
+        }
+
+        function closeModal(id) {
+          $(`#${id}`).hidden = true;
+          if (![...$$(".modal-layer")].some((layer) => !layer.hidden) && !state.drawerId) {
+            document.body.classList.remove("is-locked");
+          }
+        }
+
+        function closeAllModals() {
+          for (const layer of $$(".modal-layer")) {
+            if (!layer.hidden) closeModal(layer.id);
+          }
+          closeUploadMenu();
+        }
+
+        /* ============ 上传 ============ */
+
+        function uploadModal(kind) {
+          return $(`[data-upload-modal="${kind}"]`);
+        }
+
+        function openUpload(kind, anchor) {
+          if (!state.authorized) {
+            toast("当前为只读模式，先输入管理令牌", "bad");
+            return;
+          }
+          if (!kind) {
+            openUploadMenu(anchor);
+            return;
+          }
+          closeUploadMenu();
+          const modal = uploadModal(kind);
+          state.uploadKind = kind;
+          state.uploadFiles = [];
+          state.uploading = false;
+          modal.querySelector("form").reset();
+          modal.querySelector("[data-upload-error]").hidden = true;
+          resetUploadDialog(modal);
+          openModal(modal.id);
+        }
+
+        function openUploadMenu(anchor) {
+          const menu = $("#upload-menu");
+          if (!menu.hidden) {
+            menu.hidden = true;
+            return;
+          }
+          menu.hidden = false;
+          const rect = anchor.getBoundingClientRect();
+          const width = menu.offsetWidth;
+          menu.style.left = `${Math.max(12, Math.min(rect.right - width, window.innerWidth - width - 12))}px`;
+          menu.style.top = `${rect.bottom + 8}px`;
+        }
+
+        function closeUploadMenu() {
+          $("#upload-menu").hidden = true;
+        }
+
+        function bindUploadModals() {
+          for (const modal of $$("[data-upload-modal]")) {
+            const form = modal.querySelector("form");
+            const input = modal.querySelector('input[type="file"]');
+            const zone = modal.querySelector(".dropzone");
+
+            const acceptFiles = (files) => {
+              const list = Array.from(files);
+              if (list.length === 0) return;
+              state.uploadKind = modal.dataset.uploadModal;
+              state.uploadFiles = state.uploadKind === "app" ? [...state.uploadFiles, ...list] : [list[0]];
+              renderPicked(modal);
+            };
+
+            input.addEventListener("change", () => acceptFiles(input.files));
+            for (const event of ["dragenter", "dragover"]) {
+              zone.addEventListener(event, (e) => {
+                e.preventDefault();
+                zone.classList.add("is-drag");
+              });
+            }
+            for (const event of ["dragleave", "drop"]) {
+              zone.addEventListener(event, (e) => {
+                e.preventDefault();
+                zone.classList.remove("is-drag");
+              });
+            }
+            zone.addEventListener("drop", (e) => acceptFiles(e.dataTransfer.files));
+            form.addEventListener("submit", submitUpload);
+
+            modal.addEventListener("click", (event) => {
+              if (event.target === modal && !state.uploading) closeModal(modal.id);
+              const close = event.target.closest("[data-upload-close], [data-upload-cancel]");
+              if (close && !state.uploading) closeModal(modal.id);
+            });
+          }
+        }
+
+        function renderPicked(modal = uploadModal(state.uploadKind)) {
+          const picked = modal.querySelector("[data-picked]");
+          if (state.uploadFiles.length === 0) {
+            picked.innerHTML = "";
+            return;
+          }
+          picked.innerHTML = state.uploadFiles
+            .map(
+              (file, index) => `
+              <div class="picked-item">
+                <strong>${esc(file.name)}</strong>
+                <span>${formatSize(file.size)}</span>
+                <button type="button" class="icon-btn" data-unpick="${index}" aria-label="移除 ${esc(file.name)}">
+                  <svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>
+                </button>
+              </div>`,
+            )
+            .join("");
+        }
+
+        function submitUpload(event) {
+          event.preventDefault();
+          if (state.uploading) return;
+          const kind = state.uploadKind;
+          const modal = uploadModal(kind);
+          const errorNode = modal.querySelector("[data-upload-error]");
+          errorNode.hidden = true;
+
+          const fail = (message) => {
+            errorNode.textContent = message;
+            errorNode.hidden = false;
+          };
+
+          if (state.uploadFiles.length === 0) {
+            fail("请选择要上传的文件");
+            return;
+          }
+
+          let meta = {};
+          if (kind === "skill") {
+            const id = modal.querySelector('[name="skill-id"]').value.trim();
+            const version = modal.querySelector('[name="skill-version"]').value.trim();
+            if (!/^[A-Za-z0-9][A-Za-z0-9._+-]*$/.test(id)) {
+              fail("技能 id 只能包含字母、数字、点、下划线、加号和连字符");
+              return;
+            }
+            if (!/^[A-Za-z0-9][A-Za-z0-9._+-]*$/.test(version)) {
+              fail("版本号格式不正确，例如 1.0.0");
+              return;
+            }
+            if (state.artifacts.some((i) => i.kind === "skill" && i.artifactId === id && i.version === version)) {
+              fail(`${id}@${version} 已经发布过，同一个版本不能覆盖`);
+              return;
+            }
+            meta = { id, version };
+          }
+
+          if (kind === "app") {
+            meta = {
+              channel: modal.querySelector('[name="app-channel"]').value,
+              platform: modal.querySelector('[name="app-platform"]').value,
+              version: modal.querySelector('[name="app-version"]').value.trim(),
+            };
+          }
+
+          state.uploading = true;
+          const submit = modal.querySelector("[data-upload-submit]");
+          submit.disabled = true;
+          submit.textContent = "上传中…";
+          modal.querySelector("[data-upload-cancel]").disabled = true;
+          const fields = modal.querySelector("[data-upload-fields]");
+          fields.style.opacity = kind === "app" ? "0.4" : "0.55";
+          if (kind === "app") fields.style.pointerEvents = "none";
+
+          const progress = modal.querySelector("[data-upload-progress]");
+          progress.hidden = false;
+          const names = state.uploadFiles.map((f) => f.name).join("、");
+          modal.querySelector("[data-upload-progress-name]").textContent =
+            state.uploadFiles.length > 1 ? `${state.uploadFiles.length} 个文件 · ${names}` : names;
+          modal.querySelector("[data-upload-lanes]").innerHTML = [1, 2, 3, 4]
+            .map(
+              (n) => `
+              <div class="lane">
+                <span>分片连接 ${n}</span>
+                <div class="lane-track"><i></i></div>
+              </div>`,
+            )
+            .join("");
+
+          runUploadProgress(() => finishUpload(meta));
+        }
+
+        function runUploadProgress(onDone) {
+          const modal = uploadModal(state.uploadKind);
+          const bars = modal.querySelectorAll(".lane-track i");
+          const progress = [0, 0, 0, 0];
+          let tick = 0;
+          const timer = setInterval(() => {
+            tick += 1;
+            let sum = 0;
+            for (let i = 0; i < progress.length; i += 1) {
+              const speed = 3 + ((tick * (i + 3)) % 7);
+              progress[i] = Math.min(100, progress[i] + speed);
+              bars[i].style.width = `${progress[i]}%`;
+              sum += progress[i];
+            }
+            modal.querySelector("[data-upload-progress-percent]").textContent = `${Math.round(sum / 4)}%`;
+
+            if (progress.every((v) => v >= 100)) {
+              clearInterval(timer);
+              const box = modal.querySelector("[data-upload-progress]");
+              box.dataset.state = "processing";
+              modal.querySelector("[data-upload-progress-percent]").textContent = "校验中…";
+              modal.querySelector("[data-upload-progress-note]").textContent =
+                "分片已全部到达，服务端正在组装、校验并写入磁盘。";
+              setTimeout(onDone, 520);
+            }
+          }, 60);
+        }
+
+        function finishUpload(meta) {
+          const kind = state.uploadKind;
+          const modal = uploadModal(kind);
+          const stamp = new Date();
+          const pad = (n) => String(n).padStart(2, "0");
+          const createdAt = `${stamp.getFullYear()}-${pad(stamp.getMonth() + 1)}-${pad(stamp.getDate())} ${pad(stamp.getHours())}:${pad(stamp.getMinutes())}`;
+
+          for (const file of state.uploadFiles) {
+            if (kind === "plugin") {
+              const match = file.name.match(/^(.+?)-(\d[^-]*(?:-(?:beta|dev|rc)\.?\d*)?)\.vkx$/i);
+              const base = file.name.replace(/\.vkx$/i, "");
+              const id = match ? match[1] : `vulkara.${(base || "plugin").replace(/[^A-Za-z0-9._+-]/g, "-")}`;
+              const version = match ? match[2] : "0.1.0";
+              if (state.artifacts.some((i) => i.kind === "plugin" && i.artifactId === id && i.version === version)) {
+                state.uploading = false;
+                toast(`${id}@${version} 已经发布过`, "bad");
+                resetUploadDialog();
+                return;
+              }
+              const name = id.split(".").pop().replace(/[-_]/g, " ").replace(/\b\w/g, (ch) => ch.toUpperCase());
+              state.artifacts.unshift(
+                artifact({
+                  id: `plugin:${id}@${version}`,
+                  kind: "plugin",
+                  artifactId: id,
+                  name,
+                  version,
+                  fileName: file.name,
+                  size: file.size,
+                  published: true,
+                  createdAt,
+                  description: "刚通过管理后台上传的插件包。",
+                  storagePath: `files/plugins/${id}/${version}/${file.name}`,
+                  readme: "## " + name + "\n\n刚上传的插件版本。README 会在详情页从已发布的 .vkx 包内现读。",
+                }),
+              );
+            } else if (kind === "skill") {
+              const id = meta.id;
+              const version = meta.version;
+              state.artifacts.unshift(
+                artifact({
+                  id: `skill:${id}@${version}`,
+                  kind: "skill",
+                  artifactId: id,
+                  name: id.replace(/[-_]/g, " ").replace(/\b\w/g, (ch) => ch.toUpperCase()),
+                  version,
+                  category: "developer-tools",
+                  fileName: "SKILL.md",
+                  size: file.size,
+                  published: true,
+                  createdAt,
+                  description: "刚通过管理后台上传的技能。",
+                  storagePath: `files/skills/${id}/${version}/SKILL.md`,
+                  content: "刚上传的技能正文。",
+                }),
+              );
+            } else {
+              const channel = meta.channel;
+              const platform = meta.platform;
+              const version = meta.version || (file.name.match(/(\d+\.\d+\.\d+(?:-[A-Za-z0-9.]+)?)/)?.[1] ?? "");
+              const id = `app:${channel}:${platform}:${file.name}`;
+              const existingIndex = state.artifacts.findIndex((i) => i.kind === "app" && i.channel === channel && i.fileName === file.name);
+              const next = artifact({
+                id: existingIndex >= 0 ? state.artifacts[existingIndex].id : id,
+                kind: "app",
+                artifactId: channel,
+                name: file.name,
+                version,
+                channel,
+                platform,
+                fileName: file.name,
+                size: file.size,
+                published: true,
+                createdAt,
+                storagePath: `files/apps/${channel}/${file.name}`,
+              });
+              if (existingIndex >= 0) state.artifacts[existingIndex] = next;
+              else state.artifacts.unshift(next);
+            }
+          }
+
+          const uploaded = state.uploadFiles.length;
+          state.uploading = false;
+          closeModal(modal.id);
+          resetUploadDialog(modal);
+          toast(kind === "app" && uploaded > 1 ? `已上传 ${uploaded} 个文件并发布` : "已上传并发布", "ok");
+          navigate(KIND_PAGE[kind]);
+        }
+
+        function resetUploadDialog(modal = uploadModal(state.uploadKind)) {
+          if (!modal) return;
+          modal.querySelector("[data-upload-submit]").disabled = false;
+          modal.querySelector("[data-upload-submit]").textContent = "上传并发布";
+          modal.querySelector("[data-upload-cancel]").disabled = false;
+          const progress = modal.querySelector("[data-upload-progress]");
+          progress.hidden = true;
+          progress.dataset.state = "uploading";
+          modal.querySelector("[data-upload-progress-note]").textContent =
+            "分片 4 路并发上传，中断后可续传未到达的分片。";
+          modal.querySelector("[data-picked]").innerHTML = "";
+          const fields = modal.querySelector("[data-upload-fields]");
+          fields.style.opacity = "";
+          fields.style.pointerEvents = "";
+          state.uploadFiles = [];
+        }
+
+        /* ============ 令牌 ============ */
+
+        function openTokenModal() {
+          $("#token-input").value = readStoredToken() || "";
+          openModal("token-modal");
+          setTimeout(() => $("#token-input").focus(), 30);
+        }
+
+        function saveToken(value, fromStatus = false) {
+          const token = value.trim();
+          writeStoredToken(token);
+          state.authorized = token.length > 0;
+          renderChrome();
+          if (state.drawerId) renderDrawer();
+          renderActivePage();
+          if (fromStatus) {
+            toast(token ? "令牌已保存，写操作已开启" : "已切换到只读模式", "ok");
+          } else {
+            closeModal("token-modal");
+            toast(token ? "令牌已保存，写操作已开启" : "已切换到只读模式", "ok");
+          }
+        }
+
+        /* ============ 搜索 ============ */
+
+        function openSearch() {
+          closeRail();
+          $("#search-input").value = "";
+          state.searchMatches = [];
+          state.searchIndex = 0;
+          openModal("search-modal");
+          renderSearch();
+          setTimeout(() => $("#search-input").focus(), 30);
+        }
+
+        function renderSearch() {
+          const q = $("#search-input").value.trim().toLowerCase();
+          const matches = q
+            ? state.artifacts
+                .filter((item) => {
+                  const haystack = [item.name, item.artifactId, item.version, item.fileName, item.category, item.platform]
+                    .filter(Boolean)
+                    .join(" ")
+                    .toLowerCase();
+                  return haystack.includes(q);
+                })
+                .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+                .slice(0, 12)
+            : state.artifacts
+                .slice()
+                .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+                .slice(0, 6);
+
+          state.searchMatches = matches;
+          state.searchIndex = Math.min(state.searchIndex, Math.max(0, matches.length - 1));
+
+          if (matches.length === 0) {
+            $("#search-results").innerHTML = `<div class="search-empty">没有匹配“${esc(q)}”的制品。</div>`;
+            return;
+          }
+
+          $("#search-results").innerHTML = matches
+            .map(
+              (item, index) => `
+              <button type="button" class="search-result" data-search-index="${index}" data-id="${esc(item.id)}">
+                ${iconMarkup(item, "mini-icon")}
+                <span class="search-result-main">
+                  <strong>${esc(item.name)}</strong>
+                  <small>${esc(item.kind === "app" ? item.fileName : item.kind === "skill" ? `/${item.artifactId}` : item.artifactId)}</small>
+                </span>
+                <span class="search-result-ver">${item.version ? `v${esc(item.version)}` : KIND_LABEL[item.kind]}</span>
+              </button>`,
+            )
+            .join("");
+        }
+
+        let pendingDrawerId = null;
+        function openSearchResult(id) {
+          const item = findArtifact(id);
+          if (!item) return;
+          closeModal("search-modal");
+          pendingDrawerId = id;
+          navigate(KIND_PAGE[item.kind]);
+        }
+
+        /* ============ 路由与页面 ============ */
+
+        function currentPageFromHash() {
+          const raw = location.hash.replace(/^#\/?/, "");
+          return Object.prototype.hasOwnProperty.call(PAGES, raw) ? raw : "overview";
+        }
+
+        function navigate(page) {
+          if (location.hash === `#/${page}`) {
+            renderRoute();
+          } else {
+            location.hash = `#/${page}`;
+          }
+        }
+
+        function renderRoute() {
+          const page = currentPageFromHash();
+          state.page = page;
+          closeDrawer();
+          closeAllModals();
+          closeRail();
+
+          for (const view of $$(".view")) {
+            view.hidden = view.dataset.view !== page;
+          }
+          for (const link of $$(".nav-item")) {
+            if (link.dataset.page === page) link.setAttribute("aria-current", "page");
+            else link.removeAttribute("aria-current");
+          }
+          $("#crumb").innerHTML = `<span>分发服务</span><i>/</i><b>${PAGES[page]}</b>`;
+          document.title = `${PAGES[page]} · Vulkara Store`;
+
+          renderChrome();
+          renderActivePage();
+
+          if (pendingDrawerId) {
+            const id = pendingDrawerId;
+            pendingDrawerId = null;
+            openDrawer(id);
+          }
+        }
+
+        function renderActivePage() {
+          if (state.page === "overview") renderOverview();
+          else if (state.page === "plugins") renderPlugins();
+          else if (state.page === "skills") renderSkills();
+          else if (state.page === "apps") renderApps();
+          else if (state.page === "channels") renderChannels();
+          else if (state.page === "endpoints") renderEndpoints();
+          else if (state.page === "status") renderChrome();
+        }
+
+        /* ============ 侧栏（窄屏） ============ */
+
+        function openRail() {
+          $("#rail").classList.add("is-open");
+          $("#rail-scrim").classList.add("is-open");
+        }
+
+        function closeRail() {
+          $("#rail").classList.remove("is-open");
+          $("#rail-scrim").classList.remove("is-open");
+        }
+
+        /* ============ 事件绑定 ============ */
+
+        document.addEventListener("click", (event) => {
+          const target = event.target;
+
+          if (
+            !$("#upload-menu").hidden &&
+            !target.closest("#upload-menu") &&
+            !target.closest('[data-action="open-upload"]')
+          ) {
+            closeUploadMenu();
+          }
+
+          if (target.closest(".nav-item") || target.closest(".brand")) {
+            closeRail();
+          }
+
+          const copyButton = target.closest("[data-copy]");
+          if (copyButton) {
+            event.preventDefault();
+            event.stopPropagation();
+            void copyText(copyButton.dataset.copy);
+            return;
+          }
+
+          const unpick = target.closest("[data-unpick]");
+          if (unpick) {
+            event.preventDefault();
+            event.stopPropagation();
+            state.uploadFiles.splice(Number(unpick.dataset.unpick), 1);
+            renderPicked(unpick.closest("[data-upload-modal]"));
+            return;
+          }
+
+          const pick = target.closest("[data-upload-pick]");
+          if (pick) {
+            event.preventDefault();
+            openUpload(pick.dataset.uploadPick, pick);
+            return;
+          }
+
+          const actionButton = target.closest("[data-action]");
+          if (actionButton) {
+            event.preventDefault();
+            event.stopPropagation();
+            const action = actionButton.dataset.action;
+            if (action === "open-token") {
+              openTokenModal();
+            } else if (action === "open-upload") {
+              openUpload(actionButton.dataset.kind, actionButton);
+            } else if (action === "open-detail") {
+              openDrawer(actionButton.dataset.id);
+            } else if (action === "toggle") {
+              togglePublished(actionButton.dataset.id);
+            } else if (action === "delete") {
+              askDelete(actionButton.dataset.id);
+            }
+            return;
+          }
+
+          const openable = target.closest("[data-open]");
+          if (openable) {
+            openDrawer(openable.dataset.open);
+            return;
+          }
+
+          const appChannel = target.closest("[data-app-channel]");
+          if (appChannel) {
+            state.filters.apps.channel = appChannel.dataset.appChannel;
+            renderApps();
+            return;
+          }
+
+          const searchResult = target.closest("[data-search-index]");
+          if (searchResult) {
+            openSearchResult(searchResult.dataset.id);
+          }
+        });
+
+        document.addEventListener("keydown", (event) => {
+          if (event.key === "Escape") {
+            if (!$("#upload-menu").hidden) {
+              closeUploadMenu();
+              return;
+            }
+            if (!$("#search-modal").hidden) {
+              closeModal("search-modal");
+              return;
+            }
+            if (!$("#confirm-modal").hidden) {
+              closeModal("confirm-modal");
+              return;
+            }
+            if (!$("#token-modal").hidden) {
+              closeModal("token-modal");
+              return;
+            }
+            const uploadLayer = $("[data-upload-modal]:not([hidden])");
+            if (uploadLayer && !state.uploading) {
+              closeModal(uploadLayer.id);
+              return;
+            }
+            if (state.drawerId) closeDrawer();
+            closeRail();
+            return;
+          }
+
+          if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+            event.preventDefault();
+            openSearch();
+            return;
+          }
+
+          if (event.key === "/" && !isTyping(event.target)) {
+            event.preventDefault();
+            openSearch();
+            return;
+          }
+
+          const openable = event.target.closest?.("[data-open]");
+          if (openable && !event.target.closest("[data-action]") && (event.key === "Enter" || event.key === " ")) {
+            event.preventDefault();
+            openDrawer(openable.dataset.open);
+          }
+
+          if (!$("#search-modal").hidden) {
+            if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+              event.preventDefault();
+              if (state.searchMatches.length === 0) return;
+              const delta = event.key === "ArrowDown" ? 1 : -1;
+              state.searchIndex = (state.searchIndex + delta + state.searchMatches.length) % state.searchMatches.length;
+              const active = $(`[data-search-index="${state.searchIndex}"]`);
+              active?.scrollIntoView({ block: "nearest" });
+              active?.focus();
+            } else if (event.key === "Enter") {
+              const active = state.searchMatches[state.searchIndex];
+              if (active) {
+                event.preventDefault();
+                openSearchResult(active.id);
+              }
+            }
+          }
+        });
+
+        function isTyping(target) {
+          if (!target || !(target instanceof HTMLElement)) return false;
+          const tag = target.tagName;
+          return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable;
+        }
+
+        window.addEventListener("hashchange", renderRoute);
+        $("#menu-toggle").addEventListener("click", openRail);
+        $("#rail-scrim").addEventListener("click", closeRail);
+        $("#drawer-scrim").addEventListener("click", closeDrawer);
+        $("#drawer-close").addEventListener("click", closeDrawer);
+
+        bindUploadModals();
+        window.addEventListener("resize", closeUploadMenu);
+        window.addEventListener("scroll", closeUploadMenu, true);
+
+        $("#token-modal").addEventListener("click", (event) => {
+          if (event.target === $("#token-modal")) closeModal("token-modal");
+        });
+        $("#confirm-modal").addEventListener("click", (event) => {
+          if (event.target === $("#confirm-modal")) closeModal("confirm-modal");
+        });
+        $("#search-modal").addEventListener("click", (event) => {
+          if (event.target === $("#search-modal")) closeModal("search-modal");
+        });
+
+        $("#token-close").addEventListener("click", () => closeModal("token-modal"));
+        $("#token-cancel").addEventListener("click", () => closeModal("token-modal"));
+        $("#token-save").addEventListener("click", () => saveToken($("#token-input").value));
+        $("#token-input").addEventListener("keydown", (event) => {
+          if (event.key === "Enter") saveToken($("#token-input").value);
+        });
+
+        $("#confirm-cancel").addEventListener("click", () => closeModal("confirm-modal"));
+        $("#confirm-ok").addEventListener("click", confirmDelete);
+
+        $("#search-trigger").addEventListener("click", openSearch);
+        $("#search-close").addEventListener("click", () => closeModal("search-modal"));
+        $("#search-input").addEventListener("input", () => {
+          state.searchIndex = 0;
+          renderSearch();
+        });
+
+        $("#health-chip").addEventListener("click", () => navigate("status"));
+        $("#health-check").addEventListener("click", () => {
+          const now = new Date();
+          const pad = (n) => String(n).padStart(2, "0");
+          $("#health-time").textContent = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+          $("#health-latency").textContent = `${4 + Math.floor(Math.random() * 9)} ms`;
+          toast("服务健康，/api/v1/health 返回 ok", "ok");
+        });
+
+        $("#plugin-search").addEventListener("input", (event) => {
+          state.filters.plugins.q = event.target.value;
+          renderPlugins();
+        });
+        $("#plugin-status").addEventListener("change", (event) => {
+          state.filters.plugins.status = event.target.value;
+          renderPlugins();
+        });
+        $("#skill-search").addEventListener("input", (event) => {
+          state.filters.skills.q = event.target.value;
+          renderSkills();
+        });
+        $("#skill-status").addEventListener("change", (event) => {
+          state.filters.skills.status = event.target.value;
+          renderSkills();
+        });
+        $("#app-search").addEventListener("input", (event) => {
+          state.filters.apps.q = event.target.value;
+          renderApps();
+        });
+        $("#app-status").addEventListener("change", (event) => {
+          state.filters.apps.status = event.target.value;
+          renderApps();
+        });
+
+        $("#status-token-save").addEventListener("click", () => {
+          saveToken($("#status-token").value, true);
+        });
+        $("#status-token").addEventListener("keydown", (event) => {
+          if (event.key === "Enter") saveToken($("#status-token").value, true);
+        });
+
+        /* ============ 启动 ============ */
+
+        if (!location.hash) location.hash = "#/overview";
+        renderRoute();
+      })();
+    </script>
+  </body>
+</html>

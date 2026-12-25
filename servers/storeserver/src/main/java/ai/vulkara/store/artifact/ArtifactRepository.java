@@ -121,6 +121,20 @@ public class ArtifactRepository {
         .optional();
   }
 
+  /** The slot a replacement is about to overwrite, regardless of publication state. */
+  public Optional<Artifact> findAppFile(String channel, String fileName) {
+    return db.sql(
+            """
+            select * from artifact
+            where kind = 'app' and channel = :channel and file_name = :file
+            order by created_at desc limit 1
+            """)
+        .param("channel", channel)
+        .param("file", fileName)
+        .query(MAPPER)
+        .optional();
+  }
+
   public void insert(Artifact a) {
     db.sql(
             """

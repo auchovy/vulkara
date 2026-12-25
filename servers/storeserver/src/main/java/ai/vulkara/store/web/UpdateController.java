@@ -19,9 +19,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class UpdateController {
 
   private final ArtifactRepository repository;
+  private final Transfers transfers;
 
-  public UpdateController(ArtifactRepository repository) {
+  public UpdateController(ArtifactRepository repository, Transfers transfers) {
     this.repository = repository;
+    this.transfers = transfers;
   }
 
   @GetMapping("/{channel}/{fileName:.+}")
@@ -36,6 +38,6 @@ public class UpdateController {
             .findApp(channel, fileName)
             .orElseThrow(
                 () -> new NoSuchElementException("update file not found: " + channel + "/" + fileName));
-    Downloads.write(artifact, request, response);
+    Downloads.write(artifact, request, response, transfers);
   }
 }

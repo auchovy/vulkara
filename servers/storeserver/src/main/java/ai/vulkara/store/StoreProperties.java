@@ -8,4 +8,9 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  */
 @ConfigurationProperties("store")
 public record StoreProperties(
-    String dataDir, String adminToken, String downloadToken, String fleetToken, String publicUrl) {}
+    String dataDir,
+    String adminToken,
+    String downloadToken,
+    String fleetToken,
+    String publicUrl,
+    String version) {}

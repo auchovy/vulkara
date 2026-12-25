@@ -17,6 +17,7 @@ import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.function.LongConsumer;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpRange;
@@ -36,13 +37,16 @@ import org.springframework.web.context.request.ServletWebRequest;
  */
 public final class Downloads {
 
-  /** One buffer per connection, large enough that a gigabyte is not 100k syscalls. */
-  private static final int BUFFER = 64 * 1024;
+  /** One buffer per connection: 128KB keeps syscalls rare without holding too much heap across 400 threads. */
+  private static final int BUFFER = 128 * 1024;
 
   private Downloads() {}
 
   public static void write(
-      Artifact artifact, HttpServletRequest request, HttpServletResponse response)
+      Artifact artifact,
+      HttpServletRequest request,
+      HttpServletResponse response,
+      Transfers transfers)
       throws IOException {
     var path = Path.of(artifact.storagePath());
     if (!Files.isReadable(path)) {
@@ -96,14 +100,18 @@ public final class Downloads {
       return;
     }
 
+    // Registered only once the body is going to be streamed: a HEAD, a 304 and a 416 move no file bytes.
+    var transfer = transfers.begin(artifact, request.getRemoteAddr(), start, count, length);
     try (var input = Files.newInputStream(path, StandardOpenOption.READ)) {
       input.skipNBytes(start);
-      copy(input, response.getOutputStream(), count);
+      copy(input, response.getOutputStream(), count, transfer::advance);
     } catch (IOException e) {
       // A download that stops early is the client hanging up; once the headers are gone there is nobody to tell.
       if (!response.isCommitted()) {
         throw e;
       }
+    } finally {
+      transfers.finish(transfer);
     }
   }
 
@@ -155,7 +163,8 @@ public final class Downloads {
     }
   }
 
-  private static void copy(InputStream input, OutputStream output, long count) throws IOException {
+  private static void copy(
+      InputStream input, OutputStream output, long count, LongConsumer sent) throws IOException {
     var buffer = new byte[BUFFER];
     var remaining = count;
     while (remaining > 0) {
@@ -164,6 +173,7 @@ public final class Downloads {
         return;
       }
       output.write(buffer, 0, read);
+      sent.accept(read);
       remaining -= read;
     }
   }

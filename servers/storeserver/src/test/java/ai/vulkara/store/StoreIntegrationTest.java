@@ -421,6 +421,95 @@ class StoreIntegrationTest {
   }
 
   @Test
+  void downloadsADraftThroughTheAdminRouteAndCountsServedBytes() throws Exception {
+    var payload = "draft-only-bytes".getBytes(StandardCharsets.UTF_8);
+    var created =
+        mvc.perform(
+                multipart("/api/admin/artifacts")
+                    .file(new MockMultipartFile("file", "draft.bin", "application/octet-stream", payload))
+                    .param("kind", "app")
+                    .param("channel", "drafts")
+                    .param("platform", "win-x64")
+                    .param("version", "1.0.0")
+                    .header(HttpHeaders.AUTHORIZATION, AUTH))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    var id = JsonPath.read(created, "$.id");
+
+    mvc.perform(
+            patch("/api/admin/artifacts/{id}", id)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"published\":false}")
+                .header(HttpHeaders.AUTHORIZATION, AUTH))
+        .andExpect(status().isOk());
+
+    mvc.perform(get("/api/v1/updates/drafts/draft.bin")).andExpect(status().isNotFound());
+
+    var downloaded =
+        mvc.perform(
+                get("/api/admin/artifacts/{id}/download", id)
+                    .header(HttpHeaders.AUTHORIZATION, AUTH))
+            .andExpect(status().isOk())
+            .andExpect(header().string(HttpHeaders.ACCEPT_RANGES, "bytes"))
+            .andReturn();
+    assertArrayEquals(payload, downloaded.getResponse().getContentAsByteArray());
+
+    var stats =
+        mvc.perform(get("/api/admin/stats").header(HttpHeaders.AUTHORIZATION, AUTH))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    java.util.List<Integer> requests = JsonPath.read(stats, "$.items[?(@.artifactId == '" + id + "')].requests");
+    java.util.List<Integer> bytes = JsonPath.read(stats, "$.items[?(@.artifactId == '" + id + "')].bytes");
+    assertEquals(1, requests.getFirst());
+    assertEquals(payload.length, bytes.getFirst());
+  }
+
+  @Test
+  void listsOpenUploadSessionsWithTheirProgress() throws Exception {
+    var created =
+        mvc.perform(
+                post("/api/admin/uploads")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                        """
+                        {"kind":"app","fileName":"listed.bin","size":2097152,"chunkSize":1048576,"channel":"latest"}
+                        """)
+                    .header(HttpHeaders.AUTHORIZATION, AUTH))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    Object id = JsonPath.read(created, "$.id");
+    sendChunk(id, 1, new byte[1048576]);
+
+    mvc.perform(get("/api/admin/uploads").header(HttpHeaders.AUTHORIZATION, AUTH))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[?(@.id == '" + id + "')].fileName", hasItem("listed.bin")))
+        .andExpect(jsonPath("$[?(@.id == '" + id + "')].received", hasItem(1)))
+        .andExpect(jsonPath("$[?(@.id == '" + id + "')].chunks", hasItem(2)));
+  }
+
+  @Test
+  void reportsSystemPolicyAndActiveChannels() throws Exception {
+    publishApp("probe-channel", "darwin-arm64", "9.9.9", "channel-probe.dmg", "probe");
+
+    mvc.perform(get("/api/v1/channels"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$", hasItem("probe-channel")));
+
+    mvc.perform(get("/api/admin/system").header(HttpHeaders.AUTHORIZATION, AUTH))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.upload.chunkBytes").value(8 * 1024 * 1024))
+        .andExpect(jsonPath("$.upload.concurrency").value(4))
+        .andExpect(jsonPath("$.threadsMax").isNumber())
+        .andExpect(jsonPath("$.storage.artifactCount").isNumber());
+  }
+
+  @Test
   void refusesAChunkSessionThatCannotBePublished() throws Exception {
     // 这条错误必须在发包之前回，而不是等一个 G 的字节全落盘之后。
     mvc.perform(

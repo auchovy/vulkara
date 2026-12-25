@@ -1,9 +1,14 @@
 package ai.vulkara.store.web;
 
 import ai.vulkara.store.artifact.Artifact;
+import ai.vulkara.store.artifact.ArtifactRepository;
 import ai.vulkara.store.artifact.ArtifactService;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -21,14 +26,32 @@ import org.springframework.web.multipart.MultipartFile;
 public class ArtifactAdminController {
 
   private final ArtifactService service;
+  private final ArtifactRepository repository;
+  private final Transfers transfers;
 
-  public ArtifactAdminController(ArtifactService service) {
+  public ArtifactAdminController(
+      ArtifactService service, ArtifactRepository repository, Transfers transfers) {
     this.service = service;
+    this.repository = repository;
+    this.transfers = transfers;
   }
 
   @GetMapping
   public List<Artifact> list(@RequestParam(required = false) String kind) {
     return service.list(kind);
+  }
+
+  /**
+   * Takes a copy of any row, draft or not, with the same Range and ETag behaviour as the public download routes.
+   * Publishing first is not required to inspect an upload before clients see it.
+   */
+  @GetMapping("/{id}/download")
+  public void download(
+      @PathVariable String id, HttpServletRequest request, HttpServletResponse response)
+      throws IOException {
+    var artifact =
+        repository.find(id).orElseThrow(() -> new NoSuchElementException("artifact not found: " + id));
+    Downloads.write(artifact, request, response, transfers);
   }
 
   @PostMapping

@@ -1,5 +1,7 @@
 package ai.vulkara.store.web;
 
+import ai.vulkara.store.StoreProperties;
+import ai.vulkara.store.artifact.Artifact;
 import ai.vulkara.store.artifact.ArtifactRepository;
 import ai.vulkara.store.bundle.Digests;
 import ai.vulkara.store.bundle.VkxPackage;
@@ -12,6 +14,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
@@ -37,11 +41,20 @@ public class CatalogController {
   private final CatalogService catalog;
   private final ArtifactRepository repository;
   private final ObjectMapper json;
+  private final StoreProperties properties;
+  private final Transfers transfers;
 
-  public CatalogController(CatalogService catalog, ArtifactRepository repository, ObjectMapper json) {
+  public CatalogController(
+      CatalogService catalog,
+      ArtifactRepository repository,
+      ObjectMapper json,
+      StoreProperties properties,
+      Transfers transfers) {
     this.catalog = catalog;
     this.repository = repository;
     this.json = json;
+    this.properties = properties;
+    this.transfers = transfers;
   }
 
   /**
@@ -69,7 +82,18 @@ public class CatalogController {
 
   @GetMapping("/health")
   public Map<String, String> health() {
-    return Map.of("status", "ok");
+    return Map.of("status", "ok", "version", properties.version(), "time", Instant.now().toString());
+  }
+
+  /** The channels that currently have at least one published app build, so a client need not guess them. */
+  @GetMapping("/channels")
+  public List<String> channels() {
+    return repository.listPublished(Artifact.Kind.app).stream()
+        .map(Artifact::channel)
+        .filter(channel -> !channel.isBlank())
+        .distinct()
+        .sorted(Comparator.naturalOrder())
+        .toList();
   }
 
   @GetMapping("/plugins/{id}/{version}/bundle")
@@ -83,7 +107,7 @@ public class CatalogController {
         repository
             .findPlugin(id, version)
             .orElseThrow(() -> new NoSuchElementException("plugin not found: " + id + "@" + version));
-    Downloads.write(artifact, request, response);
+    Downloads.write(artifact, request, response, transfers);
   }
 
   @GetMapping("/plugins/{id}/latest/bundle")
@@ -94,7 +118,7 @@ public class CatalogController {
         repository
             .findLatestPlugin(id)
             .orElseThrow(() -> new NoSuchElementException("plugin not found: " + id));
-    Downloads.write(artifact, request, response);
+    Downloads.write(artifact, request, response, transfers);
   }
 
   /**
