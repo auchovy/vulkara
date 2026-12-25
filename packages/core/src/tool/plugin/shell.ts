@@ -7,6 +7,7 @@ import type { ShellCreateBefore } from "@vulkara/vkx/effect/shell"
 import type { Tool } from "@vulkara/schema/tool"
 import { Deferred, Effect, Schema, Scope } from "effect"
 import { Environment } from "../../environment/index.js"
+import { Generate } from "../../generate.js"
 import { Job } from "../../job.js"
 import { FileAccess } from "../../file-access.js"
 import { Permission } from "../../permission.js"
@@ -20,6 +21,30 @@ import { ShellResult } from "../../shell/result.js"
 
 export const name = "shell"
 export const DEFAULT_TIMEOUT_MS = 2 * 60 * 1_000
+// PMT ISSUE [261225]: the command label is cosmetic, so a slow model never stalls the command it describes.
+const DESCRIPTION_TIMEOUT = "5 seconds"
+const DESCRIPTION_SAMPLE_LENGTH = 500
+
+// PMT ISSUE [261225]: ask the model for a short label describing what the command does before it runs.
+const describePrompt = (command: string, userText: string | undefined) =>
+  [
+    "Write a short label (at most 12 words) describing what the following shell command does, for a reader of an AI coding assistant's activity log.",
+    "Reply with the label only, without quotes or trailing punctuation.",
+    ...(userText
+      ? [`Write it in the same language as this user message:\n<user-message>\n${userText}\n</user-message>`]
+      : []),
+    "",
+    "<command>",
+    command,
+    "</command>",
+  ].join("\n")
+
+// PMT ISSUE [261225]: keep only the first non-empty line, so a chatty reply still reads as one row title.
+const firstLine = (text: string) =>
+  text
+    .split("\n")
+    .map((line) => line.trim())
+    .find((line) => line.length > 0)
 
 const BACKGROUND_INSTRUCTION =
   "You will be notified automatically when the command finishes. The notification will include the command's output. Unless the user explicitly asks otherwise, DO NOT poll for completion, even if you need the final result to continue. Repeatedly sleeping and reading or searching the output file is polling, not useful work. You may read the current output if it lets you do useful work now, but do not repeatedly check it while waiting for the command to finish. Keep working on anything that does not depend on the result. If you have nothing else to do, end your response; you will be resumed automatically when the command finishes."
@@ -79,7 +104,7 @@ const resultMessages = (output: Output) => {
   return [...(output.output ? [output.output] : []), ...(notice ? [notice] : [])]
 }
 
-const toolResult = (output: Output) => {
+const toolResult = (output: Output, description?: string) => {
   return {
     output,
     content: resultMessages(output).map((text) => ({ type: "text" as const, text })),
@@ -87,6 +112,8 @@ const toolResult = (output: Output) => {
       status: output.status,
       ...ShellResult.metadata(output),
       ...(output.shellID !== undefined ? { shellID: output.shellID } : {}),
+      // PMT ISSUE [261225]: the generated label is what the transcript shows as the command step's title.
+      ...(description ? { description } : {}),
     },
   }
 }
@@ -110,6 +137,24 @@ export const Plugin = {
     const shellSelect = yield* ShellSelect.Service
     const compatibleShell = shellSelect.resolve({ priority: "compat" })
     const permission = yield* Permission.Service
+    const generate = yield* Generate.Service
+
+    // PMT ISSUE [261225]: label a command with a generated description before it runs; failures only drop the label.
+    const describe = Effect.fn("ShellTool.describe")(function* (command: string, sessionID: SessionSchema.ID) {
+      const userText = yield* sessions
+        .messages({ sessionID, limit: 1, order: "desc", type: "user" })
+        .pipe(
+          Effect.map((messages) => {
+            const latest = messages.at(0)
+
+            return latest?.type === "user" ? latest.text.slice(0, DESCRIPTION_SAMPLE_LENGTH) : undefined
+          }),
+          Effect.orElseSucceed(() => undefined),
+        )
+      return yield* generate
+        .text({ prompt: describePrompt(command, userText), small: true })
+        .pipe(Effect.timeout(DESCRIPTION_TIMEOUT), Effect.map(firstLine), Effect.orElseSucceed(() => undefined))
+    })
 
     const prepare = Effect.fn("ShellTool.prepare")(function* (invocation: ShellCreateBefore, context: Tool.Context) {
       const target = yield* access.resolve({ path: invocation.cwd, kind: "directory" })
@@ -147,6 +192,7 @@ export const Plugin = {
         id: string,
         shellID: string,
         command: string,
+        description: string,
         settled: Deferred.Deferred<Output>,
       ) {
         const info = (yield* jobs.wait({ id })).info
@@ -168,6 +214,8 @@ export const Plugin = {
             state: info.status,
             text,
             output,
+            // PMT ISSUE [261225]: the background completion block names the command with its generated label.
+            ...(description ? { title: description } : {}),
           }),
         })
         if (info.notificationID) yield* jobs.completeBackground(info.notificationID)
@@ -188,13 +236,18 @@ export const Plugin = {
             Effect.gen(function* () {
               const timeout = input.background === true ? (input.timeout ?? 0) : (input.timeout ?? DEFAULT_TIMEOUT_MS)
               let finalTimeout = timeout
+              // PMT ISSUE [261225]: generate the command's label before the command starts running.
+              const description = (yield* describe(input.command, context.sessionID)) ?? ""
+              // PMT ISSUE [261225]: an empty string still marks the label settled, so a failed generation shows the step.
+              yield* context.progress({ description })
               const info = yield* shell.create(
                 {
                   command: input.command,
                   cwd: input.workdir,
                   timeout,
                   shell: yield* compatibleShell,
-                  metadata: { sessionID: context.sessionID },
+                  // PMT ISSUE [261225]: live-shell chips read the generated label from the shell's own metadata.
+                  metadata: { sessionID: context.sessionID, ...(description ? { title: description } : {}) },
                 },
                 (invocation) =>
                   Effect.gen(function* () {
@@ -205,7 +258,8 @@ export const Plugin = {
                     finalTimeout = yield* prepare(invocation, context)
                   }),
               )
-              yield* context.progress({ shellID: info.id })
+              // PMT ISSUE [261225]: keep the generated label, settled or not, visible while the command runs.
+              yield* context.progress({ shellID: info.id, description })
 
               const settled = yield* Deferred.make<Output>()
               const run = Effect.gen(function* () {
@@ -241,8 +295,9 @@ export const Plugin = {
 
               if (input.background === true) {
                 yield* jobs.background(job.id)
-                yield* notifyWhenDone(context.sessionID, job.id, info.id, info.command, settled)
-                return backgroundResult(info.id, info.file)
+                yield* notifyWhenDone(context.sessionID, job.id, info.id, info.command, description, settled)
+                // PMT ISSUE [261225]: background results carry the generated label too.
+                return toolResult(backgroundResult(info.id, info.file), description)
               }
 
               const result = yield* jobs
@@ -250,16 +305,17 @@ export const Plugin = {
                 .pipe(Effect.onInterrupt(() => jobs.cancel(job.id).pipe(Effect.ignore)))
               if (result?.type === "backgrounded") {
                 yield* shell.timeout(info.id, 0)
-                yield* notifyWhenDone(context.sessionID, job.id, info.id, info.command, settled)
-                return backgroundResult(info.id, info.file)
+                yield* notifyWhenDone(context.sessionID, job.id, info.id, info.command, description, settled)
+                // PMT ISSUE [261225]: background results carry the generated label too.
+                return toolResult(backgroundResult(info.id, info.file), description)
               }
               if (result?.info.status === "error")
                 return yield* Effect.fail(new Error(result.info.error ?? "Command failed"))
               if (result?.info.status === "cancelled") return yield* Effect.fail(new Error("Command cancelled"))
 
-              return yield* Deferred.await(settled)
+              // PMT ISSUE [261225]: persist the generated label on the settled tool result as well.
+              return toolResult(yield* Deferred.await(settled), description)
             }).pipe(
-              Effect.map(toolResult),
               Effect.mapError(
                 (error) => new ToolFailure({ message: `Unable to execute command: ${input.command}`, error }),
               ),

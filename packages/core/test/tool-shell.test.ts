@@ -17,6 +17,7 @@ import { FSUtil } from "@vulkara/util/fs-util"
 import { Global } from "@vulkara/util/global"
 import { Location } from "@vulkara/core/location"
 import { FileAccess } from "@vulkara/core/file-access"
+import { Generate } from "@vulkara/core/generate"
 import { LocationServiceMap } from "@vulkara/core/location-service-map"
 import { Model } from "@vulkara/core/model"
 import { Provider } from "@vulkara/core/provider"
@@ -137,6 +138,8 @@ const shellPluginSupervisor = makeLocationNode({
   deps: [
     Config.node,
     Environment.node,
+    // PMT ISSUE [261225]: the shell plugin labels commands through Generate.
+    Generate.node,
     FileAccess.node,
     Permission.node,
     Session.node,
@@ -158,10 +161,20 @@ const nodes = LayerNode.group([
   FSUtil.node,
   Global.node,
 ])
+// PMT ISSUE [261225]: the shell plugin asks Generate for a command label; here it answers with no label.
+const generateLayer = Layer.succeed(
+  Generate.Service,
+  Generate.Service.of({
+    text: () => Effect.succeed(""),
+    image: () => Effect.die("unused"),
+    decisions: () => Effect.die("unused"),
+  }),
+)
 const replacements = [
   SessionExecution.node.replace(executionNode),
   Permission.node.replace(permission),
   Global.node.replace(tempGlobalLayer),
+  Generate.node.replace(generateLayer),
   offlineModels,
 ] satisfies LayerNode.Replacements
 const productionIt = testEffect(AppNodeBuilder.build(nodes, replacements))
@@ -1173,6 +1186,8 @@ describe("ShellTool", () => {
           ),
           deps: [
             Environment.node,
+            // PMT ISSUE [261225]: the shell plugin labels commands through Generate.
+            Generate.node,
             FileAccess.node,
             Permission.node,
             Session.node,
