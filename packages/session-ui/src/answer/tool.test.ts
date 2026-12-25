@@ -5,6 +5,7 @@ import {
   toolCommandPending,
   toolDetail,
   toolError,
+  toolExitCode,
   toolOutput,
   toolSummary,
 } from "./tool"
@@ -58,6 +59,29 @@ describe("answer tool rows", () => {
     expect(toolCommandDescription(described)).toBe("运行测试")
     expect(toolCommandDescription(tool("shell", { command: "bun test" }))).toBeUndefined()
     expect(toolCommandDescription(tool("read", { filePath: "src/a.ts" }))).toBeUndefined()
+  })
+
+  // PMT ISSUE [261225]: a finished command reports its exit status beside the row title.
+  test("reads a command's exit status", () => {
+    const failed: Tool = {
+      ...tool("shell", { command: "bun test" }),
+      state: {
+        status: "completed",
+        input: { command: "bun test" },
+        content: [{ type: "text", text: "boom" }],
+        metadata: { exit: 1 },
+      },
+    }
+
+    expect(toolExitCode(failed)).toBe(1)
+    expect(toolExitCode(tool("shell", { command: "bun test" }))).toBeUndefined()
+    expect(toolExitCode(tool("read", { filePath: "src/a.ts" }))).toBeUndefined()
+    expect(
+      toolExitCode({
+        ...tool("shell", { command: "bun test" }),
+        state: { status: "running", input: { command: "bun test" }, metadata: {} },
+      }),
+    ).toBeUndefined()
   })
 
   // PMT ISSUE [261225]: a running shell step waits for its label instead of showing a bare "Run command" row.
