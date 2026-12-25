@@ -76,6 +76,8 @@ export type NodePayload =
         readonly title?: string
         readonly command?: string
         readonly output?: string
+        // PMT ISSUE [261225]: 背景命令的退出码，供通知块右侧显示状态点与退出码。
+        readonly exitCode?: number
       }
     }
   /** Context the Step injected ahead of the conversation, listed by source. */

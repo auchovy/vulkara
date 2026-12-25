@@ -1250,7 +1250,6 @@ export function AnswerPage(props: AnswerPageProps) {
               snapshot={snapshot()}
               turn={value()}
               from={turnFrom().get(value().turn)}
-              sessionID={props.sessionID}
               onOpenFile={props.onOpenFile}
             />
           )}
@@ -1815,57 +1814,11 @@ function TurnChanges(props: {
   snapshot: Snapshot
   turn: TimelineTurn
   from?: string
-  sessionID?: string
   onOpenFile?: (path: string, from?: string) => void
 }) {
   const i18n = useI18n()
-  const data = useContext(DataContext)
-  const recorded = () => props.snapshot.changes.get(props.turn.turn) ?? NO_FILES
-
-  const request = () => {
-    const sessionID = props.sessionID
-
-    return sessionID && props.from ? { sessionID, from: props.from } : undefined
-  }
-
-  createEffect(() => {
-    const value = request()
-
-    if (value && recorded().length > 0) data?.turnDiff?.load(value)
-  })
-
-  const files = createMemo<readonly ChangedFile[]>(() => {
-    const source = data?.turnDiff
-    const value = request()
-    const own = recorded()
-
-    if (!source || !value) return own
-
-    const rows = source.get(value)
-
-    if (!rows) return own
-
-    // A turn diff compares whole-workspace snapshots, so it also lists files other sessions wrote to the same
-    // workspace while this turn ran. The answer lists only the files its own steps recorded, preferring the
-    // turn diff's counts where it has the file and keeping recorded rows the diff left out.
-    const refined = new Map(
-      rows
-        // PMT ISSUE [261225]: the output list names files produced or changed, not files deleted by the turn.
-        .filter((file) => changedFileDiff(file) && file.status !== "deleted")
-        .map((file) => [
-          file.file,
-          {
-            path: file.file,
-            additions: file.additions,
-            deletions: file.deletions,
-            // PMT ISSUE [261225]: carry whether the file is new so the output row can mark it as added or modified.
-            status: file.status === "added" ? ("added" as const) : ("modified" as const),
-          } satisfies ChangedFile,
-        ]),
-    )
-
-    return own.map((file) => refined.get(file.path) ?? file)
-  })
+  // PMT ISSUE [261225]: 每个回答只显示自己记录的产出，不再读取全局 turn diff 覆盖或补充。
+  const files = () => props.snapshot.changes.get(props.turn.turn) ?? NO_FILES
 
   return (
     <Show when={files().length > 0}>
@@ -3307,6 +3260,26 @@ function WakeNoticeRow(props: {
         expanded={expanded()}
         leading={<FlowIcon name={props.wake.source === "shell" ? "answer-console" : "answer-subagent"} />}
         onToggle={() => props.onToggleRow?.(!expanded())}
+        // PMT ISSUE [261225]: 通知块右侧显示退出码与状态点，成功绿点、失败红点。
+        trailing={
+          props.wake.exitCode === undefined ? undefined : (
+            <span
+              data-slot="answer-wake-exit"
+              class="flex shrink-0 items-center gap-1.5 font-mono text-[11px] leading-[20px]"
+              style={{ color: "var(--answer-ink-tertiary)" }}
+            >
+              <span
+                aria-hidden="true"
+                class={`size-1.5 rounded-full ${
+                  props.wake.outcome === "completed" && props.wake.exitCode === 0
+                    ? "bg-v2-state-fg-success"
+                    : "bg-v2-state-fg-danger"
+                }`}
+              />
+              {i18n.t("ui.answer.notice.exitCode", { code: props.wake.exitCode })}
+            </span>
+          )
+        }
       >
         <div
           data-slot="answer-wake-body"
@@ -3566,6 +3539,8 @@ function DisclosureRow(props: {
   state: "ok" | "error" | "running"
   expanded: boolean
   leading: JSX.Element
+  // PMT ISSUE [261225]: 某些通知行在标题行右侧展示附加状态（如退出码）。
+  trailing?: JSX.Element
   onToggle: () => void
   children: JSX.Element
 }) {
@@ -3613,6 +3588,10 @@ function DisclosureRow(props: {
             )}
           </Show>
         </span>
+        <Show when={props.trailing}>
+          {/* PMT ISSUE [261225]: 标题行右侧的附加状态贴右显示，不挤压标题。 */}
+          <span class="ms-auto flex shrink-0 items-center">{props.trailing}</span>
+        </Show>
         <Show when={props.state === "error"}>
           <span class="sr-only">{i18n.t("ui.messagePart.diagnostic.error")}</span>
         </Show>

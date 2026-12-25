@@ -1260,7 +1260,7 @@ describe("answer projection", () => {
     expect(after.changes.get(1)).toBe(before.changes.get(1))
   })
 
-  test("lists produced files from step snapshot stats without double counting tool previews", () => {
+  test("lists only the files the answer's own tools recorded, ignoring workspace snapshot stats", () => {
     const edit = (id: string, file: string, status: "added" | "modified", additions: number): Content => ({
       type: "tool",
       id,
@@ -1292,15 +1292,14 @@ describe("answer projection", () => {
 
     const snapshot = projectTimeline([user("msg_1", "go", 1), step])
 
+    // PMT ISSUE [261225]: 产出只来自本回答自己的工具记录，整工作区的快照统计不参与显示。
     expect(snapshot.changes.get(1)).toEqual([
-      { path: "cube.obj", additions: 12, deletions: 0, status: "added" },
-      { path: "src/a.ts", additions: 2, deletions: 1, status: "modified" },
-      // PMT ISSUE [261225]: an ignored file omitted from snapshot stats still comes from the tool's recorded diff.
+      { path: "cube.obj", additions: 99, deletions: 0, status: "modified" },
       { path: "dist/out.log", additions: 7, deletions: 0, status: "added" },
     ])
   })
 
-  test("falls back to tool metadata for a step that recorded no snapshot stats", () => {
+  test("keeps each answer's outputs to its own tools", () => {
     const edit = (id: string, file: string, status: "added" | "modified", additions: number): Content => ({
       type: "tool",
       id,
@@ -1314,19 +1313,37 @@ describe("answer projection", () => {
       time: { created: 2, completed: 3 },
     })
 
-    const statsStep = {
-      ...assistant("msg_2", 2, [edit("tool_1", "cube.obj", "modified", 9)], 10),
-      snapshot: { stats: [{ file: "cube.obj", status: "added", additions: 4, deletions: 0 }] },
+    const first = {
+      ...assistant("msg_2", 2, [edit("tool_1", "src/a.ts", "modified", 3)], 10),
+      snapshot: {
+        stats: [
+          { file: "src/a.ts", status: "modified", additions: 3, deletions: 0 },
+          { file: "shared.ts", status: "modified", additions: 5, deletions: 1 },
+        ],
+      },
     } satisfies SessionMessageInfo
 
-    const fallbackStep = assistant("msg_3", 11, [edit("tool_2", "src/a.ts", "modified", 3)], 20)
+    const second = {
+      ...assistant("msg_4", 13, [edit("tool_2", "src/b.ts", "added", 4)], 20),
+      snapshot: {
+        stats: [
+          { file: "src/a.ts", status: "modified", additions: 3, deletions: 0 },
+          { file: "src/b.ts", status: "added", additions: 4, deletions: 0 },
+        ],
+      },
+    } satisfies SessionMessageInfo
 
-    const snapshot = projectTimeline([user("msg_1", "go", 1), statsStep, fallbackStep])
-
-    expect(snapshot.changes.get(1)).toEqual([
-      { path: "cube.obj", additions: 4, deletions: 0, status: "added" },
-      { path: "src/a.ts", additions: 3, deletions: 0, status: "modified" },
+    const snapshot = projectTimeline([
+      user("msg_1", "first", 1),
+      first,
+      { id: "msg_idle", type: "idle", outcome: "succeeded", time: { created: 11 } } satisfies SessionMessageInfo,
+      user("msg_3", "second", 12),
+      second,
     ])
+
+    // PMT ISSUE [261225]: 每个回答的产出相互隔离，不把其他回答或全局工作区的改动算进来。
+    expect(snapshot.changes.get(1)).toEqual([{ path: "src/a.ts", additions: 3, deletions: 0, status: "modified" }])
+    expect(snapshot.changes.get(2)).toEqual([{ path: "src/b.ts", additions: 4, deletions: 0, status: "added" }])
   })
 
   const shellWake = (id: string, created: number, state = "completed") =>

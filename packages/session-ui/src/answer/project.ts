@@ -258,7 +258,9 @@ function sameWake(previous: WakeReport, next: WakeReport) {
     // PMT ISSUE [261225]: a late generated label changes the block's title, so it is part of the wake identity.
     previous.title === next.title &&
     previous.command === next.command &&
-    previous.output === next.output
+    previous.output === next.output &&
+    // PMT ISSUE [261225]: 退出码影响通知块右侧的状态点与文案，纳入复用比较。
+    previous.exitCode === next.exitCode
   )
 }
 
@@ -281,6 +283,9 @@ function backgroundWake(message: SessionMessageInfo, pendingInputIDs?: ReadonlyS
   const raw = message.text.trim()
   const wrapped = /^<(shell|subagent)\b(?:\s+[\w-]+="[^"]*")*\s*>([\s\S]*)<\/\1>$/.exec(raw)
 
+  // PMT ISSUE [261225]: 背景 shell 的退出码随消息 metadata.exit 到达，通知块右侧据此显示绿点或红点。
+  const exitCode = typeof message.metadata?.exit === "number" ? message.metadata.exit : undefined
+
   const report: NonNullable<WakeReport> = {
     source,
     outcome: state === "error" || state === "cancelled" ? state : "completed",
@@ -288,6 +293,7 @@ function backgroundWake(message: SessionMessageInfo, pendingInputIDs?: ReadonlyS
     title: source === "shell" ? Option.getOrUndefined(decodeString(message.metadata?.title)) : undefined,
     command: source === "shell" ? message.description?.trim() || /\bcommand="([^"]*)"/.exec(raw)?.[1] : undefined,
     output: (wrapped?.[2] ?? raw).trim(),
+    ...(exitCode !== undefined ? { exitCode } : {}),
   }
 
   return agent === undefined || agent === "" ? report : { ...report, agent }
@@ -546,21 +552,15 @@ function recordChange(
 }
 
 /**
- * The files a turn produced or changed, summed per path, read from its steps' snapshot stats. Steps without
- * stats fall back to the tool results that recorded their files. This runs once per projection over the turn's
- * own rows; a per-row component would rescan the whole transcript each time.
+ * The files a turn produced or changed, summed per path, read only from its own tool results. This runs once
+ * per projection over the turn's own rows; a per-row component would rescan the whole transcript each time.
  */
-function turnChanges(
-  nodes: readonly TimelineNode[],
-  turn: number,
-  stats: ReadonlyMap<string, ChangedFile> | undefined,
-  statsFiles: ReadonlyMap<string, ReadonlySet<string>>,
-): ChangedFile[] {
-  const changed = new Map(stats)
+function turnChanges(nodes: readonly TimelineNode[], turn: number): ChangedFile[] {
+  // PMT ISSUE [261225]: 每个回答只列出自己工具记录的产出，不再读取整工作区的快照统计以免混入其他改动。
+  const changed = new Map<string, ChangedFile>()
 
   for (const node of nodes) {
     if (node.turn !== turn || node.hidden || node.payload.kind !== "tool") continue
-    const covered = node.messageID === undefined ? undefined : statsFiles.get(node.messageID)
     const metadata = "metadata" in node.payload.tool.state ? node.payload.tool.state.metadata : undefined
 
     if (!Array.isArray(metadata?.files)) continue
@@ -568,8 +568,7 @@ function turnChanges(
     for (const diff of metadata.files) {
       if (!changedFileDiff(diff)) continue
 
-      // PMT ISSUE [261225]: snapshot stats cover only files the snapshot tracked; ignored or oversized files still come from the tool.
-      if (covered?.has(diff.file)) continue
+      // PMT ISSUE [261225]: 产出只统计本回答自身工具的改动，不再用快照统计去重或补全。
       recordChange(changed, diff.file, diff.status, diff.additions, diff.deletions)
     }
   }
@@ -615,9 +614,7 @@ export function projectTimeline(
   const turns = new Map<number, TimelineTurn>()
   const changes = new Map<number, readonly ChangedFile[]>()
   const nodes: TimelineNode[] = []
-  // PMT ISSUE [261225]: snapshot stats are stored on each step, so turns can list every produced file without content copies.
-  const statsChanges = new Map<number, Map<string, ChangedFile>>()
-  const statsFiles = new Map<string, Set<string>>()
+  // PMT ISSUE [261225]: 产出不再依赖全工作区快照统计，避免把其他回答的改动带进当前回答。
   const stepTitles = new Map<string, { title: string; streaming: boolean }>()
   let current: TurnDraft | undefined
   /** What the previous step injected, so an unchanged baseline is not reported as a new event. */
@@ -771,23 +768,6 @@ export function projectTimeline(
     }
 
     const streaming = message.time.completed === undefined
-
-    // PMT ISSUE [261225]: use the step's persisted snapshot stats as its output list; skip previews for the files it already covers.
-    const stats = message.snapshot?.stats
-
-    if (stats) {
-      const covered = new Set<string>()
-
-      statsFiles.set(message.id, covered)
-      const changed = statsChanges.get(draft.turn) ?? new Map<string, ChangedFile>()
-
-      statsChanges.set(draft.turn, changed)
-
-      for (const stat of stats) {
-        covered.add(stat.file)
-        recordChange(changed, stat.file, stat.status, stat.additions, stat.deletions)
-      }
-    }
 
     // Each message is a step of the turn; the reader sees only the last step's failure.
     supersede(draft)
@@ -1228,13 +1208,10 @@ export function projectTimeline(
         elapsedMs,
       }),
     )
-    // PMT ISSUE [261225]: read the turn's outputs from snapshot stats first, with tool metadata for steps without snapshots.
+    // PMT ISSUE [261225]: 每个回答只汇总自己工具记录的产出，不共享全局快照统计。
     changes.set(
       draft.turn,
-      reuseChanges(
-        previous?.changes.get(draft.turn),
-        turnChanges(draft.nodes, draft.turn, statsChanges.get(draft.turn), statsFiles),
-      ),
+      reuseChanges(previous?.changes.get(draft.turn), turnChanges(draft.nodes, draft.turn)),
     )
   }
 
