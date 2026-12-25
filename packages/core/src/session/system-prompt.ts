@@ -2,6 +2,8 @@ export * as SessionSystemPrompt from "./system-prompt.js"
 
 import PROMPT from "./runner/prompt/system.txt"
 
+// PMT ISSUE: step titles were buried in Mandatory Output Specification rule 3 without an example; a dedicated
+// Step Titles section with a concrete <|STEP|> example restores the output contract.
 export function make(tools: ReadonlyArray<string>) {
   return render(PROMPT, tools)
 }
