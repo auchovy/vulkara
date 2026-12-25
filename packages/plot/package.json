@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json.schemastore.org/package.json",
+  "name": "@vulkara/plot",
+  "version": "3.6.3",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts",
+    "./renderer": "./src/renderer.tsx",
+    "./2d": "./src/plot2d/engine.ts"
+  },
+  "scripts": {
+    "typecheck": "bun check --no-script -b",
+    "typecheck:tsc": "tsc -b",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@solid-primitives/resize-observer": "catalog:",
+    "@vulkara/ui": "workspace:*",
+    "@vulkara/vkx": "workspace:*",
+    "effect": "catalog:",
+    "katex": "0.18.11",
+    "solid-js": "catalog:"
+  },
+  "devDependencies": {
+    "@tsconfig/node22": "catalog:",
+    "@types/bun": "catalog:",
+    "@typescript/native": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:"
+  }
+}

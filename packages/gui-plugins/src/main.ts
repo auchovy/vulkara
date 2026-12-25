@@ -15,7 +15,8 @@ import sources from "./sources"
 import references from "./references"
 import goal from "./goal"
 // PMT ISSUE [261225]: list the plot plugin in the main built-ins so its id stays reserved.
-import plot from "./plot"
+// PMT ISSUE [261225]: resolve the moved plot package so the desktop main process can build after the extraction.
+import plot from "@vulkara/plot"
 
 /** Built-in plugins with their main entries, by id. Lists every built-in so their ids stay reserved. */
 export const builtins = compose({
