@@ -43,8 +43,8 @@ export function parseStepTitle(raw: string, streaming: boolean): ParsedStepTitle
   let cursor = 0
 
   while (cursor < raw.length) {
-    // PMT ISSUE: step titles were only parsed at the start of assistant text, so a tag the model wrote mid-message
-    // leaked into visible text and left the timeline group untitled.
+    // PMT ISSUE [261225]: step titles were only parsed at the start of assistant text, so a tag the model wrote
+    // mid-message leaked into visible text and left the timeline group untitled.
     const open = raw.indexOf(STEP_OPEN, cursor)
 
     if (open < 0) {

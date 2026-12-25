@@ -17,9 +17,11 @@
 - Follow the unified conventions in `packages/ui`; do not create your own CSS tokens.
 - Short names, at most three hyphen-separated words. Do not use slashes or type prefixes. Examples: `session-recovery`, `fix-scroll-state`, `regenerate-sdk`.
 
-## New feature or fix
+## Change comments
 
-Feature or fix coding about prompt change use `// PMT ISSUE: <Description>` comment recording in about code.
+- Every modification or refactor MUST add a `// PMT ISSUE [yyMMdd]: <requirement and reason>` comment immediately above the exact changed code line; never put it only above the enclosing function or file. `yyMMdd` is the date the change is made, for example `// PMT ISSUE [261212]: ...`.
+- The description records the requirement and why the change was made. When the same code is changed again later, add another dated `// PMT ISSUE [yyMMdd]: ...` comment for that change instead of replacing the earlier rationale, so repeated edits keep a readable reason-and-timeline record.
+- Small fixes, cleanups, and refactors are not exempt.
 
 ## Commits
 

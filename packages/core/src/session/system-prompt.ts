@@ -2,9 +2,11 @@ export * as SessionSystemPrompt from "./system-prompt.js"
 
 import PROMPT from "./runner/prompt/system.txt"
 
-// PMT ISSUE: step titles were buried in Mandatory Output Specification rule 3 without an example; a dedicated
+// PMT ISSUE [261225]: step titles were buried in Mandatory Output Specification rule 3 without an example; a dedicated
 // Step Titles section with a concrete <|STEP|> example restores the output contract.
 export function make(tools: ReadonlyArray<string>) {
+  // PMT ISSUE [261225]: require every requested modification or refactor to record its requirement and date at the
+  // exact changed line so repeated edits keep a readable timeline; the system prompt now states this rule.
   return render(PROMPT, tools)
 }
 
