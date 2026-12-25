@@ -80,7 +80,8 @@ export interface Interface extends State.Transformable<Editor> {
   /** Enabled models of the given types, chat when none are given. Only chat models are offered for sessions. */
   readonly available: (types?: readonly Model.Type[]) => Effect.Effect<readonly Info[]>
   readonly default: () => Effect.Effect<Info | undefined>
-  readonly small: (providerID: Provider.ID) => Effect.Effect<Info | undefined>
+  /** The active text model with the smallest context window, across providers. Models with an unknown window are skipped. */
+  readonly small: () => Effect.Effect<Info | undefined>
 }
 
 export class Service extends Context.Service<Service, Interface>()("@vulkara/Model") {}
@@ -302,18 +303,18 @@ const layer = Layer.effect(
         const model = requested && value.byProvider.get(requested.providerID)?.get(requested.modelID)
         return model?.enabled ? model : value.available.find(supportsText)
       }),
-      small: Effect.fn("Model.small")(function* (providerID) {
+      small: Effect.fn("Model.small")(function* () {
         const value = yield* read()
-        const models = value.available.filter(
+        const candidates = value.available.filter(
           (model) =>
-            model.providerID === providerID &&
             model.status === "active" &&
+            model.limit.context > 0 &&
             model.capabilities.input.some((item) => item.startsWith("text")) &&
             model.capabilities.output.some((item) => item.startsWith("text")),
         )
-        return ["gpt-luna", "gemini-flash-lite", "gemini-flash", "claude-haiku"].flatMap(
-          (family) => models.find((model) => model.family === family) ?? [],
-        )[0]
+        // Equal windows keep the catalog order: newest release first.
+        candidates.sort((left, right) => left.limit.context - right.limit.context)
+        return candidates[0]
       }),
     })
   }),

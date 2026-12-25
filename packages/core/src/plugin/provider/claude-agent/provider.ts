@@ -132,7 +132,7 @@ function toModel(model: CatalogModel, prices: ReadonlyMap<string, Model.Info> | 
     name: model.name,
     // The SDK reports context windows before a prompt, but not output limits. 0 means unknown in Vulkara.
     limit: { context: model.contextWindow ?? defaults.limit.context, output: 0 },
-    // Vulkara picks the title model by family (Model.small).
+    // Keeps Haiku distinct from the other Claude models in model listings.
     family: model.id.includes("haiku") ? Model.Family.make("claude-haiku") : undefined,
     capabilities: { tools: true, input: ["text", "image", "pdf"], output: ["text"] },
     variants: model.efforts.map((effort) => ({ id: Model.VariantID.make(effort), settings: { effort } })),

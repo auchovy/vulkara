@@ -133,9 +133,7 @@ export const layer = Layer.effect(
     })
 
     const smallModel = Effect.fnUntraced(function* () {
-      const primary = yield* models.default()
-      if (!primary) return
-      const small = yield* models.small(primary.providerID)
+      const small = yield* models.small()
       return small && Model.Ref.make({ providerID: small.providerID, id: small.id })
     })
 

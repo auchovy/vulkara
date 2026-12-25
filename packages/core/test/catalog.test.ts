@@ -662,52 +662,50 @@ describe("Provider and Model", () => {
     }),
   )
 
-  it.effect("small model uses the newest release in the first matching family", () =>
+  it.effect("small model picks the smallest active context window across providers", () =>
     Effect.gen(function* () {
       const providers = yield* Provider.Service
       const models = yield* Model.Service
-      const providerID = Provider.ID.make("test")
+      const alpha = Provider.ID.make("alpha")
+      const beta = Provider.ID.make("beta")
       yield* providers.transform((editor) => {
-        editor.update(providerID, () => {})
-        editor.models.update(providerID, Model.ID.make("newer-flash"), (model) => {
-          model.family = Model.Family.make("gemini-flash")
-          model.capabilities.input = ["text"]
-          model.capabilities.output = ["text"]
-          model.time.released = 3000
+        editor.update(alpha, () => {})
+        editor.update(beta, () => {})
+        editor.models.update(alpha, Model.ID.make("large"), (model) => {
+          model.limit.context = 1_000_000
         })
-        editor.models.update(providerID, Model.ID.make("older-luna"), (model) => {
-          model.family = Model.Family.make("gpt-luna")
-          model.capabilities.input = ["text"]
-          model.capabilities.output = ["text"]
-          model.time.released = 1000
+        editor.models.update(beta, Model.ID.make("medium"), (model) => {
+          model.limit.context = 200_000
         })
-        editor.models.update(providerID, Model.ID.make("newer-luna"), (model) => {
-          model.family = Model.Family.make("gpt-luna")
-          model.capabilities.input = ["text"]
-          model.capabilities.output = ["text"]
-          model.time.released = 2000
+        editor.models.update(beta, Model.ID.make("small"), (model) => {
+          model.limit.context = 32_000
+        })
+        editor.models.update(beta, Model.ID.make("deprecated"), (model) => {
+          model.limit.context = 4_000
+          model.status = "deprecated"
+        })
+        editor.models.update(beta, Model.ID.make("unknown"), (model) => {
+          model.limit.context = 0
         })
       })
 
-      expect((yield* models.small(providerID))?.id).toBe(Model.ID.make("newer-luna"))
+      expect((yield* models.small())?.id).toBe(Model.ID.make("small"))
     }),
   )
 
-  it.effect("small model returns undefined without a matching family", () =>
+  it.effect("small model returns undefined without a known context window", () =>
     Effect.gen(function* () {
       const providers = yield* Provider.Service
       const models = yield* Model.Service
       const providerID = Provider.ID.make("test")
       yield* providers.transform((editor) => {
         editor.update(providerID, () => {})
-        editor.models.update(providerID, Model.ID.make("large"), (model) => {
-          model.family = Model.Family.make("gpt")
-          model.capabilities.input = ["text"]
-          model.capabilities.output = ["text"]
+        editor.models.update(providerID, Model.ID.make("unknown"), (model) => {
+          model.limit.context = 0
         })
       })
 
-      expect(yield* models.small(providerID)).toBeUndefined()
+      expect(yield* models.small()).toBeUndefined()
     }),
   )
 })
