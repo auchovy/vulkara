@@ -1,0 +1,30 @@
+/* PMT ISSUE [261225]: the sticker arch layers over the welcome backdrop without intercepting pointers, and its
+   images anchor on their center so the arch can rotate around the panel's middle. */
+[data-component="new-session-stickers"] {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+[data-component="new-session-stickers"] img {
+  position: absolute;
+  height: auto;
+  filter: drop-shadow(0 6px 10px var(--v2-alpha-dark-30));
+}
+
+/* PMT ISSUE [261225]: on narrow panels the arch shrinks into the prompt, so hide it rather than letting stickers
+   crowd the controls. */
+@container (max-width: 720px) {
+  [data-component="new-session-stickers"] {
+    display: none;
+  }
+}
+
+/* PMT ISSUE [261225]: short windows leave no room for the arch above and below the prompt; hide it there as well. */
+@media (max-height: 560px) {
+  [data-component="new-session-stickers"] {
+    display: none;
+  }
+}
