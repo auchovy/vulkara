@@ -1,0 +1,172 @@
+// PMT ISSUE [261225]: cover the 3D plot compiler: surfaces `z = f(x, y)`, multi-argument functions, sliders,
+// space points, shared syntax helpers and per-line errors.
+import { describe, expect, test } from "bun:test"
+import { pointValue } from "../core/expr"
+import {
+  createEnvironment3D,
+  freeVariables,
+  parsePlot3D,
+  resolveParameters3D,
+  splitStatements,
+} from "./engine"
+
+describe("3D plot source", () => {
+  test("treats an empty or comment-only source as an empty plot", () => {
+    const empty = parsePlot3D("% only a comment\n  ")
+
+    expect(empty.surfaces).toEqual([])
+    expect(empty.points).toEqual([])
+    expect(empty.parameters).toEqual([])
+    expect(empty.errors).toEqual([])
+  })
+
+  test("draws explicit and bare surfaces over x and y", () => {
+    const plot = parsePlot3D(["z = x^2 + y^2", "x y % trailing comment"].join("\n"))
+
+    expect(plot.errors).toEqual([])
+    expect(plot.surfaces.map((surface) => surface.label)).toEqual(["z = x^2 + y^2", "x y"])
+
+    const environment = createEnvironment3D(plot, new Map())
+
+    expect(environment.surfaceAt(plot.surfaces[0]!.expr, 3, 4)).toBe(25)
+    expect(environment.surfaceAt(plot.surfaces[1]!.expr, 2, 5)).toBe(10)
+  })
+
+  test("extracts sliders from surfaces and keeps domain axes free", () => {
+    const plot = parsePlot3D(["z = a \\sin(b x) \\cos(c y)", "d = 1", "k = 3"].join("\n"))
+
+    expect(plot.errors).toEqual([])
+    expect(plot.parameters.map((param) => param.name)).toEqual(["a", "b", "c", "d", "k"])
+    expect(plot.parameters[0]).toMatchObject({ name: "a", value: 1, min: -10, max: 10, step: 0.1 })
+    expect(plot.parameters.find((param) => param.name === "k")).toMatchObject({ value: 3 })
+    expect(freeVariables(plot.surfaces[0]!.expr, ["x", "y"], plot.userFunctions)).toEqual(["a", "b", "c"])
+
+    const environment = createEnvironment3D(plot, new Map([["a", 2], ["b", 1], ["c", 1]]))
+
+    expect(environment.surfaceAt(plot.surfaces[0]!.expr, Math.PI / 2, 0)).toBeCloseTo(2, 10)
+    expect(resolveParameters3D(plot, new Map([["a", 3]])).get("a")).toBe(3)
+  })
+
+  test("honours explicit ranges and clamps the initial value", () => {
+    const plot = parsePlot3D("a = 9 [0, 5, 0.5]\nz = a x + y")
+
+    expect(plot.errors).toEqual([])
+    expect(plot.parameters[0]).toMatchObject({ name: "a", value: 5, min: 0, max: 5, step: 0.5 })
+  })
+
+  test("evaluates derived parameters and reports cycles", () => {
+    const plot = parsePlot3D(["c = 2 a", "z = c x + y", "a = 1"].join("\n"))
+
+    expect(plot.errors).toEqual([])
+    expect(plot.parameters.map((param) => param.name)).toEqual(["a"])
+    expect(resolveParameters3D(plot, new Map([["a", 3]])).get("c")).toBe(6)
+    expect(createEnvironment3D(plot, new Map([["a", 3]])).surfaceAt(plot.surfaces[0]!.expr, 1, 0)).toBe(6)
+
+    const cyclic = parsePlot3D(["a = b", "b = a", "z = a"].join("\n"))
+
+    expect(cyclic.parameters).toEqual([])
+    expect(cyclic.errors.some((error) => error.kind === "cycle")).toBe(true)
+  })
+})
+
+describe("3D functions", () => {
+  test("defines multi-argument functions that surfaces call before or after the definition", () => {
+    const plot = parsePlot3D(
+      ["z = f(x, y)", "f(x, y) = x^2 - y^2", "g(t, u) = f(t, u) + 1", "z = g(x, y)"].join("\n"),
+    )
+
+    expect(plot.errors).toEqual([])
+    expect(plot.userFunctions.get("f")?.arguments).toEqual(["x", "y"])
+
+    const environment = createEnvironment3D(plot, new Map())
+
+    expect(environment.surfaceAt(plot.surfaces[0]!.expr, 3, 1)).toBe(8)
+    expect(environment.surfaceAt(plot.surfaces[1]!.expr, 3, 1)).toBe(9)
+  })
+
+  test("keeps only the last definition of a named function", () => {
+    const plot = parsePlot3D(["f(x, y) = x + y", "f(x, y) = x y", "z = f(x, y)"].join("\n"))
+
+    expect(plot.errors).toEqual([])
+    expect(plot.userFunctions.get("f")?.arguments).toEqual(["x", "y"])
+    expect(createEnvironment3D(plot, new Map()).surfaceAt(plot.surfaces[0]!.expr, 2, 3)).toBe(6)
+  })
+
+  test("reports a wrong argument count", () => {
+    const plot = parsePlot3D(["f(x, y) = x + y", "z = f(x)"].join("\n"))
+
+    expect(plot.surfaces.map((surface) => surface.label)).toEqual([])
+    expect(plot.errors).toEqual([{ line: 2, kind: "arity", name: "f" }])
+  })
+
+  test("stops recursive functions with NaN instead of overflowing", () => {
+    const plot = parsePlot3D(["f(x, y) = f(x, y) + 1", "z = f(x, y)"].join("\n"))
+
+    expect(createEnvironment3D(plot, new Map()).surfaceAt(plot.surfaces[0]!.expr, 0, 0)).toBeNaN()
+  })
+})
+
+describe("3D points and errors", () => {
+  test("resolves space points, point arithmetic, point functions and derived scalars", () => {
+    const plot = parsePlot3D(
+      ["a = 2", "P = (a, 1, 2)", "Q = P + (1, 0, -1)", "d = distance(P, Q)", "z = d x + y"].join("\n"),
+    )
+
+    expect(plot.errors).toEqual([])
+    expect(plot.points.map((point) => point.name)).toEqual(["P", "Q"])
+
+    const environment = createEnvironment3D(plot, new Map())
+
+    expect(environment.point("P")).toEqual(pointValue([2, 1, 2]))
+    expect(environment.point("Q")).toEqual(pointValue([3, 1, 1]))
+    expect(resolveParameters3D(plot, new Map()).get("d") ?? Number.NaN).toBeCloseTo(Math.sqrt(2), 10)
+    expect(environment.surfaceAt(plot.surfaces[0]!.expr, 1, 0)).toBeCloseTo(Math.sqrt(2), 10)
+  })
+
+  test("reports per-line problems and keeps the valid surfaces", () => {
+    const plot = parsePlot3D(
+      [
+        "z = x^2 + y^2",
+        "z = \\operatorname{foo}(x)",
+        "e = 1",
+        "a = 1 [5, 1]",
+        "a2 = 1 / 0",
+        "2 = 3",
+        "f(sin) = 1",
+        "x = 1",
+        "z = (1, 2)",
+        "z = z + 1",
+        "z = x [0, 5]",
+      ].join("\n"),
+    )
+
+    expect(plot.surfaces.map((surface) => surface.label)).toEqual(["z = x^2 + y^2"])
+    expect(plot.errors.map((error) => [error.line, error.kind])).toEqual([
+      [2, "function"],
+      [3, "reserved"],
+      [4, "range"],
+      [5, "value"],
+      [6, "assignment"],
+      [7, "reserved"],
+      [8, "reserved"],
+      [9, "point"],
+      [10, "reserved"],
+      [11, "range"],
+    ])
+    expect([...plot.definitions.keys()]).toEqual([])
+  })
+})
+
+describe("shared syntax", () => {
+  // PMT ISSUE [261225]: a `;` splits statements but both pieces keep their physical line, so row errors point at
+  // the line the user edited.
+  test("splits statements and keeps physical one-based line numbers", () => {
+    const lines = splitStatements("z = x\na = 1; b = z")
+
+    expect(lines).toEqual([
+      { line: 1, text: "z = x" },
+      { line: 2, text: "a = 1" },
+      { line: 2, text: "b = z" },
+    ])
+  })
+})

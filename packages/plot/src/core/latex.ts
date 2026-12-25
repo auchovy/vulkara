@@ -215,14 +215,16 @@ function tokenize(text: string): Token[] {
   return tokens
 }
 
-const CUSTOM_FUNCTION: FunctionSpec = { min: 1, max: 1, apply: () => Number.NaN }
+// PMT ISSUE [261225]: 3D plots declare multi-argument functions, so the parser carries each user function's arity
+// instead of assuming every custom call takes one argument; a caller that still passes a Set keeps arity one.
+const customFunction = (arity: number): FunctionSpec => ({ min: arity, max: arity, apply: () => Number.NaN })
 
 class Parser {
   private index = 0
 
   constructor(
     private readonly tokens: readonly Token[],
-    private readonly functions: ReadonlySet<string>,
+    private readonly functions: ReadonlyMap<string, number>,
   ) {}
 
   parse(): Expr {
@@ -548,8 +550,8 @@ class Parser {
   }
 
   private parseCall(name: string, start: number, bareAllowed: boolean): Expr {
-    const spec =
-      FUNCTIONS.get(name) ?? POINT_FUNCTIONS.get(name) ?? (this.functions.has(name) ? CUSTOM_FUNCTION : undefined)
+    const custom = this.functions.get(name)
+    const spec = FUNCTIONS.get(name) ?? POINT_FUNCTIONS.get(name) ?? (custom === undefined ? undefined : customFunction(custom))
 
     if (!spec) this.fail("function", start, name)
 
@@ -576,12 +578,22 @@ class Parser {
   }
 }
 
+// PMT ISSUE [261225]: a plain Set of known functions keeps the old single-argument contract; a Map supplies the
+// declared arity of each multi-argument user function. `instanceof` cannot narrow a ReadonlyMap union, so this
+// predicate says which representation the caller passed.
+const isArityMap = (value: ReadonlySet<string> | ReadonlyMap<string, number>): value is ReadonlyMap<string, number> =>
+  value instanceof Map
+
 export function parseExpression(
   text: string,
-  functions: ReadonlySet<string> = new Set(),
+  functions: ReadonlySet<string> | ReadonlyMap<string, number> = new Set(),
 ): { readonly expr: Expr } | { readonly error: ExpressionError } {
   try {
-    return { expr: new Parser(tokenize(text), functions).parse() }
+    const arities = isArityMap(functions)
+      ? functions
+      : new Map(Array.from(functions, (name) => [name, 1] as const))
+
+    return { expr: new Parser(tokenize(text), arities).parse() }
   } catch (cause) {
     if (!(cause instanceof ParseFailure)) throw cause
 

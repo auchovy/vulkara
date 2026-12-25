@@ -249,8 +249,9 @@ export function parsePlot3D(source: string): Plot3D {
   const entries = splitStatements(source)
   const errors: Plot3DError[] = []
 
-  // PMT ISSUE [261225]: named functions are collected first so a call may precede the line that defines it.
-  const knownFunctions = new Set<string>()
+  // PMT ISSUE [261225]: named functions are collected first so a call may precede the line that defines it; the
+  // declared argument count travels to the parser so multi-argument calls and arity errors check at parse time.
+  const knownFunctions = new Map<string, number>()
   const declaredNames = new Set<string>()
 
   for (const entry of entries) {
@@ -264,7 +265,7 @@ export function parsePlot3D(source: string): Plot3D {
       const name = call[1] ?? ""
       const args = parseArguments(call[2] ?? "")
 
-      if (args && !isReservedVariable(name) && !args.some(isReserved)) knownFunctions.add(name)
+      if (args && !isReservedVariable(name) && !args.some(isReserved)) knownFunctions.set(name, args.length)
 
       continue
     }

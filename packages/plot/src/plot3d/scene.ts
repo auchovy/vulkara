@@ -25,19 +25,14 @@ import {
 } from "three"
 import { OrbitControls } from "three/addons/controls/OrbitControls.js"
 import { axisTicks, formatTick } from "../core/syntax"
+import type { Expr } from "../core/expr"
+import type { PlotPalette } from "../shared/palette"
 import { DOMAIN, isPointValue, type Plot3D, type Plot3DEnvironment } from "./engine"
 
-export type ScenePalette = {
-  readonly series: readonly string[]
-  readonly grid: string
-  readonly axis: string
-  readonly tick: string
-  readonly background: string
-  readonly font: string
-}
-
 export type Plot3DScene = {
-  update: (plot: Plot3D, environment: Plot3DEnvironment, palette: ScenePalette) => void
+  // PMT ISSUE [261225]: the 3D scene reads the shared PlotPalette, so it is not a second palette type to keep in sync.
+  // `hidden` holds the one-based rows whose eye is off; those surfaces and points are skipped.
+  update: (plot: Plot3D, environment: Plot3DEnvironment, palette: PlotPalette, hidden: ReadonlySet<number>) => void
   setSize: (width: number, height: number) => void
   zoom: (factor: number) => void
   reset: () => void
@@ -47,28 +42,51 @@ export type Plot3DScene = {
 // PMT ISSUE [261225]: a 48-segment grid reads as a smooth surface while staying cheap to rebuild on slider ticks.
 const SURFACE_STEPS = 48
 
-// PMT ISSUE [261225]: clip exploding surfaces (`1/(x-y)`, `e^{x y}`) so one bad sample cannot blow up the scene.
-const Z_LIMIT = DOMAIN * 1.6
+// PMT ISSUE [261225]: extreme samples (`1/(x-y)`, `e^{x y}`) are dropped above this height so one pole cannot swamp
+// the automatic vertical range and the camera fit.
+const SAMPLE_CAP = 100
+
+// PMT ISSUE [261225]: the vertical range follows the 95th percentile of sampled heights, so a pole near an asymptote
+// does not zoom the whole scene out to infinity.
+const Z_PERCENTILE = 0.95
+
+const FOV = 45
+
+const INITIAL_AZIMUTH = -Math.PI / 3
+
+const INITIAL_ELEVATION = Math.PI / 7
+
+const INITIAL_DISTANCE = 19
+
+type Rgb = readonly [number, number, number]
 
 const FALLBACK_SERIES = ["#3b82f6", "#10b981", "#ef4444", "#f59e0b", "#06b6d4", "#9ca3af"]
 
-const AZIMUTH = -Math.PI / 3
+const colorCache = new Map<string, Rgb | null>()
 
-const ELEVATION = Math.PI / 7
+let colorProbe: CanvasRenderingContext2D | undefined
 
-const DISTANCE = 19
-
-const MIN_DISTANCE = 6
-
-const MAX_DISTANCE = 80
-
-function parseRgb(value: string): readonly [number, number, number] | undefined {
+// PMT ISSUE [261225]: design tokens may resolve to modern CSS colour spaces such as oklch, which three's Color style
+// parser does not read. Fast paths cover hex/rgb; anything else is rasterised on a 1x1 canvas and read back as sRGB.
+function parseRgb(value: string): Rgb | undefined {
   const text = value.trim()
+  const cached = colorCache.get(text)
+
+  if (cached !== undefined) return cached ?? undefined
+  const rgb = parseColorText(text)
+
+  colorCache.set(text, rgb ?? null)
+
+  return rgb
+}
+
+function parseColorText(text: string): Rgb | undefined {
   const hex = /^#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(text)
 
   if (hex) {
     const digits = hex[1] ?? ""
     const size = digits.length <= 4 ? 1 : 2
+
     const read = (index: number) => {
       const chunk = digits.slice(index * size, (index + 1) * size)
 
@@ -80,20 +98,33 @@ function parseRgb(value: string): readonly [number, number, number] | undefined 
 
   const functional = /^rgba?\(\s*([\d.]+)\s*[, ]\s*([\d.]+)\s*[, ]\s*([\d.]+)/i.exec(text)
 
-  if (!functional) return undefined
+  if (functional) return [Number(functional[1]), Number(functional[2]), Number(functional[3])]
+  colorProbe ??= document.createElement("canvas").getContext("2d", { willReadFrequently: true }) ?? undefined
+  const context = colorProbe
 
-  return [Number(functional[1]), Number(functional[2]), Number(functional[3])]
+  if (!context) return undefined
+  // A sentinel colour tells an unsupported value apart from a real all-black token.
+  context.fillStyle = "#010203"
+  context.fillStyle = text
+
+  if (context.fillStyle === "#010203" && text.toLowerCase() !== "#010203" && text !== "rgb(1, 2, 3)") return undefined
+  context.clearRect(0, 0, 1, 1)
+  context.fillRect(0, 0, 1, 1)
+  const data = context.getImageData(0, 0, 1, 1).data
+
+  if (data[3] === 0) return undefined
+
+  return [data[0] ?? 0, data[1] ?? 0, data[2] ?? 0]
 }
 
 function toColor(value: string, fallback: string): Color {
-  const rgb = parseRgb(value) ?? parseRgb(fallback)
+  const rgb = parseRgb(value) ?? parseRgb(fallback) ?? ([59, 130, 246] as const)
 
-  if (!rgb) return new Color(FALLBACK_SERIES[0])
-
-  return new Color(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255)
+  return new Color().setRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, SRGBColorSpace)
 }
 
-function seriesColor(palette: ScenePalette, index: number): Color {
+// PMT ISSUE [261225]: read the series slots from the shared PlotPalette.
+function seriesColor(palette: PlotPalette, index: number): Color {
   const fallback = FALLBACK_SERIES[index % FALLBACK_SERIES.length] ?? FALLBACK_SERIES[0] ?? "#3b82f6"
   const value = palette.series[index % Math.max(1, palette.series.length)] ?? fallback
 
@@ -160,13 +191,15 @@ function disposeGroup(group: Group): void {
   group.clear()
 }
 
-// PMT ISSUE [261225]: a surface mesh samples the expression on a shared grid and drops cells with non-finite or
-// out-of-range heights, so poles and asymptotes leave holes instead of canvas-spanning spikes.
-function buildSurface(
-  expr: Plot3D["surfaces"][number]["expr"],
-  environment: Plot3DEnvironment,
-  color: Color,
-): Mesh | undefined {
+type SurfaceSamples = {
+  readonly count: number
+  readonly heights: Float32Array
+  readonly valid: Uint8Array
+}
+
+// PMT ISSUE [261225]: a surface samples the expression on the shared grid once; geometry building then filters
+// samples against the fitted vertical range without re-evaluating the AST.
+function sampleSurface(expr: Expr, environment: Plot3DEnvironment): SurfaceSamples {
   const count = SURFACE_STEPS + 1
   const step = (DOMAIN * 2) / SURFACE_STEPS
   const heights = new Float32Array(count * count)
@@ -180,13 +213,21 @@ function buildSurface(
       const z = environment.surfaceAt(expr, x, y)
       const index = j * count + i
 
-      if (Number.isFinite(z) && Math.abs(z) <= Z_LIMIT) {
+      if (Number.isFinite(z) && Math.abs(z) <= SAMPLE_CAP) {
         heights[index] = z
         valid[index] = 1
       }
     }
   }
 
+  return { count, heights, valid }
+}
+
+// PMT ISSUE [261225]: cells touching a non-finite, out-of-range or clipped corner are dropped, so poles and
+// asymptotes leave holes instead of canvas-spanning spikes.
+function buildSurfaceMesh(samples: SurfaceSamples, zMax: number, color: Color): Mesh | undefined {
+  const { count, heights, valid } = samples
+  const step = (DOMAIN * 2) / SURFACE_STEPS
   const positions = new Float32Array(count * count * 3)
 
   for (let j = 0; j < count; j++) {
@@ -199,6 +240,7 @@ function buildSurface(
     }
   }
 
+  const inside = (index: number) => valid[index] !== 0 && Math.abs(heights[index] ?? 0) <= zMax
   const indices: number[] = []
 
   for (let j = 0; j < SURFACE_STEPS; j++) {
@@ -208,7 +250,7 @@ function buildSurface(
       const c = a + count
       const d = c + 1
 
-      if (!valid[a] || !valid[b] || !valid[c] || !valid[d]) continue
+      if (!inside(a) || !inside(b) || !inside(c) || !inside(d)) continue
       indices.push(a, c, b, b, c, d)
     }
   }
@@ -219,14 +261,23 @@ function buildSurface(
   geometry.setAttribute("position", new Float32BufferAttribute(positions, 3))
   geometry.setIndex(indices)
   geometry.computeVertexNormals()
+
   const material = new MeshStandardMaterial({
     color,
     side: DoubleSide,
-    roughness: 0.85,
+    roughness: 0.82,
     metalness: 0,
   })
 
   return new Mesh(geometry, material)
+}
+
+type EvaluatedPoint = {
+  readonly x: number
+  readonly y: number
+  readonly z: number
+  readonly name: string | undefined
+  readonly color: number
 }
 
 export function createPlot3DScene(canvas: HTMLCanvasElement): Plot3DScene {
@@ -234,34 +285,29 @@ export function createPlot3DScene(canvas: HTMLCanvasElement): Plot3DScene {
 
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1))
   const scene = new Scene()
-  const camera = new PerspectiveCamera(45, 1, 0.1, 400)
+  const camera = new PerspectiveCamera(FOV, 1, 0.1, 2000)
+  const cosElevation = Math.cos(INITIAL_ELEVATION)
 
   // PMT ISSUE [261225]: math plots put z up, so the orbit controls' pole follows z instead of three's default y.
   camera.up.set(0, 0, 1)
-  const cosElevation = Math.cos(ELEVATION)
-
   camera.position.set(
-    DISTANCE * cosElevation * Math.cos(AZIMUTH),
-    DISTANCE * cosElevation * Math.sin(AZIMUTH),
-    DISTANCE * Math.sin(ELEVATION),
+    INITIAL_DISTANCE * cosElevation * Math.cos(INITIAL_AZIMUTH),
+    INITIAL_DISTANCE * cosElevation * Math.sin(INITIAL_AZIMUTH),
+    INITIAL_DISTANCE * Math.sin(INITIAL_ELEVATION),
   )
 
   const controls = new OrbitControls(camera, canvas)
 
   controls.enableDamping = false
-  controls.minDistance = MIN_DISTANCE
-  controls.maxDistance = MAX_DISTANCE
   controls.target.set(0, 0, 0)
 
-  scene.add(new AmbientLight(0xffffff, 2.1))
-  const keyLight = new DirectionalLight(0xffffff, 2.4)
+  scene.add(new AmbientLight(0xffffff, 1.5))
+  const keyLight = new DirectionalLight(0xffffff, 2)
+  const fillLight = new DirectionalLight(0xffffff, 0.8)
 
   keyLight.position.set(8, -10, 14)
-  scene.add(keyLight)
-  const fillLight = new DirectionalLight(0xffffff, 0.9)
-
   fillLight.position.set(-10, 8, 6)
-  scene.add(fillLight)
+  scene.add(keyLight, fillLight)
 
   const frameGroup = new Group()
   const dataGroup = new Group()
@@ -269,6 +315,13 @@ export function createPlot3DScene(canvas: HTMLCanvasElement): Plot3DScene {
   scene.add(frameGroup, dataGroup)
 
   let frameId = 0
+  let fitDistance = INITIAL_DISTANCE
+  let manualZoom = false
+  let frameKey = ""
+  let paletteKey = ""
+  // PMT ISSUE [261225]: remember the last backing-store size so a repeated resize callback does not clear the canvas.
+  let viewWidth = 0
+  let viewHeight = 0
 
   const render = () => {
     frameId = 0
@@ -282,9 +335,23 @@ export function createPlot3DScene(canvas: HTMLCanvasElement): Plot3DScene {
 
   controls.addEventListener("change", requestRender)
 
-  let paletteKey = ""
+  // PMT ISSUE [261225]: orbit drags reuse the 2D graph's grabbing cursor attribute so both panes feel the same.
+  const startOrbit = () => canvas.setAttribute("data-dragging", "")
 
-  const rebuildFrame = (palette: ScenePalette) => {
+  const endOrbit = () => canvas.removeAttribute("data-dragging")
+
+  controls.addEventListener("start", startOrbit)
+  controls.addEventListener("end", endOrbit)
+
+  // PMT ISSUE [261225]: wheel and button zooms take over from automatic fitting until the user resets the view.
+  const markManualZoom = () => {
+    manualZoom = true
+  }
+
+  canvas.addEventListener("wheel", markManualZoom, { passive: true })
+
+  // PMT ISSUE [261225]: frame geometry is rebuilt with the shared palette colours.
+  const rebuildFrame = (palette: PlotPalette, zMax: number) => {
     disposeGroup(frameGroup)
     const gridPositions: number[] = []
 
@@ -296,73 +363,165 @@ export function createPlot3DScene(canvas: HTMLCanvasElement): Plot3DScene {
     const gridGeometry = new BufferGeometry()
 
     gridGeometry.setAttribute("position", new Float32BufferAttribute(gridPositions, 3))
-    const gridMaterial = new LineBasicMaterial({
-      color: toColor(palette.grid, "#9ca3af"),
-      transparent: true,
-      opacity: 0.55,
-    })
+    frameGroup.add(
+      new LineSegments(
+        gridGeometry,
+        new LineBasicMaterial({ color: toColor(palette.grid, "#9ca3af"), transparent: true, opacity: 0.55 }),
+      ),
+    )
 
-    frameGroup.add(new LineSegments(gridGeometry, gridMaterial))
+    const horizontalTicks = axisTicks(-DOMAIN, DOMAIN, 5)
+    const verticalTicks = axisTicks(-zMax, zMax, 5)
 
-    const ticks = axisTicks(-DOMAIN, DOMAIN, 5)
     const axisPositions = [
       -DOMAIN, 0, 0, DOMAIN, 0, 0,
       0, -DOMAIN, 0, 0, DOMAIN, 0,
-      0, 0, -DOMAIN, 0, 0, DOMAIN,
+      0, 0, -zMax, 0, 0, zMax,
     ]
 
-    for (const value of ticks) {
+    for (const value of horizontalTicks) {
       if (value === 0) continue
-      axisPositions.push(value, -0.08, 0, value, 0.08, 0, -0.08, value, 0, 0.08, value, 0, -0.08, 0, value, 0.08, 0, value)
+      axisPositions.push(value, -0.08, 0, value, 0.08, 0, -0.08, value, 0, 0.08, value, 0)
+    }
+
+    for (const value of verticalTicks) {
+      if (value === 0) continue
+      axisPositions.push(-0.08, 0, value, 0.08, 0, value)
     }
 
     const axisGeometry = new BufferGeometry()
 
     axisGeometry.setAttribute("position", new Float32BufferAttribute(axisPositions, 3))
-    const axisMaterial = new LineBasicMaterial({
-      color: toColor(palette.axis, "#6b7280"),
-      transparent: true,
-      opacity: 0.85,
-    })
+    frameGroup.add(
+      new LineSegments(
+        axisGeometry,
+        new LineBasicMaterial({ color: toColor(palette.axis, "#6b7280"), transparent: true, opacity: 0.85 }),
+      ),
+    )
 
-    frameGroup.add(new LineSegments(axisGeometry, axisMaterial))
-
-    const tickColor = palette.tick
+    // PMT ISSUE [261225]: label world sizes follow the fitted camera distance so tick numbers stay readable at any
+    // vertical range instead of shrinking when the surface is tall.
+    const tickSize = fitDistance * 0.03
+    const nameSize = fitDistance * 0.05
     const font = palette.font
 
-    for (const value of ticks) {
-      if (value === 0) continue
-      const label = formatTick(value)
-      const onX = makeLabel(label, tickColor, font, 0.32)
-      const onY = makeLabel(label, tickColor, font, 0.32)
-      const onZ = makeLabel(label, tickColor, font, 0.32)
+    const addLabel = (text: string, x: number, y: number, z: number, size: number) => {
+      const label = makeLabel(text, palette.tick, font, size)
 
-      onX.position.set(value, -0.42, 0)
-      onY.position.set(0.42, value, 0)
-      onZ.position.set(0.42, 0, value)
-      frameGroup.add(onX, onY, onZ)
+      label.position.set(x, y, z)
+      frameGroup.add(label)
     }
 
-    const nameX = makeLabel("x", tickColor, font, 0.56)
-    const nameY = makeLabel("y", tickColor, font, 0.56)
-    const nameZ = makeLabel("z", tickColor, font, 0.56)
+    // PMT ISSUE [261225]: tick numbers sit one label-width outside their axis so they never sit on the grid lines.
+    const labelGap = tickSize * 1.35
 
-    nameX.position.set(DOMAIN + 0.55, 0, 0)
-    nameY.position.set(0, DOMAIN + 0.55, 0)
-    nameZ.position.set(0, 0, DOMAIN + 0.55)
-    frameGroup.add(nameX, nameY, nameZ)
+    for (const value of horizontalTicks) {
+      if (value === 0) continue
+      const label = formatTick(value)
+
+      addLabel(label, value, -labelGap, 0, tickSize)
+      addLabel(label, labelGap, value, 0, tickSize)
+    }
+
+    for (const value of verticalTicks) {
+      if (value === 0) continue
+      addLabel(formatTick(value), labelGap, 0, value, tickSize)
+    }
+
+    addLabel("x", DOMAIN + nameSize * 1.1, 0, 0, nameSize)
+    addLabel("y", 0, DOMAIN + nameSize * 1.1, 0, nameSize)
+    addLabel("z", 0, 0, zMax + nameSize * 1.1, nameSize)
   }
 
-  const rebuildData = (plot: Plot3D, environment: Plot3DEnvironment, palette: ScenePalette) => {
+  const rebuildData = (
+    samples: readonly { readonly samples: SurfaceSamples; readonly color: number }[],
+    points: readonly EvaluatedPoint[],
+    zMax: number,
+    palette: PlotPalette,
+  ) => {
     disposeGroup(dataGroup)
 
-    for (const surface of plot.surfaces) {
-      const mesh = buildSurface(surface.expr, environment, seriesColor(palette, surface.color))
+    for (const entry of samples) {
+      const mesh = buildSurfaceMesh(entry.samples, zMax, seriesColor(palette, entry.color))
 
       if (mesh) dataGroup.add(mesh)
     }
 
-    for (const point of plot.points) {
+    const radius = fitDistance * 0.006
+
+    for (const point of points) {
+      const dot = new Mesh(
+        new SphereGeometry(radius, 16, 12),
+        new MeshStandardMaterial({ color: seriesColor(palette, point.color), roughness: 0.5, metalness: 0 }),
+      )
+
+      dot.position.set(point.x, point.y, point.z)
+      dataGroup.add(dot)
+
+      if (point.name) {
+        const size = fitDistance * 0.035
+        const label = makeLabel(point.name, palette.tick, palette.font, size)
+
+        label.position.set(point.x, point.y, point.z + size * 0.9)
+        dataGroup.add(label)
+      }
+    }
+  }
+
+  // PMT ISSUE [261225]: the fitted distance frames the whole [-5, 5] x [-5, 5] x [-zMax, zMax] box, so tall surfaces
+  // such as `z = x^2 + y^2` fit without clipping and flat ones are not lost in empty space.
+  const fitCamera = (zMax: number) => {
+    const radius = Math.hypot(DOMAIN, DOMAIN, zMax)
+    // PMT ISSUE [261225]: framing a sphere in a perspective frustum needs its angular *sine*; tan left the corners
+    // of tall boxes clipped.
+    const distance = (radius / Math.sin((FOV * Math.PI) / 360)) * 1.04
+
+    fitDistance = distance
+    controls.minDistance = distance * 0.25
+    controls.maxDistance = distance * 4
+
+    if (manualZoom) return
+    const offset = camera.position.clone().sub(controls.target)
+
+    if (offset.lengthSq() < 1e-6) {
+      offset.set(
+        cosElevation * Math.cos(INITIAL_AZIMUTH),
+        cosElevation * Math.sin(INITIAL_AZIMUTH),
+        Math.sin(INITIAL_ELEVATION),
+      )
+    }
+
+    offset.setLength(distance)
+    camera.position.copy(controls.target).add(offset)
+    controls.update()
+  }
+
+  const paletteSignature = (palette: PlotPalette) =>
+    [palette.series.join("|"), palette.grid, palette.axis, palette.tick, palette.background, palette.font].join(
+      "\u0000",
+    )
+
+  const fitZ = (values: readonly number[]): number => {
+    if (values.length === 0) return DOMAIN
+    const sorted = values.map(Math.abs).sort((a, b) => a - b)
+    const picked = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * Z_PERCENTILE))] ?? DOMAIN
+
+    return Math.min(SAMPLE_CAP, Math.max(DOMAIN, picked * 1.1))
+  }
+
+  const update: Plot3DScene["update"] = (plot, environment, palette, hidden) => {
+    // PMT ISSUE [261225]: hidden rows are excluded before sampling and fitting, so a hidden surface does not stretch
+    // the vertical range and its points cannot be seen or dragged.
+    const samples = plot.surfaces
+      .filter((surface) => !hidden.has(surface.line))
+      .map((surface) => ({
+        samples: sampleSurface(surface.expr, environment),
+        color: surface.color,
+      }))
+
+    const evaluatedPoints: EvaluatedPoint[] = []
+
+    for (const point of plot.points.filter((entry) => !hidden.has(entry.line))) {
       const value = environment.value(point.expr)
 
       if (!isPointValue(value) || value.coords.length !== 3) continue
@@ -371,51 +530,66 @@ export function createPlot3DScene(canvas: HTMLCanvasElement): Plot3DScene {
       if (x === undefined || y === undefined || z === undefined) continue
 
       if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) continue
-      const color = seriesColor(palette, point.color)
-      const dot = new Mesh(
-        new SphereGeometry(0.11, 16, 12),
-        new MeshStandardMaterial({ color, roughness: 0.5, metalness: 0 }),
-      )
+      evaluatedPoints.push({ x, y, z, name: point.name, color: point.color })
+    }
 
-      dot.position.set(x, y, z)
-      dataGroup.add(dot)
+    const heights: number[] = []
 
-      if (point.name) {
-        const label = makeLabel(point.name, palette.tick, palette.font, 0.4)
-
-        label.position.set(x, y, z + 0.32)
-        dataGroup.add(label)
+    for (const entry of samples) {
+      for (let index = 0; index < entry.samples.heights.length; index++) {
+        if (entry.samples.valid[index]) heights.push(entry.samples.heights[index] ?? 0)
       }
     }
-  }
 
-  const paletteSignature = (palette: ScenePalette) =>
-    [palette.series.join("|"), palette.grid, palette.axis, palette.tick, palette.background, palette.font].join("\u0000")
+    for (const point of evaluatedPoints) heights.push(point.z)
+    const zMax = fitZ(heights)
+    const nextPaletteKey = paletteSignature(palette)
 
-  const update: Plot3DScene["update"] = (plot, environment, palette) => {
-    const nextKey = paletteSignature(palette)
-
-    if (nextKey !== paletteKey) {
-      paletteKey = nextKey
-      rebuildFrame(palette)
+    if (nextPaletteKey !== paletteKey) {
+      paletteKey = nextPaletteKey
+      frameKey = ""
     }
 
-    rebuildData(plot, environment, palette)
+    fitCamera(zMax)
+    const nextFrameKey = `${paletteKey}\u0000${zMax}`
+
+    if (nextFrameKey !== frameKey) {
+      frameKey = nextFrameKey
+      rebuildFrame(palette, zMax)
+    }
+
+    rebuildData(samples, evaluatedPoints, zMax, palette)
     requestRender()
   }
 
   const setSize: Plot3DScene["setSize"] = (width, height) => {
     if (width <= 0 || height <= 0) return
-    renderer.setSize(width, height, false)
-    camera.aspect = width / height
+    const nextWidth = Math.round(width)
+    const nextHeight = Math.round(height)
+
+    if (nextWidth === viewWidth && nextHeight === viewHeight) return
+    viewWidth = nextWidth
+    viewHeight = nextHeight
+    renderer.setSize(nextWidth, nextHeight, false)
+    camera.aspect = nextWidth / nextHeight
     camera.updateProjectionMatrix()
-    requestRender()
+
+    // PMT ISSUE [261225]: ResizeObserver runs after layout but before paint, and `setSize` clears the canvas. Drawing
+    // synchronously here keeps the first frame at the new width filled; deferring to rAF painted one blank frame and
+    // made the sidebar drag flicker.
+    if (frameId !== 0) {
+      cancelAnimationFrame(frameId)
+      frameId = 0
+    }
+
+    renderer.render(scene, camera)
   }
 
   const zoom: Plot3DScene["zoom"] = (factor) => {
+    manualZoom = true
     const target = controls.target
     const offset = camera.position.clone().sub(target)
-    const next = Math.min(MAX_DISTANCE, Math.max(MIN_DISTANCE, offset.length() * factor))
+    const next = Math.min(controls.maxDistance, Math.max(controls.minDistance, offset.length() * factor))
 
     offset.setLength(next)
     camera.position.copy(target).add(offset)
@@ -424,11 +598,12 @@ export function createPlot3DScene(canvas: HTMLCanvasElement): Plot3DScene {
   }
 
   const reset: Plot3DScene["reset"] = () => {
+    manualZoom = false
     controls.target.set(0, 0, 0)
     camera.position.set(
-      DISTANCE * cosElevation * Math.cos(AZIMUTH),
-      DISTANCE * cosElevation * Math.sin(AZIMUTH),
-      DISTANCE * Math.sin(ELEVATION),
+      fitDistance * cosElevation * Math.cos(INITIAL_AZIMUTH),
+      fitDistance * cosElevation * Math.sin(INITIAL_AZIMUTH),
+      fitDistance * Math.sin(INITIAL_ELEVATION),
     )
     controls.update()
     requestRender()
@@ -437,7 +612,11 @@ export function createPlot3DScene(canvas: HTMLCanvasElement): Plot3DScene {
   const dispose: Plot3DScene["dispose"] = () => {
     if (frameId !== 0) cancelAnimationFrame(frameId)
     frameId = 0
+    canvas.removeEventListener("wheel", markManualZoom)
     controls.removeEventListener("change", requestRender)
+    // PMT ISSUE [261225]: drop the drag-cursor listeners with the rest of the controls.
+    controls.removeEventListener("start", startOrbit)
+    controls.removeEventListener("end", endOrbit)
     controls.dispose()
     disposeGroup(frameGroup)
     disposeGroup(dataGroup)
