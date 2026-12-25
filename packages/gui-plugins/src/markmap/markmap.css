@@ -133,28 +133,17 @@
   background: var(--v2-overlay-simple-overlay-hover);
 }
 
-/* PMT ISSUE [261225]: full screen uses the same manual-popover overlay as the mermaid diagram: fixed under the
-   titlebar so the window controls stay reachable, edge to edge, with the canvas filling the frame. */
-[data-component="markdown-markmap"][data-fullscreen] {
-  position: fixed;
-  inset-block-start: var(--titlebar-height, 0px);
-  inset-block-end: 0;
-  inset-inline: 0;
-  z-index: var(--layer-top);
-  width: auto;
-  height: auto;
-  margin: 0;
-  padding: 0;
-  border: 0;
+/* PMT ISSUE [261225]: native full screen, like the plot block: the card fills the screen and drops its frame. */
+[data-component="markdown-markmap"]:fullscreen {
+  width: 100%;
+  height: 100%;
   border-radius: 0;
-  overflow: hidden;
-  overscroll-behavior: contain;
   background: var(--v2-background-bg-base);
   box-shadow: none;
 }
 
 /* PMT ISSUE [261225]: the controls cannot hide on hover in full screen, so they stay on their glass surface. */
-[data-component="markdown-markmap"][data-fullscreen] [data-slot="markmap-controls"] {
+[data-component="markdown-markmap"]:fullscreen [data-slot="markmap-controls"] {
   top: 16px;
   inset-inline-end: 16px;
   background: var(--v2-material-surface-strong);
