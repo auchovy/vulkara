@@ -13,6 +13,7 @@ import {
   onMount,
   untrack,
   useContext,
+  type Accessor,
   type JSX,
 } from "solid-js"
 import { createStore } from "solid-js/store"
@@ -1448,25 +1449,69 @@ function FoldRow(props: {
   // 放在 getter 外计算，避免 JSX 编译器把 `&&` 左侧编译成 getter 内的 memo()
   const defaultOpen = () => props.view === "verbose" && props.turn.status === "open"
 
-  // `childKeys` reads the stretch by id so streamed updates reuse the group and row components instead of
-  // rebuilding them under the pointer: the projection hands out a fresh array on every run.
-  const childKeys = createMemo(() => props.stretch.map((child) => child.key))
-  const childIndex = createMemo(() => new Map(props.stretch.map((child) => [child.key, child] as const)))
+  // A step runs from its group heading through the rows under it until the next group starts. Blocks keep the
+  // rail between two origins one line even when replies stand between the groups.
+  const blocks = createMemo(() => {
+    const result: { key: string; group?: string; next?: string; children: string[] }[] = []
 
-  // A group that holds only thought and the injections preceding it is the opening thought of its
-  // stretch; it reads as the request being analyzed instead of as a context or tool summary.
-  const openingThought = (group: TimelineGroup) => {
-    let thought = false
+    for (const child of props.stretch) {
+      if (child.kind === "group" || result.length === 0) {
+        result.push({
+          key: child.key,
+          group: child.kind === "group" ? child.key : undefined,
+          children: [child.key],
+        })
+        continue
+      }
 
-    for (const key of group.members) {
-      const kind = props.snapshot.nodes.get(key)?.payload.kind
-
-      if (kind === "reasoning") thought = true
-      else if (kind !== "notice" && kind !== "context") return false
+      result.at(-1)!.children.push(child.key)
     }
 
-    return thought
-  }
+    for (let index = 0; index < result.length - 1; index++) result[index].next = result[index + 1].group
+
+    return result
+  })
+
+  const blockKeys = createMemo(() => blocks().map((block) => block.key))
+
+  const blockIndex = createMemo(() => new Map(blocks().map((block) => [block.key, block] as const)))
+
+  // Child lookup reads by id so streamed updates reuse the row components instead of rebuilding them under the
+  // pointer: the projection hands out a fresh array on every run.
+  const childIndex = createMemo(() => new Map(props.stretch.map((child) => [child.key, child] as const)))
+
+  // Only a group that arrives while this fold is watching grows the rail into its step; a transcript opened from
+  // history seeds its groups so the rail lands already drawn. Older pages prepend rows and never animate.
+  let seenGroups: readonly string[] | undefined
+  let freshTimer: number | undefined
+  const [freshGroups, setFreshGroups] = createSignal<ReadonlySet<string>>(new Set())
+
+  createEffect(() => {
+    const groups = blocks().flatMap((block) => (block.group ? [block.group] : []))
+
+    if (seenGroups === undefined) {
+      if (groups.length > 0) seenGroups = groups
+
+      return
+    }
+
+    const previous = seenGroups
+    seenGroups = groups
+
+    if (groups.length <= previous.length || !previous.every((key, index) => groups[index] === key)) return
+
+    setFreshGroups(new Set(groups.slice(previous.length)))
+
+    if (freshTimer !== undefined) window.clearTimeout(freshTimer)
+    freshTimer = window.setTimeout(() => {
+      freshTimer = undefined
+      setFreshGroups(new Set<string>())
+    }, 800)
+  })
+
+  onCleanup(() => {
+    if (freshTimer !== undefined) window.clearTimeout(freshTimer)
+  })
 
   return (
     <section data-slot="answer-fold" data-turn={props.turn.turn} data-state={state()} class="flex flex-col">
@@ -1484,88 +1529,65 @@ function FoldRow(props: {
       </Show>
       <Show when={open()}>
         <div class="flex flex-col gap-3 pt-2">
-          <For each={childKeys()}>
-            {(key) => {
-              const child = createMemo(() => childIndex().get(key))
+          <For each={blockKeys()}>
+            {(blockKey) => {
+              const block = createMemo(() => blockIndex().get(blockKey))
+              const group = createMemo(() => block()?.group)
+              const children = createMemo(() => block()?.children ?? NO_CHILDREN)
+
+              const live = createMemo(() => {
+                const key = group()
+
+                return key !== undefined && props.snapshot.groups.get(key)?.closed === false
+              })
+
+              const entering = createMemo(() => {
+                const key = group()
+
+                return key !== undefined && freshGroups().has(key)
+              })
+
+              const lineEntering = createMemo(() => {
+                const next = block()?.next
+
+                return next !== undefined && freshGroups().has(next)
+              })
 
               return (
-                <Show when={child()}>
-                  {(value) => {
-                    if (value().kind === "node") {
-                      const node = createMemo(() => props.snapshot.nodes.get(key))
-
-                      return (
-                        <Show when={node()}>
-                          {(nodeValue) => (
-                            <NodeRow
-                              node={nodeValue()}
-                              view={props.view}
-                              live={props.turn.status === "open"}
-                              defaultOpen={defaultOpen()}
-                            />
-                          )}
+                <Show when={block()}>
+                  <div
+                    data-slot="answer-step"
+                    data-group={group() === undefined ? undefined : ""}
+                    class="answer-step flex flex-col gap-3"
+                  >
+                    <Show when={group() !== undefined}>
+                      <span data-slot="answer-step-rail" aria-hidden="true">
+                        <span
+                          data-slot="answer-step-dot"
+                          data-live={live() ? "" : undefined}
+                          data-enter={entering() ? "" : undefined}
+                        />
+                        <Show when={block()?.next}>
+                          <span data-slot="answer-step-line" data-enter={lineEntering() ? "" : undefined} />
                         </Show>
-                      )
-                    }
-
-                    const group = createMemo(() => props.snapshot.groups.get(key))
-
-                    // A group with one row has nothing to summarize: a heading around it would restate that row
-                    // and opening it would show the same line twice. Lay the row itself down instead.
-                    const solo = createMemo(() => {
-                      const value = group()
-                      const items = value?.items
-
-                      // A titled step keeps its heading so the model-written name stays visible.
-                      return items?.length === 1 && items[0].kind === "row" && value?.title === undefined
-                        ? items[0]
-                        : undefined
-                    })
-
-                    return (
-                      <Show when={group()}>
-                        {(groupValue) => (
-                          <Show
-                            when={solo()}
-                            fallback={
-                              <GroupSeat
-                                group={groupValue()}
-                                snapshot={props.snapshot}
-                                view={props.view}
-                                leadingThought={openingThought(groupValue())}
-                                open={props.groupOpen(key)}
-                                onToggle={(next) => props.toggleGroup(key, next)}
-                                hydrateStep={props.hydrateStep}
-                              />
-                            }
-                          >
-                            {(item) => (
-                              <GroupItemRow
-                                item={item()}
-                                snapshot={props.snapshot}
-                                view={props.view}
-                                live={!groupValue().closed}
-                                leadingThought={openingThought(groupValue())}
-                                hydrate={() => {
-                                  if (props.hydrateStep === undefined) return
-
-                                  const ids = new Set<string>()
-
-                                  for (const key of groupValue().members) {
-                                    const messageID = props.snapshot.nodes.get(key)?.messageID
-
-                                    if (messageID !== undefined) ids.add(messageID)
-                                  }
-
-                                  if (ids.size > 0) props.hydrateStep([...ids])
-                                }}
-                              />
-                            )}
-                          </Show>
-                        )}
-                      </Show>
-                    )
-                  }}
+                      </span>
+                    </Show>
+                    <For each={children()}>
+                      {(childKey) => (
+                        <FoldChild
+                          childKey={childKey}
+                          childIndex={childIndex}
+                          snapshot={props.snapshot}
+                          view={props.view}
+                          live={props.turn.status === "open"}
+                          defaultOpen={defaultOpen()}
+                          groupOpen={props.groupOpen}
+                          toggleGroup={props.toggleGroup}
+                          hydrateStep={props.hydrateStep}
+                        />
+                      )}
+                    </For>
+                  </div>
                 </Show>
               )
             }}
@@ -1582,6 +1604,112 @@ function FoldRow(props: {
         )}
       </Show>
     </section>
+  )
+}
+
+const NO_CHILDREN: readonly string[] = []
+
+/** A group that holds only thought and the injections preceding it is the opening thought of its stretch; it reads
+ * as the request being analyzed instead of as a context or tool summary. */
+function openingThought(snapshot: Snapshot, group: TimelineGroup) {
+  let thought = false
+
+  for (const key of group.members) {
+    const kind = snapshot.nodes.get(key)?.payload.kind
+
+    if (kind === "reasoning") thought = true
+    else if (kind !== "notice" && kind !== "context") return false
+  }
+
+  return thought
+}
+
+/** One row of a step block: a reply row, or a process group with its own disclosure. */
+function FoldChild(props: {
+  childKey: string
+  childIndex: Accessor<ReadonlyMap<string, TimelineChild>>
+  snapshot: Snapshot
+  view: TranscriptView
+  live: boolean
+  defaultOpen: boolean
+  groupOpen: (key: string) => boolean | undefined
+  toggleGroup: (key: string, next: boolean) => void
+  hydrateStep?: (messageIDs: readonly string[]) => void
+}) {
+  const child = createMemo(() => props.childIndex().get(props.childKey))
+
+  return (
+    <Show when={child()}>
+      {(value) => {
+        if (value().kind === "node") {
+          const node = createMemo(() => props.snapshot.nodes.get(props.childKey))
+
+          return (
+            <Show when={node()}>
+              {(nodeValue) => (
+                <NodeRow node={nodeValue()} view={props.view} live={props.live} defaultOpen={props.defaultOpen} />
+              )}
+            </Show>
+          )
+        }
+
+        const group = createMemo(() => props.snapshot.groups.get(props.childKey))
+
+        // A group with one row has nothing to summarize: a heading around it would restate that row
+        // and opening it would show the same line twice. Lay the row itself down instead.
+        const solo = createMemo(() => {
+          const value = group()
+          const items = value?.items
+
+          // A titled step keeps its heading so the model-written name stays visible.
+          return items?.length === 1 && items[0].kind === "row" && value?.title === undefined ? items[0] : undefined
+        })
+
+        return (
+          <Show when={group()}>
+            {(groupValue) => (
+              <Show
+                when={solo()}
+                fallback={
+                  <GroupSeat
+                    group={groupValue()}
+                    snapshot={props.snapshot}
+                    view={props.view}
+                    leadingThought={openingThought(props.snapshot, groupValue())}
+                    open={props.groupOpen(props.childKey)}
+                    onToggle={(next) => props.toggleGroup(props.childKey, next)}
+                    hydrateStep={props.hydrateStep}
+                  />
+                }
+              >
+                {(item) => (
+                  <GroupItemRow
+                    item={item()}
+                    snapshot={props.snapshot}
+                    view={props.view}
+                    live={!groupValue().closed}
+                    leadingThought={openingThought(props.snapshot, groupValue())}
+                    hydrate={() => {
+                      if (props.hydrateStep === undefined) return
+
+                      const ids = new Set<string>()
+
+                      for (const key of groupValue().members) {
+                        const messageID = props.snapshot.nodes.get(key)?.messageID
+
+                        if (messageID !== undefined) ids.add(messageID)
+                      }
+
+                      if (ids.size > 0) props.hydrateStep([...ids])
+                    }}
+                  />
+                )}
+              </Show>
+            )}
+          </Show>
+        )
+      }}
+    </Show>
   )
 }
 

@@ -449,6 +449,100 @@
   color: var(--v2-text-text-faint);
 }
 
+/* Step timeline: one origin per process group in the gutter, with the segment to the next origin drawn as the
+   step arrives. A step owns its heading and the reply rows under it until the next group, so the connector is one
+   line instead of breaking at every row. */
+.answer-scope .answer-step {
+  --answer-step-indent: 16px;
+  /* Mirrors the 12px gap between step blocks: a line reaches the next origin across that gap. */
+  --answer-step-gap: 12px;
+  /* Where an origin sits below the step top, on the heading's midline. */
+  --answer-step-origin: 12px;
+  position: relative;
+}
+
+.answer-scope .answer-step[data-group] {
+  padding-inline-start: var(--answer-step-indent);
+}
+
+.answer-scope [data-slot="answer-step-rail"] {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: var(--answer-step-indent);
+  pointer-events: none;
+}
+
+.answer-scope [data-slot="answer-step-dot"] {
+  position: absolute;
+  top: var(--answer-step-origin);
+  inset-inline: 0;
+  z-index: 1;
+  width: 6px;
+  height: 6px;
+  margin-inline: auto;
+  border-radius: var(--radius-pill);
+  background: var(--answer-ink-tertiary);
+  transform: translateY(-50%);
+}
+
+.answer-scope [data-slot="answer-step-dot"][data-live] {
+  background: var(--answer-ink);
+}
+
+.answer-scope [data-slot="answer-step-line"] {
+  position: absolute;
+  top: var(--answer-step-origin);
+  bottom: calc(-1 * (var(--answer-step-gap) + var(--answer-step-origin)));
+  inset-inline: 0;
+  width: 1px;
+  margin-inline: auto;
+  background: var(--answer-guide);
+  transform-origin: top;
+}
+
+.answer-scope [data-slot="answer-step-line"][data-enter] {
+  animation: answer-step-line-grow 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.answer-scope [data-slot="answer-step-dot"][data-enter] {
+  animation: answer-step-dot-in 240ms cubic-bezier(0.22, 1, 0.36, 1) 280ms both;
+}
+
+@keyframes answer-step-line-grow {
+  from {
+    transform: scaleY(0);
+  }
+
+  to {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes answer-step-dot-in {
+  from {
+    opacity: 0;
+    transform: translateY(-50%) scale(0);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(-50%) scale(1);
+  }
+}
+
+:root[data-motion="reduce"] .answer-scope [data-slot="answer-step-line"][data-enter],
+:root[data-motion="reduce"] .answer-scope [data-slot="answer-step-dot"][data-enter] {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .answer-scope [data-slot="answer-step-line"][data-enter],
+  .answer-scope [data-slot="answer-step-dot"][data-enter] {
+    animation: none;
+  }
+}
+
 /* Branch guides: a group body reads as a tree, one rail down the children and a short elbow per entry.
    Each entry draws its own rail segment so the run stops on the last row's midline even when that row
    is expanded, instead of running past it to the bottom of the body. */
