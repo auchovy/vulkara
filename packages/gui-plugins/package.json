@@ -23,6 +23,7 @@
     "@vulkara/client": "workspace:*",
     "@vulkara/vkx": "workspace:*",
     "@vulkara/plugin-browser": "workspace:*",
+    "@vulkara/plot": "workspace:*",
     "@vulkara/schema": "workspace:*",
     "@vulkara/session-ui": "workspace:*",
     "@vulkara/theme": "workspace:*",

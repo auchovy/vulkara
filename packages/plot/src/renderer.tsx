@@ -7,8 +7,9 @@ import { createResizeObserver } from "@solid-primitives/resize-observer"
 import { CodeBlock, Style, type Params, type Plugin } from "@vulkara/vkx/gui"
 import { Icon } from "@vulkara/ui/icon"
 import { IconButton } from "@vulkara/ui/icon-button"
+import katex from "katex"
 import type definition from "./index"
-import styles from "./plot.css?inline"
+import styles from "./plot2d/plot.css?inline"
 import {
   axisTicks,
   evaluate,
@@ -16,6 +17,7 @@ import {
   parsePlot,
   resolveParameters,
   sampleCurve,
+  toLatex,
   type Plot,
   type PlotError,
   type PlotFunction,
@@ -23,7 +25,7 @@ import {
   type PlotVertical,
   type UserFunction,
   type Viewport,
-} from "./plot"
+} from "./plot2d/engine"
 
 const DEFAULT_HEIGHT = 320
 
@@ -282,6 +284,23 @@ function PlotBlock(props: { readonly plot: Plot; readonly t: Translate }) {
   return (
     // PMT ISSUE [261225]: the root is the native full screen target; the canvas div is measured for its height.
     <div ref={host} data-component="markdown-plot">
+      {/* PMT ISSUE [261225]: show the functions in a left column instead of the bottom legend. */}
+      <Show when={legend.length > 0}>
+        <div data-slot="plot-functions">
+          <For each={legend}>
+            {(entry) => (
+              <div data-slot="plot-function" data-series={String(entry.color % SERIES_COUNT)}>
+                <i data-slot="plot-function-swatch" aria-hidden="true" />
+                {/* PMT ISSUE [261225]: render the function through KaTeX like markdown math instead of raw text. */}
+                <span
+                  data-slot="plot-function-label"
+                  innerHTML={katex.renderToString(toLatex(entry.label), { throwOnError: false, strict: "ignore" })}
+                />
+              </div>
+            )}
+          </For>
+        </div>
+      </Show>
       <div ref={frame} data-slot="plot-canvas">
         <svg
           ref={canvas}
@@ -377,18 +396,6 @@ function PlotBlock(props: { readonly plot: Plot; readonly t: Translate }) {
           />
         </div>
       </div>
-      <Show when={legend.length > 1}>
-        <div data-slot="plot-legend">
-          <For each={legend}>
-            {(entry) => (
-              <span data-slot="plot-legend-item" data-series={String(entry.color % SERIES_COUNT)}>
-                <i data-slot="plot-legend-swatch" aria-hidden="true" />
-                <span data-slot="plot-legend-label">{entry.label}</span>
-              </span>
-            )}
-          </For>
-        </div>
-      </Show>
       <Show when={props.plot.parameters.length > 0}>
         <div data-slot="plot-parameters">
           <For each={props.plot.parameters}>

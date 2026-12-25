@@ -31,9 +31,9 @@ import goal from "./goal"
 import goalRenderer from "./goal/renderer"
 import memory from "./memory"
 import memoryRenderer from "./memory/renderer"
-// PMT ISSUE [261225]: register the plot plugin's window entry so `plot` code blocks render as graphs.
-import plot from "./plot"
-import plotRenderer from "./plot/renderer"
+// PMT ISSUE [261225]: register the plot plugin's window entry so `plot2d` code blocks render as graphs.
+import plot from "@vulkara/plot"
+import plotRenderer from "@vulkara/plot/renderer"
 
 // The window renders once every built-in is active, so the small renderer entries load with the app, like the
 // features they replaced. Heavy UI stays behind `lazy()` inside them.

@@ -7,9 +7,14 @@
   --plot-series-3: var(--v2-state-fg-warning);
   --plot-series-4: var(--v2-state-fg-info);
   --plot-series-5: var(--v2-text-text-muted);
-  display: flex;
+  /* PMT ISSUE [261225]: put the function list beside the graph and the parameters and errors below both. */
+  display: grid;
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+  grid-template-areas:
+    "functions canvas"
+    "parameters parameters"
+    "errors errors";
   min-width: 0;
-  flex-direction: column;
   overflow: hidden;
   border-radius: var(--radius-lg);
   background: var(--v2-background-bg-layer-02);
@@ -20,19 +25,22 @@
 
 [data-component="markdown-plot"] [data-slot="plot-canvas"] {
   position: relative;
+  /* PMT ISSUE [261225]: place the canvas in the right column beside the function list. */
+  grid-area: canvas;
   min-width: 0;
 }
 
 /* PMT ISSUE [261225]: native full screen drops the card frame; the graph takes the height left by the readouts. */
 [data-component="markdown-plot"]:fullscreen {
-  display: flex;
+  /* PMT ISSUE [261225]: the function list and the readouts share the screen height, leaving the graph 1fr. */
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto;
   border-radius: 0;
   background: var(--v2-background-bg-base);
   box-shadow: none;
 }
 
 [data-component="markdown-plot"]:fullscreen [data-slot="plot-canvas"] {
-  flex: 1;
   min-height: 0;
 }
 
@@ -146,67 +154,88 @@
   box-shadow: var(--v2-elevation-floating);
 }
 
-[data-component="markdown-plot"] [data-slot="plot-legend"] {
+/* PMT ISSUE [261225]: the function list occupies the panel's left column beside the graph. */
+[data-component="markdown-plot"] [data-slot="plot-functions"] {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 16px;
-  padding: 8px 12px;
-  box-shadow: inset 0 0.5px 0 var(--v2-border-border-muted);
-  color: var(--v2-text-text-muted);
+  grid-area: functions;
+  flex-direction: column;
+  gap: 12px;
+  /* PMT ISSUE [261225]: a fixed side panel like Desmos; a content-sized column collapsed and clipped the formulas. */
+  width: 220px;
+  min-width: 0;
+  min-height: 0;
+  padding: 12px;
+  /* PMT ISSUE [261225]: long KaTeX formulas scroll sideways inside the narrow column. */
+  overflow: auto;
+  /* PMT ISSUE [261225]: dragging the panel selected its text, and the next drag moved that selection instead of panning the graph. */
+  user-select: none;
+  -webkit-user-select: none;
+  /* PMT ISSUE [261225]: a distinct panel background and rule make the left panel read as its own region. */
+  background: var(--v2-background-bg-layer-01);
+  box-shadow: inset -0.5px 0 0 var(--v2-border-border-base);
+  /* PMT ISSUE [261225]: the rendered formulas are the panel's primary text, so use the base text color. */
+  color: var(--v2-text-text-base);
   font-family: var(--font-family-mono);
-  font-size: 12px;
-  line-height: 16px;
+  /* PMT ISSUE [261225]: 12px formulas were unreadably small; 16px matches body text and KaTeX scales to ~19px. */
+  font-size: 16px;
+  line-height: 24px;
 }
 
-[data-component="markdown-plot"] [data-slot="plot-legend-item"] {
-  display: inline-flex;
-  max-width: 100%;
+/* PMT ISSUE [261225]: give the formulas more room in full screen while the graph keeps the rest. */
+[data-component="markdown-plot"]:fullscreen [data-slot="plot-functions"] {
+  width: 300px;
+}
+
+[data-component="markdown-plot"] [data-slot="plot-function"] {
+  display: flex;
   min-width: 0;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
-[data-component="markdown-plot"] [data-slot="plot-legend-swatch"] {
+[data-component="markdown-plot"] [data-slot="plot-function-swatch"] {
   flex: none;
   width: 12px;
   height: 2px;
   border-radius: var(--radius-pill);
 }
 
-[data-component="markdown-plot"] [data-slot="plot-legend-item"][data-series="0"] [data-slot="plot-legend-swatch"] {
+[data-component="markdown-plot"] [data-slot="plot-function"][data-series="0"] [data-slot="plot-function-swatch"] {
   background: var(--plot-series-0);
 }
 
-[data-component="markdown-plot"] [data-slot="plot-legend-item"][data-series="1"] [data-slot="plot-legend-swatch"] {
+[data-component="markdown-plot"] [data-slot="plot-function"][data-series="1"] [data-slot="plot-function-swatch"] {
   background: var(--plot-series-1);
 }
 
-[data-component="markdown-plot"] [data-slot="plot-legend-item"][data-series="2"] [data-slot="plot-legend-swatch"] {
+[data-component="markdown-plot"] [data-slot="plot-function"][data-series="2"] [data-slot="plot-function-swatch"] {
   background: var(--plot-series-2);
 }
 
-[data-component="markdown-plot"] [data-slot="plot-legend-item"][data-series="3"] [data-slot="plot-legend-swatch"] {
+[data-component="markdown-plot"] [data-slot="plot-function"][data-series="3"] [data-slot="plot-function-swatch"] {
   background: var(--plot-series-3);
 }
 
-[data-component="markdown-plot"] [data-slot="plot-legend-item"][data-series="4"] [data-slot="plot-legend-swatch"] {
+[data-component="markdown-plot"] [data-slot="plot-function"][data-series="4"] [data-slot="plot-function-swatch"] {
   background: var(--plot-series-4);
 }
 
-[data-component="markdown-plot"] [data-slot="plot-legend-item"][data-series="5"] [data-slot="plot-legend-swatch"] {
+[data-component="markdown-plot"] [data-slot="plot-function"][data-series="5"] [data-slot="plot-function-swatch"] {
   background: var(--plot-series-5);
 }
 
-[data-component="markdown-plot"] [data-slot="plot-legend-label"] {
+[data-component="markdown-plot"] [data-slot="plot-function-label"] {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  /* PMT ISSUE [261225]: keep a KaTeX formula on one line; a formula past the column cap scrolls sideways. */
   white-space: nowrap;
+  /* PMT ISSUE [261225]: leave room for KaTeX's taller inline boxes such as fractions. */
+  line-height: 1.5;
 }
 
 [data-component="markdown-plot"] [data-slot="plot-parameters"] {
   display: flex;
+  /* PMT ISSUE [261225]: span both columns below the function list and the graph. */
+  grid-area: parameters;
   flex-direction: column;
   gap: 6px;
   padding: 12px;
@@ -271,6 +300,8 @@
 
 [data-component="markdown-plot"] [data-slot="plot-errors"] {
   display: flex;
+  /* PMT ISSUE [261225]: span both columns below the function list and the graph. */
+  grid-area: errors;
   flex-direction: column;
   gap: 4px;
   padding: 8px 12px;
