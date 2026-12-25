@@ -45,11 +45,11 @@ const ARTIFACT_ACCENTS = {
   ptyctl: "30, 64, 175",
   speaker: "99, 102, 241",
   "tank-arena": "226, 88, 42",
-  creator: "138, 116, 255",
+  creator: "109, 79, 214",
   "frontend-design": "106, 69, 224",
-  "icon-design": "242, 181, 92",
+  "icon-design": "217, 154, 34",
   webright: "15, 138, 114",
-  "catalog-helper": "154, 168, 200",
+  "catalog-helper": "139, 129, 117",
 };
 
 const PLATFORM_ICONS = {
@@ -58,22 +58,22 @@ const PLATFORM_ICONS = {
     svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="7" fill="#2f62cf"/><rect x="5.4" y="6" width="6" height="5.2" rx="1.1" fill="#fff"/><rect x="12.6" y="6" width="6" height="5.2" rx="1.1" fill="#fff"/><rect x="5.4" y="12.8" width="6" height="5.2" rx="1.1" fill="#fff"/><rect x="12.6" y="12.8" width="6" height="5.2" rx="1.1" fill="#fff"/></svg>`,
   },
   mac: {
-    accent: "148, 174, 255",
+    accent: "61, 76, 116",
     svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="7" fill="#3d4c74"/><path d="M9 9H7.5A1.5 1.5 0 1 1 9 7.5V9Zm6 0h1.5A1.5 1.5 0 1 0 15 7.5V9ZM9 15H7.5A1.5 1.5 0 1 0 9 16.5V15Zm6 0h1.5a1.5 1.5 0 1 1-1.5 1.5V15ZM9 9h6v6H9V9Z" fill="none" stroke="#f7f3ec" stroke-width="1.5" stroke-linejoin="round"/></svg>`,
   },
   aux: {
-    accent: "154, 168, 200",
+    accent: "139, 129, 117",
     svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="7" fill="#8b8175"/><path d="M8 5.8h5.4l3 3v9.4H8Z" fill="#fff" fill-opacity=".92"/><path d="M13.4 5.8v3h3" fill="none" stroke="#8b8175" stroke-width="1.2" stroke-linejoin="round"/><path d="M10.2 12.1h4M10.2 14.7h3" stroke="#8b8175" stroke-width="1.1" stroke-linecap="round"/></svg>`,
   },
 };
 
 const FALLBACK_ICONS = {
   plugin: {
-    accent: "255, 93, 63",
+    accent: "210, 68, 43",
     svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="7" fill="#d2442b"/><path d="M12 5.2 18 8.4v7.2L12 18.8 6 15.6V8.4Z" fill="#fff" fill-opacity=".94"/><path d="M6 8.4 12 11.6l6-3.2M12 11.6v7.2" fill="none" stroke="#d2442b" stroke-width="1.3" stroke-linejoin="round"/></svg>`,
   },
   skill: {
-    accent: "138, 116, 255",
+    accent: "109, 79, 214",
     svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="7" fill="#6d4fd6"/><path d="M12 5.4 13.6 9.4 17.6 11 13.6 12.6 12 16.6 10.4 12.6 6.4 11 10.4 9.4Z" fill="#fff" fill-opacity=".94"/><circle cx="17.2" cy="16.6" r="1.4" fill="#e6dcff"/></svg>`,
   },
 };
@@ -87,7 +87,7 @@ const iconMeta = (item) => {
   const key = item.kind === "plugin" ? item.artifactId.split(".").pop() : item.artifactId;
   const svg = ARTIFACT_ICONS[key];
   if (!svg) return FALLBACK_ICONS[item.kind] || FALLBACK_ICONS.plugin;
-  return { accent: ARTIFACT_ACCENTS[key] || "255, 93, 63", svg };
+  return { accent: ARTIFACT_ACCENTS[key] || "210, 68, 43", svg };
 };
 
 const iconMarkup = (item, className = "card-icon") => {
