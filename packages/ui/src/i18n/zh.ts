@@ -61,6 +61,12 @@ export const dict = {
   "ui.sessionTurn.steps.hide": "隐藏步骤",
   "ui.sessionTurn.summary.response": "回复",
   "ui.sessionTurn.diff.showMore": "显示更多更改（{{count}}）",
+  // PMT ISSUE [261225]: 回答下方的产出列表标题覆盖本轮新建和修改的全部文件。
+  "ui.sessionTurn.outputs.count.one": "{{count}} 项产出",
+  "ui.sessionTurn.outputs.count.other": "{{count}} 项产出",
+  // PMT ISSUE [261225]: 产出条目区分本轮新建的文件和修改的已有文件。
+  "ui.sessionTurn.outputs.added": "新建",
+  "ui.sessionTurn.outputs.modified": "修改",
   "ui.sessionTurn.diffs.changed.one": "{{count}} 个文件已更改",
   "ui.sessionTurn.diffs.changed.other": "{{count}} 个文件已更改",
   "ui.sessionTurn.diffs.showAll": "全部显示",

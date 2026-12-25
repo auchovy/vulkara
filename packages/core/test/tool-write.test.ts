@@ -117,6 +117,14 @@ describe("WriteTool", () => {
         Effect.gen(function* () {
           expect((yield* toolDefinitions(registry)).map((tool) => tool.name)).toEqual(["write", "execute"])
           const settled = yield* executeTool(registry, call({ path: "src/new.txt", content: "created" }))
+          // PMT ISSUE [261225]: write now returns the created file's diff in both output and metadata for the answer's output list.
+          const writtenFile = {
+            file: "src/new.txt",
+            patch: expect.stringContaining("+created"),
+            additions: 1,
+            deletions: 0,
+            status: "added",
+          }
           expect(settled).toEqual({
             status: "completed",
             output: {
@@ -124,8 +132,10 @@ describe("WriteTool", () => {
               target: path.join(yield* Effect.promise(() => fs.realpath(tmp.path)), "src", "new.txt"),
               resource: "src/new.txt",
               existed: false,
+              files: [writtenFile],
             },
             content: [{ type: "text", text: "Created file successfully: src/new.txt" }],
+            metadata: { files: [writtenFile] },
           })
           expect(yield* Effect.promise(() => fs.readFile(path.join(tmp.path, "src", "new.txt"), "utf8"))).toBe(
             "created",
@@ -165,6 +175,12 @@ describe("WriteTool", () => {
         Effect.gen(function* () {
           expect(yield* executeTool(registry, call({ path: "formatted.txt", content: "format me" }))).toMatchObject({
             status: "completed",
+            // PMT ISSUE [261225]: the reported write diff follows the formatted text written to disk.
+            output: {
+              files: [
+                { file: "formatted.txt", status: "added", patch: expect.stringContaining("+FORMAT ME") },
+              ],
+            },
           })
           expect(yield* Effect.promise(() => fs.readFile(target, "utf8"))).toBe("FORMAT ME")
         }),
@@ -186,7 +202,15 @@ describe("WriteTool", () => {
             expect(settled.status).toBe("completed")
             if (settled.status !== "completed") return
             expect(settled.content).toEqual([{ type: "text", text: "Wrote file successfully: existing.txt" }])
-            expect(settled.output).toMatchObject({ resource: "existing.txt", existed: true })
+            // PMT ISSUE [261225]: an overwrite reports its final diff from the same write result the answer renders.
+            expect(settled.output).toMatchObject({
+              resource: "existing.txt",
+              existed: true,
+              files: [{ file: "existing.txt", status: "modified", additions: 1, deletions: 1 }],
+            })
+            expect(settled.metadata).toMatchObject({
+              files: [{ file: "existing.txt", status: "modified", additions: 1, deletions: 1 }],
+            })
             expect(fixture.assertions[0]?.metadata).toMatchObject({
               files: [
                 {

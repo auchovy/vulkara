@@ -8,6 +8,7 @@ export * as WriteTool from "./write.js"
 
 import type { Context } from "@vulkara/vkx/effect/plugin"
 import { ToolFailure } from "@vulkara/ai/effect"
+import { FileDiff } from "@vulkara/schema/file-diff"
 import { Effect, Schema } from "effect"
 import { FileWrite } from "../../file-write.js"
 
@@ -26,6 +27,8 @@ export const Output = Schema.Struct({
   target: Schema.String,
   resource: Schema.String,
   existed: Schema.Boolean,
+  // PMT ISSUE [261225]: a written file is a turn output; carry its diff so the answer lists it like edit results.
+  files: Schema.Array(FileDiff.Info),
 })
 export type Output = typeof Output.Type
 
@@ -60,9 +63,12 @@ export const Plugin = {
                 target: written.target,
                 resource: written.resource,
                 existed: written.existed,
+                // PMT ISSUE [261225]: expose the file diff from the write tool output for the answer's output list.
+                files: written.files,
               }
             }).pipe(
-              Effect.map((output) => ({ output, content: toModelContent(output) })),
+              // PMT ISSUE [261225]: record the same files metadata edit records, so the turn's output list renders writes.
+              Effect.map((output) => ({ output, content: toModelContent(output), metadata: { files: output.files } })),
               Effect.mapError((error) => new ToolFailure({ message: `Unable to write ${input.path}`, error })),
             ),
         }),
