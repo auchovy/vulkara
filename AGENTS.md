@@ -8,9 +8,10 @@
 ## Project shape
 
 - This is the Vulkara Electron desktop client (`packages/desktop` + `packages/app`).
-- When changes to the client or plugins need verification, use `bun run sandbox:desktop` to launch an isolated environment for verification; it includes a CDP port.
-- Client performance is verified with the strobe suite in `packages/desktop/perf`: `strobe status` for the preflight, `strobe bench packages/desktop/perf/startup.bench.ts --head <variant>` to compare a change against its base.
-- Never operate on the user's running Dev client.
+
+## Testing
+
+- Never run any verification tests such as e2e, CDP, etc. Never operate the user's client without authorization.
 
 ## General
 
