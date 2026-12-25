@@ -9,7 +9,15 @@ import {
   type ExecuteToolCall,
 } from "../message/current-tool-state"
 import { isInterruptedError } from "../timeline/turn-phase-machine"
-import { toolActivity, toolDescription, toolLabel, toolMark, toolSummary, type ToolPart } from "./tool"
+import {
+  toolActivity,
+  toolCommandPending,
+  toolDescription,
+  toolLabel,
+  toolMark,
+  toolSummary,
+  type ToolPart,
+} from "./tool"
 import type {
   ActivityCount,
   ChangedFile,
@@ -218,7 +226,11 @@ function computeNoticeCopy(message: SessionMessageInfo): NoticeCopy | undefined 
 
   if (reminder) return { text: "", detail: reminder, notice: "system-reminder" as const }
 
-  const text = value?.description?.trim() || firstLine(body) || undefined
+  // PMT ISSUE [261225]: an inline background shell notice prefers its generated label over the raw command.
+  const shellTitle =
+    message.metadata?.source === "shell" ? Option.getOrUndefined(decodeString(message.metadata?.title)) : undefined
+
+  const text = shellTitle?.trim() || value?.description?.trim() || firstLine(body) || undefined
 
   if (!text) return undefined
 
@@ -243,6 +255,8 @@ function sameWake(previous: WakeReport, next: WakeReport) {
     previous.source === next.source &&
     previous.outcome === next.outcome &&
     previous.agent === next.agent &&
+    // PMT ISSUE [261225]: a late generated label changes the block's title, so it is part of the wake identity.
+    previous.title === next.title &&
     previous.command === next.command &&
     previous.output === next.output
   )
@@ -270,6 +284,8 @@ function backgroundWake(message: SessionMessageInfo, pendingInputIDs?: ReadonlyS
   const report: NonNullable<WakeReport> = {
     source,
     outcome: state === "error" || state === "cancelled" ? state : "completed",
+    // PMT ISSUE [261225]: the background shell's generated label names the completion block.
+    title: source === "shell" ? Option.getOrUndefined(decodeString(message.metadata?.title)) : undefined,
     command: source === "shell" ? message.description?.trim() || /\bcommand="([^"]*)"/.exec(raw)?.[1] : undefined,
     output: (wrapped?.[2] ?? raw).trim(),
   }
@@ -902,6 +918,9 @@ export function projectTimeline(
 
         continue
       }
+
+      // PMT ISSUE [261225]: a shell step waits for its generated label instead of showing a bare "Run command" row.
+      if (toolCommandPending(content)) continue
 
       push(
         draft,

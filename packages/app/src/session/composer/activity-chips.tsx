@@ -278,9 +278,10 @@ export function SessionActivityChips(props: {
                       {(item) => (
                         <Menu.Item {...row(item)} ref={(el: HTMLElement) => rows.set(item.key, el)}>
                           <Icon name="console" class="shrink-0 text-v2-icon-icon-muted" />
+                          {/* PMT ISSUE [261225]: the shell row now carries a prose label, so it uses the UI font. */}
                           <span
                             dir="ltr"
-                            class="min-w-0 flex-1 truncate font-mono text-[13px] tracking-[-0.04px] text-v2-text-text-base"
+                            class="min-w-0 flex-1 truncate text-[13px] leading-text-compact tracking-[-0.04px] text-v2-text-text-base"
                           >
                             {item.label}
                           </span>

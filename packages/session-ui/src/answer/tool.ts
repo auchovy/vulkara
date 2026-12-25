@@ -166,6 +166,32 @@ export function toolDescription(tool: ToolPart): string | undefined {
   return inputField(input, keys)
 }
 
+/**
+ * PMT ISSUE [261225]: the generated description a shell command carries in its metadata. The command row shows it
+ * as its title instead of the generic "Run command" phrase and never prints the raw command after it.
+ */
+export function toolCommandDescription(tool: Pick<ToolPart, "name" | "state">): string | undefined {
+  if (toolActivity(tool) !== "commands") return undefined
+
+  const metadata = "metadata" in tool.state ? tool.state.metadata : undefined
+  const description = metadata?.description
+
+  return Predicate.isString(description) && description.trim() ? description.trim() : undefined
+}
+
+/**
+ * PMT ISSUE [261225]: a shell step stays out of the timeline until its generated label settles, so the reader
+ * never sees a bare "Run command" row that is replaced a moment later.
+ */
+export function toolCommandPending(tool: Pick<ToolPart, "name" | "state">): boolean {
+  if (toolLabel(tool.name) !== "shell") return false
+
+  if (tool.state.status === "streaming") return true
+
+  // A settled label — even an empty one after a failed generation — carries the description key.
+  return tool.state.status === "running" && !("description" in tool.state.metadata)
+}
+
 /** Multi-line text for the expanded body. */
 export function toolDetail(tool: ToolPart): string {
   const input = toolInput(tool)

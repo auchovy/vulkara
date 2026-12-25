@@ -1,6 +1,13 @@
 import { describe, expect, test } from "bun:test"
 import type { SessionMessageAssistant } from "@vulkara/client/promise"
-import { toolDetail, toolError, toolOutput, toolSummary } from "./tool"
+import {
+  toolCommandDescription,
+  toolCommandPending,
+  toolDetail,
+  toolError,
+  toolOutput,
+  toolSummary,
+} from "./tool"
 
 type Tool = Extract<SessionMessageAssistant["content"][number], { type: "tool" }>
 
@@ -34,5 +41,40 @@ describe("answer tool rows", () => {
 
     expect(detail).toContain('"command": "bun test"')
     expect(detail).toContain("ok")
+  })
+
+  // PMT ISSUE [261225]: a command's generated description is read from its metadata for the row title.
+  test("reads a command's generated description", () => {
+    const described: Tool = {
+      ...tool("shell", { command: "bun test" }),
+      state: {
+        status: "completed",
+        input: { command: "bun test" },
+        content: [{ type: "text", text: "ok" }],
+        metadata: { description: "运行测试" },
+      },
+    }
+
+    expect(toolCommandDescription(described)).toBe("运行测试")
+    expect(toolCommandDescription(tool("shell", { command: "bun test" }))).toBeUndefined()
+    expect(toolCommandDescription(tool("read", { filePath: "src/a.ts" }))).toBeUndefined()
+  })
+
+  // PMT ISSUE [261225]: a running shell step waits for its label instead of showing a bare "Run command" row.
+  test("holds a shell step until its label settles", () => {
+    const running = (name: string, metadata: Record<string, string>): Tool => ({
+      ...tool(name, { command: "bun test" }),
+      state: { status: "running", input: { command: "bun test" }, metadata },
+    })
+    const streaming: Tool = {
+      ...tool("shell", { command: "bun test" }),
+      state: { status: "streaming", input: '{"command":"bun test"}' },
+    }
+
+    expect(toolCommandPending(streaming)).toBe(true)
+    expect(toolCommandPending(running("shell", {}))).toBe(true)
+    expect(toolCommandPending(running("shell", { description: "运行测试" }))).toBe(false)
+    expect(toolCommandPending(running("shell", { description: "" }))).toBe(false)
+    expect(toolCommandPending(running("read", {}))).toBe(false)
   })
 })

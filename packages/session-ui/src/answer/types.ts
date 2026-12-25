@@ -72,6 +72,8 @@ export type NodePayload =
         readonly source: "shell" | "subagent"
         readonly outcome: "completed" | "error" | "cancelled"
         readonly agent?: string
+        /** PMT ISSUE [261225]: a background shell's generated label, shown as the completion block's title. */
+        readonly title?: string
         readonly command?: string
         readonly output?: string
       }

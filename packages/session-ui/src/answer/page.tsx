@@ -54,6 +54,7 @@ import type { AnswerNavItem, AnswerNavigator } from "./answer-nav"
 import { flowGapPx, projectTimeline, promptLabel } from "./project"
 import {
   toolActivity,
+  toolCommandDescription,
   toolDescription,
   toolError,
   toolImagePath,
@@ -1392,7 +1393,9 @@ function runningElapsed(turn: TimelineTurn | undefined, now: number) {
  */
 /** The row a repeat run folds from: its first member names the run and carries its icon. */
 function repeatLabel(i18n: ReturnType<typeof useI18n>, node: TimelineNode | undefined) {
-  if (node?.payload.kind === "tool") return i18n.t(TOOL_ACTIONS[actionKey(node.payload.tool.name)])
+  // PMT ISSUE [261225]: a described command run folds under its generated label, like a single command row.
+  if (node?.payload.kind === "tool")
+    return toolCommandDescription(node.payload.tool) ?? i18n.t(TOOL_ACTIONS[actionKey(node.payload.tool.name)])
 
   if (node?.payload.kind === "reasoning") return i18n.t("ui.answer.thinking")
 
@@ -1403,7 +1406,9 @@ function repeatLabel(i18n: ReturnType<typeof useI18n>, node: TimelineNode | unde
 }
 
 function repeatSummary(node: TimelineNode | undefined) {
-  if (node?.payload.kind === "tool") return toolDescription(node.payload.tool)
+  // PMT ISSUE [261225]: a described command run shows only its count, never the raw command.
+  if (node?.payload.kind === "tool")
+    return toolCommandDescription(node.payload.tool) ? undefined : toolDescription(node.payload.tool)
 
   return undefined
 }
@@ -3267,6 +3272,9 @@ function WakeNoticeRow(props: {
 
   // The banner names what happened, not who: the reader is asking why this segment exists at all.
   const title = () => {
+    // PMT ISSUE [261225]: the background shell's generated label replaces the generic banner title.
+    if (props.wake.title) return props.wake.title
+
     if (props.wake.source === "shell") {
       if (props.wake.outcome === "error") return i18n.t("ui.answer.notice.wakeShellFailed")
 
@@ -3292,7 +3300,8 @@ function WakeNoticeRow(props: {
       <DisclosureRow
         title={title()}
         titleClass={titleClass()}
-        summary={props.text}
+        // PMT ISSUE [261225]: a labelled background shell hides the raw command after the step.
+        summary={props.wake.title ? undefined : props.text}
         summaryDanger={props.wake.outcome === "error"}
         state={props.wake.outcome === "error" ? "error" : "ok"}
         expanded={expanded()}
@@ -3816,6 +3825,11 @@ function ToolRow(props: {
 
   // A tool with its own phrase uses it; the rest fall back to the category, then to naming themselves.
   const title = () => {
+    // PMT ISSUE [261225]: a command's generated description replaces the whole command step title.
+    const described = toolCommandDescription(props.tool)
+
+    if (described) return described
+
     const own = toolTitle(i18n, props.tool, !running())
 
     if (own) return own
@@ -3870,6 +3884,9 @@ function ToolRow(props: {
 
   const summary = () => {
     if (failed()) return toolError(props.tool) ?? undefined
+
+    // PMT ISSUE [261225]: a described command row hides the raw command after the step; the title already says it.
+    if (toolCommandDescription(props.tool)) return undefined
 
     // A save's row is what it wrote: the text belongs beside the state, not only in the expanded body. Once the
     // card is open it carries the body itself, so the row drops the summary instead of saying it twice.

@@ -49,6 +49,8 @@ export function notification(input: {
   state: "completed" | "cancelled" | "error"
   text: string
   output?: Output
+  /** PMT ISSUE [261225]: the generated label naming the command in the transcript. */
+  title?: string
 }) {
   return {
     text: `<shell id="${input.jobID ?? input.shellID}" state="${input.state}" command="${input.command}">\n${input.text}\n</shell>`,
@@ -56,6 +58,7 @@ export function notification(input: {
       source: "shell",
       shellID: input.shellID,
       ...(input.jobID !== undefined ? { jobID: input.jobID } : {}),
+      ...(input.title ? { title: input.title } : {}),
       state: input.state,
       ...(input.output ? metadata(input.output) : {}),
     },

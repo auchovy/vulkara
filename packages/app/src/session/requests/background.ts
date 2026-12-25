@@ -167,7 +167,15 @@ export function createSessionBackground(input: {
       )
         return []
 
-      return [{ id: shell.id, type: "shell" as const, label: shell.command, started: shell.time.started }]
+      return [
+        {
+          id: shell.id,
+          type: "shell" as const,
+          // PMT ISSUE [261225]: the composer chip names a live shell with its generated label, the command as fallback.
+          label: Option.getOrUndefined(decodeString(shell.metadata.title)) || shell.command,
+          started: shell.time.started,
+        },
+      ]
     })
 
     return [
