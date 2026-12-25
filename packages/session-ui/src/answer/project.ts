@@ -761,11 +761,11 @@ export function projectTimeline(
     for (const content of message.content) {
       if (content.type === "text") {
         const ordinal = ordinals.text++
-        const parsed = ordinal === 0 ? parseStepTitle(content.text, false) : undefined
-        const text = parsed?.text ?? content.text
+        const parsed = parseStepTitle(content.text, false)
+        const text = parsed.text
 
-        // Older messages can still carry the model's tag in their text; recover its title and strip it.
-        if (stepTitle === undefined && ordinal === 0 && parsed?.title !== undefined)
+        // Older messages can still carry the model's tag in any text block; recover its title and strip it.
+        if (stepTitle === undefined && parsed.title !== undefined && !stepTitles.has(message.id))
           stepTitles.set(message.id, { title: parsed.title, streaming })
 
         if (!text.trim()) continue

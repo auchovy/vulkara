@@ -9,34 +9,80 @@ export type ParsedStepTitle = {
   readonly text: string
 }
 
+const isOpenPrefix = (value: string) => value !== "" && STEP_OPEN.startsWith(value)
+
+/** 末尾可能是尚未写完的开始标签时，流式阶段先不输出它。 */
+function holdPartialOpen(value: string) {
+  for (let length = Math.min(STEP_OPEN.length - 1, value.length); length > 0; length--)
+    if (value.endsWith(STEP_OPEN.slice(0, length))) return value.slice(0, value.length - length)
+
+  return value
+}
+
 /**
- * 解析 assistant 正文第一行的 `<|STEP|>短标题</|STEP|>`。流式阶段遇到尚未闭合的标记先隐藏，
+ * 解析 assistant 正文里的 `<|STEP|>短标题</|STEP|>`，不限制标签位于第一行：正文任意位置出现的标签都会
+ * 从可见文本里剥掉，第一个带标题的标签成为本条消息的步骤标题。流式阶段遇到尚未闭合的标记先隐藏，
  * 拿到标题后再一并返回标题与正文；完整文本里没有闭合标记时保持原样，避免吞掉内容。
- * 标签外允许包一层 Markdown 行内代码或强调，解析后一并剥掉。
+ * 位于正文开头的标签外允许包一层 Markdown 行内代码或强调，解析后一并剥掉。
  */
 export function parseStepTitle(raw: string, streaming: boolean): ParsedStepTitle {
   const start = raw.trimStart()
 
   if (start === "") return { text: streaming ? "" : raw }
 
-  const wrapper = WRAPPER.exec(start)?.[0] ?? ""
-  const inner = start.slice(wrapper.length)
+  const leading = raw.length - start.length
+  const leadingWrapper = WRAPPER.exec(start)?.[0] ?? ""
+  const leadingOpen = leading + leadingWrapper.length
+  const leadingInner = start.slice(leadingWrapper.length)
 
-  if (inner.startsWith(STEP_OPEN)) {
-    const close = inner.indexOf(STEP_CLOSE, STEP_OPEN.length)
-    if (close < 0) return streaming ? { text: "" } : { text: raw }
+  // 流式阶段开头可能正写成包装符或标签的半个前缀，先不输出，避免标签内容先闪现再被吞掉。
+  if (streaming && (leadingInner === "" || isOpenPrefix(leadingInner))) return { text: "" }
 
-    const title = inner.slice(STEP_OPEN.length, close).trim().replace(/\s+/g, " ")
-    const after = inner.slice(close + STEP_CLOSE.length)
-    const body = (wrapper !== "" && after.startsWith(wrapper) ? after.slice(wrapper.length) : after).trimStart()
+  let text = ""
+  let title: string | undefined
+  let cursor = 0
 
-    return title === "" ? { text: body } : { title, text: body }
+  while (cursor < raw.length) {
+    // PMT ISSUE: step titles were only parsed at the start of assistant text, so a tag the model wrote mid-message
+    // leaked into visible text and left the timeline group untitled.
+    const open = raw.indexOf(STEP_OPEN, cursor)
+
+    if (open < 0) {
+      const tail = raw.slice(cursor)
+      text += streaming ? holdPartialOpen(tail) : tail
+      break
+    }
+
+    const wrapped = open === leadingOpen
+    const tagStart = wrapped ? leading : open
+    const prefix = wrapped && text === "" ? "" : raw.slice(cursor, tagStart)
+    const close = raw.indexOf(STEP_CLOSE, open + STEP_OPEN.length)
+
+    if (close < 0) {
+      // 没有闭合标记的残缺标签在流式阶段先隐藏，完整文本里保持原样，避免吞掉内容。
+      text += streaming ? prefix : raw.slice(cursor)
+      break
+    }
+
+    text += prefix
+
+    const candidate = raw.slice(open + STEP_OPEN.length, close).trim().replace(/\s+/g, " ")
+    if (title === undefined && candidate !== "") title = candidate
+
+    let next = close + STEP_CLOSE.length
+
+    if (wrapped && leadingWrapper !== "") {
+      if (raw.startsWith(leadingWrapper, next)) next += leadingWrapper.length
+      else if (streaming) {
+        const partial = raw.slice(next)
+        // 结尾的半个包装符先隐藏，等下一段确认它是否与开头配对。
+        if (partial !== "" && leadingWrapper.startsWith(partial)) break
+      }
+    }
+
+    const rest = raw.slice(next)
+    cursor = next + (rest.length - rest.trimStart().length)
   }
 
-  if (streaming) {
-    if (STEP_OPEN.startsWith(start)) return { text: "" }
-    if (wrapper !== "" && (inner === "" || STEP_OPEN.startsWith(inner))) return { text: "" }
-  }
-
-  return { text: raw }
+  return title === undefined ? { text } : { title, text }
 }
