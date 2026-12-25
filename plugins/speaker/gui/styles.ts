@@ -80,6 +80,11 @@ export const css = `
   filter: blur(3px);
   pointer-events: none;
 }
+/* 切换会话时新输入框直接落入语音态，禁用过渡以免重播溶解动画。 */
+:root [data-ui="composer"].speaker-instant,
+:root [data-component="composer"].speaker-instant {
+  transition: none;
+}
 
 /* ── 声波条：挂在 body 上，按输入框的位置浮出 ───────────── */
 .speaker-stage {

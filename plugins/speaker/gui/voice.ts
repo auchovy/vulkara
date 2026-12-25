@@ -575,15 +575,15 @@ async function begin(ctx: Context, initialForm: HTMLElement, initialButton: HTML
   }
   window.addEventListener("keydown", onKeyDown, true)
 
-  /** 跟随当前会话的 composer：旧输入框恢复文字输入，新输入框溶解为语音输入。 */
+  /** 跟随当前会话的 composer：旧输入框恢复文字输入，新输入框直接就位为语音态，不重播溶解动画。 */
   const follow = (nextForm: HTMLElement) => {
     const nextCard = nextForm.closest<HTMLElement>('[data-ui="composer"]') ?? nextForm
     if (nextCard !== card) {
       card.classList.remove("speaker-card", "speaker-dissolve")
       card = nextCard
-      card.classList.add("speaker-card")
+      card.classList.add("speaker-instant", "speaker-card", "speaker-dissolve")
       void card.offsetWidth
-      card.classList.add("speaker-dissolve")
+      card.classList.remove("speaker-instant")
     }
     form = nextForm
     const nextButton = form.querySelector<HTMLElement>('[data-action="speaker-mic"]')
