@@ -28,8 +28,10 @@ import { createLLMEventPublisher } from "./publish-llm-event.js"
 import { SessionRunnerRetry } from "./retry.js"
 import { SessionContextText } from "../context-text.js"
 
+// PMT ISSUE [261225]: let a step report read-only per call so command-level policy reaches the exploration guard.
+export type CalledTool = { readonly name: string; readonly readonly?: boolean }
 export type Outcome = Data.TaggedEnum<{
-  Completed: { readonly needsContinuation: boolean; readonly tools?: readonly string[] }
+  Completed: { readonly needsContinuation: boolean; readonly tools?: readonly CalledTool[] }
   Retry: { readonly error: SessionError.Error; readonly decision: SessionRunnerRetry.Decision }
   Continue: {
     readonly error: SessionError.Error
@@ -98,7 +100,8 @@ export const make = Effect.gen(function* () {
       readonly call: ToolCall
       readonly fiber: Fiber.Fiber<void, Permission.DeclinedError | QuestionTool.CancelledError>
     }> = []
-    const calledTools: string[] = []
+    // PMT ISSUE [261225]: keep each call's name with the explicit read-only mark its result may report.
+    const calledTools: Array<{ name: string; readonly?: boolean }> = []
     const interruptTools = Effect.suspend(() => Fiber.interruptAll(toolRuns.map((run) => run.fiber)))
     const executeTool = (call: ToolCall) => {
       if (input.prepared.request.toolChoice?.type === "none")
@@ -125,13 +128,20 @@ export const make = Effect.gen(function* () {
           if (firstOutputAt === undefined && publisher.record().outputStarted)
             firstOutputAt = yield* Clock.currentTimeMillis
           if (event.type !== "tool-call") return
-          calledTools.push(event.name)
+          // PMT ISSUE [261225]: retain the mutable call record so its result can mark the call read-only afterwards.
+          const called: { name: string; readonly?: boolean } = { name: event.name }
+          calledTools.push(called)
           if (event.providerExecuted) return
           toolRuns.push({
             call: event,
             fiber: yield* Effect.uninterruptibleMask((restore) =>
               restore(executeTool(event)).pipe(
                 Effect.flatMap(toolOutput.truncate),
+                Effect.tap((outcome) => {
+                  // PMT ISSUE [261225]: a tool result's readonly flag marks this call as exploration, e.g. read-only shell.
+                  if (outcome.metadata?.readonly === true) called.readonly = true
+                  return Effect.void
+                }),
                 Effect.flatMap((outcome) => publisher.toolExecution(event.id, event.name, outcome)),
                 Effect.catchTag("Tool.Error", (error) =>
                   publisher.failTool(event.id, toSessionError(error), error.metadata).pipe(Effect.asVoid),

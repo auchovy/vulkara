@@ -46,15 +46,21 @@ const CONTINUE_AFTER_INCOMPLETE_STREAM =
 const CONTINUE_AFTER_OUTPUT_LIMIT =
   "Your last response hit the output token limit (stop reason: length). Do not apologize, recap, or repeat yourself. Break the remaining work into smaller pieces."
 
-const EXPLORATION_WARNING_STEPS = 16
-const EXPLORATION_FINAL_WARNING_STEPS = 24
-const EXPLORATION_LIMIT_STEPS = 30
-const EXPLORATION_WARNING_16 =
+// PMT ISSUE [261225]: lower the first exploration warning from 16 to 8 steps as requested.
+const EXPLORATION_WARNING_STEPS = 8
+// PMT ISSUE [261225]: lower the final exploration warning from 24 to 16 steps.
+const EXPLORATION_FINAL_WARNING_STEPS = 16
+// PMT ISSUE [261225]: terminate turns at 24 consecutive exploration steps instead of 30.
+const EXPLORATION_LIMIT_STEPS = 24
+// PMT ISSUE [261225]: thresholds no longer match the old 16/24 names, so name warnings by position.
+const EXPLORATION_WARNING_FIRST =
   "WARNING: ALREADY EXPLORED TOO MANY STEPS. START THE USER'S TASK IMMEDIATELY."
-const EXPLORATION_WARNING_24 =
-  "FINAL WARNING: 24 CONSECUTIVE EXPLORATION STEPS WITH NO ACTION. STOP EXPLORING AND START THE USER'S TASK NOW, OR THIS TURN WILL BE TERMINATED AT 30 STEPS."
+// PMT ISSUE [261225]: state the new 16-step final warning and 24-step termination.
+const EXPLORATION_WARNING_FINAL =
+  "FINAL WARNING: 16 CONSECUTIVE EXPLORATION STEPS WITH NO ACTION. STOP EXPLORING AND START THE USER'S TASK NOW, OR THIS TURN WILL BE TERMINATED AT 24 STEPS."
 // PMT ISSUE: stop turns that keep exploring after the 24-step warning without ever taking action.
-const EXPLORATION_TERMINATED = "This turn was terminated after 30 consecutive exploration steps with no action."
+// PMT ISSUE [261225]: the termination notice names the new 24-step limit.
+const EXPLORATION_TERMINATED = "This turn was terminated after 24 consecutive exploration steps with no action."
 
 type DrainInput = Parameters<Interface["drain"]>[0]
 
@@ -247,7 +253,8 @@ const layer = Layer.effect(
             tool.options?.readonly === true ? [effectiveName(tool)] : [],
           ),
         )
-        if (!result.tools.every((name) => readOnly.has(name))) {
+        // PMT ISSUE [261225]: honor a tool's execution-time read-only mark, such as a read-only shell command.
+        if (!result.tools.every((tool) => tool.readonly === true || readOnly.has(tool.name))) {
           explorationSteps = 0
           continue
         }
@@ -255,8 +262,8 @@ const layer = Layer.effect(
         if (explorationSteps === EXPLORATION_WARNING_STEPS || explorationSteps === EXPLORATION_FINAL_WARNING_STEPS) {
           yield* bus.publish(SessionEvent.Synthetic, {
             sessionID,
-            text:
-              explorationSteps === EXPLORATION_WARNING_STEPS ? EXPLORATION_WARNING_16 : EXPLORATION_WARNING_24,
+            // PMT ISSUE [261225]: pick the warning by its position now that the thresholds are 8/16/24.
+            text: explorationSteps === EXPLORATION_WARNING_STEPS ? EXPLORATION_WARNING_FIRST : EXPLORATION_WARNING_FINAL,
             description: "exploration-guard",
             metadata: { notice: "exploration-guard" },
           })
