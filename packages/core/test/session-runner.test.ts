@@ -7727,85 +7727,93 @@ describe("SessionRunnerLLM", () => {
   })
 })
 
-const EXPLORATION_WARNING_16 =
+// PMT ISSUE [261225]: the exploration guard thresholds are now 8/16/24, so match the new warning texts.
+const EXPLORATION_WARNING_FIRST =
   "WARNING: ALREADY EXPLORED TOO MANY STEPS. START THE USER'S TASK IMMEDIATELY."
-const EXPLORATION_WARNING_24 =
-  "FINAL WARNING: 24 CONSECUTIVE EXPLORATION STEPS WITH NO ACTION. STOP EXPLORING AND START THE USER'S TASK NOW, OR THIS TURN WILL BE TERMINATED AT 30 STEPS."
-const EXPLORATION_TERMINATED = "This turn was terminated after 30 consecutive exploration steps with no action."
+// PMT ISSUE [261225]: the final warning now fires at 16 exploration steps and names the 24-step limit.
+const EXPLORATION_WARNING_FINAL =
+  "FINAL WARNING: 16 CONSECUTIVE EXPLORATION STEPS WITH NO ACTION. STOP EXPLORING AND START THE USER'S TASK NOW, OR THIS TURN WILL BE TERMINATED AT 24 STEPS."
+// PMT ISSUE [261225]: turns are terminated at 24 consecutive exploration steps.
+const EXPLORATION_TERMINATED = "This turn was terminated after 24 consecutive exploration steps with no action."
 const explorationCalls = (count: number, prefix = "call-probe") =>
   Array.from({ length: count }, (_, index) => TestLLM.toolCall(`${prefix}-${index}`, "probe", {}))
 const requestText = (request: LLMRequest | undefined) => JSON.stringify(request?.messages ?? [])
 
 describe("exploration guard", () => {
-  scenario("injects the 16 and 24 step warnings once into the next thinking step", function* (s) {
-    yield* s.llm.push(...explorationCalls(24), TestLLM.text("Done", "text-explored"))
+  // PMT ISSUE [261225]: the warnings now fire after 8 and 16 consecutive exploration steps.
+  scenario("injects the 8 and 16 step warnings once into the next thinking step", function* (s) {
+    yield* s.llm.push(...explorationCalls(16), TestLLM.text("Done", "text-explored"))
 
     yield* s.runPrompt("Explore the project")
 
-    expect(s.probes).toBe(24)
-    expect(s.requests).toHaveLength(25)
-    expect(requestText(s.requests[15])).not.toContain(EXPLORATION_WARNING_16)
-    expect(requestText(s.requests[16])).toContain(EXPLORATION_WARNING_16)
-    expect(requestText(s.requests[16])).not.toContain(EXPLORATION_WARNING_24)
-    expect(requestText(s.requests[23])).toContain(EXPLORATION_WARNING_16)
-    expect(requestText(s.requests[23])).not.toContain(EXPLORATION_WARNING_24)
-    expect(requestText(s.requests[24])).toContain(EXPLORATION_WARNING_24)
+    expect(s.probes).toBe(16)
+    expect(s.requests).toHaveLength(17)
+    expect(requestText(s.requests[7])).not.toContain(EXPLORATION_WARNING_FIRST)
+    expect(requestText(s.requests[8])).toContain(EXPLORATION_WARNING_FIRST)
+    expect(requestText(s.requests[8])).not.toContain(EXPLORATION_WARNING_FINAL)
+    expect(requestText(s.requests[15])).toContain(EXPLORATION_WARNING_FIRST)
+    expect(requestText(s.requests[15])).not.toContain(EXPLORATION_WARNING_FINAL)
+    expect(requestText(s.requests[16])).toContain(EXPLORATION_WARNING_FINAL)
     const synthetics = (yield* s.messages).filter((message) => message.type === "synthetic")
-    expect(synthetics.filter((message) => message.type === "synthetic" && message.text === EXPLORATION_WARNING_16)).toHaveLength(1)
-    expect(synthetics.filter((message) => message.type === "synthetic" && message.text === EXPLORATION_WARNING_24)).toHaveLength(1)
+    expect(synthetics.filter((message) => message.type === "synthetic" && message.text === EXPLORATION_WARNING_FIRST)).toHaveLength(1)
+    expect(synthetics.filter((message) => message.type === "synthetic" && message.text === EXPLORATION_WARNING_FINAL)).toHaveLength(1)
   })
 
   scenario("resets the consecutive exploration count after an action", function* (s) {
     yield* s.llm.push(
-      ...explorationCalls(15),
+      // PMT ISSUE [261225]: stay below the new 8-step warning before the action.
+      ...explorationCalls(7),
       TestLLM.toolCall("call-action", "echo", { text: "act" }),
-      ...explorationCalls(15, "call-probe-after"),
+      ...explorationCalls(7, "call-probe-after"),
       TestLLM.text("Done", "text-acted"),
     )
 
     yield* s.runPrompt("Explore then act")
 
-    expect(s.probes).toBe(30)
+    expect(s.probes).toBe(14)
     expect(s.executions).toEqual(["act"])
     expect(s.requests.every((request) => !requestText(request).includes("WARNING:"))).toBe(true)
   })
 
   scenario("resets the exploration count on a new turn", function* (s) {
-    yield* s.llm.push(...explorationCalls(15), TestLLM.text("Done", "text-turn-1"))
+    // PMT ISSUE [261225]: seven exploration steps per turn must stay under the 8-step warning.
+    yield* s.llm.push(...explorationCalls(7), TestLLM.text("Done", "text-turn-1"))
     yield* s.runPrompt("First turn")
-    yield* s.llm.push(...explorationCalls(15, "call-probe-turn-2"), TestLLM.text("Done", "text-turn-2"))
+    yield* s.llm.push(...explorationCalls(7, "call-probe-turn-2"), TestLLM.text("Done", "text-turn-2"))
     yield* s.runPrompt("Second turn")
 
-    expect(s.probes).toBe(30)
+    expect(s.probes).toBe(14)
     expect(s.requests.every((request) => !requestText(request).includes("WARNING:"))).toBe(true)
   })
 
   scenario("keeps exploration counts isolated per session", function* (s) {
     yield* insertSession(otherSessionID)
-    yield* s.llm.push(...explorationCalls(15), TestLLM.text("Done", "text-other"))
+    // PMT ISSUE [261225]: seven exploration steps per session must stay under the 8-step warning.
+    yield* s.llm.push(...explorationCalls(7), TestLLM.text("Done", "text-other"))
     yield* s.session.prompt({ sessionID: otherSessionID, text: "Other session", resume: false })
     yield* s.session.resume(otherSessionID)
-    yield* s.llm.push(...explorationCalls(15, "call-probe-main"), TestLLM.text("Done", "text-main"))
+    yield* s.llm.push(...explorationCalls(7, "call-probe-main"), TestLLM.text("Done", "text-main"))
     yield* s.runPrompt("Main session")
 
-    expect(s.probes).toBe(30)
+    expect(s.probes).toBe(14)
     expect(s.requests.every((request) => !requestText(request).includes("WARNING:"))).toBe(true)
   })
 
-  scenario("terminates the turn at 30 consecutive exploration steps", function* (s) {
-    yield* s.llm.push(...explorationCalls(30), TestLLM.text("Never reached", "text-never"))
+  // PMT ISSUE [261225]: the turn is now terminated at 24 consecutive exploration steps.
+  scenario("terminates the turn at 24 consecutive exploration steps", function* (s) {
+    yield* s.llm.push(...explorationCalls(24), TestLLM.text("Never reached", "text-never"))
 
     yield* s.runPrompt("Explore forever")
 
-    expect(s.probes).toBe(30)
-    expect(s.requests).toHaveLength(30)
+    expect(s.probes).toBe(24)
+    expect(s.requests).toHaveLength(24)
     const messages = yield* s.messages
     const synthetics = messages.filter((message) => message.type === "synthetic")
     expect(synthetics.filter((message) => message.type === "synthetic" && message.text === EXPLORATION_TERMINATED)).toHaveLength(1)
     const toolParts = messages.flatMap((message) =>
       message.type === "assistant" ? message.content.filter((part) => part.type === "tool") : [],
     )
-    expect(toolParts).toHaveLength(30)
+    expect(toolParts).toHaveLength(24)
     expect(toolParts.every((part) => part.type === "tool" && part.state.status !== "streaming" && part.state.status !== "running")).toBe(true)
   })
 })

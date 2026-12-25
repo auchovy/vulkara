@@ -16,6 +16,7 @@ import { Session } from "../../session.js"
 import { SessionSchema } from "../../session/schema.js"
 import { Shell } from "../../shell.js"
 import { ShellParse } from "../../shell/parse.js"
+import { ShellReadonly } from "../../shell/readonly.js"
 import { ShellSelect } from "../../shell/select.js"
 import { ShellResult } from "../../shell/result.js"
 
@@ -102,7 +103,8 @@ const resultMessages = (output: Output) => {
   return [...(output.output ? [output.output] : []), ...(notice ? [notice] : [])]
 }
 
-const toolResult = (output: Output, description?: string) => {
+// PMT ISSUE [261225]: carry the command's read-only mark in metadata for the exploration guard.
+const toolResult = (output: Output, description?: string, readonly = false) => {
   return {
     output,
     content: resultMessages(output).map((text) => ({ type: "text" as const, text })),
@@ -112,6 +114,8 @@ const toolResult = (output: Output, description?: string) => {
       ...(output.shellID !== undefined ? { shellID: output.shellID } : {}),
       // PMT ISSUE [261225]: the generated label is what the transcript shows as the command step's title.
       ...(description ? { description } : {}),
+      // PMT ISSUE [261225]: only read-only commands report the mark, so the guard counts them as exploration.
+      ...(readonly ? { readonly: true } : {}),
     },
   }
 }
@@ -230,12 +234,15 @@ export const Plugin = {
               const description = (yield* describe(input.command)) ?? ""
               // PMT ISSUE [261225]: an empty string still marks the label settled, so a failed generation shows the step.
               yield* context.progress({ description })
+              // PMT ISSUE [261225]: decide read-only from the parsed command so the exploration guard can count it.
+              const shellPath = yield* compatibleShell
+              const readonly = ShellReadonly.check(input.command, shellPath)
               const info = yield* shell.create(
                 {
                   command: input.command,
                   cwd: input.workdir,
                   timeout,
-                  shell: yield* compatibleShell,
+                  shell: shellPath,
                   // PMT ISSUE [261225]: live-shell chips read the generated label from the shell's own metadata.
                   metadata: { sessionID: context.sessionID, ...(description ? { title: description } : {}) },
                 },
@@ -287,7 +294,7 @@ export const Plugin = {
                 yield* jobs.background(job.id)
                 yield* notifyWhenDone(context.sessionID, job.id, info.id, info.command, description, settled)
                 // PMT ISSUE [261225]: background results carry the generated label too.
-                return toolResult(backgroundResult(info.id, info.file), description)
+                return toolResult(backgroundResult(info.id, info.file), description, readonly)
               }
 
               const result = yield* jobs
@@ -297,14 +304,14 @@ export const Plugin = {
                 yield* shell.timeout(info.id, 0)
                 yield* notifyWhenDone(context.sessionID, job.id, info.id, info.command, description, settled)
                 // PMT ISSUE [261225]: background results carry the generated label too.
-                return toolResult(backgroundResult(info.id, info.file), description)
+                return toolResult(backgroundResult(info.id, info.file), description, readonly)
               }
               if (result?.info.status === "error")
                 return yield* Effect.fail(new Error(result.info.error ?? "Command failed"))
               if (result?.info.status === "cancelled") return yield* Effect.fail(new Error("Command cancelled"))
 
               // PMT ISSUE [261225]: persist the generated label on the settled tool result as well.
-              return toolResult(yield* Deferred.await(settled), description)
+              return toolResult(yield* Deferred.await(settled), description, readonly)
             }).pipe(
               Effect.mapError(
                 (error) => new ToolFailure({ message: `Unable to execute command: ${input.command}`, error }),
