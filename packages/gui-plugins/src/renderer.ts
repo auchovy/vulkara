@@ -31,9 +31,10 @@ import goal from "./goal"
 import goalRenderer from "./goal/renderer"
 import memory from "./memory"
 import memoryRenderer from "./memory/renderer"
-// PMT ISSUE [261225]: register the plot plugin's window entry so `plot2d` code blocks render as graphs.
-import plot from "@vulkara/plot"
-import plotRenderer from "@vulkara/plot/renderer"
+// PMT ISSUE [261225]: the plot built-in now lives inside this package; register its window entry so `plot2d` and
+// `plot3d` code blocks render as graphs.
+import plot from "./plot"
+import plotRenderer from "./plot/renderer"
 // PMT ISSUE [261225]: register the markmap built-in so `markmap` code blocks render as mind maps.
 import markmap from "./markmap"
 import markmapRenderer from "./markmap/renderer"
