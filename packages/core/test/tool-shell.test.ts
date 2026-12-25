@@ -1367,8 +1367,9 @@ describe("ShellTool", () => {
               ...call({ command: helloCommand }, "call-shell-id-progress"),
               progress: (update) => Effect.sync(() => updates.push(update)),
             })
-            expect(updates).toHaveLength(1)
-            expect(updates[0]?.shellID).toMatch(/^sh_/)
+            // PMT ISSUE [261225]: the label progress update lands first, so only count the shell ID update here.
+            expect(updates.filter((update) => update.shellID !== undefined)).toHaveLength(1)
+            expect(updates.find((update) => update.shellID !== undefined)?.shellID).toMatch(/^sh_/)
           }),
         )
       }),

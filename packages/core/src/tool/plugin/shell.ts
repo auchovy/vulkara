@@ -23,16 +23,14 @@ export const name = "shell"
 export const DEFAULT_TIMEOUT_MS = 2 * 60 * 1_000
 // PMT ISSUE [261225]: the command label is cosmetic, so a slow model never stalls the command it describes.
 const DESCRIPTION_TIMEOUT = "5 seconds"
-const DESCRIPTION_SAMPLE_LENGTH = 500
 
 // PMT ISSUE [261225]: ask the model for a short label describing what the command does before it runs.
-const describePrompt = (command: string, userText: string | undefined) =>
+const describePrompt = (command: string) =>
   [
     "Write a short label (at most 12 words) describing what the following shell command does, for a reader of an AI coding assistant's activity log.",
     "Reply with the label only, without quotes or trailing punctuation.",
-    ...(userText
-      ? [`Write it in the same language as this user message:\n<user-message>\n${userText}\n</user-message>`]
-      : []),
+    // PMT ISSUE [261225]: the user asked for command labels to always be written in Chinese.
+    "Write the label in Chinese.",
     "",
     "<command>",
     command,
@@ -140,19 +138,10 @@ export const Plugin = {
     const generate = yield* Generate.Service
 
     // PMT ISSUE [261225]: label a command with a generated description before it runs; failures only drop the label.
-    const describe = Effect.fn("ShellTool.describe")(function* (command: string, sessionID: SessionSchema.ID) {
-      const userText = yield* sessions
-        .messages({ sessionID, limit: 1, order: "desc", type: "user" })
-        .pipe(
-          Effect.map((messages) => {
-            const latest = messages.at(0)
-
-            return latest?.type === "user" ? latest.text.slice(0, DESCRIPTION_SAMPLE_LENGTH) : undefined
-          }),
-          Effect.orElseSucceed(() => undefined),
-        )
+    const describe = Effect.fn("ShellTool.describe")(function* (command: string) {
+      // PMT ISSUE [261225]: the user asked for Chinese labels, so the prompt no longer samples the user message.
       return yield* generate
-        .text({ prompt: describePrompt(command, userText), small: true })
+        .text({ prompt: describePrompt(command), small: true })
         .pipe(Effect.timeout(DESCRIPTION_TIMEOUT), Effect.map(firstLine), Effect.orElseSucceed(() => undefined))
     })
 
@@ -237,7 +226,8 @@ export const Plugin = {
               const timeout = input.background === true ? (input.timeout ?? 0) : (input.timeout ?? DEFAULT_TIMEOUT_MS)
               let finalTimeout = timeout
               // PMT ISSUE [261225]: generate the command's label before the command starts running.
-              const description = (yield* describe(input.command, context.sessionID)) ?? ""
+              // PMT ISSUE [261225]: labels no longer depend on the session's user message, so describe takes only the command.
+              const description = (yield* describe(input.command)) ?? ""
               // PMT ISSUE [261225]: an empty string still marks the label settled, so a failed generation shows the step.
               yield* context.progress({ description })
               const info = yield* shell.create(
