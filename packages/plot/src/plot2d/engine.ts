@@ -526,13 +526,6 @@ export function parsePlot(source: string): Plot {
       const expr = parse(range.kind === "range" ? range.source : rhsRaw, line)
 
       if (!expr) continue
-
-      if (freeVariables(expr).includes("x")) {
-        errors.push({ line, kind: "reserved", name: "x" })
-
-        continue
-      }
-
       parsed.push({
         kind: "vertical",
         text,
@@ -924,6 +917,7 @@ export function parsePlot(source: string): Plot {
   // Report cycles across both scalar variables and named points.
   const visiting = new Set<string>()
   const settled = new Set<string>()
+  const cyclicNames = new Set<string>()
 
   const variablesOf = (name: string): readonly string[] => {
     const definition = definitions.get(name)
@@ -941,6 +935,7 @@ export function parsePlot(source: string): Plot {
 
     if (visiting.has(name)) {
       errors.push({ line: lineOf(name), kind: "cycle", name })
+      cyclicNames.add(name)
 
       return
     }
@@ -955,6 +950,46 @@ export function parsePlot(source: string): Plot {
 
   definitions.forEach((_definition, name) => reportCycles(name))
   pointDefinitions.forEach((_expr, name) => reportCycles(name))
+
+  // PMT ISSUE [261225]: a cyclic definition is invalid; drop it, everything that depends on it, and its vertical line.
+  if (cyclicNames.size > 0) {
+    let grew = true
+
+    while (grew) {
+      grew = false
+
+      for (const [name, definition] of definitions) {
+        if (cyclicNames.has(name)) continue
+
+        if (definition.variables.some((variable) => cyclicNames.has(variable))) {
+          cyclicNames.add(name)
+          grew = true
+        }
+      }
+
+      for (const [name, expr] of pointDefinitions) {
+        if (cyclicNames.has(name)) continue
+
+        if (freeVariables(expr, [], userFunctions).some((variable) => cyclicNames.has(variable))) {
+          cyclicNames.add(name)
+          grew = true
+        }
+      }
+    }
+
+    cyclicNames.forEach((name) => {
+      definitions.delete(name)
+      pointDefinitions.delete(name)
+    })
+
+    if (cyclicNames.has("x")) verticals.length = 0
+
+    for (let index = points.length - 1; index >= 0; index--) {
+      const name = points[index]?.name
+
+      if (name && cyclicNames.has(name)) points.splice(index, 1)
+    }
+  }
 
   const parameterMap = new Map<string, PlotParam>()
   const parameterEntries: { readonly param: PlotParam; readonly order: number }[] = []

@@ -298,12 +298,15 @@ class Parser {
         continue
       }
 
-      // Implicit multiplication: `2x`, `2\pi`, `2(x + 1)`, `(x + 1)(x - 1)`, `x \sin(x)`.
+      // Implicit multiplication: `2x`, `2\pi`, `2(x + 1)`, `(x + 1)(x - 1)`, `x \sin(x)`. Closing delimiters are
+      // not multiplicative: `\lfloor x \rfloor` ends its expression at `\rfloor`.
+      const closesGroup = token.type === "command" && (token.value === "rfloor" || token.value === "rceil")
       if (
-        token.type === "number" ||
-        token.type === "name" ||
-        token.type === "command" ||
-        (token.type === "op" && (token.value === "(" || token.value === "{"))
+        !closesGroup &&
+        (token.type === "number" ||
+          token.type === "name" ||
+          token.type === "command" ||
+          (token.type === "op" && (token.value === "(" || token.value === "{")))
       ) {
         left = { type: "binary", op: "*", left, right: this.parseUnary() }
 
@@ -460,14 +463,17 @@ class Parser {
       }
 
       const radicand = this.parseGroup()
-      const root: Expr = { type: "call", name: "sqrt", args: [radicand] }
 
-      if (!degree) return root
+      if (!degree) return { type: "call", name: "sqrt", args: [radicand] }
+
+      // PMT ISSUE [261225]: `\sqrt[n]{x}` is the n-th root of x, not sqrt(x) raised to 1/n; a cube root keeps its
+      // real-valued sign for negative inputs via `cbrt`.
+      if (degree.type === "number" && degree.value === 3) return { type: "call", name: "cbrt", args: [radicand] }
 
       return {
         type: "binary",
         op: "^",
-        left: root,
+        left: radicand,
         right: { type: "binary", op: "/", left: { type: "number", value: 1 }, right: degree },
       }
     }
