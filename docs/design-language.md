@@ -303,7 +303,7 @@ box-shadow: inset 0 0 0 0.5px var(--v2-border-border-muted);
 
 **下拉选择** `[data-component="select-v2"]` 的触发器与输入框同档 `--radius-lg`，因为它外观上就是一个输入框；选项列表里的行仍是 `--radius-md`。
 
-**分段控件** `[data-component="segmented-control-v2"]`：互斥的分类切换只有这一个实现。轨道 `--radius-md`，选中段 `--radius-sm`，指示器滑动 `spring visualDuration 0.15`。只有两档尺寸：
+**分段控件** `[data-component="segmented-control-v2"]`：互斥的分类切换只有这一个实现。轨道 `--radius-md`，选中段 `--radius-sm`（内缩 2px，与轨道同心），指示器滑动 `spring visualDuration 0.15`。只有两档尺寸：
 
 | `size` | 高度 | 段内边距 | 字号 | 场景 |
 | --- | --- | --- | --- | --- |

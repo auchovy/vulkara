@@ -74,6 +74,7 @@
   content: "";
   position: absolute;
   inset: 2px;
+  /* PMT ISSUE [261225]: 内缩 2px，选中块圆角须与轨道 8px 同心（8-2=6），用 md 会在角部漏出空隙。 */
   border-radius: var(--radius-sm);
   background: var(--segmented-control-pill-surface);
   box-shadow: var(--segmented-control-pill-shadow);
@@ -93,6 +94,7 @@
   height: 28px;
   margin: 0;
   border: none;
+  /* PMT ISSUE [261225]: 按钮自身圆角与内嵌选中块保持一致，回到同心的 --radius-sm。 */
   border-radius: var(--radius-sm);
   background: transparent;
   box-shadow: none;
