@@ -9,9 +9,10 @@ export type Expr =
   // PMT ISSUE [261225]: points are tuples of scalar coordinates; a vector keeps any dimension so 3D reuses the core.
   | { readonly type: "point"; readonly coords: readonly Expr[] }
 
-/** A single-argument function defined as `f(x) = ...` and callable from other statements. */
+// PMT ISSUE [261225]: named functions take a list of arguments so the 3D plot can evaluate surfaces such as `f(x, y)`.
+/** A named function defined as `f(x) = ...` or `f(x, y) = ...` and callable from other statements. */
 export type UserFunction = {
-  readonly argument: string
+  readonly arguments: readonly string[]
   readonly expr: Expr
 }
 
@@ -27,7 +28,8 @@ export type PointValue = {
 export type Value = number | PointValue
 
 export const isPointValue = (value: Value): value is PointValue =>
-  // PMT ISSUE [261225]: numbers are the only primitive value, so any object is a point value.
+  // PMT ISSUE [261225]: Value is a closed number | PointValue union, so the object branch is exactly a point value.
+  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- the closed union guarantees non-numbers are PointValue objects
   typeof value === "object"
 
 export const pointValue = (coords: readonly number[]): PointValue => ({ coords })
@@ -240,29 +242,37 @@ function evaluateNode(expr: Expr, context: EvaluationContext, depth: number): Va
   }
 
   const custom = context.userFunctions?.get(expr.name)
-  const first = expr.args[0]
 
-  if (!custom || !first || expr.args.length !== 1 || depth >= MAX_CALL_DEPTH) return Number.NaN
-  const argument = evaluateNode(first, context, depth)
+  // PMT ISSUE [261225]: a user function requires exactly its declared argument count; a mismatch evaluates to NaN.
+  if (!custom || expr.args.length !== custom.arguments.length || depth >= MAX_CALL_DEPTH) return Number.NaN
+  const bound = new Map<string, number>()
 
-  if (isPointValue(argument)) return Number.NaN
+  for (const [index, arg] of expr.args.entries()) {
+    const value = evaluateNode(arg, context, depth)
+
+    if (isPointValue(value)) return Number.NaN
+    const name = custom.arguments[index]
+
+    if (name !== undefined) bound.set(name, value)
+  }
 
   // PMT ISSUE [261225]: user functions resolve free names globally, so a curve's local `x` never leaks into a called
-  // function; only the argument is bound, and it shadows a point of the same name.
+  // function; only the declared arguments are bound, and each shadows a point of the same name.
   return evaluateNode(
     custom.expr,
     {
       lookup: context.lookup,
-      locals: new Map([[custom.argument, argument]]),
+      locals: bound,
       userFunctions: context.userFunctions,
-      pointLookup: (name) => (name === custom.argument ? undefined : context.pointLookup?.(name)),
+      pointLookup: (name) => (custom.arguments.includes(name) ? undefined : context.pointLookup?.(name)),
     },
     depth + 1,
   )
 }
 
 function evaluateBinary(op: "+" | "-" | "*" | "/" | "^" | "%", left: Value, right: Value): Value {
-  if (typeof left === "number" && typeof right === "number") {
+  // PMT ISSUE [261225]: branch on the Value union view instead of runtime typeof probes.
+  if (!isPointValue(left) && !isPointValue(right)) {
     if (op === "+") return left + right
 
     if (op === "-") return left - right
@@ -284,16 +294,19 @@ function evaluateBinary(op: "+" | "-" | "*" | "/" | "^" | "%", left: Value, righ
     return pointValue(left.coords.map((coord, index) => coord + sign * (right.coords[index] ?? Number.NaN)))
   }
 
+  // PMT ISSUE [261225]: point division only accepts a scalar divisor, checked through the Value union.
   if (op === "/") {
-    if (!isPointValue(left) || typeof right !== "number") return Number.NaN
+    if (!isPointValue(left) || isPointValue(right)) return Number.NaN
+
     if (right === 0) return pointValue(left.coords.map(() => Number.NaN))
 
     return pointValue(left.coords.map((coord) => coord / right))
   }
 
+  // PMT ISSUE [261225]: point scaling picks the point and scalar branches from the Value union without typeof.
   if (op === "*") {
     const point = isPointValue(left) ? left : isPointValue(right) ? right : undefined
-    const scalar = typeof left === "number" ? left : typeof right === "number" ? right : undefined
+    const scalar = !isPointValue(left) ? left : !isPointValue(right) ? right : undefined
 
     if (!point || scalar === undefined) return Number.NaN
 
@@ -365,7 +378,8 @@ export function freeVariables(
 
     if (!custom) return
     visiting.add(node.name)
-    visit(custom.expr, [custom.argument])
+    // PMT ISSUE [261225]: every declared argument of a named function is bound inside its body.
+    visit(custom.expr, custom.arguments)
     visiting.delete(node.name)
   }
 

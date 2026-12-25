@@ -9,8 +9,9 @@ import { host } from "./host"
 const it = testEffect(AppNodeBuilder.build(Skill.node))
 
 describe("SkillPlugin.Plugin", () => {
-  // PMT ISSUE [261225]: the plot skill now ships beside creator, so the registration test covers both.
-  it.effect("registers the built-in creator and plot skills", () =>
+  // PMT ISSUE [261225]: the plot skill was removed now that LaTeX plot2d grammar lives in the system prompt, so only
+  // creator remains registered.
+  it.effect("registers the built-in creator skill", () =>
     Effect.gen(function* () {
       const skill = yield* Skill.Service
       yield* SkillPlugin.Plugin.effect(
@@ -25,18 +26,12 @@ describe("SkillPlugin.Plugin", () => {
       )
       const skills = yield* skill.list()
 
-      // PMT ISSUE [261225]: assert both built-in skills are registered in catalog order.
-      expect(skills.map((item) => item.id)).toEqual([Skill.ID.make("creator"), Skill.ID.make("plot")])
+      // PMT ISSUE [261225]: assert the sole built-in skill is creator.
+      expect(skills.map((item) => item.id)).toEqual([Skill.ID.make("creator")])
       expect(skills[0]).toMatchObject({
         name: "Plugin Creator",
         path: "skill://creator/SKILL.md",
         description: expect.stringContaining("Use when the user wants to create, change, or package a Vulkara plugin"),
-      })
-      // PMT ISSUE [261225]: the plot skill tells the model to draw function graphs with `plot` blocks.
-      expect(skills[1]).toMatchObject({
-        name: "Plot",
-        path: "skill://plot/SKILL.md",
-        description: expect.stringContaining("Use when the user asks to draw, plot, or visualize a function"),
       })
     }),
   )

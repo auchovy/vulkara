@@ -1,0 +1,890 @@
+// PMT ISSUE [261225]: the 3D plot engine compiles LaTeX statements into surfaces `z = f(x, y)`, space points,
+// adjustable parameters and named multi-argument functions. It shares the expression AST and statement syntax with
+// the 2D engine, and stays pure so tests and the renderer can run it without a DOM.
+import {
+  FUNCTIONS,
+  POINT_FUNCTIONS,
+  evaluate,
+  evaluateValue,
+  freeVariables,
+  isPointValue,
+  type EvaluationContext,
+  type Expr,
+  type ExpressionError,
+  type PointValue,
+  type UserFunction,
+  type Value,
+} from "../core/expr"
+import { parseExpression } from "../core/latex"
+import {
+  defaultRange,
+  extractRange,
+  findTopLevel,
+  isReserved,
+  NAME,
+  NAME_SOURCE,
+  normalizeLhs,
+  splitStatements,
+  splitTopLevel,
+  type Range,
+} from "../core/syntax"
+
+// PMT ISSUE [261225]: surfaces are evaluated over this square domain and the 3D axes span the same interval.
+export const DOMAIN = 5
+
+const DIMENSION = 3
+
+// PMT ISSUE [261225]: x and y are the surface variables; z is reserved for the surface value.
+const AXES = ["x", "y"] as const
+
+export type Plot3DError =
+  | ({ readonly line: number } & ExpressionError)
+  | { readonly line: number; readonly kind: "assignment" }
+  | { readonly line: number; readonly kind: "reserved"; readonly name: string }
+  | { readonly line: number; readonly kind: "range" }
+  | { readonly line: number; readonly kind: "cycle"; readonly name: string }
+  | { readonly line: number; readonly kind: "value" }
+  | { readonly line: number; readonly kind: "point" }
+
+export type Plot3DParam = Range & {
+  readonly name: string
+  readonly value: number
+  readonly line: number
+}
+
+export type Surface = {
+  readonly label: string
+  readonly expr: Expr
+  /** Index into the series palette. */
+  readonly color: number
+  readonly line: number
+}
+
+export type Plot3DPoint = {
+  readonly name?: string
+  readonly label: string
+  readonly expr: Expr
+  readonly color: number
+  readonly line: number
+}
+
+export type ParamDefinition = {
+  readonly ast: Expr
+  readonly line: number
+  readonly variables: readonly string[]
+}
+
+export type Plot3D = {
+  readonly surfaces: readonly Surface[]
+  readonly points: readonly Plot3DPoint[]
+  /** Adjustable variables, in the order they first appear in the source. */
+  readonly parameters: readonly Plot3DParam[]
+  /** Every scalar variable definition, including derived ones that are not shown as sliders. */
+  readonly definitions: ReadonlyMap<string, ParamDefinition>
+  /** Named points that other expressions can reference by name. */
+  readonly pointDefinitions: ReadonlyMap<string, Expr>
+  /** Named functions, by the name a call uses. A later definition of a name wins. */
+  readonly userFunctions: ReadonlyMap<string, UserFunction>
+  readonly errors: readonly Plot3DError[]
+}
+
+// PMT ISSUE [261225]: function names follow the expression lexer's name grammar.
+const CALL = new RegExp(`^(${NAME_SOURCE})\\s*\\((.*)\\)$`, "u")
+
+function parseArguments(text: string): readonly string[] | undefined {
+  const parts = splitTopLevel(text, ",").map((part) => part.trim())
+
+  if (parts.length === 0 || !parts.every((part) => NAME.test(part))) return undefined
+
+  if (new Set(parts).size !== parts.length) return undefined
+
+  return parts
+}
+
+// PMT ISSUE [261225]: x, y and z cannot be redefined as variables, function names or free parameters.
+const isReservedVariable = (name: string) => isReserved(name) || name === "x" || name === "y" || name === "z"
+
+function firstReservation(names: readonly string[]): string | undefined {
+  return names.find((name) => isReservedVariable(name))
+}
+
+type Kind = "number" | "point"
+
+type TypeContext = {
+  readonly types: ReadonlyMap<string, Kind>
+  readonly functionTypes: ReadonlyMap<string, Kind>
+  readonly userFunctions: ReadonlyMap<string, UserFunction>
+  readonly invalidFunctions: ReadonlySet<string>
+}
+
+function inferType(expr: Expr, context: TypeContext, local?: ReadonlyMap<string, Kind>): Kind {
+  if (expr.type === "number") return "number"
+
+  if (expr.type === "variable") return local?.get(expr.name) ?? context.types.get(expr.name) ?? "number"
+
+  if (expr.type === "point") return "point"
+
+  if (expr.type === "unary") return inferType(expr.operand, context, local)
+
+  if (expr.type === "binary") {
+    if (expr.op === "^" || expr.op === "%") return "number"
+    const left = inferType(expr.left, context, local)
+    const right = inferType(expr.right, context, local)
+
+    return left === "point" || right === "point" ? "point" : "number"
+  }
+
+  const pointFunction = POINT_FUNCTIONS.get(expr.name)
+
+  if (pointFunction) return pointFunction.returns
+
+  if (FUNCTIONS.has(expr.name)) return "number"
+
+  return context.functionTypes.get(expr.name) ?? "number"
+}
+
+function isValid(expr: Expr, context: TypeContext, local?: ReadonlyMap<string, Kind>): boolean {
+  if (expr.type === "number" || expr.type === "variable") return true
+
+  if (expr.type === "unary") return isValid(expr.operand, context, local)
+
+  if (expr.type === "point") {
+    if (expr.coords.length !== DIMENSION) return false
+
+    return expr.coords.every(
+      (coord) => inferType(coord, context, local) === "number" && isValid(coord, context, local),
+    )
+  }
+
+  if (expr.type === "binary") {
+    if (!isValid(expr.left, context, local) || !isValid(expr.right, context, local)) return false
+    const left = inferType(expr.left, context, local)
+    const right = inferType(expr.right, context, local)
+
+    if (expr.op === "+" || expr.op === "-") return left === right
+
+    if (expr.op === "*") return !(left === "point" && right === "point")
+
+    if (expr.op === "/") return right === "number"
+
+    return left === "number" && right === "number"
+  }
+
+  const args = expr.args
+
+  if (FUNCTIONS.has(expr.name)) {
+    return args.every((arg) => inferType(arg, context, local) === "number" && isValid(arg, context, local))
+  }
+
+  if (POINT_FUNCTIONS.has(expr.name)) {
+    return args.every((arg) => inferType(arg, context, local) === "point" && isValid(arg, context, local))
+  }
+
+  const custom = context.userFunctions.get(expr.name)
+
+  if (!custom) return true
+
+  if (args.length !== custom.arguments.length) return false
+
+  return (
+    args.every((arg) => inferType(arg, context, local) === "number" && isValid(arg, context, local)) &&
+    !context.invalidFunctions.has(expr.name)
+  )
+}
+
+type ParsedExpression = { readonly kind: "expression"; readonly text: string; readonly expr: Expr; readonly line: number }
+
+type ParsedSurface = { readonly kind: "surface"; readonly text: string; readonly expr: Expr; readonly line: number }
+
+type ParsedAssignment = {
+  readonly kind: "assignment"
+  readonly name: string
+  readonly text: string
+  readonly expr: Expr
+  readonly line: number
+  readonly range?: Range
+}
+
+type ParsedFunction = {
+  readonly kind: "function"
+  readonly name: string
+  readonly arguments: readonly string[]
+  readonly text: string
+  readonly expr: Expr
+  readonly line: number
+}
+
+type ParsedStatement = ParsedExpression | ParsedSurface | ParsedAssignment | ParsedFunction
+
+type AcceptedSurface = {
+  readonly kind: "surface"
+  readonly label: string
+  readonly expr: Expr
+  readonly line: number
+  readonly variables: readonly string[]
+}
+
+type AcceptedAssignment = {
+  readonly kind: "assignment"
+  readonly name: string
+  readonly label: string
+  readonly expr: Expr
+  readonly line: number
+  readonly variables: readonly string[]
+  readonly range?: Range
+}
+
+type AcceptedPoint = {
+  readonly kind: "point"
+  readonly name?: string
+  readonly label: string
+  readonly expr: Expr
+  readonly line: number
+  readonly variables: readonly string[]
+}
+
+type Accepted = AcceptedSurface | AcceptedAssignment | AcceptedPoint
+
+export function parsePlot3D(source: string): Plot3D {
+  const entries = splitStatements(source)
+  const errors: Plot3DError[] = []
+
+  // PMT ISSUE [261225]: named functions are collected first so a call may precede the line that defines it.
+  const knownFunctions = new Set<string>()
+  const declaredNames = new Set<string>()
+
+  for (const entry of entries) {
+    const equals = findTopLevel(entry.text, "=")
+
+    if (equals === -1) continue
+    const lhs = normalizeLhs(entry.text.slice(0, equals))
+    const call = CALL.exec(lhs)
+
+    if (call) {
+      const name = call[1] ?? ""
+      const args = parseArguments(call[2] ?? "")
+
+      if (args && !isReservedVariable(name) && !args.some(isReserved)) knownFunctions.add(name)
+
+      continue
+    }
+
+    if (NAME.test(lhs) && !isReservedVariable(lhs)) declaredNames.add(lhs)
+  }
+
+  const parsed: ParsedStatement[] = []
+
+  const parse = (text: string, line: number): Expr | undefined => {
+    const result = parseExpression(text, knownFunctions)
+
+    if ("error" in result) {
+      errors.push({ line, ...result.error })
+
+      return undefined
+    }
+
+    return result.expr
+  }
+
+  for (const entry of entries) {
+    const { line, text } = entry
+    const equals = findTopLevel(text, "=")
+
+    if (equals === -1) {
+      const expr = parse(text, line)
+
+      if (expr) parsed.push({ kind: "expression", text, expr, line })
+
+      continue
+    }
+
+    const lhsRaw = text.slice(0, equals).trim()
+    const rhsRaw = text.slice(equals + 1).trim()
+    const lhs = normalizeLhs(lhsRaw)
+
+    if (!lhs || !rhsRaw) {
+      errors.push({ line, kind: "assignment" })
+
+      continue
+    }
+
+    if (lhs === "z") {
+      const range = extractRange(rhsRaw)
+
+      if (range.kind !== "none") {
+        errors.push({ line, kind: "range" })
+
+        continue
+      }
+
+      const expr = parse(rhsRaw, line)
+
+      if (expr) parsed.push({ kind: "surface", text, expr, line })
+
+      continue
+    }
+
+    const call = CALL.exec(lhs)
+
+    if (call) {
+      const name = call[1] ?? ""
+      const args = parseArguments(call[2] ?? "")
+
+      if (isReservedVariable(name)) {
+        errors.push({ line, kind: "reserved", name })
+
+        continue
+      }
+
+      if (!args) {
+        errors.push({ line, kind: "assignment" })
+
+        continue
+      }
+
+      const reservedArgument = args.find(isReserved)
+
+      if (reservedArgument !== undefined) {
+        errors.push({ line, kind: "reserved", name: reservedArgument })
+
+        continue
+      }
+
+      if (extractRange(rhsRaw).kind !== "none") {
+        errors.push({ line, kind: "range" })
+
+        continue
+      }
+
+      const expr = parse(rhsRaw, line)
+
+      if (expr) parsed.push({ kind: "function", name, arguments: args, text, expr, line })
+
+      continue
+    }
+
+    if (NAME.test(lhs)) {
+      if (isReservedVariable(lhs)) {
+        errors.push({ line, kind: "reserved", name: lhs })
+
+        continue
+      }
+
+      const range = extractRange(rhsRaw)
+
+      if (range.kind === "invalid") {
+        errors.push({ line, kind: "range" })
+
+        continue
+      }
+
+      const expr = parse(range.kind === "range" ? range.source : rhsRaw, line)
+
+      if (!expr) continue
+      parsed.push({
+        kind: "assignment",
+        name: lhs,
+        text,
+        expr,
+        line,
+        range: range.kind === "range" ? range.range : undefined,
+      })
+
+      continue
+    }
+
+    errors.push({ line, kind: "assignment" })
+  }
+
+  const effectiveFunction = new Map<string, ParsedFunction>()
+  const userFunctions = new Map<string, UserFunction>()
+
+  for (const statement of parsed) {
+    if (statement.kind !== "function") continue
+
+    effectiveFunction.set(statement.name, statement)
+    userFunctions.set(statement.name, { arguments: statement.arguments, expr: statement.expr })
+  }
+
+  const lastByName = new Map<string, ParsedAssignment>()
+
+  for (const statement of parsed) {
+    if (statement.kind === "assignment") lastByName.set(statement.name, statement)
+  }
+
+  const types = new Map<string, Kind>()
+  const functionTypes = new Map<string, Kind>()
+  const invalidFunctions = new Set<string>()
+  const context: TypeContext = { types, functionTypes, userFunctions, invalidFunctions }
+
+  for (let iteration = 0; iteration < 32; iteration++) {
+    let changed = false
+
+    for (const [name, statement] of lastByName) {
+      const inferred = inferType(statement.expr, context)
+
+      if (types.get(name) !== inferred) {
+        types.set(name, inferred)
+        changed = true
+      }
+    }
+
+    for (const [name, statement] of effectiveFunction) {
+      const local = new Map<string, Kind>(statement.arguments.map((argument) => [argument, "number"]))
+      const inferred = inferType(statement.expr, context, local)
+
+      if (functionTypes.get(name) !== inferred) {
+        functionTypes.set(name, inferred)
+        changed = true
+      }
+    }
+
+    if (!changed) break
+  }
+
+  const functionFree = new Map<string, readonly string[]>()
+
+  for (const [name, statement] of effectiveFunction) {
+    const free = freeVariables(statement.expr, statement.arguments, userFunctions)
+
+    functionFree.set(name, free)
+    const reserved = firstReservation(free)
+
+    if (reserved) {
+      errors.push({ line: statement.line, kind: "reserved", name: reserved })
+      invalidFunctions.add(name)
+    }
+  }
+
+  // PMT ISSUE [261225]: a malformed function body invalidates calls to it too, so re-check until nothing new fails.
+  for (let round = 0; round < 16; round++) {
+    let changed = false
+
+    for (const [name, statement] of effectiveFunction) {
+      if (invalidFunctions.has(name)) continue
+      const local = new Map<string, Kind>(statement.arguments.map((argument) => [argument, "number"]))
+
+      if (isValid(statement.expr, context, local)) continue
+      invalidFunctions.add(name)
+      errors.push({ line: statement.line, kind: "point" })
+      changed = true
+    }
+
+    if (!changed) break
+  }
+
+  const accepted: Accepted[] = []
+  const functionPendings: { readonly statement: ParsedFunction; readonly variables: readonly string[] }[] = []
+
+  for (const statement of parsed) {
+    if (statement.kind === "function") {
+      if (effectiveFunction.get(statement.name) !== statement || invalidFunctions.has(statement.name)) continue
+      functionPendings.push({ statement, variables: functionFree.get(statement.name) ?? [] })
+
+      continue
+    }
+
+    if (statement.kind === "surface") {
+      if (!isValid(statement.expr, context) || inferType(statement.expr, context) !== "number") {
+        errors.push({ line: statement.line, kind: "point" })
+
+        continue
+      }
+
+      const free = freeVariables(statement.expr, [...AXES], userFunctions)
+      const reserved = firstReservation(free)
+
+      if (reserved) {
+        errors.push({ line: statement.line, kind: "reserved", name: reserved })
+
+        continue
+      }
+
+      accepted.push({ kind: "surface", label: statement.text, expr: statement.expr, line: statement.line, variables: free })
+
+      continue
+    }
+
+    if (statement.kind === "expression") {
+      if (!isValid(statement.expr, context)) {
+        errors.push({ line: statement.line, kind: "point" })
+
+        continue
+      }
+
+      if (inferType(statement.expr, context) === "point") {
+        const free = freeVariables(statement.expr)
+        const reserved = firstReservation(free)
+
+        if (reserved) {
+          errors.push({ line: statement.line, kind: "reserved", name: reserved })
+
+          continue
+        }
+
+        accepted.push({ kind: "point", label: statement.text, expr: statement.expr, line: statement.line, variables: free })
+
+        continue
+      }
+
+      const free = freeVariables(statement.expr, [...AXES], userFunctions)
+      const reserved = firstReservation(free)
+
+      if (reserved) {
+        errors.push({ line: statement.line, kind: "reserved", name: reserved })
+
+        continue
+      }
+
+      accepted.push({ kind: "surface", label: statement.text, expr: statement.expr, line: statement.line, variables: free })
+
+      continue
+    }
+
+    if (!isValid(statement.expr, context)) {
+      errors.push({ line: statement.line, kind: "point" })
+
+      continue
+    }
+
+    const free = freeVariables(statement.expr)
+    const reserved = firstReservation(free)
+
+    if (reserved) {
+      errors.push({ line: statement.line, kind: "reserved", name: reserved })
+
+      continue
+    }
+
+    const inferred = inferType(statement.expr, context)
+
+    if (inferred === "point") {
+      if (statement.range) {
+        errors.push({ line: statement.line, kind: "range" })
+
+        continue
+      }
+
+      if (lastByName.get(statement.name) !== statement) continue
+      accepted.push({
+        kind: "point",
+        name: statement.name,
+        label: statement.text,
+        expr: statement.expr,
+        line: statement.line,
+        variables: free,
+      })
+
+      continue
+    }
+
+    if (lastByName.get(statement.name) !== statement) continue
+    accepted.push({
+      kind: "assignment",
+      name: statement.name,
+      label: statement.text,
+      expr: statement.expr,
+      line: statement.line,
+      variables: free,
+      range: statement.range,
+    })
+  }
+
+  const definitions = new Map<string, ParamDefinition>()
+  const pointDefinitions = new Map<string, Expr>()
+  const pointLines = new Map<string, number>()
+  const surfaces: Surface[] = []
+  const points: Plot3DPoint[] = []
+  let color = 0
+
+  for (const entry of accepted) {
+    if (entry.kind === "assignment") {
+      definitions.set(entry.name, { ast: entry.expr, line: entry.line, variables: entry.variables })
+
+      continue
+    }
+
+    if (entry.kind === "point") {
+      if (entry.name) {
+        pointDefinitions.set(entry.name, entry.expr)
+        pointLines.set(entry.name, entry.line)
+      }
+
+      points.push({ name: entry.name, label: entry.label, expr: entry.expr, color: color++, line: entry.line })
+
+      continue
+    }
+
+    surfaces.push({ label: entry.label, expr: entry.expr, color: color++, line: entry.line })
+  }
+
+  // Report cycles across scalar variables and named points.
+  const visiting = new Set<string>()
+  const settled = new Set<string>()
+  const cyclicNames = new Set<string>()
+
+  const variablesOf = (name: string): readonly string[] => {
+    const definition = definitions.get(name)
+
+    if (definition) return definition.variables
+    const expr = pointDefinitions.get(name)
+
+    return expr ? freeVariables(expr, [], userFunctions) : []
+  }
+
+  const lineOf = (name: string): number => definitions.get(name)?.line ?? pointLines.get(name) ?? 0
+
+  const reportCycles = (name: string): void => {
+    if (settled.has(name)) return
+
+    if (visiting.has(name)) {
+      errors.push({ line: lineOf(name), kind: "cycle", name })
+      cyclicNames.add(name)
+
+      return
+    }
+
+    visiting.add(name)
+    variablesOf(name).forEach((variable) => {
+      if (definitions.has(variable) || pointDefinitions.has(variable)) reportCycles(variable)
+    })
+    visiting.delete(name)
+    settled.add(name)
+  }
+
+  definitions.forEach((_definition, name) => reportCycles(name))
+  pointDefinitions.forEach((_expr, name) => reportCycles(name))
+
+  if (cyclicNames.size > 0) {
+    let grew = true
+
+    while (grew) {
+      grew = false
+
+      for (const [name, definition] of definitions) {
+        if (cyclicNames.has(name)) continue
+
+        if (definition.variables.some((variable) => cyclicNames.has(variable))) {
+          cyclicNames.add(name)
+          grew = true
+        }
+      }
+
+      for (const [name, expr] of pointDefinitions) {
+        if (cyclicNames.has(name)) continue
+
+        if (freeVariables(expr, [], userFunctions).some((variable) => cyclicNames.has(variable))) {
+          cyclicNames.add(name)
+          grew = true
+        }
+      }
+    }
+
+    cyclicNames.forEach((name) => {
+      definitions.delete(name)
+      pointDefinitions.delete(name)
+    })
+
+    for (let index = points.length - 1; index >= 0; index--) {
+      const name = points[index]?.name
+
+      if (name && cyclicNames.has(name)) points.splice(index, 1)
+    }
+  }
+
+  const parameterMap = new Map<string, Plot3DParam>()
+  const parameterEntries: { readonly param: Plot3DParam; readonly order: number }[] = []
+  let parameterOrder = 0
+
+  const addParameter = (param: Plot3DParam) => {
+    if (parameterMap.has(param.name)) return
+    parameterMap.set(param.name, param)
+    parameterEntries.push({ param, order: parameterOrder++ })
+  }
+
+  const addAuto = (names: readonly string[], line: number) => {
+    for (const name of names) {
+      if (declaredNames.has(name) || parameterMap.has(name)) continue
+
+      // PMT ISSUE [261225]: built-in names and the plot axes never become automatic sliders.
+      if (isReservedVariable(name)) continue
+      addParameter({ name, value: 1, ...defaultRange(1), line })
+    }
+  }
+
+  const addConstant = (name: string, expr: Expr, line: number, range?: Range) => {
+    const value = evaluate(expr, () => Number.NaN, userFunctions)
+
+    if (!Number.isFinite(value)) {
+      errors.push({ line, kind: "value" })
+      definitions.delete(name)
+
+      return
+    }
+
+    const bounds = range ?? defaultRange(value)
+    const initial = Math.min(bounds.max, Math.max(bounds.min, value))
+
+    addParameter({ name, value: initial, ...bounds, line })
+  }
+
+  for (const entry of accepted) {
+    addAuto(entry.variables, entry.line)
+
+    if (entry.kind !== "assignment") continue
+
+    if (entry.variables.length > 0) continue
+    addConstant(entry.name, entry.expr, entry.line, entry.range)
+  }
+
+  for (const pending of functionPendings) addAuto(pending.variables, pending.statement.line)
+
+  const parameters = parameterEntries
+    .sort((a, b) => a.param.line - b.param.line || a.order - b.order)
+    .map((entry) => entry.param)
+
+  errors.sort((a, b) => a.line - b.line)
+
+  return {
+    surfaces,
+    points,
+    parameters,
+    definitions,
+    pointDefinitions,
+    userFunctions,
+    errors,
+  }
+}
+
+/** A lazy resolver for every variable and point in a 3D plot, shared by sliders, surfaces and readouts. */
+export type Plot3DEnvironment = {
+  readonly value: (expr: Expr) => Value
+  readonly surfaceAt: (expr: Expr, x: number, y: number) => number
+  readonly number: (name: string) => number
+  readonly point: (name: string) => PointValue | undefined
+}
+
+export function createEnvironment3D(plot: Plot3D, overrides: ReadonlyMap<string, number>): Plot3DEnvironment {
+  const adjustable = new Map(plot.parameters.map((param) => [param.name, param] as const))
+  const numbers = new Map<string, number>()
+  const points = new Map<string, PointValue>()
+  const visitingNumbers = new Set<string>()
+  const visitingPoints = new Set<string>()
+
+  const resolveNumber = (name: string): number => {
+    const cached = numbers.get(name)
+
+    if (cached !== undefined) return cached
+    const param = adjustable.get(name)
+
+    if (param) {
+      const value = overrides.get(name) ?? param.value
+
+      numbers.set(name, value)
+
+      return value
+    }
+
+    const definition = plot.definitions.get(name)
+
+    if (!definition) return Number.NaN
+
+    if (visitingNumbers.has(name)) return Number.NaN
+    visitingNumbers.add(name)
+
+    const result = evaluateValue(definition.ast, {
+      lookup: resolveNumber,
+      userFunctions: plot.userFunctions,
+      pointLookup: resolvePoint,
+    })
+
+    visitingNumbers.delete(name)
+
+    const value = isPointValue(result) ? Number.NaN : result
+
+    numbers.set(name, value)
+
+    return value
+  }
+
+  const resolvePoint = (name: string): PointValue | undefined => {
+    const cached = points.get(name)
+
+    if (cached) return cached
+    const expr = plot.pointDefinitions.get(name)
+
+    if (!expr) return undefined
+
+    if (visitingPoints.has(name)) return undefined
+    visitingPoints.add(name)
+
+    const result = evaluateValue(expr, {
+      lookup: resolveNumber,
+      userFunctions: plot.userFunctions,
+      pointLookup: resolvePoint,
+    })
+
+    visitingPoints.delete(name)
+
+    if (!isPointValue(result) || result.coords.length !== DIMENSION) return undefined
+    points.set(name, result)
+
+    return result
+  }
+
+  const context: EvaluationContext = {
+    lookup: resolveNumber,
+    userFunctions: plot.userFunctions,
+    pointLookup: resolvePoint,
+  }
+
+  // PMT ISSUE [261225]: orbiting a 3D surface evaluates the grid on every frame; reuse one locals map and context.
+  const surfaceLocals = new Map<string, number>()
+
+  const surfaceContext: EvaluationContext = {
+    lookup: resolveNumber,
+    locals: surfaceLocals,
+    userFunctions: plot.userFunctions,
+    pointLookup: (name) => (name === "x" || name === "y" ? undefined : resolvePoint(name)),
+  }
+
+  const surfaceAt = (expr: Expr, x: number, y: number): number => {
+    surfaceLocals.set("x", x)
+    surfaceLocals.set("y", y)
+    const result = evaluateValue(expr, surfaceContext)
+
+    return isPointValue(result) ? Number.NaN : result
+  }
+
+  return {
+    value: (expr) => evaluateValue(expr, context),
+    surfaceAt,
+    number: resolveNumber,
+    point: resolvePoint,
+  }
+}
+
+export function resolveParameters3D(
+  plot: Plot3D,
+  values: ReadonlyMap<string, number>,
+): ReadonlyMap<string, number> {
+  const environment = createEnvironment3D(plot, values)
+  const resolved = new Map<string, number>()
+
+  for (const param of plot.parameters) resolved.set(param.name, environment.number(param.name))
+
+  for (const name of plot.definitions.keys()) {
+    if (!resolved.has(name)) resolved.set(name, environment.number(name))
+  }
+
+  return resolved
+}
+
+// PMT ISSUE [261225]: the 3D UI reads the same statement, tick and formatting helpers as the 2D UI.
+export { formatTick, formatValue, niceStep, splitStatements } from "../core/syntax"
+
+export { evaluate, freeVariables } from "../core/expr"
+
+export { parseExpression, serializeExpr } from "../core/latex"
+
+export { isPointValue } from "../core/expr"

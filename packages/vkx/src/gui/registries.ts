@@ -756,7 +756,15 @@ export interface ComposerPill {
  * `session` is a getter.
  */
 export interface CodeBlockProps {
-  /** The source between the fences, without the final line break. */
+  /**
+   * Stable identity of the block within its Markdown document. Two blocks with the same source have different ids, and
+   * the same block keeps its id when the document is read again (also after a reload when the host has a cache key for
+   * the document). Use it to key per-block state, such as a draft of user edits.
+   */
+  readonly id: string
+  /**
+   * The source between the fences, without the final line break.
+   */
   readonly code: string
   /**
    * The fence's language: the first word of its info string, lowercased, without characters other than letters, digits

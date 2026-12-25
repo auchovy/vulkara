@@ -187,6 +187,8 @@ function createCodeBlocks(
   )
 
   const input = (block: MarkdownCodeBlock): CodeBlockProps => ({
+    // PMT ISSUE [261225]: pass the host's stable block identity to plugins so same-source blocks stay separate.
+    id: block.id,
     code: block.code,
     language: block.language,
     get session() {

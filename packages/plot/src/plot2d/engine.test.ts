@@ -265,6 +265,8 @@ describe("plot source", () => {
       [7, "reserved"],
       [8, "cycle"],
     ])
+    // PMT ISSUE [261225]: a failed constant and a cyclic variable leave no definitions behind.
+    expect([...plot.definitions.keys()]).toEqual([])
   })
 
   test("rejects point misuse and undeclared x coordinates", () => {
@@ -337,12 +339,13 @@ describe("points and references", () => {
     const plot = parsePlot("p = (1, 1)")
     const point = plot.points[0]!
 
-    const result = dragPoint(plot, new Map(), point, pointValue([2.5, -3]))
+    // PMT ISSUE [261225]: a dragged coordinate is written back with at most two decimal places.
+    const result = dragPoint(plot, new Map(), point, pointValue([2.3456, -3.7891]))
 
     expect(result).toBeDefined()
     expect(result?.values.size).toBe(0)
     expect(result?.expr).toBeDefined()
-    expect(result?.expr && serializeExpr(result.expr)).toBe("\\left(2.5, -3\\right)")
+    expect(result?.expr && serializeExpr(result.expr)).toBe("\\left(2.35, -3.79\\right)")
   })
 
   test("ignores points whose expression is not a point literal", () => {
@@ -378,6 +381,9 @@ describe("sampling and axes", () => {
     expect(axisTicks(-0.3, 0.3, 6)).toContain(0.3)
     expect(formatTick(0.30000000000000004)).toBe("0.3")
     expect(formatTick(-0)).toBe("0")
-    expect(formatValue(1.23456789)).toBe("1.23457")
+    // PMT ISSUE [261225]: readouts show at most two decimal places.
+    expect(formatValue(1.23456789)).toBe("1.23")
+    expect(formatValue(2)).toBe("2")
+    expect(formatValue(-0)).toBe("0")
   })
 })

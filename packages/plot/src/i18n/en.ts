@@ -1,4 +1,4 @@
-// PMT ISSUE [261225]: English copy for the plot code block: graph controls, parameter labels and line errors.
+// PMT ISSUE [261225]: English copy for the plot code block: graph controls, expression editing, parameters and line errors.
 export default {
   graph: "Function graph. Drag to pan, scroll to zoom.",
   zoomIn: "Zoom in",
@@ -9,6 +9,19 @@ export default {
   exitFullscreen: "Exit full screen",
   parameter: "Parameter {{name}}",
   parameterValue: "Value of {{name}}",
+  // PMT ISSUE [261225]: copy for the editable expression panel and draggable points.
+  add: "Add expression",
+  remove: "Remove expression",
+  edit: "Edit expression",
+  placeholder: "Type LaTeX",
+  copy: "Copy LaTeX source",
+  copied: "Copied",
+  // PMT ISSUE [261225]: tell the user when neither clipboard API could copy the LaTeX source.
+  copyFailed: "Copy failed",
+  reset: "Reset to the block source",
+  // PMT ISSUE [261225]: the divider between the expression list and the graph resizes the panel.
+  resizePanel: "Resize expression panel",
+  empty: "No expressions yet.",
   "error.syntax": "Line {{line}}, column {{column}}: syntax error",
   "error.function": "Line {{line}}: unknown function {{name}}",
   "error.arity": "Line {{line}}: {{name}} takes a different number of arguments",
@@ -17,4 +30,5 @@ export default {
   "error.range": "Line {{line}}: expected [min, max] or [min, max, step]",
   "error.cycle": "Line {{line}}: {{name}} depends on itself",
   "error.value": "Line {{line}}: cannot evaluate a constant value",
+  "error.point": "Line {{line}}: expected a point or a number",
 }
