@@ -16,7 +16,11 @@ export function solveInRange(input: SolveInput): number | undefined {
   const { evaluate, current, target, min, max } = input
 
   if (!Number.isFinite(min) || !Number.isFinite(max) || min >= max) return undefined
+
+  // PMT ISSUE [261225]: prefer the root closest to the current value when an expression has several crossings.
   const distanceTo = (value: number) => Math.abs(value - (Number.isFinite(current) ? current : value))
+
+  // PMT ISSUE [261225]: non-finite samples mark a domain break instead of a root.
   const errorAt = (value: number) => {
     const result = evaluate(value)
 
@@ -69,10 +73,14 @@ export function solveInRange(input: SolveInput): number | undefined {
   }
 
   if (best !== undefined) return best
+
+  // PMT ISSUE [261225]: no finite sample means the expression is undefined across the whole range.
   if (bestSampleError === Number.POSITIVE_INFINITY) return undefined
 
   // A target met without a sign change (a tangent touch) is found by minimizing the error near the best sample.
   const step = (max - min) / SAMPLES
+
+  // PMT ISSUE [261225]: refine around the closest sample with a golden-section search.
   const refined = minimize(
     evaluate,
     target,
@@ -127,6 +135,8 @@ function minimize(
   high: number,
 ): { readonly value: number; readonly error: number } | undefined {
   const ratio = (Math.sqrt(5) - 1) / 2
+
+  // PMT ISSUE [261225]: undefined samples count as the worst error so minimization avoids domain breaks.
   const magnitudeAt = (value: number) => {
     const result = evaluate(value)
 

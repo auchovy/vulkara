@@ -8,7 +8,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./renderer": "./src/renderer.tsx",
-    "./2d": "./src/plot2d/engine.ts"
+    "./2d": "./src/plot2d/engine.ts",
+    "./3d": "./src/plot3d/engine.ts"
   },
   "scripts": {
     "typecheck": "bun check --no-script -b",
@@ -21,12 +22,14 @@
     "@vulkara/vkx": "workspace:*",
     "effect": "catalog:",
     "katex": "0.18.11",
-    "solid-js": "catalog:"
+    "solid-js": "catalog:",
+    "three": "0.187.0"
   },
   "devDependencies": {
     "@tsconfig/node22": "catalog:",
     "@types/bun": "catalog:",
     "@typescript/native": "catalog:",
+    "@types/three": "0.187.0",
     "typescript": "catalog:",
     "vite": "catalog:"
   }

@@ -19,6 +19,9 @@ export type MarkdownLocalFileExists = (path: string) => boolean | Promise<boolea
 
 /** A complete fenced code block, as `MarkdownCodeBlocks` receives it. */
 export type MarkdownCodeBlock = {
+  // PMT ISSUE [261225]: plugins need a stable per-block identity, so two blocks with the same source keep separate state.
+  /** Identity of the block in its Markdown document; the same block keeps it across reads when the document has a cache key. */
+  readonly id: string
   /** The source between the fences, without the final line break. */
   readonly code: string
   /** The first word of the fence's info string, lowercased, e.g. `mermaid`. Empty without one. */

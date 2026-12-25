@@ -1,5 +1,5 @@
-/* PMT ISSUE [261225]: styles for the `plot` code block: a graph card, parameter sliders and error lines, using
-   semantic tokens so both themes follow the app. */
+/* PMT ISSUE [261225]: styles for the `plot2d` code block: the editable expression panel, parameter sliders, the
+   graph canvas and point markers, using semantic tokens so both themes follow the app. */
 [data-component="markdown-plot"] {
   --plot-series-0: var(--v2-text-text-accent);
   --plot-series-1: var(--v2-state-fg-success);
@@ -7,13 +7,11 @@
   --plot-series-3: var(--v2-state-fg-warning);
   --plot-series-4: var(--v2-state-fg-info);
   --plot-series-5: var(--v2-text-text-muted);
-  /* PMT ISSUE [261225]: put the function list beside the graph and the parameters and errors below both. */
+  /* PMT ISSUE [261225]: the panel width is a token so the resize divider can drag it wider or narrower. */
+  --plot-panel-width: 240px;
   display: grid;
-  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
-  grid-template-areas:
-    "functions canvas"
-    "parameters parameters"
-    "errors errors";
+  grid-template-columns: var(--plot-panel-width) 8px minmax(0, 1fr);
+  grid-template-areas: "panel resizer canvas";
   min-width: 0;
   overflow: hidden;
   border-radius: var(--radius-lg);
@@ -23,29 +21,349 @@
   unicode-bidi: isolate;
 }
 
-[data-component="markdown-plot"] [data-slot="plot-canvas"] {
+/* PMT ISSUE [261225]: the divider between the expression list and the graph is a grip for resizing the panel. */
+[data-component="markdown-plot"] [data-slot="plot-resizer"] {
+  grid-area: resizer;
+  min-height: 0;
+  cursor: col-resize;
+  touch-action: none;
+  background: transparent;
+  transition: background-color 120ms ease-out;
+}
+
+[data-component="markdown-plot"] [data-slot="plot-resizer"]:hover,
+[data-component="markdown-plot"] [data-slot="plot-resizer"]:active {
+  background: var(--v2-background-bg-layer-03);
+}
+
+/* PMT ISSUE [261225]: the lazy panel reserves the graph's height while its chunk loads. */
+[data-component="markdown-plot"][data-slot="plot-loading"] {
+  display: block;
+  min-height: 320px;
+}
+
+/* PMT ISSUE [261225]: the expression panel occupies the left column; it stays level with the 320px graph and
+   its list scrolls inside. */
+[data-component="markdown-plot"] [data-slot="plot-panel"] {
+  display: flex;
+  grid-area: panel;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  max-height: 320px;
+  background: var(--v2-background-bg-layer-01);
+  box-shadow: inset -0.5px 0 0 var(--v2-border-border-base);
+  color: var(--v2-text-text-base);
+}
+
+[data-component="markdown-plot"] [data-slot="plot-list"] {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  min-height: 0;
+  padding: 12px;
+  overflow: auto;
+  /* PMT ISSUE [261225]: dragging the graph selected the panel's text, and the next drag moved that selection. */
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+[data-component="markdown-plot"] [data-slot="plot-item"] {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px;
+  border-radius: var(--radius-md);
+  transition: background-color 120ms ease-out;
+}
+
+/* PMT ISSUE [261225]: Desmos numbers each row so the standing empty row reads as the next expression line. */
+[data-component="markdown-plot"] [data-slot="plot-item-index"] {
+  flex: none;
+  width: 12px;
+  color: var(--v2-text-text-faint);
+  font-family: var(--font-family-mono);
+  font-size: 11px;
+  line-height: 24px;
+  text-align: right;
+}
+
+/* PMT ISSUE [261225]: the standing empty row looks like Desmos's next-line input: a quiet border that wakes on hover,
+   and it now spans the full list width with a taller hit area. */
+[data-component="markdown-plot"] [data-slot="plot-item-new"] {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  box-sizing: border-box;
+  padding: 0 8px;
+  border: 1px solid var(--v2-border-border-base);
+  border-radius: var(--radius-sm);
+  background: var(--v2-background-bg-layer-02);
+  cursor: text;
+  transition: border-color 120ms ease-out;
+}
+
+/* PMT ISSUE [261225]: the standing row's number lines up with its taller input box. */
+[data-component="markdown-plot"] [data-slot="plot-item"][data-row="new"] [data-slot="plot-item-index"] {
+  line-height: 36px;
+}
+
+[data-component="markdown-plot"] [data-slot="plot-item-new"]:hover {
+  border-color: var(--v2-border-border-focus);
+}
+
+[data-component="markdown-plot"] [data-slot="plot-item-new"]:focus-visible {
+  outline: 2px solid var(--v2-border-border-focus);
+  outline-offset: 1px;
+}
+
+[data-component="markdown-plot"] [data-slot="plot-item"]:hover,
+[data-component="markdown-plot"] [data-slot="plot-item"][data-editing] {
+  background: var(--v2-background-bg-layer-02);
+}
+
+[data-component="markdown-plot"] [data-slot="plot-item"][data-editing] {
+  box-shadow: inset 0 0 0 1px var(--v2-border-border-base);
+}
+
+/* PMT ISSUE [261225]: a swatch in the series color tells a row's curve, line or point apart from plain assignments;
+   colourless rows keep the empty spacer for alignment. */
+[data-component="markdown-plot"] [data-slot="plot-item-swatch"] {
   position: relative;
-  /* PMT ISSUE [261225]: place the canvas in the right column beside the function list. */
-  grid-area: canvas;
+  flex: none;
+  width: 12px;
+  height: 24px;
+}
+
+[data-component="markdown-plot"] [data-slot="plot-item-swatch"]::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  height: 2px;
+  margin-top: -1px;
+  border-radius: var(--radius-pill);
+}
+
+[data-component="markdown-plot"] [data-slot="plot-item-swatch"][data-kind="point"]::before {
+  inset-inline: auto;
+  left: 50%;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  margin: 0;
+  transform: translate(-50%, -50%);
+}
+
+[data-component="markdown-plot"] [data-slot="plot-item"][data-series="0"] [data-slot="plot-item-swatch"]::before {
+  background: var(--plot-series-0);
+}
+
+[data-component="markdown-plot"] [data-slot="plot-item"][data-series="1"] [data-slot="plot-item-swatch"]::before {
+  background: var(--plot-series-1);
+}
+
+[data-component="markdown-plot"] [data-slot="plot-item"][data-series="2"] [data-slot="plot-item-swatch"]::before {
+  background: var(--plot-series-2);
+}
+
+[data-component="markdown-plot"] [data-slot="plot-item"][data-series="3"] [data-slot="plot-item-swatch"]::before {
+  background: var(--plot-series-3);
+}
+
+[data-component="markdown-plot"] [data-slot="plot-item"][data-series="4"] [data-slot="plot-item-swatch"]::before {
+  background: var(--plot-series-4);
+}
+
+[data-component="markdown-plot"] [data-slot="plot-item"][data-series="5"] [data-slot="plot-item-swatch"]::before {
+  background: var(--plot-series-5);
+}
+
+[data-component="markdown-plot"] [data-slot="plot-item-body"] {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
   min-width: 0;
 }
 
-/* PMT ISSUE [261225]: native full screen drops the card frame; the graph takes the height left by the readouts. */
-[data-component="markdown-plot"]:fullscreen {
-  /* PMT ISSUE [261225]: the function list and the readouts share the screen height, leaving the graph 1fr. */
+[data-component="markdown-plot"] [data-slot="plot-item-row"] {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+/* PMT ISSUE [261225]: the formula is a button that turns into an input; keep KaTeX on one line and scroll it. */
+[data-component="markdown-plot"] [data-slot="plot-item-label"] {
+  flex: 1;
+  min-width: 0;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: var(--font-family-mono);
+  font-size: 16px;
+  /* PMT ISSUE [261225]: fractions and roots need the taller inline box, so keep the old 1.5 formula line height and
+     let the scrolling list clip long formulas instead of the label button. */
+  line-height: 1.5;
+  text-align: left;
+  white-space: nowrap;
+  cursor: text;
+}
+
+[data-component="markdown-plot"] [data-slot="plot-item-label"]:focus-visible {
+  border-radius: var(--radius-sm);
+  outline: 2px solid var(--v2-border-border-focus);
+  outline-offset: 1px;
+}
+
+[data-component="markdown-plot"] [data-slot="plot-item-input"] {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  /* PMT ISSUE [261225]: the expression input is taller and spans the full row like the standing empty box. */
+  height: 36px;
+  box-sizing: border-box;
+  padding: 0 8px;
+  border: 1px solid var(--v2-border-border-focus);
+  border-radius: var(--radius-sm);
+  background: var(--v2-background-bg-layer-02);
+  color: var(--v2-text-text-base);
+  font-family: var(--font-family-mono);
+  font-size: 14px;
+  line-height: 20px;
+  outline: none;
+}
+
+/* PMT ISSUE [261225]: the delete button stays quiet until the row is pointed at or focused. */
+[data-component="markdown-plot"] [data-slot="plot-item-remove"] {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--v2-text-text-faint);
+  cursor: pointer;
+  opacity: 0;
+  transition:
+    opacity 120ms ease-out,
+    color 120ms ease-out,
+    background-color 120ms ease-out;
+}
+
+[data-component="markdown-plot"] [data-slot="plot-item"]:hover [data-slot="plot-item-remove"],
+[data-component="markdown-plot"] [data-slot="plot-item"]:focus-within [data-slot="plot-item-remove"] {
+  opacity: 1;
+}
+
+[data-component="markdown-plot"] [data-slot="plot-item-remove"]:hover {
+  background: var(--v2-background-bg-layer-01);
+  color: var(--v2-state-fg-danger);
+}
+
+[data-component="markdown-plot"] [data-slot="plot-item-remove"]:focus-visible {
+  outline: 2px solid var(--v2-border-border-focus);
+  outline-offset: 1px;
+  opacity: 1;
+}
+
+/* PMT ISSUE [261225]: derived variables and point coordinates read out under their row in muted mono type. */
+[data-component="markdown-plot"] [data-slot="plot-readout"] {
+  color: var(--v2-text-text-muted);
+  font-family: var(--font-family-mono);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+[data-component="markdown-plot"] [data-slot="plot-param"] {
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto auto;
-  border-radius: 0;
-  background: var(--v2-background-bg-base);
-  box-shadow: none;
+  grid-template-columns: 44px minmax(0, 1fr) 56px;
+  align-items: center;
+  gap: 6px;
 }
 
-[data-component="markdown-plot"]:fullscreen [data-slot="plot-canvas"] {
-  min-height: 0;
+[data-component="markdown-plot"] [data-slot="plot-param-name"] {
+  overflow: hidden;
+  color: var(--v2-text-text-base);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+  cursor: pointer;
 }
 
-[data-component="markdown-plot"]:fullscreen [data-slot="plot-graph"] {
-  height: 100%;
+[data-component="markdown-plot"] [data-slot="plot-param-range"] {
+  width: 100%;
+  min-width: 0;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--v2-text-text-accent);
+  cursor: pointer;
+}
+
+[data-component="markdown-plot"] [data-slot="plot-param-value"] {
+  width: 100%;
+  height: 24px;
+  box-sizing: border-box;
+  padding: 0 4px;
+  appearance: textfield;
+  border: 1px solid var(--v2-border-border-base);
+  border-radius: var(--radius-sm);
+  background: var(--v2-background-bg-layer-02);
+  color: var(--v2-text-text-base);
+  font-family: var(--font-family-mono);
+  font-size: 12px;
+  line-height: 16px;
+  text-align: right;
+}
+
+/* The native number arrows crowd the narrow value field; dragging the slider and typing cover both gestures. */
+[data-component="markdown-plot"] [data-slot="plot-param-value"]::-webkit-inner-spin-button,
+[data-component="markdown-plot"] [data-slot="plot-param-value"]::-webkit-outer-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+
+[data-component="markdown-plot"] [data-slot="plot-param-value"]:focus-visible {
+  border-color: var(--v2-border-border-focus);
+  outline: none;
+}
+
+[data-component="markdown-plot"] [data-slot="plot-errors"] {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--v2-state-fg-danger);
+  font-family: var(--font-family-sans);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+[data-component="markdown-plot"] [data-slot="plot-toolbar"] {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  padding: 6px 8px;
+  box-shadow: inset 0 0.5px 0 var(--v2-border-border-muted);
+}
+
+[data-component="markdown-plot"] [data-slot="plot-canvas"] {
+  position: relative;
+  grid-area: canvas;
+  min-width: 0;
 }
 
 [data-component="markdown-plot"] [data-slot="plot-graph"] {
@@ -60,63 +378,6 @@
 
 [data-component="markdown-plot"] [data-slot="plot-graph"][data-dragging] {
   cursor: grabbing;
-}
-
-[data-component="markdown-plot"] [data-slot="plot-grid"] {
-  fill: none;
-  stroke: var(--v2-border-border-muted);
-  stroke-width: 1;
-  shape-rendering: crispEdges;
-}
-
-[data-component="markdown-plot"] [data-slot="plot-axes"] {
-  fill: none;
-  stroke: var(--v2-border-border-strong);
-  stroke-width: 1;
-  shape-rendering: crispEdges;
-}
-
-[data-component="markdown-plot"] [data-slot="plot-tick"] {
-  fill: var(--v2-text-text-faint);
-  font-family: var(--font-family-mono);
-  font-size: 11px;
-}
-
-[data-component="markdown-plot"] [data-slot="plot-curve"] {
-  fill: none;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-[data-component="markdown-plot"] [data-slot="plot-vertical"] {
-  fill: none;
-  stroke-width: 1.5;
-  stroke-dasharray: 4 4;
-}
-
-[data-component="markdown-plot"] :is([data-slot="plot-curve"], [data-slot="plot-vertical"])[data-series="0"] {
-  stroke: var(--plot-series-0);
-}
-
-[data-component="markdown-plot"] :is([data-slot="plot-curve"], [data-slot="plot-vertical"])[data-series="1"] {
-  stroke: var(--plot-series-1);
-}
-
-[data-component="markdown-plot"] :is([data-slot="plot-curve"], [data-slot="plot-vertical"])[data-series="2"] {
-  stroke: var(--plot-series-2);
-}
-
-[data-component="markdown-plot"] :is([data-slot="plot-curve"], [data-slot="plot-vertical"])[data-series="3"] {
-  stroke: var(--plot-series-3);
-}
-
-[data-component="markdown-plot"] :is([data-slot="plot-curve"], [data-slot="plot-vertical"])[data-series="4"] {
-  stroke: var(--plot-series-4);
-}
-
-[data-component="markdown-plot"] :is([data-slot="plot-curve"], [data-slot="plot-vertical"])[data-series="5"] {
-  stroke: var(--plot-series-5);
 }
 
 /* PMT ISSUE [261225]: match the mermaid diagram's control strip in the graph's top corner; transparent until
@@ -154,160 +415,23 @@
   box-shadow: var(--v2-elevation-floating);
 }
 
-/* PMT ISSUE [261225]: the function list occupies the panel's left column beside the graph. */
-[data-component="markdown-plot"] [data-slot="plot-functions"] {
-  display: flex;
-  grid-area: functions;
-  flex-direction: column;
-  gap: 12px;
-  /* PMT ISSUE [261225]: a fixed side panel like Desmos; a content-sized column collapsed and clipped the formulas. */
-  width: 220px;
-  min-width: 0;
+/* PMT ISSUE [261225]: native full screen drops the card frame; the panel and graph share the full height. */
+[data-component="markdown-plot"]:fullscreen {
+  --plot-panel-width: 320px;
+  grid-template-rows: minmax(0, 1fr);
+  border-radius: 0;
+  background: var(--v2-background-bg-base);
+  box-shadow: none;
+}
+
+[data-component="markdown-plot"]:fullscreen [data-slot="plot-panel"] {
+  max-height: none;
+}
+
+[data-component="markdown-plot"]:fullscreen [data-slot="plot-canvas"] {
   min-height: 0;
-  padding: 12px;
-  /* PMT ISSUE [261225]: long KaTeX formulas scroll sideways inside the narrow column. */
-  overflow: auto;
-  /* PMT ISSUE [261225]: dragging the panel selected its text, and the next drag moved that selection instead of panning the graph. */
-  user-select: none;
-  -webkit-user-select: none;
-  /* PMT ISSUE [261225]: a distinct panel background and rule make the left panel read as its own region. */
-  background: var(--v2-background-bg-layer-01);
-  box-shadow: inset -0.5px 0 0 var(--v2-border-border-base);
-  /* PMT ISSUE [261225]: the rendered formulas are the panel's primary text, so use the base text color. */
-  color: var(--v2-text-text-base);
-  font-family: var(--font-family-mono);
-  /* PMT ISSUE [261225]: 12px formulas were unreadably small; 16px matches body text and KaTeX scales to ~19px. */
-  font-size: 16px;
-  line-height: 24px;
 }
 
-/* PMT ISSUE [261225]: give the formulas more room in full screen while the graph keeps the rest. */
-[data-component="markdown-plot"]:fullscreen [data-slot="plot-functions"] {
-  width: 300px;
-}
-
-[data-component="markdown-plot"] [data-slot="plot-function"] {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: 8px;
-}
-
-[data-component="markdown-plot"] [data-slot="plot-function-swatch"] {
-  flex: none;
-  width: 12px;
-  height: 2px;
-  border-radius: var(--radius-pill);
-}
-
-[data-component="markdown-plot"] [data-slot="plot-function"][data-series="0"] [data-slot="plot-function-swatch"] {
-  background: var(--plot-series-0);
-}
-
-[data-component="markdown-plot"] [data-slot="plot-function"][data-series="1"] [data-slot="plot-function-swatch"] {
-  background: var(--plot-series-1);
-}
-
-[data-component="markdown-plot"] [data-slot="plot-function"][data-series="2"] [data-slot="plot-function-swatch"] {
-  background: var(--plot-series-2);
-}
-
-[data-component="markdown-plot"] [data-slot="plot-function"][data-series="3"] [data-slot="plot-function-swatch"] {
-  background: var(--plot-series-3);
-}
-
-[data-component="markdown-plot"] [data-slot="plot-function"][data-series="4"] [data-slot="plot-function-swatch"] {
-  background: var(--plot-series-4);
-}
-
-[data-component="markdown-plot"] [data-slot="plot-function"][data-series="5"] [data-slot="plot-function-swatch"] {
-  background: var(--plot-series-5);
-}
-
-[data-component="markdown-plot"] [data-slot="plot-function-label"] {
-  min-width: 0;
-  /* PMT ISSUE [261225]: keep a KaTeX formula on one line; a formula past the column cap scrolls sideways. */
-  white-space: nowrap;
-  /* PMT ISSUE [261225]: leave room for KaTeX's taller inline boxes such as fractions. */
-  line-height: 1.5;
-}
-
-[data-component="markdown-plot"] [data-slot="plot-parameters"] {
-  display: flex;
-  /* PMT ISSUE [261225]: span both columns below the function list and the graph. */
-  grid-area: parameters;
-  flex-direction: column;
-  gap: 6px;
-  padding: 12px;
-  box-shadow: inset 0 0.5px 0 var(--v2-border-border-muted);
-}
-
-[data-component="markdown-plot"] [data-slot="plot-param"] {
-  display: grid;
-  grid-template-columns: 72px minmax(0, 1fr) 72px;
-  align-items: center;
-  gap: 8px;
-}
-
-[data-component="markdown-plot"] [data-slot="plot-param-name"] {
-  overflow: hidden;
-  color: var(--v2-text-text-base);
-  font-family: var(--font-family-mono);
-  font-size: 12px;
-  line-height: 16px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-[data-component="markdown-plot"] [data-slot="plot-param-range"] {
-  width: 100%;
-  min-width: 0;
-  height: 20px;
-  margin: 0;
-  padding: 0;
-  accent-color: var(--v2-text-text-accent);
-  cursor: pointer;
-}
-
-[data-component="markdown-plot"] [data-slot="plot-param-value"] {
-  width: 100%;
-  height: 26px;
-  box-sizing: border-box;
-  padding: 0 8px;
-  appearance: textfield;
-  border: 1px solid var(--v2-border-border-base);
-  border-radius: var(--radius-sm);
-  background: var(--v2-background-bg-layer-02);
-  color: var(--v2-text-text-base);
-  font-family: var(--font-family-mono);
-  font-size: 12px;
-  line-height: 16px;
-  text-align: right;
-}
-
-/* The native number arrows crowd the narrow value field; dragging the slider and typing cover both gestures. */
-[data-component="markdown-plot"] [data-slot="plot-param-value"]::-webkit-inner-spin-button,
-[data-component="markdown-plot"] [data-slot="plot-param-value"]::-webkit-outer-spin-button {
-  margin: 0;
-  -webkit-appearance: none;
-}
-
-[data-component="markdown-plot"] [data-slot="plot-param-value"]:focus-visible {
-  border-color: var(--v2-border-border-focus);
-  outline: none;
-}
-
-[data-component="markdown-plot"] [data-slot="plot-errors"] {
-  display: flex;
-  /* PMT ISSUE [261225]: span both columns below the function list and the graph. */
-  grid-area: errors;
-  flex-direction: column;
-  gap: 4px;
-  padding: 8px 12px;
-  box-shadow: inset 0 0.5px 0 var(--v2-border-border-muted);
-  color: var(--v2-state-fg-danger);
-  font-family: var(--font-family-sans);
-  font-size: 12px;
-  line-height: 16px;
+[data-component="markdown-plot"]:fullscreen [data-slot="plot-graph"] {
+  height: 100%;
 }

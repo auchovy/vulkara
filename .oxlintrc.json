@@ -28,6 +28,7 @@
         "packages/app/**",
         "packages/desktop/**",
         "packages/gui-plugins/**",
+        "packages/plot/**",
         "packages/vkx/src/gui/**",
         "packages/ui/**",
         "packages/session-ui/**"
@@ -59,6 +60,7 @@
         "packages/app/**",
         "packages/desktop/**",
         "packages/gui-plugins/**",
+        "packages/plot/**",
         "packages/vkx/src/gui/**",
         "packages/session-ui/**"
       ],
@@ -112,6 +114,37 @@
               {
                 "group": ["../*/*", "!../*/contract"],
                 "message": "Import another built-in plugin only through its contract.ts."
+              },
+              {
+                "regex": "\\.css$",
+                "message": "Import CSS with ?inline and contribute it with ctx.add(Style, css)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/plot/src/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "solid-js",
+                "importNames": ["createEffect", "createRenderEffect", "createComputed"],
+                "message": "GUI plugin code runs side effects through the SDK: createKeyed(source, fn, { otherwise }) per provider generation or value, createMemo or a plain function for derived values, createLatest for async data, createVisitState for per-visit state, and the handler for logic a user action causes. An escape hatch needs an oxlint-disable comment with a reason."
+              }
+            ],
+            "patterns": [
+              {
+                "regex": "^@vulkara/(app|desktop)(/|$)",
+                "message": "GUI plugins never import the app or desktop packages. Use the SDK."
+              },
+              {
+                "regex": "^@/",
+                "message": "GUI plugins never import app internals. Use the SDK."
               },
               {
                 "regex": "\\.css$",

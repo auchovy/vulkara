@@ -301,6 +301,8 @@ class Parser {
       // Implicit multiplication: `2x`, `2\pi`, `2(x + 1)`, `(x + 1)(x - 1)`, `x \sin(x)`. Closing delimiters are
       // not multiplicative: `\lfloor x \rfloor` ends its expression at `\rfloor`.
       const closesGroup = token.type === "command" && (token.value === "rfloor" || token.value === "rceil")
+
+      // PMT ISSUE [261225]: a closing floor/ceil delimiter ends the implicit product instead of multiplying again.
       if (
         !closesGroup &&
         (token.type === "number" ||

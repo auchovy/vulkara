@@ -2,15 +2,14 @@
 // variables/points. The evaluator resolves numbers and points lazily, so dragging a point can invert one coordinate
 // back to the variable it depends on (`x = 1; p = (x, 1)`), and the math is pure so it runs without a DOM.
 import {
-  CONSTANTS,
   FUNCTIONS,
-  GREEK_COMMANDS,
   POINT_FUNCTIONS,
   evaluate,
   evaluateValue,
   freeVariables,
   isPointValue,
   pointValue,
+  type EvaluationContext,
   type Expr,
   type ExpressionError,
   type PointValue,
@@ -19,8 +18,27 @@ import {
 } from "../core/expr"
 import { latexName, parseExpression, serializeExpr } from "../core/latex"
 import { solveInRange } from "../core/solve"
+// PMT ISSUE [261225]: statement splitting, ranges, ticks and formatting moved to core/syntax so the 3D engine shares them.
+import {
+  defaultRange,
+  extractRange,
+  findTopLevel,
+  isReserved,
+  NAME,
+  NAME_SOURCE,
+  normalizeLhs,
+  splitStatements,
+  type Range,
+} from "../core/syntax"
 
 export { evaluate, evaluateValue, freeVariables, isPointValue, latexName, parseExpression, pointValue, serializeExpr }
+
+// PMT ISSUE [261225]: keep the engine's public surface stable after extracting the shared syntax helpers.
+export { axisTicks, formatTick, formatValue, niceStep, splitStatements } from "../core/syntax"
+
+export type { Range, StatementLine } from "../core/syntax"
+
+// PMT ISSUE [261225]: re-export the expression types so the 2D UI and the future 3D view share one AST surface.
 export type { Expr, ExpressionError, PointValue, UserFunction, Value }
 
 const DIMENSION = 2
@@ -34,8 +52,6 @@ export type PlotError =
   | { readonly line: number; readonly kind: "value" }
   // PMT ISSUE [261225]: points have exactly two coordinates and only appear where a point is expected.
   | { readonly line: number; readonly kind: "point" }
-
-export type Range = { readonly min: number; readonly max: number; readonly step: number }
 
 export type PlotParam = Range & {
   readonly name: string
@@ -92,195 +108,12 @@ export type Plot = {
 
 export type Viewport = { readonly cx: number; readonly cy: number; readonly scale: number }
 
-export function niceStep(raw: number): number {
-  if (!(raw > 0) || !Number.isFinite(raw)) return 1
-  const power = 10 ** Math.floor(Math.log10(raw))
-  const fraction = raw / power
-
-  return (fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 5 ? 5 : 10) * power
-}
-
-/** Tick values for one axis: at most `target` intervals, at the nearest 1/2/5 × 10^n step. */
-export function axisTicks(min: number, max: number, target: number): readonly number[] {
-  const step = niceStep((max - min) / Math.max(1, target))
-  const first = Math.ceil(min / step - 1e-9)
-  const last = Math.floor(max / step + 1e-9)
-
-  if (last < first) return []
-
-  return Array.from({ length: last - first + 1 }, (_, index) => {
-    const value = Number(((first + index) * step).toPrecision(12))
-
-    return value === 0 ? 0 : value
-  })
-}
-
-/** Tick label with floating-point noise removed; `-0` reads as `0`. */
-export function formatTick(value: number): string {
-  const rounded = Number(value.toPrecision(10))
-
-  return rounded === 0 ? "0" : String(rounded)
-}
-
-/** Value readout for derived variables, with floating-point noise removed. */
-export function formatValue(value: number): string {
-  if (!Number.isFinite(value)) return "—"
-  const rounded = Number(value.toPrecision(6))
-
-  return rounded === 0 ? "0" : String(rounded)
-}
-
-function defaultRange(value: number): Range {
-  const magnitude = Number.isFinite(value) ? Math.abs(value) : 1
-  const span = Math.max(10, Math.ceil((magnitude * 2) / 10) * 10)
-
-  return { min: -span, max: span, step: niceStep((span * 2) / 200) }
-}
-
-const NUMBER_PATTERN = "[+-]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][+-]?\\d+)?"
-
-const RANGE = new RegExp(
-  `^(.*?)\\s*\\[\\s*(${NUMBER_PATTERN})\\s*,\\s*(${NUMBER_PATTERN})\\s*(?:,\\s*(${NUMBER_PATTERN})\\s*)?\\]\\s*$`,
-)
-
-function extractRange(source: string):
-  | { readonly kind: "none" }
-  | { readonly kind: "invalid" }
-  | { readonly kind: "range"; readonly source: string; readonly range: Range } {
-  if (!source.trimEnd().endsWith("]")) return { kind: "none" }
-  const match = RANGE.exec(source)
-
-  if (!match) return { kind: "invalid" }
-  const min = Number(match[2])
-  const max = Number(match[3])
-  const step = match[4] === undefined ? niceStep((max - min) / 200) : Number(match[4])
-
-  if (!Number.isFinite(min) || !Number.isFinite(max) || !Number.isFinite(step) || min >= max || step <= 0)
-    return { kind: "invalid" }
-  const expression = (match[1] ?? "").trim()
-
-  if (!expression) return { kind: "invalid" }
-
-  return { kind: "range", source: expression, range: { min, max, step } }
-}
-
-const NAME = /^[\p{L}_][\p{L}0-9_]*$/u
-
-const CALL = /^([\p{L}_][\p{L}0-9_]*)\s*\(\s*([\p{L}_][\p{L}0-9_]*)\s*\)$/u
-
-const isReserved = (name: string) =>
-  CONSTANTS.has(name) || FUNCTIONS.has(name) || POINT_FUNCTIONS.has(name)
+// PMT ISSUE [261225]: function names and parameters follow the expression lexer's name grammar.
+const CALL = new RegExp(`^(${NAME_SOURCE})\\s*\\(\\s*(${NAME_SOURCE})\\s*\\)$`, "u")
 
 const isReservedFunctionName = (name: string) => isReserved(name) || name === "x" || name === "y"
 
 const isReservedArgument = (name: string) => isReserved(name)
-
-function stripComment(line: string): string {
-  // PMT ISSUE [261225]: `%` is the LaTeX comment marker; an escaped `\%` stays in the line.
-  for (let index = 0; index < line.length; index++) {
-    if (line[index] === "%" && line[index - 1] !== "\\") return line.slice(0, index)
-  }
-
-  return line
-}
-
-function findTopLevel(text: string, target: string): number {
-  let braces = 0
-  let parens = 0
-
-  for (let index = 0; index < text.length; index++) {
-    const char = text[index] ?? ""
-
-    if (char === "\\") {
-      index++
-
-      if (/[A-Za-z]/.test(text[index] ?? "")) {
-        while (index + 1 < text.length && /[A-Za-z]/.test(text[index + 1] ?? "")) index++
-      }
-
-      continue
-    }
-
-    if (char === "{") {
-      braces++
-
-      continue
-    }
-
-    if (char === "}") {
-      braces = Math.max(0, braces - 1)
-
-      continue
-    }
-
-    if (char === "(") {
-      parens++
-
-      continue
-    }
-
-    if (char === ")") {
-      parens = Math.max(0, parens - 1)
-
-      continue
-    }
-
-    if (char === target && braces === 0 && parens === 0) return index
-  }
-
-  return -1
-}
-
-function splitTopLevel(text: string, target: string): readonly string[] {
-  const pieces: string[] = []
-  let start = 0
-
-  while (true) {
-    const offset = findTopLevel(text.slice(start), target)
-
-    if (offset === -1) break
-    pieces.push(text.slice(start, start + offset))
-    start += offset + 1
-  }
-
-  pieces.push(text.slice(start))
-
-  return pieces
-}
-
-export type StatementLine = { readonly line: number; readonly text: string }
-
-/** Splits a source into statements: one per line, and top-level `;` separates statements on the same line. */
-export function splitStatements(source: string): readonly StatementLine[] {
-  const result: StatementLine[] = []
-  const lines = source.split(/\r?\n/)
-
-  lines.forEach((raw, index) => {
-    const stripped = stripComment(raw).trim()
-
-    if (!stripped) return
-
-    for (const piece of splitTopLevel(stripped, ";")) {
-      const text = piece.trim()
-
-      if (text) result.push({ line: index + 1, text })
-    }
-  })
-
-  return result
-}
-
-function normalizeLhs(text: string): string {
-  return text
-    .replace(/\\(?:left|right|bigl?|bigr?|Bigl?|Bigr?|biggl?|biggr?)/g, "")
-    .replace(/\\operatorname\s*\{([^{}]+)\}/g, "$1")
-    .replace(/\\([A-Za-z]+)/g, (match: string, name: string) =>
-      GREEK_COMMANDS.has(name) ? name : match,
-    )
-    .replace(/([\p{L}][\p{L}0-9]*)_\{([\p{L}0-9]+)\}/gu, "$1_$2")
-    .replace(/\s+/g, " ")
-    .trim()
-}
 
 type Kind = "number" | "point"
 
@@ -354,14 +187,17 @@ function isValid(expr: Expr, context: TypeContext, local?: ReadonlyMap<string, K
     return args.every((arg) => inferType(arg, context, local) === "point" && isValid(arg, context, local))
   }
 
-  if (!context.userFunctions.has(expr.name)) return true
-  const first = args[0]
+  const custom = context.userFunctions.get(expr.name)
 
-  if (!first || args.length !== 1) return false
+  // PMT ISSUE [261225]: user functions now declare an argument list, so calls must match that count.
+  if (!custom) return true
 
-  if (inferType(first, context, local) !== "number" || !isValid(first, context, local)) return false
+  if (args.length !== custom.arguments.length) return false
 
-  return !context.invalidFunctions.has(expr.name)
+  return (
+    args.every((arg) => inferType(arg, context, local) === "number" && isValid(arg, context, local)) &&
+    !context.invalidFunctions.has(expr.name)
+  )
 }
 
 type ParsedExpression = { readonly kind: "expression"; readonly text: string; readonly expr: Expr; readonly line: number }
@@ -609,7 +445,8 @@ export function parsePlot(source: string): Plot {
     if (statement.kind !== "function") continue
 
     effectiveFunction.set(statement.name, statement)
-    userFunctions.set(statement.name, { argument: statement.argument, expr: statement.expr })
+    // PMT ISSUE [261225]: the shared UserFunction stores its arguments as a list so 3D multi-argument functions reuse it.
+    userFunctions.set(statement.name, { arguments: [statement.argument], expr: statement.expr })
   }
 
   const lastByName = new Map<string, ParsedAssignment | ParsedVertical>()
@@ -1004,6 +841,8 @@ export function parsePlot(source: string): Plot {
   const addAuto = (names: readonly string[], line: number) => {
     for (const name of names) {
       if (declaredNames.has(name) || parameterMap.has(name)) continue
+
+      // PMT ISSUE [261225]: built-in names and the graph axes never become automatic sliders.
       if (isReserved(name) || name === "x" || name === "y") continue
       addParameter({ name, value: 1, ...defaultRange(1), line })
     }
@@ -1014,6 +853,8 @@ export function parsePlot(source: string): Plot {
 
     if (!Number.isFinite(value)) {
       errors.push({ line, kind: "value" })
+      // PMT ISSUE [261225]: a constant that cannot be evaluated must not stay as a usable definition or parameter.
+      definitions.delete(name)
 
       return
     }
@@ -1095,11 +936,15 @@ export function createEnvironment(plot: Plot, overrides: ReadonlyMap<string, num
 
     if (visitingNumbers.has(name)) return Number.NaN
     visitingNumbers.add(name)
+
+    // PMT ISSUE [261225]: evaluate a derived definition with the shared number and point resolvers.
     const result = evaluateValue(definition.ast, {
       lookup: resolveNumber,
       userFunctions: plot.userFunctions,
       pointLookup: resolvePoint,
     })
+
+    // PMT ISSUE [261225]: clear the in-progress marker after evaluation so later lookups can cache it.
     visitingNumbers.delete(name)
 
     const value = isPointValue(result) ? Number.NaN : result
@@ -1119,11 +964,15 @@ export function createEnvironment(plot: Plot, overrides: ReadonlyMap<string, num
 
     if (visitingPoints.has(name)) return undefined
     visitingPoints.add(name)
+
+    // PMT ISSUE [261225]: evaluate a named point expression through the shared resolvers.
     const result = evaluateValue(expr, {
       lookup: resolveNumber,
       userFunctions: plot.userFunctions,
       pointLookup: resolvePoint,
     })
+
+    // PMT ISSUE [261225]: clear the in-progress marker after evaluation so later lookups can cache it.
     visitingPoints.delete(name)
 
     if (!isPointValue(result) || result.coords.length !== DIMENSION) return undefined
@@ -1138,18 +987,39 @@ export function createEnvironment(plot: Plot, overrides: ReadonlyMap<string, num
     pointLookup: resolvePoint,
   }
 
+  // PMT ISSUE [261225]: panning a full-screen graph samples every curve on every frame; reuse one locals map and
+  // context per argument instead of allocating them for each sample.
+  const curveContexts = new Map<
+    string,
+    { readonly locals: Map<string, number>; readonly context: EvaluationContext }
+  >()
+
+  const evaluateAt = (expr: Expr, argument: string, at: number): number => {
+    let entry = curveContexts.get(argument)
+
+    if (!entry) {
+      const locals = new Map<string, number>()
+      entry = {
+        locals,
+        context: {
+          lookup: resolveNumber,
+          locals,
+          userFunctions: plot.userFunctions,
+          pointLookup: (name) => (name === argument ? undefined : resolvePoint(name)),
+        },
+      }
+      curveContexts.set(argument, entry)
+    }
+
+    entry.locals.set(argument, at)
+    const result = evaluateValue(expr, entry.context)
+
+    return isPointValue(result) ? Number.NaN : result
+  }
+
   return {
     value: (expr) => evaluateValue(expr, context),
-    evaluateAt: (expr, argument, at) => {
-      const result = evaluateValue(expr, {
-        lookup: resolveNumber,
-        locals: new Map([[argument, at]]),
-        userFunctions: plot.userFunctions,
-        pointLookup: (name) => (name === argument ? undefined : resolvePoint(name)),
-      })
-
-      return isPointValue(result) ? Number.NaN : result
-    },
+    evaluateAt,
     number: resolveNumber,
     point: resolvePoint,
   }
@@ -1172,50 +1042,72 @@ export function resolveParameters(plot: Plot, values: ReadonlyMap<string, number
   return resolved
 }
 
+/** Receives each sampled point in pixel coordinates; `move` starts a new subpath. */
+export type CurveSink = (x: number, y: number, move: boolean) => void
+
+// PMT ISSUE [261225]: sample once and hand points to the canvas or string builders, so full-screen panning no longer
+// rebuilds an SVG path string every frame.
 /**
- * Sample one function over the viewport into an SVG path. Non-finite values and jumps that cross the whole visible
- * height from beyond the opposite edge (asymptotes such as `\tan(x)` and `\dfrac{1}{x}`) start a new subpath instead
- * of a stray near-vertical chord.
+ * Sample one function over the viewport. Non-finite values and jumps that cross the whole visible height from beyond
+ * the opposite edge (asymptotes such as `\tan(x)` and `\dfrac{1}{x}`) start a new subpath instead of a stray
+ * near-vertical chord.
  */
-export function sampleCurve(
+export function traceCurve(
   evaluateAt: (x: number) => number,
   viewport: Viewport,
   width: number,
   height: number,
-): string {
+  sink: CurveSink,
+): void {
   const { cx, cy, scale } = viewport
   const yMin = cy - height / 2 / scale
   const yMax = cy + height / 2 / scale
   const limit = height * 2
-  let path = ""
+  // PMT ISSUE [261225]: a full-screen canvas is several thousand pixels wide; cap the segment count by stepping
+  // over pixels instead of sampling every one, while still drawing both viewport edges.
+  const step = Math.max(1, Math.ceil(width / 1200))
   let drawing = false
   let previous: number | undefined
+  let px = 0
 
-  for (let px = 0; px <= width; px++) {
+  while (true) {
     const x = cx + (px - width / 2) / scale
     const y = evaluateAt(x)
 
     if (!Number.isFinite(y)) {
       drawing = false
       previous = undefined
+    } else {
+      if (previous !== undefined && ((previous > yMax && y < yMin) || (previous < yMin && y > yMax))) drawing = false
+      const py = height / 2 - (y - cy) * scale
 
-      continue
+      if (py < -limit || py > height + limit) {
+        drawing = false
+        previous = y
+      } else {
+        sink(px, py, !drawing)
+        drawing = true
+        previous = y
+      }
     }
 
-    if (previous !== undefined && ((previous > yMax && y < yMin) || (previous < yMin && y > yMax))) drawing = false
-    const py = height / 2 - (y - cy) * scale
-
-    if (py < -limit || py > height + limit) {
-      drawing = false
-      previous = y
-
-      continue
-    }
-
-    path += `${drawing ? "L" : "M"}${px},${py.toFixed(1)}`
-    drawing = true
-    previous = y
+    if (px === width) break
+    px = Math.min(width, px + step)
   }
+}
+
+/** Sample one function over the viewport into an SVG path string. */
+export function sampleCurve(
+  evaluateAt: (x: number) => number,
+  viewport: Viewport,
+  width: number,
+  height: number,
+): string {
+  let path = ""
+
+  traceCurve(evaluateAt, viewport, width, height, (px, py, move) => {
+    path += `${move ? "M" : "L"}${px},${py.toFixed(1)}`
+  })
 
   return path
 }
@@ -1257,7 +1149,8 @@ function adjustableDependencies(plot: Plot, expr: Expr): readonly string[] {
   return found
 }
 
-const roundCoordinate = (value: number) => Math.round(value * 10_000) / 10_000
+// PMT ISSUE [261225]: a dragged coordinate written back to the expression keeps at most two decimal places.
+const roundCoordinate = (value: number) => Math.round(value * 100) / 100
 
 const clampToRange = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 
@@ -1306,6 +1199,8 @@ export function dragPoint(
         const param = adjustable.get(name)
 
         if (!param) continue
+
+        // PMT ISSUE [261225]: invert this coordinate for the adjustable variable within its slider range.
         const solution = solveInRange({
           evaluate: (value) => {
             const trial = new Map(nextValues)
@@ -1322,7 +1217,8 @@ export function dragPoint(
         })
 
         if (solution === undefined) continue
-        nextValues.set(name, solution)
+        // PMT ISSUE [261225]: keep the inverted slider value at two decimals too, matching the readout precision.
+        nextValues.set(name, clampToRange(roundCoordinate(solution), param.min, param.max))
 
         break
       }

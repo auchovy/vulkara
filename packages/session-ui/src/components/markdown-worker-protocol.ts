@@ -53,6 +53,11 @@ export function markdownBlockKey(owner: string, cacheKey: string | undefined, in
   return `${owner}:${cacheKey ? `${cacheKey}:${index}` : `block:${index}`}`
 }
 
+// PMT ISSUE [261225]: code blocks get a stable identity that survives reloads and separates same-source blocks.
+export function markdownBlockId(owner: string, cacheKey: string | undefined, index: number) {
+  return cacheKey ? `${cacheKey}:${index}` : `${owner}:${index}`
+}
+
 export function applyMarkdownWorkerResponse(
   state: MarkdownWorkerState | undefined,
   response: Extract<MarkdownWorkerResponse, { type: "highlight" }>,

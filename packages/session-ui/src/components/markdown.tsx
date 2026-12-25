@@ -29,7 +29,7 @@ import {
   MarkdownWorkerUnavailableError,
   projectMarkdown,
 } from "./markdown-worker"
-import { markdownBlockKey, type MarkdownToken } from "./markdown-worker-protocol"
+import { markdownBlockId, markdownBlockKey, type MarkdownToken } from "./markdown-worker-protocol"
 import {
   getCachedMarkdown,
   getReadyMarkdown,
@@ -69,6 +69,8 @@ type RenderedBlock =
   | (MarkdownCacheEntry & { key: string; mode: Exclude<Block["mode"], "code"> })
   | {
       key: string
+      // PMT ISSUE [261225]: stable block identity passed to plugin code block content and actions.
+      id: string
       mode: "code"
       raw: string
       hash: string
@@ -259,7 +261,7 @@ function codeKind(language: string | undefined) {
   if (shellLanguages.has(value)) return "shell"
 }
 
-function applyCodeMetadata(wrapper: HTMLElement, language: string | undefined) {
+function applyCodeMetadata(wrapper: HTMLElement, language: string | undefined, id: string) {
   // Change-only writes: streaming re-enters this per delta, and a redundant setAttribute is a
   // mutation record even when the value did not move.
   if (wrapper.dataset.language !== language) {
@@ -273,6 +275,9 @@ function applyCodeMetadata(wrapper: HTMLElement, language: string | undefined) {
     if (kind) wrapper.dataset.codeKind = kind
     else delete wrapper.dataset.codeKind
   }
+
+  // PMT ISSUE [261225]: carry the stable block identity on the wrapper so the code driver keys content by block.
+  if (wrapper.dataset.markdownBlockId !== id) wrapper.dataset.markdownBlockId = id
 }
 
 type CodePlugins = { blocks: MarkdownCodeBlocks; match: MarkdownCodeBlockMatch }
@@ -297,7 +302,15 @@ function decorateCode(wrapper: HTMLElement, code: HTMLElement, complete: boolean
 
   if (!existing) codeDrivers.set(wrapper, driver)
   driver.plugins = plugins
-  driver.dispatch({ type: "sync", language, source: code.textContent ?? "", complete, match: plugins?.match })
+  driver.dispatch({
+    type: "sync",
+    // PMT ISSUE [261225]: pass the block identity through the sync event to the code decoration machine.
+    id: wrapper.dataset.markdownBlockId ?? "",
+    language,
+    source: code.textContent ?? "",
+    complete,
+    match: plugins?.match,
+  })
 }
 
 // Matches the language the worker's parser puts in a block's class, so streamed and completed blocks agree.
@@ -896,10 +909,17 @@ export function Markdown(
           const cached = completedCode.get(blockKey)
 
           if (block.complete && cached?.raw === block.raw) return cached
+
           const result = await code(block.src, block.language, blockKey, block.complete)
+
+          // PMT ISSUE [261225]: count code blocks in document order so the id matches static full renders.
+          const codeIndex = src.projection.blocks
+            .slice(0, index)
+            .filter((entry) => entry.mode === "code").length
 
           const rendered = {
             key: blockKey,
+            id: markdownBlockId(owner, src.key, codeIndex),
             mode: block.mode,
             raw: block.raw,
             hash: String(block.raw.length),
@@ -1122,7 +1142,19 @@ export function Markdown(
       const check =
         renderedBlocks[index] === block && current instanceof HTMLDivElement
           ? inlineCodeChecks.get(current)?.pending
-          : updateBlock(container, index, block, labels, plugins, sessionLinks, lifetime.signal, localFileExists, projectExists)
+          : updateBlock(
+              container,
+              index,
+              block,
+              labels,
+              plugins,
+              sessionLinks,
+              lifetime.signal,
+              localFileExists,
+              projectExists,
+              // PMT ISSUE [261225]: static code blocks use the same document-order id as streamed code blocks.
+              (codeIndex) => markdownBlockId(owner, local.cacheKey, codeIndex),
+            )
 
       return check ? [check] : []
     })
@@ -1263,6 +1295,12 @@ function pendingBlocks(
 
       return {
         key,
+        // PMT ISSUE [261225]: pending code blocks already carry their document-order identity.
+        id: markdownBlockId(
+          owner,
+          cacheKey,
+          projection.blocks.slice(0, index).filter((entry) => entry.mode === "code").length,
+        ),
         mode: next.mode,
         raw: next.raw,
         hash: String(next.raw.length),
@@ -1340,6 +1378,8 @@ function updateBlock(
   signal: AbortSignal,
   localFileExists?: MarkdownLocalFileExists,
   projectExists?: (directory: string) => boolean,
+  // PMT ISSUE [261225]: the static Markdown path numbers its code blocks with the same identity scheme.
+  codeId: (index: number) => string = () => "",
 ) {
   const current = container.children[index]
 
@@ -1409,7 +1449,7 @@ function updateBlock(
   }
 
   if (block.mode !== "live") {
-    next.querySelectorAll<HTMLElement>("pre > code").forEach((code) => {
+    next.querySelectorAll<HTMLElement>("pre > code").forEach((code, codeIndex) => {
       const pre = code.parentElement!
       const wrapper = document.createElement("div")
       wrapper.dataset.component = "markdown-code"
@@ -1418,6 +1458,7 @@ function updateBlock(
         Array.from(code.classList)
           .find((name) => name.startsWith("language-"))
           ?.slice(9),
+        codeId(codeIndex),
       )
       pre.replaceWith(wrapper)
       wrapper.appendChild(pre)
@@ -1471,7 +1512,7 @@ function updateCodeBlock(
   if (code instanceof HTMLElement) {
     const wrapper = code.closest('[data-component="markdown-code"]')
 
-    if (wrapper instanceof HTMLElement) applyCodeMetadata(wrapper, block.language)
+    if (wrapper instanceof HTMLElement) applyCodeMetadata(wrapper, block.language, block.id)
 
     if (code.className !== `language-${block.language}`) code.className = `language-${block.language}`
     const tokens = [...block.stable, ...block.unstable]
@@ -1513,7 +1554,7 @@ function updateCodeBlock(
 
   const wrapper = document.createElement("div")
   wrapper.setAttribute("data-component", "markdown-code")
-  applyCodeMetadata(wrapper, block.language)
+  applyCodeMetadata(wrapper, block.language, block.id)
   const pre = document.createElement("pre")
   pre.className = "highlights"
   const codeElement = document.createElement("code")

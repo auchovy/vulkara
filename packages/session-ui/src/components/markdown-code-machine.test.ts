@@ -9,7 +9,7 @@ import {
 } from "./markdown-code-machine"
 
 const sync = (source: string, complete: boolean, language = "mermaid") =>
-  ({ type: "sync", language, source, complete, match: undefined }) as const
+  ({ type: "sync", id: "block", language, source, complete, match: undefined }) as const
 
 function run(events: CodeDecorationEvent[], state = INITIAL_CODE_DECORATION_STATE) {
   return events.reduce(
@@ -34,6 +34,7 @@ describe("markdown code decoration", () => {
 
     const first = transitionCodeDecoration(INITIAL_CODE_DECORATION_STATE, {
       type: "sync",
+      id: "block",
       language: "ts",
       source: "const a",
       complete: false,
@@ -42,6 +43,7 @@ describe("markdown code decoration", () => {
 
     const second = transitionCodeDecoration(first.state, {
       type: "sync",
+      id: "block",
       language: "ts",
       source: "const a = 1",
       complete: false,
@@ -131,6 +133,7 @@ describe("markdown code decoration", () => {
 
     const plugin = transitionCodeDecoration(pending.state, {
       type: "sync",
+      id: "block",
       language: "mermaid",
       source: "flowchart LR\nA --> B\n",
       complete: true,
@@ -138,7 +141,11 @@ describe("markdown code decoration", () => {
     })
 
     expect(plugin.effects).toEqual([
-      { type: "mount-plugin", attempt: 2, block: { code: "flowchart LR\nA --> B", language: "mermaid" } },
+      {
+        type: "mount-plugin",
+        attempt: 2,
+        block: { id: "block", code: "flowchart LR\nA --> B", language: "mermaid" },
+      },
     ])
     const late = transitionCodeDecoration(plugin.state, { type: "mermaid.resolved", attempt: 1, svg: "<svg />" })
 
@@ -155,7 +162,7 @@ describe("markdown code decoration", () => {
 
   test("keeps the code after plugin content fails until the block changes", () => {
     const match = claim("chart")
-    const event = { type: "sync", language: "chart", source: "x", complete: true, match } as const
+    const event = { type: "sync", id: "block", language: "chart", source: "x", complete: true, match } as const
     const mounted = transitionCodeDecoration(INITIAL_CODE_DECORATION_STATE, event)
     const failed = transitionCodeDecoration(mounted.state, { type: "plugin.failed", attempt: 1 })
     const stale = transitionCodeDecoration(failed.state, { type: "plugin.failed", attempt: 1 })
@@ -164,7 +171,11 @@ describe("markdown code decoration", () => {
     expect(stale.state).toBe(failed.state)
     expect(transitionCodeDecoration(failed.state, event).state).toBe(failed.state)
     expect(transitionCodeDecoration(failed.state, { ...event, source: "y" }).effects).toEqual([
-      { type: "mount-plugin", attempt: 2, block: { code: "y", language: "chart" } },
+      { type: "mount-plugin", attempt: 2, block: { id: "block", code: "y", language: "chart" } },
+    ])
+    // PMT ISSUE [261225]: the same source in another block remounts, so per-block plugin state stays separate.
+    expect(transitionCodeDecoration(failed.state, { ...event, id: "other" }).effects).toEqual([
+      { type: "mount-plugin", attempt: 2, block: { id: "other", code: "x", language: "chart" } },
     ])
   })
 
@@ -173,6 +184,7 @@ describe("markdown code decoration", () => {
 
     const streaming = transitionCodeDecoration(INITIAL_CODE_DECORATION_STATE, {
       type: "sync",
+      id: "block",
       language: "chart",
       source: "x",
       complete: false,
@@ -184,10 +196,12 @@ describe("markdown code decoration", () => {
 
   test("mounts actions for a complete block and moves them when it changes", () => {
     const match = { render: new Set<string>(), actions: new Set(["sql"]) }
-    const event = { type: "sync", language: "sql", source: "select 1\n", complete: true, match } as const
+    const event = { type: "sync", id: "block", language: "sql", source: "select 1\n", complete: true, match } as const
     const mounted = transitionCodeDecoration(INITIAL_CODE_DECORATION_STATE, event)
 
-    expect(mounted.effects).toEqual([{ type: "mount-actions", block: { code: "select 1", language: "sql" } }])
+    expect(mounted.effects).toEqual([
+      { type: "mount-actions", block: { id: "block", code: "select 1", language: "sql" } },
+    ])
     expect(transitionCodeDecoration(mounted.state, event).state).toBe(mounted.state)
     expect(transitionCodeDecoration(mounted.state, { ...event, match: undefined }).effects).toEqual([
       { type: "clear-actions" },
@@ -199,6 +213,7 @@ describe("markdown code decoration", () => {
 
     const mounted = transitionCodeDecoration(INITIAL_CODE_DECORATION_STATE, {
       type: "sync",
+      id: "block",
       language: "chart",
       source: "x",
       complete: true,

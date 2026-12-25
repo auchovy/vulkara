@@ -2,6 +2,8 @@ import type { MarkdownCodeBlock, MarkdownCodeBlockMatch } from "../context/markd
 
 /** A complete block as plugin content or actions received it; another key means the content must mount again. */
 export type CodeBlockKey = {
+  // PMT ISSUE [261225]: the block identity drives remounts so same-source blocks never share plugin state.
+  readonly id: string
   readonly match: MarkdownCodeBlockMatch
   readonly language: string
   readonly source: string
@@ -40,6 +42,8 @@ export type CodeDecorationState =
 export type CodeDecorationEvent =
   | {
       readonly type: "sync"
+      // PMT ISSUE [261225]: carry the block identity with every sync so the machine keys content by block.
+      readonly id: string
       readonly language: string
       readonly source: string
       readonly complete: boolean
@@ -117,7 +121,7 @@ function sync(state: CodeDecorationState, event: Sync, declined: CodeBlockKey | 
       ? undefined
       : state.actions && sameBlock(state.actions, event)
         ? state.actions
-        : { match, language: event.language, source: event.source }
+        : { id: event.id, match, language: event.language, source: event.source }
 
   if (match && claimed && event.complete && !failed) {
     if (state.status === "plugin" && sameBlock(state.plugin, event)) return keep(state, actions, failed)
@@ -125,7 +129,7 @@ function sync(state: CodeDecorationState, event: Sync, declined: CodeBlockKey | 
     return {
       status: "plugin",
       attempts: state.attempts + 1,
-      plugin: { match, language: event.language, source: event.source },
+      plugin: { id: event.id, match, language: event.language, source: event.source },
       actions,
     }
   }
@@ -192,9 +196,14 @@ function settle(state: CodeDecorationState, next: CodeDecorationState): CodeDeco
 }
 
 function block(key: CodeBlockKey): MarkdownCodeBlock {
-  return { code: key.source.replace(/\n$/, ""), language: key.language }
+  return { id: key.id, code: key.source.replace(/\n$/, ""), language: key.language }
 }
 
-function sameBlock(key: CodeBlockKey, event: Pick<Sync, "match" | "language" | "source">) {
-  return key.match === event.match && key.language === event.language && key.source === event.source
+function sameBlock(key: CodeBlockKey, event: Pick<Sync, "id" | "match" | "language" | "source">) {
+  return (
+    key.id === event.id &&
+    key.match === event.match &&
+    key.language === event.language &&
+    key.source === event.source
+  )
 }
