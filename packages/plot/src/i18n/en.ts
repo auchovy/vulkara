@@ -1,6 +1,8 @@
 // PMT ISSUE [261225]: English copy for the plot code block: graph controls, expression editing, parameters and line errors.
 export default {
   graph: "Function graph. Drag to pan, scroll to zoom.",
+  // PMT ISSUE [261225]: describe the 3D viewport's orbit gestures.
+  graph3d: "3D graph. Drag to orbit, scroll to zoom.",
   zoomIn: "Zoom in",
   zoomOut: "Zoom out",
   resetView: "Reset view",
@@ -12,6 +14,9 @@ export default {
   // PMT ISSUE [261225]: copy for the editable expression panel and draggable points.
   add: "Add expression",
   remove: "Remove expression",
+  // PMT ISSUE [261225]: the eye button toggles whether a formula's graph is drawn.
+  hide: "Hide expression",
+  show: "Show expression",
   edit: "Edit expression",
   placeholder: "Type LaTeX",
   copy: "Copy LaTeX source",

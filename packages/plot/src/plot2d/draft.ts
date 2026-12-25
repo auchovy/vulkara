@@ -7,6 +7,9 @@ export const PlotDraft = Schema.Struct({
   items: Schema.Array(Schema.Struct({ latex: Schema.String })),
   // PMT ISSUE [261225]: persist parameter overrides with the expressions, so slider and dragged values survive reopening.
   values: Schema.Record(Schema.String, Schema.Number),
+  // PMT ISSUE [261225]: persist hidden formulas as one-based row numbers so reopening restores the eye state; older
+  // drafts without this field fall back to the empty initial array.
+  hidden: Schema.Array(Schema.Number),
 })
 
 export type PlotDraftValue = typeof PlotDraft.Type
@@ -34,5 +37,5 @@ export function openDraft(
   // PMT ISSUE [261225]: the host's stable block id keeps same-source blocks in one message on separate drafts.
   const key = `draft:${hash(sessionKey ?? "shared")}:${hash(blockId)}:${hash(source)}:${source.length}`
 
-  return storage.store(key, { schema: PlotDraft, initial: { items: [], values: {} } })
+  return storage.store(key, { schema: PlotDraft, initial: { items: [], values: {}, hidden: [] } })
 }

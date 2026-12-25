@@ -240,6 +240,49 @@
   outline: none;
 }
 
+/* PMT ISSUE [261225]: every formula row carries an eye button that stays visible so a hidden row can be shown again;
+   the slashed icon marks rows whose graph is off. */
+[data-component="markdown-plot"] [data-slot="plot-item-eye"] {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  /* PMT ISSUE [261225]: the eye now leads the formula row, so it centres on that first line with align-items. */
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--v2-text-text-faint);
+  cursor: pointer;
+  transition:
+    color 120ms ease-out,
+    background-color 120ms ease-out;
+}
+
+[data-component="markdown-plot"] [data-slot="plot-item-eye"]:hover {
+  background: var(--v2-background-bg-layer-01);
+  color: var(--v2-text-text-base);
+}
+
+[data-component="markdown-plot"] [data-slot="plot-item-eye"][data-hidden] {
+  color: var(--v2-text-text-muted);
+}
+
+[data-component="markdown-plot"] [data-slot="plot-item-eye"]:focus-visible {
+  outline: 2px solid var(--v2-border-border-focus);
+  outline-offset: 1px;
+}
+
+/* PMT ISSUE [261225]: a hidden row dims its formula, swatch, slider and readouts without removing the controls. */
+[data-component="markdown-plot"] [data-slot="plot-item"][data-hidden] [data-slot="plot-item-label"],
+[data-component="markdown-plot"] [data-slot="plot-item"][data-hidden] [data-slot="plot-item-swatch"],
+[data-component="markdown-plot"] [data-slot="plot-item"][data-hidden] [data-slot="plot-param"],
+[data-component="markdown-plot"] [data-slot="plot-item"][data-hidden] [data-slot="plot-readout"] {
+  opacity: 0.4;
+}
+
 /* PMT ISSUE [261225]: the delete button stays quiet until the row is pointed at or focused. */
 [data-component="markdown-plot"] [data-slot="plot-item-remove"] {
   display: inline-flex;

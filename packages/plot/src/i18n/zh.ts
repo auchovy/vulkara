@@ -1,6 +1,8 @@
 // PMT ISSUE [261225]: Chinese copy for the plot code block: graph controls, expression editing, parameters and line errors.
 export default {
   graph: "函数图像。拖动平移，滚轮缩放。",
+  // PMT ISSUE [261225]: 3D 视图的旋转与缩放手势说明。
+  graph3d: "三维图像。拖动旋转，滚轮缩放。",
   zoomIn: "放大",
   zoomOut: "缩小",
   resetView: "重置视图",
@@ -12,6 +14,9 @@ export default {
   // PMT ISSUE [261225]: 可编辑表达式面板与可拖动点的文案。
   add: "添加表达式",
   remove: "删除表达式",
+  // PMT ISSUE [261225]: 眼睛按钮用于切换公式图形的显示与隐藏。
+  hide: "隐藏表达式",
+  show: "显示表达式",
   edit: "编辑表达式",
   placeholder: "输入 LaTeX",
   copy: "复制 LaTeX 源码",
