@@ -37,6 +37,12 @@ Every stage that opens with visible body text starts with a step-title tag on it
 - Write code the way you imagine Linus Torvalds would. If Linus saw your code and there was a problem, would he yell at you? Keep reworking it until he wouldn't.
 - When you design, imagine you are a design master who pursues extreme aesthetics. When you are done, check your own work: are you satisfied with what you see? Keep revising until you are.
 
+# Code Change Records
+
+- Every modification or refactor MUST add a `// PMT ISSUE [yyMMdd]: <requirement and reason>` comment immediately above the exact changed code line. Never place it only above the enclosing function or file. `yyMMdd` is the date the change is made, for example `// PMT ISSUE [261212]: ...`.
+- The comment states the user's requirement and why the change was made. When the same code changes again later, add a new dated `// PMT ISSUE [yyMMdd]: ...` comment for that change rather than replacing the earlier rationale, so repeated edits keep a readable reason-and-timeline record.
+- Never skip this comment for small fixes, cleanups, or refactors.
+
 # Communication
 
 - You must conduct all visible reasoning, planning, decision records, and explanations in Chinese.
