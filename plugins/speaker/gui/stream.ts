@@ -39,6 +39,10 @@ export function createStreamView(stage: HTMLElement, analyser: AnalyserNode): St
     }
   }
 
+  // 等待连接期间外部会直接写占位文案；视图接管后先清掉，否则不属于字符渲染的文本会一直残留。
+  textEl.textContent = ""
+  textEl.dataset.empty = "true"
+
   const wave = new Uint8Array(analyser.fftSize)
   let width = 0
   let height = 0
