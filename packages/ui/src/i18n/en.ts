@@ -67,6 +67,12 @@ const source = {
   "ui.sessionTurn.steps.hide": "Hide steps",
   "ui.sessionTurn.summary.response": "Response",
   "ui.sessionTurn.diff.showMore": "Show more changes ({{count}})",
+  // PMT ISSUE [261225]: the answer's output list names every file the turn produced or changed.
+  "ui.sessionTurn.outputs.count.one": "{{count}} output",
+  "ui.sessionTurn.outputs.count.other": "{{count}} outputs",
+  // PMT ISSUE [261225]: each output row shows whether the turn created the file or changed one that already existed.
+  "ui.sessionTurn.outputs.added": "New",
+  "ui.sessionTurn.outputs.modified": "Modified",
   "ui.sessionTurn.diffs.changed.one": "{{count}} Changed file",
   "ui.sessionTurn.diffs.changed.other": "{{count}} Changed files",
   "ui.sessionTurn.diffs.showAll": "Show all",

@@ -206,6 +206,8 @@ export interface ChangedFile {
   readonly path: string
   readonly additions: number
   readonly deletions: number
+  // PMT ISSUE [261225]: the answer's output list marks whether a turn created the file or changed an existing one.
+  readonly status: "added" | "modified"
 }
 
 export interface Snapshot {

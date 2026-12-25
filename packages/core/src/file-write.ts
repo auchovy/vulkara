@@ -22,6 +22,11 @@ export interface Written extends FileMutation.TextWriteResult {
   readonly formatted?: string
 }
 
+// PMT ISSUE [261225]: the write tool needs the whole-file diff under the answer's output list, without a post-write read.
+export interface WrittenFile extends Written {
+  readonly files: readonly FileDiff.Info[]
+}
+
 export interface Interface {
   /** Resolve a file to write and obtain external-directory approval. */
   readonly target: (
@@ -40,11 +45,12 @@ export interface Interface {
     content: string,
   ) => Effect.Effect<Written, Environment.NotFound | Environment.WrongKind | Environment.Failed>
   /** Resolve, approve, write and format a whole file. */
+  // PMT ISSUE [261225]: report the files a write changed so the answer can list its outputs like edit does.
   readonly write: (
     input: WriteInput,
     context: FileAccess.Invocation,
   ) => Effect.Effect<
-    Written,
+    WrittenFile,
     Environment.NotFound | Environment.WrongKind | Environment.Failed | Permission.Error | SessionErrors.NotFoundError
   >
 }
@@ -92,12 +98,22 @@ const layer = Layer.effect(
     const write = Effect.fn("FileWrite.write")(function* (input: WriteInput, context: FileAccess.Invocation) {
       const resolved = yield* target(input.path, context)
       const current = yield* FileMutation.readOptionalText(environment.files, resolved.absolute)
-      yield* authorize(
-        resolved,
-        context,
-        fileDiff(resolved.resource, current?.text ?? "", Bom.split(input.content).text, current ? "modified" : "added"),
+      // PMT ISSUE [261225]: keep the approval preview to reuse as the final diff when no formatter changes the file.
+      const preview = fileDiff(
+        resolved.resource,
+        current?.text ?? "",
+        Bom.split(input.content).text,
+        current ? "modified" : "added",
       )
-      return yield* commit(resolved, input.content)
+      yield* authorize(resolved, context, preview)
+      // PMT ISSUE [261225]: type the commit result as Written so optional formatter output is readable here.
+      const result: Written = yield* commit(resolved, input.content)
+      // PMT ISSUE [261225]: the formatted text replaces the preview diff; no extra read is needed for an unformatted write.
+      const files =
+        result.formatted === undefined
+          ? [preview]
+          : [fileDiff(resolved.resource, current?.text ?? "", result.formatted, preview.status)]
+      return { ...result, files } satisfies WrittenFile
     })
 
     return Service.of({ target, authorize, commit, write })

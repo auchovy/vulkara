@@ -1803,7 +1803,7 @@ function FoldChild(props: {
   )
 }
 
-/** Under an answer: the files its turn changed, from the turn diff once loaded, else its edit steps' recorded files. */
+/** Under an answer: the files its turn produced, from the turn diff once loaded, else its steps' recorded files. */
 const NO_FILES: readonly ChangedFile[] = []
 
 function TurnChanges(props: {
@@ -1832,30 +1832,41 @@ function TurnChanges(props: {
   const files = createMemo<readonly ChangedFile[]>(() => {
     const source = data?.turnDiff
     const value = request()
+    const own = recorded()
 
-    if (!source || !value) return recorded()
+    if (!source || !value) return own
 
     const rows = source.get(value)
 
-    if (!rows) return NO_FILES
+    if (!rows) return own
 
     // A turn diff compares whole-workspace snapshots, so it also lists files other sessions wrote to the same
-    // workspace while this turn ran. The answer lists only the files its own steps recorded.
-    const paths = new Set(recorded().map((file) => file.path))
+    // workspace while this turn ran. The answer lists only the files its own steps recorded, preferring the
+    // turn diff's counts where it has the file and keeping recorded rows the diff left out.
+    const refined = new Map(
+      rows
+        // PMT ISSUE [261225]: the output list names files produced or changed, not files deleted by the turn.
+        .filter((file) => changedFileDiff(file) && file.status !== "deleted")
+        .map((file) => [
+          file.file,
+          {
+            path: file.file,
+            additions: file.additions,
+            deletions: file.deletions,
+            // PMT ISSUE [261225]: carry whether the file is new so the output row can mark it as added or modified.
+            status: file.status === "added" ? ("added" as const) : ("modified" as const),
+          } satisfies ChangedFile,
+        ]),
+    )
 
-    return rows
-      .filter((file) => changedFileDiff(file) && paths.has(file.file))
-      .map((file) => ({
-        path: file.file,
-        additions: file.additions,
-        deletions: file.deletions,
-      }))
+    return own.map((file) => refined.get(file.path) ?? file)
   })
 
   return (
     <Show when={files().length > 0}>
       <div data-slot="answer-changes">
-        <div data-slot="answer-changes-heading">{i18n.plural("ui.sessionTurn.diffs.changed", files().length)}</div>
+        {/* PMT ISSUE [261225]: the block under the answer is the turn's output list, covering every produced or changed file. */}
+        <div data-slot="answer-changes-heading">{i18n.plural("ui.sessionTurn.outputs.count", files().length)}</div>
         <div data-slot="answer-changes-list">
           <For each={files()}>
             {(file) => (
@@ -1876,6 +1887,10 @@ function TurnChanges(props: {
                     )}
                   </Show>
                   <span data-slot="answer-change-filename">{getFilename(file.path)}</span>
+                </span>
+                {/* PMT ISSUE [261225]: mark whether this turn created the file or changed an existing one. */}
+                <span data-slot="answer-change-status" data-status={file.status}>
+                  {i18n.t(file.status === "added" ? "ui.sessionTurn.outputs.added" : "ui.sessionTurn.outputs.modified")}
                 </span>
                 <span data-slot="answer-change-stats">
                   <DiffChanges changes={{ additions: file.additions, deletions: file.deletions }} />

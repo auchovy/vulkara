@@ -935,7 +935,7 @@
   color: var(--answer-ink-tertiary);
 }
 
-/* The files a turn changed, under its closing answer. A hairline separates the list from the prose without
+/* The files a turn produced or changed, under its closing answer. A hairline separates the list from the prose without
    boxing it in; each row is its own target, so the whole row answers a click and shows where it leads. */
 .answer-scope [data-slot="answer-changes"] {
   margin-top: 16px;
@@ -1028,6 +1028,23 @@
   overflow: hidden;
   text-overflow: ellipsis;
   color: var(--answer-ink);
+}
+
+/* PMT ISSUE [261225]: the output rows mark new files apart from modified ones without adding a column of noise. */
+.answer-scope [data-slot="answer-change-status"] {
+  flex-shrink: 0;
+  padding: 0 4px;
+  border-radius: var(--radius-sm);
+  background-color: color-mix(in srgb, var(--answer-ink) 6%, transparent);
+  color: var(--answer-ink-tertiary);
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.answer-scope [data-slot="answer-change-status"][data-status="added"] {
+  background-color: color-mix(in srgb, var(--v2-state-fg-success) 10%, transparent);
+  color: var(--v2-state-fg-success);
 }
 
 .answer-scope [data-slot="answer-change-stats"] {

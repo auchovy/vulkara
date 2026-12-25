@@ -486,7 +486,14 @@ function reuseChanges(previous: readonly ChangedFile[] | undefined, next: Change
   const files = next.map((file, index) => {
     const old = previous[index]
 
-    if (!old || old.path !== file.path || old.additions !== file.additions || old.deletions !== file.deletions) {
+    if (
+      !old ||
+      old.path !== file.path ||
+      old.additions !== file.additions ||
+      old.deletions !== file.deletions ||
+      // PMT ISSUE [261225]: a file changing from modified to added must rebuild its row so the output badge updates.
+      old.status !== file.status
+    ) {
       same = false
 
       return file
@@ -498,15 +505,46 @@ function reuseChanges(previous: readonly ChangedFile[] | undefined, next: Change
   return same ? previous : files
 }
 
+// PMT ISSUE [261225]: fold one step's file change into the turn's outputs; deleted files leave the output list.
+function recordChange(
+  changed: Map<string, ChangedFile>,
+  file: string,
+  status: "added" | "deleted" | "modified",
+  additions: number,
+  deletions: number,
+) {
+  if (status === "deleted") {
+    changed.delete(file)
+
+    return
+  }
+
+  const previous = changed.get(file)
+  changed.set(file, {
+    path: file,
+    additions: (previous?.additions ?? 0) + additions,
+    deletions: (previous?.deletions ?? 0) + deletions,
+    // Once created during this turn, later edits still describe a new file.
+    status: previous?.status === "added" || status === "added" ? "added" : "modified",
+  })
+}
+
 /**
- * The files a turn changed, summed per path, read from the tool results that recorded them. This runs once
- * per projection over the turn's own rows; a per-row component would rescan the whole transcript each time.
+ * The files a turn produced or changed, summed per path, read from its steps' snapshot stats. Steps without
+ * stats fall back to the tool results that recorded their files. This runs once per projection over the turn's
+ * own rows; a per-row component would rescan the whole transcript each time.
  */
-function turnChanges(nodes: readonly TimelineNode[], turn: number): ChangedFile[] {
-  const changed = new Map<string, ChangedFile>()
+function turnChanges(
+  nodes: readonly TimelineNode[],
+  turn: number,
+  stats: ReadonlyMap<string, ChangedFile> | undefined,
+  statsFiles: ReadonlyMap<string, ReadonlySet<string>>,
+): ChangedFile[] {
+  const changed = new Map(stats)
 
   for (const node of nodes) {
     if (node.turn !== turn || node.hidden || node.payload.kind !== "tool") continue
+    const covered = node.messageID === undefined ? undefined : statsFiles.get(node.messageID)
     const metadata = "metadata" in node.payload.tool.state ? node.payload.tool.state.metadata : undefined
 
     if (!Array.isArray(metadata?.files)) continue
@@ -514,12 +552,9 @@ function turnChanges(nodes: readonly TimelineNode[], turn: number): ChangedFile[
     for (const diff of metadata.files) {
       if (!changedFileDiff(diff)) continue
 
-      const file = changed.get(diff.file) ?? { path: diff.file, additions: 0, deletions: 0 }
-      changed.set(diff.file, {
-        path: file.path,
-        additions: file.additions + diff.additions,
-        deletions: file.deletions + diff.deletions,
-      })
+      // PMT ISSUE [261225]: snapshot stats cover only files the snapshot tracked; ignored or oversized files still come from the tool.
+      if (covered?.has(diff.file)) continue
+      recordChange(changed, diff.file, diff.status, diff.additions, diff.deletions)
     }
   }
 
@@ -564,6 +599,9 @@ export function projectTimeline(
   const turns = new Map<number, TimelineTurn>()
   const changes = new Map<number, readonly ChangedFile[]>()
   const nodes: TimelineNode[] = []
+  // PMT ISSUE [261225]: snapshot stats are stored on each step, so turns can list every produced file without content copies.
+  const statsChanges = new Map<number, Map<string, ChangedFile>>()
+  const statsFiles = new Map<string, Set<string>>()
   const stepTitles = new Map<string, { title: string; streaming: boolean }>()
   let current: TurnDraft | undefined
   /** What the previous step injected, so an unchanged baseline is not reported as a new event. */
@@ -717,6 +755,23 @@ export function projectTimeline(
     }
 
     const streaming = message.time.completed === undefined
+
+    // PMT ISSUE [261225]: use the step's persisted snapshot stats as its output list; skip previews for the files it already covers.
+    const stats = message.snapshot?.stats
+
+    if (stats) {
+      const covered = new Set<string>()
+
+      statsFiles.set(message.id, covered)
+      const changed = statsChanges.get(draft.turn) ?? new Map<string, ChangedFile>()
+
+      statsChanges.set(draft.turn, changed)
+
+      for (const stat of stats) {
+        covered.add(stat.file)
+        recordChange(changed, stat.file, stat.status, stat.additions, stat.deletions)
+      }
+    }
 
     // Each message is a step of the turn; the reader sees only the last step's failure.
     supersede(draft)
@@ -1154,7 +1209,14 @@ export function projectTimeline(
         elapsedMs,
       }),
     )
-    changes.set(draft.turn, reuseChanges(previous?.changes.get(draft.turn), turnChanges(draft.nodes, draft.turn)))
+    // PMT ISSUE [261225]: read the turn's outputs from snapshot stats first, with tool metadata for steps without snapshots.
+    changes.set(
+      draft.turn,
+      reuseChanges(
+        previous?.changes.get(draft.turn),
+        turnChanges(draft.nodes, draft.turn, statsChanges.get(draft.turn), statsFiles),
+      ),
+    )
   }
 
   return {

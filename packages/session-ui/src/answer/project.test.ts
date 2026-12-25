@@ -1250,13 +1250,83 @@ describe("answer projection", () => {
 
     // One path counts once per turn, summed across every step that recorded it.
     expect(before.changes.get(1)).toEqual([
-      { path: "src/a.ts", additions: 5, deletions: 1 },
-      { path: "src/b.ts", additions: 1, deletions: 4 },
+      // PMT ISSUE [261225]: output rows also carry whether the turn added or modified the file.
+      { path: "src/a.ts", additions: 5, deletions: 1, status: "modified" },
+      { path: "src/b.ts", additions: 1, deletions: 4, status: "modified" },
     ])
 
     const after = projectTimeline([user("msg_1", "go", 1), assistant("msg_2", 2, [...rows, text("more")], 10)], before)
 
     expect(after.changes.get(1)).toBe(before.changes.get(1))
+  })
+
+  test("lists produced files from step snapshot stats without double counting tool previews", () => {
+    const edit = (id: string, file: string, status: "added" | "modified", additions: number): Content => ({
+      type: "tool",
+      id,
+      name: "edit",
+      state: {
+        status: "completed",
+        input: { filePath: file },
+        content: [{ type: "text", text: "ok" }],
+        metadata: { files: [{ file, patch: "", additions, deletions: 0, status }] },
+      },
+      time: { created: 2, completed: 3 },
+    })
+
+    const step = {
+      ...assistant(
+        "msg_2",
+        2,
+        [edit("tool_1", "cube.obj", "modified", 99), edit("tool_2", "dist/out.log", "added", 7)],
+        10,
+      ),
+      snapshot: {
+        stats: [
+          { file: "cube.obj", status: "added", additions: 12, deletions: 0 },
+          { file: "src/a.ts", status: "modified", additions: 2, deletions: 1 },
+          { file: "src/gone.ts", status: "deleted", additions: 0, deletions: 5 },
+        ],
+      },
+    } satisfies SessionMessageInfo
+
+    const snapshot = projectTimeline([user("msg_1", "go", 1), step])
+
+    expect(snapshot.changes.get(1)).toEqual([
+      { path: "cube.obj", additions: 12, deletions: 0, status: "added" },
+      { path: "src/a.ts", additions: 2, deletions: 1, status: "modified" },
+      // PMT ISSUE [261225]: an ignored file omitted from snapshot stats still comes from the tool's recorded diff.
+      { path: "dist/out.log", additions: 7, deletions: 0, status: "added" },
+    ])
+  })
+
+  test("falls back to tool metadata for a step that recorded no snapshot stats", () => {
+    const edit = (id: string, file: string, status: "added" | "modified", additions: number): Content => ({
+      type: "tool",
+      id,
+      name: "edit",
+      state: {
+        status: "completed",
+        input: { filePath: file },
+        content: [{ type: "text", text: "ok" }],
+        metadata: { files: [{ file, patch: "", additions, deletions: 0, status }] },
+      },
+      time: { created: 2, completed: 3 },
+    })
+
+    const statsStep = {
+      ...assistant("msg_2", 2, [edit("tool_1", "cube.obj", "modified", 9)], 10),
+      snapshot: { stats: [{ file: "cube.obj", status: "added", additions: 4, deletions: 0 }] },
+    } satisfies SessionMessageInfo
+
+    const fallbackStep = assistant("msg_3", 11, [edit("tool_2", "src/a.ts", "modified", 3)], 20)
+
+    const snapshot = projectTimeline([user("msg_1", "go", 1), statsStep, fallbackStep])
+
+    expect(snapshot.changes.get(1)).toEqual([
+      { path: "cube.obj", additions: 4, deletions: 0, status: "added" },
+      { path: "src/a.ts", additions: 3, deletions: 0, status: "modified" },
+    ])
   })
 
   const shellWake = (id: string, created: number, state = "completed") =>
