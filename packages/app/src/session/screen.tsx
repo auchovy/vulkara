@@ -44,6 +44,7 @@ import { createTimelineSearchController } from "./timeline/search-controller"
 import { TimelineSearchBar } from "./timeline/search-bar"
 import { createTimelineQuote, TimelineQuote } from "./timeline/quote"
 import { createTimelineQuoteHighlight } from "./timeline/quote-highlight"
+import { translationPrompt } from "./timeline/translation"
 import { ActiveSessionComposerRegion, createActiveSessionRegion } from "./composer/region"
 import { SessionLocation } from "./session-identity-header"
 import { SessionPanelHead } from "./session-panel-head"
@@ -285,6 +286,10 @@ function SessionScreenContent(props: {
     sessionKey: session.identity.sessionKey,
     enabled: () => conversationVisible() && !pageView() && composer.quote.available(),
     add: composer.quote.add,
+    translate: (text) =>
+      server.ctx.sdk.api.experimental.generate
+        .text({ prompt: translationPrompt(text, language.locale()), small: true })
+        .then((result) => result.text),
   })
 
   createTimelineQuoteHighlight({

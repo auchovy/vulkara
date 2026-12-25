@@ -1,4 +1,4 @@
-import { createEffect, on, onCleanup, Show } from "solid-js"
+import { createEffect, createSignal, on, onCleanup, Show } from "solid-js"
 import { createStore } from "solid-js/store"
 import { Portal } from "solid-js/web"
 import { makeEventListener } from "@solid-primitives/event-listener"
@@ -6,9 +6,11 @@ import { createMediaQuery } from "@solid-primitives/media"
 import { createResizeObserver } from "@solid-primitives/resize-observer"
 import { Button } from "@vulkara/ui/button"
 import { Keybind } from "@vulkara/ui/keybind"
+import { Loader } from "@vulkara/ui/loader"
 import { Tooltip } from "@vulkara/ui/tooltip"
 import type { ComposerQuoteAnchor } from "@vulkara/vkx/gui"
 import { useLanguage } from "@/runtime/i18n/language"
+import { usePlatform } from "@/runtime/platform/platform"
 import type { QuoteSource } from "@/composer/quote-source"
 import { quotePosition } from "@/composer/quote-position"
 import { captureQuoteSource } from "./quote-highlight"
@@ -27,16 +29,31 @@ const SETTLE_MS = 150
 
 const SHORT_LINES = 3
 
+const TRANSLATION_MAX_LENGTH = 1000
+
 type Rect = { top: number; bottom: number; left: number; right: number }
 
 type Extent = Rect & { short: boolean; backward: boolean }
 
-/** Offers to quote text selected in the session timeline into the composer. */
+type Translation =
+  | { status: "idle" }
+  | { status: "loading"; source: string; attempt: number }
+  | { status: "ready"; source: string; attempt: number; text: string }
+  | {
+      status: "failed"
+      source: string
+      attempt: number
+      reason: "limit" | "error"
+      detail: string | undefined
+    }
+
+/** Offers to quote or translate text selected in the session timeline. */
 export function createTimelineQuote(input: {
   root: () => HTMLElement | undefined
   sessionKey: () => string
   enabled: () => boolean
   add: (text: string, source: QuoteSource, anchor?: ComposerQuoteAnchor) => void
+  translate: (text: string) => Promise<string>
 }) {
   const [state, setState] = createStore<{
     text: string | undefined
@@ -55,12 +72,17 @@ export function createTimelineQuote(input: {
   let reflow: number | undefined
   // The selection Escape dismissed, which stays dismissed until it changes or clears.
   let dismissed: Range | undefined
+  // Only the latest translation request may write its result.
+  let request = 0
+  const [translation, setTranslation] = createSignal<Translation>({ status: "idle" })
 
   const close = () => {
     selected = undefined
     horizontal = undefined
     dismissed = undefined
     clearTimeout(timer)
+    request++
+    setTranslation({ status: "idle" })
 
     if (reflow !== undefined) cancelAnimationFrame(reflow)
     reflow = undefined
@@ -109,6 +131,13 @@ export function createTimelineQuote(input: {
     selected = quote.first
       ? narrowSelection(next, quote.first, quote.truncated ? next.end : (quote.last ?? next.end))
       : next
+
+    // A translation belongs to the text it was asked for; another selection starts clean.
+    if (state.text !== quote.text) {
+      request++
+      setTranslation({ status: "idle" })
+    }
+
     setState({ text: quote.text, truncated: quote.truncated })
     place()
   }
@@ -260,6 +289,41 @@ export function createTimelineQuote(input: {
 
   return {
     state,
+    translation: () => {
+      const current = translation()
+
+      return current.status === "idle" || current.source !== state.text ? undefined : current
+    },
+    translate: () => {
+      const text = state.text
+
+      if (!text || state.truncated) return
+      const attempt = ++request
+
+      if (text.length > TRANSLATION_MAX_LENGTH) {
+        setTranslation({ status: "failed", source: text, attempt, reason: "limit", detail: undefined })
+
+        return
+      }
+
+      setTranslation({ status: "loading", source: text, attempt })
+      input.translate(text).then(
+        (result) => {
+          if (attempt !== request) return
+          setTranslation({ status: "ready", source: text, attempt, text: result })
+        },
+        (error) => {
+          if (attempt !== request) return
+          setTranslation({
+            status: "failed",
+            source: text,
+            attempt,
+            reason: "error",
+            detail: error instanceof Error && error.message ? error.message : undefined,
+          })
+        },
+      )
+    },
     // Alt skips the optional comment. Otherwise the editor replaces the selection toolbar.
     add: (skip: boolean) => {
       const text = state.text
@@ -323,10 +387,13 @@ export type TimelineQuoteController = ReturnType<typeof createTimelineQuote>
 
 export function TimelineQuote(props: { controller: TimelineQuoteController }) {
   const language = useLanguage()
+  const platform = usePlatform()
   const quote = props.controller
   // Touch screens show their own menu over the selection.
   const docked = createMediaQuery("(hover: none)")
   const [size, setSize] = createStore({ width: 0, height: 0 })
+  const [copied, setCopied] = createSignal<string>()
+  let copiedTimer: ReturnType<typeof setTimeout> | undefined
 
   const position = () => {
     const bounds = quote.state.bounds
@@ -336,6 +403,36 @@ export function TimelineQuote(props: { controller: TimelineQuoteController }) {
 
     return quotePosition(bounds, extent, size, docked())
   }
+
+  const translating = () => quote.translation()?.status === "loading"
+
+  const translated = () => {
+    const current = quote.translation()
+
+    return current?.status === "ready" ? current : undefined
+  }
+
+  const failed = () => {
+    const current = quote.translation()
+
+    return current?.status === "failed" ? current : undefined
+  }
+
+  const copy = (text: string) => {
+    const written = platform.writeClipboardText?.(text) ?? navigator.clipboard?.writeText(text)
+
+    if (!written) return
+    void written.then(
+      () => {
+        setCopied(text)
+        clearTimeout(copiedTimer)
+        copiedTimer = setTimeout(() => setCopied((current) => (current === text ? undefined : current)), 1500)
+      },
+      () => setCopied(undefined),
+    )
+  }
+
+  onCleanup(() => clearTimeout(copiedTimer))
 
   return (
     <Show when={quote.state.text !== undefined && position()}>
@@ -351,7 +448,7 @@ export function TimelineQuote(props: { controller: TimelineQuoteController }) {
             data-prevent-autofocus
             role="toolbar"
             aria-label={language.t("session.quote.actions")}
-            class="fixed z-50 flex items-center gap-0.5 rounded-[8px] p-0.5 shadow-[var(--v2-elevation-raised)]"
+            class="fixed z-50 flex flex-col items-stretch gap-0.5 rounded-[8px] p-0.5 shadow-[var(--v2-elevation-raised)]"
             style={{
               top: `${place().top}px`,
               left: `${place().left}px`,
@@ -359,31 +456,108 @@ export function TimelineQuote(props: { controller: TimelineQuoteController }) {
             }}
             onMouseDown={(event) => event.preventDefault()}
           >
-            <Show when={quote.state.truncated}>
-              <span class="px-2 text-[13px] leading-[var(--line-height-compact)] text-v2-text-text-muted [font-weight:var(--font-weight-regular)]">
-                {language.t("session.quote.tooLong")}
-              </span>
-            </Show>
-            <Tooltip
-              value={
-                <>
-                  {language.t("session.quote.addWithoutComment")}
-                  <Keybind keys={[IS_MAC ? "⌥" : language.t("common.key.alt")]} variant="neutral" />
-                </>
-              }
-              placement="top"
-              openDelay={800}
-            >
-              <Button
-                size="small"
-                variant="ghost"
-                icon="outline-quote"
-                disabled={quote.state.truncated}
-                onClick={(event: MouseEvent) => quote.add(event.altKey)}
+            <div class="flex items-center gap-0.5">
+              <Show when={quote.state.truncated}>
+                <span class="px-2 text-[13px] leading-[var(--line-height-compact)] text-v2-text-text-muted [font-weight:var(--font-weight-regular)]">
+                  {language.t("session.quote.tooLong")}
+                </span>
+              </Show>
+              <Tooltip
+                value={
+                  <>
+                    {language.t("session.quote.addWithoutComment")}
+                    <Keybind keys={[IS_MAC ? "⌥" : language.t("common.key.alt")]} variant="neutral" />
+                  </>
+                }
+                placement="top"
+                openDelay={800}
               >
-                {language.t("session.quote.add")}
-              </Button>
-            </Tooltip>
+                <Button
+                  size="small"
+                  variant="ghost"
+                  icon="outline-quote"
+                  disabled={quote.state.truncated}
+                  onClick={(event: MouseEvent) => quote.add(event.altKey)}
+                >
+                  {language.t("session.quote.add")}
+                </Button>
+              </Tooltip>
+              <Tooltip value={language.t("session.quote.translate")} placement="top" openDelay={800}>
+                <Button
+                  size="small"
+                  variant="ghost"
+                  icon="outline-globe"
+                  disabled={quote.state.truncated || translating()}
+                  onClick={() => quote.translate()}
+                >
+                  {language.t("session.quote.translate")}
+                </Button>
+              </Tooltip>
+            </div>
+            <Show when={quote.translation()}>
+              <div
+                data-slot="timeline-quote-translation"
+                class="flex w-[320px] max-w-[calc(100vw-16px)] flex-col gap-1 px-2 pb-1.5 pt-1"
+              >
+                <Show when={translating()}>
+                  <div class="flex items-center gap-2 text-[13px] leading-[var(--line-height-compact)] text-v2-text-text-muted">
+                    <Loader width={14} height={14} />
+                    <span>{language.t("session.quote.translating")}</span>
+                  </div>
+                </Show>
+                <Show when={translated()}>
+                  {(current) => (
+                    <>
+                      <p
+                        data-slot="timeline-quote-translation-text"
+                        dir="auto"
+                        class="m-0 max-h-[240px] overflow-y-auto whitespace-pre-wrap text-[13px] leading-[var(--line-height-compact)] text-v2-text-text-base [overflow-wrap:anywhere]"
+                      >
+                        {current().text}
+                      </p>
+                      <div class="flex justify-end">
+                        <Button size="small" variant="ghost" icon="outline-copy" onClick={() => copy(current().text)}>
+                          {copied() === current().text ? language.t("common.copied") : language.t("common.copy")}
+                        </Button>
+                      </div>
+                    </>
+                  )}
+                </Show>
+                <Show when={failed()}>
+                  {(current) => (
+                    <div class="flex flex-col gap-1">
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="text-[13px] leading-[var(--line-height-compact)] text-v2-text-text-muted">
+                          {language.t(
+                            current().reason === "limit"
+                              ? "session.quote.translateTooLong"
+                              : "session.quote.translateFailed",
+                          )}
+                        </span>
+                        <Show when={current().reason !== "limit"}>
+                          <Button
+                            size="small"
+                            variant="ghost"
+                            icon="outline-rotate-clockwise"
+                            onClick={() => quote.translate()}
+                          >
+                            {language.t("common.retry")}
+                          </Button>
+                        </Show>
+                      </div>
+                      <Show when={current().detail}>
+                        <p
+                          data-slot="timeline-quote-translation-error"
+                          class="m-0 max-h-[96px] overflow-y-auto whitespace-pre-wrap text-[13px] leading-[var(--line-height-compact)] text-v2-text-text-muted [overflow-wrap:anywhere]"
+                        >
+                          {current().detail}
+                        </p>
+                      </Show>
+                    </div>
+                  )}
+                </Show>
+              </div>
+            </Show>
           </div>
         </Portal>
       )}
