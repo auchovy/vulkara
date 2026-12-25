@@ -184,6 +184,8 @@ const assistant = (
   // the output contract in its own history.
   const stepTitle = typeof message.metadata?.stepTitle === "string" ? message.metadata.stepTitle.trim() : ""
   const firstTextIndex = message.content.findIndex((item) => item.type === "text")
+  const parsedText = message.content.map((item) => (item.type === "text" ? parseStepTitle(item.text, false) : undefined))
+  const replayTitle = stepTitle || parsedText.find((parsed) => parsed?.title !== undefined)?.title || ""
   const completed = turnCompleted(message)
   // An untouched "started" fragment committed empty by a hard kill reads as no output, so an empty segment
   // never counts as visible.
@@ -195,14 +197,12 @@ const assistant = (
   )
   const content = message.content.flatMap((item, index): Array<AssistantMessage["content"][number]> => {
     if (item.type === "text") {
-      const parsed = index === firstTextIndex ? parseStepTitle(item.text, false) : undefined
-      // Older messages can keep the tag (sometimes wrapped in inline code) in their text; normalize it to the
-      // bare tag so the model keeps seeing one output contract in its own history.
-      const body = parsed?.text ?? item.text
-      const title = stepTitle || parsed?.title || ""
+      // Older messages can keep the tag (sometimes wrapped in inline code) anywhere in their text; normalize it
+      // to the bare tag in front of the first text block so the model keeps seeing one output contract.
+      const body = parsedText[index]?.text ?? item.text
       const prefix =
-        index === firstTextIndex && title !== "" && !body.trimStart().startsWith("<|STEP|>")
-          ? `<|STEP|>${title}</|STEP|>\n`
+        index === firstTextIndex && replayTitle !== "" && !body.trimStart().startsWith("<|STEP|>")
+          ? `<|STEP|>${replayTitle}</|STEP|>\n`
           : ""
       return [
         {

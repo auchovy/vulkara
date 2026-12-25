@@ -528,6 +528,31 @@ test("parses a leading step title out of streamed text and emits it with the tex
   })
 })
 
+test("parses a step title written mid-text while streaming", async () => {
+  const { published, publisher } = capture()
+  await Effect.runPromise(
+    Effect.forEach(
+      [
+        LLMEvent.textStart({ id: "text" }),
+        LLMEvent.textDelta({ id: "text", text: "先看匹配。\n<|ST" }),
+        LLMEvent.textDelta({ id: "text", text: "EP|>检查配置" }),
+        LLMEvent.textDelta({ id: "text", text: "</|STEP|>\n继续读取。" }),
+        LLMEvent.textEnd({ id: "text" }),
+      ],
+      publisher.publish,
+      { discard: true },
+    ),
+  )
+
+  expect(
+    published.filter((event) => event.type === "session.text.delta").map((event) => event.data),
+  ).toMatchObject([{ delta: "先看匹配。\n继续读取。", stepTitle: "检查配置" }])
+  expect(published.find((event) => event.type === "session.text.ended.1")?.data).toMatchObject({
+    text: "先看匹配。\n继续读取。",
+    stepTitle: "检查配置",
+  })
+})
+
 test("strips a step title the model wrapped in inline code", async () => {
   const { published, publisher } = capture()
   await Effect.runPromise(

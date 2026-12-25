@@ -109,6 +109,17 @@ test("replays a legacy step title from message text as the bare tag", () => {
   ])
 })
 
+test("replays a legacy step title written mid-text as the bare tag", () => {
+  const messages = toLLMMessages(
+    [assistant("legacy-mid", [text("先看匹配。\n<|STEP|>检查代码</|STEP|>\n正文")])],
+    model,
+  )
+
+  expect(messages[0]?.content).toEqual([
+    { type: "text", text: "<|STEP|>检查代码</|STEP|>\n先看匹配。\n正文", providerMetadata: undefined },
+  ])
+})
+
 test("replays a persisted step title in front of the body", () => {
   const messages = toLLMMessages(
     [assistant("titled", [text("正文")], { metadata: { stepTitle: "检查代码" } })],

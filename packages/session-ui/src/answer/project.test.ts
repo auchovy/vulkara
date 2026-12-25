@@ -161,6 +161,25 @@ describe("answer projection", () => {
     })
   })
 
+  test("recovers a step title written mid-way in older message text and strips it", () => {
+    const snapshot = projectTimeline([
+      user("msg_1", "go", 1),
+      assistant(
+        "msg_2",
+        2,
+        [reasoning("想一下"), text("先看匹配。\n<|STEP|>正在搜索代码</|STEP|>\n继续。"), tool("tool_1", "grep")],
+        9,
+      ),
+    ])
+
+    const groups = [...snapshot.groups.values()]
+    expect(groups.map((group) => group.title)).toEqual(["正在搜索代码", undefined])
+    expect(snapshot.nodes.get("assistant:msg_2:0")?.payload).toMatchObject({
+      kind: "assistant",
+      text: "先看匹配。\n继续。",
+    })
+  })
+
   test("puts a step title on the only group when the step produced no process rows", () => {
     const snapshot = projectTimeline([
       user("msg_1", "go", 1),

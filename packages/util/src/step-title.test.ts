@@ -25,3 +25,22 @@ test("leaves text without a leading tag untouched", () => {
   expect(parseStepTitle("<p>正文", true)).toEqual({ text: "<p>正文" })
   expect(parseStepTitle("`正文`", true)).toEqual({ text: "`正文`" })
 })
+
+test("strips step title tags from anywhere in the body", () => {
+  expect(parseStepTitle("先看匹配。\n<|STEP|>正在搜索代码</|STEP|>\n继续。", false)).toEqual({
+    title: "正在搜索代码",
+    text: "先看匹配。\n继续。",
+  })
+  expect(parseStepTitle("先看<|STEP|>搜索</|STEP|>代码", false)).toEqual({ title: "搜索", text: "先看代码" })
+  expect(parseStepTitle("<|STEP|>一</|STEP|>正文<|STEP|>二</|STEP|>", false)).toEqual({
+    title: "一",
+    text: "正文",
+  })
+})
+
+test("hides a mid-text tag while streaming and emits it once closed", () => {
+  expect(parseStepTitle("正文<|ST", true)).toEqual({ text: "正文" })
+  expect(parseStepTitle("正文<|STEP|>标题", true)).toEqual({ text: "正文" })
+  expect(parseStepTitle("正文<|STEP|>标题</|STEP|>\n后续", true)).toEqual({ title: "标题", text: "正文后续" })
+  expect(parseStepTitle("正文<|STEP|>标题", false)).toEqual({ text: "正文<|STEP|>标题" })
+})
