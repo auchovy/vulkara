@@ -248,7 +248,15 @@ const deepinfraChat: Protocol = (model, support) => {
 
 const openaiCompatible: Protocol = (model, support) => {
   if (model.providerID === "nvidia") return nvidiaChat(model, support)
-  return openaiChat(model, support)
+  const id = modelID(model).toLowerCase()
+  // OpenAI-compatible gateways turn thinking off with `reasoning_effort: "none"`. Z.ai rejects that value
+  // (and some GLM models always think), and MiniMax ignores reasoning effort entirely.
+  if (id.includes("glm") || id.includes("minimax")) return openaiChat(model, support)
+  if (support.type === "effort")
+    return efforts(support.values ?? ["none", ...EFFORTS], (effort) => ({ settings: { reasoningEffort: effort } }))
+  if (support.type === "toggle")
+    return toggle({ settings: { reasoningEffort: "none" } }, { settings: { reasoningEffort: "high" } })
+  return []
 }
 
 const veniceChat: Protocol = (_, support) => {
