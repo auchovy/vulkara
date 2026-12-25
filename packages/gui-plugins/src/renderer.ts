@@ -34,6 +34,9 @@ import memoryRenderer from "./memory/renderer"
 // PMT ISSUE [261225]: register the plot plugin's window entry so `plot2d` code blocks render as graphs.
 import plot from "@vulkara/plot"
 import plotRenderer from "@vulkara/plot/renderer"
+// PMT ISSUE [261225]: register the markmap built-in so `markmap` code blocks render as mind maps.
+import markmap from "./markmap"
+import markmapRenderer from "./markmap/renderer"
 
 // The window renders once every built-in is active, so the small renderer entries load with the app, like the
 // features they replaced. Heavy UI stays behind `lazy()` inside them.
@@ -60,4 +63,6 @@ export const builtins = compose({
   memory: { ...memory, windowEntry: eager(memoryRenderer) },
   // PMT ISSUE [261225]: expose the plot built-in to the window so its CodeBlock contribution activates.
   plot: { ...plot, windowEntry: eager(plotRenderer) },
+  // PMT ISSUE [261225]: expose the markmap built-in to the window so its CodeBlock contribution activates.
+  markmap: { ...markmap, windowEntry: eager(markmapRenderer) },
 })

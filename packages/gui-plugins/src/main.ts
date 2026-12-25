@@ -17,6 +17,8 @@ import goal from "./goal"
 // PMT ISSUE [261225]: list the plot plugin in the main built-ins so its id stays reserved.
 // PMT ISSUE [261225]: resolve the moved plot package so the desktop main process can build after the extraction.
 import plot from "@vulkara/plot"
+// PMT ISSUE [261225]: list the markmap built-in in main so its id stays reserved.
+import markmap from "./markmap"
 
 /** Built-in plugins with their main entries, by id. Lists every built-in so their ids stay reserved. */
 export const builtins = compose({
@@ -37,4 +39,6 @@ export const builtins = compose({
   goal,
   // PMT ISSUE [261225]: keep the plot plugin's id reserved alongside the other built-ins.
   plot,
+  // PMT ISSUE [261225]: keep the markmap plugin's id reserved alongside the other built-ins.
+  markmap,
 })
