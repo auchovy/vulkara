@@ -14,9 +14,8 @@ import wsl from "./wsl"
 import sources from "./sources"
 import references from "./references"
 import goal from "./goal"
-// PMT ISSUE [261225]: list the plot plugin in the main built-ins so its id stays reserved.
-// PMT ISSUE [261225]: resolve the moved plot package so the desktop main process can build after the extraction.
-import plot from "@vulkara/plot"
+// PMT ISSUE [261225]: the plot built-in now lives inside this package; list it in main so its id stays reserved.
+import plot from "./plot"
 // PMT ISSUE [261225]: list the markmap built-in in main so its id stays reserved.
 import markmap from "./markmap"
 

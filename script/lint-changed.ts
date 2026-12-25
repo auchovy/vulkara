@@ -25,8 +25,6 @@ const packages = [
   "packages/app/",
   "packages/desktop/",
   "packages/gui-plugins/",
-  // PMT ISSUE [261225]: the extracted plot package is a GUI plugin too, so its changes keep the same lint gate.
-  "packages/plot/",
   "packages/vkx/src/gui/",
   "packages/ui/",
   "packages/session-ui/",

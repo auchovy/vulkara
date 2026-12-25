@@ -23,7 +23,6 @@
     "@vulkara/client": "workspace:*",
     "@vulkara/vkx": "workspace:*",
     "@vulkara/plugin-browser": "workspace:*",
-    "@vulkara/plot": "workspace:*",
     "@vulkara/schema": "workspace:*",
     "@vulkara/session-ui": "workspace:*",
     "@vulkara/theme": "workspace:*",
@@ -39,10 +38,12 @@
     "effect": "catalog:",
     "fuzzysort": "catalog:",
     "ghostty-web": "github:anomalyco/ghostty-web#e91e38a9ceb13c566ddfa15185a9393849f712a9",
+    "katex": "0.18.11",
     "knobs": "npm:@kitlangton/knobs@0.4.0-next.22",
     "markmap-lib": "0.18.13",
     "markmap-view": "0.18.13",
-    "solid-js": "catalog:"
+    "solid-js": "catalog:",
+    "three": "0.187.0"
   },
   "devDependencies": {
     "@happy-dom/global-registrator": "20.0.11",
@@ -51,6 +52,7 @@
     "@tsconfig/node22": "catalog:",
     "@types/bun": "catalog:",
     "@types/node": "catalog:",
+    "@types/three": "0.187.0",
     "@typescript/native": "catalog:",
     "devtools-protocol": "0.0.1687809",
     "electron": "45.2.3",
