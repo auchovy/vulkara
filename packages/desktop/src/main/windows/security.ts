@@ -5,7 +5,9 @@ import { isRendererUrl } from "./scheme"
 
 // `local-fonts` powers the Appearance font pickers: the renderer lists the installed families through the
 // Local Font Access API. The list is metadata about the user's own machine, shown only to the user's window.
-const rendererPermissions = new Set(["clipboard-sanitized-write", "local-fonts", "notifications"])
+// PMT ISSUE [261225]: the plot graph's full screen button uses the HTML Fullscreen API, which Electron gates
+// behind the `fullscreen` permission; only registered renderer windows get it, and only from a user gesture.
+const rendererPermissions = new Set(["clipboard-sanitized-write", "fullscreen", "local-fonts", "notifications"])
 
 const allowedBySession = new WeakMap<Session, Set<number>>()
 

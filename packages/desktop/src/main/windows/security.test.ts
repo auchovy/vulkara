@@ -111,6 +111,12 @@ test("retains permissions across all live windows on a shared session and revoke
   expect(await shared.ask(1, "local-fonts")).toBe(true)
   expect(await shared.ask(99, "local-fonts")).toBe(false)
 
+  // PMT ISSUE [261225]: the plot full screen button asks for HTML full screen; only renderer windows may ask.
+  expect(await shared.ask(1, "fullscreen")).toBe(true)
+  expect(shared.check(1, "fullscreen")).toBe(true)
+  expect(await shared.ask(99, "fullscreen")).toBe(false)
+  expect(shared.check(99, "fullscreen")).toBe(false)
+
   expect(await shared.ask(1, "media", audioReq)).toBe(true)
   expect(shared.check(1, "media", audioCheck)).toBe(true)
 

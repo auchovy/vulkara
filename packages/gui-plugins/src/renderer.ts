@@ -31,6 +31,9 @@ import goal from "./goal"
 import goalRenderer from "./goal/renderer"
 import memory from "./memory"
 import memoryRenderer from "./memory/renderer"
+// PMT ISSUE [261225]: register the plot plugin's window entry so `plot` code blocks render as graphs.
+import plot from "./plot"
+import plotRenderer from "./plot/renderer"
 
 // The window renders once every built-in is active, so the small renderer entries load with the app, like the
 // features they replaced. Heavy UI stays behind `lazy()` inside them.
@@ -55,4 +58,6 @@ export const builtins = compose({
   references: { ...references, windowEntry: eager(referencesRenderer) },
   goal: { ...goal, windowEntry: eager(goalRenderer) },
   memory: { ...memory, windowEntry: eager(memoryRenderer) },
+  // PMT ISSUE [261225]: expose the plot built-in to the window so its CodeBlock contribution activates.
+  plot: { ...plot, windowEntry: eager(plotRenderer) },
 })

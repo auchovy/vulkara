@@ -14,6 +14,8 @@ import wsl from "./wsl"
 import sources from "./sources"
 import references from "./references"
 import goal from "./goal"
+// PMT ISSUE [261225]: list the plot plugin in the main built-ins so its id stays reserved.
+import plot from "./plot"
 
 /** Built-in plugins with their main entries, by id. Lists every built-in so their ids stay reserved. */
 export const builtins = compose({
@@ -32,4 +34,6 @@ export const builtins = compose({
   sources,
   references,
   goal,
+  // PMT ISSUE [261225]: keep the plot plugin's id reserved alongside the other built-ins.
+  plot,
 })

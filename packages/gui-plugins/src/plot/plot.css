@@ -1,0 +1,282 @@
+/* PMT ISSUE [261225]: styles for the `plot` code block: a graph card, parameter sliders and error lines, using
+   semantic tokens so both themes follow the app. */
+[data-component="markdown-plot"] {
+  --plot-series-0: var(--v2-text-text-accent);
+  --plot-series-1: var(--v2-state-fg-success);
+  --plot-series-2: var(--v2-state-fg-danger);
+  --plot-series-3: var(--v2-state-fg-warning);
+  --plot-series-4: var(--v2-state-fg-info);
+  --plot-series-5: var(--v2-text-text-muted);
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--v2-background-bg-layer-02);
+  box-shadow: inset 0 0 0 0.5px var(--v2-border-border-base);
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+[data-component="markdown-plot"] [data-slot="plot-canvas"] {
+  position: relative;
+  min-width: 0;
+}
+
+/* PMT ISSUE [261225]: native full screen drops the card frame; the graph takes the height left by the readouts. */
+[data-component="markdown-plot"]:fullscreen {
+  display: flex;
+  border-radius: 0;
+  background: var(--v2-background-bg-base);
+  box-shadow: none;
+}
+
+[data-component="markdown-plot"]:fullscreen [data-slot="plot-canvas"] {
+  flex: 1;
+  min-height: 0;
+}
+
+[data-component="markdown-plot"]:fullscreen [data-slot="plot-graph"] {
+  height: 100%;
+}
+
+[data-component="markdown-plot"] [data-slot="plot-graph"] {
+  display: block;
+  width: 100%;
+  height: 320px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+[data-component="markdown-plot"] [data-slot="plot-graph"][data-dragging] {
+  cursor: grabbing;
+}
+
+[data-component="markdown-plot"] [data-slot="plot-grid"] {
+  fill: none;
+  stroke: var(--v2-border-border-muted);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+[data-component="markdown-plot"] [data-slot="plot-axes"] {
+  fill: none;
+  stroke: var(--v2-border-border-strong);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+[data-component="markdown-plot"] [data-slot="plot-tick"] {
+  fill: var(--v2-text-text-faint);
+  font-family: var(--font-family-mono);
+  font-size: 11px;
+}
+
+[data-component="markdown-plot"] [data-slot="plot-curve"] {
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+[data-component="markdown-plot"] [data-slot="plot-vertical"] {
+  fill: none;
+  stroke-width: 1.5;
+  stroke-dasharray: 4 4;
+}
+
+[data-component="markdown-plot"] :is([data-slot="plot-curve"], [data-slot="plot-vertical"])[data-series="0"] {
+  stroke: var(--plot-series-0);
+}
+
+[data-component="markdown-plot"] :is([data-slot="plot-curve"], [data-slot="plot-vertical"])[data-series="1"] {
+  stroke: var(--plot-series-1);
+}
+
+[data-component="markdown-plot"] :is([data-slot="plot-curve"], [data-slot="plot-vertical"])[data-series="2"] {
+  stroke: var(--plot-series-2);
+}
+
+[data-component="markdown-plot"] :is([data-slot="plot-curve"], [data-slot="plot-vertical"])[data-series="3"] {
+  stroke: var(--plot-series-3);
+}
+
+[data-component="markdown-plot"] :is([data-slot="plot-curve"], [data-slot="plot-vertical"])[data-series="4"] {
+  stroke: var(--plot-series-4);
+}
+
+[data-component="markdown-plot"] :is([data-slot="plot-curve"], [data-slot="plot-vertical"])[data-series="5"] {
+  stroke: var(--plot-series-5);
+}
+
+/* PMT ISSUE [261225]: match the mermaid diagram's control strip in the graph's top corner; transparent until
+   pointed at, then a raised glass surface so it stays legible over a curve. */
+[data-component="markdown-plot"] [data-slot="plot-controls"] {
+  position: absolute;
+  top: 8px;
+  inset-inline-end: 8px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-md);
+  background: transparent;
+  box-shadow: none;
+  transition:
+    background-color 120ms ease-out,
+    box-shadow 120ms ease-out;
+}
+
+[data-component="markdown-plot"]:hover [data-slot="plot-controls"],
+[data-component="markdown-plot"]:focus-within [data-slot="plot-controls"] {
+  background: var(--v2-material-surface-strong);
+  backdrop-filter: var(--v2-material-blur-thick);
+  -webkit-backdrop-filter: var(--v2-material-blur-thick);
+  box-shadow: var(--v2-elevation-floating);
+}
+
+/* PMT ISSUE [261225]: inside full screen the strip stays raised so the exit button remains legible. */
+[data-component="markdown-plot"]:fullscreen [data-slot="plot-controls"] {
+  background: var(--v2-material-surface-strong);
+  backdrop-filter: var(--v2-material-blur-thick);
+  -webkit-backdrop-filter: var(--v2-material-blur-thick);
+  box-shadow: var(--v2-elevation-floating);
+}
+
+[data-component="markdown-plot"] [data-slot="plot-legend"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  padding: 8px 12px;
+  box-shadow: inset 0 0.5px 0 var(--v2-border-border-muted);
+  color: var(--v2-text-text-muted);
+  font-family: var(--font-family-mono);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+[data-component="markdown-plot"] [data-slot="plot-legend-item"] {
+  display: inline-flex;
+  max-width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+[data-component="markdown-plot"] [data-slot="plot-legend-swatch"] {
+  flex: none;
+  width: 12px;
+  height: 2px;
+  border-radius: var(--radius-pill);
+}
+
+[data-component="markdown-plot"] [data-slot="plot-legend-item"][data-series="0"] [data-slot="plot-legend-swatch"] {
+  background: var(--plot-series-0);
+}
+
+[data-component="markdown-plot"] [data-slot="plot-legend-item"][data-series="1"] [data-slot="plot-legend-swatch"] {
+  background: var(--plot-series-1);
+}
+
+[data-component="markdown-plot"] [data-slot="plot-legend-item"][data-series="2"] [data-slot="plot-legend-swatch"] {
+  background: var(--plot-series-2);
+}
+
+[data-component="markdown-plot"] [data-slot="plot-legend-item"][data-series="3"] [data-slot="plot-legend-swatch"] {
+  background: var(--plot-series-3);
+}
+
+[data-component="markdown-plot"] [data-slot="plot-legend-item"][data-series="4"] [data-slot="plot-legend-swatch"] {
+  background: var(--plot-series-4);
+}
+
+[data-component="markdown-plot"] [data-slot="plot-legend-item"][data-series="5"] [data-slot="plot-legend-swatch"] {
+  background: var(--plot-series-5);
+}
+
+[data-component="markdown-plot"] [data-slot="plot-legend-label"] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-component="markdown-plot"] [data-slot="plot-parameters"] {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  box-shadow: inset 0 0.5px 0 var(--v2-border-border-muted);
+}
+
+[data-component="markdown-plot"] [data-slot="plot-param"] {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) 72px;
+  align-items: center;
+  gap: 8px;
+}
+
+[data-component="markdown-plot"] [data-slot="plot-param-name"] {
+  overflow: hidden;
+  color: var(--v2-text-text-base);
+  font-family: var(--font-family-mono);
+  font-size: 12px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+[data-component="markdown-plot"] [data-slot="plot-param-range"] {
+  width: 100%;
+  min-width: 0;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--v2-text-text-accent);
+  cursor: pointer;
+}
+
+[data-component="markdown-plot"] [data-slot="plot-param-value"] {
+  width: 100%;
+  height: 26px;
+  box-sizing: border-box;
+  padding: 0 8px;
+  appearance: textfield;
+  border: 1px solid var(--v2-border-border-base);
+  border-radius: var(--radius-sm);
+  background: var(--v2-background-bg-layer-02);
+  color: var(--v2-text-text-base);
+  font-family: var(--font-family-mono);
+  font-size: 12px;
+  line-height: 16px;
+  text-align: right;
+}
+
+/* The native number arrows crowd the narrow value field; dragging the slider and typing cover both gestures. */
+[data-component="markdown-plot"] [data-slot="plot-param-value"]::-webkit-inner-spin-button,
+[data-component="markdown-plot"] [data-slot="plot-param-value"]::-webkit-outer-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+
+[data-component="markdown-plot"] [data-slot="plot-param-value"]:focus-visible {
+  border-color: var(--v2-border-border-focus);
+  outline: none;
+}
+
+[data-component="markdown-plot"] [data-slot="plot-errors"] {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 12px;
+  box-shadow: inset 0 0.5px 0 var(--v2-border-border-muted);
+  color: var(--v2-state-fg-danger);
+  font-family: var(--font-family-sans);
+  font-size: 12px;
+  line-height: 16px;
+}
