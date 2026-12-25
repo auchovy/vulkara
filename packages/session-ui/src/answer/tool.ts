@@ -180,6 +180,17 @@ export function toolCommandDescription(tool: Pick<ToolPart, "name" | "state">): 
 }
 
 /**
+ * PMT ISSUE [261225]: a finished shell step reports its exit status in metadata; the row shows it beside the title.
+ */
+export function toolExitCode(tool: Pick<ToolPart, "state">): number | undefined {
+  if (!("metadata" in tool.state)) return undefined
+
+  const exit = tool.state.metadata?.exit
+
+  return typeof exit === "number" ? exit : undefined
+}
+
+/**
  * PMT ISSUE [261225]: a shell step stays out of the timeline until its generated label settles, so the reader
  * never sees a bare "Run command" row that is replaced a moment later.
  */

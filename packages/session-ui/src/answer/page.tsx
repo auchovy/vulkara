@@ -57,6 +57,8 @@ import {
   toolCommandDescription,
   toolDescription,
   toolError,
+  // PMT ISSUE [261225]: 命令步骤行读取 metadata.exit 以在标题右侧显示退出码状态点。
+  toolExitCode,
   toolImagePath,
   toolImages,
   toolInput,
@@ -3200,6 +3202,26 @@ function NoticeRow(props: {
   )
 }
 
+// PMT ISSUE [261225]: 退出码状态点同时用于后台通知块和命令步骤行，成功绿点、失败红点。
+function ExitCodeBadge(props: { slot: string; code: number; ok: boolean }) {
+  const i18n = useI18n()
+
+  return (
+    <span
+      data-slot={props.slot}
+      // PMT ISSUE [261225]: 退出码改为胶囊样式，带浅底与全圆角。
+      class="flex h-[20px] shrink-0 items-center gap-1.5 rounded-full bg-v2-background-bg-layer-03 px-2 font-mono text-[11px] leading-[16px]"
+      style={{ color: "var(--answer-ink-tertiary)" }}
+    >
+      <span
+        aria-hidden="true"
+        class={`size-1.5 rounded-full ${props.ok ? "bg-v2-state-fg-success" : "bg-v2-state-fg-danger"}`}
+      />
+      {i18n.t("ui.answer.notice.exitCode", { code: props.code })}
+    </span>
+  )
+}
+
 /**
  * A background completion that opened its own segment: an expandable block naming the finished call,
  * opening onto the command and the captured output, so the report reads like the tool row that
@@ -3263,21 +3285,11 @@ function WakeNoticeRow(props: {
         // PMT ISSUE [261225]: 通知块右侧显示退出码与状态点，成功绿点、失败红点。
         trailing={
           props.wake.exitCode === undefined ? undefined : (
-            <span
-              data-slot="answer-wake-exit"
-              class="flex shrink-0 items-center gap-1.5 font-mono text-[11px] leading-[20px]"
-              style={{ color: "var(--answer-ink-tertiary)" }}
-            >
-              <span
-                aria-hidden="true"
-                class={`size-1.5 rounded-full ${
-                  props.wake.outcome === "completed" && props.wake.exitCode === 0
-                    ? "bg-v2-state-fg-success"
-                    : "bg-v2-state-fg-danger"
-                }`}
-              />
-              {i18n.t("ui.answer.notice.exitCode", { code: props.wake.exitCode })}
-            </span>
+            <ExitCodeBadge
+              slot="answer-wake-exit"
+              code={props.wake.exitCode}
+              ok={props.wake.outcome === "completed" && props.wake.exitCode === 0}
+            />
           )
         }
       >
@@ -3590,7 +3602,8 @@ function DisclosureRow(props: {
         </span>
         <Show when={props.trailing}>
           {/* PMT ISSUE [261225]: 标题行右侧的附加状态贴右显示，不挤压标题。 */}
-          <span class="ms-auto flex shrink-0 items-center">{props.trailing}</span>
+          {/* PMT ISSUE [261225]: 退出码胶囊向左边微移一点，不贴行尾。 */}
+          <span class="ms-auto flex shrink-0 -translate-x-2 items-center">{props.trailing}</span>
         </Show>
         <Show when={props.state === "error"}>
           <span class="sr-only">{i18n.t("ui.messagePart.diagnostic.error")}</span>
@@ -3880,6 +3893,15 @@ function ToolRow(props: {
     return toolDescription(props.tool)
   }
 
+  // PMT ISSUE [261225]: 命令步骤行在标题右侧显示退出码状态点，成功绿点、失败红点。
+  const exitBadge = () => {
+    const code = toolExitCode(props.tool)
+
+    return code === undefined ? undefined : (
+      <ExitCodeBadge slot="answer-tool-exit" code={code} ok={!failed() && code === 0} />
+    )
+  }
+
   return (
     <DisclosureRow
       title={title()}
@@ -3887,6 +3909,7 @@ function ToolRow(props: {
       summaryDanger={failed()}
       state={failed() ? "error" : running() ? "running" : "ok"}
       expanded={expanded()}
+      trailing={exitBadge()}
       leading={
         <Show when={running()} fallback={<FlowIcon name={icon()} />}>
           <span
