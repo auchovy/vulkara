@@ -43,7 +43,7 @@ bun run dev:www
 ### 包
 
 - `packages/schema`：共享的传输与存储契约
-- `packages/core`：领域行为与持久化
+- `packages/kernel`：领域行为与持久化
 - `packages/protocol`：公共 API 定义
 - `packages/server`：HTTP 服务器与运行时组合
 - `packages/client`：生成的 TypeScript 客户端
@@ -57,7 +57,7 @@ bun run dev:www
 在受影响的包目录下运行类型检查和测试（如有定义），不要在仓库根目录运行：
 
 ```bash
-cd packages/core
+cd packages/kernel
 bun run test
 bun typecheck
 ```

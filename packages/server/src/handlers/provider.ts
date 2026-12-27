@@ -1,5 +1,5 @@
-import { Provider } from "@vulkara/core/provider"
-import { ProviderModels } from "@vulkara/core/provider/models"
+import { Provider } from "@vulkara/kernel/provider"
+import { ProviderModels } from "@vulkara/kernel/provider/models"
 import { ProviderNotFoundError, InvalidRequestError } from "@vulkara/protocol/errors"
 import { Effect, Predicate } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientError } from "effect/http"

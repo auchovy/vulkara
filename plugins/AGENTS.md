@@ -6,7 +6,7 @@
 
 ### 基准
 
-浏览器（`packages/plugin-browser/src/skill.ts`）和插件创造（`packages/core/src/plugin/skill/creator.md`）是基准形态：24×24 画布、满铺底色、一个居中主体。新增或修改图标一律对齐它们。
+浏览器（`packages/plugin-browser/src/skill.ts`）和插件创造（`packages/kernel/src/plugin/skill/creator.md`）是基准形态：24×24 画布、满铺底色、一个居中主体。新增或修改图标一律对齐它们。
 
 ### 画布与底色
 
@@ -55,4 +55,4 @@
 ## 改完图标之后
 
 - `METAINF` 是源文件；`dist/` 不入版本库，由 `bun run build` / `bun run pack` 生成。Explore 读的是 `~/.distribution/` 下的 `.vkx`，改完源文件要重新打包才看得到变化。
-- 完整画法与取舍见 `skills/icon-design/SKILL.md`；`packages/core/src/plugin/skill/creator.md` 的图标一节以本文件为准。改这里的规则时，同步那两处，别让它们再各写一套。
+- 完整画法与取舍见 `skills/icon-design/SKILL.md`；`packages/kernel/src/plugin/skill/creator.md` 的图标一节以本文件为准。改这里的规则时，同步那两处，别让它们再各写一套。

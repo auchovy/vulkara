@@ -7,7 +7,7 @@ const directory = resolve(import.meta.dir, "..")
 const effect = realpathSync(resolve(import.meta.dir, "../node_modules/effect"))
 const schema = resolve(import.meta.dir, "../../schema")
 const protocol = resolve(import.meta.dir, "../../protocol")
-const core = resolve(import.meta.dir, "../../core")
+const core = resolve(import.meta.dir, "../../kernel")
 const server = resolve(import.meta.dir, "../../server")
 
 describe("public import boundaries", () => {

@@ -7,7 +7,7 @@ import { Session } from "@vulkara/schema/session"
 import { Cause, Effect, Exit, Layer, Stream } from "effect"
 import { HttpClient, HttpClientResponse, HttpRouter, HttpServer } from "effect/http"
 import { HttpApi, HttpApiBuilder, HttpApiGroup } from "effect/http-api"
-import { it } from "../../core/test/lib/effect"
+import { it } from "../../kernel/test/lib/effect"
 import { schemaErrorLayer } from "../src/middleware/schema-error"
 
 // Serve the real protocol declaration for the session log stream, so the server encoder and the

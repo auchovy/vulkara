@@ -1,5 +1,5 @@
-import { Session } from "@vulkara/core/session"
-import type { Snapshot } from "@vulkara/core/snapshot"
+import { Session } from "@vulkara/kernel/session"
+import type { Snapshot } from "@vulkara/kernel/snapshot"
 import { MessageNotFoundError, SessionNotFoundError, UnknownError } from "@vulkara/protocol/errors"
 import { Effect } from "effect"
 

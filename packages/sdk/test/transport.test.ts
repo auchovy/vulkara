@@ -1,8 +1,8 @@
 import { expect } from "bun:test"
 import { Context, Effect, Exit, Layer, Scope, Stream } from "effect"
 import { FetchHttpClient } from "effect/http"
-import { tmpdirScoped } from "../../core/test/fixture/tmpdir"
-import { testEffect } from "../../core/test/lib/effect"
+import { tmpdirScoped } from "../../kernel/test/fixture/tmpdir"
+import { testEffect } from "../../kernel/test/lib/effect"
 import { AbsolutePath, Location, Vulkara, Session } from "../src/effect"
 
 const it = testEffect(Layer.empty)

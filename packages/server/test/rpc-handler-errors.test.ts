@@ -1,11 +1,11 @@
 import { expect } from "bun:test"
-import { SdkPlugins } from "@vulkara/core/plugin/sdk"
+import { SdkPlugins } from "@vulkara/kernel/plugin/sdk"
 import { define } from "@vulkara/vkx/effect/plugin"
 import { Rpc } from "@vulkara/schema/rpc"
 import { Context, Effect, Layer, Schema } from "effect"
 import { HttpEffect, HttpRouter, HttpServer } from "effect/http"
-import { tmpdirScoped } from "../../core/test/fixture/tmpdir"
-import { it } from "../../core/test/lib/effect"
+import { tmpdirScoped } from "../../kernel/test/fixture/tmpdir"
+import { it } from "../../kernel/test/lib/effect"
 import { createEmbeddedRoutes } from "../src/routes"
 
 const Broken = Rpc.define({

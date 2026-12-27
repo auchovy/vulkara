@@ -1,5 +1,5 @@
-import { Session } from "@vulkara/core/session"
-import { SessionMessage } from "@vulkara/core/session/message"
+import { Session } from "@vulkara/kernel/session"
+import { SessionMessage } from "@vulkara/kernel/session/message"
 import { SessionNotFoundError, UnknownError } from "@vulkara/protocol/errors"
 import { expect, test } from "bun:test"
 import { Effect, Logger, References } from "effect"

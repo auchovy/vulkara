@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import path from "node:path"
-import { tmpdir } from "../../core/test/fixture/tmpdir"
+import { tmpdir } from "../../kernel/test/fixture/tmpdir"
 import { isolatedEnv } from "./fixture/environment"
 
 test("standalone server exits when its owner is killed", async () => {

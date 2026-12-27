@@ -1,7 +1,7 @@
 import { expect } from "bun:test"
 import { Effect, Exit, Fiber, Queue } from "effect"
 import { Socket } from "effect/socket"
-import { it } from "../../core/test/lib/effect"
+import { it } from "../../kernel/test/lib/effect"
 import { type Outbound, runPtySocket } from "../src/handlers/pty-socket"
 
 const connection = Effect.gen(function* () {

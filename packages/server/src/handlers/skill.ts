@@ -1,5 +1,5 @@
-import { Skill } from "@vulkara/core/skill"
-import { SkillLocal } from "@vulkara/core/skill/local"
+import { Skill } from "@vulkara/kernel/skill"
+import { SkillLocal } from "@vulkara/kernel/skill/local"
 import { Global } from "@vulkara/util/global"
 import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"

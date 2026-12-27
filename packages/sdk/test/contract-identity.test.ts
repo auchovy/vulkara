@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test"
-import { EnvironmentDriver } from "@vulkara/core/environment/driver"
-import { EnvironmentFiles } from "@vulkara/core/environment/files"
-import { Location as CoreLocation } from "@vulkara/core/location"
-import { WorkspaceDriver } from "@vulkara/core/workspace/driver"
-import { SessionInbox as CoreSessionInbox } from "@vulkara/core/session/inbox"
-import { SessionMessage as CoreSessionMessage } from "@vulkara/core/session/message"
+import { EnvironmentDriver } from "@vulkara/kernel/environment/driver"
+import { EnvironmentFiles } from "@vulkara/kernel/environment/files"
+import { Location as CoreLocation } from "@vulkara/kernel/location"
+import { WorkspaceDriver } from "@vulkara/kernel/workspace/driver"
+import { SessionInbox as CoreSessionInbox } from "@vulkara/kernel/session/inbox"
+import { SessionMessage as CoreSessionMessage } from "@vulkara/kernel/session/message"
 import { Agent } from "@vulkara/schema/agent"
 import { Config } from "@vulkara/schema/config"
 import { Event } from "@vulkara/schema/event"
@@ -24,11 +24,11 @@ import { compile, emitPromise } from "@vulkara/httpapi-codegen"
 
 const SDK = await import("../src/index")
 const SDKEffect = await import("../src/effect")
-const CoreAgent = await import("@vulkara/core/agent")
-const CoreModel = await import("@vulkara/core/model")
-const CoreProject = await import("@vulkara/core/project")
-const CoreSession = await import("@vulkara/core/session")
-const CoreWorktree = await import("@vulkara/core/worktree")
+const CoreAgent = await import("@vulkara/kernel/agent")
+const CoreModel = await import("@vulkara/kernel/model")
+const CoreProject = await import("@vulkara/kernel/project")
+const CoreSession = await import("@vulkara/kernel/session")
+const CoreWorktree = await import("@vulkara/kernel/worktree")
 
 test("re-exports canonical contracts directly from Schema", () => {
   expect(SDK.Agent).toBe(Agent)

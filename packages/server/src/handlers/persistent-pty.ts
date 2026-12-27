@@ -1,5 +1,5 @@
-import { PersistentPty } from "@vulkara/core/persistent-pty"
-import { PtyTicket } from "@vulkara/core/pty/ticket"
+import { PersistentPty } from "@vulkara/kernel/persistent-pty"
+import { PtyTicket } from "@vulkara/kernel/pty/ticket"
 import {
   ForbiddenError,
   InvalidRequestError,

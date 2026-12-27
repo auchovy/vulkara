@@ -1,5 +1,5 @@
-import { Config } from "@vulkara/core/config"
-import { ShellSelect } from "@vulkara/core/shell/select"
+import { Config } from "@vulkara/kernel/config"
+import { ShellSelect } from "@vulkara/kernel/shell/select"
 import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 import { Api } from "../api"

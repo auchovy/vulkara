@@ -1,7 +1,7 @@
 import { expect } from "bun:test"
 import { Session } from "@vulkara/schema/session"
 import { Effect, Schema } from "effect"
-import { it } from "../../core/test/lib/effect"
+import { it } from "../../kernel/test/lib/effect"
 import { ServerFetch } from "../src/fetch"
 
 const SessionResponse = Schema.Struct({ data: Schema.toEncoded(Session.Info) })

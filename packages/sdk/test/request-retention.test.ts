@@ -1,8 +1,8 @@
 import { expect } from "bun:test"
 import { fullGC, heapStats } from "bun:jsc"
 import { Effect, Layer } from "effect"
-import { tmpdirScoped } from "../../core/test/fixture/tmpdir"
-import { testEffect } from "../../core/test/lib/effect"
+import { tmpdirScoped } from "../../kernel/test/fixture/tmpdir"
+import { testEffect } from "../../kernel/test/lib/effect"
 import { Vulkara } from "../src/effect"
 import { OwnedFetch } from "../src/internal/fetch"
 

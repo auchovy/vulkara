@@ -1,10 +1,10 @@
 import { expect } from "bun:test"
-import { SdkPlugins } from "@vulkara/core/plugin/sdk"
+import { SdkPlugins } from "@vulkara/kernel/plugin/sdk"
 import { Plugin } from "@vulkara/vkx/effect"
 import { Context, Deferred, Effect, Fiber, Layer } from "effect"
 import { HttpEffect, HttpRouter, HttpServer } from "effect/http"
-import { tmpdirScoped } from "../../core/test/fixture/tmpdir"
-import { it } from "../../core/test/lib/effect"
+import { tmpdirScoped } from "../../kernel/test/fixture/tmpdir"
+import { it } from "../../kernel/test/lib/effect"
 import { createRoutes } from "../src/routes"
 
 it.live(

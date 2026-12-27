@@ -1,11 +1,11 @@
 import { describe, expect, test } from "bun:test"
-import { Agent } from "@vulkara/core/agent"
-import { Bus } from "@vulkara/core/bus"
+import { Agent } from "@vulkara/kernel/agent"
+import { Bus } from "@vulkara/kernel/bus"
 import { Credential } from "@vulkara/schema/credential"
 import { Event } from "@vulkara/schema/event"
 import { IntegrationID } from "@vulkara/schema/integration-id"
 import { Deferred, Effect, Exit, Fiber, Option, Schema, Stream } from "effect"
-import { it } from "../../core/test/lib/effect"
+import { it } from "../../kernel/test/lib/effect"
 import { EventFeed } from "../src/event-feed"
 
 const Internal = Bus.ephemeral({ type: "test.internal", schema: { value: Schema.String } })

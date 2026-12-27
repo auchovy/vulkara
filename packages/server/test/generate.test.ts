@@ -1,12 +1,12 @@
 import fs from "node:fs/promises"
 import path from "node:path"
 import { expect } from "bun:test"
-import { Config } from "@vulkara/core/config"
-import { Generate } from "@vulkara/core/generate"
+import { Config } from "@vulkara/kernel/config"
+import { Generate } from "@vulkara/kernel/generate"
 import { makeLocationNode } from "@vulkara/util/effect/app-node"
 import { Effect, Layer, Predicate } from "effect"
-import { tmpdir } from "../../core/test/fixture/tmpdir"
-import { it } from "../../core/test/lib/effect"
+import { tmpdir } from "../../kernel/test/fixture/tmpdir"
+import { it } from "../../kernel/test/lib/effect"
 import { ServerFetch } from "../src/fetch"
 
 const generate = makeLocationNode({

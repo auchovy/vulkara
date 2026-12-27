@@ -9,7 +9,7 @@ import { ChildProcessSpawner } from "effect/process"
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { Updater } from "../src/services/updater"
-import { testEffect } from "../../core/test/lib/effect"
+import { testEffect } from "../../kernel/test/lib/effect"
 
 const it = testEffect(NodeServices.layer)
 

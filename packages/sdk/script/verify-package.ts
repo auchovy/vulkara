@@ -16,7 +16,7 @@ const names = [
   "client",
   "plugin",
   "plugin-browser",
-  "core",
+  "kernel",
   "server",
   "sdk",
 ]
@@ -100,7 +100,7 @@ try {
     ),
     Bun.write(
       join(consumer, "worker.js"),
-      `import { bodyDigest } from "@vulkara/core/models-dev"
+      `import { bodyDigest } from "@vulkara/kernel/models-dev"
 import { VulkaraWorkerd } from "@vulkara/sdk/workerd"
 
 export class VulkaraDO {
@@ -238,6 +238,6 @@ for (const module of modules) {
 }
 
 function output(name: string, value: string, types = false) {
-  const root = name === "core" && types ? "./dist/types/" : "./dist/"
+  const root = name === "kernel" && types ? "./dist/types/" : "./dist/"
   return value.replace("./src/", root).replace(/\.ts$/, types ? ".d.ts" : ".js")
 }

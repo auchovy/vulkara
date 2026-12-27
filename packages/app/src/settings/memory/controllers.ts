@@ -18,7 +18,7 @@ export interface MemorySettings {
 
 /**
  * What the backend uses for a key the config never writes: `fromConfig` in
- * `packages/core/src/memory/service.ts` over `DEFAULT_SETTINGS` in `packages/memory/src/types.ts`. The
+ * `packages/kernel/src/memory/service.ts` over `DEFAULT_SETTINGS` in `packages/memory/src/types.ts`. The
  * page always writes a concrete value instead of deleting a key, so the config merge keeps any field
  * this page does not show.
  */

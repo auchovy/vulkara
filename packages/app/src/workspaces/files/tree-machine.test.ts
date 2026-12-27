@@ -14,7 +14,7 @@ import {
   type FileTreeState,
 } from "./tree-machine"
 
-// The server ends directory paths with the platform separator (`FileSystem.list` in packages/core/src/filesystem.ts).
+// The server ends directory paths with the platform separator (`FileSystem.list` in packages/kernel/src/filesystem.ts).
 const file = (path: string): FileNode => ({
   path,
   type: "file",

@@ -43,7 +43,7 @@ export async function create(options: CreateOptions = {}, embed: EmbeddedHost.Em
               key: (session) => instances.key(Schema.encodeSync(Session.Info)(session)),
               configure: (key) =>
                 Effect.gen(function* () {
-                  const { PluginPromise } = yield* Effect.promise(() => import("@vulkara/core/plugin/promise"))
+                  const { PluginPromise } = yield* Effect.promise(() => import("@vulkara/kernel/plugin/promise"))
                   const configuration = yield* Effect.tryPromise(async () => instances.configure(key))
                   return { plugins: configuration.plugins.map(PluginPromise.fromPromise) }
                 }),
@@ -55,7 +55,7 @@ export async function create(options: CreateOptions = {}, embed: EmbeddedHost.Em
   )
   const client = Vulkara.make({ baseUrl: "http://vulkara.local", fetch: host.fetch })
   const register = async (plugin: Plugin.Plugin) => {
-    const { PluginPromise } = await import("@vulkara/core/plugin/promise")
+    const { PluginPromise } = await import("@vulkara/kernel/plugin/promise")
     return host.runtime.runPromise(host.plugins.register(PluginPromise.fromPromise(plugin)))
   }
   return {
@@ -70,6 +70,6 @@ export async function create(options: CreateOptions = {}, embed: EmbeddedHost.Em
 
 async function adaptPlugins(plugins: ReadonlyArray<Plugin.Plugin> | undefined) {
   if (!plugins?.length) return undefined
-  const { PluginPromise } = await import("@vulkara/core/plugin/promise")
+  const { PluginPromise } = await import("@vulkara/kernel/plugin/promise")
   return plugins.map(PluginPromise.fromPromise)
 }

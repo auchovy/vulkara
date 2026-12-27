@@ -35,9 +35,9 @@ Other packages keep their benchmarks next to their code:
 | File                                     | Cases                                                                                                                                        | Decides                            |
 | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
 | `packages/desktop/perf/startup.bench.ts` | launch to Home · to a restored tab · with the service stopped · first launch · dev start to Home                                             | `launch.ready`, from process spawn |
-| `packages/core/perf/location.bench.ts`   | load a location, cached and dropped · keep a location graph · keep a models.dev plugin instance                                              | `cpu.work`, `js.heap.retained`     |
-| `packages/core/perf/snapshot.bench.ts`   | capture (nothing changed, a file edited or added, 100 edited) · list and diff 100 changed files · restore 100 files · agent step loop · pack | `run.duration`, with `count.git`   |
-| `packages/core/perf/session.bench.ts`    | an agent session of 15 steps, snapshots on and off                                                                                           | `run.duration`                     |
+| `packages/kernel/perf/location.bench.ts`   | load a location, cached and dropped · keep a location graph · keep a models.dev plugin instance                                              | `cpu.work`, `js.heap.retained`     |
+| `packages/kernel/perf/snapshot.bench.ts`   | capture (nothing changed, a file edited or added, 100 edited) · list and diff 100 changed files · restore 100 files · agent step loop · pack | `run.duration`, with `count.git`   |
+| `packages/kernel/perf/session.bench.ts`    | an agent session of 15 steps, snapshots on and off                                                                                           | `run.duration`                     |
 | `packages/ui/perf/motion.bench.ts`       | 1,000 springs for 60 frames                                                                                                                  | `cpu.work`                         |
 
 A script case loads the package's harness module (`location.ts`, `snapshot.ts`, `motion.ts`) in a fresh Bun process
@@ -66,8 +66,8 @@ strobe bench packages/app/perf/desktop.bench.ts --base app:vulkara --head app:vu
 strobe bench packages/desktop/perf/startup.bench.ts --target desktop --base app:vulkara --head app:vulkara-beta
 
 # Core and UI code, in a Bun process. The snapshot fixtures are generated once (a minute or two).
-bun packages/core/perf/snapshot.ts medium vulkara
-strobe bench packages/core/perf/snapshot.bench.ts --base origin/dev --head .
+bun packages/kernel/perf/snapshot.ts medium vulkara
+strobe bench packages/kernel/perf/snapshot.bench.ts --base origin/dev --head .
 
 # The interactive report, and the results block in pull request <n> (see "In a pull request").
 strobe report experiment <exp_…> --open
@@ -177,4 +177,4 @@ strobe bench packages/app/perf/timeline.bench.ts --filter "scroll*" --bisect <go
 - **Layout continuity.** No blank frames, jumps or replaced rows under stress is a correctness contract, owned by the
   regression suites and by `e2e/stability` (`bun run test:stability`), not a benchmark.
 - **Snapshot robustness.** A zeroed index with a stale lock, concurrent captures from separate processes and a `..scope`
-  folder are `packages/core/test/snapshot.test.ts`; packing keeps every object in `packages/core/test/git.test.ts`.
+  folder are `packages/kernel/test/snapshot.test.ts`; packing keeps every object in `packages/kernel/test/git.test.ts`.

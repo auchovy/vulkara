@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 import { Effect, Logger, Option, References, Scope, Tracer } from "effect"
 import { HttpMiddleware, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http"
-import { it } from "../../core/test/lib/effect"
+import { it } from "../../kernel/test/lib/effect"
 import { ServerProcess } from "../src/process"
 import {
   CurrentRequestTrace,

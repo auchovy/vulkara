@@ -7,8 +7,8 @@ import { Integration } from "@vulkara/schema/integration"
 import { ServerInfo } from "@vulkara/protocol/groups/server"
 import { Effect, Schedule, Schema } from "effect"
 import { Session } from "@vulkara/schema/session"
-import { tmpdir } from "../../core/test/fixture/tmpdir"
-import { it } from "../../core/test/lib/effect"
+import { tmpdir } from "../../kernel/test/fixture/tmpdir"
+import { it } from "../../kernel/test/lib/effect"
 import { ServerFetch } from "../src/fetch"
 
 const options = {

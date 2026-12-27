@@ -49,6 +49,7 @@ export const UnifiedDark = {
 }
 
 function InteractiveCommentsStory() {
+  // SAFETY: the store starts empty; an empty comment array is a valid SessionReviewComment list.
   const [state, setState] = createStore({ comments: [] as SessionReviewComment[] })
   const file = "src/review.ts"
 
@@ -105,13 +106,13 @@ index 704971b014..4876731cbd 100644
   },
   {
     // Vulkara 497a24c17d, unchanged git-show output.
-    file: "packages/core/src/session/runner/retry.ts",
+    file: "packages/kernel/src/session/runner/retry.ts",
     additions: 1,
     deletions: 1,
-    patch: `diff --git a/packages/core/src/session/runner/retry.ts b/packages/core/src/session/runner/retry.ts
+    patch: `diff --git a/packages/kernel/src/session/runner/retry.ts b/packages/kernel/src/session/runner/retry.ts
 index 10f6680097..ef26792ffe 100644
---- a/packages/core/src/session/runner/retry.ts
-+++ b/packages/core/src/session/runner/retry.ts
+--- a/packages/kernel/src/session/runner/retry.ts
++++ b/packages/kernel/src/session/runner/retry.ts
 @@ -15,7 +15,7 @@ export interface Input {
  }
 \x20

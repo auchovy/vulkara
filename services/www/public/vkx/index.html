@@ -695,7 +695,7 @@
 
       <h4>警告长什么样</h4>
       <p>
-        加载路径（<code>packages/core/src/plugin/module.ts</code>）记一条<b>结构化日志</b>，不是拼接字符串：
+        加载路径（<code>packages/kernel/src/plugin/module.ts</code>）记一条<b>结构化日志</b>，不是拼接字符串：
       </p>
       <pre><span class="path">服务端日志</span><code>msg:      "plugin uses a legacy entry"
 target:   "/Users/…/.vulkara/vkx/changhong.vulkara.dbro"   # 插件目标或 id
@@ -706,7 +706,7 @@ expected: "server/main"                             # 应该改成的路径</cod
         <code>Host.resolve</code> 本身是纯函数：只返回 <code>deprecated</code> 列表，由调用点决定怎么记。
         配置发现与 <code>plugin list</code> 只把它当数据、<b>不记日志</b>——那两条路径在每次配置变化或列表刷新时都会跑，
         每次都警告会刷屏。所以同一个插件可能「列表里已经出现」但日志还没警告。
-        安装期（<code>packages/core/src/plugin/bundle.ts</code>）仍是控制台警告：
+        安装期（<code>packages/kernel/src/plugin/bundle.ts</code>）仍是控制台警告：
       </p>
       <pre><span class="path">服务端日志</span><code>[vulkara] Plugin "test.bundle" server entry "server/index" is deprecated; this bundle should declare and ship "server/main".</code></pre>
 
@@ -3465,7 +3465,7 @@ Content-Type: application/json
 
       <p>
         <code>plugin.inbox.delete</code> 最终调用 <code>PluginInbox.remove</code>：一条消息在 KV 里是三个键
-        （<code>packages/core/src/plugin/inbox.ts</code>），硬删除时三个一起删。
+        （<code>packages/kernel/src/plugin/inbox.ts</code>），硬删除时三个一起删。
       </p>
       <table>
         <tr><th>键</th><th>作用</th></tr>
@@ -3772,7 +3772,7 @@ ctx.add(InboxContent, {
 
       <p class="footer">
         本文档描述 <code>.vkx</code> 格式 <code>apiVersion 1</code>。实现依据：
-        <code>packages/core/src/plugin/{bundle,local,module}.ts</code>、
+        <code>packages/kernel/src/plugin/{bundle,local,module}.ts</code>、
         <code>packages/vkx/src/{host,gui/*,promise/*,effect/*}.ts</code>、
         <code>packages/schema/src/{session-event,session-status-event,event-manifest}.ts</code>、
         <code>packages/client/src/shared-events.ts</code>、<code>plugins/dbro</code>。

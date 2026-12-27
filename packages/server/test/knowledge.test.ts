@@ -2,8 +2,8 @@ import path from "node:path"
 import { expect } from "bun:test"
 import { Vulkara } from "@vulkara/client"
 import { Effect } from "effect"
-import { tmpdirScoped } from "../../core/test/fixture/tmpdir"
-import { it } from "../../core/test/lib/effect"
+import { tmpdirScoped } from "../../kernel/test/fixture/tmpdir"
+import { it } from "../../kernel/test/lib/effect"
 import { ServerFetch } from "../src/fetch"
 
 const client = (handler: (request: Request) => Promise<Response>) =>

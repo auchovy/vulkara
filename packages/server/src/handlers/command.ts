@@ -1,4 +1,4 @@
-import { Command } from "@vulkara/core/command"
+import { Command } from "@vulkara/kernel/command"
 import { HttpApiBuilder } from "effect/http-api"
 import { Api } from "../api"
 import { response } from "../location"

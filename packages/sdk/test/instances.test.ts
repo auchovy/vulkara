@@ -2,7 +2,7 @@ import { expect, test } from "bun:test"
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
 import { Schema } from "effect"
-import { tmpdir } from "../../core/test/fixture/tmpdir"
+import { tmpdir } from "../../kernel/test/fixture/tmpdir"
 import { Vulkara, Session, SessionMessage } from "../src"
 
 const metadata = Schema.decodeUnknownSync(Schema.Struct({ account: Schema.String }))

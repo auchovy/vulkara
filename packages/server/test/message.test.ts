@@ -2,7 +2,7 @@ import { expect } from "bun:test"
 import { Vulkara, type SessionMessageInfo } from "@vulkara/client"
 import { Session } from "@vulkara/schema/session"
 import { Effect } from "effect"
-import { it } from "../../core/test/lib/effect"
+import { it } from "../../kernel/test/lib/effect"
 import { ServerFetch } from "../src/fetch"
 
 const messages: SessionMessageInfo[] = [

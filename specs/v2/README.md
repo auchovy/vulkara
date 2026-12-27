@@ -10,7 +10,7 @@ Authority follows the concern:
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------ |
 | HTTP operations and transport errors            | [Protocol](../../packages/protocol/src) endpoint definitions assembled by Server `HttpApi` |
 | Public domain shapes and durable event payloads | [Schema](../../packages/schema/src)                                                        |
-| Runtime behavior and persistence                | [Core](../../packages/core/src)                                                            |
+| Runtime behavior and persistence                | [Core](../../packages/kernel/src)                                                            |
 | Contributor-critical regression guardrails      | Root [AGENTS.md](../../AGENTS.md)                                                          |
 
 Current specifications explain cross-module contracts without copying exact types. Decision records explain why a design was selected. Historical documents describe earlier states and may use obsolete names.

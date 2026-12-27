@@ -20,7 +20,7 @@
   ],
   "references": [
     {
-      "path": "../core"
+      "path": "../kernel"
     },
     {
       "path": "../webright"

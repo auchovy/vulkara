@@ -1,11 +1,11 @@
 import { expect } from "bun:test"
-import { Instance } from "@vulkara/core/instance/service"
-import { Session } from "@vulkara/core/session"
+import { Instance } from "@vulkara/kernel/instance/service"
+import { Session } from "@vulkara/kernel/session"
 import { Location } from "@vulkara/schema/location"
 import { AbsolutePath } from "@vulkara/schema/schema"
 import { Context, Deferred, Effect, Exit, Fiber, Layer } from "effect"
-import { tmpdirScoped } from "../../core/test/fixture/tmpdir"
-import { testEffect } from "../../core/test/lib/effect"
+import { tmpdirScoped } from "../../kernel/test/fixture/tmpdir"
+import { testEffect } from "../../kernel/test/lib/effect"
 import { EmbeddedHost } from "../src/internal/host"
 
 const it = testEffect(Layer.empty)

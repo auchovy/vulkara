@@ -2,8 +2,8 @@ import { expect, test } from "bun:test"
 import { mkdir, rm } from "node:fs/promises"
 import { join } from "node:path"
 import { Plugin } from "@vulkara/vkx"
-import { initRepo } from "../../core/test/fixture/git"
-import { tmpdir } from "../../core/test/fixture/tmpdir"
+import { initRepo } from "../../kernel/test/fixture/git"
+import { tmpdir } from "../../kernel/test/fixture/tmpdir"
 import { Vulkara } from "../src"
 
 test("embedded worktree APIs use project IDs and SDK-registered strategies", async () => {

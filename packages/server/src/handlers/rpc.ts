@@ -1,5 +1,5 @@
-import { Rpc } from "@vulkara/core/rpc"
-import { Plugin } from "@vulkara/core/plugin"
+import { Rpc } from "@vulkara/kernel/rpc"
+import { Plugin } from "@vulkara/kernel/plugin"
 import { RpcError, RpcInternalError } from "@vulkara/protocol/errors"
 import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"

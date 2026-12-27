@@ -54,7 +54,7 @@ Do not add release-note SVGs, `.changeset` files, or beta "What's new" entries; 
 
 - Never alias imports (`import { foo as bar }`).
 - Never use type-position `import("...")` references. Use aliased type imports only as a last resort when two imports genuinely conflict by name.
-- Never use star imports (`import * as Foo`). Import namespaces exported by the module itself by name (e.g. `import { Project } from "@vulkara/core/project"`, then `Project.ID`).
+- Never use star imports (`import * as Foo`). Import namespaces exported by the module itself by name (e.g. `import { Project } from "@vulkara/kernel/project"`, then `Project.ID`).
 - Prefer dynamic imports for heavy modules in sensitive startup paths. Destructure bindings near the top of the narrowest scope where they are needed. Keep branch-specific imports inside the branch.
 
 ### Complex logic

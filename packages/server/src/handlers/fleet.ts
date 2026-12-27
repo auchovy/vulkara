@@ -1,6 +1,6 @@
 import { Fleet } from "../fleet/fleet.js"
 import { ServiceUnavailableError } from "@vulkara/protocol/errors"
-import { Session } from "@vulkara/core/session"
+import { Session } from "@vulkara/kernel/session"
 import { Effect } from "effect"
 import { HttpApiSchema } from "effect/http-api"
 import { missingSession } from "./session-error.js"

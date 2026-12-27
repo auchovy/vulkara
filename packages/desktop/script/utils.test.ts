@@ -26,9 +26,9 @@ async function artifact() {
 test("the newest CLI source that outran the artifact makes it stale", async () => {
   const { root, cli } = await artifact()
   await write(path.join(root, "packages", "vkx", "src", "runtime-modules.ts"), later)
-  await write(path.join(root, "packages", "core", "src", "session.ts"), later + 60_000)
+  await write(path.join(root, "packages", "kernel", "src", "session.ts"), later + 60_000)
 
-  expect(await staleCliSource(cli, root)).toBe(path.normalize("packages/core/src/session.ts"))
+  expect(await staleCliSource(cli, root)).toBe(path.normalize("packages/kernel/src/session.ts"))
 })
 
 test("an artifact newer than every source is current", async () => {

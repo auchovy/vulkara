@@ -1,6 +1,6 @@
-import { Database } from "@vulkara/core/database/database"
-import { ModelsDev } from "@vulkara/core/models-dev"
-import { PersistentPty } from "@vulkara/core/persistent-pty"
+import { Database } from "@vulkara/kernel/database/database"
+import { ModelsDev } from "@vulkara/kernel/models-dev"
+import { PersistentPty } from "@vulkara/kernel/persistent-pty"
 import { Schema } from "effect"
 import type { LayerNodePlatform } from "@vulkara/util/effect/app-node-platform"
 

@@ -1,8 +1,8 @@
 export * as Vulkara from "./vulkara"
 
 import { Vulkara, type VulkaraClient } from "@vulkara/client/effect"
-import type { Session } from "@vulkara/core/session"
-import type { Workspace } from "@vulkara/core/workspace"
+import type { Session } from "@vulkara/kernel/session"
+import type { Workspace } from "@vulkara/kernel/workspace"
 import { Context, Effect, Layer } from "effect"
 import type { Config, Scope } from "effect"
 import { FetchHttpClient, HttpClient } from "effect/http"

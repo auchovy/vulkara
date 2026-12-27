@@ -1,4 +1,4 @@
-import { LocationLifecycle } from "@vulkara/core/location-lifecycle"
+import { LocationLifecycle } from "@vulkara/kernel/location-lifecycle"
 import { Effect, Queue } from "effect"
 import { Socket } from "effect/socket"
 

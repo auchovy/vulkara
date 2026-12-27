@@ -6,7 +6,7 @@ import { Command } from "effect/cli"
 import path from "node:path"
 import { Commands } from "../src/commands/commands"
 import { ServiceConfig } from "../src/services/service-config"
-import { it } from "../../core/test/lib/effect"
+import { it } from "../../kernel/test/lib/effect"
 
 it.live("service CORS config persists multiple origins and preserves other settings on set and unset", () =>
   Effect.gen(function* () {

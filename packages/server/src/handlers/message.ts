@@ -1,5 +1,5 @@
-import { SessionMessage } from "@vulkara/core/session/message"
-import { Session } from "@vulkara/core/session"
+import { SessionMessage } from "@vulkara/kernel/session/message"
+import { Session } from "@vulkara/kernel/session"
 import { Effect, Option, Schema } from "effect"
 import { HttpServerResponse } from "effect/http"
 import { HttpApiBuilder } from "effect/http-api"

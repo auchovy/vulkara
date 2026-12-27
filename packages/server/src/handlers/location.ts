@@ -1,5 +1,5 @@
-import { Location } from "@vulkara/core/location"
-import { LocationServiceMap } from "@vulkara/core/location-service-map"
+import { Location } from "@vulkara/kernel/location"
+import { LocationServiceMap } from "@vulkara/kernel/location-service-map"
 import { ServiceUnavailableError } from "@vulkara/protocol/errors"
 import { Cause, Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"

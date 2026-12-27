@@ -28,7 +28,7 @@
   },
   "dependencies": {
     "@effect/platform-node": "catalog:",
-    "@vulkara/core": "workspace:*",
+    "@vulkara/kernel": "workspace:*",
     "@vulkara/protocol": "workspace:*",
     "@vulkara/schema": "workspace:*",
     "@vulkara/util": "workspace:*",

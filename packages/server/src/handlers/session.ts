@@ -1,10 +1,10 @@
-import { Instance } from "@vulkara/core/instance/service"
-import { Session } from "@vulkara/core/session"
-import { SessionStats } from "@vulkara/core/session/stats"
-import { SessionTitle } from "@vulkara/core/session/title"
-import { SessionTransfer } from "@vulkara/core/session/transfer"
-import { InstructionEntry } from "@vulkara/core/session/instruction-entry"
-import { Form } from "@vulkara/core/form"
+import { Instance } from "@vulkara/kernel/instance/service"
+import { Session } from "@vulkara/kernel/session"
+import { SessionStats } from "@vulkara/kernel/session/stats"
+import { SessionTitle } from "@vulkara/kernel/session/title"
+import { SessionTransfer } from "@vulkara/kernel/session/transfer"
+import { InstructionEntry } from "@vulkara/kernel/session/instruction-entry"
+import { Form } from "@vulkara/kernel/form"
 import { DateTime, Effect, Stream } from "effect"
 import { HttpServerResponse } from "effect/http"
 import { HttpApiBuilder, HttpApiSchema } from "effect/http-api"
@@ -26,7 +26,7 @@ import {
   SessionBusyError,
   SkillNotFoundError,
 } from "@vulkara/protocol/errors"
-import { AbsolutePath } from "@vulkara/core/schema"
+import { AbsolutePath } from "@vulkara/kernel/schema"
 import { locationErrors } from "../location"
 import { failedMessageDecode, failedSnapshot, missingMessage, missingSession } from "./session-error"
 

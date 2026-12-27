@@ -31,7 +31,7 @@
   },
   "dependencies": {
     "@vulkara/client": "workspace:*",
-    "@vulkara/core": "workspace:*",
+    "@vulkara/kernel": "workspace:*",
     "@vulkara/vkx": "workspace:*",
     "@vulkara/schema": "workspace:*",
     "@vulkara/server": "workspace:*",

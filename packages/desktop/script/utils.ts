@@ -131,7 +131,7 @@ export function versionFile(cli: string) {
 const cliSources = [
   "packages/*/src/**/*",
   "packages/cli/script/**/*",
-  "packages/core/script/**/*",
+  "packages/kernel/script/**/*",
   "packages/*/package.json",
   "package.json",
   "bun.lock",

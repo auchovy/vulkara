@@ -1,5 +1,5 @@
-import { Shell } from "@vulkara/core/shell"
-import { Location } from "@vulkara/core/location"
+import { Shell } from "@vulkara/kernel/shell"
+import { Location } from "@vulkara/kernel/location"
 import { Effect } from "effect"
 import { HttpApiBuilder, HttpApiSchema } from "effect/http-api"
 import { ShellNotFoundError } from "@vulkara/protocol/errors"

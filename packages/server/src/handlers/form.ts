@@ -1,4 +1,4 @@
-import { Form } from "@vulkara/core/form"
+import { Form } from "@vulkara/kernel/form"
 import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 import { Api } from "../api"

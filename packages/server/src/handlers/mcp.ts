@@ -1,7 +1,7 @@
-import { Location } from "@vulkara/core/location"
-import { LocationServiceMap } from "@vulkara/core/location-service-map"
-import { Mcp } from "@vulkara/core/mcp/index"
-import { PtyTicket } from "@vulkara/core/pty/ticket"
+import { Location } from "@vulkara/kernel/location"
+import { LocationServiceMap } from "@vulkara/kernel/location-service-map"
+import { Mcp } from "@vulkara/kernel/mcp/index"
+import { PtyTicket } from "@vulkara/kernel/pty/ticket"
 import { ForbiddenError, McpServerNotFoundError } from "@vulkara/protocol/errors"
 import { PTY_CONNECT_TOKEN_HEADER, PTY_CONNECT_TOKEN_HEADER_VALUE } from "@vulkara/protocol/groups/pty"
 import { Effect, Queue } from "effect"
@@ -126,7 +126,7 @@ export const McpHandler = HttpApiBuilder.group(Api, "server.mcp", (handlers) =>
 
           return yield* Effect.gen(function* () {
             const mcp = yield* Mcp.Service
-            const { McpSocketClient } = yield* Effect.promise(() => import("@vulkara/core/mcp/socket-client"))
+            const { McpSocketClient } = yield* Effect.promise(() => import("@vulkara/kernel/mcp/socket-client"))
             const socket = yield* Effect.orDie(ctx.request.upgrade)
             const outbox = yield* Queue.unbounded<Outbound>()
             yield* holdLocation(outbox)

@@ -1,5 +1,5 @@
-import { Integration } from "@vulkara/core/integration"
-import { Plugin } from "@vulkara/core/plugin"
+import { Integration } from "@vulkara/kernel/integration"
+import { Plugin } from "@vulkara/kernel/plugin"
 import { Effect } from "effect"
 import { HttpApiBuilder, HttpApiSchema } from "effect/http-api"
 import { Api } from "../api"
@@ -10,9 +10,9 @@ import {
   InvalidRequestError,
 } from "@vulkara/protocol/errors"
 import { response } from "../location"
-import { WellKnown } from "@vulkara/core/wellknown"
-import { Config } from "@vulkara/core/config"
-import { ManagedPolicy } from "@vulkara/core/managed-policy"
+import { WellKnown } from "@vulkara/kernel/wellknown"
+import { Config } from "@vulkara/kernel/config"
+import { ManagedPolicy } from "@vulkara/kernel/managed-policy"
 
 const statements = Effect.fnUntraced(function* () {
   const config = yield* Config.Service

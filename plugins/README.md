@@ -9,7 +9,7 @@ Most of these packages are not loaded automatically from a checkout. Do not add 
 plugin. The database drivers are bundled into `server/main.js`, so it ships no file assets and needs no interpreter on
 the machine.
 
-**Webright is not a plugin.** It is a Core tool at `packages/core/src/tool/plugin/webright.ts`, registered in the `pre` group of `packages/core/src/plugin/internal.ts`. Its skill body compiles into the sidecar; `packages/desktop/script/builtin.ts` ships only Playwright's driver under `resources/builtin/webright/playwright-core`.
+**Webright is not a plugin.** It is a Core tool at `packages/kernel/src/tool/plugin/webright.ts`, registered in the `pre` group of `packages/kernel/src/plugin/internal.ts`. Its skill body compiles into the sidecar; `packages/desktop/script/builtin.ts` ships only Playwright's driver under `resources/builtin/webright/playwright-core`.
 
 Every other package here is built into an `.vkx` with `bun run pack` (see `plugins/script/pack.ts`); it writes the
 bundle to `~/.distribution/plugins/<id>/<version>/<id>-<version>.vkx` (or `VKX_OUT`), where Explore lists it. Plugins

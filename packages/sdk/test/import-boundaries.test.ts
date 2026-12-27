@@ -4,7 +4,7 @@ import { join, resolve, sep } from "node:path"
 
 const directory = resolve(import.meta.dir, "..")
 const client = resolve(import.meta.dir, "../../client")
-const core = resolve(import.meta.dir, "../../core")
+const core = resolve(import.meta.dir, "../../kernel")
 const server = resolve(import.meta.dir, "../../server")
 
 test("bundles the Promise and Effect clients with the in-memory host", async () => {

@@ -1,8 +1,8 @@
 import { expect } from "bun:test"
-import { Generate } from "@vulkara/core/generate"
+import { Generate } from "@vulkara/kernel/generate"
 import { makeLocationNode } from "@vulkara/util/effect/app-node"
 import { Effect, Layer } from "effect"
-import { it } from "../../core/test/lib/effect"
+import { it } from "../../kernel/test/lib/effect"
 import { ServerFetch } from "../src/fetch"
 
 // The success schema declares `text` as a string, so a number fails response encoding.

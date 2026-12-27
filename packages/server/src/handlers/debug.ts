@@ -1,4 +1,4 @@
-import { LocationServiceMap } from "@vulkara/core/location-service-map"
+import { LocationServiceMap } from "@vulkara/kernel/location-service-map"
 import { InvalidRequestError, UnknownError } from "@vulkara/protocol/errors"
 import { Global } from "@vulkara/util/global"
 import { HeapSnapshot } from "@vulkara/util/heap-snapshot"

@@ -1,9 +1,9 @@
 export * as SdkInstances from "./instances"
 
-import { Instance } from "@vulkara/core/instance"
-import { LocationServiceMap } from "@vulkara/core/location-service-map"
-import { Plugin } from "@vulkara/core/plugin"
-import type { InstancePlugins } from "@vulkara/core/plugin/instance"
+import { Instance } from "@vulkara/kernel/instance"
+import { LocationServiceMap } from "@vulkara/kernel/location-service-map"
+import { Plugin } from "@vulkara/kernel/plugin"
+import type { InstancePlugins } from "@vulkara/kernel/plugin/instance"
 import type { Session } from "@vulkara/schema/session"
 import { makeGlobalNode } from "@vulkara/util/effect/app-node"
 import type { LayerNode } from "@vulkara/util/effect/layer-node"

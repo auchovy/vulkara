@@ -3,8 +3,8 @@ language: TypeScript
 message: Use snake_case object keys instead of explicit drizzle column names.
 severity: error
 files:
-  - packages/core/src/**/sql.ts
-  - packages/core/src/**/*.sql.ts
+  - packages/kernel/src/**/sql.ts
+  - packages/kernel/src/**/*.sql.ts
 rule:
   any:
     - pattern: text($NAME)

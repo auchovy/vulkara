@@ -1,5 +1,5 @@
-import { Instance } from "@vulkara/core/instance/service"
-import { Session } from "@vulkara/core/session"
+import { Instance } from "@vulkara/kernel/instance/service"
+import { Session } from "@vulkara/kernel/session"
 import { Effect, Layer } from "effect"
 import { HttpRouter } from "effect/http"
 import { HttpApiMiddleware } from "effect/http-api"

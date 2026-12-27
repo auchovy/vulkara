@@ -17,7 +17,7 @@ import { PortOwner } from "../src/services/port-owner"
 import { ServiceConfig } from "../src/services/service-config"
 import { ServiceRegistration } from "../src/services/service-registration"
 import { isolatedEnv, transpilerCache } from "./fixture/environment"
-import { testEffect } from "../../core/test/lib/effect"
+import { testEffect } from "../../kernel/test/lib/effect"
 
 const it = testEffect(NodeFileSystem.layer)
 

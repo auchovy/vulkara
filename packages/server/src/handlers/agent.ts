@@ -1,4 +1,4 @@
-import { Agent } from "@vulkara/core/agent"
+import { Agent } from "@vulkara/kernel/agent"
 import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 import { Api } from "../api"

@@ -2,7 +2,7 @@
 
 会话上下文内核。它负责**请求前缀冻结与快照推进**、**prompt cache 断点计划**、**变化怎么在不破坏缓存的前提下告诉模型**、**注入与压缩的预算/门禁/估算**，以及**记忆注入与工具输出裁剪**。
 
-本包只依赖 `effect`，不依赖任何 `@vulkara/*` 包；真实读取（数据库、文件、插件）与 provider 适配由 `packages/core` 注入。依赖方向固定为 `core/ai/memory/protocol -> context`。
+本包只依赖 `effect`，不依赖任何 `@vulkara/*` 包；真实读取（数据库、文件、插件）与 provider 适配由 `packages/kernel` 注入。依赖方向固定为 `core/ai/memory/protocol -> context`。
 
 ## 为什么这样分
 
@@ -11,7 +11,7 @@ Anthropic 与 OpenAI 的 prompt cache 都按**最长公共前缀**命中：工�
 1. **冻结前缀**：`context_snapshot` 保存最近一次构建的易变系统段、工具声明和指令基线，只在明确失效（compaction、手动 advance、agent/model 切换、应用提示词升级）时重建。
 2. **尾部通知**：指令值的运行时变化不重写前缀，而是渲染成 `<system-reminder>` 追加到对话尾部，发送一次记一次（`InstructionState` 的 `notified_values` / `notice_seq`）。
 
-`packages/core` 负责 SQL 持久化、指令内容寻址与 provider 协议；本包负责纯规则与类型，以及给协议和面板共用的统计报告。
+`packages/kernel` 负责 SQL 持久化、指令内容寻址与 provider 协议；本包负责纯规则与类型，以及给协议和面板共用的统计报告。
 
 ## 模块边界
 

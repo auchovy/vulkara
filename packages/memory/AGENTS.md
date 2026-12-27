@@ -3,7 +3,7 @@
 `@vulkara/memory` is the decision core of the memory system: retrieval fusion, injection
 rendering, dedup and lifecycle rules, expressed as pure TypeScript over narrow ports. It owns
 no IO, no Effect services, no layers — everything that touches a database, a subprocess, a
-network, or a session lives in `@vulkara/core` adapters that implement the ports here.
+network, or a session lives in `@vulkara/kernel` adapters that implement the ports here.
 
 ## Package Boundary
 

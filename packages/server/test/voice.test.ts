@@ -1,11 +1,11 @@
 import fs from "node:fs/promises"
 import path from "node:path"
 import { expect } from "bun:test"
-import { Voice } from "@vulkara/core/voice"
+import { Voice } from "@vulkara/kernel/voice"
 import { makeLocationNode } from "@vulkara/util/effect/app-node"
 import { Effect, Layer } from "effect"
-import { tmpdir } from "../../core/test/fixture/tmpdir"
-import { it } from "../../core/test/lib/effect"
+import { tmpdir } from "../../kernel/test/fixture/tmpdir"
+import { it } from "../../kernel/test/lib/effect"
 import { ServerFetch } from "../src/fetch"
 
 const voice = makeLocationNode({

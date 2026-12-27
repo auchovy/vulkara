@@ -1,7 +1,7 @@
-import { Generate } from "@vulkara/core/generate"
-import { Location } from "@vulkara/core/location"
-import { LocationServiceMap } from "@vulkara/core/location-services"
-import { AbsolutePath } from "@vulkara/core/schema"
+import { Generate } from "@vulkara/kernel/generate"
+import { Location } from "@vulkara/kernel/location"
+import { LocationServiceMap } from "@vulkara/kernel/location-services"
+import { AbsolutePath } from "@vulkara/kernel/schema"
 import {
   InvalidRequestError,
   ModelNotFoundError,

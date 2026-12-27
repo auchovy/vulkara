@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { Effect } from "effect"
 
-const forbidden = /["']@vulkara\/(?:core|sdk|server)(?:\/[^"']*)?["']/
+const forbidden = /["']@vulkara\/(?:kernel|sdk|server)(?:\/[^"']*)?["']/
 
 const oldSession = /(?:SessionV1|session-v1|legacy-message|legacy-message-values)/
 
@@ -12,9 +12,10 @@ describe("Session UI package boundaries", () => {
 
   test("does not declare server runtime dependencies", async () => {
     const pkg = await Bun.file(new URL("../package.json", import.meta.url)).json()
+    // SAFETY: the workspace package.json is trusted; present dependency versions are strings.
     const dependencies = pkg.dependencies as Record<string, string>
 
-    expect(dependencies["@vulkara/core"]).toBeUndefined()
+    expect(dependencies["@vulkara/kernel"]).toBeUndefined()
     expect(dependencies["@vulkara/sdk"]).toBeUndefined()
     expect(dependencies["@vulkara/server"]).toBeUndefined()
   })
@@ -25,6 +26,7 @@ describe("Session UI package boundaries", () => {
 
   test("exports the current Session document surface", async () => {
     const pkg = await Bun.file(new URL("../package.json", import.meta.url)).json()
+    // SAFETY: the workspace package.json is trusted; this package maps each export to a string target.
     const exports = pkg.exports as Record<string, string>
 
     expect(exports["./actions"]).toBe("./src/actions.ts")

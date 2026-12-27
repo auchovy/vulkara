@@ -16,7 +16,7 @@ import { EMBEDDING_TARGETS, type EmbeddingTarget, serverFileName } from "../src/
  *
  * Every artifact is sha256-pinned, and the model tries hf-mirror.com too because builds may run on
  * networks where huggingface.co is unreachable. Downloads cache under `dist/.embedding`. The runtime
- * side is `src/main/service/embedding.ts` (env wiring) and `packages/core/src/memory/embedding.bun.ts`
+ * side is `src/main/service/embedding.ts` (env wiring) and `packages/kernel/src/memory/embedding.bun.ts`
  * (spawn); missing files degrade to the trigger + lexical channels, by design. The tarballs' loader-side
  * symlinks stay out of git on purpose (a Windows checkout would drop them): `compatLinks` is the rule
  * `electron-builder.config.ts` uses to recreate them at afterPack time.

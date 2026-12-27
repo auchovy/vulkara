@@ -1,4 +1,4 @@
-import { SessionStore } from "@vulkara/core/session/store"
+import { SessionStore } from "@vulkara/kernel/session/store"
 import type { MessageHit } from "@vulkara/protocol/groups/search"
 import { DateTime, Effect } from "effect"
 

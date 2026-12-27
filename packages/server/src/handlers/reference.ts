@@ -1,4 +1,4 @@
-import { Reference } from "@vulkara/core/reference"
+import { Reference } from "@vulkara/kernel/reference"
 import { HttpApiBuilder } from "effect/http-api"
 import { Api } from "../api"
 import { response } from "../location"

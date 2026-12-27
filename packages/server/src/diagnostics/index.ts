@@ -1,4 +1,4 @@
-import { SlowQuery } from "@vulkara/core/database/slow-query"
+import { SlowQuery } from "@vulkara/kernel/database/slow-query"
 import { traceSegments } from "./segments"
 import { spanSnapshot } from "./spans"
 

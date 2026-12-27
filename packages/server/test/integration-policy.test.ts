@@ -1,8 +1,8 @@
 import { expect } from "bun:test"
 import { Context, Effect, Layer } from "effect"
 import { HttpEffect, HttpRouter, HttpServer } from "effect/http"
-import { tmpdirScoped } from "../../core/test/fixture/tmpdir"
-import { it } from "../../core/test/lib/effect"
+import { tmpdirScoped } from "../../kernel/test/fixture/tmpdir"
+import { it } from "../../kernel/test/lib/effect"
 import { createRoutes } from "../src/routes"
 
 it.live("integration policy filters /connect and blocks denied integrations and providers", () =>

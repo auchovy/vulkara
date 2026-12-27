@@ -1,9 +1,9 @@
 import { expect } from "bun:test"
 import { Effect } from "effect"
-import { AppNodeBuilder } from "@vulkara/core/effect/app-node-builder"
+import { AppNodeBuilder } from "@vulkara/kernel/effect/app-node-builder"
 import { Npm } from "@vulkara/util/npm"
-import { makeDurableObjectStorage } from "../../core/test/fixture/durable-object-storage"
-import { it } from "../../core/test/lib/effect"
+import { makeDurableObjectStorage } from "../../kernel/test/fixture/durable-object-storage"
+import { it } from "../../kernel/test/lib/effect"
 import { ServerWorkerd } from "../src/workerd"
 
 // Covers the profile's replacement graph composing and the database booting

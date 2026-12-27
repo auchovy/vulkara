@@ -5,7 +5,7 @@ import fs from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 import { Vulkara } from "../../client/src/promise/index"
-import { it } from "../../core/test/lib/effect"
+import { it } from "../../kernel/test/lib/effect"
 import { ServerProcess } from "../src/process"
 
 const live = process.platform === "win32" ? it.live.skip : it.live

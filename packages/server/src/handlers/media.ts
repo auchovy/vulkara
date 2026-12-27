@@ -1,5 +1,5 @@
-import { Database } from "@vulkara/core/database/database"
-import { SessionBlob } from "@vulkara/core/session/blob"
+import { Database } from "@vulkara/kernel/database/database"
+import { SessionBlob } from "@vulkara/kernel/session/blob"
 import { FileNotFoundError } from "@vulkara/protocol/errors"
 import { Effect } from "effect"
 import { type HttpServerRequest, HttpServerResponse } from "effect/http"

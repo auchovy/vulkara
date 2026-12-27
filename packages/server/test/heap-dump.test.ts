@@ -3,8 +3,8 @@ import fs from "node:fs/promises"
 import path from "node:path"
 import { Global } from "@vulkara/util/global"
 import { Effect } from "effect"
-import { tmpdir } from "../../core/test/fixture/tmpdir"
-import { it } from "../../core/test/lib/effect"
+import { tmpdir } from "../../kernel/test/fixture/tmpdir"
+import { it } from "../../kernel/test/lib/effect"
 import { ServerFetch } from "../src/fetch"
 
 const authorization = `Basic ${btoa("vulkara:secret")}`

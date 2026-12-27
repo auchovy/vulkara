@@ -89,7 +89,7 @@ const contexts = [
   "",
   " (#{n})",
   " in packages/app",
-  " in packages/core",
+  " in packages/kernel",
   " for v2",
   " before release",
   " — follow-up",

@@ -23,7 +23,7 @@ type SourcesArgs = { turn: Turn; icons: SiteIconMode; panel: boolean; expand: bo
 
 const user = "msg_sources_user"
 
-// Results as the websearch tool writes them into its text content (packages/core/src/tool/plugin/websearch.ts).
+// Results as the websearch tool writes them into its text content (packages/kernel/src/tool/plugin/websearch.ts).
 const searchText = (results: readonly Result[]) =>
   results.length
     ? results.map((result) => `## [${result.title}](${result.url})\n\n${result.title}.`).join("\n\n")

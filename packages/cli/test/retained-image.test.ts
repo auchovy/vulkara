@@ -4,7 +4,7 @@ import { Effect, FileSystem } from "effect"
 import { realpathSync, statSync } from "node:fs"
 import path from "node:path"
 import { RetainedImage } from "../src/services/retained-image"
-import { testEffect } from "../../core/test/lib/effect"
+import { testEffect } from "../../kernel/test/lib/effect"
 
 const it = testEffect(NodeServices.layer)
 // Hard links to a running image are a Windows concern, and /tmp is often another filesystem elsewhere.

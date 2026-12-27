@@ -1,4 +1,4 @@
-import { WebSearch } from "@vulkara/core/websearch"
+import { WebSearch } from "@vulkara/kernel/websearch"
 import { InvalidRequestError, ServiceUnavailableError } from "@vulkara/protocol/errors"
 import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"

@@ -9,8 +9,8 @@ import { Session } from "@vulkara/schema/session"
 import { Effect, Exit, Schema, Scope } from "effect"
 import { HttpServer } from "effect/http"
 import { Vulkara } from "../../client/src/promise/index"
-import { fakeDaemon } from "../../core/test/fixture/persistent-pty-daemon"
-import { it } from "../../core/test/lib/effect"
+import { fakeDaemon } from "../../kernel/test/fixture/persistent-pty-daemon"
+import { it } from "../../kernel/test/lib/effect"
 import { ServerProcess } from "../src/process"
 
 // These tests drive Unix shell commands, so they skip Windows; the package resolves no binary on unsupported platforms.

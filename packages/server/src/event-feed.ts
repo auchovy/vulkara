@@ -1,6 +1,6 @@
 export * as EventFeed from "./event-feed"
 
-import { Bus } from "@vulkara/core/bus"
+import { Bus } from "@vulkara/kernel/bus"
 import { Event } from "@vulkara/schema/event"
 import { isVulkaraEvent, type VulkaraEvent } from "@vulkara/protocol/groups/event"
 import { Cause, Context, Effect, Layer, Queue, Schema, Scope, Stream } from "effect"

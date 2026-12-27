@@ -2,7 +2,7 @@ export * as ServerFetch from "./fetch"
 
 import { Context, Effect, Layer, Tracer } from "effect"
 import { HttpEffect, HttpMiddleware, HttpRouter, HttpServer } from "effect/http"
-import { SessionRestart } from "@vulkara/core/session/execution/restart"
+import { SessionRestart } from "@vulkara/kernel/session/execution/restart"
 import type { LayerNode } from "@vulkara/util/effect/layer-node"
 import { isAllowedCorsOrigin } from "./cors"
 import { makeTracer } from "./diagnostics/spans"

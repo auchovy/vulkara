@@ -3,11 +3,11 @@ import path from "node:path"
 import { $ } from "bun"
 import { expect } from "bun:test"
 import { Effect } from "effect"
-import { tmpdir } from "../../core/test/fixture/tmpdir"
-import { it } from "../../core/test/lib/effect"
+import { tmpdir } from "../../kernel/test/fixture/tmpdir"
+import { it } from "../../kernel/test/lib/effect"
 import { startServer } from "./fixture/server"
 import { Vulkara } from "@vulkara/client"
-import { initRepo } from "../../core/test/fixture/git"
+import { initRepo } from "../../kernel/test/fixture/git"
 
 it.live("list reads saved inventory even when its checkout is missing, without booting a location", () =>
   Effect.gen(function* () {

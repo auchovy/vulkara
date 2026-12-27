@@ -4,7 +4,7 @@ import { turnMessages, turnSources } from "./sources"
 
 const model = { id: "claude-sonnet-4", providerID: "anthropic" }
 
-// The text content the websearch tool writes for its results (packages/core/src/tool/plugin/websearch.ts).
+// The text content the websearch tool writes for its results (packages/kernel/src/tool/plugin/websearch.ts).
 const searchText = (results: { url: string; title?: string; content?: string }[]) =>
   results.length
     ? results

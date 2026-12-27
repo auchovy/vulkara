@@ -83,7 +83,7 @@ export async function editTools(): Promise<SessionMessageAssistantTool[]> {
 
   const sources = await Promise.all(
     names.map((name) =>
-      Bun.file(new URL(`../../../core/src/tool/plugin/${name}.ts`, import.meta.url))
+      Bun.file(new URL(`../../../kernel/src/tool/plugin/${name}.ts`, import.meta.url))
         .text()
         .then((text) => text.replaceAll("\r\n", "\n")),
     ),

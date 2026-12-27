@@ -1,4 +1,4 @@
-import { Knowledge } from "@vulkara/core/knowledge"
+import { Knowledge } from "@vulkara/kernel/knowledge"
 import { InvalidRequestError } from "@vulkara/protocol/errors"
 import { HttpApiBuilder } from "effect/http-api"
 import { Effect } from "effect"

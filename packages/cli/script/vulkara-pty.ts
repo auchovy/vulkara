@@ -15,7 +15,7 @@ type Target = {
   readonly libc?: "glibc" | "musl"
 }
 
-const core = createRequire(path.resolve(import.meta.dirname, "../../core/package.json"))
+const core = createRequire(path.resolve(import.meta.dirname, "../../kernel/package.json"))
 const pty = createRequire(core.resolve("@opencode/pty/package.json"))
 
 export async function resolveVulkaraPty(target: Target): Promise<VulkaraPtyAsset | undefined> {

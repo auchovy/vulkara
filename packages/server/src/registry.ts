@@ -1,4 +1,4 @@
-import { SkillLocal } from "@vulkara/core/skill/local"
+import { SkillLocal } from "@vulkara/kernel/skill/local"
 import { Catalog } from "@vulkara/schema/catalog"
 import { Plugin } from "@vulkara/schema/plugin"
 import { PluginManifest } from "@vulkara/schema/plugin-manifest"

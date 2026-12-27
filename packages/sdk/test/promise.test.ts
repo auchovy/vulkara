@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
-import { tmpdir } from "../../core/test/fixture/tmpdir"
+import { tmpdir } from "../../kernel/test/fixture/tmpdir"
 import { Vulkara, Session } from "../src"
 
 test("Promise host uses the embedded router", async () => {
