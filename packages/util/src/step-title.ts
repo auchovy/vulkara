@@ -1,5 +1,6 @@
 const STEP_OPEN = "<|STEP|>"
 const STEP_CLOSE = "</|STEP|>"
+const FULLWIDTH_BAR = "｜"
 
 /** 模型有时会把标签写成 Markdown 行内代码或强调，如 `` `<|STEP|>标题</|STEP|>` ``。 */
 const WRAPPER = /^(?:`+|\*{1,2}|_{1,2})/
@@ -13,20 +14,25 @@ const isOpenPrefix = (value: string) => value !== "" && STEP_OPEN.startsWith(val
 
 /** 末尾可能是尚未写完的开始标签时，流式阶段先不输出它。 */
 function holdPartialOpen(value: string) {
+  // PMT ISSUE [261227]: match partial opening tags after normalizing full-width bars so `<｜ST` is hidden too.
+  const normalized = value.replaceAll(FULLWIDTH_BAR, "|")
   for (let length = Math.min(STEP_OPEN.length - 1, value.length); length > 0; length--)
-    if (value.endsWith(STEP_OPEN.slice(0, length))) return value.slice(0, value.length - length)
+    if (normalized.endsWith(STEP_OPEN.slice(0, length))) return value.slice(0, value.length - length)
 
   return value
 }
 
 /**
- * 解析 assistant 正文里的 `<|STEP|>短标题</|STEP|>`，不限制标签位于第一行：正文任意位置出现的标签都会
- * 从可见文本里剥掉，第一个带标题的标签成为本条消息的步骤标题。流式阶段遇到尚未闭合的标记先隐藏，
- * 拿到标题后再一并返回标题与正文；完整文本里没有闭合标记时保持原样，避免吞掉内容。
+ * 解析 assistant 正文里的 `<|STEP|>短标题</|STEP|>` 或 `<｜STEP｜>短标题</｜STEP｜>`，不限制标签位于第一行：
+ * 正文任意位置出现的标签都会从可见文本里剥掉，第一个带标题的标签成为本条消息的步骤标题。流式阶段遇到
+ * 尚未闭合的标记先隐藏，拿到标题后再一并返回标题与正文；完整文本里没有闭合标记时保持原样，避免吞掉内容。
  * 位于正文开头的标签外允许包一层 Markdown 行内代码或强调，解析后一并剥掉。
  */
 export function parseStepTitle(raw: string, streaming: boolean): ParsedStepTitle {
-  const start = raw.trimStart()
+  // PMT ISSUE [261227]: accept full-width bars in `<｜STEP｜>…</｜STEP｜>` tags by normalizing them to ASCII bars
+  // only for tag matching; positions stay aligned and visible text keeps its original characters.
+  const normalized = raw.replaceAll(FULLWIDTH_BAR, "|")
+  const start = normalized.trimStart()
 
   if (start === "") return { text: streaming ? "" : raw }
 
@@ -45,7 +51,7 @@ export function parseStepTitle(raw: string, streaming: boolean): ParsedStepTitle
   while (cursor < raw.length) {
     // PMT ISSUE [261225]: step titles were only parsed at the start of assistant text, so a tag the model wrote
     // mid-message leaked into visible text and left the timeline group untitled.
-    const open = raw.indexOf(STEP_OPEN, cursor)
+    const open = normalized.indexOf(STEP_OPEN, cursor)
 
     if (open < 0) {
       const tail = raw.slice(cursor)
@@ -56,7 +62,7 @@ export function parseStepTitle(raw: string, streaming: boolean): ParsedStepTitle
     const wrapped = open === leadingOpen
     const tagStart = wrapped ? leading : open
     const prefix = wrapped && text === "" ? "" : raw.slice(cursor, tagStart)
-    const close = raw.indexOf(STEP_CLOSE, open + STEP_OPEN.length)
+    const close = normalized.indexOf(STEP_CLOSE, open + STEP_OPEN.length)
 
     if (close < 0) {
       // 没有闭合标记的残缺标签在流式阶段先隐藏，完整文本里保持原样，避免吞掉内容。
