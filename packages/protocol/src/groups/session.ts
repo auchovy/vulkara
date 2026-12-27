@@ -1,3 +1,5 @@
+// PMT ISSUE [261226]: 会话装配线格式改为直接使用统一的 ContextReport，协议不再维护重复的报告结构。
+import { ContextReport } from "@vulkara/context"
 import { SessionMessage } from "@vulkara/schema/session-message"
 import { SessionInbox } from "@vulkara/schema/session-inbox"
 import { PromptInput } from "@vulkara/schema/prompt-input"
@@ -165,101 +167,16 @@ export const makeSessionGroup = <I extends HttpApiMiddleware.AnyId, S, FormI ext
     .add(
       HttpApiEndpoint.get("session.assembly", "/api/experimental/session/:sessionID/assembly", {
         params: { sessionID: Session.ID },
-        success: Schema.Struct({
-          data: Schema.Struct({
-            /** Live snapshot generation; null until the first request builds one. */
-            snapshot: Schema.NullOr(
-              Schema.Struct({
-                epoch: Schema.Number,
-                prefixVersion: Schema.Number,
-                parentVersion: Schema.NullOr(Schema.Number),
-                bumpReason: Schema.String,
-                baselineEpoch: Schema.Number,
-                agentID: Schema.String,
-                modelID: Schema.String,
-                pendingAdvance: Schema.Boolean,
-                /** Frozen system-segment parts, in assembly order. */
-                layers: Schema.Array(
-                  Schema.Struct({
-                    kind: Schema.String,
-                    source: Schema.String,
-                    bytes: Schema.Number,
-                    text: Schema.String,
-                  }),
-                ),
-                /**
-                 * The epoch instruction baseline: every rendered source that has no volatile part of its
-                 * own, so it never appears in `layers`. A compaction rebakes this, which is why the panel
-                 * must read it rather than assume the parts are the whole system segment.
-                 */
-                baseline: Schema.Array(
-                  Schema.Struct({
-                    kind: Schema.String,
-                    source: Schema.String,
-                    bytes: Schema.Number,
-                    text: Schema.String,
-                  }),
-                ),
-                /** Frozen tool declarations: name plus its serialized schema size. */
-                tools: Schema.Array(
-                  Schema.Struct({ name: Schema.String, bytes: Schema.Number, source: Schema.String }),
-                ),
-              }),
-            ),
-            /** Append-only snapshot genealogy, oldest first. */
-            lineage: Schema.Array(
-              Schema.Struct({
-                epoch: Schema.Number,
-                prefixVersion: Schema.Number,
-                parentVersion: Schema.NullOr(Schema.Number),
-                bumpReason: Schema.String,
-                created: Schema.Number,
-              }),
-            ),
-            /**
-             * The history segment: turns the next request replays, newest first. Each group is the user
-             * message that opened the turn plus only the rows that actually produce request content.
-             */
-            history: Schema.Array(
-              Schema.Struct({
-                id: Schema.String,
-                label: Schema.String,
-                started: Schema.Number,
-                messages: Schema.Array(
-                  Schema.Struct({ id: Schema.String, type: Schema.String, text: Schema.String }),
-                ),
-              }),
-            ),
-            /** Instruction keys whose current value differs from the epoch baseline. */
-            notice: Schema.Array(
-              Schema.Struct({ key: Schema.String, text: Schema.String, bytes: Schema.Number }),
-            ),
-            /**
-             * Sources the last request appended outside the frozen system segment, as identities and sizes: the
-             * Step no longer stores the bodies, so the panel lists what the bytes were, not their text.
-             */
-            dynamic: Schema.Array(
-              Schema.Struct({
-                source: Schema.String,
-                bytes: Schema.Number,
-                /**
-                 * The records behind one source, such as the individual memories a retrieval picked,
-                 * each named by its own `mem_*` id. Absent when the source has no per-record view.
-                 */
-                items: Schema.optionalKey(
-                  Schema.Array(Schema.Struct({ name: Schema.String, bytes: Schema.Number })),
-                ),
-              }),
-            ),
-          }),
-        }),
+        // PMT ISSUE [261226]: 装配查询响应直接复用统一 ContextReport.Info，线格式字段保持不变。
+        success: Schema.Struct({ data: ContextReport.Info }),
         error: [SessionNotFoundError, UnknownError],
       }).annotateMerge(
         OpenApi.annotations({
           identifier: "experimental.session.assembly",
           summary: "Inspect session context assembly",
           description:
-            "Experimental: may change without compatibility guarantees. Read the frozen L1-L3 snapshot, its genealogy, and the live layer occupancy for the context panel.",
+            // PMT ISSUE [261226]: 删除谱系字段后更新接口描述。
+            "Experimental: may change without compatibility guarantees. Read the frozen prefix snapshot and the live layer occupancy for the context panel.",
         }),
       ),
     )
@@ -629,11 +546,10 @@ export const makeSessionGroup = <I extends HttpApiMiddleware.AnyId, S, FormI ext
       HttpApiEndpoint.post("session.advanceContext", "/api/experimental/session/:sessionID/context/advance", {
         params: { sessionID: Session.ID },
         success: Schema.Struct({
+          // PMT ISSUE [261226]: 双时钟与谱系删除后，advance 响应只返回自增版本与重建原因。
           data: Schema.Struct({
-            epoch: NonNegativeInt,
-            prefixVersion: NonNegativeInt,
-            parentVersion: NonNegativeInt.pipe(Schema.optional),
-            bumpReason: Schema.Literals(["initial", "advance", "compaction"]),
+            version: NonNegativeInt,
+            reason: Schema.Literals(["initial", "advance", "compaction"]),
             settled: Schema.Array(Schema.String),
             rebuiltAt: Schema.Literals(["pending", "not-needed"]),
           }),

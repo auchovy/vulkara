@@ -762,10 +762,8 @@ export type ExperimentalSessionStatsOperation<E = never> = (
 export type ExperimentalSessionAssemblyInput = { readonly sessionID: Session.ID }
 export type ExperimentalSessionAssemblyOutput = {
   readonly snapshot: {
-    readonly epoch: number
-    readonly prefixVersion: number
-    readonly parentVersion: number | null
-    readonly bumpReason: string
+    readonly version: number
+    readonly reason: "initial" | "advance" | "compaction"
     readonly baselineEpoch: number
     readonly agentID: string
     readonly modelID: string
@@ -784,13 +782,6 @@ export type ExperimentalSessionAssemblyOutput = {
     }>
     readonly tools: ReadonlyArray<{ readonly name: string; readonly bytes: number; readonly source: string }>
   } | null
-  readonly lineage: ReadonlyArray<{
-    readonly epoch: number
-    readonly prefixVersion: number
-    readonly parentVersion: number | null
-    readonly bumpReason: string
-    readonly created: number
-  }>
   readonly history: ReadonlyArray<{
     readonly id: string
     readonly label: string
@@ -871,10 +862,8 @@ export type ExperimentalSessionContextWindowOperation<E = never> = (
 
 export type ExperimentalSessionAdvanceContextInput = { readonly sessionID: Session.ID }
 export type ExperimentalSessionAdvanceContextOutput = {
-  readonly epoch: number
-  readonly prefixVersion: number
-  readonly parentVersion?: number | undefined
-  readonly bumpReason: "initial" | "advance" | "compaction"
+  readonly version: number
+  readonly reason: "initial" | "advance" | "compaction"
   readonly settled: ReadonlyArray<string>
   readonly rebuiltAt: "pending" | "not-needed"
 }

@@ -4156,10 +4156,8 @@ export type ExperimentalSessionAssemblyInput = { readonly sessionID: string }
 export type ExperimentalSessionAssemblyOutput = {
   data: {
     snapshot: {
-      epoch: number
-      prefixVersion: number
-      parentVersion: number | null
-      bumpReason: string
+      version: number
+      reason: "initial" | "advance" | "compaction"
       baselineEpoch: number
       agentID: string
       modelID: string
@@ -4168,13 +4166,6 @@ export type ExperimentalSessionAssemblyOutput = {
       baseline: Array<{ kind: string; source: string; bytes: number; text: string }>
       tools: Array<{ name: string; bytes: number; source: string }>
     } | null
-    lineage: Array<{
-      epoch: number
-      prefixVersion: number
-      parentVersion: number | null
-      bumpReason: string
-      created: number
-    }>
     history: Array<{
       id: string
       label: string
@@ -4284,10 +4275,8 @@ export type ExperimentalSessionAdvanceContextInput = { readonly sessionID: strin
 
 export type ExperimentalSessionAdvanceContextOutput = {
   data: {
-    epoch: number
-    prefixVersion: number
-    parentVersion?: number | undefined
-    bumpReason: "initial" | "advance" | "compaction"
+    version: number
+    reason: "initial" | "advance" | "compaction"
     settled: Array<string>
     rebuiltAt: "pending" | "not-needed"
   }

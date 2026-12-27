@@ -28,6 +28,7 @@
     "typecheck:tsc": "tsc --noEmit"
   },
   "dependencies": {
+    "@vulkara/context": "workspace:*",
     "@vulkara/schema": "workspace:*",
     "effect": "catalog:"
   },

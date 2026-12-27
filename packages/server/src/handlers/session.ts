@@ -489,7 +489,8 @@ export const SessionHandler = HttpApiBuilder.group(Api, "server.session", (handl
               Effect.catchTag("Session.NotFoundError", missingSession),
               Effect.catchTag("Session.ArchivedError", archivedSession),
             )
-          return { data: { ...advanced.lineage, settled: advanced.settled, rebuiltAt: advanced.rebuiltAt } }
+          // PMT ISSUE [261226]: advance 响应改为版本号与重建原因，不再返回双时钟字段。
+          return { data: advanced }
         }),
       )
       .handle(
