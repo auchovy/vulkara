@@ -33,6 +33,7 @@
         "@aws-sdk/credential-providers": "3.1057.0",
         "@smithy/eventstream-codec": "4.2.14",
         "@smithy/util-utf8": "4.2.2",
+        "@vulkara/context": "workspace:*",
         "@vulkara/schema": "workspace:*",
         "aws4fetch": "1.0.20",
         "effect": "catalog:",
@@ -406,6 +407,9 @@
     "packages/memory": {
       "name": "@vulkara/memory",
       "version": "3.6.3",
+      "dependencies": {
+        "@vulkara/context": "workspace:*",
+      },
       "devDependencies": {
         "@tsconfig/bun": "catalog:",
         "@types/bun": "catalog:",
@@ -445,6 +449,7 @@
       "name": "@vulkara/protocol",
       "version": "3.6.3",
       "dependencies": {
+        "@vulkara/context": "workspace:*",
         "@vulkara/schema": "workspace:*",
         "effect": "catalog:",
       },

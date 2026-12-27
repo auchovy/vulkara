@@ -1,16 +1,17 @@
+// PMT ISSUE [261227]: 缓存断点计划迁入 @vulkara/context 的 Cache，这里只保留把计划落到消息/tool 类上的适配。
 // Apply an `LLMRequest.cache` policy by injecting `CacheHint`s onto the parts
 // the policy designates. Runs once at compile time, before the per-protocol
 // body builder, so the existing inline-hint lowering path handles the rest.
 //
-// The default `"auto"` shape places breakpoints at the last tool definition,
-// the first and last distinct system parts, and the conversation tail. This
-// exposes reusable tool, base-agent, project, and session prefixes while
-// advancing the tail after each tool result keeps recent conversation prefixes
-// reusable during long agent runs.
+// The breakpoint plan lives in `@vulkara/context` (`Cache.plan`); this module
+// only lowers it onto the AI message and tool classes. The default `"auto"`
+// shape places breakpoints at the last tool definition, the first and last
+// distinct system parts, and the conversation tail.
 //
 // Manual `cache: CacheHint` placements on individual parts are preserved and
 // count against the four-breakpoint budget; auto only fills remaining slots.
-import { CacheHint, type CachePolicy, type CachePolicyObject, type CacheTTL } from "./schema/options.js"
+import { Cache, type CacheMessages } from "@vulkara/context"
+import { CacheHint, type CacheTTL } from "./schema/options.js"
 import {
   AssistantMessage,
   type LLMRequest,
@@ -24,70 +25,8 @@ import {
 } from "./schema/messages.js"
 import { effortUpdate } from "./effort-updates.js"
 
-const AUTO: CachePolicyObject = {
-  tools: true,
-  system: true,
-  messages: { tail: 1 },
-}
-
-const NONE: CachePolicyObject = {}
-const BREAKPOINT_CAP = 4
-
-// Resolution rules:
-//   - undefined   → "auto" — caching is on by default.
-//   - "auto"      → tools + first/last system + final message boundary.
-//   - "none"      → no auto placement; manual `CacheHint`s still flow.
-//   - `{ ttl }`   → "auto" with that lifetime.
-//   - object form → exactly what the caller asked for.
-const resolve = (policy: CachePolicy | undefined): CachePolicyObject => {
-  if (policy === "none") return NONE
-  if (typeof policy === "object" && !isAuto(policy)) return policy
-  return AUTO
-}
-
-const isAuto = (policy: CachePolicy | undefined) =>
-  policy === undefined ||
-  policy === "auto" ||
-  (typeof policy === "object" &&
-    policy.tools === undefined &&
-    policy.system === undefined &&
-    policy.messages === undefined)
-
 /** The requested cache lifetime, for routes that send it as a request-level option instead of on markers. */
 export const requestTTL = (request: LLMRequest) => (typeof request.cache === "object" ? request.cache.ttl : undefined)
-
-// Protocols whose wire format ignores inline cache markers (OpenAI's implicit
-// prefix caching, Gemini's implicit + out-of-band CachedContent). Skip the
-// whole policy pass for these — emitting hints would be harmless but pointless.
-const RESPECTS_INLINE_HINTS = new Set([
-  "alibaba-chat",
-  "alibaba-messages",
-  "anthropic-messages",
-  "anthropic-compatible-messages",
-  "bedrock-mantle-messages",
-  "cloudflare-ai-gateway-messages",
-  "google-vertex-messages",
-  "meta-messages",
-  "minimax-messages",
-  "moonshot-messages",
-  "vercel-ai-gateway-messages",
-  "zai-coding-messages",
-  "bedrock-converse",
-  "openrouter",
-  "digitalocean",
-])
-
-// OpenRouter and Vercel AI Gateway upstreams other than Anthropic and Alibaba Qwen cache without breakpoints.
-// Gemini uses only the last breakpoint, so a conversation-tail breakpoint writes a new cache every step and costs
-// more than none. Qwen ignores breakpoints on tool definitions and caches tools with the system prompt.
-const QWEN: CachePolicyObject = { system: true, messages: { tail: 1 } }
-const gatewayPolicy = (modelID: string): CachePolicyObject => {
-  // `~anthropic/claude-sonnet-latest` style IDs are OpenRouter aliases for the latest model in a family.
-  const id = modelID.replace(/^~/, "")
-  if (id.startsWith("anthropic/")) return AUTO
-  if (id.startsWith("qwen/") || id.startsWith("alibaba/qwen")) return QWEN
-  return NONE
-}
 
 const makeHint = (ttl: CacheTTL | undefined): CacheHint =>
   ttl !== undefined ? new CacheHint({ type: "ephemeral", ttl }) : new CacheHint({ type: "ephemeral" })
@@ -178,7 +117,7 @@ const cacheContentAt = <Part extends ContentPart>(content: ReadonlyArray<Part>, 
 
 const markMessages = (
   messages: ReadonlyArray<Message>,
-  strategy: NonNullable<CachePolicyObject["messages"]>,
+  strategy: CacheMessages,
   hint: CacheHint,
   budget: Budget,
 ): ReadonlyArray<Message> => {
@@ -212,12 +151,20 @@ const countHints = (request: LLMRequest) =>
     0,
   )
 
+const planRequest = (request: LLMRequest) =>
+  Cache.plan({
+    route: request.model.route.id,
+    modelID: request.model.id,
+    cacheFormat: request.model.compatibility?.cacheFormat,
+    cache: request.cache,
+  })
+
 export const applyCachePolicy = (request: LLMRequest): LLMRequest => {
-  const policy = selectPolicy(request)
-  if (!policy.tools && !policy.system && !policy.messages) return request
+  const policy = planRequest(request)
+  if (!Cache.placesMarkers(policy)) return request
 
   const hint = makeHint(requestTTL(request))
-  const budget = { remaining: Math.max(0, BREAKPOINT_CAP - countHints(request)) }
+  const budget = { remaining: Math.max(0, Cache.BREAKPOINT_CAP - countHints(request)) }
   const tools = policy.tools ? markLastTool(request.tools, hint, budget) : request.tools
   const system = policy.system ? markSystemBoundaries(request.system, hint, budget) : request.system
   const messages = policy.messages ? markMessages(request.messages, policy.messages, hint, budget) : request.messages
@@ -227,21 +174,4 @@ export const applyCachePolicy = (request: LLMRequest): LLMRequest => {
 }
 
 /** Whether the cache policy places inline markers, which then carry the requested lifetime. */
-export const placesMarkers = (request: LLMRequest) => {
-  const policy = selectPolicy(request)
-  return Boolean(policy.tools || policy.system || policy.messages)
-}
-
-// A declared cache format overrides the route allowlist and its model-ID heuristics.
-const selectPolicy = (request: LLMRequest): CachePolicyObject => {
-  const format = request.model.compatibility?.cacheFormat
-  const route = request.model.route.id
-  const auto = isAuto(request.cache)
-  if (format === "alibaba") return auto ? QWEN : { ...resolve(request.cache), tools: false }
-  if (format === "anthropic") return resolve(request.cache)
-  if (!RESPECTS_INLINE_HINTS.has(route)) return NONE
-  if (!auto) return resolve(request.cache)
-  if (route === "openrouter" || route === "vercel-ai-gateway-messages") return gatewayPolicy(request.model.id)
-  if (route === "alibaba-chat") return request.model.id.toLowerCase().startsWith("qwen") ? QWEN : NONE
-  return AUTO
-}
+export const placesMarkers = (request: LLMRequest) => Cache.placesMarkers(planRequest(request))

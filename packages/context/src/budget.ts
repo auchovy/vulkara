@@ -2,11 +2,11 @@ import type { ContextEntry } from "./entry.js"
 
 const encoder = new TextEncoder()
 
+// PMT ISSUE [261226]: 尺寸口径说明改指向统一报告 ContextReport，不再引用已删除的 ScopeUsage。
 /**
- * The package's single size metric: UTF-8 byte length. It is the unit `ScopeUsage.bytes`
- * reports in the audit and matches core's existing measurement
- * (`Buffer.byteLength(..., "utf8")` in session/instruction-entry.ts), so a budget
- * declared here and the audit that explains it are the same unit.
+ * The package's single size metric: UTF-8 byte length. It is the unit `ContextReport`
+ * reports and matches core's existing measurement (`Buffer.byteLength(..., "utf8")`),
+ * so a budget declared here and the report that explains it are the same unit.
  * Budgets are never counted in characters or tokens: for CJK content a character count
  * understates the wire cost by up to 3×, and a token count needs a provider tokenizer
  * that does not exist at this layer.

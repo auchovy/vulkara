@@ -1,30 +1,77 @@
-import type { ContextEntry, HistoryFold, ToolDecl } from "./entry.js"
+// PMT ISSUE [261227]: 把上下文快照的失效判断、版本推进与结算键规则从 core/session/context-snapshot 收进统一上下文模块，数据库读写留在 core。
+export * as Snapshot from "./snapshot.js"
 
-/** 版本断裂原因：审计与谱系追溯用。 */
-export type BumpReason = "initial" | "advance" | "compaction"
+import { changedKeys } from "./notices.js"
 
-/**
- * 会话上下文快照：冻结段的唯一事实源。
- * 首聊经 `start` 建立 v1；版本内只读；写路径只有 `absorb`。
- */
-export interface Snapshot {
-  readonly sessionID: string
-  readonly epoch: number
-  readonly prefixVersion: number
-  readonly parentVersion: number | undefined
-  readonly bumpReason: BumpReason
-  /** 系统段：冻结的指令文本。 */
-  readonly system: ReadonlyArray<ContextEntry>
-  /** 工具定义。 */
-  readonly tools: ReadonlyArray<ToolDecl>
-  /** 历史折叠段（压缩摘要 + 保留原文）；段外新历史经 assemble 输入的 history 追加。 */
-  readonly history: ReadonlyArray<ContextEntry>
-  /** 折叠段覆盖到的最后一个 durable seq，历史投影的起点。 */
-  readonly historyThroughSeq: number
+export type RebuildReason = "initial" | "advance" | "compaction"
+
+export interface StoredSnapshot {
+  readonly baselineEpoch: number
+  readonly agentID: string
+  readonly modelID: string
+  readonly pendingAdvance: boolean
+  readonly version: number
+  readonly reason: RebuildReason
+  readonly storedAgentText?: string
+  readonly storedTools: number
 }
 
-/** 版本推进的两种命令。 */
-export type AbsorbKind = "advance" | "compaction"
+export interface LiveKeys {
+  readonly baselineEpoch: number
+  readonly agentID: string
+  readonly modelID: string
+  readonly liveAgentText?: string
+  readonly liveTools: number
+}
 
-/** absorb 命令：advance 只拨 prefixVersion；compaction 同时拨 epoch 并要求折叠参数。 */
-export type AbsorbCommand = { readonly kind: "advance" } | { readonly kind: "compaction"; readonly fold: HistoryFold }
+export type Resolution =
+  | { readonly rebuilt: false; readonly version: number; readonly reason: RebuildReason }
+  | { readonly rebuilt: true; readonly version: number; readonly reason: RebuildReason }
+
+export const initial = { version: 1, reason: "initial" as const } as const
+
+/**
+ * A snapshot is reusable while every invalidation key holds: the instruction epoch baseline, agent,
+ * model, pending advance, the agent system prompt, and stored tool declarations. A pending advance is a
+ * miss; the rebake deferred by `advance` happens on the next resolve, where live parts are in hand.
+ */
+export const resolve = (stored: StoredSnapshot, live: LiveKeys): Resolution => {
+  const agentPromptChanged =
+    live.liveAgentText !== undefined &&
+    stored.storedAgentText !== undefined &&
+    live.liveAgentText !== stored.storedAgentText
+  if (
+    stored.baselineEpoch === live.baselineEpoch &&
+    stored.agentID === live.agentID &&
+    stored.modelID === live.modelID &&
+    !stored.pendingAdvance &&
+    !agentPromptChanged &&
+    // Rows migrated before tools were stored hold []; rebuilding once adopts the live set.
+    (stored.storedTools > 0 || live.liveTools === 0)
+  )
+    return { rebuilt: false, version: stored.version, reason: stored.reason }
+  // A pending advance keeps the epoch key, so it joins the agent and model switches in the "advance" bucket.
+  return {
+    rebuilt: true,
+    version: stored.version + 1,
+    reason: stored.baselineEpoch !== live.baselineEpoch ? "compaction" : "advance",
+  }
+}
+
+export interface AdvancePreview {
+  readonly version: number
+  readonly reason: RebuildReason
+  readonly rebuiltAt: "pending" | "not-needed"
+}
+
+export const advancePreview = (version: number | undefined): AdvancePreview =>
+  // Without a snapshot there is nothing to flag: the next resolve builds v1 lazily anyway.
+  version === undefined
+    ? { version: initial.version, reason: initial.reason, rebuiltAt: "not-needed" }
+    : { version: version + 1, reason: "advance", rebuiltAt: "pending" }
+
+/** Net per-key diff between the epoch baseline and the current values — the keys an advance settles. */
+export const settledKeys = (
+  initialValues: Readonly<Record<string, string | undefined>>,
+  currentValues: Readonly<Record<string, string | undefined>>,
+) => changedKeys(initialValues, currentValues)
