@@ -1,67 +1,14 @@
 import { createMemo, createResource, createSignal, For, onMount, Show } from "solid-js"
 import type { JSX } from "solid-js"
+// PMT ISSUE [261226]: 面板直接使用协议生成的统一报告类型，删除本地重复的 Inspection 结构定义，并按仓库 lint 规则清理本文件格式。
+import type { SessionMessageAssistantTool, SessionMessageInfo } from "@vulkara/client/promise"
 import { usePlugin, type MountedSession } from "@vulkara/vkx/gui"
-import { useI18n } from "@vulkara/ui/context/i18n"
 import { Icon } from "@vulkara/ui/icon"
 import { SegmentedControl, SegmentedControlItem } from "@vulkara/ui/segmented-control"
 import { createResizeObserver } from "@solid-primitives/resize-observer"
 import { Treemap } from "./treemap.js"
 import { SegmentSplit } from "./segment-split.js"
 import { CopyButton } from "./copy-button"
-
-/**
- * What the assembly endpoint reports. Kept structural instead of importing the generated client types:
- * the panel only reads these fields, and the endpoint is experimental (it may change shape).
- */
-type Inspection = {
-  readonly snapshot: {
-    readonly epoch: number
-    readonly prefixVersion: number
-    readonly parentVersion: number | null
-    readonly bumpReason: string
-    readonly baselineEpoch: number
-    readonly agentID: string
-    readonly modelID: string
-    readonly pendingAdvance: boolean
-    readonly layers: ReadonlyArray<{
-      readonly kind: string
-      readonly source: string
-      readonly bytes: number
-      readonly text: string
-    }>
-    readonly baseline: ReadonlyArray<{
-      readonly kind: string
-      readonly source: string
-      readonly bytes: number
-      readonly text: string
-    }>
-    readonly tools: ReadonlyArray<{ readonly name: string; readonly bytes: number; readonly source: string }>
-  } | null
-  readonly lineage: ReadonlyArray<{
-    readonly epoch: number
-    readonly prefixVersion: number
-    readonly parentVersion: number | null
-    readonly bumpReason: string
-    readonly created: number
-  }>
-  readonly history: ReadonlyArray<{
-    readonly id: string
-    readonly label: string
-    readonly started: number
-    readonly messages: ReadonlyArray<{ readonly id: string; readonly type: string; readonly text: string }>
-  }>
-  readonly notice: ReadonlyArray<{
-    readonly key: string
-    readonly text: string
-    readonly bytes: number
-  }>
-  readonly dynamic: ReadonlyArray<{
-    readonly source: string
-    readonly bytes: number
-    /** The records behind this source, each named by its own id (a retrieved memory's `mem_*`). */
-    readonly items?: ReadonlyArray<{ readonly name: string; readonly bytes: number }>
-  }>
-}
 
 /**
  * One row the panel lists inside a segment: what it is, where it came from, and the text it contributes.
@@ -96,13 +43,15 @@ type Row = {
   readonly items?: ReadonlyArray<{ readonly name: string; readonly bytes: number }>
 }
 
-/** How often a segment's bytes move: frozen inside an epoch, or per request. */
+// PMT ISSUE [261226]: 双时钟删除后，冻结语义只描述为快照内固定或按请求变化。
+/** How often a segment's bytes move: frozen in the snapshot, or per request. */
 type Churn = "frozen" | "hot"
 
 /** The model reads three things: a frozen system segment, sent history, and the message it reads now. */
 const SECTIONS = ["system", "history", "message"] as const
 
 const sectionLabel = "text-[12px] font-medium text-v2-text-text-muted"
+
 const card = "rounded-[10px] border border-v2-border-border-muted bg-v2-background-bg-layer-01"
 
 /**
@@ -110,13 +59,22 @@ const card = "rounded-[10px] border border-v2-border-border-muted bg-v2-backgrou
  * frozen system segment invalidates the provider cache, history is what the model has already read, and the
  * message segment is what the next request appends.
  */
-const SECTION_COLORS: Record<string, string> = {
-  system: "var(--v2-blue-700)",
-  history: "var(--v2-cyan-700)",
-  message: "var(--v2-purple-500)",
-}
+// PMT ISSUE [261226]: 段落颜色改为穷举匹配，去掉开放字典类型并保持未知段落的灰色兜底。
+const sectionColor = (section: string) => {
+  switch (section) {
+    case "system":
+      return "var(--v2-blue-700)"
 
-const sectionColor = (section: string) => SECTION_COLORS[section] ?? "var(--v2-grey-500)"
+    case "history":
+      return "var(--v2-cyan-700)"
+
+    case "message":
+      return "var(--v2-purple-500)"
+
+    default:
+      return "var(--v2-grey-500)"
+  }
+}
 
 /** The treemap's height. Tall enough for the largest tile to hold a label, short enough to stay a glance. */
 const MAP_HEIGHT = 132
@@ -125,6 +83,7 @@ const MAP_HEIGHT = 132
 const MIN_TILE_AREA = 44 * 22
 
 const encoder = new TextEncoder()
+
 const size = (text: string) => encoder.encode(text).length
 
 /**
@@ -150,48 +109,51 @@ function bytes(value: number): string {
 }
 
 /** Mirrors the server's readable text for one durable message: the bytes the model reads. */
-function liveText(message: { type: string; [key: string]: unknown }): string {
+// PMT ISSUE [261226]: 用消息联合类型收窄替代强制转换，保持各消息类型渲染文本不变。
+function liveText(message: SessionMessageInfo): string {
   if (message.type === "user" || message.type === "synthetic" || message.type === "skill" || message.type === "system")
-    return String((message as { text?: string }).text ?? "")
-  if (message.type === "shell") {
-    const shell = message as { command?: string; output?: { output?: string } }
-    return `The user ran the following shell command:\n\nCommand:\n${shell.command ?? ""}\n\nOutput:\n${shell.output?.output ?? ""}`
-  }
-  if (message.type === "compaction") {
-    const compaction = message as { status?: string; summary?: string }
-    return compaction.status === "completed" ? String(compaction.summary ?? "") : ""
-  }
-  if (message.type === "assistant") {
-    const content = (message as { content?: ReadonlyArray<Record<string, unknown>> }).content ?? []
-    return content
+    return message.text
+
+  if (message.type === "shell")
+    return `The user ran the following shell command:\n\nCommand:\n${message.command}\n\nOutput:\n${message.output?.output ?? ""}`
+
+  if (message.type === "compaction") return message.status === "completed" ? message.summary : ""
+
+  if (message.type === "assistant")
+    return message.content
       .map((part) => {
         if (part.type === "tool") return toolText(part)
+
         if (part.type === "reasoning") return ""
-        return String(part.text ?? "")
+
+        return part.text
       })
       .filter((text) => text !== "")
       .join("\n\n")
-  }
+
   return ""
 }
 
 /** One tool part as the model sees it: the call with its input, then the real result or error. */
-function toolText(part: Record<string, unknown>): string {
-  const state = (part.state ?? {}) as { status?: string; input?: unknown; content?: unknown; error?: { message?: string } }
-  const call = `Tool call: ${String(part.name ?? "?")}\n${JSON.stringify(state.input ?? {}, null, 2)}`
+function toolText(part: SessionMessageAssistantTool): string {
+  const call = `Tool call: ${part.name}\n${JSON.stringify(part.state.input ?? {}, null, 2)}`
+
   if (part.executed !== true) return call
-  if (state.status === "completed") {
-    const items = Array.isArray(state.content) ? (state.content as Array<Record<string, unknown>>) : []
-    const content = items.map((item) => (item.type === "text" ? String(item.text ?? "") : `[${String(item.type)}]`)).join("\n")
+
+  if (part.state.status === "completed") {
+    const content = part.state.content.map((item) => (item.type === "text" ? item.text : `[${item.type}]`)).join("\n")
+
     return `${call}\n\nTool result:\n${content}`
   }
-  if (state.status === "error") return `${call}\n\nTool error:\n${state.error?.message ?? ""}`
+
+  if (part.state.status === "error") return `${call}\n\nTool error:\n${part.state.error.message}`
+
   return call
 }
 
 export default function ContextAssembly(props: { session: MountedSession }) {
   const ctx = usePlugin()
-  const i18n = useI18n()
+  // PMT ISSUE [261226]: 谱系归档列表删除后不再需要 i18n locale。
   // Every segment starts collapsed: the system segment alone is dozens of rows and tens of KB of text,
   // which pushed the segments below it out of view before a reader had decided what to look at.
   const [expandedSections, setExpandedSections] = createSignal(new Set<string>())
@@ -199,12 +161,14 @@ export default function ContextAssembly(props: { session: MountedSession }) {
   const PAGE = 10
   const [pageSizes, setPageSizes] = createSignal(new Map<string, number>())
 
-  // A completed compaction rebakes the baseline: the epoch advances and the system segment changes wholesale. Keying
+  // PMT ISSUE [261226]: 删除谱系表述，只说明压缩重建会切系统段。
+  // A completed compaction rebakes the baseline and the system segment changes wholesale. Keying
   // the read on that row makes the panel follow it instead of showing the pre-compaction snapshot until
-  // the reader presses refresh. A manual advance also rebakes, but it writes only lineage and no
+  // the reader presses refresh. A manual advance also rebakes, but it writes no
   // message, so there is nothing here to key on; that case still needs the refresh button.
   const rebaked = createMemo(() => {
     const id = props.session.id
+
     if (!id) return undefined
 
     const last = props.session.server.data.session.message.list(id).findLast((message) => message.type === "compaction")
@@ -221,7 +185,8 @@ export default function ContextAssembly(props: { session: MountedSession }) {
       if (!sessionID) return undefined
 
       try {
-        return (await props.session.server.client.experimental.session.assembly({ sessionID })) as Inspection
+        // PMT ISSUE [261226]: 接口已返回统一报告类型，移除多余的断言以通过类型安全规则。
+        return await props.session.server.client.experimental.session.assembly({ sessionID })
       } catch {
         return undefined
       }
@@ -231,8 +196,10 @@ export default function ContextAssembly(props: { session: MountedSession }) {
   const toggleSection = (section: string) =>
     setExpandedSections((current) => {
       const next = new Set(current)
+
       if (next.has(section)) next.delete(section)
       else next.add(section)
+
       return next
     })
 
@@ -245,6 +212,7 @@ export default function ContextAssembly(props: { session: MountedSession }) {
   // long session's history complete; the store is only a live tail layered on top of it.
   const liveTurns = createMemo(() => {
     const id = props.session.id
+
     if (!id) return []
     const all = props.session.server.data.session.message.list(id)
     // History is the replay window, not the archive: the next request starts at the newest compaction, so
@@ -256,10 +224,13 @@ export default function ContextAssembly(props: { session: MountedSession }) {
     // when it reaches further back than the page the store loaded, and let store rows that arrived
     // after that read carry the live tail.
     const history = inspection()?.history ?? []
+
     const fromHistory = history.flatMap((turn) =>
       turn.messages.map((message) => ({ id: message.id, type: message.type, text: message.text })),
     )
+
     const known = new Set(fromHistory.map((message) => message.id))
+
     const messages =
       fromHistory.length > 0 && fromHistory.length > store.length
         ? [
@@ -269,6 +240,7 @@ export default function ContextAssembly(props: { session: MountedSession }) {
               .map((message) => ({ id: message.id, type: message.type, text: liveText(message) })),
           ]
         : store.map((message) => ({ id: message.id, type: message.type, text: liveText(message) }))
+
     return messages
   })
 
@@ -402,7 +374,9 @@ export default function ContextAssembly(props: { session: MountedSession }) {
    */
   const tiles = createMemo(() => {
     const width = mapWidth()
+
     if (width <= 0) return []
+
     return Treemap.layout(
       bands().map((band) => ({ key: band.section, value: band.bytes })),
       width,
@@ -427,6 +401,7 @@ export default function ContextAssembly(props: { session: MountedSession }) {
 
     return all.map((entry) => {
       const bytes = entry.rows.reduce((sum, row) => sum + row.bytes, 0)
+
       return {
         section: entry.section,
         bytes,
@@ -439,6 +414,7 @@ export default function ContextAssembly(props: { session: MountedSession }) {
 
   const pageSize = (section: string) => pageSizes().get(section) ?? PAGE
   const visibleRows = (section: string, rows: readonly Row[]) => rows.slice(0, pageSize(section))
+
   const growPage = (section: string) =>
     setPageSizes((current) => new Map(current).set(section, pageSize(section) + PAGE))
 
@@ -489,20 +465,13 @@ export default function ContextAssembly(props: { session: MountedSession }) {
       >
         {(snapshot) => (
           <div class={`${card} flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2.5 text-[12px]`}>
+            {/* PMT ISSUE [261226]: 面板只展示单一版本号与重建原因，不再显示 epoch 与父版本。 */}
             <span class="text-v2-text-text-base">
-              {ctx.t("assembly.epoch")} <span class="tabular-nums">{snapshot().epoch}</span>
+              {ctx.t("assembly.version")} <span class="tabular-nums">v{snapshot().version}</span>
             </span>
-            <span class="text-v2-text-text-base">
-              {ctx.t("assembly.version")} <span class="tabular-nums">v{snapshot().prefixVersion}</span>
+            <span class="rounded-[5px] bg-v2-background-bg-layer-02 px-1.5 text-[11px] text-v2-text-text-muted">
+              {ctx.t(`assembly.reason.${snapshot().reason}`)}
             </span>
-            <span class="text-v2-text-text-faint">
-              {ctx.t("assembly.parent", { version: snapshot().parentVersion ?? "—" })}
-            </span>
-            <Show when={snapshot().bumpReason !== "initial"}>
-              <span class="rounded-[5px] bg-v2-background-bg-layer-02 px-1.5 text-[11px] text-v2-text-text-muted">
-                {ctx.t(`assembly.reason.${snapshot().bumpReason}`)}
-              </span>
-            </Show>
             <Show when={snapshot().pendingAdvance}>
               <span class="rounded-[5px] bg-v2-state-bg-warning px-1.5 text-[11px] text-v2-state-fg-warning">
                 {ctx.t("assembly.pendingAdvance")}
@@ -598,20 +567,16 @@ export default function ContextAssembly(props: { session: MountedSession }) {
       {/* Layers in assembly order. Each expands to the rows it contributes, and a row expands to its text. */}
       <Show when={view() === "detail"}>
       <div class={`${card} flex flex-col overflow-hidden`}>
-        {/* The lineage root: every prefix version descends from the session's first bake, so the tree
-            starts here instead of implying the system segment is where the assembly began. */}
+        {/* PMT ISSUE [261226]: 详情根行只显示快照版本与原因。 */}
         <Show when={inspection()?.snapshot}>
           {(snapshot) => (
             <div class="flex items-center gap-2 px-3 py-2">
               <span class="w-3 shrink-0" />
               <span class="min-w-0 truncate text-[11px] font-bold text-v2-text-text-base">
-                {ctx.t("assembly.origin", { version: snapshot().prefixVersion })}
-              </span>
-              <span class="shrink-0 text-[11px] tabular-nums text-v2-text-text-faint">
-                {ctx.t("assembly.originEpoch", { epoch: snapshot().epoch })}
+                {ctx.t("assembly.origin", { version: snapshot().version })}
               </span>
               <span class="ms-auto shrink-0 text-[11px] text-v2-text-text-faint">
-                {ctx.t(`assembly.reason.${snapshot().bumpReason}`)}
+                {ctx.t(`assembly.reason.${snapshot().reason}`)}
               </span>
             </div>
           )}
@@ -694,30 +659,7 @@ export default function ContextAssembly(props: { session: MountedSession }) {
       </div>
       </Show>
 
-      {/* Genealogy: every version ever built, oldest first. */}
-      <Show when={(inspection()?.lineage.length ?? 0) > 0}>
-        <div class={`${card} overflow-hidden`}>
-          <For each={inspection()!.lineage}>
-            {(entry, index) => (
-              <div
-                class="flex items-center gap-2.5 px-3 py-1.5 text-[11px]"
-                classList={{ "border-t border-v2-border-border-muted": index() > 0 }}
-              >
-                <span class="w-10 shrink-0 tabular-nums text-v2-text-text-faint">
-                  {ctx.t("assembly.epochShort", { epoch: entry.epoch })}
-                </span>
-                <span class="shrink-0 tabular-nums text-v2-text-text-base">v{entry.prefixVersion}</span>
-                <span class="min-w-0 truncate text-v2-text-text-muted">
-                  <Show when={entry.bumpReason !== "initial"}>{ctx.t(`assembly.reason.${entry.bumpReason}`)}</Show>
-                </span>
-                <span class="ms-auto shrink-0 text-v2-text-text-faint">
-                  {new Intl.DateTimeFormat(i18n.locale(), { timeStyle: "medium" }).format(entry.created)}
-                </span>
-              </div>
-            )}
-          </For>
-        </div>
-      </Show>
+      {/* PMT ISSUE [261226]: 谱系归档删除后不再渲染版本历史列表。 */}
 
       <div class="flex items-center gap-3 text-[11px] text-v2-text-text-faint">
         <span>{ctx.t("assembly.frozenTotal", { size: bytes(totals().frozen) })}</span>
