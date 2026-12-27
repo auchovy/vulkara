@@ -2,20 +2,13 @@ export * as SessionModelRequest from "./model-request.js"
 
 import {
   ai,
-  AssistantMessage,
-  type ContentPart,
   GENERATION_KEYS,
   type GenerationOptionsFields,
   LanguageModel,
   type LLM,
   type LLMRequest,
-  type Media,
-  type MediaPart,
   Message,
-  SystemPart,
-  ToolMessage,
-  type ToolResultPart,
-  UserMessage,
+  type SystemPart,
 } from "@vulkara/ai/effect"
 import type { StreamOptions } from "@vulkara/ai/route"
 import type {
@@ -26,12 +19,14 @@ import type {
   SessionRequestKind,
   SessionTitle,
 } from "@vulkara/vkx/effect/session"
+// PMT ISSUE [261227]: 请求接口仍以 Agent 类型描述调用方入参，恢复被误删的类型导入。
 import type { Agent } from "@vulkara/schema/agent"
 import { Model } from "@vulkara/schema/model"
-import type { Content } from "@vulkara/schema/tool"
-import { Cause, Context, Effect, Layer, Option, Result, Schema, Stream } from "effect"
+import { Cause, Context, Effect, Layer, Result, Stream } from "effect"
 import { HttpClientRequest, HttpClientResponse } from "effect/http"
-import { Gates, type ContextEntry } from "@vulkara/context"
+// PMT ISSUE [261226]: 注入来源与记录项改用统一的 ContextReport 契约，装配规则改由 Assemble 提供。
+// PMT ISSUE [261227]: 输出预算、媒体规则与请求装配规则迁入上下文模块，core 只保留 flow 与插件适配。
+import { Assemble, ContextReport, Gates, Media, Request } from "@vulkara/context"
 import { makeLocationNode } from "@vulkara/util/effect/app-node"
 import { App } from "../app.js"
 import { Instructions } from "../instructions/index.js"
@@ -42,7 +37,6 @@ import { QuestionTool } from "../tool/plugin/question.js"
 import { Tool } from "../tool.js"
 import { SessionAffinity } from "./affinity.js"
 import type { SessionContextSnapshot } from "./context-snapshot.js"
-import { partSourceKey } from "./context-snapshot.js"
 import { SessionModelTransport } from "./model-transport.js"
 import { ProjectInstructions } from "./project-instructions.js"
 import { SessionRunnerModel } from "./runner/model.js"
@@ -50,23 +44,6 @@ import { SessionSchema } from "./schema.js"
 import { SessionSystemPrompt } from "./system-prompt.js"
 import { toLLMMessages } from "./runner/to-llm-message.js"
 import type { SessionMessage } from "./message.js"
-
-const IMAGE_BYTES_TRIGGER = 25 * 1024 * 1024 // 25 MiB
-const IMAGE_BYTES_TARGET = 15 * 1024 * 1024 // 15 MiB
-const IMAGE_REMOVED =
-  "[This image was removed to reduce the request size and is no longer visible. Do not make claims about its contents from memory. If needed, retrieve it again with an available tool or ask the user to attach it again.]"
-// Used when the catalog has no output limit for the model.
-const OUTPUT_TOKEN_FALLBACK = 32_000
-// No reply needs more, however much the model allows.
-const OUTPUT_TOKEN_MAX = 256_000
-// Prompt text is estimated at about 4 characters per token, which can run low on dense text such as code.
-const ESTIMATE_ERROR = 0.15
-// Share of the window a turn leaves unused when its output limit is fitted to the room left. Providers count a few
-// tokens more than we do (chat template, tool schemas), and strict ones reject input plus output past the window.
-// Compaction sizes its summary against its own reserve instead.
-const WINDOW_HEADROOM = 0.01
-// Never ask for less; only reachable with automatic compaction off, since it keeps the window from filling this far.
-const OUTPUT_TOKEN_MIN = 1_024
 
 /** Tool errors, plus the user declining a permission or dismissing a question. */
 export type ExecuteError = Tool.Error | Permission.DeclinedError | QuestionTool.CancelledError
@@ -97,50 +74,40 @@ export interface Input {
 }
 
 /** The default output limit: the catalog limit, fitted to the room the prompt leaves in the context window. */
-export const outputLimit = (limit: Model.Info["limit"], inputTokens?: Input["inputTokens"], headroom = 0) => {
-  const requested = Math.min(limit.output > 0 ? limit.output : OUTPUT_TOKEN_FALLBACK, OUTPUT_TOKEN_MAX)
-  if (inputTokens === undefined || limit.context <= 0) return requested
-  const room =
-    Math.floor(limit.context * (1 - headroom)) -
-    inputTokens.measured -
-    Math.ceil(inputTokens.estimated * (1 + ESTIMATE_ERROR))
-  return Math.min(requested, Math.max(OUTPUT_TOKEN_MIN, room))
-}
+// PMT ISSUE [261227]: 输出预算规则统一由上下文模块的 Request.outputLimit 提供，core 保留兼容导出。
+export const outputLimit = Request.outputLimit
 
-/** The volatile L1 parts of the system prefix; snapshotted per session, reread only on rebuild. */
+// PMT ISSUE [261226]: 清理旧的层级编号注释，只描述易变段本身的行为。
+/** The volatile parts of the system prefix; snapshotted per session, reread only on rebuild. */
 export const volatileParts = (input: {
   readonly agent: Agent.Info
   readonly tools: Tool.Snapshot
   readonly project?: string
   readonly sessionPrompt?: string
-  /** Catalog identity for P4 assembly-time family resolution; absent keeps the unresolved fallback. */
+  /** Catalog identity for assembly-time family resolution; absent keeps the unresolved fallback. */
   readonly catalog?: Model.Info
 }) => {
   const toolNames = input.tools.definitions.map((tool) => tool.name)
-  return [
-    {
-      kind: "agent" as const,
-      // A custom agent prompt passes through untouched; otherwise the one template is rendered here, into the
-      // frozen snapshot, rather than spliced over the assembled prefix at request time.
-      text: input.agent.system ? input.agent.system : SessionSystemPrompt.make(toolNames),
-    },
-    // P4: identity rides the frozen volatile parts, not the epoch ledger: a model switch is a snapshot
+  // PMT ISSUE [261226]: 易变段的排序与缺省裁剪规则由统一装配模块决定，core 只渲染领域文本。
+  return Assemble.volatileParts({
+    // A custom agent prompt passes through untouched; otherwise the one template is rendered here, into the
+    // frozen snapshot, rather than spliced over the assembled prefix at request time.
+    agent: input.agent.system ? input.agent.system : SessionSystemPrompt.make(toolNames),
+    // PMT ISSUE [261226]: 清理旧的 P4 阶段编号注释。
+    // Identity rides the frozen volatile parts, not the epoch ledger: a model switch is a snapshot
     // invalidation key (context_snapshot.model_id), so the block rebakes with the family prompt while the
     // instruction baseline stays untouched (model-identity.ts doc contract).
     ...(input.catalog
-      ? [
-          {
-            kind: "identity" as const,
-            text: ModelIdentity.identity({
-              name: input.catalog.name,
-              ref: Model.Ref.make({ providerID: input.catalog.providerID, id: input.catalog.modelID }),
-            }),
-          },
-        ]
-      : []),
-    ...(input.project ? [{ kind: "project" as const, text: ProjectInstructions.block(input.project) }] : []),
-    ...(input.sessionPrompt ? [{ kind: "session" as const, text: sessionBlock(input.sessionPrompt) }] : []),
-  ]
+      ? {
+          identity: ModelIdentity.identity({
+            name: input.catalog.name,
+            ref: Model.Ref.make({ providerID: input.catalog.providerID, id: input.catalog.modelID }),
+          }),
+        }
+      : {}),
+    ...(input.project ? { project: ProjectInstructions.block(input.project) } : {}),
+    ...(input.sessionPrompt ? { session: Assemble.sessionBlock(input.sessionPrompt) } : {}),
+  })
 }
 
 /**
@@ -150,22 +117,12 @@ export const volatileParts = (input: {
  * prefix, so a runtime change here invalidates every cached token behind it. Runtime changes reach the
  * model as appended notices (`withNotices`), never as a new system part.
  */
+// PMT ISSUE [261227]: 冻结系统段前缀的组装规则（来源键、基线与 metadata）由上下文模块的 Request 提供；
+// core 公开签名仍保留 Instructions.Rendered，避免调用方被结构化窄类型污染。
 export const assembleSystem = (
   parts: ReadonlyArray<SessionContextSnapshot.VolatilePart>,
   initial: ReadonlyArray<Instructions.Rendered>,
-) =>
-  [
-    // The Project's and Session's instructions sit before the baseline: both are stable, while the baseline carries
-    // the date and environment that change and would otherwise invalidate the cached prefix behind them.
-    ...parts.map((part) => withContext(SystemPart.make(part.text), [contextSource(sourceKey(part.kind), part.text)])),
-    withContext(
-      {
-        ...SystemPart.make(Instructions.join(initial)),
-        metadata: { experimental: { instructions: initial } },
-      },
-      initial.map(renderedSource),
-    ),
-  ].filter((part) => part.text.length > 0)
+) => Request.assembleSystem(parts, initial)
 
 export const baseTranscript = (input: {
   readonly agent: Agent.Info
@@ -206,263 +163,40 @@ const withNotices = (
   // Append only. A notice must never edit a message the provider may already have cached: rewriting one
   // byte inside an earlier message invalidates every cached token behind it. The runner writes the same
   // text durably at this same position, so the next Step reads an identical tail and its prefix still matches.
-  return [...messages, Message.make({ role: "user", content: renderNotices(notices) })]
+  // PMT ISSUE [261227]: 通知尾部追加规则由上下文模块的 Request.withNotices 提供，core 只构造 UserMessage。
+  return [...Request.withNotices(messages, notices, (text) => Message.make({ role: "user", content: text }))]
 }
 
 /** The appended form of runtime instruction notices: one self-contained block per key. */
-export const renderNotices = (
-  notices: ReadonlyArray<{ readonly key: string; readonly text: string; readonly seq?: number }>,
-) =>
-  notices
-    .map(
-      (notice) =>
-        `<system-reminder key="${notice.key}"${notice.seq === undefined ? "" : ` seq="${notice.seq}"`}>\n${notice.text}\n</system-reminder>`,
-    )
-    .join("\n")
+// PMT ISSUE [261226]: 通知渲染规则统一由 ContextAssemble 提供。
+export const renderNotices = Assemble.renderNotices
 
 /** One entry inside an injected source, such as a single instruction file. */
-export const ContextItem = Schema.Struct({
-  name: Schema.String,
-  chars: Schema.Number,
-  text: Schema.String,
-})
+export const ContextItem = ContextReport.RenderedItem
 
 /** One source the request injected ahead of the conversation, in system order. */
-export const ContextSource = Schema.Struct({
-  key: Schema.String,
-  chars: Schema.Number,
-  text: Schema.String,
-  items: Schema.optionalKey(Schema.Array(ContextItem)),
-})
-export type ContextSource = typeof ContextSource.Type
-
-const ContextMetadata = Schema.Struct({
-  context: Schema.Struct({ sources: Schema.Array(ContextSource) }),
-})
-
-// The source keys the audit reports for a frozen part come from the snapshot module, so the panel listing the
-// same bytes cannot drift from the request that sent them.
-const sourceKey = partSourceKey
-
-const contextSource = (key: string, text: string): ContextSource => ({
-  key,
-  chars: text.length,
-  text,
-})
-
-const renderedSource = (source: Instructions.Rendered): ContextSource => ({
-  key: source.key,
-  chars: source.text.length,
-  text: source.text,
-  ...(source.parts?.length
-    ? {
-        items: source.parts.map((part) => ({
-          name: part.name,
-          chars: part.text.length,
-          text: part.text,
-        })),
-      }
-    : {}),
-})
-
-/**
- * Tags a system part with the sources it injects and the text each one contributed, so a Step can show them.
- */
-const withContext = (part: SystemPart, sources: ReadonlyArray<ContextSource>) => ({
-  ...part,
-  metadata: {
-    ...part.metadata,
-    context: { sources },
-  },
-})
+export const ContextSource = ContextReport.Rendered
+export type ContextSource = ContextReport.Rendered
 
 /** What the finished request injected ahead of the conversation, for the transcript. */
-export const contextSources = (system: ReadonlyArray<SystemPart>): Array<ContextSource> =>
-  system.flatMap((part) => {
-    const sources = Option.getOrUndefined(Schema.decodeUnknownOption(ContextMetadata)(part.metadata))?.context.sources
-    return sources ? [...sources] : []
-  })
+// PMT ISSUE [261227]: 来源 metadata 读取与 hook 来源转换统一由上下文模块的 Request 提供。
+export const contextSources = Request.contextSources
 
 /** Context a hook injected outside the system prefix, reported by the hook event for the transcript. */
-export const hookContextSources = (
-  injected:
-    | ReadonlyArray<{
-        readonly key: string
-        readonly text: string
-        readonly items?: ReadonlyArray<{ readonly name: string; readonly text: string }>
-      }>
-    | undefined,
-): Array<ContextSource> =>
-  (injected ?? []).map((entry) => ({
-    key: entry.key,
-    chars: entry.text.length,
-    text: entry.text,
-    // The records behind a block (each retrieved memory, say): the panel names them instead of
-    // showing only that the block was injected.
-    ...(entry.items?.length
-      ? {
-          items: entry.items.map((item) => ({
-            name: item.name,
-            chars: item.text.length,
-            text: item.text,
-          })),
-        }
-      : {}),
-  }))
+export const hookContextSources = Request.hookContextSources
 
-/**
- * Maps one assembled system part to the `ContextEntry` shape the tail gate fingerprints.
- * `id` carries the part's attribution — its first reported context source key, falling back
- * to position — so a violation names which key was where when the prefix moved. `layer`
- * labels the frozen segment as a whole (the §1 L1–L3 domain), not the part's individual
- * layer: the gate compares model-visible text bytes (§3 invariant 1), and per-part layer
- * attribution lands with P4's snapshot layers.
- */
-const frozenEntry = (index: number, part: SystemPart): ContextEntry => ({
-  id: contextSources([part])[0]?.key ?? `system:${index}`,
-  source: "assembler",
-  text: part.text,
-})
+// PMT ISSUE [261227]: 媒体替换只改 content，必须重建 AI 消息类实例，避免降低路径的 instanceof 判断失效。
+const rebuildMessage = (message: Message): Message => Message.make(message)
 
-/**
- * The hook's side of the comparison. Inside the frozen segment the identity fields are
- * copied from the assembler entry, so only text bytes can differ — a metadata edit that
- * leaves the model-visible text intact is not a cache break and must not trip the gate.
- * Past the segment the part is hook-owned tail (the §5 L5–L8 append channel) and is never
- * compared by `checkTailOnly`.
- */
-const gatedEntry = (frozen: ReadonlyArray<ContextEntry>, index: number, part: SystemPart): ContextEntry => {
-  const base = frozen[index]
-  return base === undefined
-    ? { id: `system:${index}`, source: "hook", text: part.text }
-    : { ...base, text: part.text }
-}
-
-const sessionBlock = (prompt: string) =>
-  [
-    "# Session instructions",
-    "",
-    "The user wrote these instructions for this session only.",
-    "They apply on top of the project's instructions for as long as this session runs.",
-    "",
-    prompt,
-  ].join("\n")
-
-const mimeToModality = (mime: string) => {
-  if (mime.startsWith("image/")) return "image"
-  if (mime.startsWith("audio/")) return "audio"
-  if (mime.startsWith("video/")) return "video"
-  if (mime === "application/pdf") return "pdf"
-}
-
-// xAI rejects any other image type (e.g. GIF) with invalid_image, and the stored image would fail every later turn.
-const XAI_IMAGE_MIMES = new Set(["image/png", "image/jpeg", "image/webp"])
-
-const unsupportedMedia = (
-  mime: string,
-  name: string | undefined,
-  capabilities: Model.Capabilities,
-  provider: string | undefined,
-) => {
-  const modality = mimeToModality(mime)
-  if (!modality) return
-  const unsupported = !capabilities.input.some((item) => item.startsWith(modality))
-    ? modality
-    : provider === "xai" && modality === "image" && !XAI_IMAGE_MIMES.has(mime.toLowerCase())
-      ? mime
-      : undefined
-  if (!unsupported) return
-  return `ERROR: Cannot read ${name ? `"${name}"` : modality} (this model does not support ${unsupported} input). Inform the user.`
-}
-
-// The inline budget counts base64 characters, which are ASCII, so a string's length is its size without scanning it.
-// Remote and provider-referenced media carry no local payload and never count toward the inline budget.
-const mediaBytes = (media: Media.Asset) => {
-  if (media.source.type === "base64") return media.source.data.length
-  if (media.source.type === "bytes") return Math.ceil(media.source.data.byteLength / 3) * 4
-  return 0
-}
-
-/** Replaces media with the returned text; messages without replacements are returned unchanged. */
-const replaceMedia = (
-  messages: LLMRequest["messages"],
-  replace: (media: { mime: string; name: string | undefined; bytes: () => number }) => string | undefined,
-) => {
-  const media = (part: MediaPart) => {
-    const text = replace({ mime: part.media.mediaType, name: part.filename, bytes: () => mediaBytes(part.media) })
-    return text === undefined ? part : Message.text(text)
-  }
-  const toolResult = (part: ToolResultPart) => {
-    if (part.result.type !== "content") return part
-    const result = part.result
-    const value = result.value.map((item): Content => {
-      if (item.type !== "file") return item
-      const text = replace({ mime: item.mime, name: item.name, bytes: () => item.uri.length })
-      return text === undefined ? item : { type: "text", text }
-    })
-    return value.every((item, index) => item === result.value[index]) ? part : { ...part, result: { ...result, value } }
-  }
-  return messages.map((message) => {
-    switch (message.role) {
-      case "system":
-        return message
-      case "user": {
-        const content = message.content.map((part) => (part.type === "media" ? media(part) : part))
-        return sameParts(content, message.content) ? message : new UserMessage({ ...message, content })
-      }
-      case "assistant": {
-        const content = message.content.map((part) => {
-          if (part.type === "media") return media(part)
-          return part.type === "tool-result" ? toolResult(part) : part
-        })
-        return sameParts(content, message.content) ? message : new AssistantMessage({ ...message, content })
-      }
-      case "tool": {
-        const content = message.content.map(toolResult)
-        return sameParts(content, message.content) ? message : new ToolMessage({ ...message, content })
-      }
-    }
-  })
-}
-
-const sameParts = (next: ReadonlyArray<ContentPart>, previous: ReadonlyArray<ContentPart>) =>
-  next.every((part, index) => part === previous[index])
-
+// PMT ISSUE [261227]: 不支持媒体替换与图片体积预算规则统一由上下文模块的 Media 提供，core 只注入类重建。
 export const unsupportedParts = (
   messages: LLMRequest["messages"],
   capabilities: Model.Capabilities,
   provider?: string,
-) => replaceMedia(messages, (media) => unsupportedMedia(media.mime, media.name, capabilities, provider))
+) => Media.unsupportedParts(messages, capabilities, provider, rebuildMessage)
 
-export const boundImages = (messages: LLMRequest["messages"]) => {
-  const isImage = (mime: string) => mime.toLowerCase().startsWith("image/")
-  const sizes = messages.flatMap((message) =>
-    message.content.flatMap((part) => {
-      if (part.type === "media") return isImage(part.media.mediaType) ? [mediaBytes(part.media)] : []
-      if (part.type !== "tool-result" || part.result.type !== "content") return []
-      return part.result.value.flatMap((item: Content) =>
-        item.type === "file" && isImage(item.mime) ? [item.uri.length] : [],
-      )
-    }),
-  )
-  // Replay the images in order, dropping the oldest down to the target whenever the kept payload passes the trigger.
-  // A new image then moves the cut only every (trigger - target) bytes instead of on every request, so the replaced
-  // prefix, and with it the provider's prompt cache, stays the same between cuts.
-  let cut = 0
-  let kept = 0
-  for (const size of sizes) {
-    kept += size
-    if (kept <= IMAGE_BYTES_TRIGGER) continue
-    while (kept > IMAGE_BYTES_TARGET) kept -= sizes[cut++]!
-  }
-  if (cut === 0) return messages
-
-  let index = 0
-  return replaceMedia(messages, (media) => {
-    if (!isImage(media.mime)) return
-    return index++ < cut ? IMAGE_REMOVED : undefined
-  })
-}
+export const boundImages = (messages: LLMRequest["messages"]) =>
+  Media.boundImages(messages, rebuildMessage)
 
 type Definitions = PluginHooks.Domains["session"]["context"]["tools"]
 
@@ -505,7 +239,10 @@ export const layer = Layer.effect(
       // because their reasoning is hard to budget.
       // The frozen segment snapshot must be taken before the hook runs: the event carries this
       // same array by reference, so anything read afterwards could already be rewritten.
-      const frozen = input.system.map((part, index) => frozenEntry(index, part))
+      // PMT ISSUE [261226]: 冻结段指纹条目的生成规则由 ContextAssemble 提供，core 只提供来源键。
+      const frozen = input.system.map((part, index) =>
+        Assemble.frozenEntry(index, { text: part.text, sourceKey: contextSources([part])[0]?.key }),
+      )
       const shaped = yield* shape(
         {
           sessionID: session.id,
@@ -514,20 +251,21 @@ export const layer = Layer.effect(
           messages: input.messages,
           options:
             kind === "primary"
-              ? { maxTokens: outputLimit(model.limit, input.inputTokens, WINDOW_HEADROOM) }
+              // PMT ISSUE [261227]: 窗口余量常量统一取自上下文模块的 Request。
+              ? { maxTokens: outputLimit(model.limit, input.inputTokens, Request.WINDOW_HEADROOM) }
               : kind === "compaction"
                 ? { maxTokens: outputLimit(model.limit, input.inputTokens) }
                 : {},
         },
         Object.fromEntries(Array.from(given, ([d, t]) => [t.name, d])),
       )
-      // DESIGN §3 invariant 1 / §5: the hook may append to and rewrite the assembled tail,
-      // never the frozen segment — a rewritten prefix silently corrupts provider cache
-      // accounting, so there is no warn-and-send path: the violation throws as a
-      // LayerViolation defect (§8 P3 acceptance) and the request is refused before it can
-      // reach `ai.request` below. Hooks that only touch messages/tools/options, or append
-      // system parts after the segment (the L5–L8 channel), pass untouched.
-      Gates.checkTailOnly(frozen, shaped.system.map((part, index) => gatedEntry(frozen, index, part)))
+      // The hook may append to and rewrite the assembled tail, never the frozen segment — a
+      // rewritten prefix silently corrupts provider cache accounting, so there is no warn-and-send
+      // path: the violation throws as a LayerViolation defect and the request is refused before it
+      // can reach `ai.request` below. Hooks that only touch messages/tools/options, or append
+      // system parts after the segment, pass untouched.
+      // PMT ISSUE [261226]: hook 侧对比条目映射改由 ContextAssemble 提供，门禁本身不变。
+      Gates.checkTailOnly(frozen, shaped.system.map((part, index) => Assemble.gatedEntry(frozen, index, part)))
       // Match by identity first, then by key. Entries matching neither were invented by a
       // hook and are dropped. `t.name` stays the real name so execution can map renames back.
       const byName = new Map(tools.definitions.map((t) => [t.name, t]))

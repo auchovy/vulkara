@@ -1,5 +1,7 @@
 import { and, asc, desc, eq, gte, inArray, lt, or, sql } from "drizzle-orm"
 import { Message } from "@vulkara/ai/effect"
+// PMT ISSUE [261227]: 历史重放的 epoch 文本折叠规则由统一上下文模块提供。
+import { Assemble } from "@vulkara/context"
 import { Effect, Option, Schema } from "effect"
 import type { Model } from "@vulkara/schema/model"
 import { SessionLegacy } from "@vulkara/schema/session-legacy"
@@ -248,23 +250,8 @@ const messageEntries = Effect.fnUntraced(function* (
  *
  * The durable rows stay in place: this shapes what the next request reads, not what the user can review.
  */
-export const foldEpochText = (text: string) => {
-  const stripped = text.replace(/<system-reminder\b[^>]*>[\s\S]*?<\/system-reminder>/g, "")
-  return stripped.replace(/<memory>[\s\S]*?<\/memory>/g, (block) => {
-    const kept = new Map<string, { line: string; seq: number; removed: boolean }>()
-    for (const line of block.split("\n")) {
-      const id = /<mem id="([^"]+)"/.exec(line)?.[1]
-      if (id === undefined) continue
-      const seq = Number(/\bseq="(\d+)"/.exec(line)?.[1] ?? 0)
-      const removed = /\bstate="removed"/.test(line)
-      const current = kept.get(id)
-      if (current !== undefined && current.seq >= seq) continue
-      kept.set(id, { line: removed ? "" : line, seq, removed })
-    }
-    const lines = [...kept.values()].flatMap((entry) => (entry.removed ? [] : [entry.line]))
-    return lines.length === 0 ? "" : ["<memory>", ...lines, "</memory>"].join("\n")
-  })
-}
+// PMT ISSUE [261227]: epoch 文本折叠规则迁至上下文模块，core 保留同名兼容导出。
+export const foldEpochText = Assemble.foldEpochText
 
 /**
  * A summary compaction references its kept messages by `metadata.keepID` instead of storing them, so
@@ -356,16 +343,14 @@ export const preview = Effect.fn("SessionHistory.preview")(function* (
           (entry) => entry.message.type === "assistant" && entry.message.time.completed === undefined,
         )
         const settled = unsettled === -1 ? messages : messages.slice(0, unsettled)
-        const assembled = yield* InstructionState.preview(db, sessionID, instructions, observed)
+        const assembled = yield* InstructionState.previewNotices(db, sessionID, instructions, observed)
         return {
           initial: baseline(assembled.initial),
           messages: settled.map((entry) => entry.message),
           // The same `l4: Rendered[]` shape `entriesForRunner` returns, so every flow hands the update to
-          // `baseTranscript` unchanged. InstructionState.preview renders the net change as one joined string
-          // (reshaping it to per-source notices is mainline territory), so the whole update becomes a single
-          // notice keyed "core/preview" (Instruction.Key requires a namespace): the L4 tail part is tagged
-          // with that key instead of per-source keys.
-          l4: assembled.update ? [{ key: Instructions.Key.make("core/preview"), text: assembled.update }] : [],
+          // `baseTranscript` unchanged.
+          // PMT ISSUE [261227]: 预览通知按真实来源 key 下发，不再伪造 core/preview 单串。
+          l4: assembled.notices,
         }
       }),
     )

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { Budget, ContextViolation, Gates, Suppliers, type ContextEntry } from "@vulkara/context"
+import { Budget, ContextViolation, Gates, type ContextEntry } from "@vulkara/context"
 import { SessionTurnSuppliers } from "@vulkara/core/session/turn-suppliers"
 
 const measureBytes = Budget.measureBytes
@@ -37,18 +37,9 @@ describe("memory channel", () => {
 })
 
 describe("MAX_STEPS supplier", () => {
-  test("registers the constant text as its exact byte budget", () => {
-    expect(SessionTurnSuppliers.MAX_STEPS.registration.budget).toBe(
-      measureBytes(SessionTurnSuppliers.MAX_STEPS.text),
-    )
-  })
-
-  test("the tail registry is built through register so validateRegistration runs at load", () => {
-    expect(SessionTurnSuppliers.tailRegistry).toEqual([SessionTurnSuppliers.MAX_STEPS.registration])
-  })
-
-  test("a non-positive budget is refused", () => {
-    expect(() => Suppliers.validateRegistration({ id: "spam", budget: 0 })).toThrow(ContextViolation)
+  // PMT ISSUE [261226]: 供给者注册表删除后，直接断言常量自带的字节预算。
+  test("carries the constant text as its exact byte budget", () => {
+    expect(SessionTurnSuppliers.MAX_STEPS.budget).toBe(measureBytes(SessionTurnSuppliers.MAX_STEPS.text))
   })
 })
 

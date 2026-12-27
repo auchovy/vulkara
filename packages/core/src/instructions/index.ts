@@ -1,6 +1,8 @@
 export * as Instructions from "./index.js"
 
 import { createHash } from "crypto"
+// PMT ISSUE [261227]: 指令来源拼接与按来源通知渲染统一走上下文模块规则。
+import { Assemble, Notices } from "@vulkara/context"
 import { Instruction } from "@vulkara/schema/instruction"
 import { Data, Effect, Option, Schema } from "effect"
 
@@ -204,8 +206,9 @@ export function renderInitial(value: List, values: Readonly<Record<string, Schem
 }
 
 /** The text models see for rendered sources. */
+// PMT ISSUE [261227]: 拼接规则由上下文模块维护，与请求装配保持同一字节口径。
 export function join(rendered: ReadonlyArray<Rendered>) {
-  return render(rendered.map((part) => part.text))
+  return Assemble.joinRendered(rendered)
 }
 
 export function renderUpdate(
@@ -213,21 +216,9 @@ export function renderUpdate(
   previous: Readonly<Record<string, Schema.Json>>,
   delta: Readonly<Record<string, Option.Option<Schema.Json>>>,
 ) {
-  return render(
-    value.flatMap((source) => {
-      if (!Object.hasOwn(delta, source.key)) return []
-      const current = delta[source.key]
-      if (Option.isNone(current)) {
-        if (!Object.hasOwn(previous, source.key)) return []
-        const text = source.removed(previous[source.key])
-        return text === undefined ? [] : [text]
-      }
-      const next = current.value
-      const text = Object.hasOwn(previous, source.key)
-        ? source.changed(previous[source.key], next)
-        : source.initial(next)
-      return text === undefined ? [] : [text]
-    }),
+  // PMT ISSUE [261227]: 按来源计算通知 text 的规则复用上下文模块，拼接顺序仍按指令来源顺序。
+  return Assemble.joinRendered(
+    Notices.notices({ sources: value, previous, delta, seq: {} }).map((notice) => ({ text: notice.text })),
   )
 }
 
@@ -294,10 +285,6 @@ export function listUpdate<A>(input: {
       ...(diff.removed.length === 0 ? [] : [input.text.removed(diff.removed.map(input.key).join(", "))]),
     ].join("\n")
   }
-}
-
-function render(parts: ReadonlyArray<string>) {
-  return parts.join("\n\n")
 }
 
 // Reference-equality guards: `A` in a typed source may itself be JSON shaped

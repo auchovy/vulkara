@@ -1,66 +1,57 @@
 export * as SessionContextSnapshot from "./context-snapshot.js"
 
 import { eq } from "drizzle-orm"
-import { bumpLineage, initialLineage } from "@vulkara/context"
+// PMT ISSUE [261226]: 双时钟与谱系删除后，快照只依赖统一报告、预算与装配来源键。
+// PMT ISSUE [261227]: 快照失效键判断、版本推进与结算键规则统一由上下文模块的 Snapshot 提供。
+import { Assemble, Budget, ContextReport, Snapshot } from "@vulkara/context"
 import { ToolDefinition } from "@vulkara/ai/effect"
 import { DateTime, Effect, Option, Schema } from "effect"
-import type { Lineage } from "@vulkara/context"
+import type { VolatilePart } from "@vulkara/context"
 import type { Database } from "../database/database.js"
 import { SessionSchema } from "./schema.js"
-import { ContextLineageTable, ContextSnapshotTable, InstructionBlobTable, InstructionStateTable } from "./sql.js"
+import { ContextSnapshotTable, InstructionBlobTable, InstructionStateTable } from "./sql.js"
 import { SessionHistory } from "./history.js"
 import { replays } from "./runner/to-llm-message.js"
 import { Instructions } from "../instructions/index.js"
-import { ModelIdentity } from "../instructions/model-identity.js"
-import { ProjectInstructions } from "./project-instructions.js"
 import type { SessionMessage } from "./message.js"
 
 type DatabaseService = Database.Interface["db"]
-type SnapshotRow = typeof ContextSnapshotTable.$inferSelect
 /** The write surface the snapshot helpers need; a transaction handle satisfies it too. */
 type Writer = Pick<DatabaseService, "insert" | "update">
 
-/**
- * One source a Step reported for the request it sent, read back from the assistant message's
- * `metadata.context`.
- */
-const SentSource = Schema.Struct({
-  key: Schema.String,
-  chars: Schema.Number,
-  bytes: Schema.Number,
-  hash: Schema.String,
-  /** Per-record breakdown of the source, such as each memory a retrieval picked. */
-  items: Schema.optionalKey(
-    Schema.Array(
-      Schema.Struct({ name: Schema.String, chars: Schema.Number, bytes: Schema.Number, hash: Schema.String }),
-    ),
-  ),
-})
 /**
  * The Step records its sources as `metadata.context`, which is the flat source array — not the
  * `{ context: { sources } }` envelope the system part carries internally. Decoding the envelope
  * against a stored message always failed, so every live layer read as empty.
  */
+// PMT ISSUE [261226]: 读取 Step 上报来源时直接复用 ContextReport.Record，避免与统一统计类型漂移。
 const SentContext = Schema.Struct({
-  context: Schema.Array(SentSource),
+  context: Schema.Array(ContextReport.Record),
 })
 
 /** One of the four volatile system-prefix segments captured at build time. */
-export interface VolatilePart {
-  readonly kind: "agent" | "identity" | "project" | "session"
-  readonly text: string
-}
+// PMT ISSUE [261226]: 易变段类型改由统一上下文模块提供，这里仅保留兼容导出。
+export type { VolatilePart } from "@vulkara/context"
+
+const ReasonSchema = Schema.Literals(["initial", "advance", "compaction"])
+// PMT ISSUE [261226]: 重建原因只有初始、手动推进、压缩三种；删除 epoch/parentVersion 双时钟。
+// PMT ISSUE [261227]: 保留可命名的本文字面量联合，避免导出类型引用 context 内部名称触发 TS2883。
+export type RebuildReason = typeof ReasonSchema.Type
 
 export interface Resolved {
   readonly parts: ReadonlyArray<VolatilePart>
-  /** L2 tool declarations frozen with the prefix (see `ContextSnapshotTable.tools`). */
+  // PMT ISSUE [261226]: 清理旧的层级编号注释，直接说明冻结的工具声明。
+  /** Tool declarations frozen with the prefix (see `ContextSnapshotTable.tools`). */
   readonly tools: ReadonlyArray<ToolDefinition>
-  readonly lineage: Lineage
+  // PMT ISSUE [261226]: 用单一自增版本和重建原因替代双时钟。
+  readonly version: number
+  readonly reason: RebuildReason
   readonly rebuilt: boolean
 }
 
 export interface AdvanceResult {
-  readonly lineage: Lineage
+  readonly version: number
+  readonly reason: RebuildReason
   readonly settled: ReadonlyArray<string>
   readonly rebuiltAt: "pending" | "not-needed"
 }
@@ -71,7 +62,7 @@ interface ResolveInput {
   readonly agentID: string
   /** Catalog model composite (`provider/id`): switching model rebakes the family-resolved agent part. */
   readonly modelID: string
-  /** Live L2 declarations; adopted only when this resolve rebuilds the snapshot. */
+  /** Live tool declarations; adopted only when this resolve rebuilds the snapshot. */
   readonly tools: ReadonlyArray<ToolDefinition>
   readonly live: ReadonlyArray<VolatilePart>
   /**
@@ -94,7 +85,6 @@ const StoredBaselineSchema = Schema.Struct({
   bytes: Schema.Number,
   text: Schema.String,
 })
-const BumpReasonSchema = Schema.Literals(["initial", "advance", "compaction"])
 
 /**
  * Freezes the volatile system-prefix segments per session. While the invalidation keys
@@ -114,40 +104,56 @@ export const resolve = Effect.fn("SessionContextSnapshot.resolve")(function* (
     .get()
     .pipe(Effect.orDie)
   if (!row) {
-    const lineage = initialLineage()
-    yield* store(db, input, lineage)
-    return { parts: input.live, tools: input.tools, lineage, rebuilt: true }
+    // PMT ISSUE [261226]: 首次建快照固定为 v1，原因为 initial。
+    const next = Snapshot.initial
+    yield* store(db, input, next)
+    return { parts: input.live, tools: input.tools, ...next, rebuilt: true }
   }
-  const stored = yield* requireLineage(row)
   const storedParts = yield* requireParts(row.parts)
   const storedAgent = storedParts.find((part) => part.kind === "agent")?.text
   const liveAgent = input.live.find((part) => part.kind === "agent")?.text
   // The agent part carries the app's system prompt; a new build's prompt must not stay frozen behind an old
   // snapshot until compaction or a manual advance.
-  const agentPromptChanged = liveAgent !== undefined && storedAgent !== undefined && liveAgent !== storedAgent
-  if (
-    row.baseline_epoch === input.baselineEpoch &&
-    row.agent_id === input.agentID &&
-    row.model_id === input.modelID &&
-    !row.pending_advance &&
-    !agentPromptChanged &&
-    // Rows migrated before tools were stored hold []; rebuilding once adopts the live set.
-    (row.tools.length > 0 || input.tools.length === 0)
+  // PMT ISSUE [261227]: 失效键比较与下一版本由上下文模块的 Snapshot.resolve 决定，core 只读写数据库行。
+  const outcome = Snapshot.resolve(
+    {
+      baselineEpoch: row.baseline_epoch,
+      agentID: row.agent_id,
+      modelID: row.model_id,
+      pendingAdvance: row.pending_advance,
+      version: row.version,
+      reason: yield* requireReason(row.reason),
+      storedAgentText: storedAgent,
+      storedTools: row.tools.length,
+    },
+    {
+      baselineEpoch: input.baselineEpoch,
+      agentID: input.agentID,
+      modelID: input.modelID,
+      liveAgentText: liveAgent,
+      liveTools: input.tools.length,
+    },
   )
+  // PMT ISSUE [261227]: 显式收窄为本地 RebuildReason，避免推断类型跨包引用 context 内部类型名。
+  const reason: RebuildReason = outcome.reason
+  if (!outcome.rebuilt)
     return {
       parts: storedParts,
       tools: yield* requireTools(row.tools),
-      lineage: stored,
+      // PMT ISSUE [261226]: 命中时回放存储的版本与原因。
+      version: outcome.version,
+      reason,
       rebuilt: false,
     }
   // A pending advance keeps the epoch key, so it joins the agent and model switches in the "advance" bucket.
-  const lineage = bumpLineage(stored, row.baseline_epoch !== input.baselineEpoch ? "compaction" : "advance")
-  yield* store(db, input, lineage)
-  return { parts: input.live, tools: input.tools, lineage, rebuilt: true }
+  // PMT ISSUE [261226]: 每次重建版本 +1，原因只区分压缩重建与其余失效。
+  const next: { readonly version: number; readonly reason: RebuildReason } = { version: outcome.version, reason }
+  yield* store(db, input, next)
+  return { parts: input.live, tools: input.tools, ...next, rebuilt: true }
 })
 
 /**
- * Reads the stored snapshot, its genealogy and the live layer occupancy for the context panel.
+ * Reads the stored snapshot and the live layer occupancy for the context panel.
  * Nothing here writes: a session without a snapshot reports `snapshot: null` instead of building one,
  * because opening a panel must never move the prompt prefix.
  *
@@ -164,22 +170,16 @@ export const inspect = Effect.fn("SessionContextSnapshot.inspect")(function* (
     .where(eq(ContextSnapshotTable.session_id, sessionID))
     .get()
     .pipe(Effect.orDie)
-  const lineage = yield* db
-    .select()
-    .from(ContextLineageTable)
-    .where(eq(ContextLineageTable.session_id, sessionID))
-    .orderBy(ContextLineageTable.prefix_version)
-    .all()
-    .pipe(Effect.orDie)
   const state = yield* db
     .select()
     .from(InstructionStateTable)
     .where(eq(InstructionStateTable.session_id, sessionID))
     .get()
     .pipe(Effect.orDie)
-  // L3: the durable transcript from the newest compaction on — the same rows the next request rewrites.
+  // PMT ISSUE [261226]: 清理旧的层级编号注释。
+  // The durable transcript from the newest compaction on — the same rows the next request rewrites.
   const history = yield* SessionHistory.load(db, sessionID, "latest")
-  // L3 is grouped by the user message that opened the turn, and only rows that actually produce
+  // History is grouped by the user message that opened the turn, and only rows that actually produce
   // request content are listed: these are the bytes the model reads, not the wider durable log.
   const turns = history
     .filter((message) => replays(message))
@@ -208,37 +208,30 @@ export const inspect = Effect.fn("SessionContextSnapshot.inspect")(function* (
     )
   // The last request that actually went out. Every system part and hook injection reported its
   // sources into the Step, so this is the real occupancy rather than a re-derivation of it.
-  const sent = history.reduce<ReadonlyArray<typeof SentSource.Type>>((found, message) => {
+  const sent = history.reduce<ReadonlyArray<ContextReport.Record>>((found, message) => {
     const decoded = Option.getOrUndefined(Schema.decodeUnknownOption(SentContext)(message.metadata))
     return decoded === undefined ? found : decoded.context
   }, [])
   return {
     snapshot: row
       ? {
-          epoch: row.epoch,
-          prefixVersion: row.prefix_version,
-          parentVersion: row.parent_version ?? null,
-          bumpReason: row.bump_reason,
+          // PMT ISSUE [261226]: 报告只保留版本号与重建原因，不再暴露双时钟与谱系。
+          version: row.version,
+          reason: yield* requireReason(row.reason),
           baselineEpoch: row.baseline_epoch,
           agentID: row.agent_id,
           modelID: row.model_id,
           pendingAdvance: row.pending_advance,
           layers: parts(row.parts),
-          // The epoch baseline is L1 (and the codemode catalog L2) but never enters `parts`: those
-          // four volatile segments are only the sections with no other frozen home. It is frozen
-          // here at bake time instead of re-rendered on read, which would replay every instruction
-          // source — MCP flush included — just to open a view.
+          // PMT ISSUE [261226]: 清理旧的层级编号注释。
+          // The epoch baseline never enters `parts`: those four volatile segments are only the
+          // sections with no other frozen home. It is frozen here at bake time instead of
+          // re-rendered on read, which would replay every instruction source — MCP flush
+          // included — just to open a view.
           baseline: storedBaseline(row.baseline),
           tools: tools(row.tools),
         }
       : null,
-    lineage: lineage.map((entry) => ({
-      epoch: entry.epoch,
-      prefixVersion: entry.prefix_version,
-      parentVersion: entry.parent_version ?? null,
-      bumpReason: entry.bump_reason,
-      created: entry.time_created,
-    })),
     history: [...turns].reverse(),
     // The pending state declarations, keyed, with the value each source currently holds. The key
     // alone tells a reader that something changed without saying what, which is the one question the
@@ -262,9 +255,10 @@ export const inspect = Effect.fn("SessionContextSnapshot.inspect")(function* (
               // A blob that no longer decodes is still a pending change; name the key without inventing text.
               // The stored value is JSON — a Code Mode catalog object, a skill list — so it is rendered as
               // such: `String(value)` on an object is the literal text "[object Object]", which is what the
-              // panel was showing for every structured L4 source.
+              // panel was showing for every structured instruction notice source.
               const text = blob === undefined ? "unavailable" : JSON.stringify(blob.value, undefined, 2)
-              return { key, text, bytes: encoder.encode(text).length }
+              // PMT ISSUE [261226]: 所有统计行统一使用 Budget.measureBytes 的 UTF-8 口径。
+              return { key, text, bytes: Budget.measureBytes(text) }
             })
           },
         )
@@ -272,19 +266,19 @@ export const inspect = Effect.fn("SessionContextSnapshot.inspect")(function* (
     // Sources the last request appended outside the frozen system segment, read from the request itself
     // rather than re-derived. The frozen segments already have a home in the snapshot, so their keys are
     // excluded here and only what the request added on top survives.
-    dynamic: dynamic(
+    // PMT ISSUE [261226]: 动态来源折叠口径统一由 ContextReport.dynamic 提供。
+    dynamic: ContextReport.dynamic(
       sent,
       new Set([
         ...parts(row?.parts).map((part) => part.source),
         ...storedBaseline(row?.baseline).map((entry) => entry.source),
       ]),
     ),
-  }
+    // PMT ISSUE [261226]: 检查结果按统一 ContextReport.Info 校验，与协议和面板同源。
+  } satisfies ContextReport.Info
 })
 
-const encoder = new TextEncoder()
-
-/** Readable text of one durable message, for the panel's L3 list — the same bytes the model reads. */
+/** Readable text of one durable message, for the panel's history list — the same bytes the model reads. */
 const messageText = (message: SessionMessage.Info): string => {
   if (message.type === "user" || message.type === "synthetic" || message.type === "skill" || message.type === "system")
     return message.text
@@ -330,7 +324,8 @@ const baselineRows = (rendered: ReadonlyArray<Instructions.Rendered> = []) =>
   rendered.map((source) => ({
     kind: "baseline",
     source: source.key,
-    bytes: encoder.encode(source.text).length,
+    // PMT ISSUE [261226]: 基线行尺寸统一使用 Budget.measureBytes。
+    bytes: Budget.measureBytes(source.text),
     text: source.text,
   }))
 
@@ -339,60 +334,38 @@ const decodeStoredBaseline = Schema.decodeUnknownOption(Schema.Array(StoredBasel
 const storedBaseline = (value: unknown) => Option.getOrUndefined(decodeStoredBaseline(value)) ?? []
 
 /**
- * The request-audit source key of one frozen L1 segment. The panel and the Step's own audit have to
- * agree on the name for the same bytes, so this mapping lives beside the snapshot that stores the parts
- * rather than being re-derived per reader: the identity block is `core/model-identity`, never a
- * synthesized `core/identity`, and the project block reports its instruction key.
+ * The request-audit source key of one frozen volatile segment. The panel and the Step's own audit
+ * have to agree on the name for the same bytes, so the mapping lives in the unified assembly module
+ * rather than being re-derived per reader.
  */
-export const partSourceKey = (kind: VolatilePart["kind"]) =>
-  kind === "agent" ? "system" : kind === "project" ? ProjectInstructions.key : kind === "identity" ? ModelIdentity.key : "session"
+// PMT ISSUE [261226]: 冻结节来源键统一取自 ContextAssemble，避免与请求组装各自维护一份映射。
+export const partSourceKey = (kind: VolatilePart["kind"]) => Assemble.frozenSourceKey(kind)
 
-/** L1 segments as the panel lists them. */
+/** Volatile frozen segments as the panel lists them. */
 const parts = (value: unknown) =>
   Option.getOrUndefined(decodeStoredParts(value))?.parts.map((part) => ({
     kind: part.kind,
     source: partSourceKey(part.kind),
-    bytes: encoder.encode(part.text).length,
+    // PMT ISSUE [261226]: 易变段行尺寸统一使用 Budget.measureBytes。
+    bytes: Budget.measureBytes(part.text),
     text: part.text,
   })) ?? []
 
-/** L2 declarations as the panel lists them: the advertised name and its serialized schema size. */
+/** Tool declarations as the panel lists them: the advertised name and its serialized schema size. */
 const tools = (value: unknown) =>
   Option.getOrUndefined(decodeStoredTools(value))?.map((tool) => ({
     name: tool.name,
-    bytes: encoder.encode(JSON.stringify(tool.inputSchema)).length,
+    // PMT ISSUE [261226]: 工具声明尺寸统一使用 Budget.measureBytes。
+    bytes: Budget.measureBytes(JSON.stringify(tool.inputSchema)),
     source: "tool-registry",
   })) ?? []
 
 /**
- * Sources the last request appended outside the frozen system segment, folded per source key so a key's row
- * stays stable across steps. A source the snapshot already lists is skipped, because the panel reads that
- * segment from the snapshot and counting it here would double its bytes.
- */
-const dynamic = (sent: ReadonlyArray<typeof SentSource.Type>, frozen: ReadonlySet<string>) => {
-  const groups = new Map<string, { source: string; bytes: number; items: Map<string, { name: string; bytes: number }> }>()
-  for (const entry of sent) {
-    if (frozen.has(entry.key)) continue
-    const found = groups.get(entry.key) ?? { source: entry.key, bytes: 0, items: new Map() }
-    found.bytes += entry.bytes
-    for (const item of entry.items ?? []) found.items.set(item.name, { name: item.name, bytes: item.bytes })
-    groups.set(entry.key, found)
-  }
-  return [...groups.values()].map((group) => ({
-    source: group.source,
-    bytes: group.bytes,
-    // The per-record view, in the order the source reported it; an empty map stays absent so a
-    // source without records keeps the wire shape it had.
-    ...(group.items.size > 0 ? { items: [...group.items.values()] } : {}),
-  }))
-}
-
-/**
  * Manual advance: the user explicitly commits the pending instruction changes. Settles the
- * ledger (`initial_values = current_values`) without touching `epoch_start` — the dual-clock
- * split from compaction — then flags the stored snapshot so the rebake happens on the next
- * resolve, where the live parts are already in hand. The returned lineage is a preview: the
- * stored row is left unbumped, so the deferred rebuild writes exactly these coordinates.
+ * ledger (`initial_values = current_values`) without touching `epoch_start`, then flags the stored
+ * snapshot so the rebake happens on the next resolve, where the live parts are already in hand.
+ * The returned version is a preview: the stored row is left unbumped, so the deferred rebuild
+ * writes exactly these coordinates.
  */
 export const advance = Effect.fn("SessionContextSnapshot.advance")(function* (
   db: DatabaseService,
@@ -414,20 +387,18 @@ export const advance = Effect.fn("SessionContextSnapshot.advance")(function* (
           .where(eq(ContextSnapshotTable.session_id, sessionID))
           .get()
           .pipe(Effect.orDie)
-        // Without a snapshot there is nothing to flag: the next resolve builds a fresh
-        // initial lineage lazily anyway, so the advance needs no rebuild of its own.
-        if (!row) return { lineage: initialLineage(), settled, rebuiltAt: "not-needed" } satisfies AdvanceResult
+        // Without a snapshot there is nothing to flag: the next resolve builds v1 lazily anyway.
+        // PMT ISSUE [261226]: 删除双时钟后，advance 预览的是快照的下一个版本。
+        // PMT ISSUE [261227]: 推进后的版本与原因规则统一由上下文模块的 Snapshot.advancePreview 提供。
+        const preview: Omit<AdvanceResult, "settled"> = Snapshot.advancePreview(row?.version)
+        if (!row) return { ...preview, settled } satisfies AdvanceResult
         yield* tx
           .update(ContextSnapshotTable)
           .set({ pending_advance: true })
           .where(eq(ContextSnapshotTable.session_id, sessionID))
           .run()
           .pipe(Effect.orDie)
-        return {
-          lineage: bumpLineage(yield* requireLineage(row), "advance"),
-          settled,
-          rebuiltAt: "pending",
-        } satisfies AdvanceResult
+        return { ...preview, settled } satisfies AdvanceResult
       }),
     )
     .pipe(Effect.orDie)
@@ -443,9 +414,8 @@ const settleLedger = Effect.fnUntraced(function* (
   state: typeof InstructionStateTable.$inferSelect | undefined,
 ) {
   if (!state) return []
-  const settled = [
-    ...new Set([...Object.keys(state.initial_values), ...Object.keys(state.current_values)]),
-  ].filter((key) => state.initial_values[key] !== state.current_values[key])
+  // PMT ISSUE [261227]: 结算键差异规则由上下文模块提供。
+  const settled = Snapshot.settledKeys(state.initial_values, state.current_values)
   yield* db
     .update(InstructionStateTable)
     .set({
@@ -460,13 +430,16 @@ const settleLedger = Effect.fnUntraced(function* (
   return settled
 })
 
-const store = Effect.fnUntraced(function* (db: Writer, input: ResolveInput, lineage: Lineage) {
+const store = Effect.fnUntraced(function* (
+  db: Writer,
+  input: ResolveInput,
+  next: { readonly version: number; readonly reason: RebuildReason },
+) {
   const parts = yield* requireLive(input.live)
   const values = {
-    epoch: lineage.epoch,
-    prefix_version: lineage.prefixVersion,
-    parent_version: lineage.parentVersion ?? null,
-    bump_reason: lineage.bumpReason,
+    // PMT ISSUE [261226]: 快照表只记录版本号、重建原因与真实失效键，不再写谱系归档。
+    version: next.version,
+    reason: next.reason,
     baseline_epoch: input.baselineEpoch,
     agent_id: input.agentID,
     model_id: input.modelID,
@@ -482,35 +455,16 @@ const store = Effect.fnUntraced(function* (db: Writer, input: ResolveInput, line
     .onConflictDoUpdate({ target: ContextSnapshotTable.session_id, set: values })
     .run()
     .pipe(Effect.orDie)
-  // Genealogy archive (DESIGN.md §2): keep every version, not just the live row.
-  // onConflictDoNothing makes a replayed write idempotent instead of forking the chain.
-  yield* db
-    .insert(ContextLineageTable)
-    .values({
-      session_id: input.sessionID,
-      epoch: lineage.epoch,
-      prefix_version: lineage.prefixVersion,
-      parent_version: lineage.parentVersion ?? null,
-      bump_reason: lineage.bumpReason,
-    })
-    .onConflictDoNothing()
-    .run()
-    .pipe(Effect.orDie)
 })
 
 const decodeStoredParts = Schema.decodeUnknownOption(StoredPartsSchema)
 const decodeStoredTools = Schema.decodeUnknownOption(Schema.Array(ToolDefinition))
-const decodeBumpReason = Schema.decodeUnknownOption(BumpReasonSchema)
+const decodeReason = Schema.decodeUnknownOption(ReasonSchema)
 const decodeLiveParts = Schema.decodeUnknownOption(Schema.Array(VolatilePartSchema))
 
-const requireLineage = (row: SnapshotRow) =>
+const requireReason = (value: string) =>
   Effect.gen(function* () {
-    return {
-      epoch: row.epoch,
-      prefixVersion: row.prefix_version,
-      parentVersion: row.parent_version ?? undefined,
-      bumpReason: yield* orDie("bump_reason", decodeBumpReason(row.bump_reason), row.bump_reason),
-    } satisfies Lineage
+    return yield* orDie("reason", decodeReason(value), value)
   })
 
 const requireParts = (value: unknown) =>

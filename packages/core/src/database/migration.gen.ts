@@ -89,6 +89,7 @@ import m86 from "./migration/20261212150000_inbox-delivery-kinbox.js"
 import m87 from "./migration/20261214081451_bright_mephistopheles.js"
 import m88 from "./migration/20261215090000_rename_session.js"
 import m89 from "./migration/20261216235000_clear_turn_diff.js"
+import m90 from "./migration/20261226175105_simplify-context-snapshot.js"
 
 export const migrations = [
   m00,
@@ -181,4 +182,5 @@ export const migrations = [
   m87,
   m88,
   m89,
+  m90,
 ] satisfies DatabaseMigration.Migration[]

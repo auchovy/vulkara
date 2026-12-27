@@ -235,8 +235,9 @@ export const InstructionStateTable = sqliteTable("instruction_state", {
   through_seq: integer().notNull(),
   initial_values: text({ mode: "json" }).notNull().$type<Instruction.Values>(),
   current_values: text({ mode: "json" }).notNull().$type<Instruction.Values>(),
+  // PMT ISSUE [261226]: 清理 L4 层编号，直接称为通知。
   /**
-   * The values already announced as L4 notices. A notice is a statement the model has now seen, so it is
+   * The values already announced as notices. A notice is a statement the model has now seen, so it is
    * sent once and recorded here; without it the diff against `initial_values` was recomputed every step and
    * the same text rode the tail of every request until the next compaction settled the ledger.
    */
@@ -249,26 +250,29 @@ export const InstructionStateTable = sqliteTable("instruction_state", {
   notice_seq: text({ mode: "json" }).notNull().default({}).$type<Record<string, number>>(),
 })
 
+// PMT ISSUE [261226]: 快照表简化为版本号 + 重建原因 + 失效键；删除谱系归档表 context_lineage。
 export const ContextSnapshotTable = sqliteTable("context_snapshot", {
   session_id: text()
     .$type<SessionSchema.ID>()
     .primaryKey()
     .references(() => SessionTable.id, { onDelete: "cascade" }),
-  epoch: integer().notNull(),
-  prefix_version: integer().notNull(),
-  parent_version: integer(),
-  bump_reason: text().notNull(),
+  /** 每次重建 +1；面板与调试用。 */
+  // PMT ISSUE [261226]: 用单一自增版本替代 epoch/prefix_version/parent_version 双时钟。
+  version: integer().notNull(),
+  /** 最近一次重建的原因：initial / advance / compaction。 */
+  // PMT ISSUE [261226]: 重建原因保留为诊断字段。
+  reason: text().notNull(),
   /** InstructionState epoch_start at build time: the snapshot invalidation key. */
   baseline_epoch: integer().notNull(),
   /** Agent switching is an explicit user action, so it is a second invalidation key. */
   agent_id: text().notNull(),
   /**
    * Catalog model (`provider/id`), the third invalidation key: the family prompt template resolves at
-   * assembly time into the frozen L1 parts (P4), so a model switch must rebake. The model is itself a
+   * assembly time into the frozen volatile parts, so a model switch must rebake. The model is itself a
    * provider-cache boundary, so the rebuild costs no cross-model cache the snapshot could have kept.
    */
   model_id: text().notNull().default(""),
-  /** Set by a manual advance: the deferred rebuild fires on the next resolve (DESIGN.md §4). */
+  /** Set by a manual advance: the deferred rebuild fires on the next resolve. */
   pending_advance: integer({ mode: "boolean" })
     .notNull()
     .default(false),
@@ -276,8 +280,8 @@ export const ContextSnapshotTable = sqliteTable("context_snapshot", {
     readonly parts: ReadonlyArray<{ readonly kind: "agent" | "identity" | "project" | "session"; readonly text: string }>
   }>(),
   /**
-   * L2: the tool declarations frozen with the prefix. A snapshot hit replays these bytes, so a
-   * registry change (plugin install/unload) cannot move the tools array inside an epoch; the
+   * The tool declarations frozen with the prefix. A snapshot hit replays these bytes, so a
+   * registry change (plugin install/unload) cannot move the tools array inside a frozen prefix; the
    * live registry still executes by name, and an unloaded tool answers unavailable.
    */
   tools: text({ mode: "json" })
@@ -285,37 +289,16 @@ export const ContextSnapshotTable = sqliteTable("context_snapshot", {
     .default("[]")
     .$type<ReadonlyArray<unknown>>(),
   /**
-   * The epoch instruction baseline frozen with the prefix: one entry per rendered source, with its
-   * layer. It lives here rather than in `parts` because it is not a volatile segment — but the panel
-   * needs it, and re-rendering it on read would mean replaying every instruction source (and the MCP
-   * flush behind them) just to open a view.
+   * The epoch instruction baseline frozen with the prefix: one entry per rendered source. It lives
+   * here rather than in `parts` because it is not a volatile segment — but the panel needs it, and
+   * re-rendering it on read would mean replaying every instruction source (and the MCP flush behind
+   * them) just to open a view.
    */
   baseline: text({ mode: "json" })
     .notNull()
     .default("[]")
     .$type<ReadonlyArray<unknown>>(),
 })
-
-/**
- * Append-only archive of every snapshot version ever built. The live row in
- * context_snapshot only holds the newest generation, so the genealogy chain
- * "Epoch1{v1,v2} → Epoch2{v3}" and its break reasons stay traceable here (DESIGN.md §2).
- */
-export const ContextLineageTable = sqliteTable(
-  "context_lineage",
-  {
-    session_id: text()
-      .$type<SessionSchema.ID>()
-      .notNull()
-      .references(() => SessionTable.id, { onDelete: "cascade" }),
-    epoch: integer().notNull(),
-    prefix_version: integer().notNull(),
-    parent_version: integer(),
-    bump_reason: text().notNull(),
-    ...Timestamps,
-  },
-  (table) => [uniqueIndex("context_lineage_session_prefix_version_idx").on(table.session_id, table.prefix_version)],
-)
 
 export const BlobTable = sqliteTable("blob", {
   hash: text().primaryKey(),
@@ -352,10 +335,12 @@ export const BlobRefTable = sqliteTable(
 /**
  * What the model has been shown from the memory layer, per Session and epoch.
  *
- * L6 is the one layer whose content is regenerated every turn from a relevance query, so without a
- * watermark the same memories ride the prompt on every turn — measured, one `mem_*` appeared in ten
- * consecutive turns. The watermark belongs to the context system, not to the memory subsystem: retrieval
- * produces candidate text, and deciding what the conversation has already been told is assembly state.
+ * PMT ISSUE [261226]: 清理 L6 层编号，只描述记忆注入的去重水位线。
+ * The memory block is the one injected source whose content is regenerated every turn from a relevance
+ * query, so without a watermark the same memories ride the prompt on every turn — measured, one `mem_*`
+ * appeared in ten consecutive turns. The watermark belongs to the context system, not to the memory
+ * subsystem: retrieval produces candidate text, and deciding what the conversation has already been told
+ * is assembly state.
  *
  * Scoped by `epoch` because a compaction folds the history that carried those blocks into a summary: once
  * the epoch advances, nothing the model was shown before is guaranteed to be in the conversation any more,
@@ -366,7 +351,8 @@ export const ContextDeliveryTable = sqliteTable(
   "context_delivery",
   {
     session_id: text().$type<SessionSchema.ID>().notNull(),
-    /** The memory entry's `mem_*` id, or a synthetic key for another L6 supplier. */
+    // PMT ISSUE [261226]: 注入记录不再使用 L6 供应商说法。
+    /** The memory entry's `mem_*` id, or a synthetic key for another tail supplier. */
     entry: text().notNull(),
     /** Hash of the exact text delivered, so an edited entry reads as new. */
     text_hash: text().notNull(),

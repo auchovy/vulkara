@@ -1,6 +1,5 @@
 import { describe, expect } from "bun:test"
 import { Effect } from "effect"
-import { initialLineage } from "@vulkara/context"
 import { Database } from "@vulkara/core/database/database"
 import { AppNodeBuilder } from "@vulkara/core/effect/app-node-builder"
 import { LayerNode } from "@vulkara/util/effect/layer-node"
@@ -61,9 +60,11 @@ describe("SessionContextSnapshot", () => {
         live: parts,
       })
 
+      // PMT ISSUE [261226]: 双时钟谱系删除后，首次快照固定为 v1 / initial。
       expect(resolved.rebuilt).toBe(true)
       expect(resolved.parts).toEqual(parts)
-      expect(resolved.lineage).toEqual(initialLineage())
+      expect(resolved.version).toBe(1)
+      expect(resolved.reason).toBe("initial")
     }),
   )
 
@@ -85,7 +86,9 @@ describe("SessionContextSnapshot", () => {
       expect(resolved.rebuilt).toBe(false)
       // The prefix is byte-identical to the first stored build; the live input is ignored.
       expect(resolved.parts).toEqual(original)
-      expect(resolved.lineage).toEqual(initialLineage())
+      // PMT ISSUE [261226]: 命中时回放存储的版本与原因。
+      expect(resolved.version).toBe(1)
+      expect(resolved.reason).toBe("initial")
     }),
   )
 
@@ -112,7 +115,9 @@ describe("SessionContextSnapshot", () => {
 
       expect(resolved.rebuilt).toBe(true)
       expect(resolved.parts).toEqual(rebuilt)
-      expect(resolved.lineage).toEqual({ epoch: 2, prefixVersion: 2, parentVersion: 1, bumpReason: "compaction" })
+      // PMT ISSUE [261226]: epoch 变化只记录为一次 compaction 重建并递增版本。
+      expect(resolved.version).toBe(2)
+      expect(resolved.reason).toBe("compaction")
     }),
   )
 
@@ -139,7 +144,9 @@ describe("SessionContextSnapshot", () => {
 
       expect(resolved.rebuilt).toBe(true)
       expect(resolved.parts).toEqual(switched)
-      expect(resolved.lineage).toEqual({ epoch: 1, prefixVersion: 2, parentVersion: 1, bumpReason: "advance" })
+      // PMT ISSUE [261226]: 切换 agent 只记录为一次 advance 重建并递增版本。
+      expect(resolved.version).toBe(2)
+      expect(resolved.reason).toBe("advance")
     }),
   )
 
@@ -172,7 +179,8 @@ describe("SessionContextSnapshot", () => {
 
       expect(resolved.rebuilt).toBe(true)
       expect(resolved.parts).toEqual(updated)
-      expect(resolved.lineage.bumpReason).toBe("advance")
+      // PMT ISSUE [261226]: 重建原因字段更名为 reason。
+      expect(resolved.reason).toBe("advance")
     }),
   )
 

@@ -64,7 +64,6 @@ import { ConfigCompaction } from "@vulkara/schema/config/compaction"
 import { Tool } from "@vulkara/core/tool"
 import type { Info as ToolInfo } from "@vulkara/schema/tool"
 import {
-  ContextLineageTable,
   ContextSnapshotTable,
   InstructionStateTable,
   SessionInboxTable,
@@ -1764,8 +1763,8 @@ describe("SessionRunnerLLM", () => {
     const advanced = yield* s.session.advanceContext(sessionID).pipe(Effect.orDie)
     expect(advanced.rebuiltAt).toBe("pending")
     expect(advanced.settled).toEqual(["core/project"])
-    // Audit: the cache break this advance causes is announced with its reason (PLAN P2 ④).
-    expect(advanced.lineage.bumpReason).toBe("advance")
+    // PMT ISSUE [261226]: 双时钟删除后，advance 直接返回自增版本与重建原因。
+    expect(advanced.reason).toBe("advance")
 
     // The deferred rebuild runs on the next step: the prefix now carries the edit and the
     // settled ledger empties the notice. The epoch clock stays where it was (dual-clock).
@@ -1785,17 +1784,9 @@ describe("SessionRunnerLLM", () => {
       .get()
       .pipe(Effect.orDie)
     expect(row?.pending_advance).toBe(false)
-    const archive = yield* s.db
-      .select()
-      .from(ContextLineageTable)
-      .where(eq(ContextLineageTable.session_id, sessionID))
-      .orderBy(asc(ContextLineageTable.prefix_version))
-      .all()
-      .pipe(Effect.orDie)
-    expect(archive.map((line) => [line.prefix_version, line.bump_reason, line.epoch])).toEqual([
-      [1, "initial", 1],
-      [2, "advance", 1],
-    ])
+    // PMT ISSUE [261226]: 谱系归档表删除后，直接断言快照行的版本与原因。
+    expect(row?.version).toBe(2)
+    expect(row?.reason).toBe("advance")
   })
 
   scenario("retries the first request after system context becomes available", function* (s) {

@@ -1,10 +1,8 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "4fd52c2e-8bc5-498e-97fd-adf372f96592",
-  "prevIds": [
-    "00000000-0000-0000-0000-000000000000"
-  ],
+  "id": "4b0c3685-bed0-4084-b585-66245dff74fe",
+  "prevIds": ["4fd52c2e-8bc5-498e-97fd-adf372f96592"],
   "ddl": [
     {
       "name": "account_state",
@@ -116,10 +114,6 @@
     },
     {
       "name": "context_delivery",
-      "entityType": "tables"
-    },
-    {
-      "name": "context_lineage",
       "entityType": "tables"
     },
     {
@@ -2342,76 +2336,6 @@
     },
     {
       "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "name": "session_id",
-      "entityType": "columns",
-      "table": "context_lineage"
-    },
-    {
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "name": "epoch",
-      "entityType": "columns",
-      "table": "context_lineage"
-    },
-    {
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "name": "prefix_version",
-      "entityType": "columns",
-      "table": "context_lineage"
-    },
-    {
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "name": "parent_version",
-      "entityType": "columns",
-      "table": "context_lineage"
-    },
-    {
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "name": "bump_reason",
-      "entityType": "columns",
-      "table": "context_lineage"
-    },
-    {
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "name": "time_created",
-      "entityType": "columns",
-      "table": "context_lineage"
-    },
-    {
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "name": "time_updated",
-      "entityType": "columns",
-      "table": "context_lineage"
-    },
-    {
-      "type": "text",
       "notNull": false,
       "autoincrement": false,
       "default": null,
@@ -2426,27 +2350,7 @@
       "autoincrement": false,
       "default": null,
       "generated": null,
-      "name": "epoch",
-      "entityType": "columns",
-      "table": "context_snapshot"
-    },
-    {
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "name": "prefix_version",
-      "entityType": "columns",
-      "table": "context_snapshot"
-    },
-    {
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "name": "parent_version",
+      "name": "version",
       "entityType": "columns",
       "table": "context_snapshot"
     },
@@ -2456,7 +2360,7 @@
       "autoincrement": false,
       "default": null,
       "generated": null,
-      "name": "bump_reason",
+      "name": "reason",
       "entityType": "columns",
       "table": "context_snapshot"
     },
@@ -3551,13 +3455,9 @@
       "table": "worktree"
     },
     {
-      "columns": [
-        "active_account_id"
-      ],
+      "columns": ["active_account_id"],
       "tableTo": "account",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "SET NULL",
       "nameExplicit": false,
@@ -3566,13 +3466,9 @@
       "table": "account_state"
     },
     {
-      "columns": [
-        "aggregate_id"
-      ],
+      "columns": ["aggregate_id"],
       "tableTo": "event_sequence",
-      "columnsTo": [
-        "aggregate_id"
-      ],
+      "columnsTo": ["aggregate_id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3581,13 +3477,9 @@
       "table": "event"
     },
     {
-      "columns": [
-        "library_id"
-      ],
+      "columns": ["library_id"],
       "tableTo": "knowledge_library",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3596,13 +3488,9 @@
       "table": "knowledge_chunk"
     },
     {
-      "columns": [
-        "library_id"
-      ],
+      "columns": ["library_id"],
       "tableTo": "knowledge_library",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3611,13 +3499,9 @@
       "table": "knowledge_discard"
     },
     {
-      "columns": [
-        "library_id"
-      ],
+      "columns": ["library_id"],
       "tableTo": "knowledge_library",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3626,13 +3510,9 @@
       "table": "knowledge_document"
     },
     {
-      "columns": [
-        "library_id"
-      ],
+      "columns": ["library_id"],
       "tableTo": "knowledge_library",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3641,13 +3521,9 @@
       "table": "knowledge_document_text"
     },
     {
-      "columns": [
-        "library_id"
-      ],
+      "columns": ["library_id"],
       "tableTo": "knowledge_library",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3656,13 +3532,9 @@
       "table": "knowledge_folder"
     },
     {
-      "columns": [
-        "library_id"
-      ],
+      "columns": ["library_id"],
       "tableTo": "knowledge_library",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3671,13 +3543,9 @@
       "table": "knowledge_source"
     },
     {
-      "columns": [
-        "project_id"
-      ],
+      "columns": ["project_id"],
       "tableTo": "project",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3686,13 +3554,9 @@
       "table": "project_knowledge"
     },
     {
-      "columns": [
-        "library_id"
-      ],
+      "columns": ["library_id"],
       "tableTo": "knowledge_library",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3701,13 +3565,9 @@
       "table": "project_knowledge"
     },
     {
-      "columns": [
-        "project_id"
-      ],
+      "columns": ["project_id"],
       "tableTo": "project",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3716,13 +3576,9 @@
       "table": "permission"
     },
     {
-      "columns": [
-        "project_id"
-      ],
+      "columns": ["project_id"],
       "tableTo": "project",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3731,13 +3587,9 @@
       "table": "project_directory"
     },
     {
-      "columns": [
-        "session_id"
-      ],
+      "columns": ["session_id"],
       "tableTo": "session",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3746,13 +3598,9 @@
       "table": "schedule"
     },
     {
-      "columns": [
-        "session_id"
-      ],
+      "columns": ["session_id"],
       "tableTo": "session",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3761,13 +3609,9 @@
       "table": "blob_ref"
     },
     {
-      "columns": [
-        "hash"
-      ],
+      "columns": ["hash"],
       "tableTo": "blob",
-      "columnsTo": [
-        "hash"
-      ],
+      "columnsTo": ["hash"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3776,28 +3620,9 @@
       "table": "blob_ref"
     },
     {
-      "columns": [
-        "session_id"
-      ],
+      "columns": ["session_id"],
       "tableTo": "session",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "CASCADE",
-      "nameExplicit": false,
-      "name": "fk_context_lineage_session_id_session_id_fk",
-      "entityType": "fks",
-      "table": "context_lineage"
-    },
-    {
-      "columns": [
-        "session_id"
-      ],
-      "tableTo": "session",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3806,13 +3631,9 @@
       "table": "context_snapshot"
     },
     {
-      "columns": [
-        "session_id"
-      ],
+      "columns": ["session_id"],
       "tableTo": "session",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3821,13 +3642,9 @@
       "table": "instruction_entry"
     },
     {
-      "columns": [
-        "session_id"
-      ],
+      "columns": ["session_id"],
       "tableTo": "session",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3836,13 +3653,9 @@
       "table": "instruction_state"
     },
     {
-      "columns": [
-        "session_id"
-      ],
+      "columns": ["session_id"],
       "tableTo": "session",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3851,13 +3664,9 @@
       "table": "mcp_instruction"
     },
     {
-      "columns": [
-        "session_id"
-      ],
+      "columns": ["session_id"],
       "tableTo": "session",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3866,13 +3675,9 @@
       "table": "session_inbox"
     },
     {
-      "columns": [
-        "session_id"
-      ],
+      "columns": ["session_id"],
       "tableTo": "session",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3881,13 +3686,9 @@
       "table": "session_message"
     },
     {
-      "columns": [
-        "message_id"
-      ],
+      "columns": ["message_id"],
       "tableTo": "session_message",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3896,13 +3697,9 @@
       "table": "session_part"
     },
     {
-      "columns": [
-        "session_id"
-      ],
+      "columns": ["session_id"],
       "tableTo": "session",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3911,13 +3708,9 @@
       "table": "session_part"
     },
     {
-      "columns": [
-        "project_id"
-      ],
+      "columns": ["project_id"],
       "tableTo": "project",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3926,13 +3719,9 @@
       "table": "session"
     },
     {
-      "columns": [
-        "session_id"
-      ],
+      "columns": ["session_id"],
       "tableTo": "session",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3941,13 +3730,9 @@
       "table": "session_turn_diff"
     },
     {
-      "columns": [
-        "project_id"
-      ],
+      "columns": ["project_id"],
       "tableTo": "project",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3956,382 +3741,280 @@
       "table": "worktree"
     },
     {
-      "columns": [
-        "email",
-        "url"
-      ],
+      "columns": ["email", "url"],
       "nameExplicit": false,
       "name": "control_account_pk",
       "entityType": "pks",
       "table": "control_account"
     },
     {
-      "columns": [
-        "library_id",
-        "reason",
-        "path"
-      ],
+      "columns": ["library_id", "reason", "path"],
       "nameExplicit": false,
       "name": "knowledge_discard_pk",
       "entityType": "pks",
       "table": "knowledge_discard"
     },
     {
-      "columns": [
-        "library_id",
-        "path"
-      ],
+      "columns": ["library_id", "path"],
       "nameExplicit": false,
       "name": "knowledge_document_pk",
       "entityType": "pks",
       "table": "knowledge_document"
     },
     {
-      "columns": [
-        "library_id",
-        "path"
-      ],
+      "columns": ["library_id", "path"],
       "nameExplicit": false,
       "name": "knowledge_document_text_pk",
       "entityType": "pks",
       "table": "knowledge_document_text"
     },
     {
-      "columns": [
-        "library_id",
-        "path"
-      ],
+      "columns": ["library_id", "path"],
       "nameExplicit": false,
       "name": "knowledge_folder_pk",
       "entityType": "pks",
       "table": "knowledge_folder"
     },
     {
-      "columns": [
-        "library_id",
-        "path"
-      ],
+      "columns": ["library_id", "path"],
       "nameExplicit": false,
       "name": "knowledge_source_pk",
       "entityType": "pks",
       "table": "knowledge_source"
     },
     {
-      "columns": [
-        "project_id",
-        "library_id"
-      ],
+      "columns": ["project_id", "library_id"],
       "nameExplicit": false,
       "name": "project_knowledge_pk",
       "entityType": "pks",
       "table": "project_knowledge"
     },
     {
-      "columns": [
-        "memory_id",
-        "kind",
-        "ref"
-      ],
+      "columns": ["memory_id", "kind", "ref"],
       "nameExplicit": false,
       "name": "memory_source_pk",
       "entityType": "pks",
       "table": "memory_source"
     },
     {
-      "columns": [
-        "id",
-        "version"
-      ],
+      "columns": ["id", "version"],
       "nameExplicit": false,
       "name": "memory_pk",
       "entityType": "pks",
       "table": "memory"
     },
     {
-      "columns": [
-        "token",
-        "memory_id"
-      ],
+      "columns": ["token", "memory_id"],
       "nameExplicit": false,
       "name": "memory_token_pk",
       "entityType": "pks",
       "table": "memory_token"
     },
     {
-      "columns": [
-        "text",
-        "memory_id"
-      ],
+      "columns": ["text", "memory_id"],
       "nameExplicit": false,
       "name": "memory_trigger_pk",
       "entityType": "pks",
       "table": "memory_trigger"
     },
     {
-      "columns": [
-        "project_id",
-        "directory"
-      ],
+      "columns": ["project_id", "directory"],
       "nameExplicit": false,
       "name": "project_directory_pk",
       "entityType": "pks",
       "table": "project_directory"
     },
     {
-      "columns": [
-        "session_id",
-        "message_id",
-        "hash"
-      ],
+      "columns": ["session_id", "message_id", "hash"],
       "nameExplicit": false,
       "name": "blob_ref_pk",
       "entityType": "pks",
       "table": "blob_ref"
     },
     {
-      "columns": [
-        "session_id",
-        "entry"
-      ],
+      "columns": ["session_id", "entry"],
       "nameExplicit": false,
       "name": "context_delivery_pk",
       "entityType": "pks",
       "table": "context_delivery"
     },
     {
-      "columns": [
-        "session_id",
-        "key"
-      ],
+      "columns": ["session_id", "key"],
       "nameExplicit": false,
       "name": "instruction_entry_pk",
       "entityType": "pks",
       "table": "instruction_entry"
     },
     {
-      "columns": [
-        "session_id",
-        "server"
-      ],
+      "columns": ["session_id", "server"],
       "nameExplicit": false,
       "name": "mcp_instruction_pk",
       "entityType": "pks",
       "table": "mcp_instruction"
     },
     {
-      "columns": [
-        "message_id",
-        "ordinal"
-      ],
+      "columns": ["message_id", "ordinal"],
       "nameExplicit": false,
       "name": "session_part_pk",
       "entityType": "pks",
       "table": "session_part"
     },
     {
-      "columns": [
-        "session_id",
-        "from_message_id"
-      ],
+      "columns": ["session_id", "from_message_id"],
       "nameExplicit": false,
       "name": "session_turn_diff_pk",
       "entityType": "pks",
       "table": "session_turn_diff"
     },
     {
-      "columns": [
-        "project_id",
-        "directory"
-      ],
+      "columns": ["project_id", "directory"],
       "nameExplicit": false,
       "name": "worktree_pk",
       "entityType": "pks",
       "table": "worktree"
     },
     {
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "name": "account_state_pk",
       "table": "account_state",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "name": "account_pk",
       "table": "account",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "name": "credential_pk",
       "table": "credential",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "aggregate_id"
-      ],
+      "columns": ["aggregate_id"],
       "nameExplicit": false,
       "name": "event_sequence_pk",
       "table": "event_sequence",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "name": "event_pk",
       "table": "event",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "notification_id"
-      ],
+      "columns": ["notification_id"],
       "nameExplicit": false,
       "name": "job_pk",
       "table": "job",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "name": "knowledge_chunk_pk",
       "table": "knowledge_chunk",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "name": "knowledge_library_pk",
       "table": "knowledge_library",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "key"
-      ],
+      "columns": ["key"],
       "nameExplicit": false,
       "name": "kv_pk",
       "table": "kv",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "seq"
-      ],
+      "columns": ["seq"],
       "nameExplicit": false,
       "name": "memory_log_pk",
       "table": "memory_log",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "name": "permission_pk",
       "table": "permission",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "name": "project_pk",
       "table": "project",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "name": "schedule_pk",
       "table": "schedule",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "hash"
-      ],
+      "columns": ["hash"],
       "nameExplicit": false,
       "name": "blob_pk",
       "table": "blob",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "session_id"
-      ],
+      "columns": ["session_id"],
       "nameExplicit": false,
       "name": "context_snapshot_pk",
       "table": "context_snapshot",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "hash"
-      ],
+      "columns": ["hash"],
       "nameExplicit": false,
       "name": "instruction_blob_pk",
       "table": "instruction_blob",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "session_id"
-      ],
+      "columns": ["session_id"],
       "nameExplicit": false,
       "name": "instruction_state_pk",
       "table": "instruction_state",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "name": "session_inbox_pk",
       "table": "session_inbox",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "name": "session_message_pk",
       "table": "session_message",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "name": "session_pk",
       "table": "session",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "name": "workspace_pk",
       "table": "workspace",
@@ -4664,24 +4347,6 @@
       "name": "context_delivery_session_epoch_idx",
       "entityType": "indexes",
       "table": "context_delivery"
-    },
-    {
-      "columns": [
-        {
-          "value": "session_id",
-          "isExpression": false
-        },
-        {
-          "value": "prefix_version",
-          "isExpression": false
-        }
-      ],
-      "isUnique": true,
-      "where": null,
-      "origin": "manual",
-      "name": "context_lineage_session_prefix_version_idx",
-      "entityType": "indexes",
-      "table": "context_lineage"
     },
     {
       "columns": [

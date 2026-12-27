@@ -1,5 +1,7 @@
 export * as SessionContextText from "./context-text.js"
 
+// PMT ISSUE [261226]: 统计来源、记录归约与尺寸口径统一由 @vulkara/context 的 ContextReport 提供，这里只保留持久化适配。
+import { ContextReport } from "@vulkara/context"
 /**
  * Splits the context a Step reports into the identities it records and the bodies it stores once.
  *
@@ -15,55 +17,13 @@ import { InstructionBlobTable } from "./sql.js"
 type DatabaseService = Database.Interface["db"]
 
 /** One injected body as the Step reports it, before it is reduced to an identity. */
-export interface Source {
-  readonly key: string
-  readonly chars: number
-  readonly text: string
-  readonly items?: ReadonlyArray<{ readonly name: string; readonly chars: number; readonly text: string }>
-}
+export type Source = ContextReport.Rendered
 
 /** The identity a Step records: no body, so a message never repeats the prefix it sent. */
-export interface ContextRecord {
-  readonly key: string
-  readonly chars: number
-  readonly bytes: number
-  readonly hash: string
-  readonly items?: ReadonlyArray<{ readonly name: string; readonly chars: number; readonly bytes: number; readonly hash: string }>
-}
+export type ContextRecord = ContextReport.Record
 
-const encoder = new TextEncoder()
-
-const bytesOf = (text: string) => encoder.encode(text).length
-
-/** Reduces each source to its identity and collects the bodies, keyed by content hash. */
-export function reduce(sources: ReadonlyArray<Source>): {
-  readonly records: ReadonlyArray<ContextRecord>
-  readonly bodies: ReadonlyMap<string, string>
-} {
-  const bodies = new Map<string, string>()
-  const remember = (text: string) => {
-    const hash = Instructions.hash(text)
-    bodies.set(hash, text)
-    return hash
-  }
-  const records = sources.map((source) => ({
-    key: source.key,
-    chars: source.chars,
-    bytes: bytesOf(source.text),
-    hash: remember(source.text),
-    ...(source.items === undefined
-      ? {}
-      : {
-          items: source.items.map((item) => ({
-            name: item.name,
-            chars: item.chars,
-            bytes: bytesOf(item.text),
-            hash: remember(item.text),
-          })),
-        }),
-  }))
-  return { records, bodies }
-}
+// PMT ISSUE [261226]: 来源归约规则移入 ContextReport，哈希仍使用指令子系统的内容寻址口径。
+export const reduce = (sources: ReadonlyArray<Source>) => ContextReport.reduce(sources, Instructions.hash)
 
 /** Writes bodies once per content hash. A body already stored under its hash is left as it is. */
 export const store = Effect.fnUntraced(function* (db: DatabaseService, bodies: ReadonlyMap<string, string>) {

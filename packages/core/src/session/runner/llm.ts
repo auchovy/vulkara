@@ -1,6 +1,8 @@
 export * as SessionRunnerLLM from "./llm.js"
 
 import { Message } from "@vulkara/ai/effect"
+// PMT ISSUE [261227]: 尾部 MAX_STEPS 注入必须经过上下文模块的字节预算裁决，不再无条件追加。
+import { Budget } from "@vulkara/context"
 import { and, desc, eq, inArray, sql } from "drizzle-orm"
 import { Cause, Effect, Exit, FiberMap, Layer } from "effect"
 import { Database } from "../../database/database.js"
@@ -316,11 +318,13 @@ const layer = Layer.effect(
           baselineEpoch: (yield* InstructionState.epochOf(db, sessionID)) ?? -1,
           agentID: loaded.agent.id,
           modelID: `${loaded.model.ref.providerID}/${loaded.model.ref.id}`,
-          // L2 tool declarations are frozen with the prefix: a hit replays the stored array even if
+          // PMT ISSUE [261226]: 清理 L2/L1 层编号，直接描述冻结的工具声明与系统基线。
+          // Tool declarations are frozen with the prefix: a hit replays the stored array even if
           // the live registry changed (plugin install/unload), keeping system+tools byte-identical.
           tools: loaded.tools.definitions,
           // Frozen with the prefix: a compaction rebakes it, and that rebake is what the panel must
-          // show as L1 moving. `parts` alone cannot carry it — the baseline is not a volatile segment.
+          // show as the frozen system segment moving. `parts` alone cannot carry it — the baseline is
+          // not a volatile segment.
           baseline: loaded.initial,
           live: SessionModelRequest.volatileParts({
             agent: loaded.agent.info,
@@ -344,6 +348,19 @@ const layer = Layer.effect(
           messages: loaded.messages,
           volatile: snapshot.parts,
         })
+        // PMT ISSUE [261227]: MAX_STEPS 是尾部供给者，先过 Budget.applyBudget；被整条丢弃时不再追加该提示。
+        const maxSteps = stepLimitReached
+          ? Budget.applyBudget(
+              [
+                {
+                  id: SessionTurnSuppliers.MAX_STEPS.id,
+                  source: "turn-supplier",
+                  text: SessionTurnSuppliers.MAX_STEPS.text,
+                },
+              ],
+              SessionTurnSuppliers.MAX_STEPS.budget,
+            ).kept
+          : []
         const prepared = yield* context.request
           .primary({
             session: loaded.session,
@@ -351,12 +368,13 @@ const layer = Layer.effect(
             model: loaded.model,
             tools,
             system: transcript.system,
-            messages: stepLimitReached
-              ? // L8 tail channel (DESIGN §7): the text comes from the turn-supplier registry,
-                // which declares it byte-identical to the max-steps constant; shape and position
-                // of the injection are unchanged.
-                [...transcript.messages, Message.assistant(SessionTurnSuppliers.MAX_STEPS.text)]
-              : transcript.messages,
+            messages:
+              // PMT ISSUE [261226]: 清理 L8 与设计文档编号，直接描述尾部注入。
+              // Tail channel: the text is the max-steps constant; shape and position of the
+              // injection are unchanged.
+              maxSteps.length > 0
+                ? [...transcript.messages, Message.assistant(maxSteps[0]!.text)]
+                : transcript.messages,
             // Keep tool definitions on the final Step to preserve the provider's cached prefix.
             toolChoice: stepLimitReached ? "none" : undefined,
             webSocket: "session",
@@ -392,14 +410,15 @@ const layer = Layer.effect(
             loaded.l4.map((notice) => notice.key),
           )
         }
-        // L6 settlement belongs to the context system, not to the memory plugin: the plugin retrieves and
-        // reports a block, and what the conversation keeps is assembly state.
+        // PMT ISSUE [261226]: 清理 L6 层编号，说明记忆注入的结算职责。
+        // Memory settlement belongs to the context system, not to the memory plugin: the plugin retrieves
+        // and reports a block, and what the conversation keeps is assembly state.
         //
-        // L6 stays a live injection channel — another system's stored memory reaches the model this way, and
-        // the step that first learns something is the step that needs to read it. What settlement changes is
-        // that the delivery is also folded into the transcript, as its own durable row, so later turns read it
-        // from history rather than being sent it again. A memory already in this epoch's transcript is
-        // therefore dropped from the block; a new or edited one still rides it.
+        // The memory block stays a live injection channel — another system's stored memory reaches the model
+        // this way, and the step that first learns something is the step that needs to read it. What
+        // settlement changes is that the delivery is also folded into the transcript, as its own durable row,
+        // so later turns read it from history rather than being sent it again. A memory already in this
+        // epoch's transcript is therefore dropped from the block; a new or edited one still rides it.
         //
         // A removal is asked of the memory store rather than inferred from an empty retrieval: relevance is not
         // existence, and reporting a live memory as deleted is worse than saying nothing.

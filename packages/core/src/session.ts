@@ -265,9 +265,10 @@ export interface Interface {
   readonly advanceContext: (
     id: SessionSchema.ID,
   ) => Effect.Effect<SessionContextSnapshot.AdvanceResult, NotFoundError | ArchivedError>
+  // PMT ISSUE [261226]: 上下文模块删除双时钟与谱系后，这里只描述冻结快照本身。
   /**
-   * Experimental: the frozen snapshot and its genealogy for the context panel. Read-only, so opening
-   * the panel never builds a snapshot or shifts the prompt prefix.
+   * Experimental: the frozen snapshot for the context panel. Read-only, so opening the panel never
+   * builds a snapshot or shifts the prompt prefix.
    */
   readonly inspectContext: (
     sessionID: SessionSchema.ID,

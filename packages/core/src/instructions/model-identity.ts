@@ -1,14 +1,17 @@
 export * as ModelIdentity from "./model-identity.js"
 
+import { Assemble } from "@vulkara/context"
 import type { Model } from "@vulkara/schema/model"
 import { Instructions } from "./index.js"
 
 /** Audit key the identity volatile part is tagged with in `context.sources`. */
-export const key = Instructions.Key.make("core/model-identity")
+// PMT ISSUE [261226]: 来源键由统一装配模块定义，避免快照、请求与领域模块各自写死字面量。
+// PMT ISSUE [261226]: 来源键表改回 ContextAssemble.sourceKeys，删除未消费的来源元数据契约。
+export const key = Instructions.Key.make(Assemble.sourceKeys.identity)
 
 /**
  * The "# Your Model" block, byte-identical to the one the removed identity session hook spliced into the
- * prefix. P4 renders it as a frozen volatile part (SessionModelRequest.volatileParts), not a ledger source:
+ * prefix. It renders as a frozen volatile part (SessionModelRequest.volatileParts), not a ledger source:
  * a model switch is a snapshot invalidation key, so the block rebakes with the family prompt while the
  * instruction baseline stays untouched.
  */

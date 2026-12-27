@@ -1,5 +1,6 @@
 export * as Token from "./token.js"
 
-const CHARS_PER_TOKEN = 4
+// PMT ISSUE [261227]: token 估算规则统一由上下文模块的 Estimate 提供，core 保留兼容导出。
+import { Estimate } from "@vulkara/context"
 
-export const estimate = (input: string) => Math.max(0, Math.round(input.length / CHARS_PER_TOKEN))
+export const estimate = Estimate.estimate

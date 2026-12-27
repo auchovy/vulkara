@@ -2,6 +2,8 @@ export * as SessionContext from "./context.js"
 
 import { Model } from "../model.js"
 import { Permission } from "../permission.js"
+// PMT ISSUE [261227]: 基线来源顺序由上下文模块声明。
+import { Assemble } from "@vulkara/context"
 import { Context, Effect, Layer, Schema } from "effect"
 import { Agent } from "../agent.js"
 import { CodeModeInstructions } from "../codemode/instructions.js"
@@ -41,7 +43,8 @@ export interface Loaded {
   readonly agent: Agent.Selection & { readonly info: Agent.Info }
   readonly model: SessionRunnerModel.Resolved
   readonly initial: ReadonlyArray<Instructions.Rendered>
-  /** The L4 notices recomputed from the ledger at assembly time: the net change from the epoch baseline. */
+  // PMT ISSUE [261226]: 清理 L4 层编号，直接称为运行时通知。
+  /** The runtime instruction notices recomputed from the ledger at assembly time: the net change from the epoch baseline. */
   readonly l4?: ReadonlyArray<Instructions.Rendered>
   /** The Project's own instructions, reread for every Step; they re-enter the request's system prefix only when the snapshot rebuilds after an epoch advance. */
   readonly project?: string
@@ -98,7 +101,8 @@ const layer = Layer.effect(
     const store = yield* SessionStore.Service
     const registry = yield* Tool.Service
 
-    // Detects edits to the Project's own instructions so they surface as an L4 notice. The text itself never enters
+    // PMT ISSUE [261226]: 清理 L4 层编号，直接称为尾部通知。
+    // Detects edits to the Project's own instructions so they surface as a tail notice. The text itself never enters
     // the frozen instruction baseline: `load` rereads it every Step and feeds the volatile parts, but a snapshot hit
     // keeps the prefix byte-stable, so the newest text only re-enters the request as its own system part once the
     // epoch advances and the snapshot rebuilds.
@@ -172,22 +176,24 @@ const layer = Layer.effect(
         },
         { concurrency: "unbounded" },
       )
+      // Ordered from most to least shared across sessions so the baseline stays a reusable
+      // prompt-cache prefix: user-level catalog and guidance, then project instructions, then
+      // the environment and date, which vary by directory and day.
+      // PMT ISSUE [261227]: 来源顺序统一读取上下文模块的 baselineOrder，避免 core 与展示规则各自维护。
+      const baselineSources = {
+        codemode: CodeModeInstructions.make(loaded.tools.codeModeCatalog),
+        mcp: loaded.mcp,
+        references: loaded.references,
+        skills: loaded.skills,
+        project: projectInstructions,
+        discovery: loaded.discovery,
+        builtins: loaded.builtins,
+        entries: loaded.entries,
+      } satisfies Record<Assemble.BaselineKind, Instructions.List>
       return {
         session,
         agent: { ...agent, info: agent.info },
-        // Ordered from most to least shared across sessions so the baseline stays a reusable
-        // prompt-cache prefix: user-level catalog and guidance, then project instructions, then
-        // the environment and date, which vary by directory and day.
-        instructions: Instructions.combine([
-          CodeModeInstructions.make(loaded.tools.codeModeCatalog),
-          loaded.mcp,
-          loaded.references,
-          loaded.skills,
-          projectInstructions,
-          loaded.discovery,
-          loaded.builtins,
-          loaded.entries,
-        ]),
+        instructions: Instructions.combine(Assemble.baselineOrder.map((kind) => baselineSources[kind])),
         tools: loaded.tools,
         project: loaded.project?.prompt,
       }

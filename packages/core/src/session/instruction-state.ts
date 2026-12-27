@@ -1,6 +1,8 @@
 export * as InstructionState from "./instruction-state.js"
 
 import { and, eq, gte, inArray, sql } from "drizzle-orm"
+// PMT ISSUE [261227]: 通知差异、按来源渲染与通知序号规则统一由上下文模块提供。
+import { Notices } from "@vulkara/context"
 import { Effect, Option, Schema } from "effect"
 import type { Database } from "../database/database.js"
 import type { Bus } from "../bus.js"
@@ -187,11 +189,7 @@ export const notices = Effect.fn("InstructionState.notices")(function* (
 ) {
   const state = yield* find(db, sessionID)
   if (!state) return []
-  const keys = new Set([
-    ...Object.keys(state.notified_values),
-    ...Object.keys(state.current_values),
-  ])
-  const changed = [...keys].filter((key) => state.notified_values[key] !== state.current_values[key])
+  const changed = Notices.changedKeys(state.notified_values, state.current_values)
   if (changed.length === 0) return []
   const referenced = changed
     .flatMap((key) => [state.notified_values[key], state.current_values[key]])
@@ -205,24 +203,16 @@ export const notices = Effect.fn("InstructionState.notices")(function* (
     if (before !== undefined) previous[key] = requireBlob(blobs, before)
     delta[key] = after === undefined ? Option.none() : Option.some(requireBlob(blobs, after))
   }
-  // Per-source rendering (mirroring `Instructions.renderUpdate`, which joins to one string):
-  // each notice keeps its key so the assembly can tag the request's context metadata. A notice is
-  // a state declaration that carries the net change, and the assembly appends it to the conversation.
-  // `seq` is per key and never resets, so the model reads the newest statement for a key by number.
-  const seq = state.notice_seq ?? {}
-  return instructions.flatMap((source) => {
-    if (!Object.hasOwn(delta, source.key)) return []
-    const current = delta[source.key]
-    if (current === undefined || Option.isNone(current)) {
-      if (!Object.hasOwn(previous, source.key)) return []
-      const text = source.removed(previous[source.key])
-      return text === undefined ? [] : [{ key: source.key, text, seq: (seq[source.key] ?? 0) + 1 }]
-    }
-    const text = Object.hasOwn(previous, source.key)
-      ? source.changed(previous[source.key], current.value)
-      : source.initial(current.value)
-    return text === undefined ? [] : [{ key: source.key, text, seq: (seq[source.key] ?? 0) + 1 }]
+  // Per-source rendering: each notice keeps its key and its per-key sequence so the model can tell
+  // which statement for a key is newest.
+  // PMT ISSUE [261227]: 差异计算与来源渲染由上下文模块完成，core 只负责从 blob 表还原前后值。
+  const rendered: ReadonlyArray<Instructions.Rendered & { readonly seq: number }> = Notices.notices({
+    sources: instructions,
+    previous,
+    delta,
+    seq: state.notice_seq ?? {},
   })
+  return rendered
 })
 
 /**
@@ -240,8 +230,8 @@ export const markNotified = Effect.fn("InstructionState.markNotified")(function*
 ) {
   const state = yield* find(db, sessionID)
   if (!state) return
-  const seq = { ...state.notice_seq }
-  for (const key of keys) seq[key] = (seq[key] ?? 0) + 1
+  // PMT ISSUE [261227]: 通知序号推进规则由上下文模块提供。
+  const seq = Notices.nextSeq(state.notice_seq ?? {}, keys)
   yield* db
     .update(InstructionStateTable)
     .set({ notified_values: state.current_values, notice_seq: seq })
@@ -291,7 +281,8 @@ export const epochOf = Effect.fn("InstructionState.epochOf")(function* (
   return row?.epoch_start
 })
 
-export const preview = Effect.fn("InstructionState.preview")(function* (
+// PMT ISSUE [261227]: 预览同时产出按来源的通知，历史预览无需再拼接单串 `core/preview`。
+const previewAssembly = Effect.fnUntraced(function* (
   db: DatabaseService,
   sessionID: SessionSchema.ID,
   instructions: Instructions.List,
@@ -304,17 +295,39 @@ export const preview = Effect.fn("InstructionState.preview")(function* (
   )
   if (!state) {
     const values = dereference(result.current, observedBlobs)
-    return { initial: Instructions.renderInitial(instructions, values), update: "" }
+    return { initial: Instructions.renderInitial(instructions, values), update: "", notices: [] }
   }
   const stored = yield* loadBlobs(db, [...Object.values(state.initial_values), ...Object.values(state.current_values)])
+  const notices: ReadonlyArray<{ readonly key: Instructions.Key; readonly text: string }> = Notices.notices({
+    sources: instructions,
+    previous: dereference(state.current_values, stored),
+    delta: dereferenceDelta(result.delta, observedBlobs),
+    seq: {},
+  })
   return {
     initial: Instructions.renderInitial(instructions, dereference(state.initial_values, stored)),
-    update: Instructions.renderUpdate(
-      instructions,
-      dereference(state.current_values, stored),
-      dereferenceDelta(result.delta, observedBlobs),
-    ),
+    update: notices.map((notice) => notice.text).join("\n\n"),
+    notices: notices.map((notice) => ({ key: notice.key, text: notice.text })),
   }
+})
+
+export const preview = Effect.fn("InstructionState.preview")(function* (
+  db: DatabaseService,
+  sessionID: SessionSchema.ID,
+  instructions: Instructions.List,
+  observed: Instructions.ReadResult,
+) {
+  const assembled = yield* previewAssembly(db, sessionID, instructions, observed)
+  return { initial: assembled.initial, update: assembled.update }
+})
+
+export const previewNotices = Effect.fn("InstructionState.previewNotices")(function* (
+  db: DatabaseService,
+  sessionID: SessionSchema.ID,
+  instructions: Instructions.List,
+  observed: Instructions.ReadResult,
+) {
+  return yield* previewAssembly(db, sessionID, instructions, observed)
 })
 
 const observeAgainst = Effect.fnUntraced(function* (observed: Instructions.ReadResult, previous?: Instructions.Values) {

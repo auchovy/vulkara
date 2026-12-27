@@ -326,9 +326,9 @@ export const Plugin = define({
         promptTexts.set(String(event.messageID), event.prompt.text)
       }),
     )
-    // L6 supplier declaration (DESIGN §1 记忆层): the settings char cap converted to its
-    // UTF-8 byte envelope once, at activation — validateRegistration runs here.
-    const memoryL6 = SessionTurnSuppliers.memoryChannel(service.settings.maxInjectedChars)
+    // PMT ISSUE [261226]: 供给者注册表删除后，直接持有记忆通道的字节预算声明。
+    // The memory channel's budgets converts the settings char cap to its UTF-8 byte envelope once.
+    const memoryBudget = SessionTurnSuppliers.memoryChannel(service.settings.maxInjectedChars)
     yield* ctx.session.hook("context", (event) =>
       Effect.gen(function* () {
         // The save rules are no longer pushed here: they ride the kernel's frozen baseline as the
@@ -359,14 +359,13 @@ export const Plugin = define({
           turns.set(sessionKey, { key, block, items })
         }
         if (block === "") return
-        // P3 L6 budget gate (DESIGN §5): the block is the supplier's one entry for this turn.
+        // PMT ISSUE [261226]: 清理旧的层级与设计文档编号，保留预算门禁行为。
         // `applyBudget` degrades over-budget by dropping it whole with an audit record, never a
-        // refusal (budget.ts). The subsystem already packed it within `maxInjectedChars`, and
+        // refusal. The subsystem already packed the block within `maxInjectedChars`, and
         // `memoryChannel` widened that to its UTF-8 byte envelope, so a legitimately packed
         // block always fits; a cut here means the supplier overshot its own cap, and the block
-        // is withheld from the request while the retrieval still logs. The Step-injected report
-        // mirrors the kept decision so the timeline shows the block only when it actually rode.
-        const budgeted = Budget.applyBudget([{ id: memoryL6.id, text: block, source: "memory" }], memoryL6.budget)
+        // is withheld from the request while the retrieval still logs.
+        const budgeted = Budget.applyBudget([{ id: memoryBudget.id, text: block, source: "memory" }], memoryBudget.budget)
         if (budgeted.truncated) return
         // Report the block as a Step-injected source: the same bytes ride every step of the turn,
         // so the transcript shows one injection row per turn without touching the cached prefix.

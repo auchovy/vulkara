@@ -1,9 +1,12 @@
 export * as ProjectInstructions from "./project-instructions.js"
 
+import { Assemble } from "@vulkara/context"
 import { Instructions } from "../instructions/index.js"
 
 /** Stable instruction key used to notice edits to the Project's own instructions. */
-export const key = Instructions.Key.make("core/project")
+// PMT ISSUE [261226]: 来源键由统一装配模块定义，避免快照、请求与领域模块各自写死字面量。
+// PMT ISSUE [261226]: 来源键表改回 ContextAssemble.sourceKeys，删除未消费的来源元数据契约。
+export const key = Instructions.Key.make(Assemble.sourceKeys.project)
 
 /** Rendered as its own system part on every Step, so the newest text always reaches the model. */
 export const block = (prompt: string) =>

@@ -2,8 +2,8 @@ export * as SessionRecentText from "./recent-text.js"
 
 import type { SessionMessage } from "./message.js"
 import type { SessionStored } from "./stored.js"
-
-const TOOL_OUTPUT_MAX_CHARS = 1_250
+// PMT ISSUE [261227]: 工具输出截断与序列化规则统一由上下文模块的 Transcript 提供。
+import { Transcript } from "@vulkara/context"
 
 /**
  * The text of the messages a summary compaction kept verbatim. History rebuilds it from `metadata.keepID`;
@@ -76,25 +76,6 @@ export const messageToText = (
   }
 }
 
-export const truncateToolOutput = (value: string) => {
-  if (value.length <= TOOL_OUTPUT_MAX_CHARS) return value
-
-  // Count code points so a surrogate pair is never split.
-  let end = 0
-  let kept = 0
-  for (const char of value) {
-    if (kept === TOOL_OUTPUT_MAX_CHARS) break
-    end += char.length
-    kept++
-  }
-  if (end === value.length) return value
-  return `${value.slice(0, end)}\n[truncated]`
-}
-
-export const serializeToolContent = (content: ReadonlyArray<SessionMessage.ToolStateCompleted["content"][number]>) =>
-  content
-    .map((item) => {
-      if (item.type === "text") return item.text
-      return `[Attached ${item.mime}${item.name === undefined ? "" : `: ${item.name}`}]`
-    })
-    .join("\n")
+// PMT ISSUE [261227]: 工具输出截断与序列化实现迁至上下文模块，这里保留兼容导出。
+export const truncateToolOutput = Transcript.truncateToolOutput
+export const serializeToolContent = Transcript.serializeToolContent
