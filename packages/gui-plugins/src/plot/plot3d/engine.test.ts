@@ -248,6 +248,20 @@ describe("implicit equations and brace ownership", () => {
     expect(plot.surfaces).toEqual([])
   })
 
+  // PMT ISSUE [261228]: graphs and implicit equations share one drawable form list; the scene must not need a
+  // separate branch for a new formula kind.
+  test("exposes graphs and implicit zero sets through one unified forms list", () => {
+    const plot = parsePlot3D(["z = x^2 + y^2", "x^2 + y^2 = 4", "x^2 + y^2 + z^2 = 9"].join("\n"))
+
+    expect(plot.errors).toEqual([])
+    expect(plot.forms).toHaveLength(3)
+    expect(plot.forms[0]).toMatchObject({ graphAxis: "z", plane: undefined })
+    expect(plot.forms[0]?.field.type).toBe("binary")
+    expect(plot.forms[1]).toMatchObject({ graphAxis: undefined, plane: "xy" })
+    expect(plot.forms[2]).toMatchObject({ graphAxis: undefined, plane: "xyz" })
+    expect(plot.forms[2]?.variables).toEqual(["x", "y", "z"])
+  })
+
   test("classifies three-variable implicit equations and rejects one without axes", () => {
     const plot = parsePlot3D(["x^2 + y^2 + z^2 = 9", "x = 2"].join("\n"))
 

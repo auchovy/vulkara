@@ -71,27 +71,39 @@ export type SurfaceConstraint = {
   readonly bound: Expr
 }
 
-export type Surface = {
+// PMT ISSUE [261228]: every drawable formula is one scalar field over the coordinate axes. A graph surface is the
+// `z - f(x, y) = 0` field on its output axis, an implicit equation is `lhs - rhs = 0`, and the `variables` list says
+// which axes the zero set lives on. One model means new formula kinds only change how a field is classified and
+// rendered, never how syntax is accepted.
+export type Plot3DForm = {
   readonly label: string
-  readonly expr: Expr
-  // PMT ISSUE [261228]: the coordinate the expression evaluates to, so the renderer samples the other two axes.
-  readonly axis: SurfaceAxis
-  /** Index into the series palette. */
+  // PMT ISSUE [261228]: field expression; its zero set is the drawn shape. For the explicit `axis = f(...)` form
+  // this is `axis - f(...)`, so evaluation of the visible sheet reuses `graphHeight`.
+  readonly field: Expr
+  // PMT ISSUE [261228]: free coordinate axes the field depends on; `xy`/`xz`/`yz` zero sets draw in that plane,
+  // `xyz` draws an isosurface, and `x`/`y`/`z` alone are explicit graphs returned by `graphHeight`.
+  readonly variables: readonly ("x" | "y" | "z")[]
+  // PMT ISSUE [261228]: plane of a two-axis zero set, computed once at parse time so the renderer never re-infers it.
+  readonly plane: "xy" | "xz" | "yz" | "xyz" | undefined
+  // PMT ISSUE [261228]: when the form is an explicit graph `axis = f(...)`, the output axis and the right-hand side
+  // expression; undefined for general implicit relations.
+  readonly graphAxis: SurfaceAxis | undefined
+  readonly graphExpr: Expr | undefined
   readonly color: number
   readonly line: number
-  // PMT ISSUE [261228]: restrictions appended in braces, empty when the surface spans the full domain.
   readonly constraints: readonly SurfaceConstraint[]
 }
 
+// PMT ISSUE [261228]: keep the explicit right-hand side as `expr` alongside the unified zero-set `field`, so the
+// sampler and existing callers keep reading the graph expression without re-deriving it from `field`.
+export type Surface = Plot3DForm & { readonly axis: SurfaceAxis; readonly expr: Expr }
+
 // PMT ISSUE [261228]: an implicit equation `f(x, y) = g(x, y)` (or with z) such as `x^2 + y^2 = 4`; the renderer
 // extracts its zero set as polylines, so circles and spheres are expressible without an explicit surface.
-export type Implicit = {
-  readonly label: string
+// PMT ISSUE [261228]: an implicit equation always carries the plane its zero set lives on; the base form keeps it
+// optional because explicit graphs have none.
+export type Implicit = Plot3DForm & {
   readonly expr: Expr
-  readonly color: number
-  readonly line: number
-  // PMT ISSUE [261228]: which axes the equation can involve; a two-variable equation (`x^2 + y^2 = 4`) draws in
-  // the matching coordinate plane through the origin.
   readonly plane: "xy" | "xz" | "yz" | "xyz"
 }
 
@@ -112,6 +124,9 @@ export type ParamDefinition = {
 export type Plot3D = {
   readonly surfaces: readonly Surface[]
   readonly implicits: readonly Implicit[]
+  // PMT ISSUE [261228]: drawable formulas in source order, unified across graphs and implicit zero sets; the scene
+  // consumes this list so a new formula kind needs no extra top-level array or renderer branch.
+  readonly forms: readonly Plot3DForm[]
   readonly points: readonly Plot3DPoint[]
   /** Adjustable variables, in the order they first appear in the source. */
   readonly parameters: readonly Plot3DParam[]
@@ -444,6 +459,15 @@ function parseRestriction(
 
 // PMT ISSUE [261228]: parse `lhs = rhs` into `lhs - rhs` when the equation cannot be read as an explicit surface,
 // function definition or assignment; returns undefined when either side fails to parse so normal validation reports it.
+// PMT ISSUE [261228]: the plane an implicit zero set lives on also names the free axes its field depends on.
+function planeVariables(plane: "xy" | "xz" | "yz" | "xyz"): readonly ("x" | "y" | "z")[] {
+  if (plane === "xyz") return ["x", "y", "z"]
+
+  if (plane === "xy") return ["x", "y"]
+
+  return plane === "xz" ? ["x", "z"] : ["y", "z"]
+}
+
 function parseImplicit(
   entry: { readonly line: number; readonly text: string; readonly restriction?: string },
   equals: number,
@@ -972,6 +996,7 @@ export function parsePlot3D(source: string): Plot3D {
   const definitions = new Map<string, ParamDefinition>()
   const pointDefinitions = new Map<string, Expr>()
   const pointLines = new Map<string, number>()
+  const forms: Plot3DForm[] = []
   const surfaces: Surface[] = []
   const implicits: Implicit[] = []
   const points: Plot3DPoint[] = []
@@ -985,13 +1010,23 @@ export function parsePlot3D(source: string): Plot3D {
     }
 
     if (entry.kind === "implicit") {
-      implicits.push({
+      // PMT ISSUE [261228]: the unified field is `lhs - rhs`; its zero set on `plane` is both the legacy `Implicit`
+      // entry and the `forms` entry the scene consumes.
+      const form: Implicit = {
         label: entry.label,
+        field: entry.expr,
         expr: entry.expr,
+        variables: planeVariables(entry.plane),
+        plane: entry.plane,
+        graphAxis: undefined,
+        graphExpr: undefined,
         color: color++,
         line: entry.line,
-        plane: entry.plane,
-      })
+        constraints: [],
+      }
+
+      implicits.push(form)
+      forms.push(form)
 
       continue
     }
@@ -1007,14 +1042,33 @@ export function parsePlot3D(source: string): Plot3D {
       continue
     }
 
-    surfaces.push({
+    // PMT ISSUE [261228]: an explicit graph `axis = f(...)` is the `axis - f = 0` field; the form carries the
+    // original output axis and right-hand side so the sampler still evaluates `f` directly.
+    const axis = entry.axis
+
+    const field: Expr = {
+      type: "binary",
+      op: "-",
+      left: { type: "variable", name: axis },
+      right: entry.expr,
+    }
+
+    const form: Surface = {
       label: entry.label,
+      field,
       expr: entry.expr,
-      axis: entry.axis,
+      axis,
+      graphAxis: axis,
+      graphExpr: entry.expr,
+      variables: [axis],
+      plane: undefined,
       color: color++,
       line: entry.line,
       constraints: entry.constraints,
-    })
+    }
+
+    surfaces.push(form)
+    forms.push(form)
   }
 
   // Report cycles across scalar variables and named points.
@@ -1150,6 +1204,7 @@ export function parsePlot3D(source: string): Plot3D {
   return {
     surfaces,
     implicits,
+    forms,
     points,
     parameters,
     definitions,

@@ -42,6 +42,7 @@ import {
   type Implicit,
   type Plot3D,
   type Plot3DEnvironment,
+  type Plot3DForm,
   type Surface,
   type SurfaceAxis,
 } from "./engine"
@@ -867,13 +868,13 @@ function implicitPoint(
 // PMT ISSUE [261228]: sample a two-variable implicit equation's expression over its plane axes and map its zero
 // crossings into 3D line segments.
 function implicitCurve(
-  equation: Implicit,
+  equation: Plot3DForm,
   environment: Plot3DEnvironment,
 ): readonly (readonly [readonly [number, number, number], readonly [number, number, number]])[] {
-  const { plane } = equation
+  const plane = equation.plane ?? "xy"
 
   const grid = contourSegments(-DOMAIN, DOMAIN, -DOMAIN, DOMAIN, SURFACE_STEPS, SURFACE_STEPS, (u, v) =>
-    environment.evaluateConstraint(equation.expr, ...implicitPoint(plane, u, v)),
+    environment.evaluateConstraint(equation.field, ...implicitPoint(plane, u, v)),
   )
 
   return grid.map(([a, b]) => [implicitPoint(plane, a.u, a.v), implicitPoint(plane, b.u, b.v)])
@@ -883,14 +884,14 @@ function implicitCurve(
 // compiles to a GLSL ray-marching shader; expressions the shader cannot compile fall back to CPU surface nets over
 // the shared domain. The corner samples give the field magnitude that scales the shader's march step.
 function implicitSurface(
-  equation: Implicit,
+  equation: Plot3DForm,
   environment: Plot3DEnvironment,
 
   userFunctions: Plot3D["userFunctions"],
 ): ImplicitSurfaceEntry {
-  const evaluate = (x: number, y: number, z: number): number => environment.evaluateConstraint(equation.expr, x, y, z)
+  const evaluate = (x: number, y: number, z: number): number => environment.evaluateConstraint(equation.field, x, y, z)
 
-  const shader = compileImplicitGLSL(equation.expr, userFunctions)
+  const shader = compileImplicitGLSL(equation.field, userFunctions)
 
   const corners = [-DOMAIN, DOMAIN].flatMap((x) =>
     [-DOMAIN, DOMAIN].flatMap((y) => [-DOMAIN, DOMAIN].map((z) => Math.abs(evaluate(x, y, z)))),
@@ -1331,14 +1332,15 @@ export function createPlot3DScene(canvas: HTMLCanvasElement): Plot3DScene {
         }),
     ]
 
-    // PMT ISSUE [261228]: visible implicit equations are evaluated once per update; two-variable ones yield curve
-    // segments, three-variable ones compile to a GLSL ray-march shader (with a CPU mesh fallback).
-    const implicitEntries: readonly ImplicitEntry[] = plot.implicits
-      .filter((equation) => !hidden.has(equation.line))
-      .map((equation): ImplicitEntry => {
-        if (equation.plane === "xyz") return implicitSurface(equation, environment, plot.userFunctions)
+    // PMT ISSUE [261228]: every non-graph form is a zero set of its field. Two-axis fields draw as plane curves and
+    // three-axis fields as ray-marched isosurfaces, so the renderer has one formula pipeline instead of a separate
+    // implicit branch per shape.
+    const implicitEntries: readonly ImplicitEntry[] = plot.forms
+      .filter((form) => form.graphAxis === undefined && !hidden.has(form.line))
+      .map((form): ImplicitEntry => {
+        if (form.variables.length === 3) return implicitSurface(form, environment, plot.userFunctions)
 
-        return { kind: "curve", line: equation.line, color: equation.color, segments: implicitCurve(equation, environment) }
+        return { kind: "curve", line: form.line, color: form.color, segments: implicitCurve(form, environment) }
       })
 
     for (const entry of implicitEntries) {
