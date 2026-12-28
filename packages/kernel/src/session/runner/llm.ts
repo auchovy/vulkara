@@ -35,6 +35,8 @@ import { llmClient } from "../../effect/app-node-platform.js"
 import { StepFailedError } from "../error.js"
 import { SessionRunnerRetry } from "./retry.js"
 import { SessionStep } from "./step.js"
+// PMT ISSUE [261227]: 用进度账本状态机替换按只读工具计数的探索守卫。
+import { ExplorationGuard } from "./exploration-guard.js"
 import { Tool } from "../../tool.js"
 import { effectiveName } from "../../tool/runtime.js"
 import { ToolOutput } from "../../tool-output.js"
@@ -47,22 +49,6 @@ const CONTINUE_AFTER_INCOMPLETE_STREAM =
 
 const CONTINUE_AFTER_OUTPUT_LIMIT =
   "Your last response hit the output token limit (stop reason: length). Do not apologize, recap, or repeat yourself. Break the remaining work into smaller pieces."
-
-// PMT ISSUE [261225]: lower the first exploration warning from 16 to 8 steps as requested.
-const EXPLORATION_WARNING_STEPS = 8
-// PMT ISSUE [261225]: lower the final exploration warning from 24 to 16 steps.
-const EXPLORATION_FINAL_WARNING_STEPS = 16
-// PMT ISSUE [261225]: terminate turns at 24 consecutive exploration steps instead of 30.
-const EXPLORATION_LIMIT_STEPS = 24
-// PMT ISSUE [261225]: thresholds no longer match the old 16/24 names, so name warnings by position.
-const EXPLORATION_WARNING_FIRST =
-  "WARNING: ALREADY EXPLORED TOO MANY STEPS. START THE USER'S TASK IMMEDIATELY."
-// PMT ISSUE [261225]: state the new 16-step final warning and 24-step termination.
-const EXPLORATION_WARNING_FINAL =
-  "FINAL WARNING: 16 CONSECUTIVE EXPLORATION STEPS WITH NO ACTION. STOP EXPLORING AND START THE USER'S TASK NOW, OR THIS TURN WILL BE TERMINATED AT 24 STEPS."
-// PMT ISSUE: stop turns that keep exploring after the 24-step warning without ever taking action.
-// PMT ISSUE [261225]: the termination notice names the new 24-step limit.
-const EXPLORATION_TERMINATED = "This turn was terminated after 24 consecutive exploration steps with no action."
 
 type DrainInput = Parameters<Interface["drain"]>[0]
 
@@ -94,7 +80,8 @@ const layer = Layer.effect(
       let step = input.continuation?.step ?? 1
       let entering = true
       let stepped = input.stepped ?? false
-      let explorationSteps = 0
+      // PMT ISSUE [261227]: each drain keeps its own progress ledger so a turn cannot spin without results.
+      const guard = ExplorationGuard.create()
       const promotable = input.promotable ?? "input"
       if (!force && !continuing && !stepped) {
         const pending = yield* SessionInbox.nextPromotable(db, sessionID, "input")
@@ -243,41 +230,29 @@ const layer = Layer.effect(
       while (true) {
         const next = yield* advanceToStep()
         if (next._tag !== "Ready") return next
-        const result = yield* runStep(next.context, step)
+        // PMT ISSUE [261228]: deliver the live guard warning as a chronological system update on every request tail.
+        const result = yield* runStep(next.context, step, ExplorationGuard.reminder(guard))
         continuing = result.needsContinuation
         stepped = true
         step++
         force = false
         entering = false
         if (result.tools.length === 0) continue
-        const readOnly = new Set(
-          (yield* registry.list()).flatMap((tool) =>
-            tool.options?.readonly === true ? [effectiveName(tool)] : [],
-          ),
-        )
-        // PMT ISSUE [261225]: honor a tool's execution-time read-only mark, such as a read-only shell command.
-        if (!result.tools.every((tool) => tool.readonly === true || readOnly.has(tool.name))) {
-          explorationSteps = 0
-          continue
-        }
-        explorationSteps++
-        if (explorationSteps === EXPLORATION_WARNING_STEPS || explorationSteps === EXPLORATION_FINAL_WARNING_STEPS) {
-          yield* bus.publish(SessionEvent.Synthetic, {
-            sessionID,
-            // PMT ISSUE [261225]: pick the warning by its position now that the thresholds are 8/16/24.
-            text: explorationSteps === EXPLORATION_WARNING_STEPS ? EXPLORATION_WARNING_FIRST : EXPLORATION_WARNING_FINAL,
-            description: "exploration-guard",
-            metadata: { notice: "exploration-guard" },
-          })
-        } else if (explorationSteps >= EXPLORATION_LIMIT_STEPS) {
-          yield* bus.publish(SessionEvent.Synthetic, {
-            sessionID,
-            text: EXPLORATION_TERMINATED,
-            description: "exploration-guard",
-            metadata: { notice: "exploration-guard" },
-          })
-          return DrainResult.Complete()
-        }
+        // PMT ISSUE [261227]: judge progress by new tool results, workspace changes and context budget instead of read-only flags.
+        const action = ExplorationGuard.observe(guard, {
+          tools: result.tools,
+          changed: result.changed,
+          compacted: result.compacted,
+        })
+        if (action.type === "none") continue
+        yield* bus.publish(SessionEvent.Synthetic, {
+          sessionID,
+          // PMT ISSUE [261228]: the transcript keeps plain notice text; the model receives the live warning as a system update.
+          text: action.text,
+          description: "exploration-guard",
+          metadata: { notice: "exploration-guard", guard: action.type },
+        })
+        if (action.type === "terminate") return DrainResult.Complete()
       }
     })
 
@@ -291,13 +266,20 @@ const layer = Layer.effect(
     })
 
     /** Owns logical Step policy; each attempt owns its streaming, tools, and durable settlement. */
-    const runStep = Effect.fn("SessionRunner.runStep")(function* (first: SessionContext.Loaded, step: number) {
+    // PMT ISSUE [261228]: accept the current guard reminder so each request tail carries the latest warning.
+    const runStep = Effect.fn("SessionRunner.runStep")(function* (
+      first: SessionContext.Loaded,
+      step: number,
+      reminder?: string,
+    ) {
       const sessionID = first.session.id
       let assistantMessageID = SessionMessage.ID.create()
       const retry = yield* SessionRunnerRetry.make(bus, sessionID)
       let initial: SessionContext.Loaded | undefined = first
       let recoverOverflow = true
       let recoverContinuation = true
+      // PMT ISSUE [261227]: report auto or overflow compaction to the guard so context exhaustion can end an unproductive turn.
+      let compactedDuringStep = false
       while (true) {
         // Reuse boundary preparation once; retries refresh context without delivering more input.
         const loaded = initial ?? (yield* prepareContext(sessionID).pipe(Effect.flatMap(context.load)))
@@ -306,6 +288,8 @@ const layer = Layer.effect(
         const compacted = yield* compaction.compact({ reason: "auto", context: loaded, estimate })
         if (compacted.status === "failed") return yield* new StepFailedError({ error: compacted.error })
         if (compacted.status === "completed") {
+          // PMT ISSUE [261227]: mark the step as compacted for the exploration guard.
+          compactedDuringStep = true
           assistantMessageID = SessionMessage.ID.create()
           continue
         }
@@ -368,13 +352,15 @@ const layer = Layer.effect(
             model: loaded.model,
             tools,
             system: transcript.system,
-            messages:
+            messages: [
+              ...transcript.messages,
+              // PMT ISSUE [261228]: a privileged system update keeps guard warnings authoritative instead of user chatter.
+              ...(reminder === undefined ? [] : [Message.system(reminder)]),
               // PMT ISSUE [261226]: 清理 L8 与设计文档编号，直接描述尾部注入。
               // Tail channel: the text is the max-steps constant; shape and position of the
               // injection are unchanged.
-              maxSteps.length > 0
-                ? [...transcript.messages, Message.assistant(maxSteps[0]!.text)]
-                : transcript.messages,
+              ...(maxSteps.length > 0 ? [Message.assistant(maxSteps[0]!.text)] : []),
+            ],
             // Keep tool definitions on the final Step to preserve the provider's cached prefix.
             toolChoice: stepLimitReached ? "none" : undefined,
             webSocket: "session",
@@ -527,7 +513,13 @@ const layer = Layer.effect(
               yield* compaction.precompute(
                 store.context(sessionID).pipe(Effect.map((messages) => ({ ...loaded, messages }))),
               )
-            return { needsContinuation: outcome.needsContinuation, tools: outcome.tools ?? [] }
+            // PMT ISSUE [261227]: carry progress observations back to the drain loop.
+            return {
+              needsContinuation: outcome.needsContinuation,
+              tools: outcome.tools ?? [],
+              changed: outcome.changed === true,
+              compacted: compactedDuringStep,
+            }
           }),
           Retry: (outcome) =>
             retry.wait({
@@ -571,11 +563,15 @@ const layer = Layer.effect(
                   message: "Response still truncated after two output token limit continuations",
                 },
               })
-            if (outcome.needsContinuation) return { needsContinuation: true, tools: [] }
+            if (outcome.needsContinuation)
+              // PMT ISSUE [261227]: keep the runStep result shape uniform on the output-limit continuation path.
+              return { needsContinuation: true, tools: [], changed: false, compacted: compactedDuringStep }
             yield* bus.publish(SessionEvent.Synthetic, { sessionID, text: CONTINUE_AFTER_OUTPUT_LIMIT })
             assistantMessageID = SessionMessage.ID.create()
           }),
           Compacted: Effect.fnUntraced(function* () {
+            // PMT ISSUE [261227]: overflow compaction also counts as context exhaustion for the guard.
+            compactedDuringStep = true
             recoverOverflow = false
             assistantMessageID = SessionMessage.ID.create()
           }),

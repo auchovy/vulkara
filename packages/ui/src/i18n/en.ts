@@ -217,6 +217,8 @@ const source = {
   "ui.answer.notice.memoryGlobal": "Loaded global memory",
   "ui.answer.notice.memoryBoth": "Loaded project and global memory",
   "ui.answer.notice.memoryRemoved": "Removed memory",
+  // PMT ISSUE [261228]: show guard notices with their own title instead of the generic system reminder.
+  "ui.answer.notice.explorationGuard": "Exploration notice",
   "ui.answer.context.chars": "{{count}} chars",
   "ui.answer.context.system": "System prompt",
   "ui.answer.context.project": "Project context",
@@ -574,6 +576,8 @@ const source = {
   "ui.sessionTimeline.notice.background": "Task moved to background",
   "ui.sessionTimeline.notice.memory": "Loaded memory",
   "ui.sessionTimeline.notice.systemReminder": "System reminder",
+  // PMT ISSUE [261228]: show guard notices with their own title instead of the generic system reminder.
+  "ui.sessionTimeline.notice.explorationGuard": "Exploration notice",
   "ui.message.queued": "Queued",
   "ui.message.attachment.alt": "attachment",
 

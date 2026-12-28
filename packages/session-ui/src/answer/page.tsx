@@ -2896,7 +2896,8 @@ function RetryRow(props: { attempt: number; text: string }) {
 function NoticeRow(props: {
   text: string
   detail?: string
-  notice?: "instructions-updated" | "system-reminder" | "background" | "memory" | "context"
+  // PMT ISSUE [261228]: exploration guard notices get their own notice kind.
+  notice?: "instructions-updated" | "system-reminder" | "background" | "memory" | "context" | "exploration-guard"
   memories?: readonly {
     readonly text?: string
     readonly tags?: readonly string[]
@@ -2928,6 +2929,9 @@ function NoticeRow(props: {
     if (props.notice === "memory") return memoryNoticeLabel(i18n, props.memories)
 
     if (props.notice === "context") return i18n.t("ui.answer.context.change")
+
+    // PMT ISSUE [261228]: give guard notices a dedicated title instead of the generic system reminder.
+    if (props.notice === "exploration-guard") return i18n.t("ui.answer.notice.explorationGuard")
 
     return props.text
   }

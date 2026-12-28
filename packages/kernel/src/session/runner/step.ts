@@ -9,6 +9,9 @@ import {
 } from "@vulkara/ai/effect"
 import type { Agent } from "@vulkara/schema/agent"
 import { Cause, Clock, Data, Effect, Exit, Fiber, Option, Stream } from "effect"
+// PMT ISSUE [261227]: 用哈希指纹记录工具调用与结果，供探索守卫判断是否出现新信息。
+import { Hash } from "@vulkara/util/hash"
+import { isRecord } from "@vulkara/util/record"
 import { SessionError } from "@vulkara/schema/session-error"
 import { Bus } from "../../bus.js"
 import { Permission } from "../../permission.js"
@@ -28,10 +31,11 @@ import { createLLMEventPublisher } from "./publish-llm-event.js"
 import { SessionRunnerRetry } from "./retry.js"
 import { SessionContextText } from "../context-text.js"
 
-// PMT ISSUE [261225]: let a step report read-only per call so command-level policy reaches the exploration guard.
-export type CalledTool = { readonly name: string; readonly readonly?: boolean }
+// PMT ISSUE [261227]: report each call's normalized fingerprint and result hash so the guard measures progress, not read-only status.
+export type CalledTool = { readonly name: string; readonly fingerprint: string; readonly resultHash?: string }
 export type Outcome = Data.TaggedEnum<{
-  Completed: { readonly needsContinuation: boolean; readonly tools?: readonly CalledTool[] }
+  // PMT ISSUE [261227]: a completed step also reports whether workspace files actually changed.
+  Completed: { readonly needsContinuation: boolean; readonly tools?: readonly CalledTool[]; readonly changed?: boolean }
   Retry: { readonly error: SessionError.Error; readonly decision: SessionRunnerRetry.Decision }
   Continue: {
     readonly error: SessionError.Error
@@ -100,8 +104,8 @@ export const make = Effect.gen(function* () {
       readonly call: ToolCall
       readonly fiber: Fiber.Fiber<void, Permission.DeclinedError | QuestionTool.CancelledError>
     }> = []
-    // PMT ISSUE [261225]: keep each call's name with the explicit read-only mark its result may report.
-    const calledTools: Array<{ name: string; readonly?: boolean }> = []
+    // PMT ISSUE [261227]: keep each call's fingerprint and result hash mutable until its result settles.
+    const calledTools: Array<{ name: string; fingerprint: string; resultHash?: string }> = []
     const interruptTools = Effect.suspend(() => Fiber.interruptAll(toolRuns.map((run) => run.fiber)))
     const executeTool = (call: ToolCall) => {
       if (input.prepared.request.toolChoice?.type === "none")
@@ -128,24 +132,29 @@ export const make = Effect.gen(function* () {
           if (firstOutputAt === undefined && publisher.record().outputStarted)
             firstOutputAt = yield* Clock.currentTimeMillis
           if (event.type !== "tool-call") return
-          // PMT ISSUE [261225]: retain the mutable call record so its result can mark the call read-only afterwards.
-          const called: { name: string; readonly?: boolean } = { name: event.name }
+          // PMT ISSUE [261227]: retain the mutable call record so its result hash can be attached afterwards.
+          const called: { name: string; fingerprint: string; resultHash?: string } = {
+            name: event.name,
+            fingerprint: Hash.fast(`${event.name}\n${canonical(event.input)}`),
+          }
           calledTools.push(called)
           if (event.providerExecuted) return
           toolRuns.push({
             call: event,
             fiber: yield* Effect.uninterruptibleMask((restore) =>
               restore(executeTool(event)).pipe(
-                Effect.flatMap(toolOutput.truncate),
+                // PMT ISSUE [261227]: hash the untruncated content so truncation paths never fake new information.
                 Effect.tap((outcome) => {
-                  // PMT ISSUE [261225]: a tool result's readonly flag marks this call as exploration, e.g. read-only shell.
-                  if (outcome.metadata?.readonly === true) called.readonly = true
+                  called.resultHash = Hash.fast(canonical(outcome.content))
                   return Effect.void
                 }),
+                Effect.flatMap(toolOutput.truncate),
                 Effect.flatMap((outcome) => publisher.toolExecution(event.id, event.name, outcome)),
-                Effect.catchTag("Tool.Error", (error) =>
-                  publisher.failTool(event.id, toSessionError(error), error.metadata).pipe(Effect.asVoid),
-                ),
+                Effect.catchTag("Tool.Error", (error) => {
+                  // PMT ISSUE [261227]: a repeated failing call is still repeated work, so give it a stable hash.
+                  called.resultHash = Hash.fast(`error:${error.message}`)
+                  return publisher.failTool(event.id, toSessionError(error), error.metadata).pipe(Effect.asVoid)
+                }),
               ),
             ).pipe(Effect.forkScoped),
           })
@@ -263,6 +272,8 @@ export const make = Effect.gen(function* () {
         }
 
         const record = publisher.record()
+        // PMT ISSUE [261227]: tell the runner when this step actually changed workspace files.
+        let changed = false
         if (record.finish || record.failure) {
           const startSnapshot = yield* Fiber.join(pendingStartSnapshot)
           const snapshot = yield* snapshots.capture()
@@ -279,6 +290,8 @@ export const make = Effect.gen(function* () {
                 ? []
                 : stats?.map((stat) => stat.file)
               : undefined
+          // PMT ISSUE [261227]: only a non-empty changed-file list counts as workspace progress.
+          changed = files !== undefined && files.length > 0
           const usage = record.finish ? SessionUsage.record(record.finish.usage, input.model.cost) : undefined
           if (record.failure) yield* publisher.publishStepFailure({ ...usage, snapshot, files, stats })
           if (record.finish && usage && !record.failure)
@@ -315,13 +328,22 @@ export const make = Effect.gen(function* () {
         if (record.failure) return yield* new StepFailedError({ error: record.failure })
         const needsContinuation = input.prepared.request.toolChoice?.type !== "none" && record.needsContinuation
         if (record.finish?.finish === "length") return Outcome.OutputLimit({ needsContinuation })
-        return Outcome.Completed({ needsContinuation, tools: calledTools })
+        // PMT ISSUE [261227]: carry workspace-change observation to the exploration guard.
+        return Outcome.Completed({ needsContinuation, tools: calledTools, ...(changed ? { changed: true } : {}) })
       }),
     )
   }, Effect.scoped)
 
   return { attempt }
 })
+
+// PMT ISSUE [261227]: canonicalize tool input and content so equivalent calls produce the same fingerprint.
+const canonical = (value: unknown): string =>
+  JSON.stringify(value, (_key, item) =>
+    isRecord(item)
+      ? Object.fromEntries(Object.entries(item).sort(([left], [right]) => left.localeCompare(right)))
+      : item,
+  ) ?? String(value)
 
 const isInterruptedStream = (failure: AIError) => {
   if (failure.reason._tag === "InvalidProviderOutput") return failure.reason.classification === "incomplete-stream"

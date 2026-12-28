@@ -163,7 +163,8 @@ function sameContextItem(a: ContextItem, b: ContextItem) {
 type NoticeCopy = {
   text: string
   detail?: string
-  notice?: "instructions-updated" | "system-reminder" | "background" | "memory" | "context"
+  // PMT ISSUE [261228]: exploration guard notices get their own notice kind.
+  notice?: "instructions-updated" | "system-reminder" | "background" | "memory" | "context" | "exploration-guard"
   /** A settled memory row states the memories themselves, so the row can show them as cards. */
   memories?: readonly {
     readonly text?: string
@@ -220,6 +221,10 @@ function computeNoticeCopy(message: SessionMessageInfo): NoticeCopy | undefined 
   // expands onto the statement the model read.
   if (message.metadata?.notice === "context")
     return { text: "", detail: reminderBody(body), notice: "context" as const }
+
+  // PMT ISSUE [261228]: guard notices keep a dedicated localized title and tolerate legacy reminder-wrapped text.
+  if (message.metadata?.notice === "exploration-guard")
+    return { text: "", detail: reminderBody(body) ?? body, notice: "exploration-guard" as const }
 
   // A reminder is wrapped in an English tag that must never reach the reader; its body is already localized.
   const reminder = reminderBody(body)

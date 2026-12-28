@@ -27,7 +27,8 @@ export interface Namespace {
 interface BaseOptions {
   readonly namespace?: string
   readonly permission?: string
-  /** The tool only observes state (read, search, fetch); the exploration guard counts it as an exploration step. */
+  // PMT ISSUE [261227]: 探索守卫改为按进展与上下文预算判断，只读选项不再参与计数。
+  /** The tool only observes state (read, search, fetch). */
   readonly readonly?: boolean
 }
 

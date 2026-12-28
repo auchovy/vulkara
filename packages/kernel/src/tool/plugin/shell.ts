@@ -103,6 +103,7 @@ const resultMessages = (output: Output) => {
   return [...(output.output ? [output.output] : []), ...(notice ? [notice] : [])]
 }
 
+// PMT ISSUE [261227]: 探索守卫不再依赖只读标记，这里仅保留元数据声明。
 // PMT ISSUE [261225]: carry the command's read-only mark in metadata for the exploration guard.
 const toolResult = (output: Output, description?: string, readonly = false) => {
   return {
@@ -234,6 +235,7 @@ export const Plugin = {
               const description = (yield* describe(input.command)) ?? ""
               // PMT ISSUE [261225]: an empty string still marks the label settled, so a failed generation shows the step.
               yield* context.progress({ description })
+              // PMT ISSUE [261227]: 探索守卫不再依赖该标记做判定。
               // PMT ISSUE [261225]: decide read-only from the parsed command so the exploration guard can count it.
               const shellPath = yield* compatibleShell
               const readonly = ShellReadonly.check(input.command, shellPath)

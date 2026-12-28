@@ -3,6 +3,7 @@ export * as ShellReadonly from "./readonly.js"
 import { ShellScan } from "./scan.js"
 import { ShellSelect } from "./select.js"
 
+// PMT ISSUE [261227]: 探索守卫已改为基于进展与预算，只读判定仅保留为命令元数据。
 // PMT ISSUE [261225]: judge whether a shell command only observes state so the exploration guard can count it.
 const READONLY_COMMANDS = new Set([
   "[",

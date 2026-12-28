@@ -892,6 +892,29 @@ describe("answer projection", () => {
     })
   })
 
+  // PMT ISSUE [261228]: guard notices carry a dedicated kind and show their plain warning body.
+  test("shows an exploration guard notice with its localized copy", () => {
+    const snapshot = projectTimeline([
+      user("msg_1", "go", 1),
+      {
+        id: "msg_2",
+        type: "synthetic",
+        text: "WARNING: 8 CONSECUTIVE STEPS WITHOUT CHANGING ANY FILE.",
+        description: "exploration-guard",
+        metadata: { notice: "exploration-guard", guard: "warn" },
+        time: { created: 2 },
+      } satisfies SessionMessageInfo,
+      assistant("msg_3", 3, [text("answer")], 4),
+    ])
+
+    expect(snapshot.nodes.get("notice:msg_2")?.payload).toEqual({
+      kind: "notice",
+      text: "",
+      detail: "WARNING: 8 CONSECUTIVE STEPS WITHOUT CHANGING ANY FILE.",
+      notice: "exploration-guard",
+    })
+  })
+
   test("gives an injected notice its own context group", () => {
     const snapshot = projectTimeline([
       user("msg_1", "go", 1),

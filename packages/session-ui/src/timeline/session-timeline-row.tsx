@@ -673,6 +673,10 @@ export function createSessionTimelineRowRenderer(input: {
 
     if (message.metadata?.notice === "context") return { label: i18n.t("ui.answer.context.change") }
 
+    // PMT ISSUE [261228]: give guard notices a dedicated title instead of the generic system reminder.
+    if (message.metadata?.notice === "exploration-guard")
+      return { label: i18n.t("ui.sessionTimeline.notice.explorationGuard") }
+
     if (message.description === "Continuing after restart")
       return { label: i18n.t("ui.sessionTimeline.notice.restart") }
     const source = message.metadata?.source

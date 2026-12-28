@@ -323,6 +323,8 @@ function toLLMMessage(
       ]
     }
     case "synthetic":
+      // PMT ISSUE [261228]: guard warning rows are transcript notices; the live warning rides every request tail instead.
+      if (message.metadata?.notice === "exploration-guard" && message.metadata?.guard === "warn") return []
       return [Message.make({ id: message.id, role: "user", content: message.text })]
     case "skill":
       return [Message.make({ id: message.id, role: "user", content: message.text })]

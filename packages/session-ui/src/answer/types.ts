@@ -53,7 +53,8 @@ export type NodePayload =
       readonly kind: "notice"
       readonly text: string
       readonly detail?: string
-      readonly notice?: "instructions-updated" | "system-reminder" | "background" | "memory" | "context"
+      // PMT ISSUE [261228]: exploration guard notices get their own notice kind.
+      readonly notice?: "instructions-updated" | "system-reminder" | "background" | "memory" | "context" | "exploration-guard"
       /** A settled memory row also carries the memories it settled, which the row shows as cards. */
       readonly memories?: readonly {
         readonly text?: string
