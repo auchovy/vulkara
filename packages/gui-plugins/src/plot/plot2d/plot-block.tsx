@@ -267,8 +267,11 @@ function PlotCanvas(props: {
           h,
           w,
           (px, py, move) => {
-            const dx = px + (w - h) / 2
-            const dy = py - (w - h) / 2
+            // PMT ISSUE [261228]: the swapped trace grid returns y's vertical pixel offset in `px` (0..h) and the
+            // mirrored horizontal pixel offset of x = body(y) in `py` (0..w); mapping them onto the canvas axis
+            // is dx = w - py, dy = h - px so the curve sticks to data coordinates while panning and zooming.
+            const dx = w - py
+            const dy = h - px
 
             if (move) context.moveTo(dx, dy)
             else context.lineTo(dx, dy)
