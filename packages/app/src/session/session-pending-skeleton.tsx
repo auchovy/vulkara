@@ -21,13 +21,19 @@ export function SessionPendingSkeleton() {
       aria-hidden="true"
       data-component="session-pending-skeleton"
       data-visible={revealed() || undefined}
-      class="mx-auto w-full min-w-0 px-4 pb-5 pt-3 md:max-w-session md:px-6"
+      // PMT ISSUE [261228]: 加载骨架要铺满回答窗口的一半高度，避免只在顶部显示一小条
+      class="mx-auto h-1/2 w-full min-w-0 px-4 pb-5 pt-3 md:max-w-session md:px-6"
     >
-      <div class="flex flex-col gap-3">
-        <span class="h-16 w-full rounded-[8px] bg-v2-background-bg-layer-02" />
-        <span class="h-3 w-full rounded-[4px] bg-v2-background-bg-layer-02" />
-        <span class="h-3 w-11/12 rounded-[4px] bg-v2-background-bg-layer-02" />
-        <span class="h-3 w-2/3 rounded-[4px] bg-v2-background-bg-layer-02" />
+      {/* PMT ISSUE [261228]: 撑满半个回答窗口的高度，让骨架块随容器拉伸 */}
+      <div class="flex h-full flex-col gap-3">
+        {/* PMT ISSUE [261228]: 主块随半窗高度伸展，铺满骨架区域 */}
+        <span class="min-h-16 w-full flex-1 rounded-[8px] bg-v2-background-bg-layer-04" />
+        {/* PMT ISSUE [261228]: 原 layer-02 与回答面板同色导致看不清，改用 layer-04 提高对比度 */}
+        <span class="h-3 w-full rounded-[4px] bg-v2-background-bg-layer-04" />
+        {/* PMT ISSUE [261228]: 同上，提高骨架块与回答面板的对比度 */}
+        <span class="h-3 w-11/12 rounded-[4px] bg-v2-background-bg-layer-04" />
+        {/* PMT ISSUE [261228]: 同上，提高骨架块与回答面板的对比度 */}
+        <span class="h-3 w-2/3 rounded-[4px] bg-v2-background-bg-layer-04" />
       </div>
     </div>
   )
