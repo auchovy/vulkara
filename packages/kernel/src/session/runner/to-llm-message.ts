@@ -180,12 +180,8 @@ const assistant = (
   const sameProvider = message.model.providerID === model.providerID
   const sameModel = sameProvider && message.model.id === model.id
   const reuseProviderMetadata = sameModel && message.error === undefined
-  // The parser strips `<|STEP|>…</|STEP|>` into metadata for the UI; replay the tag so the model keeps seeing
-  // the output contract in its own history.
-  const stepTitle = typeof message.metadata?.stepTitle === "string" ? message.metadata.stepTitle.trim() : ""
-  const firstTextIndex = message.content.findIndex((item) => item.type === "text")
-  const parsedText = message.content.map((item) => (item.type === "text" ? parseStepTitle(item.text, false) : undefined))
-  const replayTitle = stepTitle || parsedText.find((parsed) => parsed?.title !== undefined)?.title || ""
+  // PMT ISSUE [261228]: 模型会把历史回放里的 `<|STEP|>` 当模板照抄，续写时先输出正文再补一个标签，
+  // 一条消息于是出现两个标题；历史只保留纯正文，输出契约由系统提示的示范承担。
   const completed = turnCompleted(message)
   // An untouched "started" fragment committed empty by a hard kill reads as no output, so an empty segment
   // never counts as visible.
@@ -197,17 +193,11 @@ const assistant = (
   )
   const content = message.content.flatMap((item, index): Array<AssistantMessage["content"][number]> => {
     if (item.type === "text") {
-      // Older messages can keep the tag (sometimes wrapped in inline code) anywhere in their text; normalize it
-      // to the bare tag in front of the first text block so the model keeps seeing one output contract.
-      const body = parsedText[index]?.text ?? item.text
-      const prefix =
-        index === firstTextIndex && replayTitle !== "" && !body.trimStart().startsWith("<|STEP|>")
-          ? `<|STEP|>${replayTitle}</|STEP|>\n`
-          : ""
       return [
         {
+          // PMT ISSUE [261228]: 旧消息正文里残留的标签一律剥掉，回放只保留纯正文。
           type: "text",
-          text: `${prefix}${body}`,
+          text: parseStepTitle(item.text, false).text,
           // Text can carry provider-bound state (e.g. Gemini thought signatures),
           // which is only replayable against the model that produced it.
           providerMetadata: reuseProviderMetadata ? providerMetadata(providerMetadataKey, item.native) : undefined,
