@@ -382,6 +382,77 @@
   max-width: calc(100vw - 16px);
 }
 
+/* PMT ISSUE [261225]: step statistics popover keeps the original compact panel layout and is centered above its
+   origin. Step stats rides the same surface in a portal, so the panel carries no `.answer-scope` ancestor. The
+   hairline border is painted as a ring instead of a border: Kobalte strokes the arrow with the panel's
+   border-width and colour, which turns this large arrow into a thick outline that hides its fill. */
+[data-component="hover-card-content"].answer-step-card {
+  width: 220px;
+  max-width: calc(100vw - 16px);
+  border: 0;
+  box-shadow:
+    0 0 0 var(--hairline) var(--v2-border-border-muted),
+    var(--shadow-md);
+}
+
+/* PMT ISSUE [261225]: layout for the timeline origin hover statistics: title, summary rows, separator, details. */
+[data-slot="answer-step-stats"] {
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+}
+
+[data-slot="answer-step-stats-head"] {
+  padding-block: 4px;
+  padding-inline: 8px;
+  overflow: hidden;
+  font-size: var(--font-size-x-small);
+  font-weight: var(--font-weight-medium);
+  line-height: 18px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--v2-text-text-base);
+}
+
+[data-slot="answer-step-stats-row"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  padding-inline: 8px;
+  font-size: var(--font-size-x-small);
+  line-height: 18px;
+  color: var(--v2-text-text-muted);
+}
+
+[data-slot="answer-step-stats-row"][data-sub] {
+  color: var(--v2-text-text-faint);
+}
+
+[data-slot="answer-step-stats-label"] {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-inline-size: 0;
+}
+
+[data-slot="answer-step-stats-value"] {
+  font-variant-numeric: tabular-nums;
+  color: var(--v2-text-text-base);
+}
+
+[data-slot="answer-step-stats-row"][data-sub] [data-slot="answer-step-stats-value"] {
+  color: var(--v2-text-text-muted);
+}
+
+[data-slot="answer-step-stats-separator"] {
+  block-size: 1px;
+  margin: 4px;
+  background: var(--v2-border-border-muted);
+  transform: scaleY(0.5);
+}
+
 [data-slot="answer-usage-body"] {
   display: flex;
   flex-direction: column;
@@ -447,6 +518,157 @@
   font-size: var(--font-size-xx-small);
   line-height: 16px;
   color: var(--v2-text-text-faint);
+}
+
+/* Step timeline: one origin per process group outside the answer column, with the segment to the next origin
+   drawn as the step arrives. A step owns its heading and the reply rows under it until the next group, so the
+   connector is one line instead of breaking at every row. */
+/* PMT ISSUE [261228]: the fold owns the timeline metrics so its opening origin in the head lines up with the step
+   origins below. The fold is identified by its data-slot, not a class, or the head origin loses the rail inset. */
+.answer-scope [data-slot="answer-fold"] {
+  /* PMT ISSUE [261228]: the origin moves outside the column and the step icon lines up with the column content, so
+     the rail no longer reserves an in-column gutter. The answer column pads 16px; hanging the rail 14px past that
+     padding puts the dot center 6px outside the column edge and still fits the narrowest 14px side margin the
+     column reserves. */
+  --answer-step-rail-width: 16px;
+  --answer-step-rail-inset: 30px;
+  /* Mirrors the 12px gap between step blocks: a line reaches the next origin across that gap. */
+  --answer-step-gap: 12px;
+  /* Where an origin sits below the step top, on the heading's midline. */
+  --answer-step-origin: 12px;
+}
+
+/* PMT ISSUE [261228]: each step anchors its rail beside the step content. */
+.answer-scope .answer-step {
+  position: relative;
+}
+
+/* PMT ISSUE [261228]: the opening origin's segment crosses the head's 8px bottom spacing and reaches the first
+   step origin 12px below its top. */
+.answer-scope [data-slot="answer-fold-head"] [data-slot="answer-step-line"] {
+  bottom: calc(-1 * (var(--answer-step-origin) + 8px));
+}
+
+/* PMT ISSUE [261228]: a leading block owns no origin, so its segment starts at the block top to join the opening
+   origin's line above. */
+.answer-scope [data-slot="answer-step-line"][data-lead] {
+  top: 0;
+}
+
+/* PMT ISSUE [261228]: anchor the rail 30px before the step content so the dot hangs outside the answer column. */
+.answer-scope [data-slot="answer-step-rail"] {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(-1 * var(--answer-step-rail-inset));
+  width: var(--answer-step-rail-width);
+  pointer-events: none;
+}
+
+/* PMT ISSUE [261225]: give each origin a 16px hover target that opens the step statistics card. */
+.answer-scope [data-slot="answer-step-trigger"] {
+  position: absolute;
+  top: var(--answer-step-origin);
+  inset-inline: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  margin-inline: auto;
+  transform: translateY(-50%);
+  pointer-events: auto;
+}
+
+/* PMT ISSUE [261225]: the hover trigger now centers the dot, and the dot fades its highlight on hover. */
+/* PMT ISSUE [261228]: the origin marker was too small and rendered square-ish at small sizes, so it grows to 8px
+   and stays a block-level circle that never shrinks inside the hover target. */
+.answer-scope [data-slot="answer-step-dot"] {
+  display: block;
+  flex: none;
+  /* PMT ISSUE [261228]: trim the origin marker by 0.5px so it sits between the old 6px and the 8px size. */
+  width: 8px;
+  height: 8px;
+  aspect-ratio: 1;
+  /* PMT ISSUE [261228]: a 7.5px box sat off the pixel grid and read lopsided, so keep the 8px box centered on whole
+     pixels and shrink it to 7.5px with the independent scale property. */
+  scale: 0.9375;
+  border-radius: var(--radius-pill);
+  background: var(--answer-ink-tertiary);
+  transition: background-color 120ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* PMT ISSUE [261225]: light the origin while its statistics card is hovered or open. */
+.answer-scope [data-slot="answer-step-dot"][data-live],
+.answer-scope [data-slot="answer-step-trigger"]:hover [data-slot="answer-step-dot"],
+.answer-scope [data-slot="answer-step-trigger"][data-expanded] [data-slot="answer-step-dot"] {
+  background: var(--answer-ink);
+}
+
+.answer-scope [data-slot="answer-step-line"] {
+  position: absolute;
+  top: var(--answer-step-origin);
+  bottom: calc(-1 * (var(--answer-step-gap) + var(--answer-step-origin)));
+  inset-inline: 0;
+  /* PMT ISSUE [261228]: the timeline connector reads too faint at 1px, so thicken it by 0.5px. */
+  width: 1.5px;
+  margin-inline: auto;
+  background: var(--answer-guide);
+  transform-origin: top;
+}
+
+.answer-scope [data-slot="answer-step-line"][data-enter] {
+  animation: answer-step-line-grow 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.answer-scope [data-slot="answer-step-dot"][data-enter] {
+  animation: answer-step-dot-in 240ms cubic-bezier(0.22, 1, 0.36, 1) 280ms both;
+}
+
+@keyframes answer-step-line-grow {
+  from {
+    transform: scaleY(0);
+  }
+
+  to {
+    transform: scaleY(1);
+  }
+}
+
+/* PMT ISSUE [261225]: the trigger centers the dot, so its entrance animation scales in place instead of
+   translating itself. */
+@keyframes answer-step-dot-in {
+  from {
+    opacity: 0;
+    transform: scale(0);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+:root[data-motion="reduce"] .answer-scope [data-slot="answer-step-line"][data-enter],
+:root[data-motion="reduce"] .answer-scope [data-slot="answer-step-dot"][data-enter] {
+  animation: none;
+}
+
+/* PMT ISSUE [261225]: keep the origin hover highlight still when motion is reduced. */
+:root[data-motion="reduce"] .answer-scope [data-slot="answer-step-dot"] {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .answer-scope [data-slot="answer-step-line"][data-enter],
+  .answer-scope [data-slot="answer-step-dot"][data-enter] {
+    animation: none;
+  }
+
+  /* PMT ISSUE [261225]: keep the origin hover highlight still when the OS requests reduced motion. */
+  .answer-scope [data-slot="answer-step-dot"] {
+    transition: none;
+  }
 }
 
 /* Branch guides: a group body reads as a tree, one rail down the children and a short elbow per entry.

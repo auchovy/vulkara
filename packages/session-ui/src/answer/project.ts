@@ -467,6 +467,8 @@ function sameGroup(left: TimelineGroup, right: TimelineGroup) {
     left.single === right.single &&
     left.runningDetail === right.runningDetail &&
     left.lead === right.lead &&
+    // PMT ISSUE [261225]: a new reasoning row changes the hover statistics, so group equality must compare it.
+    left.thinking === right.thinking &&
     sameStrings(left.members, right.members) &&
     sameItems(left.items, right.items) &&
     sameCounts(left.counts, right.counts) &&
@@ -1268,6 +1270,8 @@ function summarizeGroup(
   let running: ProcessActivity | undefined
   let runningDetail = ""
   let runningIndex = -1
+  // PMT ISSUE [261225]: count the rows that thought so the timeline origin hover panel can report thinking.
+  let thinking = 0
   let reasoningStreaming = false
   let reasoningDetail = ""
   // The heading speaks for the running call, else the last one.
@@ -1278,6 +1282,9 @@ function summarizeGroup(
 
   for (const [index, member] of members.entries()) {
     if (member.payload.kind === "reasoning") {
+      // PMT ISSUE [261225]: every reasoning row counts as one thought in the hover statistics.
+      thinking++
+
       if (member.payload.streaming) {
         reasoningStreaming = true
         reasoningDetail = reasoningTail(member.payload.text) ?? reasoningDetail
@@ -1330,6 +1337,8 @@ function summarizeGroup(
     items: groupItems(key, members),
     closed,
     counts: ranked,
+    // PMT ISSUE [261225]: publish the group's thinking count to the timeline origin hover panel.
+    thinking,
     uncategorized,
     lead: runningLead ?? lead,
     single: names.length === 1 ? names[0] : undefined,

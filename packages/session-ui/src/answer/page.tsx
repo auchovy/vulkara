@@ -13,6 +13,7 @@ import {
   onMount,
   untrack,
   useContext,
+  type Accessor,
   type JSX,
 } from "solid-js"
 import { createStore } from "solid-js/store"
@@ -70,6 +71,8 @@ import { memoryItem, memoryItems, memoryNoticeLabel } from "./memory-items"
 import { createRestoreState, transitionRestore, type RestoreEvent, type RestoreState } from "./restore-machine"
 import { referenceCounts } from "../references/references"
 import type {
+  // PMT ISSUE [261228]: the opening timeline origin summarizes the turn's per-activity counts.
+  ActivityCount,
   ChangedFile,
   ContextSource,
   GroupItem,
@@ -258,6 +261,25 @@ const STEP_DONE = {
   memory: "ui.answer.step.done.memory",
   tools: "ui.answer.step.done.tools",
 } as const
+
+// PMT ISSUE [261225]: label keys for every activity category shown in the timeline origin hover statistics.
+const STEP_STATS = {
+  thinking: "ui.answer.step.stats.thinking",
+  read: "ui.answer.step.stats.read",
+  readImage: "ui.answer.step.stats.readImage",
+  search: "ui.answer.step.stats.search",
+  edit: "ui.answer.step.stats.edit",
+  commands: "ui.answer.step.stats.commands",
+  code: "ui.answer.step.stats.code",
+  webSearch: "ui.answer.step.stats.webSearch",
+  webFetch: "ui.answer.step.stats.webFetch",
+  subagents: "ui.answer.step.stats.subagents",
+  plan: "ui.answer.step.stats.plan",
+  questions: "ui.answer.step.stats.questions",
+  context: "ui.answer.step.stats.context",
+  memory: "ui.answer.step.stats.memory",
+  tools: "ui.answer.step.stats.tools",
+} as const satisfies Record<ProcessActivity, UiI18nOrdinaryKey>
 
 const ACTIVITY_ICONS: Record<ProcessActivity, IconName> = {
   thinking: "answer-thinking",
@@ -1454,124 +1476,217 @@ function FoldRow(props: {
   // 放在 getter 外计算，避免 JSX 编译器把 `&&` 左侧编译成 getter 内的 memo()
   const defaultOpen = () => props.view === "verbose" && props.turn.status === "open"
 
-  // `childKeys` reads the stretch by id so streamed updates reuse the group and row components instead of
-  // rebuilding them under the pointer: the projection hands out a fresh array on every run.
-  const childKeys = createMemo(() => props.stretch.map((child) => child.key))
-  const childIndex = createMemo(() => new Map(props.stretch.map((child) => [child.key, child] as const)))
+  // A step runs from its group heading through the rows under it until the next group starts. Blocks keep the
+  // rail between two origins one line even when replies stand between the groups.
+  const blocks = createMemo(() => {
+    const result: { key: string; group?: string; next?: string; children: string[] }[] = []
 
-  // A group that holds only thought and the injections preceding it is the opening thought of its
-  // stretch; it reads as the request being analyzed instead of as a context or tool summary.
-  const openingThought = (group: TimelineGroup) => {
-    let thought = false
+    for (const child of props.stretch) {
+      if (child.kind === "group" || result.length === 0) {
+        result.push({
+          key: child.key,
+          group: child.kind === "group" ? child.key : undefined,
+          children: [child.key],
+        })
+        continue
+      }
 
-    for (const key of group.members) {
-      const kind = props.snapshot.nodes.get(key)?.payload.kind
-
-      if (kind === "reasoning") thought = true
-      else if (kind !== "notice" && kind !== "context") return false
+      result.at(-1)!.children.push(child.key)
     }
 
-    return thought
+    for (let index = 0; index < result.length - 1; index++) result[index].next = result[index + 1].group
+
+    return result
+  })
+
+  const blockKeys = createMemo(() => blocks().map((block) => block.key))
+
+  const blockIndex = createMemo(() => new Map(blocks().map((block) => [block.key, block] as const)))
+
+  // Child lookup reads by id so streamed updates reuse the row components instead of rebuilding them under the
+  // pointer: the projection hands out a fresh array on every run.
+  const childIndex = createMemo(() => new Map(props.stretch.map((child) => [child.key, child] as const)))
+
+  // Only a group that arrives while this fold is watching grows the rail into its step; a transcript opened from
+  // history seeds its groups so the rail lands already drawn. Older pages prepend rows and never animate.
+  const openingGroups = blocks().flatMap((block) => (block.group ? [block.group] : []))
+  // PMT ISSUE [261228]: a turn sent live mounts its fold already holding its first step, so hold the steps back to let
+  // the working row paint first and release them with the opening line and origin growing in.
+  const deferReveal = openingGroups.length > 0 && props.closing && props.turn.status === "open"
+  // PMT ISSUE [261228]: reveal the steps at once unless this is a just-sent run waiting for its opening beat.
+  const [revealed, setRevealed] = createSignal(!deferReveal)
+  // PMT ISSUE [261228]: seed the groups already on screen as seen, whether held back for the opening beat or a static
+  // transcript, so only groups arriving later animate.
+  let seenGroups: readonly string[] | undefined = openingGroups.length > 0 ? openingGroups : undefined
+  let freshTimer: number | undefined
+  // PMT ISSUE [261228]: tracks the opening beat's timer so an unmounting fold cancels it.
+  let revealTimer: number | undefined
+  const [freshGroups, setFreshGroups] = createSignal<ReadonlySet<string>>(new Set())
+
+  // PMT ISSUE [261228]: when the first step arrives, its fresh flag also drives the opening origin's line growth.
+  const originEntering = createMemo(() => {
+    const first = blocks().find((block) => block.group !== undefined)?.group
+
+    return first !== undefined && freshGroups().has(first)
+  })
+
+  // PMT ISSUE [261228]: mark a group fresh so its step origin pops in and the segment above it grows.
+  const markFresh = (keys: readonly string[]) => {
+    setFreshGroups(new Set(keys))
+
+    if (freshTimer !== undefined) window.clearTimeout(freshTimer)
+    freshTimer = window.setTimeout(() => {
+      freshTimer = undefined
+      setFreshGroups(new Set<string>())
+    }, 800)
   }
+
+  onMount(() => {
+    if (!deferReveal) return
+
+    // PMT ISSUE [261228]: let the working row paint one frame, then release the held steps already carrying their
+    // fresh flags so the opening origin's line and dot enter with animation instead of landing drawn.
+    revealTimer = window.requestAnimationFrame(() => {
+      revealTimer = window.setTimeout(() => {
+        revealTimer = undefined
+        markFresh(blocks().flatMap((block) => (block.group ? [block.group] : [])))
+        setRevealed(true)
+      }, 120)
+    })
+  })
+
+  createEffect(() => {
+    const groups = blocks().flatMap((block) => (block.group ? [block.group] : []))
+
+    if (seenGroups === undefined) {
+      seenGroups = groups.length > 0 ? groups : []
+
+      return
+    }
+
+    const previous = seenGroups
+    seenGroups = groups
+
+    if (groups.length <= previous.length || !previous.every((key, index) => groups[index] === key)) return
+
+    markFresh(groups.slice(previous.length))
+  })
+
+  onCleanup(() => {
+    if (freshTimer !== undefined) window.clearTimeout(freshTimer)
+    // PMT ISSUE [261228]: drop the opening beat's pending release when the fold unmounts first.
+
+    if (revealTimer !== undefined) {
+      window.cancelAnimationFrame(revealTimer)
+      window.clearTimeout(revealTimer)
+    }
+  })
 
   return (
     <section data-slot="answer-fold" data-turn={props.turn.turn} data-state={state()} class="flex flex-col">
-      <Show when={props.closing && props.turn.status === "open"}>
-        <RunningStatus elapsedMs={elapsedMs()} state={hasOutput() ? "working" : "loading"} />
-      </Show>
-      <Show when={!props.closing || props.turn.status !== "open"}>
-        <RunHeader
-          state={state()}
-          elapsedMs={props.closing ? elapsedMs() : undefined}
-          expandable={expandable()}
-          open={open()}
-          onToggle={props.onToggle}
-        />
-      </Show>
-      <Show when={open()}>
+      <div data-slot="answer-fold-head" class="relative">
+        <Show when={props.closing && props.turn.status === "open"}>
+          <RunningStatus elapsedMs={elapsedMs()} state={hasOutput() ? "working" : "loading"} />
+        </Show>
+        <Show when={!props.closing || props.turn.status !== "open"}>
+          <RunHeader
+            state={state()}
+            elapsedMs={props.closing ? elapsedMs() : undefined}
+            expandable={expandable()}
+            open={open()}
+            onToggle={props.onToggle}
+          />
+        </Show>
+        {/* PMT ISSUE [261228]: the timeline opens with a turn-wide origin on the head row, summarizing every step
+            of the current turn. */}
+        {/* PMT ISSUE [261228]: the opening origin waits for the revealed steps so its segment grows with them. */}
+        <Show when={revealed() && open() && blocks().some((block) => block.group !== undefined)}>
+          <span data-slot="answer-step-rail" aria-hidden="true">
+            <StepOrigin live={props.turn.status === "open"}>
+              <TurnStats snapshot={props.snapshot} turn={props.turn.turn} />
+            </StepOrigin>
+            {/* PMT ISSUE [261228]: the opening segment grows down to the first step origin when that step arrives. */}
+            <span data-slot="answer-step-line" data-enter={originEntering() ? "" : undefined} />
+          </span>
+        </Show>
+      </div>
+      {/* PMT ISSUE [261228]: hold the steps for the opening beat so the working row shows before them. */}
+      <Show when={open() && revealed()}>
         <div class="flex flex-col gap-3 pt-2">
-          <For each={childKeys()}>
-            {(key) => {
-              const child = createMemo(() => childIndex().get(key))
+          <For each={blockKeys()}>
+            {(blockKey) => {
+              const block = createMemo(() => blockIndex().get(blockKey))
+              const group = createMemo(() => block()?.group)
+              const children = createMemo(() => block()?.children ?? NO_CHILDREN)
+
+              const live = createMemo(() => {
+                const key = group()
+
+                return key !== undefined && props.snapshot.groups.get(key)?.closed === false
+              })
+
+              const entering = createMemo(() => {
+                const key = group()
+
+                return key !== undefined && freshGroups().has(key)
+              })
+
+              const lineEntering = createMemo(() => {
+                const next = block()?.next
+
+                return next !== undefined && freshGroups().has(next)
+              })
 
               return (
-                <Show when={child()}>
-                  {(value) => {
-                    if (value().kind === "node") {
-                      const node = createMemo(() => props.snapshot.nodes.get(key))
-
-                      return (
-                        <Show when={node()}>
-                          {(nodeValue) => (
-                            <NodeRow
-                              node={nodeValue()}
-                              view={props.view}
-                              live={props.turn.status === "open"}
-                              defaultOpen={defaultOpen()}
-                            />
-                          )}
-                        </Show>
-                      )
-                    }
-
-                    const group = createMemo(() => props.snapshot.groups.get(key))
-
-                    // A group with one row has nothing to summarize: a heading around it would restate that row
-                    // and opening it would show the same line twice. Lay the row itself down instead.
-                    const solo = createMemo(() => {
-                      const value = group()
-                      const items = value?.items
-
-                      // A titled step keeps its heading so the model-written name stays visible.
-                      return items?.length === 1 && items[0].kind === "row" && value?.title === undefined
-                        ? items[0]
-                        : undefined
-                    })
-
-                    return (
-                      <Show when={group()}>
-                        {(groupValue) => (
-                          <Show
-                            when={solo()}
-                            fallback={
-                              <GroupSeat
-                                group={groupValue()}
-                                snapshot={props.snapshot}
-                                view={props.view}
-                                leadingThought={openingThought(groupValue())}
-                                open={props.groupOpen(key)}
-                                onToggle={(next) => props.toggleGroup(key, next)}
-                                hydrateStep={props.hydrateStep}
-                              />
-                            }
-                          >
-                            {(item) => (
-                              <GroupItemRow
-                                item={item()}
-                                snapshot={props.snapshot}
-                                view={props.view}
-                                live={!groupValue().closed}
-                                leadingThought={openingThought(groupValue())}
-                                hydrate={() => {
-                                  if (props.hydrateStep === undefined) return
-
-                                  const ids = new Set<string>()
-
-                                  for (const key of groupValue().members) {
-                                    const messageID = props.snapshot.nodes.get(key)?.messageID
-
-                                    if (messageID !== undefined) ids.add(messageID)
-                                  }
-
-                                  if (ids.size > 0) props.hydrateStep([...ids])
-                                }}
-                              />
-                            )}
+                <Show when={block()}>
+                  <div
+                    data-slot="answer-step"
+                    data-group={group() === undefined ? undefined : ""}
+                    class="answer-step flex flex-col gap-3"
+                  >
+                    {/* PMT ISSUE [261228]: a leading node block owns no origin, so its rail carries just the segment
+                        that runs down to the first step origin. */}
+                    <Show when={!group() && block()?.next}>
+                      <span data-slot="answer-step-rail" aria-hidden="true">
+                        <span
+                          data-slot="answer-step-line"
+                          data-lead=""
+                          data-enter={lineEntering() ? "" : undefined}
+                        />
+                      </span>
+                    </Show>
+                    {/* PMT ISSUE [261225]: hovering a timeline origin opens its step statistics card centered above
+                        the dot with an arrow pointing at it. */}
+                    <Show when={group()}>
+                      {(groupKey) => (
+                        <span data-slot="answer-step-rail" aria-hidden="true">
+                          <StepOrigin live={live()} enter={entering()}>
+                            <Show when={props.snapshot.groups.get(groupKey())}>
+                              {(value) => <StepStats group={value()} />}
+                            </Show>
+                          </StepOrigin>
+                          <Show when={block()?.next}>
+                            <span data-slot="answer-step-line" data-enter={lineEntering() ? "" : undefined} />
                           </Show>
-                        )}
-                      </Show>
-                    )
-                  }}
+                        </span>
+                      )}
+                    </Show>
+                    <For each={children()}>
+                      {(childKey) => (
+                        <FoldChild
+                          childKey={childKey}
+                          childIndex={childIndex}
+                          snapshot={props.snapshot}
+                          view={props.view}
+                          live={props.turn.status === "open"}
+                          defaultOpen={defaultOpen()}
+                          groupOpen={props.groupOpen}
+                          toggleGroup={props.toggleGroup}
+                          hydrateStep={props.hydrateStep}
+                        />
+                      )}
+                    </For>
+                  </div>
                 </Show>
               )
             }}
@@ -1588,6 +1703,239 @@ function FoldRow(props: {
         )}
       </Show>
     </section>
+  )
+}
+
+const NO_CHILDREN: readonly string[] = []
+
+// PMT ISSUE [261228]: one origin dot with its hover card, shared by the turn's opening origin and every step origin.
+function StepOrigin(props: { live: boolean; enter?: boolean; children: JSX.Element }) {
+  return (
+    <HoverCard openDelay={160} closeDelay={120} placement="top" gutter={-8}>
+      <HoverCard.Trigger as="span" data-slot="answer-step-trigger">
+        <span
+          data-slot="answer-step-dot"
+          data-live={props.live ? "" : undefined}
+          data-enter={props.enter ? "" : undefined}
+        />
+      </HoverCard.Trigger>
+      <HoverCard.Portal>
+        <HoverCard.Content data-component="hover-card-content" class="answer-step-card">
+          {props.children}
+          <HoverCard.Arrow data-slot="answer-step-arrow" size={32} />
+        </HoverCard.Content>
+      </HoverCard.Portal>
+    </HoverCard>
+  )
+}
+
+/** One step's activity totals, shown when the reader points at its timeline origin. */
+// PMT ISSUE [261225]: summarize a step as thinking, total tool calls, and per-category counts on origin hover.
+function StepStats(props: { group: TimelineGroup }) {
+  const i18n = useI18n()
+
+  return (
+    <StepStatsPanel
+      title={props.group.title ?? processTitle(i18n, props.group)}
+      thinking={props.group.thinking}
+      counts={props.group.counts}
+    />
+  )
+}
+
+// PMT ISSUE [261228]: the opening timeline origin totals every step of the current turn on hover.
+function TurnStats(props: { snapshot: Snapshot; turn: number }) {
+  const i18n = useI18n()
+  const summary = createMemo(() => summarizeTurn(props.snapshot, props.turn))
+
+  return (
+    <StepStatsPanel
+      title={i18n.t("ui.answer.step.stats.turn")}
+      thinking={summary().thinking}
+      counts={summary().counts}
+    />
+  )
+}
+
+// PMT ISSUE [261228]: the statistics panel body now feeds both a single step and the whole turn.
+function StepStatsPanel(props: { title: string; thinking: number; counts: readonly ActivityCount[] }) {
+  const i18n = useI18n()
+
+  const toolTotal = () =>
+    props.counts.reduce((total, item) => (item.kind === "context" ? total : total + item.count), 0)
+
+  const hasSummary = () => props.thinking > 0 || toolTotal() > 0
+
+  return (
+    <div data-slot="answer-step-stats">
+      <div data-slot="answer-step-stats-head">{props.title}</div>
+      <Show when={props.thinking > 0}>
+        <StepStatsRow icon={ACTIVITY_ICONS.thinking} label={i18n.t(STEP_STATS.thinking)} value={props.thinking} />
+      </Show>
+      <Show when={toolTotal() > 0}>
+        <StepStatsRow
+          icon={ACTIVITY_ICONS.tools}
+          label={i18n.t("ui.answer.step.stats.toolCalls")}
+          value={toolTotal()}
+        />
+      </Show>
+      <Show when={props.counts.length > 0}>
+        <Show when={hasSummary()}>
+          <div data-slot="answer-step-stats-separator" />
+        </Show>
+        <For each={props.counts}>
+          {(item) => (
+            <StepStatsRow
+              sub
+              icon={ACTIVITY_ICONS[item.kind]}
+              label={i18n.t(STEP_STATS[item.kind])}
+              value={item.count}
+            />
+          )}
+        </For>
+      </Show>
+    </div>
+  )
+}
+
+// PMT ISSUE [261228]: sum every step of one turn into the opening timeline origin's totals, ranked like one step.
+function summarizeTurn(snapshot: Snapshot, turn: number) {
+  const counts = new Map<ProcessActivity, number>()
+  const order: ProcessActivity[] = []
+  let thinking = 0
+
+  for (const group of snapshot.groups.values()) {
+    if (group.turn !== turn) continue
+
+    thinking += group.thinking
+
+    for (const item of group.counts) {
+      if (!counts.has(item.kind)) order.push(item.kind)
+      counts.set(item.kind, (counts.get(item.kind) ?? 0) + item.count)
+    }
+  }
+
+  const ranked: ActivityCount[] = [...counts]
+    .map(([kind, count]) => ({ kind, count }))
+    .sort((left, right) => right.count - left.count || order.indexOf(left.kind) - order.indexOf(right.kind))
+
+  return { thinking, counts: ranked }
+}
+
+// PMT ISSUE [261225]: one labeled count row inside the step statistics card.
+function StepStatsRow(props: { icon: IconName; label: string; value: number; sub?: boolean }) {
+  return (
+    <div data-slot="answer-step-stats-row" data-sub={props.sub ? "" : undefined}>
+      <span data-slot="answer-step-stats-label">
+        <Icon name={props.icon} size="small" />
+        {props.label}
+      </span>
+      <span data-slot="answer-step-stats-value">{props.value}</span>
+    </div>
+  )
+}
+
+/** A group that holds only thought and the injections preceding it is the opening thought of its stretch; it reads
+ * as the request being analyzed instead of as a context or tool summary. */
+function openingThought(snapshot: Snapshot, group: TimelineGroup) {
+  let thought = false
+
+  for (const key of group.members) {
+    const kind = snapshot.nodes.get(key)?.payload.kind
+
+    if (kind === "reasoning") thought = true
+    else if (kind !== "notice" && kind !== "context") return false
+  }
+
+  return thought
+}
+
+/** One row of a step block: a reply row, or a process group with its own disclosure. */
+function FoldChild(props: {
+  childKey: string
+  childIndex: Accessor<ReadonlyMap<string, TimelineChild>>
+  snapshot: Snapshot
+  view: TranscriptView
+  live: boolean
+  defaultOpen: boolean
+  groupOpen: (key: string) => boolean | undefined
+  toggleGroup: (key: string, next: boolean) => void
+  hydrateStep?: (messageIDs: readonly string[]) => void
+}) {
+  const child = createMemo(() => props.childIndex().get(props.childKey))
+
+  return (
+    <Show when={child()}>
+      {(value) => {
+        if (value().kind === "node") {
+          const node = createMemo(() => props.snapshot.nodes.get(props.childKey))
+
+          return (
+            <Show when={node()}>
+              {(nodeValue) => (
+                <NodeRow node={nodeValue()} view={props.view} live={props.live} defaultOpen={props.defaultOpen} />
+              )}
+            </Show>
+          )
+        }
+
+        const group = createMemo(() => props.snapshot.groups.get(props.childKey))
+
+        // A group with one row has nothing to summarize: a heading around it would restate that row
+        // and opening it would show the same line twice. Lay the row itself down instead.
+        const solo = createMemo(() => {
+          const value = group()
+          const items = value?.items
+
+          // A titled step keeps its heading so the model-written name stays visible.
+          return items?.length === 1 && items[0].kind === "row" && value?.title === undefined ? items[0] : undefined
+        })
+
+        return (
+          <Show when={group()}>
+            {(groupValue) => (
+              <Show
+                when={solo()}
+                fallback={
+                  <GroupSeat
+                    group={groupValue()}
+                    snapshot={props.snapshot}
+                    view={props.view}
+                    leadingThought={openingThought(props.snapshot, groupValue())}
+                    open={props.groupOpen(props.childKey)}
+                    onToggle={(next) => props.toggleGroup(props.childKey, next)}
+                    hydrateStep={props.hydrateStep}
+                  />
+                }
+              >
+                {(item) => (
+                  <GroupItemRow
+                    item={item()}
+                    snapshot={props.snapshot}
+                    view={props.view}
+                    live={!groupValue().closed}
+                    leadingThought={openingThought(props.snapshot, groupValue())}
+                    hydrate={() => {
+                      if (props.hydrateStep === undefined) return
+
+                      const ids = new Set<string>()
+
+                      for (const key of groupValue().members) {
+                        const messageID = props.snapshot.nodes.get(key)?.messageID
+
+                        if (messageID !== undefined) ids.add(messageID)
+                      }
+
+                      if (ids.size > 0) props.hydrateStep([...ids])
+                    }}
+                  />
+                )}
+              </Show>
+            )}
+          </Show>
+        )
+      }}
+    </Show>
   )
 }
 
