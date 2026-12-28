@@ -73,6 +73,8 @@ export type PlotVertical = {
   readonly expr: Expr
   readonly color: number
   readonly line: number
+  // PMT ISSUE [261228]: a `y = f(y)` relation mirrors `x = f(x)`: its axis says which coordinate it solves for.
+  readonly axis: "x" | "y"
 }
 
 export type PlotPoint = {
@@ -206,6 +208,8 @@ type ParsedCurve = { readonly kind: "curve"; readonly text: string; readonly exp
 
 type ParsedVertical = {
   readonly kind: "vertical"
+  // PMT ISSUE [261228]: the axis a vertical relation is written against: `x = ...` uses x, `y = f(y)` uses y.
+  readonly lhs: "x" | "y"
   readonly text: string
   readonly expr: Expr
   readonly line: number
@@ -244,6 +248,8 @@ type AcceptedCurve = {
 
 type AcceptedVertical = {
   readonly kind: "vertical"
+  // PMT ISSUE [261228]: `x = f(x)` solves for x; `y = f(y)` solves for y and works on the mirrored axis.
+  readonly lhs: "x" | "y"
   readonly label: string
   readonly expr: Expr
   readonly line: number
@@ -342,15 +348,7 @@ export function parsePlot(source: string): Plot {
       continue
     }
 
-    if (lhs === "y") {
-      const expr = parse(rhsRaw, line)
-
-      if (expr) parsed.push({ kind: "curve", text, expr, line })
-
-      continue
-    }
-
-    if (lhs === "x") {
+    if (lhs === "y" || lhs === "x") {
       const range = extractRange(rhsRaw)
 
       if (range.kind === "invalid") {
@@ -362,8 +360,19 @@ export function parsePlot(source: string): Plot {
       const expr = parse(range.kind === "range" ? range.source : rhsRaw, line)
 
       if (!expr) continue
+
+      // PMT ISSUE [261228]: `y = f(x)` and `x = f(y)` are the same shape on their own axes; a `y = ...` body that
+      // names `y` becomes the y-axis vertical relation (`x` and `y` both stay reserved as output names).
+      if (lhs === "y" && !freeVariables(expr).includes("y")) {
+        parsed.push({ kind: "curve", text, expr, line })
+
+        continue
+      }
+
       parsed.push({
         kind: "vertical",
+        // PMT ISSUE [261228]: narrowed by the `lhs === "y" || lhs === "x"` branch above.
+        lhs: lhs === "x" ? "x" : "y",
         text,
         expr,
         line,
@@ -454,13 +463,18 @@ export function parsePlot(source: string): Plot {
   for (const statement of parsed) {
     if (statement.kind === "assignment") lastByName.set(statement.name, statement)
 
-    if (statement.kind === "vertical") lastByName.set("x", statement)
+    // PMT ISSUE [261228]: a y-axis vertical relation registers under `y`, so later y statements replace it the way
+    // later x statements replace an x-axis one.
+    if (statement.kind === "vertical") lastByName.set(statement.lhs, statement)
   }
 
   const types = new Map<string, Kind>()
   const functionTypes = new Map<string, Kind>()
 
+  // PMT ISSUE [261228]: a y-axis vertical rule binds `y` as a number the way an x-axis one binds `x`.
   if (lastByName.has("x")) types.set("x", "number")
+
+  if (lastByName.has("y")) types.set("y", "number")
 
   const invalidFunctions = new Set<string>()
   const context: TypeContext = { types, functionTypes, userFunctions, invalidFunctions }
@@ -490,7 +504,17 @@ export function parsePlot(source: string): Plot {
     if (!changed) break
   }
 
-  const firstReservation = (names: readonly string[]): string | undefined => {
+  // PMT ISSUE [261228]: x and y are the two axes, so `x = f(y)` / `y = f(y)` bodies stay free to name the other
+  // axis. Only capture-style statements (`y = f(x)`, where the body is a function of x) still reserve `y`.
+  const firstReservation = (names: readonly string[], axis?: "x" | "y"): string | undefined => {
+    if (axis === "x") {
+      // PMT ISSUE [261228]: an x-axis relation binds y as its input, so `x = f(y)` — `y` on the right is the axis
+      // that moves; only an undefined x (or an undefined variable) still reserves.
+      return names.includes("y") ? undefined : names.includes("x") && !declaredNames.has("x") ? "x" : undefined
+    }
+
+    if (axis === "y") return names.includes("x") && !declaredNames.has("x") ? "x" : undefined
+
     if (names.includes("y")) return "y"
 
     if (names.includes("x") && !declaredNames.has("x")) return "x"
@@ -577,7 +601,7 @@ export function parsePlot(source: string): Plot {
       }
 
       const free = freeVariables(statement.expr)
-      const reserved = firstReservation(free)
+      const reserved = firstReservation(free, statement.lhs)
 
       if (reserved) {
         errors.push({ line: statement.line, kind: "reserved", name: reserved })
@@ -585,9 +609,10 @@ export function parsePlot(source: string): Plot {
         continue
       }
 
-      if (lastByName.get("x") !== statement) continue
+      if (lastByName.get(statement.lhs) !== statement) continue
       accepted.push({
         kind: "vertical",
+        lhs: statement.lhs,
         label: statement.text,
         expr: statement.expr,
         line: statement.line,
@@ -713,12 +738,13 @@ export function parsePlot(source: string): Plot {
     }
 
     if (entry.kind === "vertical") {
-      definitions.set("x", { ast: entry.expr, line: entry.line, variables: entry.variables })
+      definitions.set(entry.lhs, { ast: entry.expr, line: entry.line, variables: entry.variables })
       verticals.push({
         label: entry.label,
-        expr: { type: "variable", name: "x" },
+        expr: { type: "variable", name: entry.lhs },
         color: color++,
         line: entry.line,
+        axis: entry.lhs,
       })
 
       continue
@@ -819,7 +845,12 @@ export function parsePlot(source: string): Plot {
       pointDefinitions.delete(name)
     })
 
-    if (cyclicNames.has("x")) verticals.length = 0
+    // PMT ISSUE [261228]: a cyclic x- or y-axis relation drops every vertical rule on that axis.
+    for (let index = verticals.length - 1; index >= 0; index--) {
+      const rule = verticals[index]
+
+      if (rule && cyclicNames.has(rule.axis)) verticals.splice(index, 1)
+    }
 
     for (let index = points.length - 1; index >= 0; index--) {
       const name = points[index]?.name
@@ -876,7 +907,7 @@ export function parsePlot(source: string): Plot {
 
     if (entry.variables.length > 0) continue
 
-    if (entry.kind === "vertical") addConstant("x", entry.expr, entry.line, entry.range)
+    if (entry.kind === "vertical") addConstant(entry.lhs, entry.expr, entry.line, entry.range)
 
     if (entry.kind === "assignment") addConstant(entry.name, entry.expr, entry.line, entry.range)
   }
@@ -1068,15 +1099,54 @@ export function traceCurve(
   const step = Math.max(1, Math.ceil(width / 1200))
   let drawing = false
   let previous: number | undefined
+  let previousX: number | undefined
+  let previousScreenY: number | undefined
   let px = 0
+
+  // PMT ISSUE [261228]: a sqrt domain edge falls between two pixel samples; bisect the x where the function's
+  // finite/NaN boundary sits instead of leaving the curve cut off short of where it actually ends.
+  const edgeAt = (finiteX: number, nanX: number): number => {
+    let finite = finiteX
+    let nan = nanX
+
+    for (let iteration = 0; iteration < 48; iteration++) {
+      const middle = (finite + nan) / 2
+
+      if (Number.isFinite(evaluateAt(middle))) finite = middle
+      else nan = middle
+    }
+
+    // PMT ISSUE [261228]: `finite` stays on the finite side whichever side the domain begins, so the caller gets
+    // the endpoint without depending on the sampling direction.
+    return finite
+  }
 
   while (true) {
     const x = cx + (px - width / 2) / scale
     const y = evaluateAt(x)
 
     if (!Number.isFinite(y)) {
+      if (drawing && previousX !== undefined) {
+        const edgeX = edgeAt(previousX, x)
+        const edgeScreenX = (edgeX - cx) * scale + width / 2
+        const edgeScreenY = height / 2 - (evaluateAt(edgeX) - cy) * scale
+
+        // PMT ISSUE [261228]: the last sample before the NaN may sit a pixel short of the domain edge; add the exact
+        // edge pixel so the arc lands on the axis instead of floating above it. A sample whose finite value covers
+        // the edge already is left alone.
+        if (
+          Math.abs(edgeScreenX - (px - step)) > 0.01 ||
+          previousScreenY === undefined ||
+          Math.abs(edgeScreenY - previousScreenY) > 0.01
+        ) {
+          sink(edgeScreenX, edgeScreenY, false)
+        }
+      }
+
       drawing = false
       previous = undefined
+      previousX = undefined
+      previousScreenY = undefined
     } else {
       if (previous !== undefined && ((previous > yMax && y < yMin) || (previous < yMin && y > yMax))) drawing = false
       const py = height / 2 - (y - cy) * scale
@@ -1084,10 +1154,29 @@ export function traceCurve(
       if (py < -limit || py > height + limit) {
         drawing = false
         previous = y
+        previousX = undefined
       } else {
-        sink(px, py, !drawing)
+        // PMT ISSUE [261228]: a curve entering a sqrt domain after NaN samples needs its exact domain edge too; the
+        // edge that a screen-edge sample already covers needs no extra point. The edge starts the subpath and the
+        // sample continues it instead of opening a second subpath.
+        let move = !drawing
+
+        if (!drawing && previous === undefined && px > 0) {
+          const edgeX = edgeAt(x, cx + (px - step - width / 2) / scale)
+          const edgeScreenX = (edgeX - cx) * scale + width / 2
+
+          if (Math.abs(edgeScreenX - px) > 0.01) {
+            sink(edgeScreenX, height / 2 - (evaluateAt(edgeX) - cy) * scale, true)
+            move = false
+          }
+        }
+
+        sink(px, py, move)
+
         drawing = true
         previous = y
+        previousX = x
+        previousScreenY = py
       }
     }
 

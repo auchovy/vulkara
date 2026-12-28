@@ -271,6 +271,36 @@ function PlotCanvas(props: {
     for (const line of plot().verticals) {
       // PMT ISSUE [261225]: hidden rows draw neither their vertical rule nor their curve.
       if (hidden().has(line.line)) continue
+
+      if (line.axis === "y") {
+        const stroke = colors.series[line.color % colors.series.length]
+
+        if (!stroke) continue
+
+        // PMT ISSUE [261228]: `y = f(y)` is the y-axis mirror of `x = f(x)`. Give the sampler a horizontal axis of
+        // y (same code path, domain edges and clipping shared) and map its output back: horizontal offset is world
+        // y (drawn down the screen), vertical value is world x (drawn right).
+        context.save()
+        context.strokeStyle = stroke
+        context.lineWidth = 2
+        context.beginPath()
+        traceCurve(
+          (y) => resolver.evaluateAt(line.expr, "y", y),
+          { cx: current.cy, cy: current.cx, scale: current.scale },
+          h,
+          w,
+          (screenY, worldX, move) => {
+            const px = w / 2 + (worldX - current.cx) * current.scale
+
+            if (move) context.moveTo(px, screenY)
+            else context.lineTo(px, screenY)
+          },
+        )
+        context.restore()
+
+        continue
+      }
+
       const value = resolver.value(line.expr)
 
       if (isPointValue(value) || !Number.isFinite(value)) continue

@@ -15,7 +15,7 @@ import { Icon } from "@vulkara/ui/icon"
 import { IconButton } from "@vulkara/ui/icon-button"
 import katex from "katex"
 import type { ExpressionError, Expr } from "../core/expr"
-import { latexName, serializeExpr } from "../core/latex"
+import { latexName, parseExpression, serializeExpr } from "../core/latex"
 // PMT ISSUE [261225]: the parameter range editor rewrites a row's trailing `[min, max, step]`, so it reads the
 // existing range through extractRange.
 import { extractRange, formatValue, splitStatements, type Range } from "../core/syntax"
@@ -123,6 +123,46 @@ export type PlotWorkspaceProps<T extends PanelDocument, E> = {
   readonly graph: (api: GraphApi<T, E>) => JSX.Element
 }
 
+// PMT ISSUE [261228]: the source text uses function-call spelling (`sqrt(...)`, `abs(...)`), but display must use
+// the LaTeX forms the serializer produces: roots, fractions, absolute bars and operator commands. Re-serialize the
+// parsed AST so parser spelling and rendered spelling can never drift apart. Extract the right-hand side by finding
+// the first `=` outside delimiters; an unparsable row keeps its source so its error still matches what was typed.
+function toDisplayLatex(latex: string): string {
+  let equals = -1
+  let braces = 0
+  let parens = 0
+
+  for (let index = 0; index < latex.length && equals === -1; index++) {
+    const char = latex[index] ?? ""
+
+    if (char === "\\") {
+      index++
+
+      if (/[A-Za-z]/.test(latex[index] ?? "")) {
+        while (index + 1 < latex.length && /[A-Za-z]/.test(latex[index + 1] ?? "")) index++
+      }
+
+      continue
+    }
+
+    if (char === "{") braces++
+    else if (char === "}") braces = Math.max(0, braces - 1)
+    else if (char === "(") parens++
+    else if (char === ")") parens = Math.max(0, parens - 1)
+    else if (char === "=" && braces === 0 && parens === 0) equals = index
+  }
+
+  const lhs = equals === -1 ? "" : latex.slice(0, equals).trim()
+  const rhs = (equals === -1 ? latex : latex.slice(equals + 1)).trim()
+  const range = extractRange(rhs)
+  const parsed = parseExpression(range.kind === "range" ? range.source : rhs)
+
+  if (!("expr" in parsed)) return latex
+  const rendered = serializeExpr(parsed.expr)
+
+  return equals === -1 ? rendered : `${lhs} = ${rendered}`
+}
+
 // PMT ISSUE [261225]: derived readouts, parameter sliders and row errors follow the same line-based rules for both
 // engines, so callers only add their own swatch and point-coordinate readout.
 export function buildRowView(
@@ -137,9 +177,12 @@ export function buildRowView(
       : [],
   )
 
+  // PMT ISSUE [261228]: parameters and derived definitions are listed below the formula line instead of being
+  // pushed onto a second line under it; the slider row already shows the parameter name and value, and a derived
+  // definition reads out as `<name> = <value>` beside any point coordinates.
   const derived = [...document.definitions.entries()].flatMap(([name, definition]) =>
     definition.line === line && !document.parameters.some((param) => param.name === name)
-      ? [`= ${formatValue(resolved.get(name) ?? Number.NaN)}`]
+      ? [`${name} = ${formatValue(resolved.get(name) ?? Number.NaN)}`]
       : [],
   )
 
@@ -713,6 +756,7 @@ export function PlotWorkspace<T extends PanelDocument, E>(props: PlotWorkspacePr
                 editing={editing()?.id === item.id ? { text: editing()?.text ?? "" } : undefined}
                 hidden={hiddenIds().has(item.id)}
                 rangeName={rangeName()}
+                renderLatex={toDisplayLatex}
                 t={props.t}
                 // PMT ISSUE [261228]: each parameter row gets its own timeline state and toggle.
                 isPlaying={(name) => playing().has(name)}
@@ -869,6 +913,8 @@ function ItemRow(props: {
   readonly editing: { readonly text: string } | undefined
   readonly hidden: boolean
   readonly rangeName: string | undefined
+  // PMT ISSUE [261228]: the row label renders through the workspace's display formatter so `sqrt(...)` shows as a root.
+  readonly renderLatex: (latex: string) => string
   readonly t: Translate
   // PMT ISSUE [261228]: parameter rows read the shared playback set and toggle one parameter's timeline.
   readonly isPlaying: (name: string) => boolean
@@ -928,7 +974,7 @@ function ItemRow(props: {
                 title={props.t("edit")}
                 aria-label={props.t("edit")}
                 onClick={props.onStartEdit}
-                innerHTML={katex.renderToString(props.item.latex, { throwOnError: false, strict: "ignore" })}
+                innerHTML={katex.renderToString(props.renderLatex(props.item.latex), { throwOnError: false, strict: "ignore" })}
               />
             }
           >
