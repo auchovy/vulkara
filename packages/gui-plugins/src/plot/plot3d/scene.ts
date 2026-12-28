@@ -3,6 +3,8 @@
 // resource disposal.
 import {
   AmbientLight,
+  BackSide,
+  BoxGeometry,
   BufferAttribute,
   BufferGeometry,
   CanvasTexture,
@@ -17,11 +19,13 @@ import {
   MeshStandardMaterial,
   PerspectiveCamera,
   Scene,
+  ShaderMaterial,
   SphereGeometry,
   Sprite,
   SpriteMaterial,
   SRGBColorSpace,
   WebGLRenderer,
+  type IUniform,
   type Material,
 } from "three"
 import { OrbitControls } from "three/addons/controls/OrbitControls.js"
@@ -30,6 +34,7 @@ import type { Expr } from "../core/expr"
 import type { PlotPalette } from "../shared/palette"
 import { clipGrid, signedPlane, surfacePoint, type PolyVertex, type SignedConstraint } from "./clip"
 import { contourSegments } from "./contour"
+import { compileImplicitGLSL, IMPLICIT_VERTEX_SHADER, implicitFragmentShader } from "./implicit-shader"
 import { isosurface } from "./marching-tetrahedra"
 import {
   DOMAIN,
@@ -42,7 +47,7 @@ import {
 } from "./engine"
 
 // PMT ISSUE [261228]: an implicit equation's zero set is either a plane curve (`xy`, `xz`, `yz` two-variable) drawn as
-// line segments, or a three-variable isosurface drawn as a triangle mesh.
+// line segments, or a three-variable isosurface drawn as a ray-marched cube by the fragment shader.
 type ImplicitCurveEntry = {
   readonly kind: "curve"
   readonly line: number
@@ -54,8 +59,14 @@ type ImplicitSurfaceEntry = {
   readonly kind: "surface"
   readonly line: number
   readonly color: number
+  // PMT ISSUE [261228]: compiled GLSL for the field; undefined falls back to the CPU surface-net mesh.
+  readonly shader: ReturnType<typeof compileImplicitGLSL>
+  // PMT ISSUE [261228]: current parameter values for the shader's `u_<name>` uniforms.
+  readonly values: ReadonlyMap<string, number>
   readonly positions: Float32Array
   readonly normals: Float32Array
+  // PMT ISSUE [261228]: typical field magnitude on the cube corners, used to pick the march step scale.
+  readonly scale: number
 }
 
 type ImplicitEntry = ImplicitCurveEntry | ImplicitSurfaceEntry
@@ -479,13 +490,12 @@ function updateClippedSurface(
   let indexCount = 0
 
   for (const polygon of cells) {
-    const first = vertexCount
-    let emitted = 0
+    const kept: number[] = []
 
     for (const vertex of polygon) {
-      const height = environment.axisSurfaceAt(expr, axis, vertex.u, vertex.v)
+      const height = clampedHeight(environment, expr, axis, vertex, limit)
 
-      if (!Number.isFinite(height) || Math.abs(height) > SAMPLE_CAP || Math.abs(height) > limit) continue
+      if (height === undefined) continue
       const [x, y, z] = surfacePoint(axis, vertex.u, vertex.v, height)
 
       if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) continue
@@ -493,18 +503,49 @@ function updateClippedSurface(
       positions[vertexCount * 3 + 1] = y
       positions[vertexCount * 3 + 2] = z
       vertexCount++
-      emitted++
+      kept.push(vertexCount - 1)
     }
 
-    // PMT ISSUE [261228]: a clipped polygon is convex, so triangulating it as a fan from its first vertex covers it.
+    // PMT ISSUE [261228]: skipping every vertex of a clipped wall would leave a hole around the boundary circle. The
+    // fan now indexes the kept vertices so dropping an interior outlier does not break the hull order.
+    const emitted = kept.length
+
     for (let corner = 1; corner + 1 < emitted; corner++) {
-      indices[indexCount++] = first
-      indices[indexCount++] = first + corner
-      indices[indexCount++] = first + corner + 1
+      indices[indexCount++] = kept[0]!
+      indices[indexCount++] = kept[corner]!
+      indices[indexCount++] = kept[corner + 1]!
     }
   }
 
   return commitSurfaceGeometry(view, indexCount, color)
+}
+
+// PMT ISSUE [261228]: a clipped polygon corner was cut onto the restriction boundary by linear interpolation, so a
+// radial term like `x^2 + y^2 <= r^2` can leave the corner a few ulps outside the domain where `sqrt` turns into NaN.
+// Retry a short inward step along the parameter plane until the surface's height is finite again.
+function clampedHeight(
+  environment: Plot3DEnvironment,
+  expr: Expr,
+  axis: SurfaceAxis,
+  vertex: PolyVertex,
+  limit: number,
+): number | undefined {
+  const accepted = (height: number): boolean =>
+    Number.isFinite(height) && Math.abs(height) <= SAMPLE_CAP && Math.abs(height) <= limit
+
+  const height = environment.axisSurfaceAt(expr, axis, vertex.u, vertex.v)
+
+  if (accepted(height)) return height
+
+  const retries: readonly (readonly [number, number])[] = [[0.01, 0], [-0.01, 0], [0, 0.01], [0, -0.01]]
+
+  for (const [du, dv] of retries) {
+    const candidate = environment.axisSurfaceAt(expr, axis, vertex.u + du, vertex.v + dv)
+
+    if (accepted(candidate)) return candidate
+  }
+
+  return undefined
 }
 
 // PMT ISSUE [261225]: cells touching a non-finite, out-of-range or clipped corner are dropped, so poles and
@@ -576,8 +617,9 @@ function createImplicitCurveView(): ImplicitCurveView {
   return { kind: "curve", object: lines, geometry, material, position }
 }
 
-// PMT ISSUE [261228]: an isosurface reuses one lit Mesh with growable position/normal buffers, matching the explicit
-// surface material so a sphere reads as the same kind of object as `z = f(x, y)`.
+// PMT ISSUE [261228]: a three-variable isosurface is drawn by ray-marching a cube that bounds the domain. The mesh
+// starts with the CPU surface-net buffers so older drivers or uncompilable expressions still work; once a GLSL
+// shader is available the fragment shader replaces those triangles entirely.
 function createImplicitSurfaceView(): ImplicitSurfaceView {
   const positions = new BufferAttribute(new Float32Array(0), 3)
   const normals = new BufferAttribute(new Float32Array(0), 3)
@@ -588,7 +630,16 @@ function createImplicitSurfaceView(): ImplicitSurfaceView {
   const material = new MeshStandardMaterial({ roughness: 0.55, metalness: 0.05, side: DoubleSide })
   const mesh = new Mesh(geometry, material)
 
-  return { kind: "surface", object: mesh, geometry, material, positions, normals }
+  // PMT ISSUE [261228]: the view owns both the fallback geometry/material and the ray-march cube, so dropping a row
+  // (or leaving the block) releases the GPU resources of whichever path was active.
+  const dispose = () => {
+    geometry.dispose()
+    material.dispose()
+    mesh.geometry.dispose()
+    mesh.material.dispose()
+  }
+
+  return { kind: "surface", object: mesh, geometry, material, positions, normals, shaderKey: "", marching: undefined, shader: undefined, dispose }
 }
 
 // PMT ISSUE [261228]: growable copy of `source` into a Float32Array attribute, returning the attribute so the caller
@@ -618,9 +669,80 @@ function fillAttribute(attribute: BufferAttribute, source: Float32Array, geometr
   return attribute
 }
 
-// PMT ISSUE [261228]: upload the isosurface's triangle buffers. An empty mesh hides the object so a stale surface from
-// the previous frame never lingers.
-function updateImplicitSurfaceView(view: ImplicitSurfaceView, entry: ImplicitSurfaceEntry, color: Color): boolean {
+// PMT ISSUE [261228]: swap an implicit surface between the ray-marched cube and the CPU triangle fallback. The cube
+// material is created once per view and only its fragment shader is rebuilt when the equation's GLSL changes.
+function updateImplicitSurfaceView(
+  view: ImplicitSurfaceView,
+  entry: ImplicitSurfaceEntry,
+  color: Color,
+  camera: PerspectiveCamera,
+  keyLight: DirectionalLight,
+  fillLight: DirectionalLight,
+): boolean {
+  // PMT ISSUE [261228]: a compiled shader replaces the CPU mesh: the cube's faces are ray-marched in the fragment
+  // shader, so the mesh keeps only the cube geometry and no triangle buffers.
+  if (entry.shader) {
+    const shaderKey = `${entry.shader.uniforms.join(",")}\u0000${entry.shader.glsl}`
+
+    if (view.shaderKey !== shaderKey) {
+      const uniforms = {
+        u_camera: { value: camera.position },
+        u_keyDir: { value: keyLight.position.clone().normalize() },
+        u_fillDir: { value: fillLight.position.clone().normalize() },
+        u_color: { value: new Color() },
+        u_step: { value: entry.scale },
+      } satisfies Record<string, IUniform>
+
+      for (const name of entry.shader.uniforms) {
+        // PMT ISSUE [261228]: parameter uniforms are added beside the fixed ones; a dict cast keeps the fixed keys
+        // typed by inference.
+        Object.assign(uniforms, { [`u_${name}`]: { value: 0 } })
+      }
+
+      const next = new ShaderMaterial({
+        uniforms,
+        vertexShader: IMPLICIT_VERTEX_SHADER,
+        fragmentShader: implicitFragmentShader(entry.shader),
+        side: BackSide,
+        depthTest: true,
+        depthWrite: true,
+        toneMapped: false,
+      })
+
+      // PMT ISSUE [261228]: replacing a previous ray-march material releases its program; the CPU fallback material
+      // stays alive because the user may edit the expression back to an uncompilable form.
+      view.shader?.dispose()
+      view.shader = next
+      view.marching ??= new BoxGeometry(DOMAIN * 2, DOMAIN * 2, DOMAIN * 2)
+      view.object.geometry = view.marching
+      view.object.material = next
+      view.object.visible = true
+      view.shaderKey = shaderKey
+      view.object.geometry.computeBoundingSphere()
+    }
+
+    view.shader!.uniforms.u_color!.value = color
+    view.shader!.uniforms.u_camera!.value = camera.position
+    view.shader!.uniforms.u_step!.value = entry.scale
+
+    for (const name of entry.shader.uniforms) {
+      const uniform = view.shader!.uniforms[`u_${name}`]
+
+      if (uniform) uniform.value = entry.values.get(name) ?? 0
+    }
+
+    return true
+  }
+
+  // PMT ISSUE [261228]: fallback for expressions the shader cannot compile: restore the CPU triangle mesh.
+  if (view.shaderKey !== "") {
+    view.shaderKey = ""
+    view.shader?.dispose()
+    view.shader = undefined
+    view.object.material = view.material
+    view.object.geometry = view.geometry
+  }
+
   if (entry.positions.length === 0) return false
   view.positions = fillAttribute(view.positions, entry.positions, view.geometry, "position")
   view.normals = fillAttribute(view.normals, entry.normals, view.geometry, "normal")
@@ -629,6 +751,19 @@ function updateImplicitSurfaceView(view: ImplicitSurfaceView, entry: ImplicitSur
   view.material.color.copy(color)
 
   return true
+}
+
+// PMT ISSUE [261228]: release an implicit view's GPU resources; curves dispose their line geometry/material, surfaces
+// dispose whichever of the ray-march cube or CPU fallback mesh is active.
+function disposeImplicitView(view: ImplicitView): void {
+  if (view.kind === "curve") {
+    view.geometry.dispose()
+    view.material.dispose()
+
+    return
+  }
+
+  view.dispose()
 }
 
 // PMT ISSUE [261228]: upload the curve's line segments; same growable buffer trick as surfaces.
@@ -695,11 +830,21 @@ type ImplicitCurveView = {
 
 type ImplicitSurfaceView = {
   readonly kind: "surface"
-  readonly object: Mesh<BufferGeometry, MeshStandardMaterial>
+  // PMT ISSUE [261228]: the material is swapped between the ray-march ShaderMaterial and the CPU fallback mesh, so it
+  // is typed by its common three.js base instead of the standard material alone.
+  object: Mesh<BufferGeometry, Material>
   geometry: BufferGeometry
   material: MeshStandardMaterial
   positions: BufferAttribute
   normals: BufferAttribute
+  // PMT ISSUE [261228]: key of the currently bound ray-march shader; empty when the CPU mesh is active.
+  shaderKey: string
+  // PMT ISSUE [261228]: shared domain cube for the ray-march mesh, reused across shader swaps and restored when
+  // switching back to the CPU path.
+  marching: BoxGeometry | undefined
+  // PMT ISSUE [261228]: active ray-march material while the shader path is in use; undefined on the CPU fallback.
+  shader: ShaderMaterial | undefined
+  dispose: () => void
 }
 
 type ImplicitView = ImplicitCurveView | ImplicitSurfaceView
@@ -734,13 +879,37 @@ function implicitCurve(
   return grid.map(([a, b]) => [implicitPoint(plane, a.u, a.v), implicitPoint(plane, b.u, b.v)])
 }
 
-// PMT ISSUE [261228]: a three-variable implicit equation (`x^2 + y^2 + z^2 = 4`) is an isosurface; march tetrahedra
-// over the shared domain and return its interpolated triangles.
+// PMT ISSUE [261228]: a three-variable implicit equation (`x^2 + y^2 + z^2 = 4`) is an isosurface. Its expression
+// compiles to a GLSL ray-marching shader; expressions the shader cannot compile fall back to CPU surface nets over
+// the shared domain. The corner samples give the field magnitude that scales the shader's march step.
 function implicitSurface(
   equation: Implicit,
   environment: Plot3DEnvironment,
-): { readonly positions: Float32Array; readonly normals: Float32Array } {
-  return isosurface(-DOMAIN, DOMAIN, SURFACE_STEPS, (x, y, z) => environment.evaluateConstraint(equation.expr, x, y, z))
+
+  userFunctions: Plot3D["userFunctions"],
+): ImplicitSurfaceEntry {
+  const evaluate = (x: number, y: number, z: number): number => environment.evaluateConstraint(equation.expr, x, y, z)
+
+  const shader = compileImplicitGLSL(equation.expr, userFunctions)
+
+  const corners = [-DOMAIN, DOMAIN].flatMap((x) =>
+    [-DOMAIN, DOMAIN].flatMap((y) => [-DOMAIN, DOMAIN].map((z) => Math.abs(evaluate(x, y, z)))),
+  )
+
+  const scale = corners.filter((value) => Number.isFinite(value)).reduce((max, value) => Math.max(max, value), 1)
+  const values = new Map<string, number>()
+
+  for (const name of shader?.uniforms ?? []) values.set(name, environment.number(name))
+
+  const empty = new Float32Array(0)
+
+  if (shader) {
+    return { kind: "surface", line: equation.line, color: equation.color, shader, values, positions: empty, normals: empty, scale }
+  }
+
+  const { positions, normals } = isosurface(-DOMAIN, DOMAIN, SURFACE_STEPS, evaluate)
+
+  return { kind: "surface", line: equation.line, color: equation.color, shader, values, positions, normals, scale }
 }
 
 
@@ -969,8 +1138,7 @@ export function createPlot3DScene(canvas: HTMLCanvasElement): Plot3DScene {
       // kind no longer matches is replaced instead of mis-updated.
       if (view && view.kind !== entry.kind) {
         dataGroup.remove(view.object)
-        view.geometry.dispose()
-        view.material.dispose()
+        disposeImplicitView(view)
         implicitViews.delete(entry.line)
         view = undefined
       }
@@ -982,7 +1150,7 @@ export function createPlot3DScene(canvas: HTMLCanvasElement): Plot3DScene {
       }
 
       if (entry.kind === "surface" && view.kind === "surface") {
-        view.object.visible = updateImplicitSurfaceView(view, entry, color)
+        view.object.visible = updateImplicitSurfaceView(view, entry, color, camera, keyLight, fillLight)
       } else if (entry.kind === "curve" && view.kind === "curve") {
         view.object.visible = updateImplicitCurveView(view, entry.segments, color)
       }
@@ -991,8 +1159,7 @@ export function createPlot3DScene(canvas: HTMLCanvasElement): Plot3DScene {
     for (const [line, view] of implicitViews) {
       if (activeImplicits.has(line)) continue
       dataGroup.remove(view.object)
-      view.geometry.dispose()
-      view.material.dispose()
+      disposeImplicitView(view)
       implicitViews.delete(line)
     }
 
@@ -1164,16 +1331,12 @@ export function createPlot3DScene(canvas: HTMLCanvasElement): Plot3DScene {
         }),
     ]
 
-    // PMT ISSUE [261228]: visible implicit equations are sampled once per update; two-variable ones yield curve
-    // segments, three-variable ones march an isosurface mesh.
+    // PMT ISSUE [261228]: visible implicit equations are evaluated once per update; two-variable ones yield curve
+    // segments, three-variable ones compile to a GLSL ray-march shader (with a CPU mesh fallback).
     const implicitEntries: readonly ImplicitEntry[] = plot.implicits
       .filter((equation) => !hidden.has(equation.line))
       .map((equation): ImplicitEntry => {
-        if (equation.plane === "xyz") {
-          const { positions, normals } = implicitSurface(equation, environment)
-
-          return { kind: "surface", line: equation.line, color: equation.color, positions, normals }
-        }
+        if (equation.plane === "xyz") return implicitSurface(equation, environment, plot.userFunctions)
 
         return { kind: "curve", line: equation.line, color: equation.color, segments: implicitCurve(equation, environment) }
       })
@@ -1273,6 +1436,8 @@ export function createPlot3DScene(canvas: HTMLCanvasElement): Plot3DScene {
     for (const asset of labelCache.values()) asset.texture.dispose()
 
     labelCache.clear()
+
+    for (const view of implicitViews.values()) disposeImplicitView(view)
     labelCache.clear()
     surfaceViews.clear()
     implicitViews.clear()

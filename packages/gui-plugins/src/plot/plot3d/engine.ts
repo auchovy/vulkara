@@ -321,6 +321,9 @@ function braceOwnedByCommand(text: string, braceIndex: number): boolean {
 
   while (start > 0 && /[A-Za-z]/.test(text[start - 1] ?? "")) start--
 
+  // PMT ISSUE [261228]: an escaped `\{` is a literal restriction brace, not a command argument.
+  if (start === end) return false
+
   // PMT ISSUE [261228]: a LaTeX command is a backslash followed by letters (`\sqrt`, `\frac`, ...); the brace of
   // an unknown bare word stays a restriction block.
   return start > 0 && text[start - 1] === "\\"
@@ -334,21 +337,26 @@ function splitRestriction(text: string): { readonly body: string; readonly restr
 
   for (let index = trimmed.length - 1; index >= 0; index--) {
     const char = trimmed[index]
+    // PMT ISSUE [261228]: Desmos also accepts escaped `\{ ... \}` restriction braces; skip the preceding
+    // backslash so the group is still found as a trailing restriction.
+    const escaped = index > 0 && trimmed[index - 1] === "\\"
 
     if (char === "}") depth++
     else if (char === "{") {
       depth--
 
       if (depth !== 0) continue
-      // A brace that opens the whole statement is a grouping, not a restriction.
 
-      if (trimmed.slice(0, index).trim() === "") return { body: text }
+      const start = escaped ? index - 1 : index
+
+      // A brace that opens the whole statement is a grouping, not a restriction.
+      if (trimmed.slice(0, start).trim() === "") return { body: text }
 
       // PMT ISSUE [261228]: a command argument (`\sqrt{...}`, `\text{...}`) is part of the expression, not a
       // restriction block, so the whole statement stays intact.
-      if (braceOwnedByCommand(trimmed, index)) return { body: text }
+      if (!escaped && braceOwnedByCommand(trimmed, index)) return { body: text }
 
-      return { body: trimmed.slice(0, index).trimEnd(), restriction: trimmed.slice(index + 1, -1) }
+      return { body: trimmed.slice(0, start).trimEnd(), restriction: trimmed.slice(index + 1, trimmed.length - (escaped ? 2 : 1)) }
     }
   }
 
@@ -365,7 +373,8 @@ function splitRestrictionTerms(text: string): readonly string[] {
     .filter((term) => term !== "")
 }
 
-const RELATION = /\\(le|leq|leqslant|ge|geq|geqslant)\b/g
+// PMT ISSUE [261228]: plain `<=` / `>=` are common shorthand next to the LaTeX relation commands.
+const RELATION = /\\(le|leq|leqslant|ge|geq|geqslant)\b|<=|>=/g
 
 // PMT ISSUE [261228]: one condition is a chained relation `lo \le x \le hi`, a membership `x \in [lo, hi]`, or a
 // single `a \le b`; each maps to the same `a \le b` / `a \ge b` constraints the renderer evaluates.

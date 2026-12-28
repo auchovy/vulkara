@@ -34,6 +34,17 @@ describe("3D surface restrictions", () => {
     expect(plot.surfaces).toEqual([])
     expect(plot.errors.some((error) => error.kind === "restriction")).toBe(true)
   })
+
+  // PMT ISSUE [261228]: `<=`/`>=` and escaped `\{ ... \}` restrictions must parse like the LaTeX forms.
+  test("accepts ASCII and escaped-brace restriction shorthand", () => {
+    const ascii = parsePlot3D("z = \\sqrt{r^2 - x^2 - y^2}{x^2 + y^2 <= r^2}")
+    const escaped = parsePlot3D("z = \\sqrt{r^2 - x^2 - y^2}\\{x^2 + y^2 \\le r^2\\}")
+
+    expect(ascii.errors).toEqual([])
+    expect(ascii.surfaces[0]?.constraints.map((entry) => entry.op)).toEqual(["<="])
+    expect(escaped.errors).toEqual([])
+    expect(escaped.surfaces[0]?.constraints.map((entry) => entry.op)).toEqual(["<="])
+  })
 })
 
 describe("3D plot source", () => {
