@@ -30,10 +30,9 @@ const describeRow = (
 ) => {
   const point = plot.points.find((entry) => entry.line === line)
 
-  const color =
-    point?.color ??
-    plot.surfaces.find((surface) => surface.line === line)?.color ??
-    plot.implicits.find((equation) => equation.line === line)?.color
+  // PMT ISSUE [261228]: forms is the unified list of every drawable formula, so the row colour is looked up there
+  // instead of checking the separate surface and implicit views.
+  const color = point?.color ?? plot.forms.find((form) => form.line === line)?.color
 
   // PMT ISSUE [261225]: a named space point reads out its three evaluated coordinates below its row.
   const value = point ? environment.value(point.expr) : undefined
