@@ -9,7 +9,9 @@ import { makeGlobalNode } from "@vulkara/util/effect/app-node"
 import { httpClient } from "@vulkara/util/effect/app-node-platform"
 import { FSUtil } from "@vulkara/util/fs-util"
 import { Global } from "@vulkara/util/global"
-import { which } from "../util/which.js"
+// PMT ISSUE [261228]: prefer the vendored rg shipped in bin/ripgrep (source runs) or embedded by the CLI
+// build instead of downloading ripgrep from GitHub at runtime.
+import embedded from "./binding.js"
 
 export namespace RipgrepBinary {
   const VERSION = "15.1.0"
@@ -66,7 +68,6 @@ export namespace RipgrepBinary {
       const http = HttpClient.filterStatusOk(yield* HttpClient.HttpClient)
       const spawner = yield* ChildProcessSpawner
       const global = yield* Global.Service
-      const findExecutable = (name: string) => which(name, undefined, global.bin)
 
       const run = Effect.fnUntraced(function* (command: string, args: string[], cwd: string) {
         const handle = yield* spawner.spawn(ChildProcess.make(command, args, { cwd, extendEnv: true, stdin: "ignore" }))
@@ -115,12 +116,39 @@ export namespace RipgrepBinary {
         if (process.platform !== "win32") yield* fs.chmod(target, 0o755)
       }, Effect.scoped)
 
+      // PMT ISSUE [261228]: materialize the rg embedded into a compiled CLI under global.bin, reusing the
+      // download path's SHA-256 pin so a stale or half-written cache is replaced before it runs.
+      const installEmbedded = Effect.fnUntraced(function* (asset: { readonly path: string; readonly sha256: string }) {
+        const target = path.join(global.bin, `rg${process.platform === "win32" ? ".exe" : ""}`)
+        if (yield* fs.isFile(target).pipe(Effect.orDie)) {
+          const existing = yield* Effect.promise(() => Bun.file(target).arrayBuffer())
+          if (createHash("sha256").update(new Uint8Array(existing)).digest("hex") === asset.sha256) return target
+        }
+        // PMT ISSUE [261228]: read the embedded asset through Bun so compiled CLI virtual filesystem paths resolve.
+        const bytes = new Uint8Array(yield* Effect.promise(() => Bun.file(asset.path).arrayBuffer()))
+        verify(bytes, "embedded ripgrep", asset.sha256)
+        yield* fs.writeWithDirs(target, bytes).pipe(Effect.orDie)
+        if (process.platform !== "win32") yield* fs.chmod(target, 0o755).pipe(Effect.orDie)
+        return target
+      })
+
       return Service.of({
         filepath: yield* Effect.cached(
           Effect.gen(function* () {
-            const system = yield* Effect.sync(() => findExecutable(process.platform === "win32" ? "rg.exe" : "rg"))
-            if (system && (yield* fs.isFile(system).pipe(Effect.orDie))) return system
+            // PMT ISSUE [261228]: bundled builds use their embedded asset first, then node SEA's extracted
+            // asset, then bin/ripgrep/<arch>-<platform>/rg for source runs; PATH/env is never consulted.
+            if (embedded) return yield* installEmbedded(embedded)
+            const bundled = process.env.VULKARA_RIPGREP_PATH
+            if (bundled && (yield* fs.isFile(bundled).pipe(Effect.orDie))) return bundled
+            const vendored = path.resolve(
+              import.meta.dirname,
+              "../../../../bin/ripgrep",
+              `${process.arch}-${process.platform}`,
+              process.platform === "win32" ? "rg.exe" : "rg",
+            )
+            if (yield* fs.isFile(vendored).pipe(Effect.orDie)) return vendored
 
+            // PMT ISSUE [261228]: stop consulting PATH/env so nothing depends on a user-installed rg.
             const target = path.join(global.bin, `rg${process.platform === "win32" ? ".exe" : ""}`)
             if (yield* fs.isFile(target).pipe(Effect.orDie)) return target
 

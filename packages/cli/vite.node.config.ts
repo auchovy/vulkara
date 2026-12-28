@@ -119,6 +119,8 @@ function nodePrelude(input: NodeBuildInput) {
       ? `${input.target.nodePtyPackage}/prebuilds/darwin-${input.target.arch}/spawn-helper`
       : undefined
   const vulkaraPtyAsset = input.target.vulkaraPtyAsset
+  // PMT ISSUE [261228]: node SEA builds extract the bundled rg and publish its path for RipgrepBinary.
+  const ripgrepAsset = input.target.ripgrepAsset
   const promiseModule = `const sdk = globalThis[Symbol.for("vulkara.plugin.v2.promise")]
 if (!sdk) throw new Error("Vulkara Promise plugin SDK is unavailable")
 export const Agent = sdk.Agent
@@ -200,6 +202,7 @@ const __ocAssetRoot = __ocIsSea()
   ? __ocPath.join(__ocCacheRoot, ${JSON.stringify(`${input.assetHash}-${input.target.platform}-${input.target.arch}`)})
   : __ocFileURLToPath(new URL("./assets/", import.meta.url))
 const __ocPersistentPty = ${JSON.stringify(vulkaraPtyAsset)}
+const __ocRipgrep = ${JSON.stringify(ripgrepAsset)}
 if (__ocIsSea()) {
   const __ocPtySpawnHelper = ${JSON.stringify(nodePtySpawnHelper)}
   for (const __ocKey of __ocAssetKeys()) {
@@ -209,7 +212,7 @@ if (__ocIsSea()) {
     __ocMkdir(__ocPath.dirname(__ocTarget), { recursive: true })
     const __ocTemporary = \`${"${__ocTarget}"}.${"${process.pid}"}.${"${crypto.randomUUID()}"}.tmp\`
     __ocWrite(__ocTemporary, new Uint8Array(__ocRawAsset(__ocKey)))
-    if ((__ocKey === __ocPtySpawnHelper || __ocKey === __ocPersistentPty) && process.platform !== "win32")
+    if ((__ocKey === __ocPtySpawnHelper || __ocKey === __ocPersistentPty || __ocKey === __ocRipgrep) && process.platform !== "win32")
       __ocChmod(__ocTemporary, 0o755)
     try {
       __ocRename(__ocTemporary, __ocTarget)
@@ -226,6 +229,7 @@ process.env.VULKARA_PHOTON_WASM_PATH = __ocPath.join(__ocAssetRoot, ${JSON.strin
 process.env.FFF_BINARY_PATH = __ocPath.join(__ocAssetRoot, ${JSON.stringify(input.target.fffAsset)})
 process.env.VULKARA_FFF_FFI_PATH = __ocPath.join(__ocAssetRoot, ${JSON.stringify(input.target.fffFfiAsset)})
 if (__ocPersistentPty && !process.env.VULKARA_PTY_BIN) process.env.VULKARA_PTY_BIN = __ocPath.join(__ocAssetRoot, __ocPersistentPty)
+if (__ocRipgrep && __ocExists(__ocPath.join(__ocAssetRoot, __ocRipgrep))) process.env.VULKARA_RIPGREP_PATH = __ocPath.join(__ocAssetRoot, __ocRipgrep)
 try {
   globalThis.__VULKARA_FFF_FFI = require(process.env.VULKARA_FFF_FFI_PATH)
 } catch {}

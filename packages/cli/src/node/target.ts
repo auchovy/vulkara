@@ -14,6 +14,8 @@ export function nodeTarget(platform: string, arch: string) {
   const fffPackage = `@ff-labs/fff-bin-${targetPlatform}-${targetArch}${targetPlatform === "linux" ? "-gnu" : ""}`
   const fffFfiPackage = `@yuuang/ffi-rs-${targetPlatform}-${targetArch}${targetPlatform === "linux" ? "-gnu" : targetPlatform === "win32" ? "-msvc" : ""}`
   const vulkaraPtyAsset = targetPlatform === "win32" ? "vulkara-pty/vulkara-pty.exe" : "vulkara-pty/vulkara-pty"
+  // PMT ISSUE [261228]: node SEA releases carry the vendored rg for their target so searches need no PATH rg.
+  const ripgrepAsset = `ripgrep/${targetArch}-${targetPlatform}/${targetPlatform === "win32" ? "rg.exe" : "rg"}`
 
   return {
     platform: targetPlatform,
@@ -27,6 +29,7 @@ export function nodeTarget(platform: string, arch: string) {
     fffFfiPackage,
     fffFfiAsset: `${fffFfiPackage}/ffi-rs.${targetPlatform}-${targetArch}${targetPlatform === "linux" ? "-gnu" : targetPlatform === "win32" ? "-msvc" : ""}.node`,
     vulkaraPtyAsset,
+    ripgrepAsset,
   }
 }
 

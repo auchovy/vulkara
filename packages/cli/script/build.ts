@@ -147,6 +147,21 @@ export default { path: file, version: ${JSON.stringify(vulkaraPty.version)}, sha
       }))
     },
   }
+  // PMT ISSUE [261228]: embed bin/ripgrep/<arch>-<os>/rg into each CLI build so the bundled ripgrep ships
+  // with the executable and no runtime download is needed on macOS or Windows.
+  const ripgrep = await resolveRipgrep(item)
+  const ripgrepPlugin: BunPlugin = {
+    name: "vulkara-ripgrep-binary",
+    setup(build) {
+      build.onLoad({ filter: /ripgrep[/\\]binding\.ts$/ }, () => ({
+        loader: "js",
+        contents: ripgrep
+          ? `import file from ${JSON.stringify(ripgrep.source)} with { type: "file" }
+export default { path: file, sha256: ${JSON.stringify(ripgrep.sha256)} }`
+          : "export default undefined",
+      }))
+    },
+  }
   const parcelWatcherPackage = `@parcel/watcher-${item.os}-${item.arch}${item.os === "linux" ? `-${item.abi ?? "glibc"}` : ""}`
   const parcelWatcherPlugin: BunPlugin = {
     name: "parcel-watcher-binding",
@@ -170,6 +185,8 @@ export default { path: file, version: ${JSON.stringify(vulkaraPty.version)}, sha
       appAssetsPlugin,
       parcelWatcherPlugin,
       vulkaraPtyPlugin,
+      // PMT ISSUE [261228]: replaces ripgrep/binding.ts with the target platform's vendored rg asset.
+      ripgrepPlugin,
       pluginRuntimePlugin,
       wsReexportPlugin,
       modelsSnapshot,
@@ -323,6 +340,25 @@ function compileReleaseAssets(release: string) {
     })
   releaseAssets.set(release, pending)
   return pending
+}
+
+// PMT ISSUE [261228]: targets without a vendored binary (currently Linux) keep the runtime download path.
+async function resolveRipgrep(item: (typeof allTargets)[number]) {
+  const source = path.join(
+    dir,
+    "../..",
+    "bin",
+    "ripgrep",
+    `${item.arch}-${item.os}`,
+    item.os === "win32" ? "rg.exe" : "rg",
+  )
+  if (!(await Bun.file(source).exists())) return undefined
+  return {
+    source,
+    sha256: createHash("sha256")
+      .update(new Uint8Array(await Bun.file(source).arrayBuffer()))
+      .digest("hex"),
+  }
 }
 
 function targetName(item: (typeof allTargets)[number]) {

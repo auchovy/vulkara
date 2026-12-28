@@ -25,6 +25,16 @@ export async function collectNodeAssets(target: NodeTarget) {
   })
   const ptyEntry = fileURLToPath(import.meta.resolve(target.nodePtyPackage))
   const ptyRoot = path.resolve(path.dirname(ptyEntry), "..")
+  // PMT ISSUE [261228]: bundle the vendored rg for this target when bin/ripgrep has one (macOS/Windows).
+  const ripgrepSource = path.join(
+    dir,
+    "..",
+    "..",
+    "bin",
+    "ripgrep",
+    `${target.arch}-${target.platform}`,
+    target.platform === "win32" ? "rg.exe" : "rg",
+  )
   const assets: NodeAsset[] = [
     { key: target.parcelWatcherAsset, source: fileURLToPath(import.meta.resolve(target.parcelWatcherPackage)) },
     { key: target.fffAsset, source: fileURLToPath(import.meta.resolve(target.fffPackage)) },
@@ -34,6 +44,7 @@ export async function collectNodeAssets(target: NodeTarget) {
       source: fileURLToPath(import.meta.resolve(photonWasmAsset)),
     },
     ...(vulkaraPty && target.vulkaraPtyAsset ? [{ key: target.vulkaraPtyAsset, source: vulkaraPty.source }] : []),
+    ...((await Bun.file(ripgrepSource).exists()) ? [{ key: target.ripgrepAsset, source: ripgrepSource }] : []),
     ...(await collectFiles(ptyRoot))
       .filter((relative) => !relative.endsWith(".map") && !relative.endsWith(".pdb"))
       .map((relative) => ({
