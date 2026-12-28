@@ -2,6 +2,8 @@ import path from "node:path"
 import { defineConfig } from "electron-vite"
 import type { Plugin } from "vite"
 import { BetaNotes } from "./script/beta-notes"
+// PMT ISSUE [261228]: 替换 Vite bundledDev 内置的 "Bundling in progress" 占位页
+import { bundlingFallback } from "./script/bundling-fallback"
 import { pickerPlugin } from "./script/picker"
 import { nodePtyPackage } from "./script/utils"
 
@@ -166,9 +168,10 @@ export default defineConfig(async ({ command }) => {
     renderer: {
       ...cacheDir,
       // The renderer runs bundled in dev with no Solid fast refresh, so any source edit from a parallel session
-      // forces a full page reload. Reloading the whole app every few seconds pegs the renderer; keep automatic
-      // reloads off unless explicitly requested, while a manual reload still picks up changed modules.
-      server: process.env.VULKARA_DEV_HMR === "1" ? undefined : { hmr: false },
+      // forces a full page reload. Reloading the whole app every few seconds pegs the renderer; HMR stays off. A
+      // manual reload still picks up changed modules.
+      // PMT ISSUE [261228]: 按需求彻底关闭 HMR
+      server: { hmr: false },
       experimental: {
         bundledDev: true,
       },
@@ -181,7 +184,8 @@ export default defineConfig(async ({ command }) => {
           command === "serve" && process.env.VULKARA_TEST_ONBOARDING === "1",
         ),
       },
-      plugins: [pickerPlugin(), appPlugin, initialChunk, bundledDevMinify],
+      // PMT ISSUE [261228]: 用品牌化的打包中页面接管 bundledDev 的首屏回退 HTML
+      plugins: [pickerPlugin(), appPlugin, initialChunk, bundledDevMinify, bundlingFallback()],
       publicDir: "../../../app/public",
       root: "src/renderer",
       build: {
