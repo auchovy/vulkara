@@ -311,7 +311,8 @@ export const dict = {
   "ui.answer.notice.memoryBoth": "已加载项目和全局记忆",
   "ui.answer.notice.memoryRemoved": "已移除记忆",
   // PMT ISSUE [261228]: show guard notices with their own title instead of the generic system reminder.
-  "ui.answer.notice.explorationGuard": "探索提醒",
+  // PMT ISSUE [261228]: rename the guard notice title to 连续探索警告 as requested.
+  "ui.answer.notice.explorationGuard": "连续探索警告",
   "ui.answer.context.chars": "{{count}} 字符",
   "ui.answer.context.system": "系统提示词",
   "ui.answer.context.project": "项目上下文",
@@ -486,7 +487,8 @@ export const dict = {
   "ui.sessionTimeline.notice.memory": "加载记忆",
   "ui.sessionTimeline.notice.systemReminder": "系统提醒",
   // PMT ISSUE [261228]: show guard notices with their own title instead of the generic system reminder.
-  "ui.sessionTimeline.notice.explorationGuard": "探索提醒",
+  // PMT ISSUE [261228]: rename the guard notice title to 连续探索警告 as requested.
+  "ui.sessionTimeline.notice.explorationGuard": "连续探索警告",
   "ui.promptInput.placeholder.followUp": "添加后续消息，输入 {{slash}} 使用命令，输入 {{at}} 添加上下文...",
   "ui.promptInput.steer": "引导",
   "ui.promptInput.queue": "加入队列",
