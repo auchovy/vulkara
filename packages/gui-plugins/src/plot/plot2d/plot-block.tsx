@@ -277,25 +277,39 @@ function PlotCanvas(props: {
 
         if (!stroke) continue
 
-        // PMT ISSUE [261228]: `y = f(y)` is the y-axis mirror of `x = f(x)`. Give the sampler a horizontal axis of
-        // y (same code path, domain edges and clipping shared) and map its output back: horizontal offset is world
-        // y (drawn down the screen), vertical value is world x (drawn right).
+        // PMT ISSUE [261228]: a y-axis relation binds its body's free axis name: `x = f(y)` is a curve in the
+        // usual orientation (sample y, plot x horizontally and y vertically); `y = f(y)` mirrors it.
         context.save()
         context.strokeStyle = stroke
         context.lineWidth = 2
         context.beginPath()
-        traceCurve(
-          (y) => resolver.evaluateAt(line.expr, "y", y),
-          { cx: current.cy, cy: current.cx, scale: current.scale },
-          h,
-          w,
-          (screenY, worldX, move) => {
-            const px = w / 2 + (worldX - current.cx) * current.scale
 
-            if (move) context.moveTo(px, screenY)
-            else context.lineTo(px, screenY)
-          },
-        )
+        if (line.solution === "x") {
+          traceCurve(
+            (y) => resolver.evaluateAt(line.expr, "y", y),
+            { cx: current.cx, cy: current.cy, scale: current.scale },
+            w,
+            h,
+            (screenX, screenY, move) => {
+              if (move) context.moveTo(screenX, screenY)
+              else context.lineTo(screenX, screenY)
+            },
+          )
+        } else {
+          traceCurve(
+            (y) => resolver.evaluateAt(line.expr, "y", y),
+            { cx: current.cy, cy: current.cx, scale: current.scale },
+            h,
+            w,
+            (screenY, worldX, move) => {
+              const px = w / 2 + (worldX - current.cx) * current.scale
+
+              if (move) context.moveTo(px, screenY)
+              else context.lineTo(px, screenY)
+            },
+          )
+        }
+
         context.restore()
 
         continue

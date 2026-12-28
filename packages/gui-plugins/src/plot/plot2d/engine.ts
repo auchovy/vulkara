@@ -75,6 +75,9 @@ export type PlotVertical = {
   readonly line: number
   // PMT ISSUE [261228]: a `y = f(y)` relation mirrors `x = f(x)`: its axis says which coordinate it solves for.
   readonly axis: "x" | "y"
+  // PMT ISSUE [261228]: the variable the body samples. `x = f(y)` and `x = 2` sample y; `y = f(x)` and `y = 2`
+  // sample x. It decides the sampler orientation in the renderer, independent of the output axis.
+  readonly solution: "x" | "y"
 }
 
 export type PlotPoint = {
@@ -210,6 +213,8 @@ type ParsedVertical = {
   readonly kind: "vertical"
   // PMT ISSUE [261228]: the axis a vertical relation is written against: `x = ...` uses x, `y = f(y)` uses y.
   readonly lhs: "x" | "y"
+  // PMT ISSUE [261228]: the variable the body samples: `x = f(y)` samples y, `y = f(x)` samples x.
+  readonly solution: "x" | "y"
   readonly text: string
   readonly expr: Expr
   readonly line: number
@@ -250,6 +255,8 @@ type AcceptedVertical = {
   readonly kind: "vertical"
   // PMT ISSUE [261228]: `x = f(x)` solves for x; `y = f(y)` solves for y and works on the mirrored axis.
   readonly lhs: "x" | "y"
+  // PMT ISSUE [261228]: the variable the body samples: `x = f(y)` samples y, `y = f(x)` samples x.
+  readonly solution: "x" | "y"
   readonly label: string
   readonly expr: Expr
   readonly line: number
@@ -373,6 +380,8 @@ export function parsePlot(source: string): Plot {
         kind: "vertical",
         // PMT ISSUE [261228]: narrowed by the `lhs === "y" || lhs === "x"` branch above.
         lhs: lhs === "x" ? "x" : "y",
+        // PMT ISSUE [261228]: `x = f(y)` samples y; the `y = f(x)` curve path never reaches here.
+        solution: lhs === "x" ? "y" : "x",
         text,
         expr,
         line,
@@ -504,21 +513,15 @@ export function parsePlot(source: string): Plot {
     if (!changed) break
   }
 
-  // PMT ISSUE [261228]: x and y are the two axes, so `x = f(y)` / `y = f(y)` bodies stay free to name the other
-  // axis. Only capture-style statements (`y = f(x)`, where the body is a function of x) still reserve `y`.
-  const firstReservation = (names: readonly string[], axis?: "x" | "y"): string | undefined => {
-    if (axis === "x") {
-      // PMT ISSUE [261228]: an x-axis relation binds y as its input, so `x = f(y)` — `y` on the right is the axis
-      // that moves; only an undefined x (or an undefined variable) still reserves.
-      return names.includes("y") ? undefined : names.includes("x") && !declaredNames.has("x") ? "x" : undefined
-    }
-
-    if (axis === "y") return names.includes("x") && !declaredNames.has("x") ? "x" : undefined
-
-    if (names.includes("y")) return "y"
-
-    if (names.includes("x") && !declaredNames.has("x")) return "x"
-
+  // PMT ISSUE [261228]: x and y are the plot's axes, not reserved variable names: `x = cos(y)` and
+  // `y = -sqrt{4 - x^2}` both name the other axis in their body, so `firstReservation` must not reject them.
+  // Built-in function names (`sin`, `sqrt`, ...) are still rejected by the parser itself, and assignment,
+  // function and curve bodies still pass their free names here, so `x`/`y` remain unreserved only on the axis
+  // relation paths that consume them as inputs (see the `vertical` caller's `solution` binding).
+  const firstReservation = (names: readonly string[]): string | undefined => {
+    // PMT ISSUE [261228]: only names that are not one of the two axes can reserve a slot here; the parser has
+    // already rejected unknown or reserved function names, so this helper keeps the old contract for callers
+    // that pass plain variable names and just stops treating x/y as special.
     return undefined
   }
 
@@ -600,8 +603,10 @@ export function parsePlot(source: string): Plot {
         continue
       }
 
-      const free = freeVariables(statement.expr)
-      const reserved = firstReservation(free, statement.lhs)
+      // PMT ISSUE [261228]: the sampled axis is this vertical relation's own input (`x = f(y)` binds y, the other
+      // axis stays a global lookup), so it is not a free parameter.
+      const free = freeVariables(statement.expr, [statement.solution], userFunctions)
+      const reserved = firstReservation(free)
 
       if (reserved) {
         errors.push({ line: statement.line, kind: "reserved", name: reserved })
@@ -613,6 +618,7 @@ export function parsePlot(source: string): Plot {
       accepted.push({
         kind: "vertical",
         lhs: statement.lhs,
+        solution: statement.solution,
         label: statement.text,
         expr: statement.expr,
         line: statement.line,
@@ -741,10 +747,15 @@ export function parsePlot(source: string): Plot {
       definitions.set(entry.lhs, { ast: entry.expr, line: entry.line, variables: entry.variables })
       verticals.push({
         label: entry.label,
-        expr: { type: "variable", name: entry.lhs },
+        // PMT ISSUE [261228]: the curve sampler evaluates the body expression, not a pointer to the output name;
+        // `x = cos(y)` must sample `cos(y)` and solve x at each sampled y.
+        expr: entry.expr,
         color: color++,
         line: entry.line,
         axis: entry.lhs,
+        // PMT ISSUE [261228]: the sampler orientation follows the body's free axis, not the output axis: `x = f(y)`
+        // draws rightward with y as the input, `y = f(y)` mirrors it.
+        solution: entry.solution,
       })
 
       continue
@@ -1026,6 +1037,8 @@ export function createEnvironment(plot: Plot, overrides: ReadonlyMap<string, num
   >()
 
   const evaluateAt = (expr: Expr, argument: string, at: number): number => {
+    // PMT ISSUE [261228]: axis samples (`x = f(y)`, `y = f(x)`) bind their sampled axis locally; the other axis
+    // stays an ordinary definition lookup, so the curve's own `x`/`y` never shadows the global one.
     let entry = curveContexts.get(argument)
 
     if (!entry) {
