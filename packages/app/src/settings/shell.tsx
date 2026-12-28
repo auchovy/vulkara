@@ -282,7 +282,8 @@ function RootSettings() {
 
     if (view.type !== "root") return
 
-    if (view.tab === "experimental" && !experimentalSettingsAvailable) surface.open("general")
+    // PMT ISSUE [261228]: 实验页不可用时回退到默认设置页，默认页已改为外观。
+    if (view.tab === "experimental" && !experimentalSettingsAvailable) surface.open("appearance")
   })
 
   const selectServer = (server: ServerConnection.Any) => surface.selectServer(ServerConnection.key(server))

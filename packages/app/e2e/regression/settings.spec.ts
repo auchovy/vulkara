@@ -117,12 +117,16 @@ test("Ctrl+, opens settings as soon as the app loads", async ({ page }) => {
 
 test("a settings page survives refresh", async ({ page }) => {
   const { settings } = await open(page)
-  const appearance = settings.getByRole("tab", { name: "Appearance", exact: true })
-  await appearance.click()
-  await expect(page).toHaveURL("/settings?tab=appearance")
+  // PMT ISSUE [261228]: 默认根页面改为外观，刷新非默认页改用常规页验证。
+  const preferences = settings.getByRole("tab", { name: "Preferences", exact: true })
+  // PMT ISSUE [261228]: 默认根页面改为外观，常规页的地址带上 tab=general。
+  await preferences.click()
+  // PMT ISSUE [261228]: 默认根页面改为外观，常规页的地址带上 tab=general。
+  await expect(page).toHaveURL("/settings?tab=general")
   await page.reload()
-  await expect(appearance).toHaveAttribute("aria-selected", "true")
-  await expect(page).toHaveURL("/settings?tab=appearance")
+  await expect(preferences).toHaveAttribute("aria-selected", "true")
+  // PMT ISSUE [261228]: 默认根页面改为外观，常规页的地址带上 tab=general。
+  await expect(page).toHaveURL("/settings?tab=general")
 })
 
 test("Questions settings default independently of old Permissions settings and survive reload", async ({ page }) => {

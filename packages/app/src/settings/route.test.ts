@@ -5,8 +5,10 @@ const parse = (view: SettingsView) => parseSettingsView(new URL(settingsViewUrl(
 
 describe("settings route", () => {
   test("keeps root preferences at the canonical route", () => {
-    expect(settingsViewUrl({ type: "root", tab: "general" })).toBe("/settings")
-    expect(parseSettingsView("")).toEqual({ type: "root", tab: "general", server: undefined, subtab: undefined })
+    // PMT ISSUE [261228]: 默认根页面改为外观，规范地址 /settings 对应外观页。
+    expect(settingsViewUrl({ type: "root", tab: "appearance" })).toBe("/settings")
+    // PMT ISSUE [261228]: 默认根页面改为外观，无参数时解析到外观页。
+    expect(parseSettingsView("")).toEqual({ type: "root", tab: "appearance", server: undefined, subtab: undefined })
   })
 
   test("round trips root pages, the selected server, and project pages", () => {
@@ -116,9 +118,12 @@ describe("settings route", () => {
   })
 
   test("falls back for invalid scope and tab combinations", () => {
-    expect(parseSettingsView("?tab=unknown")).toEqual({ type: "root", tab: "general" })
-    expect(parseSettingsView("?project=%2Fwork&tab=extensions")).toEqual({ type: "root", tab: "general" })
-    expect(parseSettingsView("?tab=toString")).toEqual({ type: "root", tab: "general" })
+    // PMT ISSUE [261228]: 非法 tab 回退到默认根页面，默认页已改为外观。
+    expect(parseSettingsView("?tab=unknown")).toEqual({ type: "root", tab: "appearance" })
+    // PMT ISSUE [261228]: 非法 tab 回退到默认根页面，默认页已改为外观。
+    expect(parseSettingsView("?project=%2Fwork&tab=extensions")).toEqual({ type: "root", tab: "appearance" })
+    // PMT ISSUE [261228]: 非法 tab 回退到默认根页面，默认页已改为外观。
+    expect(parseSettingsView("?tab=toString")).toEqual({ type: "root", tab: "appearance" })
     expect(parseSettingsView("?tab=extensions&subtab=toString")).toEqual({
       type: "root",
       tab: "extensions",

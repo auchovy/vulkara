@@ -88,7 +88,8 @@ export function parseSettingsView(
   pluginTabs?: ReadonlySet<string>,
 ): SettingsView {
   const params = new URLSearchParams(search)
-  const tab = params.get("tab") ?? "general"
+  // PMT ISSUE [261228]: 用户要求打开设置页默认选中外观，因此无 tab 参数时默认解析到外观。
+  const tab = params.get("tab") ?? "appearance"
   const server = params.get("server") ?? undefined
   const project = params.get("project")
   const subtab = params.get("subtab")
@@ -117,7 +118,8 @@ export function parseSettingsView(
   if (!project && pluginTabs && isPluginTab(tab, pluginTabs))
     return { type: "root", tab, server, subtab: undefined, ...transient }
 
-  return { type: "root", tab: "general", ...transient }
+  // PMT ISSUE [261228]: 用户要求打开设置页默认选中外观，非法 tab 回退时也落到外观。
+  return { type: "root", tab: "appearance", ...transient }
 }
 
 export function settingsViewUrl(view: SettingsView) {
@@ -128,7 +130,8 @@ export function settingsViewUrl(view: SettingsView) {
   if (view.type === "project") params.set("project", view.project)
 
   // A server without a tab names the Servers page, so a root view with a server always names its tab.
-  if (view.tab !== "general" || (view.type === "root" && view.server)) params.set("tab", view.tab)
+  // PMT ISSUE [261228]: 默认根页面改为外观后，外观页的规范地址同为 /settings，不再写入 tab 参数。
+  if (view.tab !== "appearance" || (view.type === "root" && view.server)) params.set("tab", view.tab)
 
   if (view.tab === "extensions" && view.subtab) params.set("subtab", view.subtab)
   const search = params.toString()

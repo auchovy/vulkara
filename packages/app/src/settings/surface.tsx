@@ -192,7 +192,8 @@ export const { use: useSettingsSurface, provider: SettingsSurfaceProvider } = cr
           return true
         },
       },
-      open(tab: SettingsRootTab | SettingsPluginTab = "general") {
+      // PMT ISSUE [261228]: 用户要求打开设置页默认选中外观，因此未指定 tab 时打开外观页。
+      open(tab: SettingsRootTab | SettingsPluginTab = "appearance") {
         show({ type: "root", tab })
       },
       /** Shows another server on the per-server pages, staying on the current page. */

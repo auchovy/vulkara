@@ -343,15 +343,19 @@ test.describe("touch", () => {
       .getByRole("button", { name: "Settings", exact: true })
       .click()
     const settings = page.getByTestId("settings-screen")
-    const menu = settings.getByRole("button", { name: "Preferences", exact: true })
+    // PMT ISSUE [261228]: 默认根页面改为外观，移动端菜单初始选中外观页。
+    const menu = settings.getByRole("button", { name: "Appearance", exact: true })
     const panel = settings.getByRole("tabpanel")
-    await expect(settings.getByRole("heading", { name: "General", exact: true })).toBeVisible()
+    // PMT ISSUE [261228]: 默认根页面改为外观，页面标题初始为外观。
+    await expect(settings.getByRole("heading", { name: "Appearance", exact: true })).toBeVisible()
     await expect(page).toHaveURL("/settings")
     await expect(menu).toBeVisible()
     await menu.click()
-    await expect(page.getByRole("menuitemradio", { name: "Preferences", exact: true })).toBeChecked()
+    // PMT ISSUE [261228]: 默认根页面改为外观，移动端菜单初始选中外观页。
+    await expect(page.getByRole("menuitemradio", { name: "Appearance", exact: true })).toBeChecked()
     await page.keyboard.press("Escape")
-    await expect(page.getByRole("menuitemradio", { name: "Preferences", exact: true })).toBeHidden()
+    // PMT ISSUE [261228]: 默认根页面改为外观，移动端菜单初始选中外观页。
+    await expect(page.getByRole("menuitemradio", { name: "Appearance", exact: true })).toBeHidden()
     await expect(settings).toBeVisible()
     await menu.click()
     await page.getByRole("menuitemradio", { name: "Models", exact: true }).click()
