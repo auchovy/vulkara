@@ -197,7 +197,9 @@ const assistant = (
         {
           // PMT ISSUE [261228]: 旧消息正文里残留的标签一律剥掉，回放只保留纯正文。
           type: "text",
-          text: parseStepTitle(item.text, false).text,
+          // PMT ISSUE [261228]: 旧版本写下的 `<|STEP|>…</|STEP|>` 在 message 里原样保留；如果还有没闭合的
+          // 裸标签，也一并从历史里抹掉，否则模型会继续照抄它们。
+          text: parseStepTitle(item.text, false).text.replaceAll("<|STEP|>", "").replaceAll("</|STEP|>", ""),
           // Text can carry provider-bound state (e.g. Gemini thought signatures),
           // which is only replayable against the model that produced it.
           providerMetadata: reuseProviderMetadata ? providerMetadata(providerMetadataKey, item.native) : undefined,
