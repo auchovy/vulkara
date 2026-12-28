@@ -4,7 +4,8 @@ import { Message } from "@vulkara/ai/effect"
 // PMT ISSUE [261227]: 尾部 MAX_STEPS 注入必须经过上下文模块的字节预算裁决，不再无条件追加。
 import { Budget } from "@vulkara/context"
 import { and, desc, eq, inArray, sql } from "drizzle-orm"
-import { Cause, Effect, Exit, FiberMap, Layer } from "effect"
+// PMT ISSUE [261228]: narrow the guard revision from session metadata via Predicate.
+import { Cause, Effect, Exit, FiberMap, Layer, Predicate } from "effect"
 import { Database } from "../../database/database.js"
 import { Bus } from "../../bus.js"
 import { LocationLifecycle } from "../../location-lifecycle.js"
@@ -25,7 +26,8 @@ import { SessionModelTransport } from "../model-transport.js"
 import { SessionMessage } from "../message.js"
 import { SessionSchema } from "../schema.js"
 import { SessionStore } from "../store.js"
-import { SessionMessageTable } from "../sql.js"
+// PMT ISSUE [261228]: read session metadata for the per-session exploration guard switch.
+import { SessionMessageTable, SessionTable } from "../sql.js"
 import { SessionTitle } from "../title.js"
 import { toSessionError } from "../to-session-error.js"
 import { DrainResult, Service, type Interface } from "./index.js"
@@ -81,7 +83,10 @@ const layer = Layer.effect(
       let entering = true
       let stepped = input.stepped ?? false
       // PMT ISSUE [261227]: each drain keeps its own progress ledger so a turn cannot spin without results.
-      const guard = ExplorationGuard.create()
+      // PMT ISSUE [261228]: mutable so toggling the session switch resets the ledger before it can fire again.
+      let guard = ExplorationGuard.create()
+      // PMT ISSUE [261228]: tracks the toggle revision so every switch flip resets counters, even an off-then-on flip within one step.
+      let guardRevision: number | undefined
       const promotable = input.promotable ?? "input"
       if (!force && !continuing && !stepped) {
         const pending = yield* SessionInbox.nextPromotable(db, sessionID, "input")
@@ -230,14 +235,29 @@ const layer = Layer.effect(
       while (true) {
         const next = yield* advanceToStep()
         if (next._tag !== "Ready") return next
+        // PMT ISSUE [261228]: read the per-session guard switch from session metadata before every step so toggling takes effect mid-turn.
+        const guardSetting = yield* db
+          .select({ metadata: SessionTable.metadata })
+          .from(SessionTable)
+          .where(eq(SessionTable.id, sessionID))
+          .get()
+          .pipe(Effect.orDie)
+        const enabled = guardSetting?.metadata?.explorationGuard !== false
+        const revision = guardSetting?.metadata?.explorationGuardRev
+        const currentRevision = Predicate.isNumber(revision) ? revision : undefined
+        // PMT ISSUE [261228]: reset the ledger whenever the switch flips (or stays off) so stale counts never carry over.
+        if (!enabled || currentRevision !== guardRevision) {
+          guard = ExplorationGuard.create()
+          guardRevision = currentRevision
+        }
         // PMT ISSUE [261228]: deliver the live guard warning as a chronological system update on every request tail.
-        const result = yield* runStep(next.context, step, ExplorationGuard.reminder(guard))
+        const result = yield* runStep(next.context, step, enabled ? ExplorationGuard.reminder(guard) : undefined)
         continuing = result.needsContinuation
         stepped = true
         step++
         force = false
         entering = false
-        if (result.tools.length === 0) continue
+        if (result.tools.length === 0 || !enabled) continue
         // PMT ISSUE [261227]: judge progress by new tool results, workspace changes and context budget instead of read-only flags.
         const action = ExplorationGuard.observe(guard, {
           tools: result.tools,

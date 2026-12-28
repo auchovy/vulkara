@@ -137,6 +137,9 @@ export const dict = {
   "ui.promptInput.context": "上下文",
   "ui.promptInput.shell": "Shell 命令",
   "ui.promptInput.chooseAgent": "选择智能体",
+  // PMT ISSUE [261228]: composer toolbar labels for the per-session exploration guard switch.
+  "ui.promptInput.explorationGuard": "探索警告",
+  "ui.promptInput.explorationGuardTip": "连续探索警告：连续 8/16 步未修改文件时提醒，24 步后终止（仅当前会话）",
   "ui.promptInput.chooseModel": "选择模型",
   "ui.promptInput.chooseVariant": "选择模型变体",
   "ui.promptInput.send": "发送",

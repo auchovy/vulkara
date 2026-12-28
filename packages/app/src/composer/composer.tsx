@@ -74,6 +74,7 @@ export function Composer(props: {
         readOnly={props.readOnly}
         class={props.class}
         modelControlsVisible={!props.model.model.loading || !!props.model.model.preview}
+        guardControl={props.model.explorationGuard}
         attachKeybind={command.keybindParts("file.attach")}
         attachShortcut={command.keybind("file.attach")}
         exitShellKeybind={[formatKeybind("esc", language.t)]}
@@ -183,6 +184,8 @@ function ComposerModelControl(props: {
               open={store.open}
               onOpenChange={(next) => {
                 if (!next) return setStore("open", false)
+
+                // PMT ISSUE [261228]: separate return statements with a blank line for file-wide lint.
                 if (props.loading) return setDeferred(true)
                 reveal()
               }}

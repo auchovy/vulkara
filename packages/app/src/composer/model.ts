@@ -38,6 +38,11 @@ import { parseClientSlashCommand } from "./client-slash-command"
 
 export type ComposerModel = ComposerEditorModel & {
   readonly model: ComposerControls["model"]
+  // PMT ISSUE [261228]: per-session exploration guard state and toggle for the composer toolbar.
+  readonly explorationGuard?: {
+    readonly enabled: () => boolean
+    readonly onChange: (next: boolean) => void
+  }
 }
 
 const sendFailedTitle = {
@@ -611,6 +616,50 @@ export function createComposerModel(
   })
 
   Object.defineProperty(controller, "model", { get: () => adapter.controls().model })
+
+  // PMT ISSUE [261228]: expose the per-session exploration guard switch only once a session exists.
+  const guardSessionID = () => (adapter.kind === "active-session" ? adapter.session().id : options?.sessionID)
+
+  if (guardSessionID()) {
+    const explorationGuard = {
+      enabled: () => {
+        const id = guardSessionID()
+
+        return id ? data.session.get(id)?.metadata?.explorationGuard !== false : true
+      },
+      onChange: (next: boolean) => {
+        const id = guardSessionID()
+
+        if (!id) return
+
+        const current = data.session.get(id)
+        const revision = current?.metadata?.explorationGuardRev
+
+        // PMT ISSUE [261228]: bump a revision per flip so the running turn resets its guard counters on any toggle, not only off.
+        const metadata = {
+          ...current?.metadata,
+          explorationGuard: next,
+          explorationGuardRev: (Predicate.isNumber(revision) ? revision : 0) + 1,
+        }
+
+        if (current) data.session.remember({ ...current, metadata })
+
+        void serverSDK.api.session.update({ sessionID: id, metadata }).then(
+          () => {},
+          () => {
+            void data.session.sync(id).catch(() => {})
+
+            showToast({
+              variant: "error",
+              title: language.t("common.requestFailed"),
+            })
+          },
+        )
+      },
+    }
+
+    Object.defineProperty(controller, "explorationGuard", { value: explorationGuard })
+  }
 
   command.register("composer-editor", () => [
     {

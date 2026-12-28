@@ -24,6 +24,7 @@ import { Loader } from "@vulkara/ui/loader"
 import { ProviderModelIcon } from "@/providers/models/provider-group"
 import { useI18n } from "@vulkara/ui/context/i18n"
 import { Button } from "@vulkara/ui/button"
+import { Switch } from "@vulkara/ui/switch"
 import { Keybind } from "@vulkara/ui/keybind"
 import { Menu } from "@vulkara/ui/menu"
 import { MenuScroll } from "@vulkara/ui/menu-scroll"
@@ -86,6 +87,8 @@ export type ComposerEditorProps = {
   /** Rendered with the variant control, so the model chip can show and change the effort too. */
   modelControl?: (variant: ComposerSelectControl | undefined) => JSX.Element
   modelControlsVisible?: boolean
+  // PMT ISSUE [261228]: optional per-session exploration guard switch next to the agent chip.
+  guardControl?: { readonly enabled: () => boolean; readonly onChange: (next: boolean) => void }
   attachKeybind?: string[]
   attachShortcut?: string
   exitShellKeybind?: string[]
@@ -593,6 +596,23 @@ export function ComposerEditor(props: ComposerEditorProps) {
                     keybind={["Mod", "."]}
                     control={control}
                   />
+                )}
+              </Show>
+              {/* PMT ISSUE [261228]: keep the exploration guard toggle one click away beside Build/agent. */}
+              <Show when={props.guardControl}>
+                {(guard) => (
+                  <Tooltip placement="top" value={i18n.t("ui.promptInput.explorationGuardTip")}>
+                    <div data-slot="composer-exploration-guard" class="ms-1 flex h-7 shrink-0 items-center px-1.5">
+                      <Switch
+                        appearance="compact"
+                        checked={guard().enabled()}
+                        onChange={(next) => guard().onChange(next)}
+                        data-action="composer-exploration-guard"
+                      >
+                        {i18n.t("ui.promptInput.explorationGuard")}
+                      </Switch>
+                    </div>
+                  </Tooltip>
                 )}
               </Show>
               {/* The model chip owns the variant on desktop; touch layouts get the slider here. */}

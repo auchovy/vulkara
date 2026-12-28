@@ -414,6 +414,10 @@ const source = {
   "ui.promptInput.context": "Context",
   "ui.promptInput.shell": "Shell command",
   "ui.promptInput.chooseAgent": "Choose agent",
+  // PMT ISSUE [261228]: composer toolbar labels for the per-session exploration guard switch.
+  "ui.promptInput.explorationGuard": "Exploration guard",
+  "ui.promptInput.explorationGuardTip":
+    "Consecutive exploration guard: warns after 8 and 16 steps without file changes and stops at 24. Applies to this session only.",
   "ui.promptInput.chooseModel": "Choose model",
   "ui.promptInput.chooseVariant": "Choose model variant",
   "ui.promptInput.send": "Send",
