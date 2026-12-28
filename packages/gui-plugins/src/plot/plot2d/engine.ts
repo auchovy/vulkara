@@ -622,6 +622,8 @@ export function parsePlot(source: string): Plot {
         label: statement.text,
         expr: statement.expr,
         line: statement.line,
+        // PMT ISSUE [261228]: a vertical relation whose body names the sampled axis is a curve, not a constant, so
+        // it must not enter the constant-collapse path (`x = cos(y)` has no free parameters, it samples y).
         variables: free,
         range: statement.range,
       })
@@ -918,7 +920,10 @@ export function parsePlot(source: string): Plot {
 
     if (entry.variables.length > 0) continue
 
-    if (entry.kind === "vertical") addConstant(entry.lhs, entry.expr, entry.line, entry.range)
+    // PMT ISSUE [261228]: the curve samplers consume `x = f(y)` and `y = f(y)`; collapsing a body that names its
+    // sampled axis into a constant would append a `value` error for a curve that is fine.
+    if (entry.kind === "vertical" && entry.solution !== "y")
+      addConstant(entry.lhs, entry.expr, entry.line, entry.range)
 
     if (entry.kind === "assignment") addConstant(entry.name, entry.expr, entry.line, entry.range)
   }
