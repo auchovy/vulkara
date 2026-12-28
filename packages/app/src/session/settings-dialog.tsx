@@ -2,8 +2,11 @@ import type { SessionInfo } from "@vulkara/client/promise"
 import { useDialog } from "@vulkara/ui/context/dialog"
 import { Button } from "@vulkara/ui/button"
 import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitleGroup } from "@vulkara/ui/dialog"
+import { Switch } from "@vulkara/ui/switch"
 import { Textarea } from "@vulkara/ui/textarea"
 import { getFilename } from "@vulkara/util/path"
+// PMT ISSUE [261228]: narrow the guard revision read from session metadata via Predicate.
+import { Predicate } from "effect"
 import { useQueryClient } from "@tanstack/solid-query"
 import { Show } from "solid-js"
 import { createStore } from "solid-js/store"
@@ -21,7 +24,14 @@ export function SessionSettingsDialog(props: { server: ServerConnection.Key; ses
   const global = useGlobal()
   const servers = useServers()
   const queryClient = useQueryClient()
-  const [store, setStore] = createStore({ prompt: props.session.prompt ?? "", saving: false })
+
+  // PMT ISSUE [261228]: the exploration guard switch rides the draft and commits with the dialog's save button.
+  const [store, setStore] = createStore({
+    prompt: props.session.prompt ?? "",
+    explorationGuard: props.session.metadata?.explorationGuard !== false,
+    saving: false,
+  })
+
   const identity = () => sessionTitle(props.session.title) || language.t("session.settings.identity.untitled")
   const project = () => getFilename(props.session.location.directory)
 
@@ -38,17 +48,37 @@ export function SessionSettingsDialog(props: { server: ServerConnection.Key; ses
 
     if (!conn || !ctx) return
     const value = store.prompt.trim()
+    const current = ctx.data.session.get(props.session.id) ?? props.session
+    const previousGuard = current.metadata?.explorationGuard
+    const guardChanged = store.explorationGuard !== (previousGuard !== false)
+    const revision = current.metadata?.explorationGuardRev
+    const nextRevision = (Predicate.isNumber(revision) ? revision : 0) + 1
+
+    // PMT ISSUE [261228]: only touch the guard metadata when the switch changed, bumping its revision so a running turn resets counters.
+    const metadata = guardChanged
+      ? {
+          ...current.metadata,
+          explorationGuard: store.explorationGuard,
+          explorationGuardRev: nextRevision,
+        }
+      : current.metadata
+
+    // PMT ISSUE [261228]: build the update payload so metadata is only sent when the guard switch changed.
+    const update = guardChanged
+      ? { sessionID: props.session.id, prompt: value, metadata }
+      : { sessionID: props.session.id, prompt: value }
 
     setStore("saving", true)
     void ctx.sdk.api.session
-      .update({ sessionID: props.session.id, prompt: value })
+      .update(update)
       .then(() => {
-        const current = ctx.data.session.get(props.session.id) ?? props.session
-        ctx.data.session.remember({ ...current, prompt: value || undefined })
+        ctx.data.session.remember({ ...current, prompt: value || undefined, metadata })
         ctx.data.session.invalidate(props.session.id)
         void ctx.data.session.sync(props.session.id).catch(() => {})
         queryClient.setQueryData<SessionInfo[]>(["home-sessions", conn], (current) =>
-          current?.map((item) => (item.id === props.session.id ? { ...item, prompt: value || undefined } : item)),
+          current?.map((item) =>
+            item.id === props.session.id ? { ...item, prompt: value || undefined, metadata } : item,
+          ),
         )
         dialog.close()
       })
@@ -111,6 +141,25 @@ export function SessionSettingsDialog(props: { server: ServerConnection.Key; ses
           <p data-slot="session-settings-note" id="session-settings-prompt-note">
             {language.t("session.settings.prompt.description")}
           </p>
+        </div>
+        {/* PMT ISSUE [261228]: per-session exploration guard row sits below the prompt field, saved with the dialog. */}
+        <div data-slot="session-settings-setting">
+          <div data-slot="session-settings-setting-copy">
+            <label data-slot="session-settings-setting-title" for="session-settings-exploration-guard">
+              {language.t("session.settings.explorationGuard.title")}
+            </label>
+            <p data-slot="session-settings-setting-description" id="session-settings-exploration-guard-note">
+              {language.t("session.settings.explorationGuard.description")}
+            </p>
+          </div>
+          <div data-slot="session-settings-setting-control" data-action="session-settings-exploration-guard">
+            <Switch
+              id="session-settings-exploration-guard"
+              aria-describedby="session-settings-exploration-guard-note"
+              checked={store.explorationGuard}
+              onChange={(checked) => setStore("explorationGuard", checked)}
+            />
+          </div>
         </div>
       </DialogBody>
       <DialogFooter>

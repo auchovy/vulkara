@@ -74,7 +74,6 @@ export function Composer(props: {
         readOnly={props.readOnly}
         class={props.class}
         modelControlsVisible={!props.model.model.loading || !!props.model.model.preview}
-        guardControl={props.model.explorationGuard}
         attachKeybind={command.keybindParts("file.attach")}
         attachShortcut={command.keybind("file.attach")}
         exitShellKeybind={[formatKeybind("esc", language.t)]}

@@ -164,3 +164,43 @@
   color: var(--v2-text-text-muted);
   text-wrap: pretty;
 }
+
+/* The setting row below the editor: quiet copy on the left, the control on the right, hairline above instead of a card. */
+.session-settings-body [data-slot="session-settings-setting"] {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  min-width: 0;
+  padding-top: 16px;
+  border-top: var(--hairline) solid var(--v2-border-border-muted);
+}
+
+.session-settings-body [data-slot="session-settings-setting-copy"] {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.session-settings-body [data-slot="session-settings-setting-title"] {
+  font-size: 13px;
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-compact);
+  color: var(--v2-text-text-base);
+}
+
+.session-settings-body [data-slot="session-settings-setting-description"] {
+  margin: 0;
+  font-size: 12px;
+  line-height: var(--line-height-compact);
+  color: var(--v2-text-text-muted);
+  text-wrap: pretty;
+}
+
+.session-settings-body [data-slot="session-settings-setting-control"] {
+  display: flex;
+  align-items: center;
+  flex: none;
+  height: var(--line-height-compact);
+}

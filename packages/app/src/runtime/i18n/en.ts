@@ -49,6 +49,8 @@ export const dict = {
   "command.category.workspace": "Worktree",
   "command.category.settings": "Settings",
   "command.logs.export": "Export logs",
+  // PMT ISSUE [261228]: F1 截图命令的英文文案。
+  "command.screenshot.capture": "Capture screenshot",
 
   "theme.scheme.system": "System",
   "theme.scheme.light": "Light",
@@ -1688,6 +1690,10 @@ export const dict = {
   "session.settings.prompt.description":
     "Added to the system prompt of this session only, so it stays in effect however long the conversation gets.",
   "session.settings.prompt.placeholder": "How should the agent work in this session?",
+  // PMT ISSUE [261228]: copy for the per-session exploration guard switch in session settings.
+  "session.settings.explorationGuard.title": "Exploration guard",
+  "session.settings.explorationGuard.description":
+    "Warns after 8 and 16 consecutive steps without file changes and stops the turn at 24.",
   "session.delete.title": "Delete session",
   "session.delete.confirm":
     'Move session "{{name}}" to the trash? It will be deleted for good after seven days.',

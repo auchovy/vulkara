@@ -88,6 +88,8 @@ export const dict = {
   "command.category.workspace": "工作区",
   "command.category.settings": "设置",
   "command.logs.export": "导出日志",
+  // PMT ISSUE [261228]: F1 截图命令的中文文案。
+  "command.screenshot.capture": "截图并框选",
 
   "theme.scheme.system": "跟随系统",
   "theme.scheme.light": "浅色",
@@ -802,6 +804,9 @@ export const dict = {
   "session.settings.prompt.title": "会话提示词",
   "session.settings.prompt.description": "只加入这个会话的系统提示词，因此无论对话多长都不会失效。",
   "session.settings.prompt.placeholder": "希望智能体在这个会话里如何工作？",
+  // PMT ISSUE [261228]: copy for the per-session exploration guard switch in session settings.
+  "session.settings.explorationGuard.title": "连续探索警告",
+  "session.settings.explorationGuard.description": "连续 8 / 16 步未修改文件时提醒，24 步后终止本轮。",
   "session.delete.title": "删除会话",
   "session.delete.confirm": '把会话 "{{name}}" 移到回收站？7 天后将永久删除。',
   "session.delete.button": "删除会话",
