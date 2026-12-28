@@ -205,6 +205,25 @@ export function AnswerTimeline(props: {
     }, SAVE_DELAY)
   }
 
+  // A view that follows the newest content sits at the end, and its scroll handler does not report a position: the
+  // place to resume from is the bottom, not the mid-transcript row saved before the reader came back. Write it at
+  // once, so a reload right after reaching the end still resumes at the newest message.
+  const rememberBottom = () => {
+    if (holdPosition) return
+
+    const previous = lastPosition ?? savedPosition()
+
+    // Nothing remembered yet already opens at the newest content; only a stale mid-transcript record needs the switch.
+    if (!previous || previous.bottom) return
+
+    // PMT ISSUE [261228]: 跟随最新内容时记下底部位置，刷新后跟随最新消息到底部，而不是恢复旧的中间位置。
+    lastPosition = { key: previous.key, offset: previous.offset, bottom: true }
+
+    if (saveTimer !== undefined) clearTimeout(saveTimer)
+    saveTimer = undefined
+    flushPosition()
+  }
+
   // Every loaded row is in the document, so a reveal scrolls straight to its target.
   const reveal = (id: string, partID?: string) => {
     if (!viewport) return false
@@ -637,6 +656,15 @@ export function AnswerTimeline(props: {
       { defer: false },
     ),
   )
+
+  // PMT ISSUE [261228]: 进入底部跟随时同步记住底部位置；恢复中的激活由它自己的记忆位置决定，不由这里覆盖。
+  createRenderEffect(() => {
+    if (props.active?.() === false) return
+
+    if (!following() || restorePending()) return
+
+    rememberBottom()
+  })
 
   onMount(() => {
     props.setRevealMessage?.(reveal)
