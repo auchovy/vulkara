@@ -1,6 +1,8 @@
 ---
 name: Mind Map
 category: productivity
+# PMT ISSUE [261228]: 按用户反馈内置技能图标未生效，为 markmap 技能补充身份标 icon。
+icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="7" fill="#e07a2f"/><path d="M6.4 12H18M6.4 12L18 6M6.4 12L18 18" fill="none" stroke="#8a3d08" stroke-width="1.3" stroke-linecap="round"/><circle cx="6.4" cy="12" r="2.4" fill="#ffffff" stroke="#8a3d08" stroke-width="1.2"/><circle cx="18" cy="6" r="2" fill="#fff3e4" stroke="#8a3d08" stroke-width="1.2"/><circle cx="18" cy="12" r="2" fill="#fff3e4" stroke="#8a3d08" stroke-width="1.2"/><circle cx="18" cy="18" r="2" fill="#fff3e4" stroke="#8a3d08" stroke-width="1.2"/></svg>'
 description: "Use when the user asks for a mind map, brain map, outline diagram, or knowledge map in Vulkara. Covers the `markmap` code block syntax: Markdown outline nodes, frontmatter options, and limits."
 ---
 

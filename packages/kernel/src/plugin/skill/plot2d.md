@@ -1,6 +1,9 @@
 ---
 name: 2D Graph
 category: data
+# PMT ISSUE [261228]: 按用户反馈内置技能图标未生效，为 plot2d 技能补充身份标 icon。
+# PMT ISSUE [261228]: 按用户反馈原抛物线顶点过尖像三角形，改为圆润的半圆弧曲线。
+icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="7" fill="#2f7fe0"/><path d="M6.25 6.25v11.5h11.5" fill="none" stroke="#cfe3ff" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 16.5A5 5 0 0 1 17 16.5" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 description: "Use when the user asks to draw, plot, or visualize a 2D function, curve, or equation graph in Vulkara. Covers the `plot2d` code block syntax: LaTeX expressions, named functions, vertical lines, parameter sliders, points, and limits."
 ---
 

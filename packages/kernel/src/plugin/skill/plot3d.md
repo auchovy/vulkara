@@ -2,7 +2,8 @@
 name: 3D Graph
 category: data
 # PMT ISSUE [261228]: 按用户反馈内置技能图标未生效，为 plot3d 技能补充身份标 icon。
-icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="7" fill="#0d9488"/><circle cx="12" cy="12" r="6.5" fill="#d5faf2" stroke="#075e54" stroke-width="1.4"/><ellipse cx="12" cy="12" rx="6.5" ry="2.2" fill="none" stroke="#075e54" stroke-width="1.2"/><ellipse cx="12" cy="12" rx="2.6" ry="6.5" fill="none" stroke="#075e54" stroke-width="1.2"/></svg>'
+# PMT ISSUE [261228]: 按用户反馈回退到等轴测三面立方体版本。
+icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="7" fill="#0d9488"/><path d="M12 6L18 9L12 12L6 9Z" fill="#bff5ea" stroke="#075e54" stroke-width="1.3" stroke-linejoin="round"/><path d="M6 9L12 12L12 18L6 15Z" fill="#6fd8c6" stroke="#075e54" stroke-width="1.3" stroke-linejoin="round"/><path d="M12 12L18 9L18 15L12 18Z" fill="#3fb5a3" stroke="#075e54" stroke-width="1.3" stroke-linejoin="round"/></svg>'
 description: "Use when the user asks to draw, plot, or visualize a 3D surface or a function of two variables in Vulkara. Covers the `plot3d` code block syntax: surfaces, named multi-argument functions, space points, sliders, and limits."
 ---
 
