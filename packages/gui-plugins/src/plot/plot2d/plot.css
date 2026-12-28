@@ -108,8 +108,11 @@
 }
 
 /* PMT ISSUE [261225]: the standing row's number lines up with its taller input box. */
+/* PMT ISSUE [261228]: center the number with flex instead of a literal 36px line-height, keeping the file on the design scale. */
 [data-component="markdown-plot"] [data-slot="plot-item"][data-row="new"] [data-slot="plot-item-index"] {
-  line-height: 36px;
+  display: flex;
+  align-items: center;
+  height: 36px;
 }
 
 [data-component="markdown-plot"] [data-slot="plot-item-new"]:hover {
@@ -527,6 +530,101 @@
   backdrop-filter: var(--v2-material-blur-thick);
   -webkit-backdrop-filter: var(--v2-material-blur-thick);
   box-shadow: var(--v2-elevation-floating);
+}
+
+/* PMT ISSUE [261228]: the 3D timeline bar floats at the bottom of the graph with play/pause, scrubber, value and
+   speed; it keeps the same raised glass surface as the graph controls so it stays legible over a sheet. */
+[data-component="markdown-plot"] [data-slot="plot-timeline"] {
+  position: absolute;
+  bottom: 8px;
+  inset-inline-start: 50%;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: min(calc(100% - 16px), 360px);
+  padding: 2px 6px 2px 2px;
+  box-sizing: border-box;
+  border-radius: var(--radius-md);
+  background: var(--v2-material-surface-strong);
+  backdrop-filter: var(--v2-material-blur-thick);
+  -webkit-backdrop-filter: var(--v2-material-blur-thick);
+  box-shadow: var(--v2-elevation-floating);
+  transform: translateX(-50%);
+}
+
+/* PMT ISSUE [261228]: the play and pause marks are drawn with currentColor so the glyph follows the icon button's
+   hover and active states without adding a catalog icon for a single plot control. */
+[data-component="markdown-plot"] [data-slot="plot-timeline-glyph"] {
+  display: block;
+  width: 0;
+  height: 0;
+  margin-inline-start: 2px;
+  border-style: solid;
+  border-width: 6px 0 6px 9px;
+  border-color: transparent transparent transparent currentColor;
+}
+
+[data-component="markdown-plot"] [data-slot="plot-timeline-glyph"][data-kind="pause"] {
+  width: 10px;
+  height: 12px;
+  margin-inline-start: 0;
+  border-width: 0 3px;
+  border-color: currentColor;
+  box-sizing: border-box;
+}
+
+[data-component="markdown-plot"] [data-slot="plot-timeline-range"] {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--v2-text-text-accent);
+  cursor: pointer;
+}
+
+[data-component="markdown-plot"] [data-slot="plot-timeline-range"]:focus-visible {
+  outline: 2px solid var(--v2-border-border-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+[data-component="markdown-plot"] [data-slot="plot-timeline-value"] {
+  min-width: 40px;
+  color: var(--v2-text-text-muted);
+  font-family: var(--font-family-mono);
+  font-size: 12px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+[data-component="markdown-plot"] [data-slot="plot-timeline-speed"] {
+  flex: none;
+  min-width: 44px;
+  height: 20px;
+  padding: 0 6px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--v2-text-text-base);
+  font-family: var(--font-family-sans);
+  font-size: 12px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+[data-component="markdown-plot"] [data-slot="plot-timeline-speed"]:hover {
+  background: var(--v2-background-bg-layer-03);
+}
+
+[data-component="markdown-plot"] [data-slot="plot-timeline-speed"]:focus-visible {
+  outline: 2px solid var(--v2-border-border-focus);
+  outline-offset: -2px;
 }
 
 /* PMT ISSUE [261225]: native full screen drops the card frame; the panel and graph share the full height. */

@@ -188,6 +188,14 @@ export function PlotWorkspace<T extends PanelDocument, E>(props: PlotWorkspacePr
 
       if (!items || items.length === 0) return undefined
 
+      // PMT ISSUE [261228]: while the persisted rows still match the block source, keep returning undefined so
+      // `items()` stays on the stable source rows. Otherwise the first slider write swapped in freshly mapped draft
+      // rows and rebuilt the whole list, tearing down the slider mid-drag and hitching the first drag.
+      const sameRows =
+        items.length === sourceItems.length && items.every((item, index) => item.latex === sourceItems[index]?.latex)
+
+      if (sameRows) return undefined
+
       return items.map((item, index) => ({ id: `draft-${index}`, latex: item.latex }))
     },
     undefined,
