@@ -60,7 +60,8 @@ function operation<
 export const Operations = [
   operation(
     "status",
-    "Report which browser and profile webright uses, and start one only when no other browser is running. Call this first when webright.* cannot attach: it explains whether a browser is already open without a CDP port.",
+    // PMT ISSUE [261228]: 找不到可复用的可见 CDP 浏览器时改为启动专用可见 Chrome，status 描述同步更新。
+    "Report which browser and profile webright uses, reusing a visible CDP browser or starting its own dedicated visible Chrome when none can be reused. Call this first when webright.* cannot attach.",
     {},
     Schema.Struct({
       ready: Schema.Boolean,

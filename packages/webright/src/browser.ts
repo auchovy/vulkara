@@ -30,7 +30,6 @@ type OwnedProcess = {
 /** 浏览器运行时依赖的进程与端口探测能力；默认实现访问真实系统，测试可注入替身。 */
 type RuntimeDeps = {
   readonly probePorts: (profile: string) => Promise<number[]>
-  readonly runningBrowsers: () => Promise<string[]>
   readonly chromePath: () => string | undefined
   readonly startChrome: (
     chrome: string,
@@ -120,12 +119,10 @@ async function start(state: State) {
   }
   const existing = await connectExisting(state, chromium)
   if (existing) return existing
-  // Attaching to a browser the user already has open is always preferred. Only when nothing at all is running may
-  // this tool start its own Chrome: a second Chrome window appearing behind the user's back is not acceptable.
-  // A process this tool started but could no longer drive is stale: clean it up before judging what is running.
+  // PMT ISSUE [261228]: 可复用的端点是用户可见的窗口；用户已开的普通 Chrome 没开调试端口时也不能阻塞，
+  // 改为启动自己的专用可见 Chrome（独立 profile），不碰用户已有的浏览器。
+  // A process this tool started but could no longer drive is stale: clean it up before starting another one.
   await releaseOwned(state)
-  const running = await state.deps.runningBrowsers()
-  if (running.length > 0) throw blocked(running)
   const chrome = state.deps.chromePath()
   if (!chrome)
     throw new Error(
@@ -135,7 +132,8 @@ async function start(state: State) {
   const { port, owned } = await state.deps.startChrome(chrome, state.profile, state.options.headless === true)
   try {
     const browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`)
-    state.note = `No browser was running on this machine, so an isolated Chrome was started (profile ${state.profile}, debugging port ${port}).`
+    // PMT ISSUE [261228]: 现在没有可复用的可见浏览器也会启动专用 Chrome，说明改成「没有找到可复用的窗口」。
+    state.note = `No reusable visible browser was found, so an isolated Chrome was started (profile ${state.profile}, debugging port ${port}).`
     return await adopt(state, browser, `chrome-cdp:${port}`, owned)
   } catch (error) {
     await owned.stop()
@@ -232,129 +230,6 @@ async function probeAll(ports: number[]) {
     reachable.push(...results.filter((port): port is number => port !== undefined))
   }
   return reachable
-}
-
-/** Process names of the browsers we look for before deciding that no browser is running at all. */
-const BROWSER_PROCESSES: Record<string, string[]> = {
-  darwin: [
-    "Google Chrome",
-    "Google Chrome Canary",
-    "Chromium",
-    "Microsoft Edge",
-    "Brave Browser",
-    "Brave Browser Beta",
-    "Arc",
-    "Safari",
-    "firefox",
-    "Firefox",
-    "Opera",
-    "Vivaldi",
-  ],
-  win32: ["chrome.exe", "msedge.exe", "brave.exe", "chromium.exe", "firefox.exe", "opera.exe", "vivaldi.exe"],
-  linux: [
-    "google-chrome",
-    "google-chrome-stable",
-    "chromium",
-    "chromium-browser",
-    "microsoft-edge",
-    "brave-browser",
-    "firefox",
-    "opera",
-  ],
-}
-
-/** Browsers the user already has open, by process name. Empty means the desktop has no browser at all. */
-export async function runningBrowsers() {
-  const key = platform() === "darwin" ? "darwin" : platform() === "win32" ? "win32" : "linux"
-  const names = BROWSER_PROCESSES[key] ?? []
-  if (key === "win32") {
-    // PMT ISSUE [261228]: tasklist 只有进程名，分不出 headless 实例；读命令行过滤没有可见窗口的进程。
-    const output = await run("powershell", [
-      "-NoProfile",
-      "-Command",
-      "Get-CimInstance Win32_Process | ForEach-Object { $_.Name + [char]9 + $_.CommandLine }",
-    ])
-    if (output === undefined) {
-      // PMT ISSUE [261228]: PowerShell 不可用时保守退回 tasklist，宁可认为浏览器在运行，也不在用户背后另起窗口。
-      const fallback = await run("tasklist", ["/NH"])
-      return names.filter((name) => fallback?.toLowerCase().includes(name.toLowerCase()) === true)
-    }
-    const found = new Set<string>()
-    for (const line of output.split(/\r?\n/u)) {
-      const [name, command = ""] = line.split("\t")
-      const processName = name?.toLowerCase()
-      if (processName === undefined || !names.includes(processName) || headless(command)) continue
-      found.add(processName)
-    }
-    return [...found]
-  }
-  const found = await Promise.all(
-    names.map(async (name) => {
-      const pids = await run("pgrep", ["-x", name])
-      if (pids === undefined) return undefined
-      // PMT ISSUE [261228]: 无头预览/测试进程与用户浏览器同名，必须看命令行，不能仅凭 pgrep 命中就视为用户已开的窗口。
-      const visible = await Promise.all(
-        pids
-          .trim()
-          .split(/\s+/u)
-          .filter((pid) => pid.length > 0)
-          .map(async (pid) => {
-            const command = await run("ps", ["-ww", "-p", pid, "-o", "command="])
-            return command !== undefined && !headless(command)
-          }),
-      )
-      return visible.some(Boolean) ? name : undefined
-    }),
-  )
-  return found.filter((name): name is string => name !== undefined)
-}
-
-/** 命令行里声明了无头模式的浏览器没有用户可见窗口，不算用户已经打开的浏览器。 */
-function headless(command: string) {
-  return /(?:^|\s)(?:--headless(?:=|\s|$)|-headless(?:\s|$))/u.test(command)
-}
-
-/** 进程探测命令的等待上限，防止卡住的 pgrep/tasklist 拖住启动流程。 */
-const RUN_TIMEOUT_MS = 10_000
-
-function run(command: string, args: string[]) {
-  return new Promise<string | undefined>((resolve) => {
-    let settled = false
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const finish = (value: string | undefined) => {
-      if (settled) return
-      settled = true
-      if (timer !== undefined) clearTimeout(timer)
-      resolve(value)
-    }
-    const child = spawn(command, args, { stdio: ["ignore", "pipe", "ignore"], windowsHide: true })
-    let output = ""
-    child.stdout?.on("data", (chunk) => (output += chunk))
-    child.on("error", () => finish(undefined))
-    child.on("close", (code) => finish(code === 0 ? output : undefined))
-    timer = setTimeout(() => {
-      try {
-        child.kill("SIGKILL")
-      } catch {
-        // 进程可能已退出。
-      }
-      finish(undefined)
-    }, RUN_TIMEOUT_MS)
-  })
-}
-
-/**
- * Never start a second browser behind the user's back, and never kill the one they already own. A browser without a
- * debugging port cannot be driven over CDP, so the only honest answer is an error that says how to fix it.
- */
-function blocked(running: string[]) {
-  return new Error(
-    `Detected ${running.join(", ")}, but it is not listening on a CDP debugging port, so it cannot be taken over. ` +
-      "webright will not start another Chrome instance and will not close your browser. " +
-      "Restart Chrome with a separate user data directory and --remote-debugging-port=9222 (for example " +
-      `open -na "Google Chrome" --args --user-data-dir=/tmp/webright-cdp --remote-debugging-port=9222), ` +
-      "or configure that endpoint as the `cdp` option and retry.",
-  )
 }
 
 async function adopt(state: State, browser: CdpBrowser, channel: string, owned?: OwnedProcess) {
@@ -1167,7 +1042,6 @@ async function locator(state: State, id: number, ref: string) {
 
 const defaultDeps: RuntimeDeps = {
   probePorts: probeConfiguredPorts,
-  runningBrowsers: runningBrowsers,
   chromePath,
   startChrome,
 }

@@ -170,7 +170,6 @@ test("stops an owned browser when adopting a different existing endpoint", async
     { profile },
     {
       probePorts: async () => probed,
-      runningBrowsers: async () => [],
       chromePath: () => "/fake/chrome",
       startChrome: async () => {
         starts += 1
