@@ -4,15 +4,41 @@ import type { Plugin } from "vite"
 // HTML document request with a plain "Bundling in progress" page. The middleware that serves it is registered
 // after every configureServer hook, so a post hook here runs in front of it and only has to answer while the
 // bundle is missing; once it has output, the request falls through to Vite and the real app index.html.
+//
+// The page follows the scheme the app already stores (`vulkara-color-scheme`) the same way the real index.html
+// does, so a light-mode window never flashes dark while it compiles.
 const FALLBACK_PAGE = `<!doctype html>
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Vulkara · 正在编译</title>
+    <script>
+      (function () {
+        var scheme = localStorage.getItem("vulkara-color-scheme") || "system"
+        var isDark = scheme === "dark" || (scheme === "system" && matchMedia("(prefers-color-scheme: dark)").matches)
+        document.documentElement.dataset.colorScheme = isDark ? "dark" : "light"
+      })()
+    </script>
     <style>
       :root {
-        color-scheme: dark;
+        --page-bg: #f7f7f8;
+        --text-color: #1d1d1f;
+        --muted-color: rgba(29, 29, 32, 0.5);
+        --hairline: rgba(29, 29, 32, 0.08);
+        --accent: #c2791c;
+        --accent-glow: rgba(194, 121, 28, 0.35);
+        --orbit: rgba(29, 29, 32, 0.55);
+      }
+
+      :root[data-color-scheme="dark"] {
+        --page-bg: #0b0c0e;
+        --text-color: #e8e9ec;
+        --muted-color: rgba(232, 233, 236, 0.5);
+        --hairline: rgba(232, 233, 236, 0.08);
+        --accent: #e8a23b;
+        --accent-glow: rgba(232, 162, 59, 0.55);
+        --orbit: rgba(232, 233, 236, 0.7);
       }
 
       * {
@@ -30,8 +56,8 @@ const FALLBACK_PAGE = `<!doctype html>
         align-items: center;
         justify-content: center;
         overflow: hidden;
-        background: #0b0c0e;
-        color: #e8e9ec;
+        background: var(--page-bg);
+        color: var(--text-color);
         font-family: "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
       }
 
@@ -57,7 +83,7 @@ const FALLBACK_PAGE = `<!doctype html>
         position: absolute;
         inset: 0;
         border-radius: 50%;
-        border: 1px solid rgba(232, 233, 236, 0.08);
+        border: 1px solid var(--hairline);
       }
 
       .ring::after {
@@ -66,8 +92,8 @@ const FALLBACK_PAGE = `<!doctype html>
         inset: -1px;
         border-radius: 50%;
         border: 1px solid transparent;
-        border-block-start-color: #e8a23b;
-        filter: drop-shadow(0 0 12px rgba(232, 162, 59, 0.55));
+        border-block-start-color: var(--accent);
+        filter: drop-shadow(0 0 12px var(--accent-glow));
         animation: orbit 2.4s cubic-bezier(0.65, 0, 0.35, 1) infinite;
       }
 
@@ -76,7 +102,7 @@ const FALLBACK_PAGE = `<!doctype html>
       }
 
       .ring:nth-child(2)::after {
-        border-block-start-color: rgba(232, 233, 236, 0.7);
+        border-block-start-color: var(--orbit);
         animation-duration: 1.6s;
         animation-direction: reverse;
       }
@@ -86,7 +112,7 @@ const FALLBACK_PAGE = `<!doctype html>
       }
 
       .ring:nth-child(3)::after {
-        border-block-start-color: #e8a23b;
+        border-block-start-color: var(--accent);
         animation-duration: 3.2s;
       }
 
@@ -94,10 +120,10 @@ const FALLBACK_PAGE = `<!doctype html>
         inline-size: 10px;
         block-size: 10px;
         border-radius: 50%;
-        background: #e8a23b;
+        background: var(--accent);
         box-shadow:
-          0 0 0 6px rgba(232, 162, 59, 0.12),
-          0 0 32px rgba(232, 162, 59, 0.85);
+          0 0 0 6px var(--accent-glow),
+          0 0 32px var(--accent-glow);
         animation: pulse 1.8s ease-in-out infinite;
       }
 
@@ -109,7 +135,7 @@ const FALLBACK_PAGE = `<!doctype html>
         block-size: 6px;
         margin: -3px;
         border-radius: 50%;
-        background: #e8e9ec;
+        background: var(--text-color);
         animation: spin 3.6s linear infinite;
       }
 
@@ -132,7 +158,7 @@ const FALLBACK_PAGE = `<!doctype html>
       p {
         margin: 0;
         max-inline-size: 26ch;
-        color: rgba(232, 233, 236, 0.5);
+        color: var(--muted-color);
         font-size: 13px;
         line-height: 22px;
       }
@@ -142,7 +168,7 @@ const FALLBACK_PAGE = `<!doctype html>
         block-size: 2px;
         overflow: hidden;
         border-radius: 2px;
-        background: rgba(232, 233, 236, 0.08);
+        background: var(--hairline);
       }
 
       .bar::after {
@@ -151,7 +177,7 @@ const FALLBACK_PAGE = `<!doctype html>
         inline-size: 40%;
         block-size: 100%;
         border-radius: inherit;
-        background: linear-gradient(90deg, transparent, #e8a23b);
+        background: linear-gradient(90deg, transparent, var(--accent));
         animation: slide 1.8s cubic-bezier(0.45, 0, 0.25, 1) infinite;
       }
 
@@ -255,6 +281,7 @@ export function bundlingFallback(): Plugin {
 
           res.statusCode = 200
           res.setHeader("Content-Type", "text/html; charset=utf-8")
+          res.setHeader("Cache-Control", "no-store")
           res.end(FALLBACK_PAGE)
         })
       }
