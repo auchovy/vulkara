@@ -1,6 +1,7 @@
 export * as PluginHost from "./host.js"
 
 import { Plugin } from "@vulkara/vkx/effect"
+import type { AgentDefinition } from "@vulkara/vkx/effect"
 import type { IntegrationMethodRegistration } from "@vulkara/vkx/effect/integration"
 import { EventManifest } from "@vulkara/schema/event-manifest"
 import type { Event } from "@vulkara/schema/event"
@@ -35,6 +36,7 @@ import { AbsolutePath, type DeepMutable } from "../schema.js"
 import { Skill } from "../skill.js"
 import { SkillLocal } from "../skill/local.js"
 import { Tool } from "../tool.js"
+import { effectiveName } from "../tool/runtime.js"
 import { Workspace } from "../workspace.js"
 import { Vcs } from "../vcs.js"
 import { WebSearch } from "../websearch.js"
@@ -62,6 +64,66 @@ const isRpcType = (type: string): type is RpcEvent["type"] => type.startsWith("r
 const isRpcEvent = (event: Event.Payload): event is RpcEvent => isRpcType(event.type)
 const isPublicEvent = (event: Event.Payload): event is EventManifest.ServerEvent | RpcEvent =>
   EventManifest.isServer(event) || isRpcEvent(event)
+// PMT ISSUE [261228]: register a dedicated agent, its namespaced tools, whitelist and permission boundary together.
+export const defineAgent = (input: AgentDefinition, agents: Agent.Interface, tools: Tool.Interface) =>
+  Effect.gen(function* () {
+    const id = Agent.ID.make(input.id)
+    const dedicated = (input.tools ?? []).map((tool) => {
+      // PMT ISSUE [261228]: every dedicated tool lives in the agent's namespace so names never collide across agents.
+      const registered = {
+        ...tool,
+        options: { ...tool.options, namespace: input.id },
+      }
+      const name = effectiveName(registered)
+      // PMT ISSUE [261228]: derive the gating action from the source tool because spreading an empty options yields no permission key.
+      return { registered, name, action: tool.options?.permission ?? name }
+    })
+    const available = yield* tools.list()
+    // PMT ISSUE [261228]: shared tools keep their global names and contribute the permission action that gates them.
+    const shared = (input.shared ?? []).map((name) => ({
+      name,
+      action: available.find((tool) => tool.id === name)?.options?.permission ?? name,
+    }))
+    const cleanups: Array<Effect.Effect<void>> = []
+    if (dedicated.length > 0) {
+      const registration = yield* tools.transform((editor) => {
+        editor.namespace({
+          name: input.id,
+          description: input.description ?? input.name ?? input.id,
+        })
+        for (const { registered } of dedicated) editor.add(registered)
+      })
+      cleanups.push(registration.dispose)
+    }
+    const registration = yield* agents.transform((editor) => {
+      editor.update(id, (agent) => {
+        agent.name = Agent.Name.make(input.name ?? input.id)
+        if (input.description !== undefined) agent.description = input.description
+        if (input.system !== undefined) agent.system = input.system
+        if (input.model !== undefined) agent.model = input.model
+        agent.mode = input.mode ?? "primary"
+        agent.hidden = input.hidden ?? true
+        if (input.color !== undefined) agent.color = input.color
+        if (input.steps !== undefined) agent.steps = input.steps
+        if (input.codemode !== undefined) agent.codemode = input.codemode
+        // PMT ISSUE [261228]: the whitelist is the only set of tools this agent can see.
+        agent.tools = [...dedicated.map(({ name }) => name), ...shared.map(({ name }) => name)]
+        // PMT ISSUE [261228]: deny everything by default, then allow only this agent's tools and Code Mode itself.
+        const permissions: Permission.Rule[] = [{ action: "*", resource: "*", effect: "deny" }]
+        for (const { action } of [...dedicated, ...shared])
+          permissions.push({ action, resource: "*", effect: "allow" })
+        if (input.codemode?.enabled !== false)
+          permissions.push({ action: "execute", resource: "*", effect: "allow" })
+        permissions.push(...(input.permissions ?? []))
+        agent.permissions = permissions
+      })
+    })
+    cleanups.push(registration.dispose)
+    return {
+      dispose: Effect.forEach(cleanups, (dispose) => dispose, { discard: true }),
+    }
+  })
+
 export const make = Effect.fn("PluginHost.make")(function* (
   plugin: Pick<Interface, "list">,
   pluginID: string,
@@ -206,6 +268,8 @@ export const make = Effect.fn("PluginHost.make")(function* (
         if (ref && !isCurrentLocation(ref)) return listAgents(ref)
         return response(agents.list())
       },
+      // PMT ISSUE [261228]: define a dedicated agent with its own instructions, tool whitelist and Code Mode policy.
+      define: (input) => defineAgent(input, agents, tools),
       reload: agents.reload,
       transform: (callback) =>
         agents.transform((editor) => {

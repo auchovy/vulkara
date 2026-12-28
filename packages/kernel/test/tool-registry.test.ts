@@ -716,7 +716,8 @@ describe("Tool", () => {
       expect(available.definitions.map((tool) => tool.name)).toEqual(["execute"])
       expect(available.codeModeCatalog?.tools).toEqual([])
 
-      const denied = yield* service.snapshot([{ action: "execute", resource: "*", effect: "deny" }])
+      // PMT ISSUE [261228]: snapshots take their permission rules inside SnapshotOptions.
+      const denied = yield* service.snapshot({ permissions: [{ action: "execute", resource: "*", effect: "deny" }] })
       expect(denied.definitions).toEqual([])
       expect(denied.codeModeCatalog).toBeUndefined()
     }),
@@ -729,12 +730,16 @@ describe("Tool", () => {
       yield* transform(service, { bash: make() }, { codemode: false })
       const denyExecute: Permission.Ruleset = [{ action: "execute", resource: "*", effect: "deny" }]
 
-      const snapshot = yield* service.snapshot(denyExecute)
+      // PMT ISSUE [261228]: snapshots take their permission rules inside SnapshotOptions.
+      const snapshot = yield* service.snapshot({ permissions: denyExecute })
       expect(snapshot.definitions.map((tool) => tool.name)).toEqual(["bash", "mcp_lookup"])
       expect(snapshot.codeModeCatalog).toBeUndefined()
       expect((yield* snapshot.execute(call("mcp_lookup"))).output).toEqual({ text: "mcp_lookup" })
 
-      const hidden = yield* service.snapshot([...denyExecute, { action: "mcp_lookup", resource: "*", effect: "deny" }])
+      // PMT ISSUE [261228]: snapshots take their permission rules inside SnapshotOptions.
+      const hidden = yield* service.snapshot({
+        permissions: [...denyExecute, { action: "mcp_lookup", resource: "*", effect: "deny" }],
+      })
       expect(hidden.definitions.map((tool) => tool.name)).toEqual(["bash"])
       expect(yield* hidden.execute(call("mcp_lookup")).pipe(Effect.flip)).toBeInstanceOf(Tool.Error)
     }),

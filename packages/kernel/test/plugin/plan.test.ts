@@ -50,6 +50,8 @@ const run = Effect.fnUntraced(function* (events: ReadonlyArray<SessionEvent.Agen
       agent: {
         get: () => Effect.die("unused agent.get"),
         list: () => Effect.die("unused agent.list"),
+        // PMT ISSUE [261228]: the host context now includes dedicated agent registration.
+        define: () => Effect.die("unused agent.define"),
         reload: () => Effect.die("unused agent.reload"),
         transform: (callback) => {
           callback({

@@ -78,9 +78,12 @@ export type Inventory = {
 }
 
 // Invariant model-facing guidance; the changing tool catalog is delivered through Instructions.
-const description = [
-  "Run JavaScript in a confined Code Mode runtime to script tool calls and HTTP requests and compose their results.",
-  "`fetch` is available for HTTP requests. Imports, direct filesystem access, and timers are unavailable: there is no `setTimeout` or sleep. All other external access goes through `tools`.",
+// PMT ISSUE [261228]: the tool description must match the agent's fetch policy so a restricted agent is not told fetch exists.
+const describe = (fetch: boolean) => [
+  `Run JavaScript in a confined Code Mode runtime to script tool calls${fetch ? " and HTTP requests" : ""} and compose their results.`,
+  fetch
+    ? "`fetch` is available for HTTP requests. Imports, direct filesystem access, and timers are unavailable: there is no `setTimeout` or sleep. All other external access goes through `tools`."
+    : "`fetch` is unavailable for this agent. Imports, direct filesystem access, and timers are unavailable: there is no `setTimeout` or sleep. All other external access goes through `tools`.",
   "Within `{ code }`, the only callable tools are those explicitly listed in the Code Mode catalog instructions or returned by the `search` function. Inside `{ code }`, ignore tools shown outside the Code Mode catalog. They are not available in the Code Mode runtime.",
   "Tools outside the Code Mode catalog are native tools. Call them directly in the same response, not through `tools` inside `{ code }`: `tools.shell(...)` and similar native names always fail with `Unknown tool`.",
   'Call tools through `tools` using only exact paths and signatures from the catalog. Do not infer or normalize tool names; preserve bracket notation such as `tools.<namespace>["tool-name"](input)`.',
@@ -95,11 +98,14 @@ export const create = (
   // Native tools stay outside this inventory, so a program that reaches them by name gets a
   // diagnostic that says how to call them instead of a dead-end "Unknown tool".
   nativeTools: ReadonlySet<string> = new Set(),
+  // PMT ISSUE [261228]: agents with codemode.fetch: false get a runtime without the fetch extension.
+  fetch = true,
 ) => {
   return {
     name: "execute",
     icon: "tool-shell",
-    description,
+    // PMT ISSUE [261228]: render the Code Mode description for this agent's fetch grant.
+    description: describe(fetch),
     input: CodeMode.Input,
     output: ExecuteOutput,
     execute: ({ code }, context) =>
@@ -129,7 +135,8 @@ export const create = (
               yield* Effect.sleep(wait).pipe(Effect.andThen(lock.withPermit(publish)), Effect.forkIn(scope))
             }),
           )
-        const result = yield* runtime(inventory)
+        // PMT ISSUE [261228]: execute against the runtime with this agent's fetch policy.
+        const result = yield* runtime(inventory, fetch)
           .execute(code)
           .pipe(
             Effect.provideService(Run, {
@@ -278,18 +285,27 @@ function renderCatalog(root: CatalogNode): ReadonlyArray<CodeModeCatalog.Tool | 
 
 // Inventories are immutable snapshots, so tool definitions, schemas, and the search index are built
 // once per inventory and shared by its catalog and every execution.
-const runtimes = new WeakMap<Inventory, CodeMode.Runtime<Run | CodeModeExecution.Service | Permission.Service>>()
+// PMT ISSUE [261228]: cache runtimes by inventory and fetch policy because the same inventory can serve agents with different fetch grants.
+const runtimes = new WeakMap<
+  Inventory,
+  Array<{ readonly fetch: boolean; readonly runtime: CodeMode.Runtime<Run | CodeModeExecution.Service | Permission.Service> }>
+>()
 
-function runtime(inventory: Inventory) {
-  const cached = runtimes.get(inventory)
-  if (cached) return cached
+// PMT ISSUE [261228]: the catalog only reads tool definitions, so it can reuse the default fetch-enabled runtime.
+function runtime(inventory: Inventory, fetch = true) {
+  const cached = runtimes.get(inventory)?.find((item) => item.fetch === fetch)
+  if (cached) return cached.runtime
   const tools = inventoryTools(inventory)
-  const created = CodeMode.make<typeof tools, [typeof CodeModeFetch.extension]>({
+  // PMT ISSUE [261228]: only attach the fetch extension when the selecting agent allows it.
+  const extensions: ReadonlyArray<typeof CodeModeFetch.extension> = fetch ? [CodeModeFetch.extension] : []
+  const created = CodeMode.make({
     tools,
-    extensions: [CodeModeFetch.extension],
+    extensions,
     hooks: runHooks,
   })
-  runtimes.set(inventory, created)
+  const entries = runtimes.get(inventory) ?? []
+  entries.push({ fetch, runtime: created })
+  runtimes.set(inventory, entries)
   return created
 }
 

@@ -1,5 +1,6 @@
 export * as Plugin from "./plugin.js"
 export type { StorageEntry, StorageScanOptions, StorageScanResult } from "../storage.js"
+export type { AgentDefinition } from "./agent.js"
 export type { MemoryDomain, MemoryEntry } from "./memory.js"
 
 export { Agent } from "@vulkara/schema/agent"

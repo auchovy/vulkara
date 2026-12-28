@@ -57,6 +57,8 @@ export function host(overrides: Overrides = {}): Plugin.Context {
     agent: overrides.agent ?? {
       get: () => Effect.die("unused agent.get"),
       list: () => Effect.die("unused agent.list"),
+      // PMT ISSUE [261228]: the host context now includes dedicated agent registration.
+      define: () => Effect.die("unused agent.define"),
       transform: () => Effect.die("unused agent.transform"),
       reload: () => Effect.die("unused agent.reload"),
     },
@@ -265,6 +267,8 @@ export function agentHost(agent: Agent.Interface): Plugin.Context["agent"] {
         ),
       ),
     list: () => Effect.die("unused agent.list"),
+    // PMT ISSUE [261228]: agentHost mirrors the host context including dedicated agent registration.
+    define: () => Effect.die("unused agent.define"),
     reload: agent.reload,
     transform: (callback) =>
       agent.transform((editor) =>
@@ -551,6 +555,9 @@ function agentInfo(value: Agent.Info) {
       body: { ...value.request.body },
     },
     permissions: value.permissions.map((permission) => ({ ...permission })),
+    // PMT ISSUE [261228]: Agent.Info owns a tool whitelist, so the mutable copy must own its array too.
+    tools: value.tools?.map((tool) => tool),
+    codemode: value.codemode && { ...value.codemode },
   }
 }
 

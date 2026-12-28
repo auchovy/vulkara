@@ -1,5 +1,6 @@
 export type { PluginOptions } from "../options.js"
 export type { StorageEntry, StorageScanOptions, StorageScanResult } from "../storage.js"
+export type { AgentDefinition } from "./agent.js"
 export type { MemoryDomain, MemoryEntry } from "./memory.js"
 export * as Plugin from "./plugin.js"
 

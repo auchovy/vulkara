@@ -124,7 +124,8 @@ const run = (registry: Tool.Interface, name: string, input: unknown, session = s
 
 /** Calls a tool directly, as a model does when Code Mode is denied, and returns the text it reads. */
 const direct = (registry: Tool.Interface, name: string, input: unknown) =>
-  registry.snapshot([{ action: "execute", resource: "*", effect: "deny" }]).pipe(
+  // PMT ISSUE [261228]: snapshots take their permission rules inside SnapshotOptions.
+  registry.snapshot({ permissions: [{ action: "execute", resource: "*", effect: "deny" }] }).pipe(
     Effect.flatMap((tools) =>
       tools.execute({
         sessionID,

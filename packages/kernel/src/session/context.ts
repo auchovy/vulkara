@@ -165,7 +165,12 @@ const layer = Layer.effect(
       const permissions = Permission.merge(agent.info.permissions, session.permissions ?? [])
       const loaded = yield* Effect.all(
         {
-          tools: registry.snapshot(permissions),
+          // PMT ISSUE [261228]: snapshots honor the agent's tool whitelist and Code Mode capabilities, not only permissions.
+          tools: registry.snapshot({
+            permissions,
+            tools: agent.info.tools,
+            codemode: agent.info.codemode,
+          }),
           builtins: builtins.load({ id: session.id }),
           discovery: discovery.load(),
           skills: skillInstructions.load(permissions),

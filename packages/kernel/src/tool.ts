@@ -43,12 +43,23 @@ type Data = {
 
 export interface Interface extends State.Transformable<Editor> {
   readonly list: () => Effect.Effect<ReadonlyArray<Tool.Info & { readonly id: string }>>
-  readonly snapshot: (permissions?: Permission.Ruleset) => Effect.Effect<Snapshot>
+  readonly snapshot: (options?: SnapshotOptions) => Effect.Effect<Snapshot>
   /**
    * Runs a Code Mode program with no model step over only the Code Mode tools named in `tools` (still subject to
    * whole-tool permission filtering and each tool's own executor policy), with no `fetch`.
    */
   readonly check: (input: CheckInput) => Effect.Effect<CodeMode.Result>
+}
+
+// PMT ISSUE [261228]: one snapshot resolves an agent's permissions, tool whitelist and Code Mode capabilities together.
+export interface SnapshotOptions {
+  readonly permissions?: Permission.Ruleset
+  /** Effective tool names this snapshot may advertise. Omit to allow every permitted tool. */
+  readonly tools?: ReadonlyArray<string>
+  readonly codemode?: {
+    readonly enabled?: boolean
+    readonly fetch?: boolean
+  }
 }
 
 export interface CheckInput {
@@ -248,22 +259,29 @@ const layer = Layer.effect(
       transform: state.transform,
       reload: state.reload,
       list: () => Effect.sync(() => Array.from(state.get().tools.values())),
-      snapshot: Effect.fn("Tool.snapshot")((permissions) =>
+      snapshot: Effect.fn("Tool.snapshot")((options) =>
         Effect.sync(() => {
           const data = state.get()
           const active = new Map<string, Tool.Info>()
-          const rules = permissions ?? []
+          const rules = options?.permissions ?? []
+          // PMT ISSUE [261228]: a whitelist narrows the catalog before permissions are checked for the remaining tools.
+          const allowed = options?.tools === undefined ? undefined : new Set(options.tools)
           for (const [name, tool] of data.tools) {
+            if (allowed && !allowed.has(name)) continue
             if (whollyDisabled(tool.options?.permission ?? name, rules)) continue
             active.set(name, tool)
           }
-          const codeModeEnabled = !whollyDisabled("execute", rules)
+          // PMT ISSUE [261228]: Code Mode can be disabled per agent independently from execute permission rules.
+          const codeModeEnabled = (options?.codemode?.enabled ?? true) && !whollyDisabled("execute", rules)
+          // PMT ISSUE [261228]: fetch is an opt-in Code Mode extension for agents that declare fetch: false.
+          const fetch = options?.codemode?.fetch ?? true
           // Without Code Mode its tools would be unreachable, so expose them as direct tools instead.
           const direct = codeModeEnabled
             ? new Map(Array.from(active).filter(([, tool]) => tool.options?.codemode === false))
             : active
           const codeModeTools = new Map(Array.from(active).filter(([, tool]) => tool.options?.codemode !== false))
-          const names = Array.from(codeModeTools.keys()).join("\0")
+          // PMT ISSUE [261228]: include the fetch grant in the catalog key because the execute definition text depends on it.
+          const names = `${Array.from(codeModeTools.keys()).join("\0")}\0${fetch}`
           // Discovery is immutable for a registry revision and visible tool set. Keep executors
           // fresh, but share the inventory, whose prepared runtime and much larger rendered catalog
           // are cached by identity, and the execute tool's definition across steps.
@@ -275,6 +293,8 @@ const layer = Layer.effect(
                 (name, tool, input, context) => run(tool, name, input, context),
                 permission,
                 new Set(direct.keys()),
+                // PMT ISSUE [261228]: pass the agent-level fetch grant into Code Mode.
+                fetch,
               )
             : undefined
           const codeModeCatalog = !codeModeEnabled

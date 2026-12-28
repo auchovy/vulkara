@@ -310,6 +310,17 @@ export function fromPromise(plugin: Plugin) {
           agent: {
             get: adaptApiMethod(AgentEndpoints["agent.get"], host.agent.get),
             list: adaptApiMethod(AgentEndpoints["agent.list"], host.agent.list),
+            // PMT ISSUE [261228]: bridge dedicated agent registration and convert promise tools to the host executor shape.
+            define: (input) =>
+              register(
+                host.agent.define({
+                  ...input,
+                  tools: input.tools?.map((tool) => ({
+                    ...tool,
+                    execute: (args, context) => executePromiseTool(tool, args, context),
+                  })),
+                }),
+              ),
             transform: transform(host.agent),
             reload: () => run(host.agent.reload()),
           },

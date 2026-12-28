@@ -15,7 +15,10 @@ export const toolIdentity = {
 }
 
 export const toolDefinitions = (registry: Tool.Interface, permissions?: Permission.Ruleset) =>
-  registry.snapshot(permissions).pipe(Effect.map((toolSet) => toolSet.definitions))
+  // PMT ISSUE [261228]: snapshots accept permission rules together with tool and Code Mode options.
+  registry
+    .snapshot(permissions === undefined ? undefined : { permissions })
+    .pipe(Effect.map((toolSet) => toolSet.definitions))
 
 /**
  * Every Code Mode tool with the line the model would receive from `search`. The catalog itself no longer
