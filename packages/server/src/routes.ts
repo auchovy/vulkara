@@ -1,7 +1,8 @@
 import { Database } from "@vulkara/kernel/database/database"
 import { App } from "@vulkara/kernel/app"
 import { LayerNode } from "@vulkara/util/effect/layer-node"
-import { Node } from "@vulkara/util/effect/app-node"
+// PMT ISSUE [261228]: 组合根需要以自定义 Knowledge 依赖节点替换 PluginBuiltin 节点。
+import { makeGlobalNode, Node } from "@vulkara/util/effect/app-node"
 import { fetchLayer, httpClient, httpFetch } from "@vulkara/util/effect/app-node-platform"
 import { AppNodeBuilder } from "@vulkara/kernel/effect/app-node-builder"
 import { Bus } from "@vulkara/kernel/bus"
@@ -17,7 +18,10 @@ import { Worktree } from "@vulkara/kernel/worktree"
 import { Session } from "@vulkara/kernel/session"
 import { SessionExecution } from "@vulkara/kernel/session/execution"
 import { SessionStore } from "@vulkara/kernel/session/store"
-import { Knowledge } from "@vulkara/kernel/knowledge"
+// PMT ISSUE [261228]: 知识库服务与搜索工具从独立 @vulkara/knowledge 包引入。
+import { Knowledge } from "@vulkara/knowledge"
+// PMT ISSUE [261228]: 知识库搜索工具随独立包迁出，改为组合根显式导入并注入。
+import { KnowledgeTools } from "@vulkara/knowledge/tool"
 import { Instance } from "@vulkara/kernel/instance/service"
 import { SessionTransfer } from "@vulkara/kernel/session/transfer"
 import { InstructionEntry } from "@vulkara/kernel/session/instruction-entry"
@@ -44,7 +48,8 @@ import { FileWatch } from "@vulkara/kernel/filesystem/file-watch"
 import { Fleet } from "./fleet/fleet"
 import { HttpRouter } from "effect/http"
 import { HttpApiBuilder } from "effect/http-api"
-import { Context, Layer, Option } from "effect"
+// PMT ISSUE [261228]: 构造 PluginBuiltin 注入层需要 Effect.gen 读取 Knowledge.Service。
+import { Context, Effect, Layer, Option } from "effect"
 import { Api } from "./api"
 import { ServerAuth } from "./auth"
 import { CorsConfig } from "./cors"
@@ -161,7 +166,23 @@ function makeRoutes<AuthError, AuthServices>(
       }),
     ),
     Fleet.node.replace(Fleet.configured({ enabled: options.fleet?.enabled ?? false })),
-    PluginBuiltin.node.replace(PluginBuiltin.configured({ pre: [WebrightTool.Plugin] })),
+    // PMT ISSUE [261228]: 组合根注入知识库工具插件，并将 Knowledge 服务实例闭包传入，避免 kernel 依赖知识库包。
+    PluginBuiltin.node.replace(
+      makeGlobalNode({
+        service: PluginBuiltin.Service,
+        layer: Layer.effect(
+          PluginBuiltin.Service,
+          Effect.gen(function* () {
+            const knowledge = yield* Knowledge.Service
+            return PluginBuiltin.Service.of({
+              pre: [WebrightTool.Plugin, KnowledgeTools.make(knowledge)],
+              post: [],
+            })
+          }),
+        ),
+        deps: [Knowledge.node],
+      }),
+    ),
   ]
   const build = (overrides: LayerNode.Replacements) => {
     const replacements: LayerNode.Replacements = [

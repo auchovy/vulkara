@@ -7,5 +7,10 @@
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
     "noUncheckedIndexedAccess": false
   },
-  "references": [{ "path": "../kernel" }, { "path": "../webright" }]
+  "references": [
+    { "path": "../kernel" },
+    // PMT ISSUE [261228]: server 直接依赖迁出的 @vulkara/knowledge 包，加入项目引用确保声明构建顺序。
+    { "path": "../knowledge" },
+    { "path": "../webright" }
+  ]
 }

@@ -404,6 +404,25 @@
         "@anthropic-ai/claude-agent-sdk",
       ],
     },
+    "packages/knowledge": {
+      "name": "@vulkara/knowledge",
+      "version": "3.6.3",
+      "dependencies": {
+        "@vulkara/ai": "workspace:*",
+        "@vulkara/kernel": "workspace:*",
+        "@vulkara/schema": "workspace:*",
+        "@vulkara/util": "workspace:*",
+        "@vulkara/vkx": "workspace:*",
+        "drizzle-orm": "catalog:",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@tsconfig/bun": "catalog:",
+        "@types/bun": "catalog:",
+        "@typescript/native": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
     "packages/memory": {
       "name": "@vulkara/memory",
       "version": "3.6.3",
@@ -512,6 +531,7 @@
       "dependencies": {
         "@effect/platform-node": "catalog:",
         "@vulkara/kernel": "workspace:*",
+        "@vulkara/knowledge": "workspace:*",
         "@vulkara/protocol": "workspace:*",
         "@vulkara/schema": "workspace:*",
         "@vulkara/util": "workspace:*",
@@ -2243,6 +2263,8 @@
     "@vulkara/httpapi-codegen": ["@vulkara/httpapi-codegen@workspace:packages/httpapi-codegen"],
 
     "@vulkara/kernel": ["@vulkara/kernel@workspace:packages/kernel"],
+
+    "@vulkara/knowledge": ["@vulkara/knowledge@workspace:packages/knowledge"],
 
     "@vulkara/memory": ["@vulkara/memory@workspace:packages/memory"],
 

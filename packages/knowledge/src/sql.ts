@@ -1,8 +1,11 @@
 import { blob, index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core"
 import type { Knowledge } from "@vulkara/schema/knowledge"
-import { Timestamps } from "../database/schema.sql.js"
-import { ProjectTable } from "../project/sql.js"
-import type { ProjectSchema } from "../project/schema.js"
+// PMT ISSUE [261228]: 知识库表定义迁入独立包，时间戳与项目外键仍引用 kernel 提供的基础定义。
+import { Timestamps } from "@vulkara/kernel/database/schema.sql"
+// PMT ISSUE [261228]: 项目知识关联表的外键定义改从 kernel 公共子路径引用。
+import { ProjectTable } from "@vulkara/kernel/project/sql"
+// PMT ISSUE [261228]: 项目 schema 类型改从 kernel 公共子路径引用。
+import type { ProjectSchema } from "@vulkara/kernel/project/schema"
 
 export const KnowledgeLibraryTable = sqliteTable("knowledge_library", {
   id: text().primaryKey(),

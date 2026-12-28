@@ -1,5 +1,3 @@
-export * as Knowledge from "./knowledge.js"
-
 import { and, count, eq, gt, inArray, isNotNull, isNull, ne, notInArray, or, sql } from "drizzle-orm"
 import { Cause, Context, DateTime, Effect, Layer, Option, Schema } from "effect"
 import { isSqlError } from "effect/sql/SqlError"
@@ -7,9 +5,13 @@ import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core/errors"
 import { Node, makeGlobalNode } from "@vulkara/util/effect/app-node"
 import type { LayerNode } from "@vulkara/util/effect/layer-node"
 import { Knowledge as KnowledgeSchema } from "@vulkara/schema/knowledge"
-import { forgetEmbedder, resolveEmbedding, sharedEmbedder } from "#embedding"
-import { Database } from "./database/database.js"
-import { splitMarkdown } from "./knowledge/chunk.js"
+// PMT ISSUE [261228]: 知识库迁入独立 @vulkara/knowledge 包，共享 embedding 改用 kernel 的公共导出。
+import { Embedding } from "@vulkara/kernel/embedding"
+// PMT ISSUE [261228]: 知识库服务独立成包后通过 kernel 公共子路径使用数据库服务。
+import { Database } from "@vulkara/kernel/database/database"
+// PMT ISSUE [261228]: 分块算法随知识库迁入本包，改为包内相对引用。
+import { splitMarkdown } from "./chunk.js"
+// PMT ISSUE [261228]: 知识库表定义随包迁出，改为引用包内 sql.ts。
 import {
   KnowledgeChunkTable,
   KnowledgeDiscardTable,
@@ -19,8 +21,9 @@ import {
   KnowledgeLibraryTable,
   KnowledgeSourceTable,
   ProjectKnowledgeTable,
-} from "./knowledge/sql.js"
-import { Project } from "./project.js"
+} from "./sql.js"
+// PMT ISSUE [261228]: 知识库服务独立成包后通过 kernel 公共子路径使用 Project 服务。
+import { Project } from "@vulkara/kernel/project"
 
 // BGE's context is 512 tokens, and Chinese costs roughly 0.9 tokens per character: a 700-character
 // chunk measured 621 tokens, so the embedding server rejected it and every chunk in the same request
@@ -216,7 +219,8 @@ function dot(left: readonly number[], right: Float32Array) {
   return sum
 }
 
-type Embedder = NonNullable<Awaited<ReturnType<typeof sharedEmbedder>>>
+// PMT ISSUE [261228]: Embedder 类型推导跟随 Embedding 命名空间，避免残留旧的 #embedding 具名导入。
+type Embedder = NonNullable<Awaited<ReturnType<typeof Embedding.sharedEmbedder>>>
 
 type EmbedResult = {
   vectors: Map<number, readonly number[]>
@@ -397,8 +401,10 @@ const layer = Layer.effect(
      * fallback. A configured runtime that fails is reported, so it cannot degrade quietly.
      */
     const embedChunks = Effect.fn("Knowledge.embedChunks")(function* (libraryID: string) {
-      const configured = resolveEmbedding() !== undefined
-      const shared = yield* Effect.tryPromise(() => sharedEmbedder()).pipe(
+      // PMT ISSUE [261228]: 共享 embedding 运行时的解析改走 kernel Embedding 命名空间。
+      const configured = Embedding.resolveEmbedding() !== undefined
+      // PMT ISSUE [261228]: 连接共享 embedding 运行时改调 kernel 导出的 Embedding。
+      const shared = yield* Effect.tryPromise(() => Embedding.sharedEmbedder()).pipe(
         Effect.catch(() => Effect.succeed(undefined)),
       )
       if (!shared) {
@@ -445,8 +451,10 @@ const layer = Layer.effect(
           }
           revived = true
           yield* Effect.logWarning("knowledge.embedding.restarting", { libraryID })
-          forgetEmbedder()
-          const recovered = yield* Effect.tryPromise(() => sharedEmbedder()).pipe(
+          // PMT ISSUE [261228]: 断开旧 embedder 句柄时改调 kernel 导出的 Embedding。
+          Embedding.forgetEmbedder()
+          // PMT ISSUE [261228]: 重连后重新解析共享 embedding 改走 kernel Embedding 导出。
+          const recovered = yield* Effect.tryPromise(() => Embedding.sharedEmbedder()).pipe(
             Effect.catch(() => Effect.succeed(undefined)),
           )
           if (!recovered) {
@@ -1000,13 +1008,16 @@ const layer = Layer.effect(
         // that outlived its server is rebuilt once here, because a dead handle must not silently
         // downgrade every later search in this process to keywords.
         const resolveQueryVector = async () => {
-          const embedder = await sharedEmbedder().catch(() => undefined)
+          // PMT ISSUE [261228]: 查询向量解析使用 kernel 导出的共享 embedding。
+          const embedder = await Embedding.sharedEmbedder().catch(() => undefined)
           if (embedder === undefined) return { embedder, vector: undefined }
           const vector = await embedder.embed(query).catch(() => undefined)
           if (vector !== undefined) return { embedder, vector }
 
-          forgetEmbedder()
-          const recovered = await sharedEmbedder().catch(() => undefined)
+          // PMT ISSUE [261228]: 重连前清除失效句柄同样走 kernel Embedding 导出。
+          Embedding.forgetEmbedder()
+          // PMT ISSUE [261228]: 重连后重新获取共享 embedding 同样走 kernel Embedding 导出。
+          const recovered = await Embedding.sharedEmbedder().catch(() => undefined)
           if (recovered === undefined) return { embedder: undefined, vector: undefined }
 
           return { embedder: recovered, vector: await recovered.embed(query).catch(() => undefined) }

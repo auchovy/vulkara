@@ -1,4 +1,5 @@
-import { Knowledge } from "@vulkara/kernel/knowledge"
+// PMT ISSUE [261228]: 知识库服务已迁至独立 @vulkara/knowledge 包，handler 改为从新包引入。
+import { Knowledge } from "@vulkara/knowledge"
 import { InvalidRequestError } from "@vulkara/protocol/errors"
 import { HttpApiBuilder } from "effect/http-api"
 import { Effect } from "effect"

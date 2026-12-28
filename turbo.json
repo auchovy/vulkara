@@ -29,8 +29,17 @@
     "@vulkara/sdk#typecheck:tsc": {
       "dependsOn": ["transit", "@vulkara/kernel#typecheck:tsc", "@vulkara/webright#typecheck:tsc"]
     },
+    "@vulkara/knowledge#typecheck:tsc": {
+      "dependsOn": ["transit", "@vulkara/kernel#typecheck:tsc"]
+    },
     "@vulkara/server#typecheck:tsc": {
-      "dependsOn": ["transit", "@vulkara/kernel#typecheck:tsc", "@vulkara/webright#typecheck:tsc"]
+      "dependsOn": [
+        "transit",
+        "@vulkara/kernel#typecheck:tsc",
+        // PMT ISSUE [261228]: server 引用迁出的 @vulkara/knowledge 项目，CI 类型检查先构建该包声明。
+        "@vulkara/knowledge#typecheck:tsc",
+        "@vulkara/webright#typecheck:tsc"
+      ]
     },
     "test:components": {
       "outputs": [],

@@ -51,7 +51,7 @@ import { Image } from "../image.js"
 import { InstructionDiscovery } from "../instruction-discovery.js"
 import { Integration } from "../integration.js"
 import { Job } from "../job.js"
-import { Knowledge } from "../knowledge.js"
+// PMT ISSUE [261228]: 移除 Knowledge 服务导入，知识库已迁入独立 @vulkara/knowledge 包。
 import { KV } from "../kv.js"
 import { Location } from "../location.js"
 import { ModelsDev } from "../models-dev.js"
@@ -92,7 +92,7 @@ import { SessionsTool } from "../tool/plugin/sessions.js"
 import { TranscriptTool } from "../tool/plugin/transcript.js"
 import { RecallTool } from "../tool/plugin/recall.js"
 import { SessionCreateTool } from "../tool/plugin/session-create.js"
-import { KnowledgeTools } from "../tool/plugin/knowledge.js"
+// PMT ISSUE [261228]: 移除 KnowledgeTools 工具插件导入，改由组合根通过 PluginBuiltin 注入。
 import { ScheduleTools } from "../tool/plugin/schedule.js"
 import { ShellTool } from "../tool/plugin/shell.js"
 import { SkillTool } from "../tool/plugin/skill.js"
@@ -151,7 +151,7 @@ const services = [
   InstructionDiscovery.Service,
   Integration.Service,
   Job.Service,
-  Knowledge.Service,
+  // PMT ISSUE [261228]: Knowledge.Service 随知识库迁入 @vulkara/knowledge，不再由 kernel 注入内部插件上下文。
   KV.Service,
   LLMClient.Service,
   Location.Service,
@@ -213,7 +213,7 @@ export const requirements = LayerNode.group([
   InstructionDiscovery.node,
   Integration.node,
   Job.node,
-  Knowledge.node,
+  // PMT ISSUE [261228]: Knowledge.node 随知识库迁入 @vulkara/knowledge，改由组合根通过 PluginBuiltin 依赖注入。
   KV.node,
   llmClient,
   Location.node,
@@ -283,7 +283,7 @@ const pre = [
   RecallTool.Plugin,
   ForkTool.Plugin,
   SessionCreateTool.Plugin,
-  KnowledgeTools.Plugin,
+  // PMT ISSUE [261228]: 知识库迁入独立 @vulkara/knowledge，knowledge_search 改由组合根经 PluginBuiltin 注入。
   ScheduleTools.Plugin,
   ShellTool.Plugin,
   SkillTool.Plugin,
