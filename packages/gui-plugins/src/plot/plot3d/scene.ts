@@ -28,7 +28,15 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js"
 import { axisTicks, formatTick } from "../core/syntax"
 import type { Expr } from "../core/expr"
 import type { PlotPalette } from "../shared/palette"
-import { DOMAIN, isPointValue, type Plot3D, type Plot3DEnvironment, type SurfaceAxis } from "./engine"
+import { clipGrid, signedPlane, surfacePoint, type PolyVertex, type SignedConstraint } from "./clip"
+import {
+  DOMAIN,
+  isPointValue,
+  type Plot3D,
+  type Plot3DEnvironment,
+  type Surface,
+  type SurfaceAxis,
+} from "./engine"
 
 export type Plot3DScene = {
   // PMT ISSUE [261225]: the 3D scene reads the shared PlotPalette, so it is not a second palette type to keep in sync.
@@ -210,6 +218,8 @@ function disposeGroup(group: Group): void {
 
 type SurfaceSamples = {
   readonly axis: SurfaceAxis
+  // PMT ISSUE [261228]: the expression being sampled, so clipped corner points can re-evaluate their height.
+  readonly expr: Expr
   readonly count: number
   readonly uMin: number
   readonly uStep: number
@@ -253,37 +263,98 @@ function sampleSurface(
     }
   }
 
-  return { axis, count, uMin, uStep, vMin, vStep, heights, valid }
+  return { axis, expr, count, uMin, uStep, vMin, vStep, heights, valid }
 }
 
 // PMT ISSUE [261228]: playback used to dispose and rebuild every mesh, material and GPU buffer on each frame. Each
 // surface now keeps one geometry and material for its lifetime, and an animation frame only rewrites the vertex and
 // index buffers in place so Three.js keeps the WebGL buffers and shader program alive.
-const SURFACE_INDEX_LIMIT = SURFACE_STEPS * SURFACE_STEPS * 6
+// PMT ISSUE [261228]: a restricted surface adds polygon-clipped vertices; the buffers grow on demand instead of
+// assuming the fixed grid size. Grid surfaces still stay within the (SURFACE_STEPS+1)^2 vertices and 6*steps^2 indices.
+const GRID_VERTEX_LIMIT = (SURFACE_STEPS + 1) * (SURFACE_STEPS + 1)
 
-const SURFACE_VERTEX_COUNT = (SURFACE_STEPS + 1) * (SURFACE_STEPS + 1)
+const GRID_INDEX_LIMIT = SURFACE_STEPS * SURFACE_STEPS * 6
 
 type SurfaceEntry = {
   readonly line: number
+  readonly surface: Surface
   readonly samples: SurfaceSamples
   readonly color: number
+  // PMT ISSUE [261228]: clipped parameter cells for a restricted surface; undefined means the plain grid path.
+  readonly cells: readonly (readonly PolyVertex[])[] | undefined
+}
+
+// PMT ISSUE [261228]: translate a surface's restrictions into signed half-planes over its `(u, v)` parameters. The
+// output axis is evaluated per point through the surface, so every `(x, y, z)` term of a bound stays meaningful.
+function surfacePlanes(surface: Surface, environment: Plot3DEnvironment): readonly SignedConstraint[] {
+  return environment.surfaceConstraints(surface).map(([expr, op, bound]) =>
+    signedPlane((u, v) => {
+      const height = environment.axisSurfaceAt(surface.expr, surface.axis, u, v)
+
+      if (!Number.isFinite(height)) return Number.NaN
+      const [x, y, z] = surfacePoint(surface.axis, u, v, height)
+
+      return environment.evaluateConstraint(expr, x, y, z) - environment.evaluateConstraint(bound, x, y, z)
+    }, op),
+  )
+}
+
+// PMT ISSUE [261228]: parameter cells kept by the restrictions, or undefined when the surface has none. Called once
+// per frame so the clipped polygons feed both the vertex buffer and the kept-corner height fit.
+function clipSurfaceCells(
+  surface: Surface,
+  samples: SurfaceSamples,
+  environment: Plot3DEnvironment,
+): readonly (readonly PolyVertex[])[] | undefined {
+  const constraints = surfacePlanes(surface, environment)
+
+  if (constraints.length === 0) return undefined
+
+  return clipGrid(
+    samples.uMin,
+    samples.uMin + samples.uStep * SURFACE_STEPS,
+    samples.vMin,
+    samples.vMin + samples.vStep * SURFACE_STEPS,
+    SURFACE_STEPS,
+    SURFACE_STEPS,
+    constraints,
+  )
+}
+
+// PMT ISSUE [261228]: heights of the kept polygon corners, used to fit the vertical range from visible data only.
+function clippedHeights(
+  surface: Surface,
+  cells: readonly (readonly PolyVertex[])[],
+  environment: Plot3DEnvironment,
+): number[] {
+  const heights: number[] = []
+
+  for (const polygon of cells) {
+    for (const vertex of polygon) {
+      const height = environment.axisSurfaceAt(surface.expr, surface.axis, vertex.u, vertex.v)
+
+      if (Number.isFinite(height) && Math.abs(height) <= SAMPLE_CAP) heights.push(height)
+    }
+  }
+
+  return heights
 }
 
 type SurfaceView = {
   readonly mesh: Mesh<BufferGeometry, MeshStandardMaterial>
   readonly geometry: BufferGeometry
   readonly material: MeshStandardMaterial
-  readonly position: BufferAttribute
-  readonly positions: Float32Array
-  readonly indices: Uint32Array
+  position: BufferAttribute
+  positions: Float32Array
+  indices: Uint32Array
   applied: Uint32Array
   index: BufferAttribute
   indexCount: number
 }
 
 function createSurfaceView(): SurfaceView {
-  const positions = new Float32Array(SURFACE_VERTEX_COUNT * 3)
-  const indices = new Uint32Array(SURFACE_INDEX_LIMIT)
+  const positions = new Float32Array(GRID_VERTEX_LIMIT * 3)
+  const indices = new Uint32Array(GRID_INDEX_LIMIT)
   const position = new BufferAttribute(positions, 3)
   const applied = new Uint32Array(0)
   const index = new BufferAttribute(applied, 1)
@@ -295,6 +366,123 @@ function createSurfaceView(): SurfaceView {
   const mesh = new Mesh(geometry, material)
 
   return { mesh, geometry, material, position, positions, indices, applied, index, indexCount: 0 }
+}
+
+// PMT ISSUE [261228]: grow a surface's vertex and index buffers when a clipped frame needs more room than the grid
+// allocation, replacing the attributes once rather than reallocating on every playback tick.
+function ensureSurfaceCapacity(
+  view: SurfaceView,
+  vertexCount: number,
+  indexCount: number,
+): void {
+  let grew = false
+
+  if (view.positions.length < vertexCount * 3) {
+    let size = view.positions.length / 3 || GRID_VERTEX_LIMIT
+
+    while (size < vertexCount) size *= 2
+    view.positions = new Float32Array(size * 3)
+    view.position = new BufferAttribute(view.positions, 3)
+    view.geometry.setAttribute("position", view.position)
+    grew = true
+  }
+
+  if (view.indices.length < indexCount) {
+    let size = view.indices.length || GRID_INDEX_LIMIT
+
+    while (size < indexCount) size *= 2
+    view.indices = new Uint32Array(size)
+    grew = true
+  }
+
+  void grew
+}
+
+// PMT ISSUE [261228]: commit the frame's vertices and topology to the cached geometry. A playback frame normally
+// keeps the same index list and skips replacing the index attribute, so only the position buffer uploads.
+function commitSurfaceGeometry(view: SurfaceView, indexCount: number, color: Color): boolean {
+  if (indexCount === 0) return false
+  view.position.needsUpdate = true
+
+  const { indices } = view
+  let indexChanged = indexCount !== view.indexCount
+
+  if (!indexChanged) {
+    for (let position = 0; position < indexCount; position++) {
+      if (indices[position] === view.applied[position]) continue
+      indexChanged = true
+      break
+    }
+  }
+
+  if (indexChanged) {
+    view.applied = indices.slice(0, indexCount)
+    view.index = new BufferAttribute(view.applied, 1)
+    view.indexCount = indexCount
+    view.geometry.setIndex(view.index)
+  }
+
+  view.geometry.computeVertexNormals()
+  view.geometry.computeBoundingSphere()
+  view.material.color.copy(color)
+
+  return true
+}
+
+// PMT ISSUE [261228]: fill the vertex buffer with clipped polygon vertices in the surface's parameter plane and emit
+// one fan of triangles per cell. A clipped polygon can straddle a non-finite or out-of-range sample, so vertices that
+// fail the height bounds are skipped instead of breaking the hull.
+function updateClippedSurface(
+  view: SurfaceView,
+  samples: SurfaceSamples,
+  zMax: number,
+  color: Color,
+  cells: readonly (readonly PolyVertex[])[],
+  environment: Plot3DEnvironment,
+): boolean {
+  const { axis, expr } = samples
+  const limit = axis === "z" ? zMax : DOMAIN
+  let maxVertexCount = 0
+  let maxIndexCount = 0
+
+  // PMT ISSUE [261228]: size the cached buffers for the clipped polygons before writing into them.
+  for (const polygon of cells) {
+    maxVertexCount += polygon.length
+    maxIndexCount += Math.max(0, polygon.length - 2) * 3
+  }
+
+  ensureSurfaceCapacity(view, maxVertexCount, maxIndexCount)
+  const { positions, indices } = view
+  let vertexCount = 0
+  let indexCount = 0
+
+  for (const polygon of cells) {
+    const first = vertexCount
+    let emitted = 0
+
+    for (const vertex of polygon) {
+      const height = environment.axisSurfaceAt(expr, axis, vertex.u, vertex.v)
+
+      if (!Number.isFinite(height) || Math.abs(height) > SAMPLE_CAP || Math.abs(height) > limit) continue
+      const [x, y, z] = surfacePoint(axis, vertex.u, vertex.v, height)
+
+      if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) continue
+      positions[vertexCount * 3] = x
+      positions[vertexCount * 3 + 1] = y
+      positions[vertexCount * 3 + 2] = z
+      vertexCount++
+      emitted++
+    }
+
+    // PMT ISSUE [261228]: a clipped polygon is convex, so triangulating it as a fan from its first vertex covers it.
+    for (let corner = 1; corner + 1 < emitted; corner++) {
+      indices[indexCount++] = first
+      indices[indexCount++] = first + corner
+      indices[indexCount++] = first + corner + 1
+    }
+  }
+
+  return commitSurfaceGeometry(view, indexCount, color)
 }
 
 // PMT ISSUE [261225]: cells touching a non-finite, out-of-range or clipped corner are dropped, so poles and
@@ -350,33 +538,7 @@ function updateSurfaceView(view: SurfaceView, samples: SurfaceSamples, zMax: num
     }
   }
 
-  if (indexCount === 0) return false
-  // PMT ISSUE [261228]: rewrite vertices in place and only replace the index buffer when clipping changed the
-  // topology; most playback frames keep the same index list and skip that upload entirely.
-  view.position.needsUpdate = true
-
-  let indexChanged = indexCount !== view.indexCount
-
-  if (!indexChanged) {
-    for (let position = 0; position < indexCount; position++) {
-      if (indices[position] === view.applied[position]) continue
-      indexChanged = true
-      break
-    }
-  }
-
-  if (indexChanged) {
-    view.applied = indices.slice(0, indexCount)
-    view.index = new BufferAttribute(view.applied, 1)
-    view.indexCount = indexCount
-    view.geometry.setIndex(view.index)
-  }
-
-  view.geometry.computeVertexNormals()
-  view.geometry.computeBoundingSphere()
-  view.material.color.copy(color)
-
-  return true
+  return commitSurfaceGeometry(view, indexCount, color)
 }
 
 type EvaluatedPoint = {
@@ -573,6 +735,7 @@ export function createPlot3DScene(canvas: HTMLCanvasElement): Plot3DScene {
     points: readonly EvaluatedPoint[],
     zMax: number,
     palette: PlotPalette,
+    environment: Plot3DEnvironment,
   ) => {
     const activeSurfaces = new Set<number>()
 
@@ -586,7 +749,17 @@ export function createPlot3DScene(canvas: HTMLCanvasElement): Plot3DScene {
         dataGroup.add(view.mesh)
       }
 
-      view.mesh.visible = updateSurfaceView(view, entry.samples, zMax, seriesColor(palette, entry.color))
+      // PMT ISSUE [261228]: a restricted surface clips its parameter cells against its bounds and refits the fitted
+      // vertical range from only the kept corner heights, so one hidden/clipped face cannot stretch the camera.
+      const color = seriesColor(palette, entry.color)
+
+      if (entry.cells === undefined) {
+        view.mesh.visible = updateSurfaceView(view, entry.samples, zMax, color)
+
+        continue
+      }
+
+      view.mesh.visible = updateClippedSurface(view, entry.samples, zMax, color, entry.cells, environment)
     }
 
     for (const [line, view] of surfaceViews) {
@@ -704,11 +877,17 @@ export function createPlot3DScene(canvas: HTMLCanvasElement): Plot3DScene {
 
     const stacked = visible
       .filter((surface) => surface.axis === "z")
-      .map((surface) => ({
-        line: surface.line,
-        samples: sampleSurface(surface.expr, surface.axis, environment),
-        color: surface.color,
-      }))
+      .map((surface) => {
+        const samples = sampleSurface(surface.expr, surface.axis, environment)
+
+        return {
+          line: surface.line,
+          surface,
+          samples,
+          color: surface.color,
+          cells: clipSurfaceCells(surface, samples, environment),
+        }
+      })
 
     const evaluatedPoints: EvaluatedPoint[] = []
 
@@ -727,6 +906,12 @@ export function createPlot3DScene(canvas: HTMLCanvasElement): Plot3DScene {
     const heights: number[] = []
 
     for (const entry of stacked) {
+      if (entry.cells) {
+        heights.push(...clippedHeights(entry.surface, entry.cells, environment))
+
+        continue
+      }
+
       for (let index = 0; index < entry.samples.heights.length; index++) {
         if (entry.samples.valid[index]) heights.push(entry.samples.heights[index] ?? 0)
       }
@@ -740,11 +925,17 @@ export function createPlot3DScene(canvas: HTMLCanvasElement): Plot3DScene {
       ...stacked,
       ...visible
         .filter((surface) => surface.axis !== "z")
-        .map((surface) => ({
-          line: surface.line,
-          samples: sampleSurface(surface.expr, surface.axis, environment, zMax),
-          color: surface.color,
-        })),
+        .map((surface) => {
+          const samples = sampleSurface(surface.expr, surface.axis, environment, zMax)
+
+          return {
+            line: surface.line,
+            surface,
+            samples,
+            color: surface.color,
+            cells: clipSurfaceCells(surface, samples, environment),
+          }
+        }),
     ]
 
     const nextPaletteKey = paletteSignature(palette)
@@ -762,7 +953,7 @@ export function createPlot3DScene(canvas: HTMLCanvasElement): Plot3DScene {
       rebuildFrame(palette, zMax)
     }
 
-    updateData(samples, evaluatedPoints, zMax, palette)
+    updateData(samples, evaluatedPoints, zMax, palette, environment)
     requestRender()
   }
 

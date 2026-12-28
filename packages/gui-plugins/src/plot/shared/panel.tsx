@@ -47,6 +47,8 @@ export type PanelError =
   | { readonly line: number; readonly kind: "cycle"; readonly name: string }
   | { readonly line: number; readonly kind: "value" }
   | { readonly line: number; readonly kind: "point" }
+  // PMT ISSUE [261228]: a malformed trailing `{...}` restriction on a 3D surface.
+  | { readonly line: number; readonly kind: "restriction" }
 
 export type PanelParameter = {
   readonly name: string
@@ -1200,5 +1202,7 @@ export function errorMessage(t: Translate, error: PanelError): string {
       return t("error.value", { line: error.line })
     case "point":
       return t("error.point", { line: error.line })
+    case "restriction":
+      return t("error.restriction", { line: error.line })
   }
 }

@@ -10,6 +10,32 @@ import {
   splitStatements,
 } from "./engine"
 
+// PMT ISSUE [261228]: cover trailing `{...}` restrictions that clip a surface to a bounded region.
+describe("3D surface restrictions", () => {
+  test("parses chained inequalities and membership bounds", () => {
+    const plot = parsePlot3D("z = 1 {-1 \\le x \\le 1 \\text{ and } y \\in [0, 2]}")
+
+    expect(plot.errors).toEqual([])
+    expect(plot.surfaces).toHaveLength(1)
+    expect(plot.surfaces[0]?.constraints).toHaveLength(4)
+    expect(plot.surfaces[0]?.constraints.map((entry) => entry.op)).toEqual(["<=", "<=", ">=", "<="])
+  })
+
+  test("registers names used only in a restriction as sliders", () => {
+    const plot = parsePlot3D("z = 1 {x \\le a}")
+
+    expect(plot.errors).toEqual([])
+    expect(plot.parameters.map((param) => param.name)).toEqual(["a"])
+  })
+
+  test("rejects malformed restrictions without dropping the surface line", () => {
+    const plot = parsePlot3D("z = 1 {x}")
+
+    expect(plot.surfaces).toEqual([])
+    expect(plot.errors.some((error) => error.kind === "restriction")).toBe(true)
+  })
+})
+
 describe("3D plot source", () => {
   test("treats an empty or comment-only source as an empty plot", () => {
     const empty = parsePlot3D("% only a comment\n  ")

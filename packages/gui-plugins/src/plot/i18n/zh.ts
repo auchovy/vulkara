@@ -47,4 +47,5 @@ export default {
   "error.cycle": "第 {{line}} 行：{{name}} 存在循环依赖",
   "error.value": "第 {{line}} 行：无法算出固定值",
   "error.point": "第 {{line}} 行：这里需要点或数值",
+  "error.restriction": "第 {{line}} 行：花括号内应为限制条件，例如 {x \\le 1}",
 }

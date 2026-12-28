@@ -31,6 +31,7 @@ P = (1, 2, 3)
 | --- | --- |
 | `z = x^2 + y^2` | Surface plot of `z` in `x` and `y`. |
 | `x = y` | Vertical surface `x = f(y, z)`, here the plane `x = y`; `y = ...` plots `y = f(x, z)` the same way. |
+| `z = 1 \{-1 \le x \le 1 \text{ and } -1 \le y \le 1\}` | Surface restricted by trailing `{...}` conditions (`\le`, `\ge`, chained bounds, `\in [lo, hi]`, joined with `and`). |
 | `x^2 + y^2` | Bare expression, same as `z = x^2 + y^2`. |
 | `f(x, y) = x^2 y` | Named multi-argument function; call it as `f(1, 2)` on other lines. A later definition wins. |
 | `P = (1, 2, 3)` | Space point; named points can be referenced on other lines. |
@@ -38,4 +39,6 @@ P = (1, 2, 3)
 
 Every parameter slider has its own play/pause button beside it that loops that parameter through its range, so several parameters such as `t1`, `t2` can animate independently at once. The panel toolbar cycles the shared playback speed (0.5×, 1×, 2×). For an animated surface, declare a time parameter with a smooth range such as `t = 0 [0, 6.28, 0.05]`.
 
-`x`, `y` and `z` name a surface's output coordinate and cannot be redefined; that coordinate must not appear on the right-hand side (`z = z + 1` and `x = x + 1` are errors). `plot3d` does not support general implicit equations such as `x^2 + y^2 = 1`, inequalities, piecewise definitions, sums, or arrays.
+`x`, `y` and `z` name a surface's output coordinate and cannot be redefined; that coordinate must not appear on the right-hand side (`z = z + 1` and `x = x + 1` are errors). A trailing `{...}` block restricts the surface to the region satisfying every condition, e.g. `z = 1 \{-1 \le x \le 1 \text{ and } -1 \le y \le 1\}`; conditions can use `\le`, `\ge`, `\in [lo, hi]` and `and`. Six such planes form a cube: `z = 1 \{-1 \le x \le 1 \text{ and } -1 \le y \le 1\}`, `z = -1 \{...\}`, `x = 1 \{-1 \le y \le 1 \text{ and } -1 \le z \le 1\}` and their negatives.
+
+`plot3d` does not support general implicit equations such as `x^2 + y^2 = 1`, inequalities, piecewise definitions, sums, or arrays.

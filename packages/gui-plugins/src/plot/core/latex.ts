@@ -305,12 +305,14 @@ class Parser {
       const closesGroup = token.type === "command" && (token.value === "rfloor" || token.value === "rceil")
 
       // PMT ISSUE [261225]: a closing floor/ceil delimiter ends the implicit product instead of multiplying again.
+      // PMT ISSUE [261228]: `{` is never implicit multiplication; a brace group only multiplies after a value when
+      // the plot3d restriction splitter has already removed trailing `{...}` restrictions.
       if (
         !closesGroup &&
         (token.type === "number" ||
           token.type === "name" ||
           token.type === "command" ||
-          (token.type === "op" && (token.value === "(" || token.value === "{")))
+          (token.type === "op" && token.value === "("))
       ) {
         left = { type: "binary", op: "*", left, right: this.parseUnary() }
 

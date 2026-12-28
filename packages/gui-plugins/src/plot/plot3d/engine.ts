@@ -54,11 +54,21 @@ export type Plot3DError =
   | { readonly line: number; readonly kind: "cycle"; readonly name: string }
   | { readonly line: number; readonly kind: "value" }
   | { readonly line: number; readonly kind: "point" }
+  // PMT ISSUE [261228]: a malformed trailing restriction block on a surface.
+  | { readonly line: number; readonly kind: "restriction" }
 
 export type Plot3DParam = Range & {
   readonly name: string
   readonly value: number
   readonly line: number
+}
+
+// PMT ISSUE [261228]: Desmos-style trailing braces restrict a surface to the region satisfying every trailing
+// `\in` interval and `\le`/`\ge` inequality; the constraints stay ASTs so sliders can drive their bounds.
+export type SurfaceConstraint = {
+  readonly expr: Expr
+  readonly op: "<=" | ">="
+  readonly bound: Expr
 }
 
 export type Surface = {
@@ -69,6 +79,8 @@ export type Surface = {
   /** Index into the series palette. */
   readonly color: number
   readonly line: number
+  // PMT ISSUE [261228]: restrictions appended in braces, empty when the surface spans the full domain.
+  readonly constraints: readonly SurfaceConstraint[]
 }
 
 export type Plot3DPoint = {
@@ -211,6 +223,8 @@ type ParsedSurface = {
   readonly text: string
   readonly expr: Expr
   readonly line: number
+  // PMT ISSUE [261228]: trailing `{...}` restrictions carried from the statement to type-checking.
+  readonly constraints?: readonly SurfaceConstraint[]
 }
 
 type ParsedAssignment = {
@@ -240,6 +254,9 @@ type AcceptedSurface = {
   readonly expr: Expr
   readonly line: number
   readonly variables: readonly string[]
+  // PMT ISSUE [261228]: restriction bounds may reference sliders, so their free variables join the surface's.
+  readonly constraintVariables: readonly string[]
+  readonly constraints: readonly SurfaceConstraint[]
 }
 
 type AcceptedAssignment = {
@@ -263,16 +280,135 @@ type AcceptedPoint = {
 
 type Accepted = AcceptedSurface | AcceptedAssignment | AcceptedPoint
 
+// PMT ISSUE [261228]: Desmos writes restrictions as a trailing braced block such as
+// `z = 1 \{-1 \le x \le 1\}`; split off the last top-level braced group at the end of a statement.
+function splitRestriction(text: string): { readonly body: string; readonly restriction?: string } | undefined {
+  const trimmed = text.trimEnd()
+
+  if (!trimmed.endsWith("}")) return { body: text }
+  let depth = 0
+
+  for (let index = trimmed.length - 1; index >= 0; index--) {
+    const char = trimmed[index]
+
+    if (char === "}") depth++
+    else if (char === "{") {
+      depth--
+
+      if (depth !== 0) continue
+      // A brace that opens the whole statement is a grouping, not a restriction.
+
+      if (trimmed.slice(0, index).trim() === "") return { body: text }
+
+      return { body: trimmed.slice(0, index).trimEnd(), restriction: trimmed.slice(index + 1, -1) }
+    }
+  }
+
+  return undefined
+}
+
+// PMT ISSUE [261228]: `and` separates conditions; `\text{ and }` and `\land` are the LaTeX spellings Desmos accepts.
+function splitRestrictionTerms(text: string): readonly string[] {
+  return text
+    .replace(/\\text\s*\{\s*and\s*\}/gi, " and ")
+    .replace(/\\land\b/g, " and ")
+    .split(/\band\b/u)
+    .map((term) => term.trim())
+    .filter((term) => term !== "")
+}
+
+const RELATION = /\\(le|leq|leqslant|ge|geq|geqslant)\b/g
+
+// PMT ISSUE [261228]: one condition is a chained relation `lo \le x \le hi`, a membership `x \in [lo, hi]`, or a
+// single `a \le b`; each maps to the same `a \le b` / `a \ge b` constraints the renderer evaluates.
+function parseRestrictionTerm(
+  text: string,
+  parse: (text: string, line: number) => Expr | undefined,
+  line: number,
+): readonly SurfaceConstraint[] | undefined {
+  const membership = /^(.+?)\\in\s*\[(.+),(.+)\]$/u.exec(text.trim())
+
+  if (membership) {
+    const target = parse(membership[1] ?? "", line)
+    const lower = parse(membership[2] ?? "", line)
+    const upper = parse(membership[3] ?? "", line)
+
+    if (!target || !lower || !upper) return undefined
+
+    return [
+      { expr: target, op: ">=", bound: lower },
+      { expr: target, op: "<=", bound: upper },
+    ]
+  }
+
+  const parts: string[] = []
+  const operators: ("<=" | ">=")[] = []
+  let cursor = 0
+
+  for (const match of text.matchAll(RELATION)) {
+    const at = match.index ?? 0
+
+    parts.push(text.slice(cursor, at))
+    operators.push(match[1]?.startsWith("g") ? ">=" : "<=")
+    cursor = at + match[0].length
+  }
+
+  parts.push(text.slice(cursor))
+
+  if (operators.length === 0 || parts.length !== operators.length + 1) return undefined
+  const exprs = parts.map((part) => parse(part, line))
+
+  if (exprs.some((expr) => !expr)) return undefined
+
+  return operators.map((op, index) => ({
+    expr: exprs[index]!,
+    op,
+    bound: exprs[index + 1]!,
+  }))
+}
+
+function parseRestriction(
+  text: string,
+  parse: (text: string, line: number) => Expr | undefined,
+  line: number,
+): readonly SurfaceConstraint[] | undefined {
+  const constraints: SurfaceConstraint[] = []
+
+  for (const term of splitRestrictionTerms(text)) {
+    const parsed = parseRestrictionTerm(term, parse, line)
+
+    if (!parsed) return undefined
+
+    constraints.push(...parsed)
+  }
+
+  return constraints.length > 0 ? constraints : undefined
+}
+
 export function parsePlot3D(source: string): Plot3D {
   const entries = splitStatements(source)
   const errors: Plot3DError[] = []
+
+  // PMT ISSUE [261228]: decoded per line so every consumer below parses the statement without its trailing
+  // `{...}` restriction, which would otherwise be read as an expression group multiplied onto the right-hand side.
+  const bodies = entries.map((entry) => {
+    const split = splitRestriction(entry.text)
+
+    if (!split) {
+      errors.push({ line: entry.line, kind: "restriction" })
+
+      return { line: entry.line, text: entry.text, restriction: undefined }
+    }
+
+    return { line: entry.line, text: split.body, restriction: split.restriction }
+  })
 
   // PMT ISSUE [261225]: named functions are collected first so a call may precede the line that defines it; the
   // declared argument count travels to the parser so multi-argument calls and arity errors check at parse time.
   const knownFunctions = new Map<string, number>()
   const declaredNames = new Set<string>()
 
-  for (const entry of entries) {
+  for (const entry of bodies) {
     const equals = findTopLevel(entry.text, "=")
 
     if (equals === -1) continue
@@ -305,8 +441,8 @@ export function parsePlot3D(source: string): Plot3D {
     return result.expr
   }
 
-  for (const entry of entries) {
-    const { line, text } = entry
+  for (const entry of bodies) {
+    const { line, text, restriction } = entry
     const equals = findTopLevel(text, "=")
 
     if (equals === -1) {
@@ -340,7 +476,24 @@ export function parsePlot3D(source: string): Plot3D {
 
       const expr = parse(rhsRaw, line)
 
-      if (expr) parsed.push({ kind: "surface", axis: lhs, text, expr, line })
+      if (!expr) continue
+
+      // PMT ISSUE [261228]: no restriction keeps the surface spanning the full domain.
+      if (restriction === undefined) {
+        parsed.push({ kind: "surface", axis: lhs, text, expr, line })
+
+        continue
+      }
+
+      const constraints = parseRestriction(restriction, parse, line)
+
+      if (!constraints) {
+        errors.push({ line, kind: "restriction" })
+
+        continue
+      }
+
+      parsed.push({ kind: "surface", axis: lhs, text, expr, line, constraints })
 
       continue
     }
@@ -523,6 +676,46 @@ export function parsePlot3D(source: string): Plot3D {
         continue
       }
 
+      // PMT ISSUE [261228]: restrictions are expressions over all three coordinates plus sliders, and any free name
+      // they introduce becomes a slider like a surface variable.
+      const bound = SURFACE_BOUND[statement.axis]
+      const constraints = statement.constraints ?? []
+
+      // PMT ISSUE [261228]: restrictions may read any of x, y, z plus sliders; their free names are collected so the
+      // type check and slider discovery share one list.
+      const constraintVariables = constraints.flatMap((constraint) => [
+        ...freeVariables(constraint.expr, bound, userFunctions),
+        ...freeVariables(constraint.bound, bound, userFunctions),
+      ])
+
+      const constraintContext = { ...context, types: new Map(context.types) }
+
+      for (const name of constraintVariables) {
+        if (!constraintContext.types.has(name)) constraintContext.types.set(name, "number")
+      }
+
+      const constraintReserved = firstReservation(constraintVariables)
+
+      if (constraintReserved) {
+        errors.push({ line: statement.line, kind: "reserved", name: constraintReserved })
+
+        continue
+      }
+
+      if (
+        !constraints.every(
+          (constraint) =>
+            isValid(constraint.expr, constraintContext) &&
+            isValid(constraint.bound, constraintContext) &&
+            inferType(constraint.expr, constraintContext) === "number" &&
+            inferType(constraint.bound, constraintContext) === "number",
+        )
+      ) {
+        errors.push({ line: statement.line, kind: "point" })
+
+        continue
+      }
+
       accepted.push({
         kind: "surface",
         axis: statement.axis,
@@ -530,6 +723,8 @@ export function parsePlot3D(source: string): Plot3D {
         expr: statement.expr,
         line: statement.line,
         variables: free,
+        constraintVariables,
+        constraints,
       })
 
       continue
@@ -566,7 +761,16 @@ export function parsePlot3D(source: string): Plot3D {
         continue
       }
 
-      accepted.push({ kind: "surface", axis: "z", label: statement.text, expr: statement.expr, line: statement.line, variables: free })
+      accepted.push({
+        kind: "surface",
+        axis: "z",
+        label: statement.text,
+        expr: statement.expr,
+        line: statement.line,
+        variables: free,
+        constraintVariables: [],
+        constraints: [],
+      })
 
       continue
     }
@@ -645,7 +849,14 @@ export function parsePlot3D(source: string): Plot3D {
       continue
     }
 
-    surfaces.push({ label: entry.label, expr: entry.expr, axis: entry.axis, color: color++, line: entry.line })
+    surfaces.push({
+      label: entry.label,
+      expr: entry.expr,
+      axis: entry.axis,
+      color: color++,
+      line: entry.line,
+      constraints: entry.constraints,
+    })
   }
 
   // Report cycles across scalar variables and named points.
@@ -761,6 +972,9 @@ export function parsePlot3D(source: string): Plot3D {
   for (const entry of accepted) {
     addAuto(entry.variables, entry.line)
 
+    // PMT ISSUE [261228]: sliders referenced only inside a restriction still need a control to move them.
+    if (entry.kind === "surface") addAuto(entry.constraintVariables, entry.line)
+
     if (entry.kind !== "assignment") continue
 
     if (entry.variables.length > 0) continue
@@ -795,6 +1009,11 @@ export type Plot3DEnvironment = {
   readonly axisSurfaceAt: (expr: Expr, axis: SurfaceAxis, first: number, second: number) => number
   readonly number: (name: string) => number
   readonly point: (name: string) => PointValue | undefined
+  // PMT ISSUE [261228]: evaluate a surface's trailing restriction terms at a full 3D point.
+  readonly evaluateConstraint: (expr: Expr, x: number, y: number, z: number) => number
+  readonly surfaceConstraints: (
+    surface: Surface,
+  ) => readonly (readonly [expr: Expr, op: "<=" | ">=", bound: Expr])[]
 }
 
 export function createEnvironment3D(plot: Plot3D, overrides: ReadonlyMap<string, number>): Plot3DEnvironment {
@@ -893,12 +1112,42 @@ export function createEnvironment3D(plot: Plot3D, overrides: ReadonlyMap<string,
 
   const surfaceAt = (expr: Expr, x: number, y: number): number => axisSurfaceAt(expr, "z", x, y)
 
+  // PMT ISSUE [261228]: a restriction's terms are evaluated at a full `(x, y, z)` point so every axis can appear in
+  // the bound, e.g. `{z \le 1}` on a vertical surface.
+  const constraintLocals = new Map<string, number>()
+
+  const constraintContext: EvaluationContext = {
+    lookup: resolveNumber,
+    locals: constraintLocals,
+    userFunctions: plot.userFunctions,
+    pointLookup: (name) => (name === "x" || name === "y" || name === "z" ? undefined : resolvePoint(name)),
+  }
+
+  const evaluateConstraint = (expr: Expr, x: number, y: number, z: number): number => {
+    constraintLocals.set("x", x)
+    constraintLocals.set("y", y)
+    constraintLocals.set("z", z)
+    const result = evaluateValue(expr, constraintContext)
+
+    return isPointValue(result) ? Number.NaN : result
+  }
+
+  // PMT ISSUE [261228]: a surface's restrictions as half-planes over its `(u, v)` parameters, empty when the surface
+  // has none so the renderer keeps the fast unclipped grid path.
+  const surfaceConstraints = (
+    surface: Surface,
+  ): readonly (readonly [expr: Expr, op: "<=" | ">=", bound: Expr])[] =>
+    surface.constraints.map((constraint) => [constraint.expr, constraint.op, constraint.bound] as const)
+
   return {
     value: (expr) => evaluateValue(expr, context),
     surfaceAt,
     axisSurfaceAt,
     number: resolveNumber,
     point: resolvePoint,
+    // PMT ISSUE [261228]: clipping reads restriction terms through these two hooks.
+    evaluateConstraint,
+    surfaceConstraints,
   }
 }
 

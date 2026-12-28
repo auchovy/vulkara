@@ -47,4 +47,5 @@ export default {
   "error.cycle": "Line {{line}}: {{name}} depends on itself",
   "error.value": "Line {{line}}: cannot evaluate a constant value",
   "error.point": "Line {{line}}: expected a point or a number",
+  "error.restriction": "Line {{line}}: expected {...} restrictions such as {x \\le 1}",
 }
