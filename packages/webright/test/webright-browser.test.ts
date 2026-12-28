@@ -78,6 +78,22 @@ beforeEach(() => {
 
 const runtime = () => BrowserRuntime.create({ cdp: "http://127.0.0.1:9222", profile })
 
+// PMT ISSUE [261228]: headless 与 Electron 的 CDP 端点没有用户可见窗口，不能被当作可复用的浏览器。
+test("does not reuse headless or Electron CDP endpoints", () => {
+  const endpoint = (userAgent: string) => ({
+    webSocketDebuggerUrl: "ws://127.0.0.1:9333/devtools/browser/test",
+    "Protocol-Version": "1.3",
+    "User-Agent": userAgent,
+  })
+  expect(BrowserRuntime.isVisibleBrowser(endpoint("Mozilla/5.0 HeadlessChrome/138.0.0.0 Safari/537.36"))).toBe(
+    false,
+  )
+  expect(BrowserRuntime.isVisibleBrowser(endpoint("Mozilla/5.0 Chrome/138.0.0.0 Safari/537.36"))).toBe(true)
+  expect(BrowserRuntime.isVisibleBrowser(endpoint("Mozilla/5.0 Electron/33.0.0 Chrome/130.0.0.0 Safari/537.36"))).toBe(
+    false,
+  )
+})
+
 test("closes the CDP connection when the adopted browser has no window", async () => {
   const empty = browser([])
   connectOverCDP.mockResolvedValueOnce(empty)

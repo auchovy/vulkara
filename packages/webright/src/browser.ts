@@ -201,11 +201,20 @@ async function probe(port: number) {
   // A browser's CDP endpoint answers /json/version with this shape; an unrelated service on the same port does not.
   // The desktop client is Electron and publishes CDP too, so its User-Agent keeps it out even though it answers the
   // same protocol and reports a Chrome version.
+  // PMT ISSUE [261228]: 只复用用户可见的窗口，headless 实例没有界面，不能接管。
+  return isVisibleBrowser(fields)
+}
+
+/** 能在界面上看到窗口的浏览器：Electron 内嵌 CDP 与 headless 实例都不算。 */
+export function isVisibleBrowser(fields: Record<string, unknown>) {
+  const userAgent = String(fields["User-Agent"])
   return (
     typeof fields.webSocketDebuggerUrl === "string" &&
     fields.webSocketDebuggerUrl.startsWith("ws://") &&
     String(fields["Protocol-Version"] ?? "").length > 0 &&
-    !String(fields["User-Agent"]).includes("Electron/")
+    !userAgent.includes("Electron/") &&
+    // PMT ISSUE [261228]: 预览/测试留下的 headless Chrome 同样响应 CDP，但没有可见窗口，复用后用户找不到浏览器。
+    !/HeadlessChrome/i.test(userAgent)
   )
 }
 
@@ -259,13 +268,50 @@ export async function runningBrowsers() {
   const key = platform() === "darwin" ? "darwin" : platform() === "win32" ? "win32" : "linux"
   const names = BROWSER_PROCESSES[key] ?? []
   if (key === "win32") {
-    const output = await run("tasklist", ["/NH"])
-    return names.filter((name) => output?.toLowerCase().includes(name.toLowerCase()) === true)
+    // PMT ISSUE [261228]: tasklist 只有进程名，分不出 headless 实例；读命令行过滤没有可见窗口的进程。
+    const output = await run("powershell", [
+      "-NoProfile",
+      "-Command",
+      "Get-CimInstance Win32_Process | ForEach-Object { $_.Name + [char]9 + $_.CommandLine }",
+    ])
+    if (output === undefined) {
+      // PMT ISSUE [261228]: PowerShell 不可用时保守退回 tasklist，宁可认为浏览器在运行，也不在用户背后另起窗口。
+      const fallback = await run("tasklist", ["/NH"])
+      return names.filter((name) => fallback?.toLowerCase().includes(name.toLowerCase()) === true)
+    }
+    const found = new Set<string>()
+    for (const line of output.split(/\r?\n/u)) {
+      const [name, command = ""] = line.split("\t")
+      const processName = name?.toLowerCase()
+      if (processName === undefined || !names.includes(processName) || headless(command)) continue
+      found.add(processName)
+    }
+    return [...found]
   }
   const found = await Promise.all(
-    names.map(async (name) => ((await run("pgrep", ["-x", name])) === undefined ? undefined : name)),
+    names.map(async (name) => {
+      const pids = await run("pgrep", ["-x", name])
+      if (pids === undefined) return undefined
+      // PMT ISSUE [261228]: 无头预览/测试进程与用户浏览器同名，必须看命令行，不能仅凭 pgrep 命中就视为用户已开的窗口。
+      const visible = await Promise.all(
+        pids
+          .trim()
+          .split(/\s+/u)
+          .filter((pid) => pid.length > 0)
+          .map(async (pid) => {
+            const command = await run("ps", ["-ww", "-p", pid, "-o", "command="])
+            return command !== undefined && !headless(command)
+          }),
+      )
+      return visible.some(Boolean) ? name : undefined
+    }),
   )
-  return found.filter((name) => name !== undefined)
+  return found.filter((name): name is string => name !== undefined)
+}
+
+/** 命令行里声明了无头模式的浏览器没有用户可见窗口，不算用户已经打开的浏览器。 */
+function headless(command: string) {
+  return /(?:^|\s)(?:--headless(?:=|\s|$)|-headless(?:\s|$))/u.test(command)
 }
 
 /** 进程探测命令的等待上限，防止卡住的 pgrep/tasklist 拖住启动流程。 */
