@@ -32,10 +32,9 @@ export default {
   reset: "重置为代码块原文",
   // PMT ISSUE [261225]: 表达式列表与图表之间的分隔条用于左右拖动调整面板宽度。
   resizePanel: "调整表达式面板宽度",
-  // PMT ISSUE [261228]: 3D 时间轴的播放、暂停、进度条与速度控制。
-  timelinePlay: "播放时间轴",
-  timelinePause: "暂停时间轴",
-  timelinePosition: "{{name}} 的时间轴位置",
+  // PMT ISSUE [261228]: 每个参数独立的时间轴开关与统一播放速度控制。
+  timelinePlay: "播放 {{name}} 时间轴",
+  timelinePause: "暂停 {{name}} 时间轴",
   timelineSpeed: "播放速度",
   timelineRate: "{{speed}}倍",
   empty: "还没有表达式。",

@@ -334,9 +334,10 @@
 
 [data-component="markdown-plot"] [data-slot="plot-param"] {
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) 56px;
+  /* PMT ISSUE [261228]: added the 20px timeline column while keeping the slider's width at the default panel. */
+  grid-template-columns: 20px 32px minmax(0, 1fr) 48px;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
 }
 
 /* PMT ISSUE [261225]: the parameter name is now a button that opens the range and step editor. */
@@ -532,97 +533,75 @@
   box-shadow: var(--v2-elevation-floating);
 }
 
-/* PMT ISSUE [261228]: the 3D timeline bar floats at the bottom of the graph with play/pause, scrubber, value and
-   speed; it keeps the same raised glass surface as the graph controls so it stays legible over a sheet. */
-[data-component="markdown-plot"] [data-slot="plot-timeline"] {
-  position: absolute;
-  bottom: 8px;
-  inset-inline-start: 50%;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: min(calc(100% - 16px), 360px);
-  padding: 2px 6px 2px 2px;
-  box-sizing: border-box;
-  border-radius: var(--radius-md);
-  background: var(--v2-material-surface-strong);
-  backdrop-filter: var(--v2-material-blur-thick);
-  -webkit-backdrop-filter: var(--v2-material-blur-thick);
-  box-shadow: var(--v2-elevation-floating);
-  transform: translateX(-50%);
+/* PMT ISSUE [261228]: every parameter row carries its own timeline play/pause button beside the name. */
+[data-component="markdown-plot"] [data-slot="plot-param-play"] {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--v2-text-text-muted);
+  cursor: pointer;
+  transition: background-color 120ms ease-out;
 }
 
-/* PMT ISSUE [261228]: the play and pause marks are drawn with currentColor so the glyph follows the icon button's
-   hover and active states without adding a catalog icon for a single plot control. */
-[data-component="markdown-plot"] [data-slot="plot-timeline-glyph"] {
+[data-component="markdown-plot"] [data-slot="plot-param-play"]:hover,
+[data-component="markdown-plot"] [data-slot="plot-param-play"][data-playing] {
+  background: var(--v2-background-bg-layer-03);
+  color: var(--v2-text-text-accent);
+}
+
+[data-component="markdown-plot"] [data-slot="plot-param-play"]:focus-visible {
+  outline: 2px solid var(--v2-border-border-focus);
+  outline-offset: 1px;
+}
+
+/* PMT ISSUE [261228]: the play and pause marks use currentColor so the glyph follows the button's state without
+   adding a catalog icon for a single plot control. */
+[data-component="markdown-plot"] [data-slot="plot-param-play-glyph"] {
   display: block;
   width: 0;
   height: 0;
-  margin-inline-start: 2px;
+  margin-inline-start: 1px;
   border-style: solid;
-  border-width: 6px 0 6px 9px;
+  border-width: 5px 0 5px 8px;
   border-color: transparent transparent transparent currentColor;
 }
 
-[data-component="markdown-plot"] [data-slot="plot-timeline-glyph"][data-kind="pause"] {
-  width: 10px;
-  height: 12px;
+[data-component="markdown-plot"] [data-slot="plot-param-play-glyph"][data-kind="pause"] {
+  width: 9px;
+  height: 10px;
   margin-inline-start: 0;
   border-width: 0 3px;
   border-color: currentColor;
   box-sizing: border-box;
 }
 
-[data-component="markdown-plot"] [data-slot="plot-timeline-range"] {
-  flex: 1;
-  width: 100%;
-  min-width: 0;
-  height: 20px;
-  margin: 0;
-  padding: 0;
-  accent-color: var(--v2-text-text-accent);
-  cursor: pointer;
-}
-
-[data-component="markdown-plot"] [data-slot="plot-timeline-range"]:focus-visible {
-  outline: 2px solid var(--v2-border-border-focus);
-  outline-offset: 2px;
-  border-radius: var(--radius-sm);
-}
-
-[data-component="markdown-plot"] [data-slot="plot-timeline-value"] {
-  min-width: 40px;
-  color: var(--v2-text-text-muted);
-  font-family: var(--font-family-mono);
-  font-size: 12px;
-  line-height: 16px;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-  white-space: nowrap;
-}
-
-[data-component="markdown-plot"] [data-slot="plot-timeline-speed"] {
+/* PMT ISSUE [261228]: the shared playback speed control sits at the start of the panel toolbar. */
+[data-component="markdown-plot"] [data-slot="plot-speed"] {
   flex: none;
-  min-width: 44px;
-  height: 20px;
+  height: 24px;
   padding: 0 6px;
   border: none;
   border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--v2-text-text-base);
+  color: var(--v2-text-text-muted);
   font-family: var(--font-family-sans);
   font-size: 12px;
-  line-height: 20px;
+  line-height: 16px;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
 
-[data-component="markdown-plot"] [data-slot="plot-timeline-speed"]:hover {
+[data-component="markdown-plot"] [data-slot="plot-speed"]:hover {
   background: var(--v2-background-bg-layer-03);
+  color: var(--v2-text-text-base);
 }
 
-[data-component="markdown-plot"] [data-slot="plot-timeline-speed"]:focus-visible {
+[data-component="markdown-plot"] [data-slot="plot-speed"]:focus-visible {
   outline: 2px solid var(--v2-border-border-focus);
   outline-offset: -2px;
 }

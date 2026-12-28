@@ -36,6 +36,6 @@ P = (1, 2, 3)
 | `P = (1, 2, 3)` | Space point; named points can be referenced on other lines. |
 | `a = 1 [0, 5, 0.1]` | Variable slider; derived variables and automatic sliders work as in `plot2d`. |
 
-A parameter named `t` also gets a looping playback timeline under the graph: play/pause advances `t` through its range (`t = 0 [0, 6.28, 0.05]` gives a smooth cycle), with a scrubber and 0.5×, 1× and 2× playback speeds. Use `t` for animated surfaces.
+Every parameter slider has its own play/pause button beside it that loops that parameter through its range, so several parameters such as `t1`, `t2` can animate independently at once. The panel toolbar cycles the shared playback speed (0.5×, 1×, 2×). For an animated surface, declare a time parameter with a smooth range such as `t = 0 [0, 6.28, 0.05]`.
 
 `x`, `y` and `z` name a surface's output coordinate and cannot be redefined; that coordinate must not appear on the right-hand side (`z = z + 1` and `x = x + 1` are errors). `plot3d` does not support general implicit equations such as `x^2 + y^2 = 1`, inequalities, piecewise definitions, sums, or arrays.

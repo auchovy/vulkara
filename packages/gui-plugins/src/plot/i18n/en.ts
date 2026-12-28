@@ -32,10 +32,9 @@ export default {
   reset: "Reset to the block source",
   // PMT ISSUE [261225]: the divider between the expression list and the graph resizes the panel.
   resizePanel: "Resize expression panel",
-  // PMT ISSUE [261228]: the 3D timeline's play/pause, scrubber and speed controls.
-  timelinePlay: "Play timeline",
-  timelinePause: "Pause timeline",
-  timelinePosition: "Timeline position of {{name}}",
+  // PMT ISSUE [261228]: each parameter's own timeline toggle and the shared playback speed control.
+  timelinePlay: "Play {{name}} timeline",
+  timelinePause: "Pause {{name}} timeline",
   timelineSpeed: "Playback speed",
   timelineRate: "{{speed}}×",
   empty: "No expressions yet.",

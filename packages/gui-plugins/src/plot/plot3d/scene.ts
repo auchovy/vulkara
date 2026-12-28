@@ -3,6 +3,7 @@
 // resource disposal.
 import {
   AmbientLight,
+  BufferAttribute,
   BufferGeometry,
   CanvasTexture,
   Color,
@@ -131,8 +132,18 @@ function seriesColor(palette: PlotPalette, index: number): Color {
   return toColor(value, fallback)
 }
 
-// PMT ISSUE [261225]: axis numbers and names are billboarded canvas sprites so they stay legible from every orbit angle.
-function makeLabel(text: string, color: string, font: string, size: number): Sprite {
+type LabelAsset = {
+  readonly texture: CanvasTexture
+  readonly aspect: number
+}
+
+// PMT ISSUE [261228]: playback repaints labels and axis ticks as the vertical range moves, so rasterise each
+// text/colour/font once and reuse its texture instead of creating and disposing a canvas per frame.
+function labelAsset(cache: Map<string, LabelAsset>, text: string, color: string, font: string): LabelAsset {
+  const key = `${text}\u0000${color}\u0000${font}`
+  const cached = cache.get(key)
+
+  if (cached) return cached
   const dpr = Math.min(2, window.devicePixelRatio || 1)
   const fontSize = 36
   const family = font.trim() === "" || font.includes("var(") ? "monospace" : font
@@ -159,11 +170,19 @@ function makeLabel(text: string, color: string, font: string, size: number): Spr
   const texture = new CanvasTexture(canvas)
 
   texture.colorSpace = SRGBColorSpace
-  const material = new SpriteMaterial({ map: texture, transparent: true, depthTest: false, depthWrite: false })
-  const sprite = new Sprite(material)
-  const aspect = canvas.width / Math.max(1, canvas.height)
+  const asset = { texture, aspect: canvas.width / Math.max(1, canvas.height) }
 
-  sprite.scale.set(aspect * size, size, 1)
+  cache.set(key, asset)
+
+  return asset
+}
+
+// PMT ISSUE [261225]: axis numbers and names are billboarded canvas sprites so they stay legible from every orbit angle.
+function makeLabel(asset: LabelAsset, size: number): Sprite {
+  const material = new SpriteMaterial({ map: asset.texture, transparent: true, depthTest: false, depthWrite: false })
+  const sprite = new Sprite(material)
+
+  sprite.scale.set(asset.aspect * size, size, 1)
   // PMT ISSUE [261225]: labels draw after the surfaces so axis numbers and point names never hide behind a sheet.
   sprite.renderOrder = 10
 
@@ -173,10 +192,8 @@ function makeLabel(text: string, color: string, font: string, size: number): Spr
 function disposeMaterial(material: Material | readonly Material[]): void {
   const list = Array.isArray(material) ? material : [material]
 
-  for (const entry of list) {
-    if (entry instanceof SpriteMaterial) entry.map?.dispose()
-    entry.dispose()
-  }
+  // PMT ISSUE [261228]: label textures are cached and shared across sprites, so only the material is released here.
+  for (const entry of list) entry.dispose()
 }
 
 function disposeGroup(group: Group): void {
@@ -239,13 +256,54 @@ function sampleSurface(
   return { axis, count, uMin, uStep, vMin, vStep, heights, valid }
 }
 
+// PMT ISSUE [261228]: playback used to dispose and rebuild every mesh, material and GPU buffer on each frame. Each
+// surface now keeps one geometry and material for its lifetime, and an animation frame only rewrites the vertex and
+// index buffers in place so Three.js keeps the WebGL buffers and shader program alive.
+const SURFACE_INDEX_LIMIT = SURFACE_STEPS * SURFACE_STEPS * 6
+
+const SURFACE_VERTEX_COUNT = (SURFACE_STEPS + 1) * (SURFACE_STEPS + 1)
+
+type SurfaceEntry = {
+  readonly line: number
+  readonly samples: SurfaceSamples
+  readonly color: number
+}
+
+type SurfaceView = {
+  readonly mesh: Mesh<BufferGeometry, MeshStandardMaterial>
+  readonly geometry: BufferGeometry
+  readonly material: MeshStandardMaterial
+  readonly position: BufferAttribute
+  readonly positions: Float32Array
+  readonly indices: Uint32Array
+  applied: Uint32Array
+  index: BufferAttribute
+  indexCount: number
+}
+
+function createSurfaceView(): SurfaceView {
+  const positions = new Float32Array(SURFACE_VERTEX_COUNT * 3)
+  const indices = new Uint32Array(SURFACE_INDEX_LIMIT)
+  const position = new BufferAttribute(positions, 3)
+  const applied = new Uint32Array(0)
+  const index = new BufferAttribute(applied, 1)
+  const geometry = new BufferGeometry()
+
+  geometry.setAttribute("position", position)
+  geometry.setIndex(index)
+  const material = new MeshStandardMaterial({ side: DoubleSide, roughness: 0.82, metalness: 0 })
+  const mesh = new Mesh(geometry, material)
+
+  return { mesh, geometry, material, position, positions, indices, applied, index, indexCount: 0 }
+}
+
 // PMT ISSUE [261225]: cells touching a non-finite, out-of-range or clipped corner are dropped, so poles and
 // asymptotes leave holes instead of canvas-spanning spikes.
 // PMT ISSUE [261228]: vertex positions map the sampled grid onto the output axis; a vertical surface clips its
 // height to the horizontal domain the way a z surface clips to the fitted vertical range.
-function buildSurfaceMesh(samples: SurfaceSamples, zMax: number, color: Color): Mesh | undefined {
+function updateSurfaceView(view: SurfaceView, samples: SurfaceSamples, zMax: number, color: Color): boolean {
   const { axis, count, heights, valid, uMin, uStep, vMin, vStep } = samples
-  const positions = new Float32Array(count * count * 3)
+  const { positions, indices } = view
 
   for (let j = 0; j < count; j++) {
     const second = vMin + j * vStep
@@ -273,7 +331,7 @@ function buildSurfaceMesh(samples: SurfaceSamples, zMax: number, color: Color): 
 
   const limit = axis === "z" ? zMax : DOMAIN
   const inside = (index: number) => valid[index] !== 0 && Math.abs(heights[index] ?? 0) <= limit
-  const indices: number[] = []
+  let indexCount = 0
 
   for (let j = 0; j < SURFACE_STEPS; j++) {
     for (let i = 0; i < SURFACE_STEPS; i++) {
@@ -283,28 +341,46 @@ function buildSurfaceMesh(samples: SurfaceSamples, zMax: number, color: Color): 
       const d = c + 1
 
       if (!inside(a) || !inside(b) || !inside(c) || !inside(d)) continue
-      indices.push(a, c, b, b, c, d)
+      indices[indexCount++] = a
+      indices[indexCount++] = c
+      indices[indexCount++] = b
+      indices[indexCount++] = b
+      indices[indexCount++] = c
+      indices[indexCount++] = d
     }
   }
 
-  if (indices.length === 0) return undefined
-  const geometry = new BufferGeometry()
+  if (indexCount === 0) return false
+  // PMT ISSUE [261228]: rewrite vertices in place and only replace the index buffer when clipping changed the
+  // topology; most playback frames keep the same index list and skip that upload entirely.
+  view.position.needsUpdate = true
 
-  geometry.setAttribute("position", new Float32BufferAttribute(positions, 3))
-  geometry.setIndex(indices)
-  geometry.computeVertexNormals()
+  let indexChanged = indexCount !== view.indexCount
 
-  const material = new MeshStandardMaterial({
-    color,
-    side: DoubleSide,
-    roughness: 0.82,
-    metalness: 0,
-  })
+  if (!indexChanged) {
+    for (let position = 0; position < indexCount; position++) {
+      if (indices[position] === view.applied[position]) continue
+      indexChanged = true
+      break
+    }
+  }
 
-  return new Mesh(geometry, material)
+  if (indexChanged) {
+    view.applied = indices.slice(0, indexCount)
+    view.index = new BufferAttribute(view.applied, 1)
+    view.indexCount = indexCount
+    view.geometry.setIndex(view.index)
+  }
+
+  view.geometry.computeVertexNormals()
+  view.geometry.computeBoundingSphere()
+  view.material.color.copy(color)
+
+  return true
 }
 
 type EvaluatedPoint = {
+  readonly line: number
   readonly x: number
   readonly y: number
   readonly z: number
@@ -312,8 +388,18 @@ type EvaluatedPoint = {
   readonly color: number
 }
 
+type PointView = {
+  readonly dot: Mesh<SphereGeometry, MeshStandardMaterial>
+  readonly material: MeshStandardMaterial
+  label: Sprite | undefined
+  labelKey: string | undefined
+  labelAspect: number
+}
+
 export function createPlot3DScene(canvas: HTMLCanvasElement): Plot3DScene {
-  const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true })
+  // PMT ISSUE [261228]: request the discrete GPU on dual-GPU machines instead of letting the browser pick the low-power
+  // adapter; playback redraws every frame, so the stronger GPU matters.
+  const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" })
 
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1))
   const scene = new Scene()
@@ -345,6 +431,13 @@ export function createPlot3DScene(canvas: HTMLCanvasElement): Plot3DScene {
   const dataGroup = new Group()
 
   scene.add(frameGroup, dataGroup)
+
+  // PMT ISSUE [261228]: cached render resources that survive each frame; maps are keyed by source line so edits reuse
+  // the same mesh and only add or drop what changed.
+  const labelCache = new Map<string, LabelAsset>()
+  const surfaceViews = new Map<number, SurfaceView>()
+  const pointViews = new Map<number, PointView>()
+  const dotGeometry = new SphereGeometry(1, 16, 12)
 
   let frameId = 0
   let fitDistance = INITIAL_DISTANCE
@@ -438,7 +531,7 @@ export function createPlot3DScene(canvas: HTMLCanvasElement): Plot3DScene {
     const font = palette.font
 
     const addLabel = (text: string, x: number, y: number, z: number, size: number) => {
-      const label = makeLabel(text, palette.tick, font, size)
+      const label = makeLabel(labelAsset(labelCache, text, palette.tick, font), size)
 
       label.position.set(x, y, z)
       frameGroup.add(label)
@@ -465,38 +558,99 @@ export function createPlot3DScene(canvas: HTMLCanvasElement): Plot3DScene {
     addLabel("z", 0, 0, zMax + nameSize * 1.1, nameSize)
   }
 
-  const rebuildData = (
-    samples: readonly { readonly samples: SurfaceSamples; readonly color: number }[],
+  const removePointLabel = (view: PointView) => {
+    if (!view.label) return
+    dataGroup.remove(view.label)
+    disposeMaterial(view.label.material)
+    view.label = undefined
+    view.labelKey = undefined
+  }
+
+  // PMT ISSUE [261228]: keep the data meshes alive across updates and only patch buffer contents, so playback does
+  // not destroy and recreate WebGL resources every frame.
+  const updateData = (
+    samples: readonly SurfaceEntry[],
     points: readonly EvaluatedPoint[],
     zMax: number,
     palette: PlotPalette,
   ) => {
-    disposeGroup(dataGroup)
+    const activeSurfaces = new Set<number>()
 
     for (const entry of samples) {
-      const mesh = buildSurfaceMesh(entry.samples, zMax, seriesColor(palette, entry.color))
+      activeSurfaces.add(entry.line)
+      let view = surfaceViews.get(entry.line)
 
-      if (mesh) dataGroup.add(mesh)
+      if (!view) {
+        view = createSurfaceView()
+        surfaceViews.set(entry.line, view)
+        dataGroup.add(view.mesh)
+      }
+
+      view.mesh.visible = updateSurfaceView(view, entry.samples, zMax, seriesColor(palette, entry.color))
+    }
+
+    for (const [line, view] of surfaceViews) {
+      if (activeSurfaces.has(line)) continue
+      dataGroup.remove(view.mesh)
+      view.geometry.dispose()
+      view.material.dispose()
+      surfaceViews.delete(line)
     }
 
     const radius = fitDistance * 0.006
+    const labelSize = fitDistance * 0.035
+    const activePoints = new Set<number>()
 
     for (const point of points) {
-      const dot = new Mesh(
-        new SphereGeometry(radius, 16, 12),
-        new MeshStandardMaterial({ color: seriesColor(palette, point.color), roughness: 0.5, metalness: 0 }),
-      )
+      activePoints.add(point.line)
+      let view = pointViews.get(point.line)
 
-      dot.position.set(point.x, point.y, point.z)
-      dataGroup.add(dot)
+      if (!view) {
+        const material = new MeshStandardMaterial({ roughness: 0.5, metalness: 0 })
 
-      if (point.name) {
-        const size = fitDistance * 0.035
-        const label = makeLabel(point.name, palette.tick, palette.font, size)
+        view = {
+          dot: new Mesh(dotGeometry, material),
+          material,
+          label: undefined,
+          labelKey: undefined,
+          labelAspect: 1,
+        }
+        pointViews.set(point.line, view)
+        dataGroup.add(view.dot)
+      }
 
-        label.position.set(point.x, point.y, point.z + size * 0.9)
+      view.dot.position.set(point.x, point.y, point.z)
+      view.dot.scale.setScalar(radius)
+      view.material.color.copy(seriesColor(palette, point.color))
+
+      if (!point.name) {
+        removePointLabel(view)
+        continue
+      }
+
+      const labelKey = `${point.name}\u0000${palette.tick}\u0000${palette.font}`
+
+      if (view.labelKey !== labelKey || !view.label) {
+        removePointLabel(view)
+        const asset = labelAsset(labelCache, point.name, palette.tick, palette.font)
+        const label = makeLabel(asset, labelSize)
+
+        view.label = label
+        view.labelKey = labelKey
+        view.labelAspect = asset.aspect
         dataGroup.add(label)
       }
+
+      view.label?.position.set(point.x, point.y, point.z + labelSize * 0.9)
+      view.label?.scale.set(view.labelAspect * labelSize, labelSize, 1)
+    }
+
+    for (const [line, view] of pointViews) {
+      if (activePoints.has(line)) continue
+      dataGroup.remove(view.dot)
+      view.material.dispose()
+      removePointLabel(view)
+      pointViews.delete(line)
     }
   }
 
@@ -551,6 +705,7 @@ export function createPlot3DScene(canvas: HTMLCanvasElement): Plot3DScene {
     const stacked = visible
       .filter((surface) => surface.axis === "z")
       .map((surface) => ({
+        line: surface.line,
         samples: sampleSurface(surface.expr, surface.axis, environment),
         color: surface.color,
       }))
@@ -566,7 +721,7 @@ export function createPlot3DScene(canvas: HTMLCanvasElement): Plot3DScene {
       if (x === undefined || y === undefined || z === undefined) continue
 
       if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) continue
-      evaluatedPoints.push({ x, y, z, name: point.name, color: point.color })
+      evaluatedPoints.push({ line: point.line, x, y, z, name: point.name, color: point.color })
     }
 
     const heights: number[] = []
@@ -586,6 +741,7 @@ export function createPlot3DScene(canvas: HTMLCanvasElement): Plot3DScene {
       ...visible
         .filter((surface) => surface.axis !== "z")
         .map((surface) => ({
+          line: surface.line,
           samples: sampleSurface(surface.expr, surface.axis, environment, zMax),
           color: surface.color,
         })),
@@ -606,7 +762,7 @@ export function createPlot3DScene(canvas: HTMLCanvasElement): Plot3DScene {
       rebuildFrame(palette, zMax)
     }
 
-    rebuildData(samples, evaluatedPoints, zMax, palette)
+    updateData(samples, evaluatedPoints, zMax, palette)
     requestRender()
   }
 
@@ -668,6 +824,15 @@ export function createPlot3DScene(canvas: HTMLCanvasElement): Plot3DScene {
     controls.dispose()
     disposeGroup(frameGroup)
     disposeGroup(dataGroup)
+
+    // PMT ISSUE [261228]: cached label textures outlive the sprites that referenced them, so release them once here.
+    for (const asset of labelCache.values()) asset.texture.dispose()
+
+    labelCache.clear()
+    labelCache.clear()
+    surfaceViews.clear()
+    pointViews.clear()
+    dotGeometry.dispose()
     renderer.dispose()
   }
 

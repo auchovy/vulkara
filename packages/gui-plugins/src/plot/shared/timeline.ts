@@ -1,7 +1,5 @@
-// PMT ISSUE [261228]: the 3D plot animates a `t` parameter through a looping timeline. The math stays pure so it
-// can be tested without a DOM.
-export const TIMELINE_PARAMETER = "t"
-
+// PMT ISSUE [261228]: any parameter slider can animate through its range as a looping timeline; parameter names are
+// chosen by the document, not fixed. The math stays pure so it can be tested without a DOM.
 // PMT ISSUE [261228]: one full sweep of the parameter's range takes this long at 1x speed.
 export const TIMELINE_PERIOD_SECONDS = 8
 

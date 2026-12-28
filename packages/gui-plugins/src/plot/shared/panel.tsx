@@ -7,7 +7,7 @@
 // PMT ISSUE [261225]: Index keeps each slider's range input mounted while only the value changes; For rebuilt the
 // control on every slider tick because buildRowView returns fresh RowSlider objects, which broke pointer dragging.
 // oxlint-disable-next-line no-restricted-imports -- draft hydration must subscribe to the persisted store signal.
-import { createEffect, createMemo, createSignal, For, Index, onCleanup, onMount, Show, type Accessor, type JSX } from "solid-js"
+import { batch, createEffect, createMemo, createSignal, For, Index, onCleanup, onMount, Show, type Accessor, type JSX } from "solid-js"
 import { createStore, reconcile } from "solid-js/store"
 import { Match } from "effect"
 import type { Params, Storage } from "@vulkara/vkx/gui"
@@ -21,6 +21,8 @@ import { latexName, serializeExpr } from "../core/latex"
 import { extractRange, formatValue, splitStatements, type Range } from "../core/syntax"
 import { openDraft } from "../plot2d/draft"
 import { SERIES_COUNT, readPalette, type PlotPalette } from "./palette"
+// PMT ISSUE [261228]: every parameter slider can loop through its range as its own timeline.
+import { advanceTime, TIMELINE_SPEEDS } from "./timeline"
 
 const MIN_PANEL_WIDTH = 160
 
@@ -164,6 +166,10 @@ export function PlotWorkspace<T extends PanelDocument, E>(props: PlotWorkspacePr
   // PMT ISSUE [261225]: the open range editor lives by parameter name here rather than in ParameterSlider, because
   // rewriting a row replaces its item object and remounts the row.
   const [rangeName, setRangeName] = createSignal<string | undefined>(undefined)
+  // PMT ISSUE [261228]: parameters playing on their own timeline; a Set lets several parameters animate at once.
+  const [playing, setPlaying] = createSignal<ReadonlySet<string>>(new Set())
+  // PMT ISSUE [261228]: playback speed is shared by every playing parameter and cycled from the panel toolbar.
+  const [speedIndex, setSpeedIndex] = createSignal(TIMELINE_SPEEDS.findIndex((speed) => speed === 1))
 
   // PMT ISSUE [261225]: code block props are read-only; edits go to a local draft keyed by session, block and source.
   const draft = openDraft(props.storage, props.code, props.sessionKey, props.blockId)
@@ -316,6 +322,10 @@ export function PlotWorkspace<T extends PanelDocument, E>(props: PlotWorkspacePr
     const nextValues = prune ? pruneOverrides(next) : { ...values }
 
     if (prune) setValues(reconcile(nextValues))
+
+    // PMT ISSUE [261228]: editing or deleting rows stops playback so a removed parameter can never resume later.
+    if (prune && playing().size > 0) setPlaying(new Set<string>())
+
     setEdited(next)
     // PMT ISSUE [261225]: expression edits persist alongside the current hidden rows of the surviving item ids.
     draft.set({
@@ -325,15 +335,78 @@ export function PlotWorkspace<T extends PanelDocument, E>(props: PlotWorkspacePr
     })
   }
 
+  const persistValues = () => {
+    // PMT ISSUE [261228]: one writer for slider overrides and timeline pauses, keeping the draft shape identical.
+    draft.set({
+      items: items().map((item) => ({ latex: item.latex })),
+      values: { ...values },
+      hidden: [...hiddenLines()],
+    })
+  }
+
+  const speed = () => TIMELINE_SPEEDS[speedIndex()] ?? 1
+
+  // PMT ISSUE [261228]: each parameter's timeline toggles independently, so t1, t2 and friends can run together.
+  const toggleTimeline = (name: string) => {
+    if (!parsed().parameters.some((param) => param.name === name)) return
+    const next = new Set(playing())
+
+    if (next.has(name)) {
+      next.delete(name)
+      setPlaying(next)
+      // PMT ISSUE [261228]: persist the paused position once instead of writing storage on every animation frame.
+      persistValues()
+
+      return
+    }
+
+    next.add(name)
+    setPlaying(next)
+  }
+
+  // PMT ISSUE [261228]: one frame loop drives every playing parameter; values update without persisting each tick.
+  createEffect(() => {
+    const names = playing()
+    const params = parsed().parameters.filter((param) => names.has(param.name))
+
+    if (params.length === 0) return
+    let frame = 0
+    let previous = performance.now()
+
+    const tick = (now: number) => {
+      const elapsed = Math.min(0.1, Math.max(0, (now - previous) / 1000))
+
+      previous = now
+      const rate = speed()
+
+      batch(() => {
+        params.forEach((param) => {
+          const current = values[param.name] ?? param.value
+          const next = advanceTime(current, elapsed, param.min, param.max, rate)
+
+          setValues(param.name, next)
+        })
+      })
+      frame = requestAnimationFrame(tick)
+    }
+
+    frame = requestAnimationFrame(tick)
+    onCleanup(() => cancelAnimationFrame(frame))
+  })
+
   const setParamValue = (name: string, value: number) => {
+    // PMT ISSUE [261228]: manually dragging or typing a parameter takes over from its timeline.
+    if (playing().has(name)) {
+      const next = new Set(playing())
+
+      next.delete(name)
+      setPlaying(next)
+    }
+
     if (values[name] === value) return
     setValues(name, value)
     // PMT ISSUE [261225]: persist slider overrides and hidden rows as they change so reopening restores both.
-    draft.set({
-      items: items().map((item) => ({ latex: item.latex })),
-      values: { ...values, [name]: value },
-      hidden: [...hiddenLines()],
-    })
+    persistValues()
   }
 
   // PMT ISSUE [261225]: setting range and step rewrites the parameter's own row with a trailing `[min,max,step]`;
@@ -427,6 +500,8 @@ export function PlotWorkspace<T extends PanelDocument, E>(props: PlotWorkspacePr
 
   const reset = () => {
     setValues(reconcile({}))
+    // PMT ISSUE [261228]: reset returns parameters to the source and stops any running timeline.
+    setPlaying(new Set<string>())
     // PMT ISSUE [261225]: reset shows every row again as part of returning to the block source.
     setHiddenIds(new Set<string>())
     // PMT ISSUE [261225]: reset drops persisted overrides too, and settles hydration so a late draft cannot restore them.
@@ -637,6 +712,9 @@ export function PlotWorkspace<T extends PanelDocument, E>(props: PlotWorkspacePr
                 hidden={hiddenIds().has(item.id)}
                 rangeName={rangeName()}
                 t={props.t}
+                // PMT ISSUE [261228]: each parameter row gets its own timeline state and toggle.
+                isPlaying={(name) => playing().has(name)}
+                onToggleTimeline={toggleTimeline}
                 onStartEdit={() => startEdit(item)}
                 onCommit={(text) => commitEdit(item, text)}
                 onCancel={cancelEdit}
@@ -681,6 +759,18 @@ export function PlotWorkspace<T extends PanelDocument, E>(props: PlotWorkspacePr
           </div>
         </div>
         <div data-slot="plot-toolbar">
+          {/* PMT ISSUE [261228]: playback speed applies to every parameter timeline in the panel. */}
+          <Show when={parsed().parameters.length > 0}>
+            <button
+              type="button"
+              data-slot="plot-speed"
+              aria-label={props.t("timelineSpeed")}
+              title={props.t("timelineSpeed")}
+              onClick={() => setSpeedIndex((index) => (index + 1) % TIMELINE_SPEEDS.length)}
+            >
+              {props.t("timelineRate", { speed: speed() })}
+            </button>
+          </Show>
           {/* PMT ISSUE [261225]: the standing empty row is the only add entry; the toolbar plus button was redundant. */}
           <IconButton
             type="button"
@@ -778,6 +868,9 @@ function ItemRow(props: {
   readonly hidden: boolean
   readonly rangeName: string | undefined
   readonly t: Translate
+  // PMT ISSUE [261228]: parameter rows read the shared playback set and toggle one parameter's timeline.
+  readonly isPlaying: (name: string) => boolean
+  readonly onToggleTimeline: (name: string) => void
   readonly onStartEdit: () => void
   readonly onCommit: (text: string) => void
   readonly onCancel: () => void
@@ -787,10 +880,18 @@ function ItemRow(props: {
   readonly onRemove: () => void
   readonly onInput: (name: string, value: number) => void
 }) {
+  // PMT ISSUE [261228]: row views are re-created on every playback tick; keep the series attribute from being
+  // rewritten while the colour slot is unchanged.
+  const series = createMemo(() => {
+    const swatch = props.row.swatch
+
+    return swatch === undefined ? undefined : String(swatch.series % SERIES_COUNT)
+  })
+
   return (
     <div
       data-slot="plot-item"
-      data-series={props.row.swatch === undefined ? undefined : String(props.row.swatch.series % SERIES_COUNT)}
+      data-series={series()}
       data-editing={props.editing ? "" : undefined}
       // PMT ISSUE [261225]: a hidden row dims its formula and slider controls in the stylesheet.
       data-hidden={props.hidden ? "" : undefined}
@@ -855,7 +956,10 @@ function ItemRow(props: {
               param={param()}
               value={param().value}
               open={props.rangeName === param().name}
+              // PMT ISSUE [261228]: the play button sits beside its own parameter, so every slider is its own timeline.
+              playing={props.isPlaying(param().name)}
               t={props.t}
+              onToggleTimeline={() => props.onToggleTimeline(param().name)}
               onInput={(value) => props.onInput(param().name, value)}
               onToggleRange={() => props.onToggleRange(param().name)}
               onRange={(range) => props.onRange(param().name, range)}
@@ -937,11 +1041,23 @@ function ParameterSlider(props: {
   readonly param: RowSlider
   readonly value: number
   readonly open: boolean
+  // PMT ISSUE [261228]: the parameter's own timeline playback state and toggle.
+  readonly playing: boolean
   readonly t: Translate
+  readonly onToggleTimeline: () => void
   readonly onInput: (value: number) => void
   readonly onToggleRange: () => void
   readonly onRange: (range: Range) => void
 }) {
+  // PMT ISSUE [261228]: playback rewrites slider values every frame and buildRowView hands out fresh parameter
+  // objects; memo the static fields so the KaTeX label and input attributes stop recomputing on every tick.
+  const name = createMemo(() => props.param.name)
+  const min = createMemo(() => props.param.min)
+  const max = createMemo(() => props.param.max)
+  const step = createMemo(() => props.param.step)
+  const nameHtml = createMemo(() => katex.renderToString(latexName(name()), { throwOnError: false, strict: "ignore" }))
+  const playLabel = createMemo(() => props.t(props.playing ? "timelinePause" : "timelinePlay", { name: name() }))
+
   // PMT ISSUE [261225]: bounds and step commit per field; an invalid or unchanged entry snaps back to the parsed
   // value so a typo never rewrites the row into a range error.
   const commitBound = (field: "min" | "max" | "step", input: HTMLInputElement) => {
@@ -975,35 +1091,47 @@ function ParameterSlider(props: {
 
   return (
     <div data-slot="plot-param">
+      {/* PMT ISSUE [261228]: every parameter gets its own looping timeline button beside it. */}
+      <button
+        type="button"
+        data-slot="plot-param-play"
+        data-playing={props.playing ? "" : undefined}
+        aria-pressed={props.playing}
+        aria-label={playLabel()}
+        title={playLabel()}
+        onClick={props.onToggleTimeline}
+      >
+        <span data-slot="plot-param-play-glyph" data-kind={props.playing ? "pause" : "play"} />
+      </button>
       {/* PMT ISSUE [261225]: clicking the parameter name toggles its range and step editor instead of focusing the
           slider, so the bounds are reachable without editing the formula text. */}
       <button
         type="button"
         data-slot="plot-param-name"
-        aria-label={props.t("parameterRange", { name: props.param.name })}
+        aria-label={props.t("parameterRange", { name: name() })}
         aria-expanded={props.open}
-        title={props.t("parameterRange", { name: props.param.name })}
+        title={props.t("parameterRange", { name: name() })}
         onClick={props.onToggleRange}
-        innerHTML={katex.renderToString(latexName(props.param.name), { throwOnError: false, strict: "ignore" })}
+        innerHTML={nameHtml()}
       />
       <input
         data-slot="plot-param-range"
         type="range"
-        min={props.param.min}
-        max={props.param.max}
-        step={props.param.step}
+        min={min()}
+        max={max()}
+        step={step()}
         value={props.value}
-        aria-label={props.t("parameter", { name: props.param.name })}
+        aria-label={props.t("parameter", { name: name() })}
         onInput={(event) => props.onInput(event.currentTarget.valueAsNumber)}
       />
       <input
         data-slot="plot-param-value"
         type="number"
-        min={props.param.min}
-        max={props.param.max}
-        step={props.param.step}
+        min={min()}
+        max={max()}
+        step={step()}
         value={props.value}
-        aria-label={props.t("parameterValue", { name: props.param.name })}
+        aria-label={props.t("parameterValue", { name: name() })}
         onChange={(event) => {
           const next = event.currentTarget.valueAsNumber
 
@@ -1020,23 +1148,21 @@ function ParameterSlider(props: {
             data-slot="plot-param-bound"
             type="number"
             step="any"
-            value={props.param.min}
-            aria-label={props.t("rangeMin", { name: props.param.name })}
+            value={min()}
+            aria-label={props.t("rangeMin", { name: name() })}
             onChange={(event) => commitBound("min", event.currentTarget)}
           />
           <span data-slot="plot-param-inequality" aria-hidden="true">
             <span>≤</span>
-            <span
-              innerHTML={katex.renderToString(latexName(props.param.name), { throwOnError: false, strict: "ignore" })}
-            />
+            <span innerHTML={nameHtml()} />
             <span>≤</span>
           </span>
           <input
             data-slot="plot-param-bound"
             type="number"
             step="any"
-            value={props.param.max}
-            aria-label={props.t("rangeMax", { name: props.param.name })}
+            value={max()}
+            aria-label={props.t("rangeMax", { name: name() })}
             onChange={(event) => commitBound("max", event.currentTarget)}
           />
           <span data-slot="plot-param-step-label">{props.t("step")}:</span>
@@ -1044,8 +1170,8 @@ function ParameterSlider(props: {
             data-slot="plot-param-bound"
             type="number"
             step="any"
-            value={props.param.step}
-            aria-label={props.t("rangeStep", { name: props.param.name })}
+            value={step()}
+            aria-label={props.t("rangeStep", { name: name() })}
             onChange={(event) => commitBound("step", event.currentTarget)}
           />
         </div>

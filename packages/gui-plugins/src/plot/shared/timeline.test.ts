@@ -1,8 +1,8 @@
-// PMT ISSUE [261228]: cover the looping timeline math that drives the 3D `t` parameter animation.
+// PMT ISSUE [261228]: cover the looping timeline math that drives any parameter slider's animation.
 import { describe, expect, test } from "bun:test"
 import { advanceTime, TIMELINE_PERIOD_SECONDS, TIMELINE_SPEEDS } from "./timeline"
 
-describe("3D timeline", () => {
+describe("parameter timeline", () => {
   test("advances proportionally to the period and speed", () => {
     expect(advanceTime(0, 0, 0, Math.PI * 2, 1)).toBe(0)
     expect(advanceTime(0, TIMELINE_PERIOD_SECONDS / 2, 0, Math.PI * 2, 1)).toBeCloseTo(Math.PI, 10)
