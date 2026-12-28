@@ -1131,6 +1131,16 @@ function ConversationNav() {
         ])
       }
 
+      // PMT ISSUE [261228]: 用户新发消息、agent 开始处理、queued question 提问、执行出错与执行完成都要把会话置顶。
+      // The row the user is talking to is the first thing they look for; every step of that run (a prompt, a
+      // started step, a question raised mid-turn, and the terminal outcome) is activity worth moving to the top.
+      onCleanup(
+        ctx.data.on("session.inbox.enqueued", (event) => {
+          if (event.data.item.type === "user") raise(event.data.sessionID)
+        }),
+      )
+      onCleanup(ctx.data.on("session.step.started", (event) => raise(event.data.sessionID)))
+      onCleanup(ctx.data.on("session.tool.called", (event) => raise(event.data.sessionID)))
       onCleanup(ctx.data.on("session.execution.succeeded", (event) => raise(event.data.sessionID)))
       onCleanup(ctx.data.on("session.execution.failed", (event) => raise(event.data.sessionID)))
       onCleanup(
