@@ -106,6 +106,8 @@ export const make = Effect.gen(function* () {
     }> = []
     // PMT ISSUE [261227]: keep each call's fingerprint and result hash mutable until its result settles.
     const calledTools: Array<{ name: string; fingerprint: string; resultHash?: string }> = []
+    // PMT ISSUE [261228]: track only files this session's own tools wrote, so another session editing the shared worktree never resets the exploration guard.
+    let wroteFiles = false
     const interruptTools = Effect.suspend(() => Fiber.interruptAll(toolRuns.map((run) => run.fiber)))
     const executeTool = (call: ToolCall) => {
       if (input.prepared.request.toolChoice?.type === "none")
@@ -146,6 +148,8 @@ export const make = Effect.gen(function* () {
                 // PMT ISSUE [261227]: hash the untruncated content so truncation paths never fake new information.
                 Effect.tap((outcome) => {
                   called.resultHash = Hash.fast(canonical(outcome.content))
+                  // PMT ISSUE [261228]: only a successful edit or write reports its real file diffs in metadata.files.
+                  if (editedFiles(outcome.metadata)) wroteFiles = true
                   return Effect.void
                 }),
                 Effect.flatMap(toolOutput.truncate),
@@ -273,7 +277,8 @@ export const make = Effect.gen(function* () {
 
         const record = publisher.record()
         // PMT ISSUE [261227]: tell the runner when this step actually changed workspace files.
-        let changed = false
+        // PMT ISSUE [261228]: guard progress counts only this session's own tool writes, not the shared worktree snapshot diff.
+        const changed = wroteFiles
         if (record.finish || record.failure) {
           const startSnapshot = yield* Fiber.join(pendingStartSnapshot)
           const snapshot = yield* snapshots.capture()
@@ -290,8 +295,7 @@ export const make = Effect.gen(function* () {
                 ? []
                 : stats?.map((stat) => stat.file)
               : undefined
-          // PMT ISSUE [261227]: only a non-empty changed-file list counts as workspace progress.
-          changed = files !== undefined && files.length > 0
+          // PMT ISSUE [261228]: the snapshot-derived file list stays on the step event, but no longer feeds the exploration guard.
           const usage = record.finish ? SessionUsage.record(record.finish.usage, input.model.cost) : undefined
           if (record.failure) yield* publisher.publishStepFailure({ ...usage, snapshot, files, stats })
           if (record.finish && usage && !record.failure)
@@ -336,6 +340,19 @@ export const make = Effect.gen(function* () {
 
   return { attempt }
 })
+
+// PMT ISSUE [261228]: a file-editing tool reports its changes in metadata.files; only real content changes count as progress.
+const editedFiles = (metadata: Tool.Metadata | undefined) =>
+  Array.isArray(metadata?.files) &&
+  metadata.files.some((entry) => {
+    if (!isRecord(entry)) return false
+    if (entry.status === "added" || entry.status === "deleted") return true
+    return (
+      typeof entry.additions === "number" &&
+      typeof entry.deletions === "number" &&
+      entry.additions + entry.deletions > 0
+    )
+  })
 
 // PMT ISSUE [261227]: canonicalize tool input and content so equivalent calls produce the same fingerprint.
 const canonical = (value: unknown): string =>

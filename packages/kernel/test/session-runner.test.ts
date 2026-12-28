@@ -338,6 +338,21 @@ const layer = Layer.unwrap(
                 output: Schema.Struct({}),
                 execute: () => Effect.succeed({ output: {} }),
               },
+              // PMT ISSUE [261228]: simulate a file-editing tool so the guard counts only this session's own edits.
+              writefile: {
+                name: "writefile",
+                description: "Write a file and report its diff",
+                input: Schema.Struct({}),
+                output: Schema.Struct({}),
+                execute: () =>
+                  Effect.succeed({
+                    output: {},
+                    content: "Edited src/index.ts",
+                    metadata: {
+                      files: [{ file: "src/index.ts", patch: "", additions: 1, deletions: 0, status: "modified" }],
+                    },
+                  }),
+              },
             },
             { codemode: false },
           )
@@ -7839,5 +7854,28 @@ describe("exploration guard", () => {
           message.type === "synthetic" && message.text === ExplorationGuard.EXPLORATION_TERMINATED,
       ),
     ).toHaveLength(1)
+  })
+
+  // PMT ISSUE [261228]: only this session's own file edits reset exploration, isolating the guard from the shared worktree.
+  scenario("resets exploration only on this session's own file edits", function* (s) {
+    const explore = (count: number, prefix: string) =>
+      Array.from({ length: count }, (_, index) =>
+        TestLLM.toolCall(`${prefix}-${index}`, "echo", { text: `${prefix}-${index}` }),
+      )
+    yield* s.llm.push(
+      ...explore(8, "call-explore-1"),
+      TestLLM.toolCall("call-write-1", "writefile", {}),
+      ...explore(7, "call-explore-2"),
+      TestLLM.text("Done", "text-edited"),
+    )
+
+    yield* s.runPrompt("Explore then edit then explore")
+
+    // `executions` records only the echo calls; the writefile tool is the 16th tool step.
+    expect(s.executions).toHaveLength(15)
+    expect(s.requests).toHaveLength(17)
+    // The first 8 exploration steps warn on step 9; the file edit resets the count so the next 7 never warn.
+    expect(requestText(s.requests[8])).toContain(ExplorationGuard.EXPLORATION_WARNING_FIRST)
+    expect(s.requests.slice(9).every((request) => !requestText(request).includes("WARNING:"))).toBe(true)
   })
 })
