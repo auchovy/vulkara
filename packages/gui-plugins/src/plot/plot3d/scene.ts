@@ -318,15 +318,14 @@ type SurfaceEntry = {
   readonly cells: readonly (readonly PolyVertex[])[] | undefined
 }
 
-// PMT ISSUE [261228]: translate a surface's restrictions into signed half-planes over its `(u, v)` parameters. The
-// output axis is evaluated per point through the surface, so every `(x, y, z)` term of a bound stays meaningful.
+// PMT ISSUE [261228]: translate a surface's restrictions into signed half-planes over its `(u, v)` parameters.
+// The restriction is a 2D region of the parameter plane; it must not depend on the graph height being finite, or a
+// `sqrt` domain boundary turns the outside of a circle into an unsatisfiable `NaN` sample. The output axis is fixed
+// to zero while the two bound axes carry the parameters, which is exactly the projection the restriction tests.
 function surfacePlanes(surface: Surface, environment: Plot3DEnvironment): readonly SignedConstraint[] {
   return environment.surfaceConstraints(surface).map(([expr, op, bound]) =>
     signedPlane((u, v) => {
-      const height = environment.axisSurfaceAt(surface.expr, surface.axis, u, v)
-
-      if (!Number.isFinite(height)) return Number.NaN
-      const [x, y, z] = surfacePoint(surface.axis, u, v, height)
+      const [x, y, z] = surfacePoint(surface.axis, u, v, 0)
 
       return environment.evaluateConstraint(expr, x, y, z) - environment.evaluateConstraint(bound, x, y, z)
     }, op),
