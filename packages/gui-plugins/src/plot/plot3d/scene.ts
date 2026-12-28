@@ -30,6 +30,7 @@ import type { Expr } from "../core/expr"
 import type { PlotPalette } from "../shared/palette"
 import { clipGrid, signedPlane, surfacePoint, type PolyVertex, type SignedConstraint } from "./clip"
 import { contourSegments } from "./contour"
+import { isosurface } from "./marching-tetrahedra"
 import {
   DOMAIN,
   isPointValue,
@@ -40,13 +41,24 @@ import {
   type SurfaceAxis,
 } from "./engine"
 
-// PMT ISSUE [261228]: an implicit equation's zero set is a list of 3D line segments; each entry pairs the source row
-// with the segments to draw this frame.
-type ImplicitEntry = {
+// PMT ISSUE [261228]: an implicit equation's zero set is either a plane curve (`xy`, `xz`, `yz` two-variable) drawn as
+// line segments, or a three-variable isosurface drawn as a triangle mesh.
+type ImplicitCurveEntry = {
+  readonly kind: "curve"
   readonly line: number
   readonly color: number
   readonly segments: readonly (readonly [readonly [number, number, number], readonly [number, number, number]])[]
 }
+
+type ImplicitSurfaceEntry = {
+  readonly kind: "surface"
+  readonly line: number
+  readonly color: number
+  readonly positions: Float32Array
+  readonly normals: Float32Array
+}
+
+type ImplicitEntry = ImplicitCurveEntry | ImplicitSurfaceEntry
 
 export type Plot3DScene = {
   // PMT ISSUE [261225]: the 3D scene reads the shared PlotPalette, so it is not a second palette type to keep in sync.
@@ -553,23 +565,70 @@ function updateSurfaceView(view: SurfaceView, samples: SurfaceSamples, zMax: num
 
 // PMT ISSUE [261228]: an implicit curve reuses one LineSegments with a growable position buffer, so playback only
 // uploads the new vertices instead of rebuilding the GPU line object.
-function createImplicitView(): ImplicitView {
-  const positions = new Float32Array(0)
-  const position = new BufferAttribute(positions, 3)
+function createImplicitCurveView(): ImplicitCurveView {
+  const position = new BufferAttribute(new Float32Array(0), 3)
   const geometry = new BufferGeometry()
 
   geometry.setAttribute("position", position)
   const material = new LineBasicMaterial({ linewidth: 2 })
   const lines = new LineSegments(geometry, material)
 
-  return { lines, geometry, material, position }
+  return { kind: "curve", object: lines, geometry, material, position }
 }
 
-function updateImplicitView(
-  view: ImplicitView,
-  segments: readonly (readonly [readonly [number, number, number], readonly [number, number, number]])[],
-  color: Color,
-): boolean {
+// PMT ISSUE [261228]: an isosurface reuses one lit Mesh with growable position/normal buffers, matching the explicit
+// surface material so a sphere reads as the same kind of object as `z = f(x, y)`.
+function createImplicitSurfaceView(): ImplicitSurfaceView {
+  const positions = new BufferAttribute(new Float32Array(0), 3)
+  const normals = new BufferAttribute(new Float32Array(0), 3)
+  const geometry = new BufferGeometry()
+
+  geometry.setAttribute("position", positions)
+  geometry.setAttribute("normal", normals)
+  const material = new MeshStandardMaterial({ roughness: 0.55, metalness: 0.05, side: DoubleSide })
+  const mesh = new Mesh(geometry, material)
+
+  return { kind: "surface", object: mesh, geometry, material, positions, normals }
+}
+
+// PMT ISSUE [261228]: growable copy of `source` into a Float32Array attribute, returning the attribute so the caller
+// can swap it in. Tighter growth keeps a huge equation from allocating an oversized buffer on first sight.
+function fillAttribute(attribute: BufferAttribute, source: Float32Array, geometry: BufferGeometry, name: string): BufferAttribute {
+  if (attribute.array.length < source.length) {
+    let size = Math.max(source.length, 1024)
+
+    while (size < source.length) size *= 2
+    const grown = new BufferAttribute(new Float32Array(size), 3)
+
+    geometry.setAttribute(name, grown)
+
+    return grown
+  }
+
+  // SAFETY: every attribute here is created from a Float32Array and only replaced with another Float32Array.
+  const target = attribute.array as Float32Array
+
+  target.set(source)
+  attribute.needsUpdate = true
+
+  return attribute
+}
+
+// PMT ISSUE [261228]: upload the isosurface's triangle buffers. An empty mesh hides the object so a stale surface from
+// the previous frame never lingers.
+function updateImplicitSurfaceView(view: ImplicitSurfaceView, entry: ImplicitSurfaceEntry, color: Color): boolean {
+  if (entry.positions.length === 0) return false
+  view.positions = fillAttribute(view.positions, entry.positions, view.geometry, "position")
+  view.normals = fillAttribute(view.normals, entry.normals, view.geometry, "normal")
+  view.geometry.setDrawRange(0, entry.positions.length / 3)
+  view.geometry.computeBoundingSphere()
+  view.material.color.copy(color)
+
+  return true
+}
+
+// PMT ISSUE [261228]: upload the curve's line segments; same growable buffer trick as surfaces.
+function updateImplicitCurveView(view: ImplicitCurveView, segments: readonly (readonly [readonly [number, number, number], readonly [number, number, number]])[], color: Color): boolean {
   if (segments.length === 0) return false
   const needed = segments.length * 2 * 3
 
@@ -581,7 +640,7 @@ function updateImplicitView(
     view.geometry.setAttribute("position", view.position)
   }
 
-  // SAFETY: createImplicitView builds the attribute from Float32Array and updateImplicitView only swaps it for a
+  // SAFETY: createImplicitCurveView builds the attribute from Float32Array and this function only swaps it for a
   // fresh Float32Array, so the typed-array view is always safe.
   const array = view.position.array as Float32Array
   let cursor = 0
@@ -620,49 +679,64 @@ type PointView = {
   labelAspect: number
 }
 
-// PMT ISSUE [261228]: an implicit equation draws as a polyline over the zero set; the geometry is reused across
-// playback ticks the same way surfaces are, with only the position buffer swapped when the curve changes.
-type ImplicitView = {
-  readonly lines: LineSegments<BufferGeometry, LineBasicMaterial>
-  readonly geometry: BufferGeometry
-  readonly material: LineBasicMaterial
+// PMT ISSUE [261228]: an implicit equation reuses its GPU object across playback ticks. A plane curve keeps one
+// LineSegments with a growable position buffer; a three-variable isosurface keeps one Mesh with growable buffers.
+type ImplicitCurveView = {
+  readonly kind: "curve"
+  readonly object: LineSegments<BufferGeometry, LineBasicMaterial>
+  geometry: BufferGeometry
+  material: LineBasicMaterial
   position: BufferAttribute
 }
 
+type ImplicitSurfaceView = {
+  readonly kind: "surface"
+  readonly object: Mesh<BufferGeometry, MeshStandardMaterial>
+  geometry: BufferGeometry
+  material: MeshStandardMaterial
+  positions: BufferAttribute
+  normals: BufferAttribute
+}
+
+type ImplicitView = ImplicitCurveView | ImplicitSurfaceView
+
 // PMT ISSUE [261228]: map a point on an implicit equation's parameter plane to its 3D position. A two-variable
-// equation lives in the plane through the origin (`z = 0`, `y = 0` or `x = 0`); a three-variable equation is
-// sampled as the slice at `zSlice`.
+// equation lives in the plane through the origin (`z = 0`, `y = 0` or `x = 0`); a three-variable one is an
+// isosurface over all of space and never uses this projection.
 function implicitPoint(
   plane: Implicit["plane"],
   u: number,
   v: number,
-  zSlice: number,
 ): readonly [number, number, number] {
   if (plane === "xz") return [u, 0, v]
 
   if (plane === "yz") return [0, u, v]
 
-  return [u, v, plane === "xyz" ? zSlice : 0]
+  return [u, v, 0]
 }
 
-// PMT ISSUE [261228]: sample an implicit equation's expression over the plane axes and map its zero crossings into
-// 3D segments. `xyz` equations are projected as a slice through the current z; two-variable ones use their own
-// fixed plane.
-function implicitContours(
+// PMT ISSUE [261228]: sample a two-variable implicit equation's expression over its plane axes and map its zero
+// crossings into 3D line segments.
+function implicitCurve(
   equation: Implicit,
   environment: Plot3DEnvironment,
-  zSlice: number,
 ): readonly (readonly [readonly [number, number, number], readonly [number, number, number]])[] {
   const { plane } = equation
 
   const grid = contourSegments(-DOMAIN, DOMAIN, -DOMAIN, DOMAIN, SURFACE_STEPS, SURFACE_STEPS, (u, v) =>
-    environment.evaluateConstraint(equation.expr, ...implicitPoint(plane, u, v, zSlice)),
+    environment.evaluateConstraint(equation.expr, ...implicitPoint(plane, u, v)),
   )
 
-  return grid.map(([a, b]) => [
-    implicitPoint(plane, a.u, a.v, zSlice),
-    implicitPoint(plane, b.u, b.v, zSlice),
-  ])
+  return grid.map(([a, b]) => [implicitPoint(plane, a.u, a.v), implicitPoint(plane, b.u, b.v)])
+}
+
+// PMT ISSUE [261228]: a three-variable implicit equation (`x^2 + y^2 + z^2 = 4`) is an isosurface; march tetrahedra
+// over the shared domain and return its interpolated triangles.
+function implicitSurface(
+  equation: Implicit,
+  environment: Plot3DEnvironment,
+): { readonly positions: Float32Array; readonly normals: Float32Array } {
+  return isosurface(-DOMAIN, DOMAIN, SURFACE_STEPS, (x, y, z) => environment.evaluateConstraint(equation.expr, x, y, z))
 }
 
 
@@ -885,19 +959,34 @@ export function createPlot3DScene(canvas: HTMLCanvasElement): Plot3DScene {
     for (const entry of implicits) {
       activeImplicits.add(entry.line)
       let view = implicitViews.get(entry.line)
+      const color = seriesColor(palette, entry.color)
 
-      if (!view) {
-        view = createImplicitView()
-        implicitViews.set(entry.line, view)
-        dataGroup.add(view.lines)
+      // PMT ISSUE [261228]: the same line can switch between curve and isosurface as the user edits, so a view whose
+      // kind no longer matches is replaced instead of mis-updated.
+      if (view && view.kind !== entry.kind) {
+        dataGroup.remove(view.object)
+        view.geometry.dispose()
+        view.material.dispose()
+        implicitViews.delete(entry.line)
+        view = undefined
       }
 
-      view.lines.visible = updateImplicitView(view, entry.segments, seriesColor(palette, entry.color))
+      if (!view) {
+        view = entry.kind === "surface" ? createImplicitSurfaceView() : createImplicitCurveView()
+        implicitViews.set(entry.line, view)
+        dataGroup.add(view.object)
+      }
+
+      if (entry.kind === "surface" && view.kind === "surface") {
+        view.object.visible = updateImplicitSurfaceView(view, entry, color)
+      } else if (entry.kind === "curve" && view.kind === "curve") {
+        view.object.visible = updateImplicitCurveView(view, entry.segments, color)
+      }
     }
 
     for (const [line, view] of implicitViews) {
       if (activeImplicits.has(line)) continue
-      dataGroup.remove(view.lines)
+      dataGroup.remove(view.object)
       view.geometry.dispose()
       view.material.dispose()
       implicitViews.delete(line)
@@ -1071,16 +1160,23 @@ export function createPlot3DScene(canvas: HTMLCanvasElement): Plot3DScene {
         }),
     ]
 
-    // PMT ISSUE [261228]: implicit equations are sampled per frame from the fitted z range so a slice stays in view,
-    // and their points feed the height fit like surfaces and points do.
-    const implicitEntries = plot.implicits
+    // PMT ISSUE [261228]: visible implicit equations are sampled once per update; two-variable ones yield curve
+    // segments, three-variable ones march an isosurface mesh.
+    const implicitEntries: readonly ImplicitEntry[] = plot.implicits
       .filter((equation) => !hidden.has(equation.line))
-      .map((equation) => ({
-        equation,
-        segments: implicitContours(equation, environment, 0),
-      }))
+      .map((equation): ImplicitEntry => {
+        if (equation.plane === "xyz") {
+          const { positions, normals } = implicitSurface(equation, environment)
+
+          return { kind: "surface", line: equation.line, color: equation.color, positions, normals }
+        }
+
+        return { kind: "curve", line: equation.line, color: equation.color, segments: implicitCurve(equation, environment) }
+      })
 
     for (const entry of implicitEntries) {
+      if (entry.kind !== "curve") continue
+
       for (const [, second] of entry.segments) heights.push(second[2])
     }
 
@@ -1101,11 +1197,7 @@ export function createPlot3DScene(canvas: HTMLCanvasElement): Plot3DScene {
 
     updateData(
       samples,
-      implicitEntries.map((entry) => ({
-        line: entry.equation.line,
-        color: entry.equation.color,
-        segments: entry.segments,
-      })),
+      implicitEntries,
       evaluatedPoints,
       zMax,
       palette,
