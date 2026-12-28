@@ -185,14 +185,6 @@ function inferType(expr: Expr, context: TypeContext, local?: ReadonlyMap<string,
     return left === "point" || right === "point" ? "point" : "number"
   }
 
-  // PMT ISSUE [261228]: the shared AST now carries Desmos-style relation, conjunction, polarity, piecewise and list
-  // nodes; type inference treats the predicates as scalars and only a list is point-like (its items are scalars).
-  if (expr.type === "relation" || expr.type === "conjunction" || expr.type === "polarity" || expr.type === "piecewise") {
-    return "number"
-  }
-
-  if (expr.type === "list") return "point"
-
   const pointFunction = POINT_FUNCTIONS.get(expr.name)
 
   if (pointFunction) return pointFunction.returns
@@ -227,38 +219,6 @@ function isValid(expr: Expr, context: TypeContext, local?: ReadonlyMap<string, K
     if (expr.op === "/") return right === "number"
 
     return left === "number" && right === "number"
-  }
-
-  // PMT ISSUE [261228]: same new AST nodes from the shared core; relations compare two scalars, polarity and
-  // piecewise values must be scalar, and a list may hold only scalar items.
-  if (expr.type === "relation") {
-    return (
-      isValid(expr.left, context, local) &&
-      isValid(expr.right, context, local) &&
-      inferType(expr.left, context, local) === "number" &&
-      inferType(expr.right, context, local) === "number"
-    )
-  }
-
-  if (expr.type === "conjunction") {
-    return expr.parts.every((part) => isValid(part, context, local))
-  }
-
-  if (expr.type === "polarity") {
-    return isValid(expr.operand, context, local) && inferType(expr.operand, context, local) === "number"
-  }
-
-  if (expr.type === "piecewise") {
-    return expr.pieces.every(
-      (piece) =>
-        isValid(piece.value, context, local) &&
-        inferType(piece.value, context, local) === "number" &&
-        (piece.condition === undefined || isValid(piece.condition, context, local)),
-    )
-  }
-
-  if (expr.type === "list") {
-    return expr.items.every((item) => isValid(item, context, local) && inferType(item, context, local) === "number")
   }
 
   const args = expr.args
