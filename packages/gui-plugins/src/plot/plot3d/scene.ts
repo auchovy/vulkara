@@ -34,7 +34,7 @@ import type { Expr } from "../core/expr"
 import type { PlotPalette } from "../shared/palette"
 import { clipGrid, signedPlane, surfacePoint, type PolyVertex, type SignedConstraint } from "./clip"
 import { contourSegments } from "./contour"
-import { compileImplicitGLSL, IMPLICIT_VERTEX_SHADER, implicitFragmentShader } from "./implicit-shader"
+import { compileConstrainedGraphGLSL, compileImplicitGLSL, IMPLICIT_VERTEX_SHADER, implicitFragmentShader } from "./implicit-shader"
 import { isosurface } from "./marching-tetrahedra"
 import {
   DOMAIN,
@@ -82,8 +82,8 @@ export type Plot3DScene = {
   dispose: () => void
 }
 
-// PMT ISSUE [261225]: a 48-segment grid reads as a smooth surface while staying cheap to rebuild on slider ticks.
-const SURFACE_STEPS = 48
+// PMT ISSUE [261228]: 96 segments keep curved sheets visually smooth while staying cheap to rebuild on slider ticks.
+const SURFACE_STEPS = 96
 
 // PMT ISSUE [261225]: extreme samples (`1/(x-y)`, `e^{x y}`) are dropped above this height so one pole cannot swamp
 // the automatic vertical range and the camera fit.
@@ -379,6 +379,10 @@ type SurfaceView = {
   readonly material: MeshStandardMaterial
   position: BufferAttribute
   positions: Float32Array
+  // PMT ISSUE [261228]: analytic gradient normals keep curved sheets smooth even where clipped polygons have
+  // unshared vertices that `computeVertexNormals` would break into flat facets.
+  normal: BufferAttribute
+  normals: Float32Array
   indices: Uint32Array
   applied: Uint32Array
   index: BufferAttribute
@@ -387,18 +391,21 @@ type SurfaceView = {
 
 function createSurfaceView(): SurfaceView {
   const positions = new Float32Array(GRID_VERTEX_LIMIT * 3)
+  const normals = new Float32Array(GRID_VERTEX_LIMIT * 3)
   const indices = new Uint32Array(GRID_INDEX_LIMIT)
   const position = new BufferAttribute(positions, 3)
+  const normal = new BufferAttribute(normals, 3)
   const applied = new Uint32Array(0)
   const index = new BufferAttribute(applied, 1)
   const geometry = new BufferGeometry()
 
   geometry.setAttribute("position", position)
+  geometry.setAttribute("normal", normal)
   geometry.setIndex(index)
   const material = new MeshStandardMaterial({ side: DoubleSide, roughness: 0.82, metalness: 0 })
   const mesh = new Mesh(geometry, material)
 
-  return { mesh, geometry, material, position, positions, indices, applied, index, indexCount: 0 }
+  return { mesh, geometry, material, position, positions, normal, normals, indices, applied, index, indexCount: 0 }
 }
 
 // PMT ISSUE [261228]: grow a surface's vertex and index buffers when a clipped frame needs more room than the grid
@@ -417,6 +424,9 @@ function ensureSurfaceCapacity(
     view.positions = new Float32Array(size * 3)
     view.position = new BufferAttribute(view.positions, 3)
     view.geometry.setAttribute("position", view.position)
+    view.normals = new Float32Array(size * 3)
+    view.normal = new BufferAttribute(view.normals, 3)
+    view.geometry.setAttribute("normal", view.normal)
     grew = true
   }
 
@@ -436,6 +446,7 @@ function ensureSurfaceCapacity(
 function commitSurfaceGeometry(view: SurfaceView, indexCount: number, color: Color): boolean {
   if (indexCount === 0) return false
   view.position.needsUpdate = true
+  view.normal.needsUpdate = true
 
   const { indices } = view
   let indexChanged = indexCount !== view.indexCount
@@ -455,7 +466,6 @@ function commitSurfaceGeometry(view: SurfaceView, indexCount: number, color: Col
     view.geometry.setIndex(view.index)
   }
 
-  view.geometry.computeVertexNormals()
   view.geometry.computeBoundingSphere()
   view.material.color.copy(color)
 
@@ -485,7 +495,7 @@ function updateClippedSurface(
   }
 
   ensureSurfaceCapacity(view, maxVertexCount, maxIndexCount)
-  const { positions, indices } = view
+  const { positions, normals, indices } = view
   let vertexCount = 0
   let indexCount = 0
 
@@ -502,6 +512,7 @@ function updateClippedSurface(
       positions[vertexCount * 3] = x
       positions[vertexCount * 3 + 1] = y
       positions[vertexCount * 3 + 2] = z
+      surfaceNormal(environment, expr, axis, vertex.u, vertex.v, height, normals, vertexCount * 3)
       vertexCount++
       kept.push(vertexCount - 1)
     }
@@ -548,13 +559,64 @@ function clampedHeight(
   return undefined
 }
 
+// PMT ISSUE [261228]: analytic normal of a graph `axis = f(u, v)` from central-difference partials, oriented so a
+// `z = f(x, y)` sheet faces +z while the opposite side of a vertical graph faces its positive axis.
+function surfaceNormal(
+  environment: Plot3DEnvironment,
+  expr: Expr,
+  axis: SurfaceAxis,
+  u: number,
+  v: number,
+  height: number,
+  out: Float32Array,
+  offset: number,
+): void {
+  const step = 1e-3
+  const du = (environment.axisSurfaceAt(expr, axis, u + step, v) - environment.axisSurfaceAt(expr, axis, u - step, v)) / (2 * step)
+  const dv = (environment.axisSurfaceAt(expr, axis, u, v + step) - environment.axisSurfaceAt(expr, axis, u, v - step)) / (2 * step)
+  const valid = Number.isFinite(du) && Number.isFinite(dv)
+  const fu = valid ? du : 0
+  const fv = valid ? dv : 0
+  // PMT ISSUE [261228]: the gradient of `F = axis - f(u, v)` points along the positive output axis; map the two
+  // partials onto that axis' world coordinates.
+  let nx: number
+  let ny: number
+  let nz: number
+
+  if (axis === "z") {
+    nx = -fu
+    ny = -fv
+    nz = 1
+  } else if (axis === "x") {
+    nx = 1
+    ny = -fu
+    nz = -fv
+  } else {
+    nx = -fu
+    ny = 1
+    nz = -fv
+  }
+
+  const length = Math.hypot(nx, ny, nz) || 1
+
+  out[offset] = nx / length
+  out[offset + 1] = ny / length
+  out[offset + 2] = nz / length
+}
+
 // PMT ISSUE [261225]: cells touching a non-finite, out-of-range or clipped corner are dropped, so poles and
 // asymptotes leave holes instead of canvas-spanning spikes.
 // PMT ISSUE [261228]: vertex positions map the sampled grid onto the output axis; a vertical surface clips its
 // height to the horizontal domain the way a z surface clips to the fitted vertical range.
-function updateSurfaceView(view: SurfaceView, samples: SurfaceSamples, zMax: number, color: Color): boolean {
-  const { axis, count, heights, valid, uMin, uStep, vMin, vStep } = samples
-  const { positions, indices } = view
+function updateSurfaceView(
+  view: SurfaceView,
+  samples: SurfaceSamples,
+  zMax: number,
+  color: Color,
+  environment: Plot3DEnvironment,
+): boolean {
+  const { axis, expr, count, heights, valid, uMin, uStep, vMin, vStep } = samples
+  const { positions, normals, indices } = view
 
   for (let j = 0; j < count; j++) {
     const second = vMin + j * vStep
@@ -577,6 +639,8 @@ function updateSurfaceView(view: SurfaceView, samples: SurfaceSamples, zMax: num
         positions[index * 3 + 1] = height
         positions[index * 3 + 2] = second
       }
+
+      surfaceNormal(environment, expr, axis, first, second, height, normals, index * 3)
     }
   }
 
@@ -879,6 +943,32 @@ function implicitCurve(
   return grid.map(([a, b]) => [implicitPoint(plane, a.u, a.v), implicitPoint(plane, b.u, b.v)])
 }
 
+// PMT ISSUE [261228]: a constrained explicit graph is rendered through the same continuous zero-set path as an
+// implicit equation. This removes the chord approximation of parameter-plane clipping at steep `sqrt` boundaries.
+function constrainedGraphSurface(
+  surface: Surface,
+  environment: Plot3DEnvironment,
+  userFunctions: Plot3D["userFunctions"],
+): ImplicitSurfaceEntry | undefined {
+  const shader = compileConstrainedGraphGLSL(surface.axis, surface.expr, surface.constraints, userFunctions)
+
+  if (!shader) return undefined
+  const evaluate = (x: number, y: number, z: number): number => environment.evaluateConstraint(surface.field, x, y, z)
+
+  const corners = [-DOMAIN, DOMAIN].flatMap((x) =>
+    [-DOMAIN, DOMAIN].flatMap((y) => [-DOMAIN, DOMAIN].map((z) => Math.abs(evaluate(x, y, z)))),
+  )
+
+  const scale = corners.filter((value) => Number.isFinite(value)).reduce((max, value) => Math.max(max, value), 1)
+  const values = new Map<string, number>()
+
+  for (const name of shader.uniforms) values.set(name, environment.number(name))
+
+  const empty = new Float32Array(0)
+
+  return { kind: "surface", line: surface.line, color: surface.color, shader, values, positions: empty, normals: empty, scale }
+}
+
 // PMT ISSUE [261228]: a three-variable implicit equation (`x^2 + y^2 + z^2 = 4`) is an isosurface. Its expression
 // compiles to a GLSL ray-marching shader; expressions the shader cannot compile fall back to CPU surface nets over
 // the shared domain. The corner samples give the field magnitude that scales the shader's march step.
@@ -1111,7 +1201,7 @@ export function createPlot3DScene(canvas: HTMLCanvasElement): Plot3DScene {
       const color = seriesColor(palette, entry.color)
 
       if (entry.cells === undefined) {
-        view.mesh.visible = updateSurfaceView(view, entry.samples, zMax, color)
+        view.mesh.visible = updateSurfaceView(view, entry.samples, zMax, color, environment)
 
         continue
       }
@@ -1267,8 +1357,17 @@ export function createPlot3DScene(canvas: HTMLCanvasElement): Plot3DScene {
     // PMT ISSUE [261228]: z surfaces are sampled first because they fit the vertical range that vertical surfaces
     // then fill along z; vertical surfaces never push the z range themselves.
     const visible = plot.surfaces.filter((surface) => !hidden.has(surface.line))
+    // PMT ISSUE [261228]: a constrained graph is drawn by the continuous zero-set shader, not the parameter-plane
+    // chord mesh; only unrestricted graphs keep the sampled grid path.
 
-    const stacked = visible
+    const constrained = visible
+      .map((surface) => ({ surface, entry: surface.constraints.length > 0 ? constrainedGraphSurface(surface, environment, plot.userFunctions) : undefined }))
+      .filter((pair): pair is { readonly surface: Surface; readonly entry: ImplicitSurfaceEntry } => pair.entry !== undefined)
+
+    const constrainedLines = new Set(constrained.map((pair) => pair.surface.line))
+    const meshSurfaces = visible.filter((surface) => !constrainedLines.has(surface.line))
+
+    const stacked = meshSurfaces
       .filter((surface) => surface.axis === "z")
       .map((surface) => {
         const samples = sampleSurface(surface.expr, surface.axis, environment)
@@ -1316,7 +1415,7 @@ export function createPlot3DScene(canvas: HTMLCanvasElement): Plot3DScene {
     // PMT ISSUE [261228]: vertical surfaces sample after the z range is fitted, so they span the full z axis.
     const samples = [
       ...stacked,
-      ...visible
+      ...meshSurfaces
         .filter((surface) => surface.axis !== "z")
         .map((surface) => {
           const samples = sampleSurface(surface.expr, surface.axis, environment, zMax)
@@ -1334,13 +1433,16 @@ export function createPlot3DScene(canvas: HTMLCanvasElement): Plot3DScene {
     // PMT ISSUE [261228]: every non-graph form is a zero set of its field. Two-axis fields draw as plane curves and
     // three-axis fields as ray-marched isosurfaces, so the renderer has one formula pipeline instead of a separate
     // implicit branch per shape.
-    const implicitEntries: readonly ImplicitEntry[] = plot.forms
-      .filter((form) => form.graphAxis === undefined && !hidden.has(form.line))
-      .map((form): ImplicitEntry => {
-        if (form.variables.length === 3) return implicitSurface(form, environment, plot.userFunctions)
+    const implicitEntries: readonly ImplicitEntry[] = [
+      ...constrained.map((pair) => pair.entry),
+      ...plot.forms
+        .filter((form) => form.graphAxis === undefined && !hidden.has(form.line))
+        .map((form): ImplicitEntry => {
+          if (form.variables.length === 3) return implicitSurface(form, environment, plot.userFunctions)
 
-        return { kind: "curve", line: form.line, color: form.color, segments: implicitCurve(form, environment) }
-      })
+          return { kind: "curve", line: form.line, color: form.color, segments: implicitCurve(form, environment) }
+        }),
+    ]
 
     for (const entry of implicitEntries) {
       if (entry.kind !== "curve") continue

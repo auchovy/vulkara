@@ -139,6 +139,46 @@ function compileNode(
 
   return undefined
 }
+// PMT ISSUE [261228]: compile a graph `axis - f(...)` with trailing constraints into one zero-set field. Outside
+// the restrictions the field is pushed to a positive constant so the ray march only intersects the kept sheet; the
+// boundary is then the exact zero set instead of a chord polygon cut in the parameter plane.
+
+export function compileConstrainedGraphGLSL(
+  axis: "x" | "y" | "z",
+  expr: Expr,
+  constraints: readonly { readonly expr: Expr; readonly op: "<=" | ">="; readonly bound: Expr }[],
+  userFunctions?: ReadonlyMap<string, UserFunction>,
+): ImplicitShader | undefined {
+  const params = new Set<string>()
+
+  const bindings = new Map<string, string>([
+    ["x", "x"],
+    ["y", "y"],
+    ["z", "z"],
+  ])
+
+  const compiled = compileNode(expr, bindings, params, userFunctions, 0)
+
+  if (compiled === undefined) return undefined
+  const graph = `(${axis} - (${compiled}))`
+
+  if (constraints.length === 0) return { glsl: graph, uniforms: [...params] }
+
+  const terms: string[] = []
+
+  for (const constraint of constraints) {
+    const left = compileNode(constraint.expr, bindings, params, userFunctions, 0)
+    const right = compileNode(constraint.bound, bindings, params, userFunctions, 0)
+
+    if (left === undefined || right === undefined) return undefined
+    terms.push(constraint.op === "<=" ? `(${left} - ${right})` : `((${right} - ${left}))`)
+  }
+
+  const clipped = terms.length === 1 ? terms[0]! : `max(${terms.join(", ")})`
+
+  return { glsl: `(${clipped} > 0.0 ? 1.0 : ${graph})`, uniforms: [...params] }
+}
+
 // PMT ISSUE [261228]: compile a scalar implicit expression to a GLSL expression over `(x, y, z)`. Returns undefined
 // when the AST uses something the shader cannot represent, so the caller keeps the CPU surface path.
 
