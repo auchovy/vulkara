@@ -6,7 +6,8 @@ import PROMPT from "./runner/prompt/system.txt"
 // skills that load on demand, so the prompt stays small until the user actually asks for a graph.
 const GRAPH_GUIDANCE = [
   "- Use `plot2d` code blocks to draw 2D math graphs: functions, curves, equations, and points.",
-  "- Use `plot3d` code blocks to draw 3D math graphs: surfaces of two variables.",
+  // PMT ISSUE [261228]: mention vertical surfaces so `x = y` is drawn in 3D instead of refused as implicit.
+  "- Use `plot3d` code blocks to draw 3D math graphs: surfaces of two variables, including vertical surfaces such as `x = y`.",
   "- Use `markmap` code blocks to draw mind maps.",
   "- When the user asks for one of these, load the matching skill for the full syntax before writing the block.",
 ].join("\n")

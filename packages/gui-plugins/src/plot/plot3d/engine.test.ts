@@ -140,7 +140,8 @@ describe("3D points and errors", () => {
       ].join("\n"),
     )
 
-    expect(plot.surfaces.map((surface) => surface.label)).toEqual(["z = x^2 + y^2"])
+    // PMT ISSUE [261228]: `x = 1` is now a valid vertical surface, so it joins the accepted axis surfaces.
+    expect(plot.surfaces.map((surface) => surface.label)).toEqual(["z = x^2 + y^2", "x = 1"])
     expect(plot.errors.map((error) => [error.line, error.kind])).toEqual([
       [2, "function"],
       [3, "reserved"],
@@ -148,12 +149,45 @@ describe("3D points and errors", () => {
       [5, "value"],
       [6, "assignment"],
       [7, "reserved"],
-      [8, "reserved"],
       [9, "point"],
       [10, "reserved"],
       [11, "range"],
     ])
     expect([...plot.definitions.keys()]).toEqual([])
+  })
+})
+
+// PMT ISSUE [261228]: cover the axis surfaces so `x = y` draws a vertical plane instead of reporting x as reserved.
+describe("3D vertical surfaces", () => {
+  test("treats x = ... and y = ... as surfaces along their own axis", () => {
+    const plot = parsePlot3D(["x = y", "y = x^2 + z"].join("\n"))
+
+    expect(plot.errors).toEqual([])
+    expect(plot.surfaces.map((surface) => [surface.label, surface.axis])).toEqual([
+      ["x = y", "x"],
+      ["y = x^2 + z", "y"],
+    ])
+
+    const environment = createEnvironment3D(plot, new Map())
+
+    expect(environment.axisSurfaceAt(plot.surfaces[0]!.expr, "x", 3, 2)).toBe(3)
+    expect(environment.axisSurfaceAt(plot.surfaces[1]!.expr, "y", 2, 3)).toBe(7)
+  })
+
+  test("extracts free parameters while the output axis stays reserved", () => {
+    const plot = parsePlot3D(["x = a y", "a = 2"].join("\n"))
+
+    expect(plot.errors).toEqual([])
+    expect(plot.parameters.map((param) => param.name)).toEqual(["a"])
+    expect(createEnvironment3D(plot, new Map()).axisSurfaceAt(plot.surfaces[0]!.expr, "x", 4, 1)).toBe(8)
+
+    const rejected = parsePlot3D(["x = x + 1", "y = y"].join("\n"))
+
+    expect(rejected.surfaces).toEqual([])
+    expect(rejected.errors).toEqual([
+      { line: 1, kind: "reserved", name: "x" },
+      { line: 2, kind: "reserved", name: "y" },
+    ])
   })
 })
 

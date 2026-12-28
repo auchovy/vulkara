@@ -34,8 +34,17 @@ export const DOMAIN = 5
 
 const DIMENSION = 3
 
-// PMT ISSUE [261225]: x and y are the surface variables; z is reserved for the surface value.
-const AXES = ["x", "y"] as const
+// PMT ISSUE [261228]: a surface names its output axis, so `x = ...` and `y = ...` draw vertical surfaces such
+// as the plane `x = y`, not only `z = f(x, y)`.
+export type SurfaceAxis = "z" | "x" | "y"
+
+// PMT ISSUE [261228]: each surface axis binds the two remaining axis names; the output axis on the right-hand
+// side stays reserved, matching the way `z = z + 1` was rejected.
+const SURFACE_BOUND: Record<SurfaceAxis, readonly [string, string]> = {
+  z: ["x", "y"],
+  x: ["y", "z"],
+  y: ["x", "z"],
+}
 
 export type Plot3DError =
   | ({ readonly line: number } & ExpressionError)
@@ -55,6 +64,8 @@ export type Plot3DParam = Range & {
 export type Surface = {
   readonly label: string
   readonly expr: Expr
+  // PMT ISSUE [261228]: the coordinate the expression evaluates to, so the renderer samples the other two axes.
+  readonly axis: SurfaceAxis
   /** Index into the series palette. */
   readonly color: number
   readonly line: number
@@ -194,7 +205,13 @@ function isValid(expr: Expr, context: TypeContext, local?: ReadonlyMap<string, K
 
 type ParsedExpression = { readonly kind: "expression"; readonly text: string; readonly expr: Expr; readonly line: number }
 
-type ParsedSurface = { readonly kind: "surface"; readonly text: string; readonly expr: Expr; readonly line: number }
+type ParsedSurface = {
+  readonly kind: "surface"
+  readonly axis: SurfaceAxis
+  readonly text: string
+  readonly expr: Expr
+  readonly line: number
+}
 
 type ParsedAssignment = {
   readonly kind: "assignment"
@@ -218,6 +235,7 @@ type ParsedStatement = ParsedExpression | ParsedSurface | ParsedAssignment | Par
 
 type AcceptedSurface = {
   readonly kind: "surface"
+  readonly axis: SurfaceAxis
   readonly label: string
   readonly expr: Expr
   readonly line: number
@@ -309,7 +327,9 @@ export function parsePlot3D(source: string): Plot3D {
       continue
     }
 
-    if (lhs === "z") {
+    // PMT ISSUE [261228]: `x = ...` and `y = ...` are axis surfaces too, so the plane `x = y` parses instead
+    // of reporting the left-hand axis name as reserved.
+    if (lhs === "z" || lhs === "x" || lhs === "y") {
       const range = extractRange(rhsRaw)
 
       if (range.kind !== "none") {
@@ -320,7 +340,7 @@ export function parsePlot3D(source: string): Plot3D {
 
       const expr = parse(rhsRaw, line)
 
-      if (expr) parsed.push({ kind: "surface", text, expr, line })
+      if (expr) parsed.push({ kind: "surface", axis: lhs, text, expr, line })
 
       continue
     }
@@ -492,7 +512,9 @@ export function parsePlot3D(source: string): Plot3D {
         continue
       }
 
-      const free = freeVariables(statement.expr, [...AXES], userFunctions)
+      // PMT ISSUE [261228]: a surface binds the two axes it does not output, so `x = y` accepts y and `z =` stays
+      // limited to x and y.
+      const free = freeVariables(statement.expr, SURFACE_BOUND[statement.axis], userFunctions)
       const reserved = firstReservation(free)
 
       if (reserved) {
@@ -501,7 +523,14 @@ export function parsePlot3D(source: string): Plot3D {
         continue
       }
 
-      accepted.push({ kind: "surface", label: statement.text, expr: statement.expr, line: statement.line, variables: free })
+      accepted.push({
+        kind: "surface",
+        axis: statement.axis,
+        label: statement.text,
+        expr: statement.expr,
+        line: statement.line,
+        variables: free,
+      })
 
       continue
     }
@@ -528,7 +557,7 @@ export function parsePlot3D(source: string): Plot3D {
         continue
       }
 
-      const free = freeVariables(statement.expr, [...AXES], userFunctions)
+      const free = freeVariables(statement.expr, SURFACE_BOUND.z, userFunctions)
       const reserved = firstReservation(free)
 
       if (reserved) {
@@ -537,7 +566,7 @@ export function parsePlot3D(source: string): Plot3D {
         continue
       }
 
-      accepted.push({ kind: "surface", label: statement.text, expr: statement.expr, line: statement.line, variables: free })
+      accepted.push({ kind: "surface", axis: "z", label: statement.text, expr: statement.expr, line: statement.line, variables: free })
 
       continue
     }
@@ -616,7 +645,7 @@ export function parsePlot3D(source: string): Plot3D {
       continue
     }
 
-    surfaces.push({ label: entry.label, expr: entry.expr, color: color++, line: entry.line })
+    surfaces.push({ label: entry.label, expr: entry.expr, axis: entry.axis, color: color++, line: entry.line })
   }
 
   // Report cycles across scalar variables and named points.
@@ -761,6 +790,9 @@ export function parsePlot3D(source: string): Plot3D {
 export type Plot3DEnvironment = {
   readonly value: (expr: Expr) => Value
   readonly surfaceAt: (expr: Expr, x: number, y: number) => number
+  // PMT ISSUE [261228]: evaluate a surface whose output is `axis`; `first` and `second` follow the bound axes in
+  // `SURFACE_BOUND` order (z takes x, y; x takes y, z; y takes x, z).
+  readonly axisSurfaceAt: (expr: Expr, axis: SurfaceAxis, first: number, second: number) => number
   readonly number: (name: string) => number
   readonly point: (name: string) => PointValue | undefined
 }
@@ -849,17 +881,22 @@ export function createEnvironment3D(plot: Plot3D, overrides: ReadonlyMap<string,
     pointLookup: (name) => (name === "x" || name === "y" ? undefined : resolvePoint(name)),
   }
 
-  const surfaceAt = (expr: Expr, x: number, y: number): number => {
-    surfaceLocals.set("x", x)
-    surfaceLocals.set("y", y)
+  const axisSurfaceAt = (expr: Expr, axis: SurfaceAxis, first: number, second: number): number => {
+    const [boundFirst, boundSecond] = SURFACE_BOUND[axis]
+
+    surfaceLocals.set(boundFirst, first)
+    surfaceLocals.set(boundSecond, second)
     const result = evaluateValue(expr, surfaceContext)
 
     return isPointValue(result) ? Number.NaN : result
   }
 
+  const surfaceAt = (expr: Expr, x: number, y: number): number => axisSurfaceAt(expr, "z", x, y)
+
   return {
     value: (expr) => evaluateValue(expr, context),
     surfaceAt,
+    axisSurfaceAt,
     number: resolveNumber,
     point: resolvePoint,
   }

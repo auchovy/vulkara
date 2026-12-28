@@ -27,7 +27,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js"
 import { axisTicks, formatTick } from "../core/syntax"
 import type { Expr } from "../core/expr"
 import type { PlotPalette } from "../shared/palette"
-import { DOMAIN, isPointValue, type Plot3D, type Plot3DEnvironment } from "./engine"
+import { DOMAIN, isPointValue, type Plot3D, type Plot3DEnvironment, type SurfaceAxis } from "./engine"
 
 export type Plot3DScene = {
   // PMT ISSUE [261225]: the 3D scene reads the shared PlotPalette, so it is not a second palette type to keep in sync.
@@ -192,55 +192,87 @@ function disposeGroup(group: Group): void {
 }
 
 type SurfaceSamples = {
+  readonly axis: SurfaceAxis
   readonly count: number
+  readonly uMin: number
+  readonly uStep: number
+  readonly vMin: number
+  readonly vStep: number
   readonly heights: Float32Array
   readonly valid: Uint8Array
 }
 
 // PMT ISSUE [261225]: a surface samples the expression on the shared grid once; geometry building then filters
 // samples against the fitted vertical range without re-evaluating the AST.
-function sampleSurface(expr: Expr, environment: Plot3DEnvironment): SurfaceSamples {
+// PMT ISSUE [261228]: vertical surfaces (`x = f(y, z)`, `y = f(x, z)`) sample the two remaining axes; their z
+// parameter spans the fitted vertical range so the surface reaches the full height of the plot.
+function sampleSurface(
+  expr: Expr,
+  axis: SurfaceAxis,
+  environment: Plot3DEnvironment,
+  zMax = DOMAIN,
+): SurfaceSamples {
   const count = SURFACE_STEPS + 1
-  const step = (DOMAIN * 2) / SURFACE_STEPS
+  const uMin = -DOMAIN
+  const uStep = (DOMAIN * 2) / SURFACE_STEPS
+  const vMin = axis === "z" ? -DOMAIN : -zMax
+  const vMax = axis === "z" ? DOMAIN : zMax
+  const vStep = (vMax - vMin) / SURFACE_STEPS
   const heights = new Float32Array(count * count)
   const valid = new Uint8Array(count * count)
 
   for (let j = 0; j < count; j++) {
-    const y = -DOMAIN + j * step
+    const second = vMin + j * vStep
 
     for (let i = 0; i < count; i++) {
-      const x = -DOMAIN + i * step
-      const z = environment.surfaceAt(expr, x, y)
+      const first = uMin + i * uStep
+      const height = environment.axisSurfaceAt(expr, axis, first, second)
       const index = j * count + i
 
-      if (Number.isFinite(z) && Math.abs(z) <= SAMPLE_CAP) {
-        heights[index] = z
+      if (Number.isFinite(height) && Math.abs(height) <= SAMPLE_CAP) {
+        heights[index] = height
         valid[index] = 1
       }
     }
   }
 
-  return { count, heights, valid }
+  return { axis, count, uMin, uStep, vMin, vStep, heights, valid }
 }
 
 // PMT ISSUE [261225]: cells touching a non-finite, out-of-range or clipped corner are dropped, so poles and
 // asymptotes leave holes instead of canvas-spanning spikes.
+// PMT ISSUE [261228]: vertex positions map the sampled grid onto the output axis; a vertical surface clips its
+// height to the horizontal domain the way a z surface clips to the fitted vertical range.
 function buildSurfaceMesh(samples: SurfaceSamples, zMax: number, color: Color): Mesh | undefined {
-  const { count, heights, valid } = samples
-  const step = (DOMAIN * 2) / SURFACE_STEPS
+  const { axis, count, heights, valid, uMin, uStep, vMin, vStep } = samples
   const positions = new Float32Array(count * count * 3)
 
   for (let j = 0; j < count; j++) {
-    for (let i = 0; i < count; i++) {
-      const index = j * count + i
+    const second = vMin + j * vStep
 
-      positions[index * 3] = -DOMAIN + i * step
-      positions[index * 3 + 1] = -DOMAIN + j * step
-      positions[index * 3 + 2] = valid[index] ? (heights[index] ?? 0) : 0
+    for (let i = 0; i < count; i++) {
+      const first = uMin + i * uStep
+      const index = j * count + i
+      const height = valid[index] ? (heights[index] ?? 0) : 0
+
+      if (axis === "z") {
+        positions[index * 3] = first
+        positions[index * 3 + 1] = second
+        positions[index * 3 + 2] = height
+      } else if (axis === "x") {
+        positions[index * 3] = height
+        positions[index * 3 + 1] = first
+        positions[index * 3 + 2] = second
+      } else {
+        positions[index * 3] = first
+        positions[index * 3 + 1] = height
+        positions[index * 3 + 2] = second
+      }
     }
   }
 
-  const inside = (index: number) => valid[index] !== 0 && Math.abs(heights[index] ?? 0) <= zMax
+  const limit = axis === "z" ? zMax : DOMAIN
+  const inside = (index: number) => valid[index] !== 0 && Math.abs(heights[index] ?? 0) <= limit
   const indices: number[] = []
 
   for (let j = 0; j < SURFACE_STEPS; j++) {
@@ -512,10 +544,14 @@ export function createPlot3DScene(canvas: HTMLCanvasElement): Plot3DScene {
   const update: Plot3DScene["update"] = (plot, environment, palette, hidden) => {
     // PMT ISSUE [261225]: hidden rows are excluded before sampling and fitting, so a hidden surface does not stretch
     // the vertical range and its points cannot be seen or dragged.
-    const samples = plot.surfaces
-      .filter((surface) => !hidden.has(surface.line))
+    // PMT ISSUE [261228]: z surfaces are sampled first because they fit the vertical range that vertical surfaces
+    // then fill along z; vertical surfaces never push the z range themselves.
+    const visible = plot.surfaces.filter((surface) => !hidden.has(surface.line))
+
+    const stacked = visible
+      .filter((surface) => surface.axis === "z")
       .map((surface) => ({
-        samples: sampleSurface(surface.expr, environment),
+        samples: sampleSurface(surface.expr, surface.axis, environment),
         color: surface.color,
       }))
 
@@ -535,7 +571,7 @@ export function createPlot3DScene(canvas: HTMLCanvasElement): Plot3DScene {
 
     const heights: number[] = []
 
-    for (const entry of samples) {
+    for (const entry of stacked) {
       for (let index = 0; index < entry.samples.heights.length; index++) {
         if (entry.samples.valid[index]) heights.push(entry.samples.heights[index] ?? 0)
       }
@@ -543,6 +579,18 @@ export function createPlot3DScene(canvas: HTMLCanvasElement): Plot3DScene {
 
     for (const point of evaluatedPoints) heights.push(point.z)
     const zMax = fitZ(heights)
+
+    // PMT ISSUE [261228]: vertical surfaces sample after the z range is fitted, so they span the full z axis.
+    const samples = [
+      ...stacked,
+      ...visible
+        .filter((surface) => surface.axis !== "z")
+        .map((surface) => ({
+          samples: sampleSurface(surface.expr, surface.axis, environment, zMax),
+          color: surface.color,
+        })),
+    ]
+
     const nextPaletteKey = paletteSignature(palette)
 
     if (nextPaletteKey !== paletteKey) {
