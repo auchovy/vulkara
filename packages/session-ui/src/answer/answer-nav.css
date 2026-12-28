@@ -150,12 +150,23 @@
 }
 
 [data-slot="answer-nav-item"]:hover [data-slot="answer-nav-tick"] {
-  background: var(--v2-icon-icon-base);
+  /* PMT ISSUE [261228]: 悬停到其他条目时高亮线也伸展并变色，让高亮动画随指针移动 */
+  width: 16px;
+  /* PMT ISSUE [261228]: 悬停高亮与当前阅读位置使用同一强调色，高亮线条随指针移动 */
+  background: var(--v2-text-text-accent);
 }
 
 [data-slot="answer-nav-item"][data-active] [data-slot="answer-nav-tick"] {
   width: 16px;
   background: var(--v2-text-text-accent);
+}
+
+/* PMT ISSUE [261228]: 指针悬停列表时，当前阅读位置的高亮让位给悬停项，保证只有一条高亮线跟随指针 */
+[data-slot="answer-nav-list"]:has([data-slot="answer-nav-item"]:hover)
+  [data-slot="answer-nav-item"][data-active]:not(:hover)
+  [data-slot="answer-nav-tick"] {
+  width: 8px;
+  background: var(--v2-icon-icon-muted);
 }
 
 :root[data-motion="reduce"] [data-component="answer-nav"],
