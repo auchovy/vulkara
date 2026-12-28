@@ -89,19 +89,19 @@ describe("buildHomeSessionRecords", () => {
     expect(records.map((record) => record.session.id)).toEqual(["ses_a", "ses_z", "ses_old"])
   })
 
-  test("orders a project's sessions by when each one last stopped", () => {
+  test("orders a project's sessions by when each one last saw activity", () => {
     const records = buildHomeSessionRecords({
       sessions: () => finishedSessions,
       projectDirectories: () => ["/repo/a"],
       projects: () => [opened],
     })
 
-    // A session that has not stopped yet falls back to its last activity, so it opens above the ones that already
-    // stopped; the rest follow the end of their last run.
+    // 新发一条消息就把会话的 updated 推到最前，所以即使它上次运行的 idle 更早，会话也要排在第一位。
+    // PMT ISSUE [261228]: 用户新发消息置顶会话来重排列表。
     expect(records.map((record) => record.session.id)).toEqual([
-      "busy",
-      "failed",
       "done-then-prompted",
+      "failed",
+      "busy",
       "done-new",
       "done-old",
     ])

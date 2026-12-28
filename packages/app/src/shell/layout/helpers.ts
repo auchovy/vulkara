@@ -12,16 +12,16 @@ export function compareSessionTime(a: SessionInfo, b: SessionInfo) {
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
 }
 
-// Where a session sits in its project's list: the moment it last reached a stopping point. A finished run sets the
-// idle marker, and a session that has not run yet falls back to the last thing that happened in it, so a session
-// created a moment ago opens at the top. Only the end of a run moves a settled row, which is why giving a session
-// another run leaves it where it is.
+// Where a session sits in its project's list: the moment it last saw activity. A prompt the user sends, or a step
+// that starts while the reply runs, advances `time.updated`, so the session the user just talked to moves to the
+// top immediately -- even while an older run of it is still going. The idle marker tracks only when a run stopped
+// and must not pin a settled session in place when the user starts another one.
 export function sessionPlace(session: SessionInfo) {
-  return session.time.idle ?? session.time.updated
+  // PMT ISSUE [261228]: 用户新发一条消息就将会话排到第一位，按最近活动时间排序而不是按运行结束时间。
+  return session.time.updated
 }
 
-// Newest stopping point first, so a run that ends takes the top and an older end keeps its place below it. Equal
-// places fall back to plain activity order.
+// Newest activity first; equal places fall back to plain activity order.
 export function orderBySessionPlace<T>(items: T[], sessionOf: (item: T) => SessionInfo) {
   return items.toSorted(
     (a, b) => sessionPlace(sessionOf(b)) - sessionPlace(sessionOf(a)) || compareSessionTime(sessionOf(a), sessionOf(b)),

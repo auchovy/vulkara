@@ -74,7 +74,7 @@ describe("layout workspace helpers", () => {
     expect(errorMessage("unknown", "fallback")).toBe("fallback")
   })
 
-  test("orders a project's sessions by when each one last stopped", () => {
+  test("orders a project's sessions by when each one last saw activity", () => {
     const rows = [
       session({ id: "done-old", directory: "/repo", outcome: "succeeded", time: { created: 0, updated: 40, idle: 50 } }),
       session({ id: "failed", directory: "/repo", outcome: "failed", time: { created: 0, updated: 30, idle: 35 } }),
@@ -88,8 +88,8 @@ describe("layout workspace helpers", () => {
       }),
     ]
 
-    // A session that has not stopped yet is placed by when it was opened, so it opens at the top; the rest follow the
-    // end of their last run, and a prompt sent afterwards does not move the row.
+    // 新发消息把会话的 updated 推到最前，即使它的 idle 还停在更早的时刻，会话也要排到第一位。
+    // PMT ISSUE [261228]: 用户新发消息置顶会话来重排列表。
     expect(orderBySessionPlace(rows, (row) => row).map((row) => row.id)).toEqual([
       "fresh",
       "done-then-prompted",
@@ -99,10 +99,12 @@ describe("layout workspace helpers", () => {
     ])
   })
 
-  test("leaves a settled session where it is while the run it was given again is going", () => {
+  test("moves a settled session to the top as soon as the user prompts it again", () => {
     const settled = { created: 1, updated: 60, idle: 100 }
     const other = session({ id: "other", directory: "/repo", time: { created: 5, updated: 90 } })
 
+    // 运行期间 updated 前进，会话已经在第一位，不再因为 idle 还停在旧位置就掉到下面。
+    // PMT ISSUE [261228]: 用户新发消息置顶会话来重排列表。
     const running = session({
       id: "done",
       directory: "/repo",
@@ -110,10 +112,18 @@ describe("layout workspace helpers", () => {
       time: { ...settled, updated: 150, busy: 140 },
     })
 
+    const prompted = session({
+      id: "done",
+      directory: "/repo",
+      outcome: "succeeded",
+      time: { ...settled, updated: 150 },
+    })
+
     const before = session({ id: "done", directory: "/repo", outcome: "succeeded", time: settled })
 
     expect(orderBySessionPlace([other, running], (row) => row).map((row) => row.id)).toEqual(["done", "other"])
-    expect(orderBySessionPlace([other, before], (row) => row).map((row) => row.id)).toEqual(["done", "other"])
+    expect(orderBySessionPlace([other, prompted], (row) => row).map((row) => row.id)).toEqual(["done", "other"])
+    expect(orderBySessionPlace([other, before], (row) => row).map((row) => row.id)).toEqual(["other", "done"])
   })
 
   test("keeps a session at the top when the run the user started is stopped", () => {
