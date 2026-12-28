@@ -61,21 +61,6 @@ function interpolate(pa: Point3, pb: Point3, va: number, vb: number): Point3 {
   return [pa[0] + (pb[0] - pa[0]) * t, pa[1] + (pb[1] - pa[1]) * t, pa[2] + (pb[2] - pa[2]) * t]
 }
 
-function faceNormal(a: Point3, b: Point3, c: Point3): Point3 {
-  const ux = b[0] - a[0]
-  const uy = b[1] - a[1]
-  const uz = b[2] - a[2]
-  const vx = c[0] - a[0]
-  const vy = c[1] - a[1]
-  const vz = c[2] - a[2]
-  const nx = uy * vz - uz * vy
-  const ny = uz * vx - ux * vz
-  const nz = ux * vy - uy * vx
-  const length = Math.hypot(nx, ny, nz)
-
-  return length === 0 ? [0, 0, 1] : [nx / length, ny / length, nz / length]
-}
-
 // PMT ISSUE [261228]: march tetrahedra over an nx-by-ny-by-nz grid of `value(x, y, z)` on the domain. Corner samples
 // that are non-finite skip the cube so poles and asymptotes never produce garbage triangles.
 export function isosurface(
@@ -88,6 +73,19 @@ export function isosurface(
   const positions: number[] = []
   const normals: number[] = []
   const cornerValues = new Float64Array(8)
+
+  // PMT ISSUE [261228]: outward normal = normalized gradient of the level-set function. Marching tetrahedra's
+  // triangle winding flips at random, so gradient normals give coherent lighting on spheres and planes.
+  const gradientNormal = (point: Point3): Point3 => {
+    const [x, y, z] = point
+    const epsilon = step * 0.25
+    const gx = value(x + epsilon, y, z) - value(x - epsilon, y, z)
+    const gy = value(x, y + epsilon, z) - value(x, y - epsilon, z)
+    const gz = value(x, y, z + epsilon) - value(x, y, z - epsilon)
+    const length = Math.hypot(gx, gy, gz)
+
+    return length === 0 ? [0, 0, 1] : [gx / length, gy / length, gz / length]
+  }
 
   for (let k = 0; k < steps; k++) {
     for (let j = 0; j < steps; j++) {
@@ -150,9 +148,11 @@ export function isosurface(
             if (!p0 || !p1 || !p2) continue
             positions.push(p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], p2[0], p2[1], p2[2])
 
-            const normal = faceNormal(p0, p1, p2)
+            const n0 = gradientNormal(p0)
+            const n1 = gradientNormal(p1)
+            const n2 = gradientNormal(p2)
 
-            normals.push(normal[0], normal[1], normal[2], normal[0], normal[1], normal[2], normal[0], normal[1], normal[2])
+            normals.push(n0[0], n0[1], n0[2], n1[0], n1[1], n1[2], n2[0], n2[1], n2[2])
           }
         }
       }

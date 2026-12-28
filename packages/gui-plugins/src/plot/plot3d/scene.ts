@@ -598,8 +598,12 @@ function fillAttribute(attribute: BufferAttribute, source: Float32Array, geometr
     let size = Math.max(source.length, 1024)
 
     while (size < source.length) size *= 2
+    // PMT ISSUE [261228]: growing the buffer must copy the frame's data in and upload it; an empty grown attribute
+    // leaves every triangle at the origin and collapses the computed bounding sphere.
     const grown = new BufferAttribute(new Float32Array(size), 3)
 
+    grown.array.set(source)
+    grown.needsUpdate = true
     geometry.setAttribute(name, grown)
 
     return grown

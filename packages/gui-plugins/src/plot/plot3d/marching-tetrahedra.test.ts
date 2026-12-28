@@ -26,6 +26,28 @@ describe("marching tetrahedra", () => {
     }
   })
 
+  test("orients sphere normals outward and keeps them unit length", () => {
+    const { positions, normals } = isosurface(-3, 3, 24, (x, y, z) => x * x + y * y + z * z - 4)
+
+    expect(normals.length).toBe(positions.length)
+
+    let inward = 0
+
+    for (let index = 0; index < positions.length; index += 3) {
+      const x = positions[index] ?? 0
+      const y = positions[index + 1] ?? 0
+      const z = positions[index + 2] ?? 0
+      const length = Math.hypot(x, y, z)
+      const dot = ((x * (normals[index] ?? 0) + y * (normals[index + 1] ?? 0) + z * (normals[index + 2] ?? 0)) / length)
+
+      expect(Math.hypot(normals[index] ?? 0, normals[index + 1] ?? 0, normals[index + 2] ?? 0)).toBeCloseTo(1, 5)
+
+      if (dot < 0) inward++
+    }
+
+    expect(inward).toBe(0)
+  })
+
   test("returns an empty mesh when the level set misses the grid", () => {
     const { positions } = isosurface(-1, 1, 8, (x, y, z) => x * x + y * y + z * z + 1)
 
