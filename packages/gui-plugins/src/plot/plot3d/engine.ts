@@ -83,6 +83,18 @@ export type Surface = {
   readonly constraints: readonly SurfaceConstraint[]
 }
 
+// PMT ISSUE [261228]: an implicit equation `f(x, y) = g(x, y)` (or with z) such as `x^2 + y^2 = 4`; the renderer
+// extracts its zero set as polylines, so circles and spheres are expressible without an explicit surface.
+export type Implicit = {
+  readonly label: string
+  readonly expr: Expr
+  readonly color: number
+  readonly line: number
+  // PMT ISSUE [261228]: which axes the equation can involve; a two-variable equation (`x^2 + y^2 = 4`) draws in
+  // the matching coordinate plane through the origin.
+  readonly plane: "xy" | "xz" | "yz" | "xyz"
+}
+
 export type Plot3DPoint = {
   readonly name?: string
   readonly label: string
@@ -99,6 +111,7 @@ export type ParamDefinition = {
 
 export type Plot3D = {
   readonly surfaces: readonly Surface[]
+  readonly implicits: readonly Implicit[]
   readonly points: readonly Plot3DPoint[]
   /** Adjustable variables, in the order they first appear in the source. */
   readonly parameters: readonly Plot3DParam[]
@@ -245,7 +258,14 @@ type ParsedFunction = {
   readonly line: number
 }
 
-type ParsedStatement = ParsedExpression | ParsedSurface | ParsedAssignment | ParsedFunction
+type ParsedImplicit = {
+  readonly kind: "implicit"
+  readonly text: string
+  readonly expr: Expr
+  readonly line: number
+}
+
+type ParsedStatement = ParsedExpression | ParsedSurface | ParsedAssignment | ParsedFunction | ParsedImplicit
 
 type AcceptedSurface = {
   readonly kind: "surface"
@@ -278,10 +298,34 @@ type AcceptedPoint = {
   readonly variables: readonly string[]
 }
 
-type Accepted = AcceptedSurface | AcceptedAssignment | AcceptedPoint
+type AcceptedImplicit = {
+  readonly kind: "implicit"
+  readonly label: string
+  readonly expr: Expr
+  readonly line: number
+  readonly variables: readonly string[]
+  readonly plane: "xy" | "xz" | "yz" | "xyz"
+}
+
+type Accepted = AcceptedSurface | AcceptedAssignment | AcceptedPoint | AcceptedImplicit
 
 // PMT ISSUE [261228]: Desmos writes restrictions as a trailing braced block such as
 // `z = 1 \{-1 \le x \le 1\}`; split off the last top-level braced group at the end of a statement.
+// PMT ISSUE [261228]: `\sqrt{...}`, `\frac{...}{...}` and similar commands own their brace groups; only a brace that
+// follows a complete expression is a trailing restriction. Without this check `z = \sqrt{4 - x^2}` lost its radicand.
+function braceOwnedByCommand(text: string, braceIndex: number): boolean {
+  let end = braceIndex
+
+  while (end > 0 && /\s/.test(text[end - 1] ?? "")) end--
+  let start = end
+
+  while (start > 0 && /[A-Za-z]/.test(text[start - 1] ?? "")) start--
+
+  // PMT ISSUE [261228]: a LaTeX command is a backslash followed by letters (`\sqrt`, `\frac`, ...); the brace of
+  // an unknown bare word stays a restriction block.
+  return start > 0 && text[start - 1] === "\\"
+}
+
 function splitRestriction(text: string): { readonly body: string; readonly restriction?: string } | undefined {
   const trimmed = text.trimEnd()
 
@@ -299,6 +343,10 @@ function splitRestriction(text: string): { readonly body: string; readonly restr
       // A brace that opens the whole statement is a grouping, not a restriction.
 
       if (trimmed.slice(0, index).trim() === "") return { body: text }
+
+      // PMT ISSUE [261228]: a command argument (`\sqrt{...}`, `\text{...}`) is part of the expression, not a
+      // restriction block, so the whole statement stays intact.
+      if (braceOwnedByCommand(trimmed, index)) return { body: text }
 
       return { body: trimmed.slice(0, index).trimEnd(), restriction: trimmed.slice(index + 1, -1) }
     }
@@ -383,6 +431,34 @@ function parseRestriction(
   }
 
   return constraints.length > 0 ? constraints : undefined
+}
+
+// PMT ISSUE [261228]: parse `lhs = rhs` into `lhs - rhs` when the equation cannot be read as an explicit surface,
+// function definition or assignment; returns undefined when either side fails to parse so normal validation reports it.
+function parseImplicit(
+  entry: { readonly line: number; readonly text: string; readonly restriction?: string },
+  equals: number,
+): ParsedImplicit | undefined {
+  if (entry.restriction !== undefined) return undefined
+
+  const lhsText = entry.text.slice(0, equals).trim()
+  const rhsText = entry.text.slice(equals + 1).trim()
+
+  if (!lhsText || !rhsText) return undefined
+
+  const left = parseExpression(lhsText)
+
+  if ("error" in left) return undefined
+  const right = parseExpression(rhsText)
+
+  if ("error" in right) return undefined
+  const expr: Expr = { type: "binary", op: "-", left: left.expr, right: right.expr }
+
+  // PMT ISSUE [261228]: a variable-free equation like `2 = 3` is a constant assignment error, not a curve; only
+  // relations touching a coordinate axis become implicit equations.
+  if (!freeVariables(expr).some((name) => name === "x" || name === "y" || name === "z")) return undefined
+
+  return { kind: "implicit", text: entry.text, expr, line: entry.line }
 }
 
 export function parsePlot3D(source: string): Plot3D {
@@ -535,6 +611,18 @@ export function parsePlot3D(source: string): Plot3D {
       if (expr) parsed.push({ kind: "function", name, arguments: args, text, expr, line })
 
       continue
+    }
+
+    // PMT ISSUE [261228]: an equation whose left side is an expression (not a lone variable, function call or axis)
+    // is an implicit relation such as `x^2 + y^2 = 4`; store `lhs - rhs` as the zero-set expression.
+    if (!NAME.test(lhs)) {
+      const implicitCandidate = parseImplicit(entry, equals)
+
+      if (implicitCandidate) {
+        parsed.push(implicitCandidate)
+
+        continue
+      }
     }
 
     if (NAME.test(lhs)) {
@@ -730,6 +818,54 @@ export function parsePlot3D(source: string): Plot3D {
       continue
     }
 
+    if (statement.kind === "implicit") {
+      if (!isValid(statement.expr, context) || inferType(statement.expr, context) !== "number") {
+        errors.push({ line: statement.line, kind: "point" })
+
+        continue
+      }
+
+      // PMT ISSUE [261228]: implicit relations read any subset of x, y, z plus sliders; names outside the axes
+      // become automatic sliders like surface variables. x/y/z are the equation's coordinates, never reserved.
+      const free = freeVariables(statement.expr)
+      const axisNames = free.filter((name) => name === "x" || name === "y" || name === "z")
+      const otherNames = free.filter((name) => name !== "x" && name !== "y" && name !== "z")
+
+      if (axisNames.length === 0) {
+        errors.push({ line: statement.line, kind: "value" })
+
+        continue
+      }
+
+      const reserved = firstReservation(otherNames)
+
+      if (reserved) {
+        errors.push({ line: statement.line, kind: "reserved", name: reserved })
+
+        continue
+      }
+
+      const plane =
+        axisNames.length === 3
+          ? "xyz"
+          : axisNames.includes("x") && axisNames.includes("y")
+            ? "xy"
+            : axisNames.includes("x")
+              ? "xz"
+              : "yz"
+
+      accepted.push({
+        kind: "implicit",
+        label: statement.text,
+        expr: statement.expr,
+        line: statement.line,
+        variables: otherNames,
+        plane,
+      })
+
+      continue
+    }
+
     if (statement.kind === "expression") {
       if (!isValid(statement.expr, context)) {
         errors.push({ line: statement.line, kind: "point" })
@@ -828,12 +964,25 @@ export function parsePlot3D(source: string): Plot3D {
   const pointDefinitions = new Map<string, Expr>()
   const pointLines = new Map<string, number>()
   const surfaces: Surface[] = []
+  const implicits: Implicit[] = []
   const points: Plot3DPoint[] = []
   let color = 0
 
   for (const entry of accepted) {
     if (entry.kind === "assignment") {
       definitions.set(entry.name, { ast: entry.expr, line: entry.line, variables: entry.variables })
+
+      continue
+    }
+
+    if (entry.kind === "implicit") {
+      implicits.push({
+        label: entry.label,
+        expr: entry.expr,
+        color: color++,
+        line: entry.line,
+        plane: entry.plane,
+      })
 
       continue
     }
@@ -991,6 +1140,7 @@ export function parsePlot3D(source: string): Plot3D {
 
   return {
     surfaces,
+    implicits,
     points,
     parameters,
     definitions,

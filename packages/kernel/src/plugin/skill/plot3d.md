@@ -31,6 +31,7 @@ P = (1, 2, 3)
 | --- | --- |
 | `z = x^2 + y^2` | Surface plot of `z` in `x` and `y`. |
 | `x = y` | Vertical surface `x = f(y, z)`, here the plane `x = y`; `y = ...` plots `y = f(x, z)` the same way. |
+| `x^2 + y^2 = 4` | Implicit equation: its zero set is drawn as a curve; in `x`,`y` it is a circle on `z = 0`, with `z` it slices at `z = 0`. |
 | `z = 1 \{-1 \le x \le 1 \text{ and } -1 \le y \le 1\}` | Surface restricted by trailing `{...}` conditions (`\le`, `\ge`, chained bounds, `\in [lo, hi]`, joined with `and`). |
 | `x^2 + y^2` | Bare expression, same as `z = x^2 + y^2`. |
 | `f(x, y) = x^2 y` | Named multi-argument function; call it as `f(1, 2)` on other lines. A later definition wins. |
@@ -41,4 +42,4 @@ Every parameter slider has its own play/pause button beside it that loops that p
 
 `x`, `y` and `z` name a surface's output coordinate and cannot be redefined; that coordinate must not appear on the right-hand side (`z = z + 1` and `x = x + 1` are errors). A trailing `{...}` block restricts the surface to the region satisfying every condition, e.g. `z = 1 \{-1 \le x \le 1 \text{ and } -1 \le y \le 1\}`; conditions can use `\le`, `\ge`, `\in [lo, hi]` and `and`. Six such planes form a cube: `z = 1 \{-1 \le x \le 1 \text{ and } -1 \le y \le 1\}`, `z = -1 \{...\}`, `x = 1 \{-1 \le y \le 1 \text{ and } -1 \le z \le 1\}` and their negatives.
 
-`plot3d` does not support general implicit equations such as `x^2 + y^2 = 1`, inequalities, piecewise definitions, sums, or arrays.
+Implicit equations like `x^2 + y^2 = 4` (or `x^2 + y^2 + z^2 = 9`) are supported and drawn as level-set curves from marching squares over the shared domain. `plot3d` does not support inequalities as filled regions, piecewise definitions, sums, or arrays.

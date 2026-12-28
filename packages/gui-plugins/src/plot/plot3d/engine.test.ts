@@ -217,6 +217,39 @@ describe("3D vertical surfaces", () => {
   })
 })
 
+// PMT ISSUE [261228]: `\sqrt{...}` owns its brace group, so a surface whose expression ends in a function argument
+// must still parse, and implicit equations become zero-set curves.
+describe("implicit equations and brace ownership", () => {
+  test("keeps sqrt braces as part of the surface expression", () => {
+    const plot = parsePlot3D(["z = \\sqrt{4 - x^2}", "z = -\\sqrt{4 - x^2}"].join("\n"))
+
+    expect(plot.errors).toEqual([])
+    expect(plot.surfaces).toHaveLength(2)
+    expect(plot.surfaces.every((surface) => surface.constraints.length === 0)).toBe(true)
+  })
+
+  test("parses x^2 + y^2 = 4 as an xy implicit equation", () => {
+    const plot = parsePlot3D("x^2 + y^2 = 4")
+
+    expect(plot.errors).toEqual([])
+    expect(plot.implicits).toHaveLength(1)
+    expect(plot.implicits[0]?.plane).toBe("xy")
+    expect(plot.surfaces).toEqual([])
+  })
+
+  test("classifies three-variable implicit equations and rejects one without axes", () => {
+    const plot = parsePlot3D(["x^2 + y^2 + z^2 = 9", "x = 2"].join("\n"))
+
+    expect(plot.errors).toEqual([])
+    expect(plot.implicits[0]?.plane).toBe("xyz")
+
+    const scalar = parsePlot3D("2 = 3")
+
+    expect(scalar.implicits).toEqual([])
+    expect(scalar.errors.some((error) => error.kind === "assignment")).toBe(true)
+  })
+})
+
 describe("shared syntax", () => {
   // PMT ISSUE [261225]: a `;` splits statements but both pieces keep their physical line, so row errors point at
   // the line the user edited.

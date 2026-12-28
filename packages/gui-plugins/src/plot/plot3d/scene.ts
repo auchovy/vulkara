@@ -29,14 +29,24 @@ import { axisTicks, formatTick } from "../core/syntax"
 import type { Expr } from "../core/expr"
 import type { PlotPalette } from "../shared/palette"
 import { clipGrid, signedPlane, surfacePoint, type PolyVertex, type SignedConstraint } from "./clip"
+import { contourSegments } from "./contour"
 import {
   DOMAIN,
   isPointValue,
+  type Implicit,
   type Plot3D,
   type Plot3DEnvironment,
   type Surface,
   type SurfaceAxis,
 } from "./engine"
+
+// PMT ISSUE [261228]: an implicit equation's zero set is a list of 3D line segments; each entry pairs the source row
+// with the segments to draw this frame.
+type ImplicitEntry = {
+  readonly line: number
+  readonly color: number
+  readonly segments: readonly (readonly [readonly [number, number, number], readonly [number, number, number]])[]
+}
 
 export type Plot3DScene = {
   // PMT ISSUE [261225]: the 3D scene reads the shared PlotPalette, so it is not a second palette type to keep in sync.
@@ -541,6 +551,58 @@ function updateSurfaceView(view: SurfaceView, samples: SurfaceSamples, zMax: num
   return commitSurfaceGeometry(view, indexCount, color)
 }
 
+// PMT ISSUE [261228]: an implicit curve reuses one LineSegments with a growable position buffer, so playback only
+// uploads the new vertices instead of rebuilding the GPU line object.
+function createImplicitView(): ImplicitView {
+  const positions = new Float32Array(0)
+  const position = new BufferAttribute(positions, 3)
+  const geometry = new BufferGeometry()
+
+  geometry.setAttribute("position", position)
+  const material = new LineBasicMaterial({ linewidth: 2 })
+  const lines = new LineSegments(geometry, material)
+
+  return { lines, geometry, material, position }
+}
+
+function updateImplicitView(
+  view: ImplicitView,
+  segments: readonly (readonly [readonly [number, number, number], readonly [number, number, number]])[],
+  color: Color,
+): boolean {
+  if (segments.length === 0) return false
+  const needed = segments.length * 2 * 3
+
+  if (view.position.array.length < needed) {
+    let size = Math.max(needed, 2048)
+
+    while (size < needed) size *= 2
+    view.position = new BufferAttribute(new Float32Array(size), 3)
+    view.geometry.setAttribute("position", view.position)
+  }
+
+  // SAFETY: createImplicitView builds the attribute from Float32Array and updateImplicitView only swaps it for a
+  // fresh Float32Array, so the typed-array view is always safe.
+  const array = view.position.array as Float32Array
+  let cursor = 0
+
+  for (const [first, second] of segments) {
+    array[cursor++] = first[0]
+    array[cursor++] = first[1]
+    array[cursor++] = first[2]
+    array[cursor++] = second[0]
+    array[cursor++] = second[1]
+    array[cursor++] = second[2]
+  }
+
+  view.geometry.setDrawRange(0, segments.length * 2)
+  view.position.needsUpdate = true
+  view.geometry.computeBoundingSphere()
+  view.material.color.copy(color)
+
+  return true
+}
+
 type EvaluatedPoint = {
   readonly line: number
   readonly x: number
@@ -557,6 +619,52 @@ type PointView = {
   labelKey: string | undefined
   labelAspect: number
 }
+
+// PMT ISSUE [261228]: an implicit equation draws as a polyline over the zero set; the geometry is reused across
+// playback ticks the same way surfaces are, with only the position buffer swapped when the curve changes.
+type ImplicitView = {
+  readonly lines: LineSegments<BufferGeometry, LineBasicMaterial>
+  readonly geometry: BufferGeometry
+  readonly material: LineBasicMaterial
+  position: BufferAttribute
+}
+
+// PMT ISSUE [261228]: map a point on an implicit equation's parameter plane to its 3D position. A two-variable
+// equation lives in the plane through the origin (`z = 0`, `y = 0` or `x = 0`); a three-variable equation is
+// sampled as the slice at `zSlice`.
+function implicitPoint(
+  plane: Implicit["plane"],
+  u: number,
+  v: number,
+  zSlice: number,
+): readonly [number, number, number] {
+  if (plane === "xz") return [u, 0, v]
+
+  if (plane === "yz") return [0, u, v]
+
+  return [u, v, plane === "xyz" ? zSlice : 0]
+}
+
+// PMT ISSUE [261228]: sample an implicit equation's expression over the plane axes and map its zero crossings into
+// 3D segments. `xyz` equations are projected as a slice through the current z; two-variable ones use their own
+// fixed plane.
+function implicitContours(
+  equation: Implicit,
+  environment: Plot3DEnvironment,
+  zSlice: number,
+): readonly (readonly [readonly [number, number, number], readonly [number, number, number]])[] {
+  const { plane } = equation
+
+  const grid = contourSegments(-DOMAIN, DOMAIN, -DOMAIN, DOMAIN, SURFACE_STEPS, SURFACE_STEPS, (u, v) =>
+    environment.evaluateConstraint(equation.expr, ...implicitPoint(plane, u, v, zSlice)),
+  )
+
+  return grid.map(([a, b]) => [
+    implicitPoint(plane, a.u, a.v, zSlice),
+    implicitPoint(plane, b.u, b.v, zSlice),
+  ])
+}
+
 
 export function createPlot3DScene(canvas: HTMLCanvasElement): Plot3DScene {
   // PMT ISSUE [261228]: request the discrete GPU on dual-GPU machines instead of letting the browser pick the low-power
@@ -598,6 +706,7 @@ export function createPlot3DScene(canvas: HTMLCanvasElement): Plot3DScene {
   // the same mesh and only add or drop what changed.
   const labelCache = new Map<string, LabelAsset>()
   const surfaceViews = new Map<number, SurfaceView>()
+  const implicitViews = new Map<number, ImplicitView>()
   const pointViews = new Map<number, PointView>()
   const dotGeometry = new SphereGeometry(1, 16, 12)
 
@@ -732,6 +841,7 @@ export function createPlot3DScene(canvas: HTMLCanvasElement): Plot3DScene {
   // not destroy and recreate WebGL resources every frame.
   const updateData = (
     samples: readonly SurfaceEntry[],
+    implicits: readonly ImplicitEntry[],
     points: readonly EvaluatedPoint[],
     zMax: number,
     palette: PlotPalette,
@@ -768,6 +878,29 @@ export function createPlot3DScene(canvas: HTMLCanvasElement): Plot3DScene {
       view.geometry.dispose()
       view.material.dispose()
       surfaceViews.delete(line)
+    }
+
+    const activeImplicits = new Set<number>()
+
+    for (const entry of implicits) {
+      activeImplicits.add(entry.line)
+      let view = implicitViews.get(entry.line)
+
+      if (!view) {
+        view = createImplicitView()
+        implicitViews.set(entry.line, view)
+        dataGroup.add(view.lines)
+      }
+
+      view.lines.visible = updateImplicitView(view, entry.segments, seriesColor(palette, entry.color))
+    }
+
+    for (const [line, view] of implicitViews) {
+      if (activeImplicits.has(line)) continue
+      dataGroup.remove(view.lines)
+      view.geometry.dispose()
+      view.material.dispose()
+      implicitViews.delete(line)
     }
 
     const radius = fitDistance * 0.006
@@ -938,6 +1071,19 @@ export function createPlot3DScene(canvas: HTMLCanvasElement): Plot3DScene {
         }),
     ]
 
+    // PMT ISSUE [261228]: implicit equations are sampled per frame from the fitted z range so a slice stays in view,
+    // and their points feed the height fit like surfaces and points do.
+    const implicitEntries = plot.implicits
+      .filter((equation) => !hidden.has(equation.line))
+      .map((equation) => ({
+        equation,
+        segments: implicitContours(equation, environment, 0),
+      }))
+
+    for (const entry of implicitEntries) {
+      for (const [, second] of entry.segments) heights.push(second[2])
+    }
+
     const nextPaletteKey = paletteSignature(palette)
 
     if (nextPaletteKey !== paletteKey) {
@@ -953,7 +1099,18 @@ export function createPlot3DScene(canvas: HTMLCanvasElement): Plot3DScene {
       rebuildFrame(palette, zMax)
     }
 
-    updateData(samples, evaluatedPoints, zMax, palette, environment)
+    updateData(
+      samples,
+      implicitEntries.map((entry) => ({
+        line: entry.equation.line,
+        color: entry.equation.color,
+        segments: entry.segments,
+      })),
+      evaluatedPoints,
+      zMax,
+      palette,
+      environment,
+    )
     requestRender()
   }
 
@@ -1022,6 +1179,7 @@ export function createPlot3DScene(canvas: HTMLCanvasElement): Plot3DScene {
     labelCache.clear()
     labelCache.clear()
     surfaceViews.clear()
+    implicitViews.clear()
     pointViews.clear()
     dotGeometry.dispose()
     renderer.dispose()

@@ -29,7 +29,11 @@ const describeRow = (
   resolved: ReadonlyMap<string, number>,
 ) => {
   const point = plot.points.find((entry) => entry.line === line)
-  const color = point?.color ?? plot.surfaces.find((surface) => surface.line === line)?.color
+
+  const color =
+    point?.color ??
+    plot.surfaces.find((surface) => surface.line === line)?.color ??
+    plot.implicits.find((equation) => equation.line === line)?.color
 
   // PMT ISSUE [261225]: a named space point reads out its three evaluated coordinates below its row.
   const value = point ? environment.value(point.expr) : undefined
