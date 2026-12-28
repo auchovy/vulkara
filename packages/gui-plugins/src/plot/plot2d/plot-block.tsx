@@ -255,16 +255,35 @@ function PlotCanvas(props: {
 
       context.strokeStyle = stroke
       context.beginPath()
-      traceCurve(
-        (x) => resolver.evaluateAt(curve.expr, curve.argument, x),
-        current,
-        w,
-        h,
-        (px, py, move) => {
-          if (move) context.moveTo(px, py)
-          else context.lineTo(px, py)
-        },
-      )
+
+      if (curve.solution === "y") {
+        // PMT ISSUE [261228]: `cos(y)` / `y = cos(y)` is a function of y: sample y on the vertical axis, then
+        // draw (x = body(y), y) with the same traceCurve so domain-edge handling stays shared.
+        traceCurve(
+          (y) => resolver.evaluateAt(curve.expr, "y", y),
+          { cx: current.cy, cy: current.cx, scale: current.scale },
+          h,
+          w,
+          (screenY, worldX, move) => {
+            const px = w / 2 + (worldX - current.cx) * current.scale
+
+            if (move) context.moveTo(px, screenY)
+            else context.lineTo(px, screenY)
+          },
+        )
+      } else {
+        traceCurve(
+          (x) => resolver.evaluateAt(curve.expr, curve.argument, x),
+          current,
+          w,
+          h,
+          (px, py, move) => {
+            if (move) context.moveTo(px, py)
+            else context.lineTo(px, py)
+          },
+        )
+      }
+
       context.stroke()
     }
 

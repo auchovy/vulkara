@@ -66,6 +66,9 @@ export type PlotCurve = {
   /** Index into the series palette. */
   readonly color: number
   readonly line: number
+  // PMT ISSUE [261228]: a curve whose body names the other axis (`cos(y)`, `y = cos(y)`) is sampled along that
+  // axis and drawn with the same traceCurve; default `"x"` keeps every existing x-function unchanged.
+  readonly solution?: "x" | "y"
 }
 
 export type PlotVertical = {
@@ -207,7 +210,14 @@ function isValid(expr: Expr, context: TypeContext, local?: ReadonlyMap<string, K
 
 type ParsedExpression = { readonly kind: "expression"; readonly text: string; readonly expr: Expr; readonly line: number }
 
-type ParsedCurve = { readonly kind: "curve"; readonly text: string; readonly expr: Expr; readonly line: number }
+type ParsedCurve = {
+  readonly kind: "curve"
+  readonly text: string
+  readonly expr: Expr
+  readonly line: number
+  // PMT ISSUE [261228]: `cos(y)` and `y = cos(y)` sample y; ordinary `y = f(x)` curves default to x.
+  readonly solution?: "x" | "y"
+}
 
 type ParsedVertical = {
   readonly kind: "vertical"
@@ -249,6 +259,8 @@ type AcceptedCurve = {
   readonly expr: Expr
   readonly line: number
   readonly variables: readonly string[]
+  // PMT ISSUE [261228]: the sampled axis; `y` means `cos(y)`-style curves draw as x = body(y).
+  readonly solution?: "x" | "y"
 }
 
 type AcceptedVertical = {
@@ -368,10 +380,10 @@ export function parsePlot(source: string): Plot {
 
       if (!expr) continue
 
-      // PMT ISSUE [261228]: `y = f(x)` and `x = f(y)` are the same shape on their own axes; a `y = ...` body that
-      // names `y` becomes the y-axis vertical relation (`x` and `y` both stay reserved as output names).
-      if (lhs === "y" && !freeVariables(expr).includes("y")) {
-        parsed.push({ kind: "curve", text, expr, line })
+      // PMT ISSUE [261228]: `y = f(x)` and `y = f(y)` both stay curves; a `y` body samples the y axis and the
+      // renderer orients it like `x = f(y)` so it plots instead of collapsing to a constant.
+      if (lhs === "y") {
+        parsed.push({ kind: "curve", text, expr, line, solution: freeVariables(expr).includes("y") ? "y" : "x" })
 
         continue
       }
@@ -575,6 +587,9 @@ export function parsePlot(source: string): Plot {
         continue
       }
 
+      // PMT ISSUE [261228]: a y-sampled curve must keep `y` in its free variables (not bind it away), or the
+      // sampler receives `cos(y)` with y undefined and draws a blank column. Bind x only, and let the optional
+      // `y` axis be supplied at sample time like `x` is for ordinary curves.
       const free = freeVariables(statement.expr, ["x"], userFunctions)
       const reserved = firstReservation(free)
 
@@ -591,6 +606,7 @@ export function parsePlot(source: string): Plot {
         expr: statement.expr,
         line: statement.line,
         variables: free,
+        solution: statement.solution ?? "x",
       })
 
       continue
@@ -711,6 +727,9 @@ export function parsePlot(source: string): Plot {
       continue
     }
 
+    // PMT ISSUE [261228]: a bare `cos(y)` expression samples y, just like `y = cos(y)`; the sampler binds its
+    // solution axis, so keep the body's axes free here and let the renderer decide the orientation.
+    const bodyVariables = freeVariables(statement.expr)
     const free = freeVariables(statement.expr, ["x"], userFunctions)
     const reserved = firstReservation(free)
 
@@ -727,6 +746,7 @@ export function parsePlot(source: string): Plot {
       expr: statement.expr,
       line: statement.line,
       variables: free,
+      solution: bodyVariables.includes("y") && !bodyVariables.includes("x") ? "y" : "x",
     })
   }
 
@@ -787,6 +807,9 @@ export function parsePlot(source: string): Plot {
       expr: entry.expr,
       color: color++,
       line: entry.line,
+      // PMT ISSUE [261228]: carry the sampled axis to the curve renderer so `cos(y)` / `y = cos(y)` draw with
+      // y on the horizontal axis instead of being sampled along x.
+      solution: entry.solution ?? "x",
     })
   }
 
