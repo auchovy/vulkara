@@ -259,16 +259,19 @@ function PlotCanvas(props: {
       if (curve.solution === "y") {
         // PMT ISSUE [261228]: `cos(y)` / `y = cos(y)` is a function of y: sample y on the vertical axis, then
         // draw (x = body(y), y) with the same traceCurve so domain-edge handling stays shared.
+        // PMT ISSUE [261228]: sampling y along the trace grid uses swapped width/height, so its pixel centers sit at
+        // h/2 and w/2 instead of the canvas centers w/2 and h/2; shift each axis by (w - h) / 2 back onto the canvas.
         traceCurve(
           (y) => resolver.evaluateAt(curve.expr, "y", y),
           { cx: current.cy, cy: current.cx, scale: current.scale },
           h,
           w,
-          (screenY, worldX, move) => {
-            const px = w / 2 + (worldX - current.cx) * current.scale
+          (px, py, move) => {
+            const dx = px + (w - h) / 2
+            const dy = py - (w - h) / 2
 
-            if (move) context.moveTo(px, screenY)
-            else context.lineTo(px, screenY)
+            if (move) context.moveTo(dx, dy)
+            else context.lineTo(dx, dy)
           },
         )
       } else {
@@ -315,16 +318,19 @@ function PlotCanvas(props: {
             },
           )
         } else {
+          // PMT ISSUE [261228]: same swapped-grid correction as the y-sampled curve branch: recenter the h×w trace
+          // grid onto the w×h canvas so `x = f(y)` and `y = f(y)` land around the true origin.
           traceCurve(
             (y) => resolver.evaluateAt(line.expr, "y", y),
             { cx: current.cy, cy: current.cx, scale: current.scale },
             h,
             w,
-            (screenY, worldX, move) => {
-              const px = w / 2 + (worldX - current.cx) * current.scale
+            (px, py, move) => {
+              const dx = px + (w - h) / 2
+              const dy = py - (w - h) / 2
 
-              if (move) context.moveTo(px, screenY)
-              else context.lineTo(px, screenY)
+              if (move) context.moveTo(dx, dy)
+              else context.lineTo(dx, dy)
             },
           )
         }
