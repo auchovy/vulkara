@@ -48,6 +48,26 @@ describe("marching tetrahedra", () => {
     expect(inward).toBe(0)
   })
 
+  // PMT ISSUE [261228]: surface nets must produce a closed manifold: every triangle edge is shared by exactly two
+  // triangles, so the sphere has no holes or non-manifold edges visible in the viewport.
+  test("produces a closed manifold sphere with every edge shared by two triangles", () => {
+    const { positions } = isosurface(-3, 3, 32, (x, y, z) => x * x + y * y + z * z - 4)
+    const key = (offset: number): string => `${positions[offset]},${positions[offset + 1]},${positions[offset + 2]}`
+    const edges = new Map<string, number>()
+
+    for (let triangle = 0; triangle < positions.length; triangle += 9) {
+      const corners = [key(triangle), key(triangle + 3), key(triangle + 6)]
+
+      for (const [a, b] of [[0, 1], [1, 2], [2, 0]] as const) {
+        const edge = corners[a]! < corners[b]! ? `${corners[a]}|${corners[b]}` : `${corners[b]}|${corners[a]}`
+
+        edges.set(edge, (edges.get(edge) ?? 0) + 1)
+      }
+    }
+
+    expect([...edges.values()].every((count) => count === 2)).toBe(true)
+  })
+
   test("returns an empty mesh when the level set misses the grid", () => {
     const { positions } = isosurface(-1, 1, 8, (x, y, z) => x * x + y * y + z * z + 1)
 
