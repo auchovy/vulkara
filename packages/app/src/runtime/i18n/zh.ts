@@ -2267,7 +2267,8 @@ export const dict = {
   "session.status.tokens": "{{tokens}} tok",
   "session.status.context.open": "查看上下文用量",
   "session.status.context.windowLabel": "上下文窗口",
-  "session.status.context.windowTokens": "{{tokens}} tokens",
+  // PMT ISSUE [261229]: 上下文窗口总量改用紧凑写法（200K / 1M）后不再带 tokens 后缀，避免出现 "200K tokens"。
+  "session.status.context.windowTokens": "{{tokens}}",
   // The first segment is the system prompt alone: tool results are their own segment below it, so the
   // old "系统 + 工具" label described a split the code no longer has.
   "session.status.context.system": "系统提示词",

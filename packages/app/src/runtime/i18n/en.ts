@@ -706,7 +706,8 @@ export const dict = {
   "session.status.tokens": "{{tokens}} tok",
   "session.status.context.open": "View context usage",
   "session.status.context.windowLabel": "Context Window",
-  "session.status.context.windowTokens": "{{tokens}} Tokens",
+  // PMT ISSUE [261229]: 上下文窗口总量改用紧凑写法（200K / 1M）后不再带 Tokens 后缀，避免出现 "200K Tokens"。
+  "session.status.context.windowTokens": "{{tokens}}",
   "session.status.context.system": "System prompt",
   "session.status.context.history": "History",
   "session.status.context.toolResults": "Tool Results",

@@ -77,7 +77,8 @@
 }
 
 [data-slot="session-status-budget-total"] {
-  margin-inline-start: auto;
+  /* PMT ISSUE [261229]: 窗口总量不再右对齐，改为紧跟标题后展示当前模型的上下文窗口大小。 */
+  margin-inline-start: 0;
   color: var(--v2-text-text-base);
   font-weight: var(--font-weight-medium);
   font-variant-numeric: tabular-nums;

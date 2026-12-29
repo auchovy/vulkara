@@ -241,9 +241,11 @@ function ContextBreakdown(props: {
 }) {
   const language = useLanguage()
 
-  const number = createMemo(
+  // PMT ISSUE [261229]: 上下文窗口总量要求固定显示 200K / 1M 这类英文紧凑写法，不走 locale 的 compact（中文会出 20万）。
+  const compact = createMemo(
     () =>
-      new Intl.NumberFormat(language.intl(), {
+      new Intl.NumberFormat("en", {
+        notation: "compact",
         maximumFractionDigits: 1,
       }),
   )
@@ -280,9 +282,8 @@ function ContextBreakdown(props: {
       <div data-slot="session-status-budget">
         <div data-slot="session-status-budget-head">
           <span>{language.t("session.status.context.windowLabel")}</span>
-          <span data-slot="session-status-budget-total">
-            {language.t("session.status.windowTokens", { tokens: number().format(props.limit) })}
-          </span>
+          {/* PMT ISSUE [261229]: 需求为在上下文窗口标题后展示当前模型上下文窗口大小，故把窗口总量紧跟在标题后，取代原先右对齐的单独一列。 */}
+          <span data-slot="session-status-budget-total">{compact().format(props.limit)}</span>
         </div>
         <div data-slot="session-status-budget-track" aria-hidden="true">
           <For each={parts()}>{(part) => <span data-part={part.key} style={{ width: `${part.share}%` }} />}</For>
