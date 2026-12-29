@@ -1106,7 +1106,8 @@ function ConversationNav() {
   })
 
   /** The folder a session belongs to: its project, or the unregistered bucket for a directory never added. */
-  const folderKeyFor = (entry: InboxEntry) => entry.ctx.projects.forSession(entry.session)?.id ?? `${UNREGISTERED_GROUP}${entry.server}`
+  const folderKeyFor = (entry: InboxEntry) =>
+    entry.ctx.projects.forSession(entry.session)?.id ?? `${UNREGISTERED_GROUP}${entry.server}`
 
   // The order a project's sessions read in. A stored bucket wins; a session it does not list joins in creation order.
   // PMT ISSUE [261229]: 每个项目只读自己的桶，别的项目置顶改不到它。
@@ -1264,11 +1265,10 @@ function ConversationNav() {
 
     const route = layout.route()
     const currentID = route.type === "session" ? route.sessionId : undefined
-    const byID = new Map(ordered.map((entry) => [entry.session.id, entry]))
 
     // The open session stays reachable even when it is older than the fetched index.
-    if (currentID && !byID.has(currentID)) {
-      const current = inbox.entries().find((entry) => entry.session.archived === undefined && entry.session.id === currentID)
+    if (currentID && !ordered.some((entry) => entry.session.id === currentID)) {
+      const current = list.find((entry) => entry.session.id === currentID)
 
       if (current) ordered.push(current)
     }
@@ -1809,20 +1809,25 @@ function ConversationNav() {
               if (!sourceGroup.startsWith(`${RECENT_GROUP}:`) || !entry || !target) return
 
               // Place the arrival where it was dropped so the folder does not reshuffle once the change lands.
-              // The carried row is not in the target list, so `landing` is already the slot to insert at: the row
-              // before it, or the end of the list. The whole order is one list, so the row is lifted out of it and
-              // put down in front of the row it was dropped on.
-              const ids = target.entries.map((item) => item.session.id)
-              const at = Math.max(0, Math.min(landing, ids.length))
-              const anchor = ids[at]
-              const current = recent().map((item) => item.session.id)
-              const rest = current.filter((id) => id !== entry.session.id)
-              const seat = anchor === undefined ? rest.length : rest.indexOf(anchor)
-
-              if (seat === -1) return
-
-              const next = [...rest.slice(0, seat), entry.session.id, ...rest.slice(seat)]
-              setOrder("recent", next)
+              // Each project holds its own bucket, so the arrival is written into the target project's bucket
+              // and the source project's bucket is left untouched. The bucket keeps pinned rows too, so the new
+              // order is built from the full list and only the moved row is lifted in at its dropped slot.
+              const visible = target.entries.map((item) => item.session.id)
+              const at = Math.max(0, Math.min(landing, visible.length))
+              const anchor = visible[at]
+              const targetAll = recent()
+                .filter((item) => folderKeyFor(item) === target.key)
+                .map((item) => item.session.id)
+              // Resolve the visible anchor to its place inside the full bucket, pinned rows included.
+              const seat = anchor === undefined ? targetAll.length : targetAll.indexOf(anchor)
+              const targetNext = [...targetAll.filter((id) => id !== entry.session.id)]
+              targetNext.splice(seat < 0 ? targetNext.length : seat, 0, entry.session.id)
+              const sourceKey = sourceGroup.slice(RECENT_GROUP.length + 1)
+              const sourceBucket = order.recent[sourceKey] ?? []
+              const without = sourceBucket.filter((id) => id !== entry.session.id)
+              if (sourceKey !== target.key && without.length !== sourceBucket.length) setOrder("recent", sourceKey, without)
+              // PMT ISSUE [261229]: 跨项目移动只写目标项目的桶，并把行按落点写进去。
+              setOrder("recent", target.key, targetNext)
               void inbox.relocate(entry, { directory: target.directory, projectID: target.project?.id })
 
               return
@@ -1858,33 +1863,36 @@ function ConversationNav() {
             const projectKey = group.startsWith(`${RECENT_GROUP}:`) ? group.slice(RECENT_GROUP.length + 1) : undefined
 
             if (projectKey !== undefined) {
-              // A project reorders inside itself. Its slots in the whole list keep their places, so a drag in one
-              // project never moves a row in another, and the pinned section keeps its own order.
+              // A project reorders inside itself. Its bucket is independent of every other project, so a drag in
+              // one project never moves a row in another, and the pinned section keeps its own order.
               const entries = projectGroups().find((item) => item.key === projectKey)?.entries
 
               if (!entries) return
 
-              const ids = entries.map((entry) => entry.session.id)
-              const moved = arrayMove(ids, source.initialIndex, landing)
-              const current = recent().map((entry) => entry.session.id)
-              const slots = current.flatMap((id, index) => (ids.includes(id) ? [index] : []))
-              const next = [...current]
+              // The bucket holds the project's whole list, pinned rows included, so the moved rows are lifted out of
+              // the visible slots and put back in place: a drag must not drop a pinned row from the stored order.
+              const visible = entries.map((entry) => entry.session.id)
+              // PMT ISSUE [261229]: 拖动排序只写当前项目的桶，不整表覆盖别的项目；pinned 行也从完整桶里保留。
+              const all = recent()
+                .filter((entry) => folderKeyFor(entry) === projectKey)
+                .map((entry) => entry.session.id)
+              const slots = all.flatMap((id, index) => (visible.includes(id) ? [index] : []))
+              const next = [...all]
 
-              slots.forEach((slot, index) => (next[slot] = moved[index]))
-              setOrder("recent", next)
+              arrayMove(visible, source.initialIndex, landing).forEach((id, index) => (next[slots[index]] = id))
+              setOrder("recent", projectKey, next)
 
               return
             }
 
             if (group !== RECENT_GROUP) return
-            setOrder(
-              "recent",
-              arrayMove(
-                recent().map((entry) => entry.session.id),
-                source.initialIndex,
-                landing,
-              ),
-            )
+            // A legacy drop on the flat group is kept as a per-project write; it only exists if a row is left over
+            // without a project key, which normal rendering does not produce.
+            setOrder("recent", RECENT_GROUP, arrayMove(
+              recent().map((entry) => entry.session.id),
+              source.initialIndex,
+              landing,
+            ))
           }}
         >
           <Show when={pinnedEntries().length > 0}>
