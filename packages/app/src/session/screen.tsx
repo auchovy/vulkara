@@ -654,7 +654,8 @@ function SessionScreenContent(props: {
             classList={{ hidden: !bottomOpen() }}
             style={{ height: `${session.layout.view().bottom.height()}px` }}
           >
-            <div onPointerDown={() => screen.size.start()}>
+            {/* PMT ISSUE [261229]: the bottom pane sits under the composer layer; keep its handle above the panel so it stays draggable. */}
+            <div class="relative z-30" onPointerDown={() => screen.size.start()}>
               <ResizeHandle
                 class="-top-1"
                 direction="vertical"
@@ -668,11 +669,12 @@ function SessionScreenContent(props: {
                 }}
               />
             </div>
+            {/* PMT ISSUE [261229]: the bottom pane sits under the composer layer; keep its content above the composer so tabs and content receive clicks. */}
             <section
               id="bottom-panel"
               aria-label={language.t("session.panel.bottom")}
               inert={!bottomOpen() || undefined}
-              class="size-full min-w-0 flex flex-col overflow-hidden bg-v2-background-bg-base rounded-[10px] shadow-[var(--v2-elevation-raised)]"
+              class="relative z-20 size-full min-w-0 flex flex-col overflow-hidden bg-v2-background-bg-base rounded-[10px] shadow-[var(--v2-elevation-raised)]"
             >
               <PaneTabs
                 pane={region.pane("bottom")}
