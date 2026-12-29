@@ -113,12 +113,29 @@ export default function SessionBtwPanel(props: { btw: BtwModel; session: Mounted
     )
   }
 
+  let input: HTMLTextAreaElement | undefined
+
+  // The textarea grows with its content up to five lines, then scrolls inside.
+  const resizeInput = () => {
+    if (!input) return
+    const style = getComputedStyle(input)
+    const line = parseFloat(style.lineHeight) || 20
+    const border = parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth)
+    const padding = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom)
+    const max = line * 5 + padding + border
+
+    input.style.height = "auto"
+    input.style.height = `${Math.min(input.scrollHeight + border, max)}px`
+    input.style.overflowY = input.scrollHeight + border > max ? "auto" : "hidden"
+  }
+
   const send = () => {
     const value = draft.value.trim()
 
     if (!value || props.btw.pending(props.id)) return
     props.btw.follow(props.session, props.id, value)
     setDraft("value", "")
+    resizeInput()
   }
 
   return (
@@ -209,12 +226,16 @@ export default function SessionBtwPanel(props: { btw: BtwModel; session: Mounted
 
       <div class="relative mx-auto mb-3 w-full max-w-session shrink-0 px-4 md:px-6">
         <textarea
+          ref={input}
           data-slot="session-btw-input"
           rows={1}
           placeholder={ctx.t("input.placeholder")}
-          class="block min-h-10 w-full resize-none rounded-2xl border border-border-default bg-v2-background-bg-layer-01 py-2 pr-10 pl-3.5 text-13-regular leading-compact outline-none placeholder:text-text-faint focus:border-border-focus"
+          class="block w-full resize-none overflow-hidden rounded-xl border border-border-default bg-v2-background-bg-layer-01 py-2 pr-10 pl-3.5 text-13-regular leading-compact outline-none placeholder:text-text-faint focus:border-border-focus"
           value={draft.value}
-          onInput={(event) => setDraft("value", event.currentTarget.value)}
+          onInput={(event) => {
+            setDraft("value", event.currentTarget.value)
+            resizeInput()
+          }}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
               event.preventDefault()
@@ -223,10 +244,20 @@ export default function SessionBtwPanel(props: { btw: BtwModel; session: Mounted
           }}
         />
         <IconButton
-          class="absolute right-5 bottom-1 md:right-7"
+          class="absolute top-1/2 right-5 -translate-y-1/2 md:right-7"
           size="normal"
-          variant="submit"
-          icon={<Icon name="arrow-up" size="small" />}
+          variant="ghost-muted"
+          icon={
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path
+                d="M13 4v4.5H4M7 5.5 4 8.5 7 11.5"
+                stroke="currentColor"
+                stroke-width="1.25"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          }
           aria-label={ctx.t("input.send")}
           disabled={!draft.value.trim() || props.btw.pending(props.id)}
           onClick={send}
