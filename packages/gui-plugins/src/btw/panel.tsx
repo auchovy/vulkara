@@ -1,4 +1,4 @@
-import { createMemo, Match, on, Show, Switch } from "solid-js"
+import { createMemo, For, Match, Show, Switch } from "solid-js"
 import { createStore } from "solid-js/store"
 import { Button } from "@vulkara/ui/button"
 import { useI18n } from "@vulkara/ui/context/i18n"
@@ -11,31 +11,70 @@ import { Markdown } from "@vulkara/session-ui/markdown"
 import { usePlugin, type MountedSession } from "@vulkara/vkx/gui"
 import type { BtwModel } from "./model"
 
+function UserTurn(props: { question: string; meta: string; stamp: string; copied: boolean; onCopy: () => void }) {
+  const i18n = useI18n()
+
+  return (
+    <div data-component="user-message" class="mb-3">
+      <div data-slot="user-message-body">
+        <div data-slot="user-message-text" dir="auto">
+          {props.question}
+        </div>
+      </div>
+      <Show when={props.question}>
+        <div data-slot="user-message-copy-wrapper">
+          <span data-slot="user-message-meta-wrap">
+            <Show when={props.meta}>
+              <span data-slot="user-message-meta" class="text-12-regular text-text-weak cursor-default">
+                {props.meta}
+              </span>
+            </Show>
+            <Show when={props.meta && props.stamp}>
+              <span data-slot="user-message-meta-sep" class="text-12-regular text-text-weak cursor-default">
+                {"\u00A0\u00B7\u00A0"}
+              </span>
+            </Show>
+            <Show when={props.stamp}>
+              <span data-slot="user-message-meta-tail" class="text-12-regular text-text-weak cursor-default">
+                {props.stamp}
+              </span>
+            </Show>
+          </span>
+          <Tooltip
+            appearance="compact"
+            value={props.copied ? i18n.t("ui.message.copied") : i18n.t("ui.message.copyMessage")}
+            placement="top"
+            gutter={4}
+          >
+            <IconButton
+              size="normal"
+              variant="ghost-muted"
+              icon={<Icon name={props.copied ? "check" : "outline-copy"} size="small" />}
+              aria-label={props.copied ? i18n.t("ui.message.copied") : i18n.t("ui.message.copyMessage")}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={props.onCopy}
+            />
+          </Tooltip>
+        </div>
+      </Show>
+    </div>
+  )
+}
+
 export default function SessionBtwPanel(props: { btw: BtwModel; session: MountedSession; id: string }) {
   const ctx = usePlugin()
   const i18n = useI18n()
   const system = ctx.system
   const chat = () => props.btw.entry(props.session, props.id)
-  const question = () => chat()?.question
-  const answer = () => chat()?.answer
-  // New primitive tokens clear the copied mark when text changes without being proxied by the store.
-  const shownQuestion = createMemo(on(question, () => Symbol()))
-  const shownAnswer = createMemo(on(answer, () => Symbol()))
-  const [copied, setCopied] = createStore<{ question?: symbol; answer?: symbol }>({})
-  const isQuestionCopied = () => copied.question === shownQuestion()
-  const isAnswerCopied = () => copied.answer === shownAnswer()
+  const turns = () => chat()?.turns ?? []
+  const [copied, setCopied] = createStore<{ turns: Record<string, boolean> }>({ turns: {} })
+  const [draft, setDraft] = createStore<{ value: string }>({ value: "" })
   const timefmt = createMemo(() => new Intl.DateTimeFormat(i18n.locale(), { timeStyle: "short" }))
   const numfmt = createMemo(() => new Intl.NumberFormat(i18n.locale()))
 
-  const agentLabel = createMemo(() => {
-    const agent = chat()?.agent
+  const agentLabel = (agent: string | undefined) => (agent ? agent[0]?.toUpperCase() + agent.slice(1) : "")
 
-    return agent ? agent[0]?.toUpperCase() + agent.slice(1) : ""
-  })
-
-  const modelLabel = createMemo(() => {
-    const model = chat()?.model
-
+  const modelLabel = (model: { providerID: string; id: string; variant?: string } | undefined) => {
     if (!model) return ""
     const ref = props.session.directory ? { directory: props.session.directory } : undefined
     const models = props.session.server.data.location.model.list(ref)
@@ -52,19 +91,9 @@ export default function SessionBtwPanel(props: { btw: BtwModel; session: Mounted
       model: name,
       variant: model.variant[0]?.toUpperCase() + model.variant.slice(1),
     })
-  })
+  }
 
-  const userMeta = createMemo(() => [agentLabel(), modelLabel()].filter(Boolean).join("\u00A0\u00B7\u00A0"))
-
-  const stamp = createMemo(() => {
-    const created = chat()?.created
-
-    return created !== undefined ? timefmt().format(created) : ""
-  })
-
-  const durationLabel = createMemo(() => {
-    const ms = chat()?.duration
-
+  const durationLabel = (ms: number | undefined) => {
     if (ms === undefined || !(ms >= 0)) return ""
     const total = Math.round(ms / 1000)
 
@@ -74,129 +103,134 @@ export default function SessionBtwPanel(props: { btw: BtwModel; session: Mounted
       minutes: numfmt().format(Math.floor(total / 60)),
       seconds: numfmt().format(total % 60),
     })
-  })
+  }
 
-  const answerMeta = createMemo(() => [agentLabel(), modelLabel(), durationLabel()].filter(Boolean).join(" \u00B7 "))
-
-  const copyQuestion = () => {
-    const value = question()
-
+  const copy = (turnID: string, value: string | undefined) => {
     if (!value) return
     void system.copy(value).then(
-      () => setCopied("question", shownQuestion()),
+      () => setCopied("turns", turnID, true),
       () => showToast({ title: ctx.t("common.requestFailed") }),
     )
   }
 
-  const copy = () => {
-    const value = answer()
+  const send = () => {
+    const value = draft.value.trim()
 
-    if (!value) return
-    void system.copy(value).then(
-      () => setCopied("answer", shownAnswer()),
-      () => showToast({ title: ctx.t("common.requestFailed") }),
-    )
+    if (!value || props.btw.pending(props.id)) return
+    props.btw.follow(props.session, props.id, value)
+    setDraft("value", "")
   }
 
   return (
     <div class="flex h-full min-h-0 flex-col bg-v2-background-bg-base" data-slot="session-btw-panel">
       <div class="min-h-0 flex-1 overflow-y-auto" data-scrollable>
         <div class="min-w-0 w-full max-w-full px-4 pt-6 pb-8 md:max-w-session md:mx-auto md:px-6">
-          <div data-component="user-message">
-            <div data-slot="user-message-body">
-              <div data-slot="user-message-text" dir="auto">
-                {question()}
-              </div>
-            </div>
-            <Show when={question()}>
-              <div data-slot="user-message-copy-wrapper">
-                <span data-slot="user-message-meta-wrap">
-                  <Show when={userMeta()}>
-                    <span data-slot="user-message-meta" class="text-12-regular text-text-weak cursor-default">
-                      {userMeta()}
-                    </span>
-                  </Show>
-                  <Show when={userMeta() && stamp()}>
-                    <span data-slot="user-message-meta-sep" class="text-12-regular text-text-weak cursor-default">
-                      {"\u00A0\u00B7\u00A0"}
-                    </span>
-                  </Show>
-                  <Show when={stamp()}>
-                    <span data-slot="user-message-meta-tail" class="text-12-regular text-text-weak cursor-default">
-                      {stamp()}
-                    </span>
-                  </Show>
-                </span>
-                <Tooltip
-                  appearance="compact"
-                  value={isQuestionCopied() ? i18n.t("ui.message.copied") : i18n.t("ui.message.copyMessage")}
-                  placement="top"
-                  gutter={4}
-                >
-                  <IconButton
-                    size="normal"
-                    variant="ghost-muted"
-                    icon={<Icon name={isQuestionCopied() ? "check" : "outline-copy"} size="small" />}
-                    aria-label={isQuestionCopied() ? i18n.t("ui.message.copied") : i18n.t("ui.message.copyMessage")}
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={copyQuestion}
-                  />
-                </Tooltip>
-              </div>
-            </Show>
-          </div>
+          <For each={turns()}>
+            {(turn) => {
+              const meta = () =>
+                [agentLabel(turn.agent), modelLabel(turn.model)].filter(Boolean).join("\u00A0\u00B7\u00A0")
 
-          <Switch>
-            <Match when={props.btw.pending(props.id)}>
-              <div
-                data-component="session-working"
-                role="status"
-                class="flex h-9 items-center pt-3 text-[15px] font-medium leading-text-compact"
-              >
-                <TextShimmer text={ctx.t("session.timeline.working")} active />
-              </div>
-            </Match>
-            <Match when={props.btw.error(props.session, props.id)}>
-              <div class="flex flex-col items-start gap-3 pt-4">
-                <div class="text-13-regular text-text-weak">{ctx.t("error")}</div>
-                <Button size="small" variant="outline" onClick={() => props.btw.retry(props.session, props.id)}>
-                  {ctx.t("retry")}
-                </Button>
-              </div>
-            </Match>
-            <Match when={answer()}>
-              {(text) => (
-                <div data-component="text-part">
-                  <div data-slot="text-part-body">
-                    <Markdown text={text()} class="text-14-regular" />
-                  </div>
-                  <div data-slot="text-part-copy-wrapper">
-                    <Tooltip
-                      appearance="compact"
-                      value={isAnswerCopied() ? ctx.t("common.copied") : ctx.t("copy")}
-                      placement="top"
-                      gutter={4}
-                    >
-                      <IconButton
-                        size="normal"
-                        variant="ghost-muted"
-                        icon={<Icon name={isAnswerCopied() ? "check" : "outline-copy"} size="small" />}
-                        aria-label={isAnswerCopied() ? ctx.t("common.copied") : ctx.t("copy")}
-                        onMouseDown={(event) => event.preventDefault()}
-                        onClick={copy}
-                      />
-                    </Tooltip>
-                    <Show when={answerMeta()}>
-                      <span data-slot="text-part-meta" class="text-12-regular text-text-weak cursor-default">
-                        {answerMeta()}
-                      </span>
-                    </Show>
-                  </div>
+              const answerMeta = () =>
+                [agentLabel(turn.agent), modelLabel(turn.model), durationLabel(turn.duration)]
+                  .filter(Boolean)
+                  .join(" \u00B7 ")
+
+              const stamp = () => (turn.created !== undefined ? timefmt().format(turn.created) : "")
+
+              return (
+                <div data-turn-id={turn.id}>
+                  <UserTurn
+                    question={turn.question}
+                    meta={meta()}
+                    stamp={stamp()}
+                    copied={!!copied.turns[turn.id]}
+                    onCopy={() => copy(turn.id, turn.question)}
+                  />
+                  <Switch>
+                    <Match when={props.btw.pending(props.id) && turn.answer === undefined}>
+                      <div
+                        data-component="session-working"
+                        role="status"
+                        class="flex h-9 items-center pt-3 text-[15px] font-medium leading-text-compact"
+                      >
+                        <TextShimmer text={ctx.t("session.timeline.working")} active />
+                      </div>
+                    </Match>
+                    <Match when={props.btw.error(props.session, props.id, turn.id)}>
+                      <div class="flex flex-col items-start gap-3 pt-4">
+                        <div class="text-13-regular text-text-weak">{ctx.t("error")}</div>
+                        <Button
+                          size="small"
+                          variant="outline"
+                          onClick={() => props.btw.retry(props.session, props.id, turn.id)}
+                        >
+                          {ctx.t("retry")}
+                        </Button>
+                      </div>
+                    </Match>
+                    <Match when={props.btw.answer(props.session, props.id, turn.id)}>
+                      {(text) => (
+                        <div data-component="text-part">
+                          <div data-slot="text-part-body">
+                            <Markdown text={text()} class="text-14-regular" />
+                          </div>
+                          <div data-slot="text-part-copy-wrapper">
+                            <Tooltip
+                              appearance="compact"
+                              value={copied.turns[turn.id] ? ctx.t("common.copied") : ctx.t("copy")}
+                              placement="top"
+                              gutter={4}
+                            >
+                              <IconButton
+                                size="normal"
+                                variant="ghost-muted"
+                                icon={<Icon name={copied.turns[turn.id] ? "check" : "outline-copy"} size="small" />}
+                                aria-label={copied.turns[turn.id] ? ctx.t("common.copied") : ctx.t("copy")}
+                                onMouseDown={(event) => event.preventDefault()}
+                                onClick={() => copy(turn.id, text())}
+                              />
+                            </Tooltip>
+                            <Show when={answerMeta()}>
+                              <span data-slot="text-part-meta" class="text-12-regular text-text-weak cursor-default">
+                                {answerMeta()}
+                              </span>
+                            </Show>
+                          </div>
+                        </div>
+                      )}
+                    </Match>
+                  </Switch>
                 </div>
-              )}
-            </Match>
-          </Switch>
+              )
+            }}
+          </For>
         </div>
+      </div>
+
+      <div class="relative mx-auto mb-3 w-full max-w-session shrink-0 px-4 md:px-6">
+        <textarea
+          data-slot="session-btw-input"
+          rows={1}
+          placeholder={ctx.t("input.placeholder")}
+          class="block min-h-10 w-full resize-none rounded-2xl border border-border-default bg-v2-background-bg-layer-01 py-2 pr-10 pl-3.5 text-13-regular leading-compact outline-none placeholder:text-text-faint focus:border-border-focus"
+          value={draft.value}
+          onInput={(event) => setDraft("value", event.currentTarget.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+              event.preventDefault()
+              send()
+            }
+          }}
+        />
+        <IconButton
+          class="absolute right-5 bottom-1 md:right-7"
+          size="normal"
+          variant="submit"
+          icon={<Icon name="arrow-up" size="small" />}
+          aria-label={ctx.t("input.send")}
+          disabled={!draft.value.trim() || props.btw.pending(props.id)}
+          onClick={send}
+        />
       </div>
     </div>
   )

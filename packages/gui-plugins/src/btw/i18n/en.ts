@@ -6,4 +6,6 @@ export default {
   error: "Couldn’t answer that question",
   retry: "Retry",
   copy: "Copy answer",
+  "input.placeholder": "Ask a follow-up",
+  "input.send": "Send",
 }

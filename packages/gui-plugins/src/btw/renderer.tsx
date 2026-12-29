@@ -69,7 +69,9 @@ const setup: Plugin.Setup<typeof Btw> = (ctx) => {
         const tab: PanelTab = {
           id,
           get title() {
-            return saved.value?.chats.find((item) => item.id === id)?.question ?? ctx.t("tab.title")
+            const found = saved.value?.chats.find((item) => item.id === id)
+
+            return found?.title ?? found?.turns?.[0]?.question ?? found?.question ?? ctx.t("tab.title")
           },
           get hidden() {
             return !saved.ready()
@@ -77,7 +79,7 @@ const setup: Plugin.Setup<typeof Btw> = (ctx) => {
           label: (state) => (
             <div class="flex min-w-0 items-center gap-1.5">
               <Icon name="comment" class="shrink-0" />
-              <span class="truncate">{btw.question(state.session, id) ?? ctx.t("tab.title")}</span>
+              <span class="truncate">{btw.entry(state.session, id)?.title ?? ctx.t("tab.title")}</span>
             </div>
           ),
         }

@@ -9,11 +9,23 @@ const ChatModel = Schema.Struct({
   variant: Schema.optional(Schema.String),
 })
 
+const Turn = Schema.Struct({
+  id: Schema.String,
+  question: Schema.String,
+  answer: Schema.optional(Schema.String),
+  agent: Schema.optional(Schema.String),
+  model: Schema.optional(ChatModel),
+  created: Schema.optional(Schema.Number),
+  duration: Schema.optional(Schema.Number),
+})
+
 const Chats = Schema.Struct({
   chats: Schema.Array(
     Schema.Struct({
       id: Schema.String,
-      question: Schema.String,
+      title: Schema.optional(Schema.String),
+      turns: Schema.optional(Schema.Array(Turn)),
+      question: Schema.optional(Schema.String),
       answer: Schema.optional(Schema.String),
       agent: Schema.optional(Schema.String),
       model: Schema.optional(ChatModel),
@@ -25,7 +37,7 @@ const Chats = Schema.Struct({
 
 export default Plugin.define({
   stores: {
-    // Each open /btw tab's chat (its question and answer), kept until its tab closes.
+    // Each open /btw tab's chat, kept until its tab closes.
     chats: Store.session(Chats, { chats: [] }),
   },
   i18n: builtinCatalog({ en, zh: () => import("./i18n/zh") }),

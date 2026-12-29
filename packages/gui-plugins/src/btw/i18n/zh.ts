@@ -6,4 +6,6 @@ export default {
   error: "无法回答该问题",
   retry: "重试",
   copy: "复制回答",
+  "input.placeholder": "继续追问",
+  "input.send": "发送",
 }

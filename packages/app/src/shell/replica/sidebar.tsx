@@ -103,8 +103,9 @@ const HEAD_BUTTON =
 const openedSessions = new Set<string>()
 
 /** The order a drag leaves the recent list and the project list in; pinned order lives in the pin list itself. */
+// PMT ISSUE [261229]: recent 改为按项目分桶，避免置顶一个会话时牵连别的项目和工作区文件夹的排序。
 const SidebarSessionOrder = Persistence.struct({
-  recent: Persistence.array(Schema.String),
+  recent: Persistence.record(Persistence.array(Schema.String)),
   projects: Persistence.array(Schema.String),
 })
 
@@ -1100,53 +1101,53 @@ function ConversationNav() {
   })
 
   const [order, setOrder] = persisted(Persist.global("replica.sidebar.sessions"), SidebarSessionOrder, {
-    recent: [],
+    recent: {},
     projects: [],
   })
 
-  // A run that ends lifts its session to the top of its project. The promotion edits the stored order itself, the
-  // same list a drag rewrites, so the two never disagree about the order on screen. A session that is running but
-  // has not ended stays where it is.
+  /** The folder a session belongs to: its project, or the unregistered bucket for a directory never added. */
+  const folderKeyFor = (entry: InboxEntry) => entry.ctx.projects.forSession(entry.session)?.id ?? `${UNREGISTERED_GROUP}${entry.server}`
+
+  // The order a project's sessions read in. A stored bucket wins; a session it does not list joins in creation order.
+  // PMT ISSUE [261229]: 每个项目只读自己的桶，别的项目置顶改不到它。
+  const projectOrder = (projectKey: string, list: InboxEntry[]) => {
+    const bucket = order.recent[projectKey] ?? []
+    const listed = new Map(list.map((entry) => [entry.session.id, entry]))
+    const ranked = new Set(bucket)
+    const fresh = list
+      .filter((entry) => !ranked.has(entry.session.id))
+      .toSorted(
+        (a, b) =>
+          b.session.time.created - a.session.time.created ||
+          (a.session.id < b.session.id ? -1 : a.session.id > b.session.id ? 1 : 0),
+      )
+    return [...bucket.flatMap((id) => listed.get(id) ?? []), ...fresh]
+  }
+
+  // A new user prompt lifts its session to the top of its own project. Only user prompts move a row; steps, tools and
+  // run outcomes could repeat this on every event and make the list jump while the run goes. The bucket belongs to
+  // the project alone, so a promotion never reorders another project, and `order.projects` (folder order) is never
+  // touched.
+  // PMT ISSUE [261229]: 只在用户刚开始执行对话时置顶会话，且只改它所属项目自己的桶。
   createEffect(() => {
     for (const conn of global.servers.list()) {
       const ctx = global.serverCtx(ServerConnection.key(conn))
 
       if (!ctx) continue
 
-      const raise = (sessionID: string) => {
-        if (pins.ids().includes(sessionID)) return
-
-        // Work against what the list renders now: an unranked session sits in creation order, so rewriting only
-        // the stored order would leave it behind the rows it was never listed with.
-        const rendered = recent().map((entry) => entry.session.id)
-        const at = rendered.indexOf(sessionID)
-
-        if (at <= 0) return
-
-        const listed = new Set(rendered)
-        setOrder("recent", [
-          sessionID,
-          ...rendered.filter((id) => id !== sessionID),
-          ...order.recent.filter((id) => !listed.has(id)),
-        ])
-      }
-
-      // PMT ISSUE [261228]: 用户新发消息、agent 开始处理、queued question 提问、执行出错与执行完成都要把会话置顶。
-      // The row the user is talking to is the first thing they look for; every step of that run (a prompt, a
-      // started step, a question raised mid-turn, and the terminal outcome) is activity worth moving to the top.
       onCleanup(
         ctx.data.on("session.inbox.enqueued", (event) => {
-          if (event.data.item.type === "user") raise(event.data.sessionID)
-        }),
-      )
-      onCleanup(ctx.data.on("session.step.started", (event) => raise(event.data.sessionID)))
-      onCleanup(ctx.data.on("session.tool.called", (event) => raise(event.data.sessionID)))
-      onCleanup(ctx.data.on("session.execution.succeeded", (event) => raise(event.data.sessionID)))
-      onCleanup(ctx.data.on("session.execution.failed", (event) => raise(event.data.sessionID)))
-      onCleanup(
-        ctx.data.on("session.execution.interrupted", (event) => {
-          // A shutdown interruption leaves the run unsettled, so its row keeps its place.
-          if (event.data.reason !== "shutdown") raise(event.data.sessionID)
+          if (event.data.item.type !== "user") return
+          const entry = inbox.byKey().get(`${ServerConnection.key(conn)}\0${event.data.sessionID}`)
+          if (!entry) return
+          const sessionID = entry.session.id
+          if (pins.ids().includes(sessionID)) return
+
+          const projectKey = folderKeyFor(entry)
+          const bucket = order.recent[projectKey] ?? []
+          if (bucket[0] === sessionID) return
+
+          setOrder("recent", projectKey, [sessionID, ...bucket.filter((id) => id !== sessionID)])
         }),
       )
     }
@@ -1244,31 +1245,30 @@ function ConversationNav() {
   // of a badge. The project tree leaves them out of its rows.
   const pinnedIDs = () => new Set(pins.ids())
 
-  // A dragged order wins for the sessions it lists. A session that arrives afterwards joins the top in creation
-  // order, so sending a message never reorders the list under the pointer.
+  // A dragged order wins inside each project's own bucket. A session that arrives afterwards joins the top of its
+  // project in creation order, so sending a message never reorders the list under the pointer. The list is read
+  // project by project; `projectGroups` groups it, so every entry it contains must carry its project key.
   const recent = createMemo(() => {
     // Archived sessions live in the session manager, so the workspace list stays focused on current work.
     const list = inbox.entries().filter((entry) => !inboxArchived(entry))
-    const byID = new Map(list.map((entry) => [entry.session.id, entry]))
-    const ranked = new Set(order.recent)
-
-    const fresh = list
-      .filter((entry) => !ranked.has(entry.session.id))
-      .toSorted(
-        (a, b) =>
-          b.session.time.created - a.session.time.created ||
-          (a.session.id < b.session.id ? -1 : a.session.id > b.session.id ? 1 : 0),
-      )
+    const byProject = new Map<string, InboxEntry[]>()
+    for (const entry of list) {
+      const projectKey = folderKeyFor(entry)
+      const bucket = byProject.get(projectKey)
+      if (bucket) bucket.push(entry)
+      else byProject.set(projectKey, [entry])
+    }
 
     // Every loaded entry is listed; the sidebar scrolls instead of hiding the tail behind a fixed count.
-    const ordered = [...fresh, ...order.recent.flatMap((id) => byID.get(id) ?? [])]
+    const ordered = [...byProject.entries()].flatMap(([projectKey, entries]) => projectOrder(projectKey, entries))
 
     const route = layout.route()
     const currentID = route.type === "session" ? route.sessionId : undefined
+    const byID = new Map(ordered.map((entry) => [entry.session.id, entry]))
 
     // The open session stays reachable even when it is older than the fetched index.
-    if (currentID && !ordered.some((entry) => entry.session.id === currentID)) {
-      const current = byID.get(currentID)
+    if (currentID && !byID.has(currentID)) {
+      const current = inbox.entries().find((entry) => entry.session.archived === undefined && entry.session.id === currentID)
 
       if (current) ordered.push(current)
     }
