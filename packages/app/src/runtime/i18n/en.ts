@@ -372,6 +372,16 @@ export const dict = {
   "common.save": "Save",
   "common.saving": "Saving…",
   "common.default": "Default",
+  // PMT ISSUE [261230]: 卡片上的推理等级显示中文档位名并标注为推理等级
+  "composer.variant.label": "Reasoning level",
+  "composer.variant.none": "Off",
+  "composer.variant.minimal": "Minimal",
+  "composer.variant.low": "Low",
+  "composer.variant.medium": "Medium",
+  "composer.variant.high": "High",
+  "composer.variant.xhigh": "Extra high",
+  "composer.variant.max": "Max",
+  "composer.variant.thinking": "Thinking",
   "common.attachment": "attachment",
 
   "prompt.placeholder.shell": "Enter shell command… {{example}}",

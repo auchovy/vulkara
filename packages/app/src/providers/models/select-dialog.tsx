@@ -33,6 +33,8 @@ import { useWorkspaceLocation } from "@/workspaces/location"
 import { matchKeybind, parseKeybind } from "@/shell/commands/command"
 import { createEventListener } from "@solid-primitives/event-listener"
 import { matchesModelSearch } from "./search"
+// PMT ISSUE [261230]: 卡片上的推理等级显示中文档位名
+import { variantLabelKey } from "./variant"
 import { SettingsList } from "@/settings/list"
 import {
   CONSOLE_GROUP_KEY,
@@ -642,6 +644,16 @@ export function DialogSelectModel(props: { provider?: string; model?: ModelState
   const variant = (item: ModelItem) =>
     modelKey(item) in staged ? (staged[modelKey(item)] ?? undefined) : controller.variant(item)
 
+  // PMT ISSUE [261230]: 卡片上的推理等级显示中文档位名，不显示英文档位 id
+  const variantText = (item: ModelItem) => {
+    const value = variant(item)
+
+    if (!value) return
+    const key = variantLabelKey(value)
+
+    return key ? language.t(key) : value
+  }
+
   const choose = (item: ModelItem, value?: string | null) =>
     controller.select(item, value === undefined ? staged[modelKey(item)] : value)
 
@@ -757,9 +769,11 @@ export function DialogSelectModel(props: { provider?: string; model?: ModelState
 
       if (!item || variantsOf(item).length === 0) return
       event.preventDefault()
-      const options = [undefined, ...variantsOf(item)]
+      // PMT ISSUE [261230]: 去掉 default 档，左右键只在真实档位间循环
+      const options = variantsOf(item)
       const direction = (event.key === "ArrowRight") !== (language.direction() === "rtl") ? 1 : -1
-      const index = options.indexOf(variant(item))
+      // PMT ISSUE [261230]: 档位值可能为 undefined，找不到时从第一个档位开始循环
+      const index = options.indexOf(variant(item) ?? "")
       setStaged(modelKey(item), options[(index + direction + options.length) % options.length] ?? null)
     }
   }
@@ -799,9 +813,10 @@ export function DialogSelectModel(props: { provider?: string; model?: ModelState
             <Badge class="shrink-0">{language.t("model.tag.latest")}</Badge>
           </Show>
         </span>
-        <Show when={active()}>
+        {/* PMT ISSUE [261230]: default 档已移除，无档位时不再显示 default 字样 */}
+        <Show when={active() && variantText(item())}>
           <span data-slot="model-dialog-variant">
-            <span class="truncate capitalize">{variant(item()) ?? language.t("common.default")}</span>
+            <span class="truncate">{variantText(item())}</span>
           </span>
         </Show>
       </button>

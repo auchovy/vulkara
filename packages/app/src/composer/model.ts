@@ -35,6 +35,8 @@ import { createComposerSubmit } from "./submit"
 import { composerSubmitView } from "./machine"
 import { useAttachmentDestination } from "./attachments/destination"
 import { parseClientSlashCommand } from "./client-slash-command"
+// PMT ISSUE [261230]: 卡片上的推理等级显示中文档位名
+import { variantLabelKey } from "@/providers/models/variant"
 
 export type ComposerModel = ComposerEditorModel & {
   readonly model: ComposerControls["model"]
@@ -317,7 +319,8 @@ export function createComposerModel(
     })),
   ])
 
-  const variants = createMemo(() => ["default", ...adapter.controls().model.selection.variant.list()])
+  // PMT ISSUE [261230]: 档位列表不再有 default，未选档位由 resolveModelVariant 默认落到 low
+  const variants = createMemo(() => adapter.controls().model.selection.variant.list())
 
   const submission = createComposerSubmit({
     adapter,
@@ -555,16 +558,23 @@ export function createComposerModel(
         options: () => {
           const preview = adapter.controls().model.preview
 
-          return (preview ? ["default", ...preview.variants] : variants()).map((value) => ({ id: value, label: value }))
+          // PMT ISSUE [261230]: 档位列表去掉 default 项
+          return (preview ? preview.variants : variants()).map((value) => {
+            // PMT ISSUE [261230]: 卡片上的推理等级显示中文档位名，不显示英文档位 id
+            const key = variantLabelKey(value)
+
+            return { id: value, label: key ? language.t(key) : value }
+          })
         },
         current: () =>
           adapter.controls().model.preview?.variant ??
           adapter.controls().model.selection.variant.current() ??
-          "default",
+          "",
+        // PMT ISSUE [261230]: 档位选择直接写入所选档位，不再有 default 特判
         onSelect: (value) => {
           if (adapter.controls().model.loading) return
 
-          adapter.controls().model.selection.variant.set(value === "default" ? undefined : value)
+          adapter.controls().model.selection.variant.set(value)
         },
         keybind: () => command.keybindParts("model.variant.cycle"),
       },

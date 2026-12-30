@@ -224,8 +224,12 @@ function ComposerModelControl(props: {
                       fallback={
                         <>
                           <Show when={hasVariant()}>
-                            <span class="text-center text-[13px] font-medium capitalize leading-5 text-v2-text-text-accent">
-                              {variantLabel()}
+                            {/* PMT ISSUE [261230]: 卡片上为档位加一行说明，明确它是推理等级；说明和档位同一行更紧凑 */}
+                            <span class="flex items-center justify-center gap-1.5 text-[13px] leading-5">
+                              <span class="text-[12px] text-v2-text-text-muted">
+                                {language.t("composer.variant.label")}
+                              </span>
+                              <span class="font-medium text-v2-text-text-accent">{variantLabel()}</span>
                             </span>
                           </Show>
                           <button

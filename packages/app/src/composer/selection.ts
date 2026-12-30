@@ -86,7 +86,8 @@ export function createComposerControls(input: { model?: ModelSelection } = {}) {
           selected: expected.selected,
           configured: undefined,
           preferred: models.store.variant?.[`${expected.model.providerID}/${expected.model.modelID}`],
-        }) ?? "default",
+          // PMT ISSUE [261230]: default 档已移除，无档位时不回退到 default 字样
+        }) ?? "",
     }
   })
 
