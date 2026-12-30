@@ -620,7 +620,8 @@ export function projectTimeline(
   const changes = new Map<number, readonly ChangedFile[]>()
   const nodes: TimelineNode[] = []
   // PMT ISSUE [261225]: 产出不再依赖全工作区快照统计，避免把其他回答的改动带进当前回答。
-  const stepTitles = new Map<string, { title: string; streaming: boolean }>()
+  // PMT ISSUE [261230]: 标题固定后不再变化，去掉 streaming 标记，挂载条件不再依赖工具是否已到来
+  const stepTitles = new Map<string, string>()
   let current: TurnDraft | undefined
   /** What the previous step injected, so an unchanged baseline is not reported as a new event. */
   let injected: Map<string, ContextSource> | undefined
@@ -812,7 +813,8 @@ export function projectTimeline(
 
     const stepTitle = stepTitleOf(message)
 
-    if (stepTitle !== undefined) stepTitles.set(message.id, { title: stepTitle, streaming })
+    // PMT ISSUE [261230]: stepTitles 现在只存标题字符串，标题一旦写入不再随流式状态变化
+    if (stepTitle !== undefined) stepTitles.set(message.id, stepTitle)
 
     const ordinals = { text: 0, reasoning: 0 }
 
@@ -824,7 +826,7 @@ export function projectTimeline(
 
         // Older messages can still carry the model's tag in any text block; recover its title and strip it.
         if (stepTitle === undefined && parsed.title !== undefined && !stepTitles.has(message.id))
-          stepTitles.set(message.id, { title: parsed.title, streaming })
+          stepTitles.set(message.id, parsed.title)
 
         if (!text.trim()) continue
         push(
@@ -1123,9 +1125,10 @@ export function projectTimeline(
 
       seenTitleMessages.add(messageID)
 
-      const step = stepTitles.get(messageID)
+      const title = stepTitles.get(messageID)
 
-      return step === undefined ? [] : [{ messageID, ...step }]
+      // PMT ISSUE [261230]: 标题一旦出现就固定，不再带 streaming 标记，避免挂载条件随工具是否已到来而抖动
+      return title === undefined ? [] : [{ messageID, title }]
     })
 
     for (const step of titleSteps) {
@@ -1133,14 +1136,11 @@ export function projectTimeline(
 
       if (containing.length === 0) continue
 
+      // PMT ISSUE [261230]: 标题在流式早期工具还没进来时也要挂上，否则渲染会退回 liveTitle 的「正在分析请求」；只要 run 里有这个 message 就取它，进程树优先
       const target =
         containing.findLast((run) => leadingThoughtGroup(run)) ??
-        (step.streaming
-          ? containing.findLast((run) =>
-              run.members.some((member) => member.groupTree === "process" && member.payload.kind === "tool"),
-            )
-          : (containing.findLast((run) => run.members.some((member) => member.groupTree === "process")) ??
-            containing.at(-1)))
+        containing.findLast((run) => run.members.some((member) => member.groupTree === "process")) ??
+        containing.at(-1)
 
       if (target && !titlesByGroup.has(target.key)) titlesByGroup.set(target.key, step.title)
     }
