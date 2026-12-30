@@ -11,9 +11,12 @@ test("strips a step title wrapped in inline code or emphasis", () => {
   expect(parseStepTitle("`<|STEP|>排查问题</|STEP|>`正文", false)).toEqual({ title: "排查问题", text: "正文" })
 })
 
-test("hides an unfinished tag while streaming and keeps malformed text settled", () => {
+test("hides an unfinished tag while streaming and recovers an unclosed title at the line end", () => {
   expect(parseStepTitle("<|STEP|>排查", true)).toEqual({ text: "" })
   expect(parseStepTitle("<|STEP|>排查", false)).toEqual({ text: "<|STEP|>排查" })
+  expect(parseStepTitle("<|STEP|>排查\n正文", false)).toEqual({ title: "排查", text: "正文" })
+  expect(parseStepTitle("<|STEP|>排查\n正文", true)).toEqual({ title: "排查", text: "正文" })
+  expect(parseStepTitle("<|STEP|>\n正文", false)).toEqual({ text: "正文" })
   expect(parseStepTitle("<|ST", true)).toEqual({ text: "" })
   expect(parseStepTitle("`<|STEP|>排查", true)).toEqual({ text: "" })
   expect(parseStepTitle("`<|ST", true)).toEqual({ text: "" })
@@ -43,4 +46,6 @@ test("hides a mid-text tag while streaming and emits it once closed", () => {
   expect(parseStepTitle("正文<|STEP|>标题", true)).toEqual({ text: "正文" })
   expect(parseStepTitle("正文<|STEP|>标题</|STEP|>\n后续", true)).toEqual({ title: "标题", text: "正文后续" })
   expect(parseStepTitle("正文<|STEP|>标题", false)).toEqual({ text: "正文<|STEP|>标题" })
+  expect(parseStepTitle("正文<|STEP|>标题\n后续", false)).toEqual({ title: "标题", text: "正文后续" })
+  expect(parseStepTitle("正文<|STEP|>标题\n后续", true)).toEqual({ title: "标题", text: "正文后续" })
 })

@@ -62,20 +62,25 @@ export function parseStepTitle(raw: string, streaming: boolean): ParsedStepTitle
     const wrapped = open === leadingOpen
     const tagStart = wrapped ? leading : open
     const prefix = wrapped && text === "" ? "" : raw.slice(cursor, tagStart)
-    const close = normalized.indexOf(STEP_CLOSE, open + STEP_OPEN.length)
+    const openingEnd = open + STEP_OPEN.length
+    const close = normalized.indexOf(STEP_CLOSE, openingEnd)
+    // PMT ISSUE [261230]: 模型有时只写开始标签、把标题写到行尾却忘了闭合 `</|STEP|>`，原样保留会让 `<|STEP|>标题` 漏进正文；缺少闭合时把标题界定在当前行行尾，连同开始标签一起剥掉
+    const lineEnd = raw.indexOf("\n", openingEnd)
+    const unclosed = close < 0
 
-    if (close < 0) {
-      // 没有闭合标记的残缺标签在流式阶段先隐藏，完整文本里保持原样，避免吞掉内容。
+    if (unclosed && lineEnd < 0) {
+      // 还没有换行、也没有闭合：流式阶段先隐藏，完整文本里保持原样，避免吞掉尚未写完的标签。
       text += streaming ? prefix : raw.slice(cursor)
       break
     }
 
     text += prefix
 
-    const candidate = raw.slice(open + STEP_OPEN.length, close).trim().replace(/\s+/g, " ")
+    const titleEnd = unclosed ? lineEnd : close
+    const candidate = raw.slice(openingEnd, titleEnd).trim().replace(/\s+/g, " ")
     if (title === undefined && candidate !== "") title = candidate
 
-    let next = close + STEP_CLOSE.length
+    let next = unclosed ? lineEnd + 1 : close + STEP_CLOSE.length
 
     if (wrapped && leadingWrapper !== "") {
       if (raw.startsWith(leadingWrapper, next)) next += leadingWrapper.length
