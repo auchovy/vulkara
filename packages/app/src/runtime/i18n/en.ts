@@ -1693,8 +1693,9 @@ export const dict = {
   "session.settings.prompt.placeholder": "How should the agent work in this session?",
   // PMT ISSUE [261228]: copy for the per-session exploration guard switch in session settings.
   "session.settings.explorationGuard.title": "Exploration guard",
+  // PMT ISSUE [261230]: the guard now warns through 24 steps, allows two grace steps, and ends the turn at 26.
   "session.settings.explorationGuard.description":
-    "Warns after 8 and 16 consecutive steps without file changes and stops the turn at 24.",
+    "Warns after 8, 16 and 24 consecutive steps without file changes, allows two grace steps, and stops the turn at 26.",
   "session.delete.title": "Delete session",
   "session.delete.confirm":
     'Move session "{{name}}" to the trash? It will be deleted for good after seven days.',

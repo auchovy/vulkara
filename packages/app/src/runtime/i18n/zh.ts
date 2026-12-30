@@ -806,7 +806,8 @@ export const dict = {
   "session.settings.prompt.placeholder": "希望智能体在这个会话里如何工作？",
   // PMT ISSUE [261228]: copy for the per-session exploration guard switch in session settings.
   "session.settings.explorationGuard.title": "连续探索警告",
-  "session.settings.explorationGuard.description": "连续 8 / 16 步未修改文件时提醒，24 步后终止本轮。",
+  // PMT ISSUE [261230]: the guard now warns through 24 steps, allows two grace steps, and ends the turn at 26.
+  "session.settings.explorationGuard.description": "连续 8 / 16 / 24 步未修改文件时提醒，24 步后再给 2 步容错，26 步仍不停下则终止本轮。",
   "session.delete.title": "删除会话",
   "session.delete.confirm": '把会话 "{{name}}" 移到回收站？7 天后将永久删除。',
   "session.delete.button": "删除会话",

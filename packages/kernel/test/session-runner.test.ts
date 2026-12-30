@@ -7799,14 +7799,14 @@ describe("exploration guard", () => {
     expect(s.requests.every((request) => !requestText(request).includes("WARNING:"))).toBe(true)
   })
 
-  // PMT ISSUE [261228]: 16 no-progress steps only warn; the turn terminates at 24 steps.
-  scenario("warns at 16 and terminates the turn at 24 steps without progress", function* (s) {
-    yield* s.llm.push(...explorationCalls(25), TestLLM.text("Never reached", "text-never"))
+  // PMT ISSUE [261230]: the 24-step threshold only warns; the turn gets two grace steps and terminates at 26.
+  scenario("warns at 16 and 24 and terminates the turn at 26 steps without progress", function* (s) {
+    yield* s.llm.push(...explorationCalls(27), TestLLM.text("Never reached", "text-never"))
 
     yield* s.runPrompt("Explore forever")
 
-    expect(s.probes).toBe(24)
-    expect(s.requests).toHaveLength(24)
+    expect(s.probes).toBe(26)
+    expect(s.requests).toHaveLength(26)
     const messages = yield* s.messages
     const synthetics = messages.filter((message) => message.type === "synthetic")
     expect(
@@ -7821,31 +7821,40 @@ describe("exploration guard", () => {
           message.type === "synthetic" && message.text === ExplorationGuard.EXPLORATION_WARNING_SECOND,
       ),
     ).toHaveLength(1)
+    expect(
+      synthetics.filter(
+        (message) =>
+          message.type === "synthetic" && message.text === ExplorationGuard.EXPLORATION_WARNING_FINAL,
+      ),
+    ).toHaveLength(1)
     const toolParts = messages.flatMap((message) =>
       message.type === "assistant" ? message.content.filter((part) => part.type === "tool") : [],
     )
-    expect(toolParts).toHaveLength(24)
+    expect(toolParts).toHaveLength(26)
     expect(toolParts.every((part) => part.type === "tool" && part.state.status !== "streaming" && part.state.status !== "running")).toBe(true)
   })
 
-  // PMT ISSUE [261228]: consecutive exploration without file changes still hits the restored 8/16/24 thresholds.
-  scenario("warns at 8 and 16 and terminates at 24 steps that keep exploring", function* (s) {
-    const calls = Array.from({ length: 24 }, (_, index) =>
+  // PMT ISSUE [261230]: exploration warnings fire at 8, 16 and 24 steps; the turn ends at 26 if the model never stops.
+  scenario("warns at 8, 16 and 24 and terminates at 26 steps that keep exploring", function* (s) {
+    const calls = Array.from({ length: 26 }, (_, index) =>
       TestLLM.toolCall(`call-echo-${index}`, "echo", { text: `step-${index}` }),
     )
     yield* s.llm.push(...calls, TestLLM.text("Never reached", "text-never"))
 
     yield* s.runPrompt("Explore forever")
 
-    expect(s.executions).toHaveLength(24)
-    expect(s.requests).toHaveLength(24)
+    expect(s.executions).toHaveLength(26)
+    expect(s.requests).toHaveLength(26)
     expect(requestText(s.requests[7])).not.toContain(ExplorationGuard.EXPLORATION_WARNING_FIRST)
     expect(requestText(s.requests[8])).toContain(ExplorationGuard.EXPLORATION_WARNING_FIRST)
     // PMT ISSUE [261228]: repeat the warning at every step after 8 until the step threshold advances.
     expect(requestText(s.requests[9])).toContain(ExplorationGuard.EXPLORATION_WARNING_FIRST)
     expect(requestText(s.requests[15])).toContain(ExplorationGuard.EXPLORATION_WARNING_FIRST)
     expect(requestText(s.requests[16])).toContain(ExplorationGuard.EXPLORATION_WARNING_SECOND)
+    // PMT ISSUE [261230]: the 24-step final warning replaces it and stays through the two grace steps.
     expect(requestText(s.requests[23])).toContain(ExplorationGuard.EXPLORATION_WARNING_SECOND)
+    expect(requestText(s.requests[24])).toContain(ExplorationGuard.EXPLORATION_WARNING_FINAL)
+    expect(requestText(s.requests[25])).toContain(ExplorationGuard.EXPLORATION_WARNING_FINAL)
     expect(s.requests[8]?.messages.at(-1)?.role).toBe("system")
     const synthetics = (yield* s.messages).filter((message) => message.type === "synthetic")
     expect(
@@ -7854,6 +7863,24 @@ describe("exploration guard", () => {
           message.type === "synthetic" && message.text === ExplorationGuard.EXPLORATION_TERMINATED,
       ),
     ).toHaveLength(1)
+  })
+
+  // PMT ISSUE [261230]: at 24 steps the model still has two grace steps to edit files or reply instead of being cut off.
+  scenario("lets the model reply after the 24-step warning", function* (s) {
+    yield* s.llm.push(...explorationCalls(24), TestLLM.text("Done here", "text-replied"))
+
+    yield* s.runPrompt("Explore then answer")
+
+    expect(s.probes).toBe(24)
+    expect(s.requests).toHaveLength(25)
+    expect(requestText(s.requests[24])).toContain(ExplorationGuard.EXPLORATION_WARNING_FINAL)
+    const synthetics = (yield* s.messages).filter((message) => message.type === "synthetic")
+    expect(
+      synthetics.filter(
+        (message) =>
+          message.type === "synthetic" && message.text === ExplorationGuard.EXPLORATION_TERMINATED,
+      ),
+    ).toHaveLength(0)
   })
 
   // PMT ISSUE [261228]: only this session's own file edits reset exploration, isolating the guard from the shared worktree.

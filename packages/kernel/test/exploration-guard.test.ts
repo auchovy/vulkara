@@ -20,8 +20,8 @@ describe("exploration guard", () => {
     expect(state.repeatStreak).toBe(0)
   })
 
-  // PMT ISSUE [261228]: repeated calls warn at 3, 8 and 16 steps and only terminate at 24 steps.
-  test("warns on repeated calls at 3, 8 and 16 steps and terminates at 24", () => {
+  // PMT ISSUE [261230]: repeated calls warn at 3, 8, 16 and 24 steps and only terminate at 26 steps.
+  test("warns on repeated calls at 3, 8, 16 and 24 steps and terminates at 26", () => {
     const state = ExplorationGuard.create()
     expect(observe(state).type).toBe("none")
     expect(observe(state).type).toBe("none")
@@ -34,24 +34,28 @@ describe("exploration guard", () => {
     for (let index = 0; index < 7; index++) expect(observe(state).type).toBe("none")
     expect(observe(state)).toEqual({ type: "warn", text: ExplorationGuard.EXPLORATION_WARNING_SECOND })
     for (let index = 0; index < 7; index++) expect(observe(state).type).toBe("none")
+    expect(observe(state)).toEqual({ type: "warn", text: ExplorationGuard.EXPLORATION_WARNING_FINAL })
+    expect(observe(state).type).toBe("none")
     expect(observe(state)).toEqual({ type: "terminate", text: ExplorationGuard.EXPLORATION_TERMINATED })
   })
 
-  // PMT ISSUE [261228]: restore the 8/16/24 exploration thresholds for steps that keep exploring without changing files.
-  test("warns at 8 and 16 and terminates at 24 consecutive exploration steps even with fresh output", () => {
+  // PMT ISSUE [261230]: warnings land on steps 8, 16 and 24 and termination waits until 26 so the model gets two steps to reply.
+  test("warns at 8, 16 and 24 and terminates at 26 consecutive exploration steps even with fresh output", () => {
     const state = ExplorationGuard.create()
     const warnings: string[] = []
-    for (let index = 1; index <= 24; index++) {
+    for (let index = 1; index <= 26; index++) {
       const action = observe(state, { tools: [{ fingerprint: `t${index}`, resultHash: `fresh-${index}` }] })
       if (action.type === "warn") warnings.push(action.text)
       if (index === 8) expect(action).toEqual({ type: "warn", text: ExplorationGuard.EXPLORATION_WARNING_FIRST })
       if (index === 16) expect(action).toEqual({ type: "warn", text: ExplorationGuard.EXPLORATION_WARNING_SECOND })
-      if (index === 24) expect(action).toEqual({ type: "terminate", text: ExplorationGuard.EXPLORATION_TERMINATED })
-      if (index < 8 || (index > 8 && index < 16) || (index > 16 && index < 24)) expect(action.type).toBe("none")
+      if (index === 24) expect(action).toEqual({ type: "warn", text: ExplorationGuard.EXPLORATION_WARNING_FINAL })
+      if (index === 26) expect(action).toEqual({ type: "terminate", text: ExplorationGuard.EXPLORATION_TERMINATED })
+      if (![8, 16, 24, 26].includes(index)) expect(action.type).toBe("none")
     }
     expect(warnings).toEqual([
       ExplorationGuard.EXPLORATION_WARNING_FIRST,
       ExplorationGuard.EXPLORATION_WARNING_SECOND,
+      ExplorationGuard.EXPLORATION_WARNING_FINAL,
     ])
   })
 
@@ -86,6 +90,12 @@ describe("exploration guard", () => {
     for (let index = 8; index < 16; index++)
       observe(state, { tools: [{ fingerprint: `t${index}`, resultHash: `fresh-${index}` }] })
     expect(ExplorationGuard.reminder(state)).toBe(ExplorationGuard.EXPLORATION_WARNING_SECOND)
+    // PMT ISSUE [261230]: the 24-step final warning replaces the 16-step one during the two grace steps.
+    for (let index = 16; index < 24; index++)
+      observe(state, { tools: [{ fingerprint: `t${index}`, resultHash: `fresh-${index}` }] })
+    expect(ExplorationGuard.reminder(state)).toBe(ExplorationGuard.EXPLORATION_WARNING_FINAL)
+    observe(state, { tools: [{ fingerprint: "t25", resultHash: "fresh-25" }] })
+    expect(ExplorationGuard.reminder(state)).toBe(ExplorationGuard.EXPLORATION_WARNING_FINAL)
     observe(state, { changed: true, tools: [{ fingerprint: "edit", resultHash: "edit" }] })
     expect(ExplorationGuard.reminder(state)).toBeUndefined()
   })
