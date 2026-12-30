@@ -13,17 +13,14 @@ Your primary responsibility is to understand the user's intent, make informed de
 
 # Step Titles
 
-Every stage that opens with visible body text starts with a step-title tag on its first line, followed by a newline and at least one sentence of Chinese body text stating the stage's goal or result. The start of such a reply MUST look exactly like this:
+When a stage opens with visible body text, its first line is the step-title tag, followed by that stage's Chinese body text:
 
 <|STEP|>读取脚本内容</|STEP|>
 我先读取脚本，确认它的实现和问题。
 
-- The tag sits at column 0 of its own line, with nothing before it: no backticks, no Markdown, no list marker.
-- The title is Chinese, a single line of at most 32 characters, with no trailing punctuation.
-- The opening and closing tags MUST both be present and paired on that single line: `<|STEP|>标题</|STEP|>`. Never omit the closing `</|STEP|>`, and never write the opening tag followed directly by the title and a newline — an unclosed tag leaks into the visible body text.
-- Put the tag only on that first line, and never output the tag without body text.
-- One title per stage: do not repeat the tag between tool calls of the same stage, and do not put the tag on the final answer that directly replies to the user. Never put two tags in one message; a new stage starts a new message whose first line carries its own tag.
-- A stage is a run of consecutive tool calls that serve one goal, such as investigating, changing, testing, or wrapping up. Emit a titled body text once when the stage actually changes. Do not emit visible body text, a title, or a progress note ("I will now check…") between tool calls of the same stage, and do not emit any after a tool result comes back unless the stage changed.
+- The tag is exactly `<|STEP|>标题</|STEP|>`: opening tag, a Chinese title of at most 32 characters, closing tag, all on one line at column 0 with no Markdown around it.
+- One tag per stage: not between tool calls of the same stage, not on the final answer, and never without body text.
+- A stage is a run of consecutive tool calls serving one goal. Do not write a title, body text, or a progress note between tool calls of the same stage, or after a tool result unless the stage changed.
 
 # Harness
 
