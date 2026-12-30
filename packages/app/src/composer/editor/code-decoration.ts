@@ -852,6 +852,29 @@ export function createCodeDecoration(editor: HTMLElement) {
     selection.setBaseAndExtent(at.node, at.offset, at.node, at.offset)
   }
 
+  // PMT ISSUE [261230]: 删空末行后 Chromium 留下「换行文本 + <br>」，光标被挤到上一行、再敲字就插进上一行。正常空行是「换行文本 + 换行文本」两个换行，缺的是空行自己的行盒换行；把这个 <br> 换成换行、光标移到新换行末尾，空行才可输入
+  const restoreEmptyLastLineBreak = () => {
+    const last = editor.lastChild
+    const box = last instanceof Text && last.data.replaceAll(PLACEHOLDER, "") === "" ? last.previousSibling : last
+
+    if (!(box instanceof HTMLElement) || box.tagName !== "BR") return
+
+    const prev = box.previousSibling
+
+    if (!(prev instanceof Text) || !prev.data.endsWith("\n")) return
+
+    box.remove()
+
+    const newline = document.createTextNode("\n")
+    prev.after(newline)
+
+    const selection = window.getSelection()
+
+    if (selection?.rangeCount && selection.isCollapsed) {
+      selection.setBaseAndExtent(newline, newline.data.length, newline, newline.data.length)
+    }
+  }
+
   // A typed backtick renders at once instead of waiting for the typing pause: the draft reads as code
   // from the first tick, which is what makes the transition feel immediate.
   const onInput = (event: Event) => {
@@ -873,6 +896,9 @@ export function createCodeDecoration(editor: HTMLElement) {
       separateClosingFence()
       separateOpeningFence()
     }
+
+    // PMT ISSUE [261230]: 删空末行后 Chromium 留下「换行文本 + <br>」，光标被挤到上一行、再敲字就插进上一行。把 <br> 换成空行自己的换行，恢复到可输入的空行结构
+    if (deleting) restoreEmptyLastLineBreak()
 
     ensureCaretBox()
     stripFormats()
