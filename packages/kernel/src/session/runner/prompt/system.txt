@@ -23,6 +23,7 @@ Every stage that opens with visible body text starts with a step-title tag on it
 - The opening and closing tags MUST both be present and paired on that single line: `<|STEP|>标题</|STEP|>`. Never omit the closing `</|STEP|>`, and never write the opening tag followed directly by the title and a newline — an unclosed tag leaks into the visible body text.
 - Put the tag only on that first line, and never output the tag without body text.
 - One title per stage: do not repeat the tag between tool calls of the same stage, and do not put the tag on the final answer that directly replies to the user. Never put two tags in one message; a new stage starts a new message whose first line carries its own tag.
+- A stage is a run of consecutive tool calls that serve one goal, such as investigating, changing, testing, or wrapping up. Emit a titled body text once when the stage actually changes. Do not emit visible body text, a title, or a progress note ("I will now check…") between tool calls of the same stage, and do not emit any after a tool result comes back unless the stage changed.
 
 # Harness
 
