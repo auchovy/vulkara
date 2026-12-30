@@ -36,7 +36,8 @@ export function parseStepTitle(raw: string, streaming: boolean): ParsedStepTitle
 
   if (start === "") return { text: streaming ? "" : raw }
 
-  const leading = raw.length - start.length
+  // 归一化只替换字符、不改长度，这里的下标在 raw 与 normalized 上都成立。
+  const leading = raw.length - raw.trimStart().length
   const leadingWrapper = WRAPPER.exec(start)?.[0] ?? ""
   const leadingOpen = leading + leadingWrapper.length
   const leadingInner = start.slice(leadingWrapper.length)
@@ -63,13 +64,16 @@ export function parseStepTitle(raw: string, streaming: boolean): ParsedStepTitle
     const tagStart = wrapped ? leading : open
     const prefix = wrapped && text === "" ? "" : raw.slice(cursor, tagStart)
     const openingEnd = open + STEP_OPEN.length
-    const close = normalized.indexOf(STEP_CLOSE, openingEnd)
-    // PMT ISSUE [261230]: 模型有时只写开始标签、把标题写到行尾却忘了闭合 `</|STEP|>`，原样保留会让 `<|STEP|>标题` 漏进正文；缺少闭合时把标题界定在当前行行尾，连同开始标签一起剥掉
+    const lineStart = raw.lastIndexOf("\n", open - 1) + 1
+    const atLineStart = open === lineStart
     const lineEnd = raw.indexOf("\n", openingEnd)
+    const close = normalized.indexOf(STEP_CLOSE, openingEnd)
+    // PMT ISSUE [261230]: 未闭合恢复只认行首 column 0 的标签；文中的 `<|STEP|>` 可能是正文里的示例文字，行尾截断会静默吃掉后续正文
     const unclosed = close < 0
+    const recoverable = unclosed && atLineStart && lineEnd >= 0
 
-    if (unclosed && lineEnd < 0) {
-      // 还没有换行、也没有闭合：流式阶段先隐藏，完整文本里保持原样，避免吞掉尚未写完的标签。
+    if (unclosed && !recoverable) {
+      // 文中的未闭合标签原样保留（流式阶段先隐藏），不做行尾截断，避免把正文当标题吃掉。
       text += streaming ? prefix : raw.slice(cursor)
       break
     }

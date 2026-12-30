@@ -16,6 +16,8 @@ test("hides an unfinished tag while streaming and recovers an unclosed title at 
   expect(parseStepTitle("<|STEP|>排查", false)).toEqual({ text: "<|STEP|>排查" })
   expect(parseStepTitle("<|STEP|>排查\n正文", false)).toEqual({ title: "排查", text: "正文" })
   expect(parseStepTitle("<|STEP|>排查\n正文", true)).toEqual({ title: "排查", text: "正文" })
+  // PMT ISSUE [261230]: 恢复只认行首 column 0 的标签，带前导空格的缩进标签不做行尾截断
+  expect(parseStepTitle("  <|STEP|>排查\n正文", false)).toEqual({ text: "  <|STEP|>排查\n正文" })
   expect(parseStepTitle("<|STEP|>\n正文", false)).toEqual({ text: "正文" })
   expect(parseStepTitle("<|ST", true)).toEqual({ text: "" })
   expect(parseStepTitle("`<|STEP|>排查", true)).toEqual({ text: "" })
@@ -46,6 +48,7 @@ test("hides a mid-text tag while streaming and emits it once closed", () => {
   expect(parseStepTitle("正文<|STEP|>标题", true)).toEqual({ text: "正文" })
   expect(parseStepTitle("正文<|STEP|>标题</|STEP|>\n后续", true)).toEqual({ title: "标题", text: "正文后续" })
   expect(parseStepTitle("正文<|STEP|>标题", false)).toEqual({ text: "正文<|STEP|>标题" })
-  expect(parseStepTitle("正文<|STEP|>标题\n后续", false)).toEqual({ title: "标题", text: "正文后续" })
-  expect(parseStepTitle("正文<|STEP|>标题\n后续", true)).toEqual({ title: "标题", text: "正文后续" })
+  // PMT ISSUE [261230]: 文中未闭合的标签不再行尾截断，否则正文里偶然出现的 `<|STEP|>` 会把后续文字当标题吃掉
+  expect(parseStepTitle("正文<|STEP|>标题\n后续", false)).toEqual({ text: "正文<|STEP|>标题\n后续" })
+  expect(parseStepTitle("正文<|STEP|>标题\n后续", true)).toEqual({ text: "正文" })
 })
