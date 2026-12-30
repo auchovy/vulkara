@@ -518,6 +518,8 @@ const source = {
   "ui.message.readMore": "Read more",
   "ui.message.showLess": "Show less",
   "ui.message.copy": "Copy",
+  // PMT ISSUE [261230]: context-menu item on markdown path links; copies the full path the shortened label hides.
+  "ui.markdown.copyPath": "Copy full path",
   "ui.message.copyMessage": "Copy message",
   "ui.message.copyFullMessage": "Copy full message",
   "ui.message.forkMessage": "Fork from here",

@@ -11,11 +11,14 @@ import {
   For,
   onCleanup,
   type Setter,
+  Show,
   splitProps,
 } from "solid-js"
 import { isServer, render } from "solid-js/web"
 import { Icon } from "@vulkara/ui/icon"
 import { IconButton } from "@vulkara/ui/icon-button"
+// PMT ISSUE [261230]: right-click menu on markdown path links copies the full path.
+import { Menu } from "@vulkara/ui/menu"
 import { Tooltip } from "@vulkara/ui/tooltip"
 import { parseSmallMarkdown } from "@vulkara/ui/context/marked-base"
 import { canReusePendingBlock, completedProjection, pendingProjection } from "./markdown-projection"
@@ -63,7 +66,9 @@ import { createImagePreview } from "./image-preview"
 import { setupFragmentLinks } from "./markdown-fragment-links"
 import { markSessionLinks, setupSessionLinks } from "./markdown-session-links"
 import { markProjectLinks, setupProjectLinks } from "./markdown-project-links"
-import { markdownClipboardHtml } from "./markdown-clipboard"
+import { markdownClipboardHtml, writeClipboard } from "./markdown-clipboard"
+// PMT ISSUE [261230]: shared path-link target resolution and the right-click copy menu setup.
+import { localLinkTarget, setupPathContextMenu, type PathContextMenu } from "./markdown-path-links"
 
 type RenderedBlock =
   | (MarkdownCacheEntry & { key: string; mode: Exclude<Block["mode"], "code"> })
@@ -591,26 +596,15 @@ function markInlineCode(
 }
 
 // A confirmed path shows only its file name so a long repository path does not dominate the sentence. The full path
-// stays in the tooltip and in `data-local-path`, which is what the click target opens.
+// stays in `data-local-path`, which is what the click target opens and what the right-click menu copies.
 function decoratePathCode(code: HTMLElement, text: string) {
   const { path } = parsePathLineSuffix(text)
 
   code.dataset.inlineCodeKind = "path"
   code.dataset.localPath = text
-  code.title = text
+  // PMT ISSUE [261230]: dropped the native `title` tooltip — it vanished on mouse-out and the full path could not be
+  // copied; right-clicking the path now offers a copy menu instead.
   code.textContent = getFilename(path) + text.slice(path.length)
-}
-
-function localLinkTarget(target: EventTarget | null) {
-  if (!(target instanceof Element)) return
-  const link = target.closest("a[data-local-link]")
-
-  if (link instanceof HTMLElement) return link.dataset.localLink
-  // Bare inline paths such as `src/app.ts` open like links when the host can resolve them.
-  const code = target.closest(':not(pre) > code[data-inline-code-kind="path"]')
-
-  if (code instanceof HTMLElement && !code.closest("a"))
-    return code.dataset.localPath ?? (code.textContent?.trim() || undefined)
 }
 
 function setupLocalLinks(root: HTMLDivElement, open: () => OpenMarkdownLocalFile | undefined) {
@@ -1015,6 +1009,9 @@ export function Markdown(
   let sessionLinkCleanup: (() => void) | undefined
   let projectLinkCleanup: (() => void) | undefined
   let fragmentLinkCleanup: (() => void) | undefined
+  // PMT ISSUE [261230]: the right-click "copy full path" menu state; set on contextmenu, cleared on close.
+  const [pathMenu, setPathMenu] = createSignal<PathContextMenu>()
+  let pathMenuCleanup: (() => void) | undefined
   let readImage: ReadMarkdownImage | undefined
   let images: ReturnType<typeof createMarkdownImages> | undefined
 
@@ -1207,6 +1204,9 @@ export function Markdown(
 
     if (!fragmentLinkCleanup) fragmentLinkCleanup = setupFragmentLinks(container)
 
+    // PMT ISSUE [261230]: right-clicking a path link offers copying its full path.
+    if (!pathMenuCleanup) pathMenuCleanup = setupPathContextMenu(container, setPathMenu)
+
     container.toggleAttribute("data-local-links", !!openLocalFile)
 
     if (!result?.ready || result.text !== local.text) return
@@ -1239,6 +1239,8 @@ export function Markdown(
 
     if (fragmentLinkCleanup) fragmentLinkCleanup()
 
+    if (pathMenuCleanup) pathMenuCleanup()
+
     const container = root()
 
     if (container) disposeRenderedMarkdown(container)
@@ -1250,19 +1252,43 @@ export function Markdown(
     renderedBlocks = []
   })
 
+  // PMT ISSUE [261230]: a point-anchored context menu beside the markdown root copies a path link's full path.
   return (
-    <div
-      data-component="markdown"
-      data-streaming={local.streaming ? "" : undefined}
-      dir="auto"
-      classList={{
-        ...local.classList,
-        [local.class ?? ""]: !!local.class,
-      }}
-      ref={setRoot}
-      onCopy={copySelection}
-      {...others}
-    />
+    <>
+      <div
+        data-component="markdown"
+        data-streaming={local.streaming ? "" : undefined}
+        dir="auto"
+        classList={{
+          ...local.classList,
+          [local.class ?? ""]: !!local.class,
+        }}
+        ref={setRoot}
+        onCopy={copySelection}
+        {...others}
+      />
+      <Show when={pathMenu()}>
+        {(menu) => (
+          <Menu
+            open
+            modal={false}
+            gutter={4}
+            getAnchorRect={() => ({ x: menu().x, y: menu().y, width: 0, height: 0 })}
+            onOpenChange={(open) => {
+              if (!open) setPathMenu()
+            }}
+          >
+            <Menu.Portal>
+              <Menu.Content>
+                <Menu.Item onSelect={() => void writeClipboard(menu().path)}>
+                  {i18n.t("ui.markdown.copyPath")}
+                </Menu.Item>
+              </Menu.Content>
+            </Menu.Portal>
+          </Menu>
+        )}
+      </Show>
+    </>
   )
 }
 

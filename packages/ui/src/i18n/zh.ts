@@ -194,6 +194,8 @@ export const dict = {
   "ui.message.readMore": "展开全文",
   "ui.message.showLess": "收起",
   "ui.message.copy": "复制",
+  // PMT ISSUE [261230]: context-menu item on markdown path links; copies the full path the shortened label hides.
+  "ui.markdown.copyPath": "复制完整路径",
   "ui.message.copyMessage": "复制消息",
   "ui.message.forkMessage": "从此消息创建新会话",
   "ui.message.forkResponse": "从此回答开分支",
