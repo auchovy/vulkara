@@ -35,7 +35,8 @@ describe("theme preload", () => {
       if (stored) localStorage.setItem("vulkara-color-scheme", stored)
       run()
 
-      expect(document.documentElement.dataset.theme).toBe("vulkara")
+      // PMT [261231]: 默认主题改为 vulkara-v2。
+      expect(document.documentElement.dataset.theme).toBe("vulkara-v2")
       expect(document.documentElement.dataset.colorScheme).toBe(scheme)
       expect(document.documentElement.style.backgroundColor).toBe("")
     },
@@ -45,7 +46,8 @@ describe("theme preload", () => {
     localStorage.setItem("vulkara-theme-id", "nightowl")
     run()
 
-    expect(document.documentElement.dataset.theme).toBe("vulkara")
+    // PMT [261231]: 默认主题改为 vulkara-v2。
+    expect(document.documentElement.dataset.theme).toBe("vulkara-v2")
     expect(document.getElementById("vulkara-theme-preload")).toBeNull()
   })
 })
