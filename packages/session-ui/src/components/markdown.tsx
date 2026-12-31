@@ -1010,7 +1010,9 @@ export function Markdown(
   let projectLinkCleanup: (() => void) | undefined
   let fragmentLinkCleanup: (() => void) | undefined
   // PMT ISSUE [261230]: the right-click "copy full path" menu state; set on contextmenu, cleared on close.
+  // PMT ISSUE [261231]: "copy full path" copies the host-resolved absolute path; markdown text may be relative.
   const [pathMenu, setPathMenu] = createSignal<PathContextMenu>()
+  const copyPath = (path: string) => void writeClipboard(markdown?.resolveLocalPath?.(path) ?? path)
   let pathMenuCleanup: (() => void) | undefined
   let readImage: ReadMarkdownImage | undefined
   let images: ReturnType<typeof createMarkdownImages> | undefined
@@ -1208,11 +1210,11 @@ export function Markdown(
     if (!pathMenuCleanup)
       pathMenuCleanup = setupPathContextMenu(container, (menu) => {
         // PMT ISSUE [261231]: the desktop host's native OS menu wins; the in-page menu stays the web fallback.
-        void openPathContextMenu(menu, markdown?.showContextMenu, i18n.t("ui.markdown.copyPath"), (path) => {
-          void writeClipboard(path)
-        }).then((shown) => {
-          if (!shown) setPathMenu(menu)
-        })
+        void openPathContextMenu(menu, markdown?.showContextMenu, i18n.t("ui.markdown.copyPath"), copyPath).then(
+          (shown) => {
+            if (!shown) setPathMenu(menu)
+          },
+        )
       })
 
     container.toggleAttribute("data-local-links", !!openLocalFile)
@@ -1288,7 +1290,7 @@ export function Markdown(
           >
             <Menu.Portal>
               <Menu.Content>
-                <Menu.Item onSelect={() => void writeClipboard(menu().path)}>
+                <Menu.Item onSelect={() => copyPath(menu().path)}>
                   {i18n.t("ui.markdown.copyPath")}
                 </Menu.Item>
               </Menu.Content>

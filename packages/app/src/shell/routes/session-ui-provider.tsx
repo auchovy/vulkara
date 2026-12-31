@@ -1,5 +1,7 @@
 import { DataProvider, type TurnDiffInput } from "@vulkara/session-ui/context"
 import { MarkdownProvider, type ReadMarkdownImage } from "@vulkara/session-ui/context/markdown"
+// PMT ISSUE [261231]: resolve workspace-relative markdown paths for "copy full path".
+import { resolveFilePath } from "@vulkara/util/path"
 import { useNavigate, useParams } from "@solidjs/router"
 import { useQuery } from "@tanstack/solid-query"
 import { createMemo, onCleanup, untrack, type ParentProps } from "solid-js"
@@ -162,6 +164,8 @@ export function SessionUIProvider(
           openProject={(directory) => settingsSurface.openProject({ server: props.server, project: directory })}
           // PMT ISSUE [261231]: markdown path links right-click into the native OS context menu on desktop.
           showContextMenu={platform.showContextMenu}
+          // PMT ISSUE [261231]: "copy full path" resolves workspace-relative markdown paths against this directory.
+          resolveLocalPath={(path) => resolveFilePath(directory(), path)}
           projectExists={(directory) =>
             !!global
               .serverCtx(props.server)

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { encodeFilePath, getDirectory, getFilename, getFilenameTruncated, truncateMiddle } from "./path.js"
+import { encodeFilePath, getDirectory, getFilename, getFilenameTruncated, resolveFilePath, truncateMiddle } from "./path.js"
 
 describe("client paths", () => {
   test("reads POSIX and Windows paths with the same rules", () => {
@@ -36,6 +36,21 @@ describe("client paths", () => {
   test("keeps filename truncation stable", () => {
     expect(getFilenameTruncated("/repo/long-component-name.tsx", 16)).toBe("long-compon….tsx")
     expect(truncateMiddle("abcdefghijklmnop", 9)).toBe("abcd…mnop")
+  })
+
+  // PMT ISSUE [261231]: markdown "copy full path" must resolve workspace-relative paths into absolute ones.
+  test.each([
+    ["/repo", "src/app.ts", "/repo/src/app.ts"],
+    ["/repo/", "./src/../app.ts", "/repo/app.ts"],
+    ["/", "src/app.ts", "/src/app.ts"],
+    ["C:\\repo", "src\\app.ts", "C:/repo/src/app.ts"],
+    ["\\\\server\\share", "dir/a.ts", "//server/share/dir/a.ts"],
+    ["/repo", "/abs/file.ts", "/abs/file.ts"],
+    ["/repo", "D:/other.ts", "D:/other.ts"],
+    ["/repo", "~/file.ts", "~/file.ts"],
+    [undefined, "src/app.ts", "src/app.ts"],
+  ])("resolves %j against %j", (base, path, expected) => {
+    expect(resolveFilePath(base, path)).toBe(expected)
   })
 
   test("truncates in the middle without overflowing small widths", () => {

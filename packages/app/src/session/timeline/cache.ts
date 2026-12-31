@@ -77,6 +77,8 @@ export function createTimelineCache(
         // PMT ISSUE [261231]: cached timelines re-provide MarkdownContext; forward the host's native context menu too,
         // otherwise path links inherit no native menu and silently fall back to the in-page one.
         const showContextMenu = select(() => markdown?.showContextMenu)
+        // PMT ISSUE [261231]: forward path resolution too, so cached timelines copy absolute paths rather than relative.
+        const resolveLocalPath = select(() => markdown?.resolveLocalPath)
         const turnDiff = select(() => data.turnDiff)
 
         // The Location's config is a query: read it in the reader and only while selected, so a pending config
@@ -159,6 +161,9 @@ export function createTimelineCache(
                     },
                     get showContextMenu() {
                       return showContextMenu()
+                    },
+                    get resolveLocalPath() {
+                      return resolveLocalPath()
                     },
                   },
                   view,

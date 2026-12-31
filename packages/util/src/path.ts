@@ -147,3 +147,24 @@ export function parsePathLineSuffix(input: string) {
 
   return { path: input, selection: undefined }
 }
+
+// PMT ISSUE [261231]: "copy full path" in markdown needs the absolute path for a workspace-relative path.
+/**
+ * Resolve a relative path against `base` into an absolute path. Paths already absolute (`/`, `\\`, `C:/` or `~/`)
+ * pass through unchanged.
+ */
+export function resolveFilePath(base: string | undefined, path: string) {
+  if (!base || /^(?:[\\/]|~|[a-z]:[\\/])/i.test(path)) return path
+  const basePath = base.replaceAll("\\", "/")
+  const prefix = basePath.startsWith("//") ? "//" : basePath.startsWith("/") ? "/" : ""
+  const segments = basePath.split("/").filter(Boolean)
+
+  for (const segment of path.replaceAll("\\", "/").split("/")) {
+    if (!segment || segment === ".") continue
+
+    if (segment === "..") segments.pop()
+    else segments.push(segment)
+  }
+
+  return `${prefix}${segments.join("/")}`
+}

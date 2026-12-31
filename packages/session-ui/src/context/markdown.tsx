@@ -84,6 +84,8 @@ const context = createContext<{
   readonly codeBlocks?: MarkdownCodeBlocks
   // PMT ISSUE [261231]: the desktop host injects Electron's native context menu; web keeps the in-page fallback.
   readonly showContextMenu?: MarkdownContextMenu
+  // PMT ISSUE [261231]: markdown paths may be workspace-relative; the host resolves them to absolute paths for copy.
+  readonly resolveLocalPath?: (path: string) => string
 }>()
 
 export function MarkdownProvider(
@@ -97,6 +99,8 @@ export function MarkdownProvider(
     projectExists?: (directory: string) => boolean
     // PMT ISSUE [261231]: a desktop host passes Electron's native context menu through to markdown path links.
     showContextMenu?: MarkdownContextMenu
+    // PMT ISSUE [261231]: resolves a workspace-relative markdown path to the absolute path "copy full path" writes.
+    resolveLocalPath?: (path: string) => string
     /** Content for code blocks; inherited when omitted. `false` turns it off below, e.g. inside such content. */
     codeBlocks?: MarkdownCodeBlocks | false
   }>,
@@ -130,6 +134,10 @@ export function MarkdownProvider(
         // PMT ISSUE [261231]: the desktop host injects Electron's native context menu; web keeps the in-page fallback.
         get showContextMenu() {
           return props.showContextMenu ?? parent?.showContextMenu
+        },
+        // PMT ISSUE [261231]: inherited like the other markdown handlers, so nested providers keep resolving paths.
+        get resolveLocalPath() {
+          return props.resolveLocalPath ?? parent?.resolveLocalPath
         },
         get codeBlocks() {
           if (props.codeBlocks === false) return undefined
