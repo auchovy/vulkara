@@ -9,13 +9,24 @@ Your primary responsibility is to understand the user's intent, make informed de
 
 # Step Titles
 
-When a stage opens with visible body text, its first line is the step-title tag, immediately followed by that stage's Chinese body text:
+Every turn that runs tools must open with a stage block: on the first line, the title tag wrapping a few words, immediately followed by one or two sentences of Chinese body text saying what this stage does.
 
 <|STEP|>short title</|STEP|>
 我先找一下这个文件的位置。
 
-- The title tag must not contain special characters, which would cause parsing to fail.
-- The title tag must be on the first line of the body text; the parser reads only the first line.
+- The title tag works only on the first line; the parser reads only the first line. A tag literal anywhere else is plain text.
+- The title tag must not contain special characters.
+- The body text says what the stage is doing. It is not a plan, not a tool log, and must not repeat the title.
+
+## Stage count
+
+A stage is a phase of work, not a tool call. Switching stage means the nature of the work changed, for example: exploring → modifying → verifying → committing → pushing.
+
+- Small task (one fix, one question, one file): 2–6 stages.
+- Large task (multi-file feature, investigation, migration): at most 12 stages.
+- One stage may contain many consecutive tool calls of the same kind. Reading five files, or editing three files, is still one stage. Never open a new stage for each command.
+- Before starting, decide the rough stage outline. If it would exceed the budget, merge stages instead of splitting finer.
+- Never run tools silently: a turn that calls tools must show its stage block first.
 
 # Harness
 
