@@ -75,15 +75,18 @@ export function toolImagePath(tool: Pick<ToolPart, "name" | "state">): string | 
 const PATH_TOOLS = new Set(["edit", "write", "patch", "apply_patch", "read"])
 
 function inputKeys(name: string) {
-  if (PATH_TOOLS.has(name)) return ["filePath", "path"]
+  // PMT [261231]: 统一先去掉 vulkara_ 前缀再匹配，避免带前缀的工具退化到兜底分支。
+  const label = toolLabel(name)
 
-  if (name === "shell" || name === "bash" || name === "execute") return ["command", "code"]
+  if (PATH_TOOLS.has(label)) return ["filePath", "path"]
 
-  if (name === "grep" || name === "glob") return ["pattern"]
+  if (label === "shell" || label === "bash" || label === "execute") return ["command", "code"]
 
-  if (name === "websearch") return ["query"]
+  if (label === "grep" || label === "glob") return ["pattern"]
 
-  if (name === "webfetch") return ["url"]
+  if (label === "websearch") return ["query"]
+
+  if (label === "webfetch") return ["url"]
 
   return ["filePath", "path", "command", "query", "url", "description"]
 }
@@ -101,35 +104,40 @@ function inputField(input: Exclude<ToolInput, string>, keys: readonly string[]) 
 /** One line naming the call, for the collapsed row. */
 export function toolSummary(tool: ToolPart): string {
   const input = toolInput(tool)
+  // PMT [261231]: 摘要里的工具名也统一去 vulkara_ 前缀。
+  const name = toolLabel(tool.name)
 
-  if (Predicate.isString(input)) return input.trim() || tool.name
+  if (Predicate.isString(input)) return input.trim() || name
   const detail = inputField(input, inputKeys(tool.name))
 
-  return detail ? `${tool.name} ${detail}` : tool.name
+  return detail ? `${name} ${detail}` : name
 }
 
 /** The DSH work category a tool call belongs to. A read that brings back an image counts as reading pictures. */
 export function toolActivity(tool: Pick<ToolPart, "name" | "state">): ProcessActivity {
-  if (tool.name === "read_image") return "readImage"
+  // PMT [261231]: 活动分类统一基于去掉 vulkara_ 前缀的工具名。
+  const name = toolLabel(tool.name)
 
-  if (tool.name === "read") return readsImage(tool) ? "readImage" : "read"
+  if (name === "read_image") return "readImage"
 
-  if (tool.name === "grep" || tool.name === "glob" || tool.name === "list" || tool.name.endsWith("_inspect")) return "search"
+  if (name === "read") return readsImage(tool) ? "readImage" : "read"
 
-  if (["edit", "write", "patch", "apply_patch"].includes(tool.name)) return "edit"
+  if (name === "grep" || name === "glob" || name === "list" || name.endsWith("_inspect")) return "search"
 
-  if (["shell", "bash", "execute"].includes(tool.name)) return "commands"
+  if (["edit", "write", "patch", "apply_patch"].includes(name)) return "edit"
 
-  if (tool.name === "webfetch") return "webFetch"
+  if (["shell", "bash", "execute"].includes(name)) return "commands"
 
-  if (tool.name === "websearch") return "webSearch"
+  if (name === "webfetch") return "webFetch"
 
-  if (tool.name === "subagent" || tool.name === "task") return "subagents"
+  if (name === "websearch") return "webSearch"
 
-  if (["todo", "todowrite", "task_plan"].includes(tool.name)) return "plan"
+  if (name === "subagent" || name === "task") return "subagents"
+
+  if (["todo", "todowrite", "task_plan"].includes(name)) return "plan"
 
   // Memory calls are their own step: they say what the session will remember, not what it looked at.
-  if (tool.name.startsWith("memory_")) return "memory"
+  if (name.startsWith("memory_")) return "memory"
 
   return "tools"
 }
@@ -159,7 +167,8 @@ export function toolDescription(tool: ToolPart): string | undefined {
   if (Predicate.isString(input)) return input.trim() || undefined
 
   const keys =
-    tool.name === "skill"
+    // PMT [261231]: skill 判断也去前缀。
+    toolLabel(tool.name) === "skill"
       ? ["name", "skill"]
       : ["description", "command", "cmd", "filePath", "path", "pattern", "url", "query", "task"]
 

@@ -47,19 +47,21 @@ export function memoryItems(tool: ToolNode): readonly MemoryItem[] {
   const input = record(tool.state.input)
   const metadata = "metadata" in tool.state ? record(tool.state.metadata) : undefined
   const output = record(metadata?.output)
+  // PMT [261231]: 工具名先去掉 vulkara_ 前缀再匹配，保持与 toolLabel 一致。
+  const name = tool.name.replace(/^vulkara_/, "")
 
-  if (tool.name === "memory_save")
+  if (name === "memory_save")
     return [input].flatMap((value) => {
       const saved = memoryItem(value)
       return saved === undefined ? [] : [saved]
     })
 
-  if (tool.name === "memory_update") {
+  if (name === "memory_update") {
     const updated = memoryItem(output?.entry) ?? memoryItem(input)
     return updated === undefined ? [] : [updated]
   }
 
-  if (tool.name === "memory_list" || tool.name === "memory_search")
+  if (name === "memory_list" || name === "memory_search")
     return Array.isArray(output?.entries) ? output.entries.flatMap((entry) => memoryItem(entry) ?? []) : []
 
   return []

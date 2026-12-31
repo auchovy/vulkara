@@ -339,6 +339,8 @@ const source = {
   "ui.answer.call.knowledge_search.done": "Searched the knowledge base",
   "ui.answer.call.memory_save": "Saving memory",
   "ui.answer.call.memory_save.done": "Saved to memory",
+  // PMT [261231]: 记忆保存失败的用户可见文案改走 i18n，不再硬编码中文。
+  "ui.answer.tool.memorySaveFailed": "Failed to save memory",
   "ui.answer.call.memory_list": "Reading memories",
   "ui.answer.call.memory_list.done": "Read memories",
   "ui.answer.call.memory_search": "Searching memories",

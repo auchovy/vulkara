@@ -441,6 +441,8 @@ export const dict = {
   "ui.answer.call.knowledge_search.done": "已检索知识库",
   "ui.answer.call.memory_save": "正在保存记忆",
   "ui.answer.call.memory_save.done": "已保存到记忆",
+  // PMT [261231]: 记忆保存失败的用户可见文案改走 i18n，不再硬编码中文。
+  "ui.answer.tool.memorySaveFailed": "保存记忆失败。",
   "ui.answer.call.memory_list": "正在读取记忆",
   "ui.answer.call.memory_list.done": "已读取记忆",
   "ui.answer.call.memory_search": "正在检索记忆",
