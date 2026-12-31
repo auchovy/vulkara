@@ -782,8 +782,9 @@
   }
   /* PMT [261231]: vulkara-v2 的浅色模式以白色为主，覆盖 :root 的暖纸底色与偏棕的 replica 表面。 */
   :root[data-theme="vulkara-v2"]:not([data-color-scheme="dark"]) {
-    --v2-background-bg-base: #ffffff;
-    --v2-background-bg-deep: #f7f7f7;
+    /* PMT [261231]: 浅色模式工作区背景取 rgb(0,0,0)，导航区背景取 rgb(15,15,15)。 */
+    --v2-background-bg-base: rgb(0 0 0);
+    --v2-background-bg-deep: rgb(15 15 15);
     --v2-background-bg-layer-01: #f5f5f5;
     --v2-background-bg-layer-02: #ffffff;
     --v2-background-bg-layer-03: #f5f5f5;
