@@ -1215,6 +1215,11 @@
     --markdown-code-block: #A0A0A0;
     --text-stronger: #EDEDED;
   }
+  /* PMT [261231]: vulkara-v2 深色模式下工作区背景纯黑、导航区背景 rgb(15,15,15)。 */
+  :root[data-theme="vulkara-v2"][data-color-scheme="dark"] {
+    --v2-background-bg-base: rgb(0 0 0);
+    --v2-background-bg-deep: rgb(15 15 15);
+  }
 
   @media (min-resolution: 2dppx) {
     :root {
