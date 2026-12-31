@@ -37,7 +37,8 @@ export async function saveSettings(runtime: Runtime, input: Ptyctl.SaveInput): P
   if (host === undefined) return { error: "ptyctl 主机地址格式不正确，应形如 http://10.0.0.5:7718。" }
 
   const token = input.token?.trim()
-  if (token !== undefined && /[\s\p{Cc}]/u.test(token)) return { error: "访问令牌不能包含空白字符或控制字符。" }
+  // PMT [261231]: 令牌进 HTTP Authorization 头，只允许可打印 ASCII；全角字符、空格、换行都会让 fetch 直接抛 invalid value。
+  if (token !== undefined && !/^[\x21-\x7e]+$/.test(token)) return { error: "访问令牌只能包含可打印的 ASCII 字符，不能有空格、换行或中文。" }
 
   await runtime.config.update({ [HOST_KEY]: host })
   if (token) await runtime.secrets.set(TOKEN_KEY, token)
@@ -50,12 +51,28 @@ export async function connectionOf(runtime: Runtime): Promise<Connection> {
   if (host === undefined) throw new Error(`还没有配置 ptyctl 主机地址。请到 ${SETTINGS_PATH} 填写主机地址。`)
   const token = await runtime.secrets.get(TOKEN_KEY)
   if (!token) throw new Error(`还没有配置 ptyctl 访问令牌。请到 ${SETTINGS_PATH} 填写访问令牌。`)
+  // PMT [261231]: 工具调用同样使用 Authorization 头，提前拦住非法字符并指向设置页。
+  if (!/^[\x21-\x7e]+$/.test(token)) {
+    throw new Error(`ptyctl 访问令牌只能包含可打印的 ASCII 字符。请到 ${SETTINGS_PATH} 重新填写访问令牌。`)
+  }
   return { host, token }
 }
 
-export async function testConnection(runtime: Runtime): Promise<Ptyctl.TestResult> {
+// PMT [261231]: 测试连接优先用 GUI 传来的草稿主机与令牌，空值回退到已保存配置。
+export async function testConnection(runtime: Runtime, input?: Ptyctl.TestInput): Promise<Ptyctl.TestResult> {
   try {
-    const projects = await listProjects(await connectionOf(runtime), AbortSignal.timeout(8000))
+    const rawHost = input?.host?.trim()
+    const host = rawHost ? normalizeHost(rawHost) : normalizeHost((await runtime.config.get())[HOST_KEY])
+    if (rawHost && host === undefined)
+      return { ok: false, message: "ptyctl 主机地址格式不正确，应形如 http://10.0.0.5:7718。" }
+    if (host === undefined) return { ok: false, message: "请填写 ptyctl 主机地址。" }
+    const token = input?.token?.trim() || (await runtime.secrets.get(TOKEN_KEY))
+    if (!token) return { ok: false, message: "请填写 ptyctl 访问令牌。" }
+    // PMT [261231]: 测试前同样校验令牌字符集，避免 fetch 抛出难懂的 Header invalid value。
+    if (!/^[\x21-\x7e]+$/.test(token)) {
+      return { ok: false, message: "访问令牌只能包含可打印的 ASCII 字符，不能有空格、换行或中文。" }
+    }
+    const projects = await listProjects({ host, token }, AbortSignal.timeout(8000))
     return {
       ok: true,
       message:

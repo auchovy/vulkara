@@ -30,6 +30,13 @@ export const TestResult = Schema.Struct({
 })
 export type TestResult = typeof TestResult.Type
 
+// PMT [261231]: 测试连接改为使用当前输入框草稿，未保存也能先测；token 省略时沿用已保存的令牌。
+const TestInput = Schema.Struct({
+  host: optional(Schema.String),
+  token: optional(Schema.String),
+})
+export type TestInput = typeof TestInput.Type
+
 const Empty = Schema.toStandardSchemaV1(Schema.Struct({}))
 
 export const Definition = Rpc.define({
@@ -41,7 +48,8 @@ export const Definition = Rpc.define({
       output: Schema.toStandardSchemaV1(Settings),
       errors: { invalid: Empty },
     },
-    test: { input: Empty, output: Schema.toStandardSchemaV1(TestResult) },
+    // PMT [261231]: 测试连接接收草稿主机与可选令牌，不再只测已保存配置。
+    test: { input: Schema.toStandardSchemaV1(TestInput), output: Schema.toStandardSchemaV1(TestResult) },
   },
   events: {},
 })

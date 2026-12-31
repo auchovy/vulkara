@@ -1,6 +1,6 @@
 {
   "apiVersion": 1,
-  "id": "vulkara.ptyctl",
+  "id": "ptyctl",
   "version": "0.1.0",
   "requires": {
     "vulkara": "^2.2.5"

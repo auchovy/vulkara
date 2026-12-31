@@ -17,7 +17,8 @@ export const catalog: Catalog = {
     "ptyctl.token.placeholder.saved": "Leave blank to keep the saved token",
     "ptyctl.token.placeholder.empty": "pctl_...",
     "ptyctl.connection.title": "Connection",
-    "ptyctl.connection.description": "Tests the saved host and token.",
+    // PMT [261231]: 测试连接改为测试当前输入，文案同步更新。
+    "ptyctl.connection.description": "Tests the host and token currently entered.",
     "ptyctl.test": "Test connection",
     "ptyctl.save": "Save",
     "ptyctl.saved": "Saved.",
@@ -37,7 +38,8 @@ export const catalog: Catalog = {
     "ptyctl.token.placeholder.saved": "留空保持不变",
     "ptyctl.token.placeholder.empty": "pctl_...",
     "ptyctl.connection.title": "连接",
-    "ptyctl.connection.description": "测试已保存的主机地址和令牌。",
+    // PMT [261231]: 测试连接改为测试当前输入，文案同步更新。
+    "ptyctl.connection.description": "测试当前填写的主机地址和令牌。",
     "ptyctl.test": "测试连接",
     "ptyctl.save": "保存",
     "ptyctl.saved": "已保存。",

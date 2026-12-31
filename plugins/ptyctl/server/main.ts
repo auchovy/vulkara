@@ -28,7 +28,8 @@ export default Plugin.define({
         const outcome = await saveSettings(ctx, input)
         return "error" in outcome ? context.error("invalid", outcome.error, {}) : outcome.settings
       },
-      test: () => testConnection(ctx),
+      // PMT [261231]: 透传 GUI 草稿主机与令牌，供测试连接使用。
+      test: (input) => testConnection(ctx, input),
     })
 
     const skill = await loadSkill()

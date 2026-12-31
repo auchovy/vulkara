@@ -81,7 +81,12 @@ function Settings(props: { ctx: Context }) {
     setTesting(true)
     setNotice(undefined)
     try {
-      const result = await ctx.client.rpc(Ptyctl.Definition).test({})
+      // PMT [261231]: 测试连接发送当前输入框草稿，未保存也能先测；令牌留空时服务端沿用已保存的。
+      const draftToken = tokenDraft().trim()
+      const result = await ctx.client.rpc(Ptyctl.Definition).test({
+        host: host().trim(),
+        ...(draftToken ? { token: draftToken } : {}),
+      })
       setNotice({ tone: result.ok ? "ok" : "error", text: result.message })
     } catch (cause) {
       setNotice({ tone: "error", text: describe(cause) })
