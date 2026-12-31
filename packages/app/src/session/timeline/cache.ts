@@ -74,6 +74,9 @@ export function createTimelineCache(
         const readImage = select(() => markdown?.readImage)
         const openSession = select(() => markdown?.openSession)
         const sessionTitle = select(() => markdown?.sessionTitle)
+        // PMT ISSUE [261231]: cached timelines re-provide MarkdownContext; forward the host's native context menu too,
+        // otherwise path links inherit no native menu and silently fall back to the in-page one.
+        const showContextMenu = select(() => markdown?.showContextMenu)
         const turnDiff = select(() => data.turnDiff)
 
         // The Location's config is a query: read it in the reader and only while selected, so a pending config
@@ -153,6 +156,9 @@ export function createTimelineCache(
                     },
                     get sessionTitle() {
                       return sessionTitle()
+                    },
+                    get showContextMenu() {
+                      return showContextMenu()
                     },
                   },
                   view,
