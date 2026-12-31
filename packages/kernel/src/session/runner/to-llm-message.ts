@@ -66,7 +66,31 @@ const directoryAttachment = (file: FileAttachment): TextPart => ({
     .join("\n")}`,
 })
 
+// PMT ISSUE [261231]: 本地文件附件只携带路径引用（data 为空），提示模型按路径自行读取，不再内联文件内容。
+const pathAttachment = (file: FileAttachment): TextPart => {
+  const location =
+    attachmentLocation(file) ?? file.name ?? (file.source.type === "uri" ? file.source.uri : "attached file")
+  const url = file.source.type === "uri" ? URL.parse(file.source.uri) : undefined
+  const start = url?.searchParams.get("start")
+  const end = url?.searchParams.get("end")
+  const range =
+    start === null || start === undefined
+      ? undefined
+      : `Selected lines: ${start}${end === null || end === undefined || end === start ? "" : `-${end}`}`
+  return {
+    type: "text",
+    text: `\n\n${[
+      `Attached file: ${location}`,
+      range,
+      file.description === undefined ? undefined : `Note: ${file.description}`,
+    ]
+      .filter((line): line is string => line !== undefined)
+      .join("\n")}`,
+  }
+}
+
 const attachmentContent = (file: FileAttachment): Array<TextPart | MediaPart> => {
+  if (file.source.type === "uri" && file.data === "") return [pathAttachment(file)]
   if (file.mime === "text/plain") return [textAttachment(file)]
   if (file.mime === "application/x-directory") return [directoryAttachment(file)]
   if (imageMimes.has(file.mime) || file.mime === "application/pdf") {

@@ -456,7 +456,8 @@ describe("Session.prompt", () => {
     }),
   )
 
-  it.effect("materializes selected source file content", () =>
+  // PMT ISSUE [261231]: 本地文件附件只发送路径引用，不再读取文件内容。
+  it.effect("keeps selected source files as path references without reading content", () =>
     Effect.gen(function* () {
       yield* setup
       const session = yield* Session.Service
@@ -473,17 +474,41 @@ describe("Session.prompt", () => {
         resume: false,
       })
 
-      expect(message.payload.files).toHaveLength(1)
-      expect(message.payload.files?.[0]).toMatchObject({
-        mime: "text/plain",
-        source: { type: "uri", uri: sourceUri.href },
-        name: "main.ts",
+      expect(message.payload.files).toEqual([
+        {
+          data: "",
+          mime: "text/plain",
+          source: { type: "uri", uri: sourceUri.href },
+          name: "main.ts",
+        },
+      ])
+    }),
+  )
+
+  // PMT ISSUE [261231]: 本地文件附件不再受 20MB 大小限制，证据是超过限制的文件也能作为路径引用发送。
+  it.effect("admits local files larger than the inline limit as path references", () =>
+    Effect.gen(function* () {
+      yield* setup
+      const session = yield* Session.Service
+      const directory = yield* tmpdirScoped("vulkara-session-prompt-")
+      const source = path.join(directory.path, "access600m.zip")
+      yield* Effect.promise(() => Bun.write(source, Buffer.alloc(20 * 1024 * 1024 + 1)))
+
+      const message = yield* session.prompt({
+        sessionID,
+        text: "Inspect this",
+        files: [{ uri: pathToFileURL(source).href, name: "access600m.zip" }],
+        resume: false,
       })
-      expect(
-        Buffer.from(message.payload.files?.[0]?.data ?? "", "base64")
-          .toString("utf8")
-          .replace(/\r$/, ""),
-      ).toBe('import { describe, expect } from "bun:test"')
+
+      expect(message.payload.files).toEqual([
+        {
+          data: "",
+          mime: "application/zip",
+          source: { type: "uri", uri: pathToFileURL(source).href },
+          name: "access600m.zip",
+        },
+      ])
     }),
   )
 

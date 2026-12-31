@@ -210,6 +210,22 @@ const readFileAttachment = Effect.fn("SessionPrompt.readFileAttachment")(functio
     }
   }
   if (info.type !== "File") return yield* new AttachmentError({ uri, message: `Attachment is not a file: ${uri}` })
+  // PMT ISSUE [261231]: 本地文件附件只发送路径引用而非文件内容，因此不再限制文件大小；只有图片和 PDF 需要内联给模型视觉输入。
+  const head = yield* Effect.tryPromise({
+    try: async () => Buffer.from(await Bun.file(target).slice(0, FILE_SNIFF_BYTES).arrayBuffer()),
+    catch: () => new AttachmentError({ uri, message: `Unable to read attachment: ${uri}` }),
+  })
+  const sniffed = Mime.detect(head)
+  if (!sniffed.startsWith("image/") && sniffed !== "application/pdf")
+    return {
+      bytes: Buffer.alloc(0),
+      source: { type: "uri" as const, uri },
+      start,
+      end,
+      name: path.basename(target),
+      mime: sniffed === "application/octet-stream" ? FSUtil.mimeType(target) : sniffed,
+    }
+  // PMT ISSUE [261231]: 需要内联内容的媒体附件仍受大小上限保护，避免把超大文件读入内存与模型请求。
   if (Number(info.size) > MAX_ATTACHMENT_BYTES)
     return yield* new AttachmentError({
       uri,
@@ -218,10 +234,13 @@ const readFileAttachment = Effect.fn("SessionPrompt.readFileAttachment")(functio
   const bytes = yield* fs
     .readFile(target)
     .pipe(Effect.mapError(() => new AttachmentError({ uri, message: `Unable to read attachment: ${uri}` })))
-  return { bytes, source: { type: "uri" as const, uri }, start, end, name: path.basename(target), mime: undefined }
+  return { bytes, source: { type: "uri" as const, uri }, start, end, name: path.basename(target), mime: sniffed }
 })
 
 const MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024
+
+// PMT ISSUE [261231]: 判断本地文件是否需要内联时只读取文件头部，避免为大文件读取全部内容。
+const FILE_SNIFF_BYTES = 64 * 1024
 
 // A data URL is the whole file; errors and logs must name the attachment, not echo its bytes.
 function attachmentLabel(input: PromptInput.FileAttachment) {

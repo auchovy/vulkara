@@ -313,6 +313,44 @@ Earlier work
     })
   })
 
+  // PMT ISSUE [261231]: 本地文件附件以路径引用发送，模型看到路径而不是内联内容。
+  test("lowers path-reference attachments without inline content as their file path", () => {
+    const messages = toLLMMessages(
+      [
+        SessionMessage.User.make({
+          id: id("user-path-file"),
+          type: "user",
+          text: "Inspect this",
+          files: [
+            FileAttachment.make({
+              data: Base64.make(""),
+              mime: "text/plain",
+              source: { type: "uri", uri: "file:///project/main.ts?start=1&end=2" },
+              name: "main.ts",
+            }),
+            FileAttachment.make({
+              data: Base64.make(""),
+              mime: "application/zip",
+              source: { type: "uri", uri: "file:///project/access600m.zip" },
+              name: "access600m.zip",
+            }),
+          ],
+          time: { created },
+        }),
+      ],
+      model,
+    )
+
+    expect(messages[0]).toMatchObject({
+      role: "user",
+      content: [
+        { type: "text", text: "Inspect this" },
+        { type: "text", text: "\n\nAttached file: /project/main.ts\nSelected lines: 1-2" },
+        { type: "text", text: "\n\nAttached file: /project/access600m.zip" },
+      ],
+    })
+  })
+
   test("lowers each prepared skill once before the prompt", () => {
     const effect = SkillAttachment.make({
       id: Skill.ID.make("effect"),
