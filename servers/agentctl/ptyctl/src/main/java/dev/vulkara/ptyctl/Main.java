@@ -95,8 +95,10 @@ public final class Main {
 		Auth auth = new Auth(users, tokens);
 		String password = users.bootstrap();
 
+		// PMT [261231]: hosts.conf 保存历史注册主机，供控制台显示离线主机
 		Server server = new Server(new InetSocketAddress(bind, port),
-					   data.resolve("aliases.conf"), nodeToken,
+					   data.resolve("aliases.conf"),
+					   data.resolve("hosts.conf"), nodeToken,
 					   auth, apps);
 		Admin admin = new Admin(new InetSocketAddress(bind, httpPort),
 					server, apps, users, tokens, auth);

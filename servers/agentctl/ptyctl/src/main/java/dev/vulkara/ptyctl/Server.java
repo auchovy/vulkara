@@ -38,6 +38,8 @@ final class Server {
 
 	private final ConcurrentHashMap<String, Node> nodes = new ConcurrentHashMap<>();
 	private final AliasStore aliases;
+	// PMT [261231]: 记录历史注册主机，离线后仍可查询
+	private final HostStore hosts;
 	private final Apps apps;
 	private final Auth auth;
 	private final String nodeToken;
@@ -51,9 +53,11 @@ final class Server {
 			return t;
 		});
 
-	Server(InetSocketAddress bind, Path aliasFile, String nodeToken,
-	       Auth auth, Apps apps) throws IOException {
+	Server(InetSocketAddress bind, Path aliasFile, Path hostFile,
+	       String nodeToken, Auth auth, Apps apps) throws IOException {
 		this.aliases = new AliasStore(aliasFile);
+		// PMT [261231]: 注册历史持久化到 hosts.conf
+		this.hosts = new HostStore(hostFile);
 		this.nodeToken = nodeToken;
 		this.auth = auth;
 		this.apps = apps;
@@ -78,6 +82,11 @@ final class Server {
 		return nodes.get(key);
 	}
 
+	// PMT [261231]: 管理面读取历史主机（含当前离线的主机）
+	Map<String, HostStore.Host> hostHistory() {
+		return hosts.snapshot();
+	}
+
 	void run() throws IOException {
 		heartbeat.scheduleAtFixedRate(this::pingAll, NODE_PING_SECONDS,
 					      NODE_PING_SECONDS,
@@ -99,6 +108,13 @@ final class Server {
 
 	void remove(Node node) {
 		nodes.remove(node.key, node);
+		// PMT [261231]: 断开时刷新最后在线时间，历史记录保留
+		try {
+			hosts.seen(node.key);
+		} catch (IOException e) {
+			System.err.println("ptyctl: cannot record host " +
+					   node.key + ": " + e.getMessage());
+		}
 	}
 
 	/* --------------------------------------------------------- 连接入口 */
@@ -259,6 +275,14 @@ final class Server {
 			Wire.writeLine(out, "ERR " + Wire.b64(
 				"node already connected: " + node.key));
 			return false;
+		}
+
+		// PMT [261231]: 注册成功即记入历史主机，写盘失败不影响节点上线
+		try {
+			hosts.seen(node.key);
+		} catch (IOException e) {
+			System.err.println("ptyctl: cannot record host " +
+					   node.key + ": " + e.getMessage());
 		}
 
 		node.start();

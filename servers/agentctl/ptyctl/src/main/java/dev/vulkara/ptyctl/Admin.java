@@ -695,6 +695,8 @@ final class Admin {
 			one.put("key", node.key);
 			one.put("hostname", node.hostname);
 			one.put("ip", node.ip);
+			// PMT [261231]: 在线主机带上状态字段，控制台统一渲染在线/离线状态
+			one.put("status", "online");
 			one.put("latency_ms", node.latencyMs());
 			one.put("aliases", byKey.getOrDefault(node.key,
 							      List.of()));
@@ -702,17 +704,32 @@ final class Admin {
 			list.add(one);
 		}
 
+		// PMT [261231]: 离线主机合并历史注册记录与别名目标，带上最后在线时间
+		Map<String, HostStore.Host> history = server.hostHistory();
+		Set<String> offlineKeys = new TreeSet<>();
+
+		for (HostStore.Host host : history.values())
+			if (server.node(host.key()) == null)
+				offlineKeys.add(host.key());
+
+		for (String key : byKey.keySet())
+			if (server.node(key) == null)
+				offlineKeys.add(key);
+
 		List<Object> offline = new ArrayList<>();
 
-		for (Map.Entry<String, String> e : server.aliasSnapshot()
-						    .entrySet()) {
-			if (server.node(e.getValue()) != null)
-				continue;
-
+		for (String key : offlineKeys) {
+			HostStore.Host host = history.get(key);
 			Map<String, Object> one = new LinkedHashMap<>();
 
-			one.put("alias", e.getKey());
-			one.put("key", e.getValue());
+			one.put("key", key);
+			one.put("hostname", hostPart(key));
+			one.put("ip", ipPart(key));
+			one.put("status", "offline");
+			one.put("last_seen",
+				host == null ? null : host.lastSeen());
+			one.put("aliases", byKey.getOrDefault(key, List.of()));
+			one.put("projects", apps.claimedBy(key));
 			offline.add(one);
 		}
 
@@ -721,6 +738,19 @@ final class Admin {
 		out.put("nodes", list);
 		out.put("offline", offline);
 		sendJson(ex, 200, out);
+	}
+
+	// PMT [261231]: 节点键是 hostname@ip，拆出主机名与 IP
+	private static String hostPart(String key) {
+		int at = key.lastIndexOf('@');
+
+		return at < 0 ? key : key.substring(0, at);
+	}
+
+	private static String ipPart(String key) {
+		int at = key.lastIndexOf('@');
+
+		return at < 0 ? "" : key.substring(at + 1);
 	}
 
 	/* ------------------------------------------------------------ 账号 */

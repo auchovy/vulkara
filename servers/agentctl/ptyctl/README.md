@@ -28,7 +28,8 @@ java -jar target/ptyctl.jar serve \
 - `--port` (default 7717) is the node and client protocol.
 - `--http-port` (default 7718) serves the console and the agent API.
 - `--bind` defaults to `0.0.0.0`.
-- `--data` holds `users.conf`, `tokens.conf`, `apps.json` and `aliases.conf`.
+- `--data` holds `users.conf`, `tokens.conf`, `apps.json`, `aliases.conf` and
+  `hosts.conf`.
 
 On the first start, when there are no accounts, ptyctl creates `admin` with a
 random password and prints it once:
@@ -76,7 +77,8 @@ curtain, red accents, monospace labels, no framework.
   service a prompt and a set of node keys. The node picker lists connected
   nodes.
 - **节点** — connected nodes, their aliases, and which projects reference
-  them. A node that appears in no project cannot be executed by a non-admin.
+  them. Nodes that ever registered stay listed as offline with their last-seen
+  time. A node that appears in no project cannot be executed by a non-admin.
 - **账号** — create accounts, set passwords, and grant projects. `admin`
   manages everything; a normal account only sees and runs what it was granted.
 - **令牌** — named bearer tokens for agents. The value is shown once; only its
@@ -250,6 +252,6 @@ connection before it can exhaust memory.
 - Commands run as the pty user. Do not run pty as root, and keep its policy as
   narrow as the job allows: an entry for `cat` means every file that user can
   read.
-- Data files (`users.conf`, `tokens.conf`, `apps.json`, `aliases.conf`) are
-  replaced atomically with mode 0600; account and token updates are validated
-  in full before anything is written.
+- Data files (`users.conf`, `tokens.conf`, `apps.json`, `aliases.conf`,
+  `hosts.conf`) are replaced atomically with mode 0600; account and token
+  updates are validated in full before anything is written.

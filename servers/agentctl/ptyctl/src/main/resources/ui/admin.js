@@ -607,8 +607,9 @@ async function renderOverview(ticket) {
 
 	if (state.me.admin) {
 		stats.unshift(
+			// PMT [261231]: 统计改为在线/离线主机，离线主机来自历史注册记录
 			['在线主机', state.nodes.length, '已接入主机', 'green'],
-			['离线别名', state.offline.length, '未连接主机',
+			['离线主机', state.offline.length, '历史注册主机',
 				state.offline.length ? 'amber' : 'green']);
 	}
 
@@ -631,13 +632,16 @@ async function renderOverview(ticket) {
 	];
 
 	if (state.me.admin) {
+		// PMT [261231]: 仪表盘主机列表同时显示历史离线的离线主机
+		const hosts = [...state.nodes, ...state.offline];
+
 		parts.push(h('section', { class: 'section' },
 			sectionHead('HOSTS', '主机列表',
 				h('a', { class: 'btn small', href: '#/nodes' }, '查看全部')),
 			h('div', { class: 'panel' },
-				state.nodes.length
-					? nodesTable(state.nodes, latencyCells)
-					: emptyState('∅', '没有在线主机。'))));
+				hosts.length
+					? nodesTable(hosts, latencyCells)
+					: emptyState('∅', '没有登记的主机。'))));
 	}
 
 	parts.push(h('section', { class: 'section' },
@@ -1256,6 +1260,15 @@ function serviceDialog(app, index, onSaved) {
 			meta: '',
 		});
 
+	// PMT [261231]: 历史离线主机也列进选择器，标出离线状态
+	for (const node of state.offline)
+		if (!known.has(node.key))
+			known.set(node.key, {
+				key: node.key,
+				hint: node.hostname + ' ' + node.ip,
+				meta: '离线',
+			});
+
 	for (const key of selected)
 		if (!known.has(key))
 			known.set(key, { key, hint: '', meta: '不在线' });
@@ -1499,7 +1512,8 @@ async function renderNodes(ticket) {
 
 	const covered = new Set();
 
-	for (const node of state.nodes)
+	// PMT [261231]: 覆盖项目统计也包含离线主机的归属项目
+	for (const node of [...state.nodes, ...state.offline])
 		for (const id of node.projects || [])
 			covered.add(id);
 
@@ -1511,26 +1525,19 @@ async function renderNodes(ticket) {
 	});
 	const tableHost = h('div', { class: 'panel' });
 	const latencyCells = new Map();
-	const offlineBody = h('div');
-	const offlineSection = h('section', { class: 'section' },
-		sectionHead('OFFLINE', '离线别名'),
-		h('div', { class: 'panel' }, offlineBody));
 
 	const draw = () => {
 		const query = filter.value.trim().toLowerCase();
 		const matches = (...parts) =>
 			!query || parts.join(' ').toLowerCase().includes(query);
-		const nodes = state.nodes.filter((node) =>
+		// PMT [261231]: 在线与历史离线主机合并到同一张表，按状态列区分
+		const hosts = [...state.nodes, ...state.offline].filter((node) =>
 			matches(node.key, node.hostname, node.ip, ...(node.aliases || [])));
-		const offline = state.offline.filter((item) =>
-			matches(item.alias, item.key));
 
 		latencyCells.clear();
-		tableHost.replaceChildren(nodes.length
-			? nodesTable(nodes, latencyCells)
-			: emptyState('∅', query ? '没有匹配的在线主机。' : '没有在线主机。'));
-		offlineBody.replaceChildren(offlineTable(offline));
-		offlineSection.hidden = !offline.length;
+		tableHost.replaceChildren(hosts.length
+			? nodesTable(hosts, latencyCells)
+			: emptyState('∅', query ? '没有匹配的主机。' : '没有登记的主机。'));
 	};
 
 	filter.addEventListener('input', draw);
@@ -1543,16 +1550,17 @@ async function renderNodes(ticket) {
 				h('h1', { text: '主机' }),
 				h('p', {
 					class: 'page-meta',
-					text: state.nodes.length + ' 台在线主机 / ' + state.offline.length + ' 个离线别名',
+					// PMT [261231]: 元信息改为在线/离线主机数量
+					text: state.nodes.length + ' 台在线主机 / ' + state.offline.length + ' 台离线主机',
 				})),
 			h('div', { class: 'page-actions' }, filter)),
 		statStrip([
 			['在线主机', state.nodes.length],
-			['离线别名', state.offline.length],
+			// PMT [261231]: 离线统计改为历史注册的离线主机数量
+			['离线主机', state.offline.length],
 			['覆盖项目', covered.size],
 		]),
-		h('section', { class: 'section' }, tableHost),
-		offlineSection);
+		h('section', { class: 'section' }, tableHost));
 
 	liveLatencies(ticket, latencyCells);
 }
@@ -1562,10 +1570,12 @@ function nodesTable(nodes, latencyCells) {
 		h('table', { class: 'table wide' },
 			h('thead', {},
 				h('tr', {},
+					// PMT [261231]: 新增状态列，显示主机在线/离线
+					h('th', { text: '状态' }),
 					h('th', { text: '主机键' }),
 					h('th', { text: '主机名' }),
 					h('th', { text: 'IP 地址' }),
-					h('th', { text: '延迟' }),
+					h('th', { text: '延迟 / 最后在线' }),
 					h('th', { text: '别名' }),
 					h('th', { text: '归属项目' }))),
 			h('tbody', {}, ...nodes.map((node) => nodeRow(node, latencyCells)))));
@@ -1577,17 +1587,33 @@ function nodeRow(node, latencyCells) {
 
 		return app ? app.name : '#' + id;
 	});
-	const latency = h('span', { class: 'latency' });
+	const offline = node.status === 'offline';
+	let metric;
 
-	setLatency(latency, node.latency_ms);
+	// PMT [261231]: 离线主机显示最后在线时间，在线主机继续显示延迟
+	if (offline) {
+		metric = h('span', {
+			class: 'cell-muted',
+			text: '最后在线 ' + (node.last_seen == null
+				? '未知'
+				: formatTime(node.last_seen / 1000)),
+		});
+	} else {
+		metric = h('span', { class: 'latency' });
+		setLatency(metric, node.latency_ms);
 
-	if (latencyCells)
-		latencyCells.set(node.key, latency);
+		if (latencyCells)
+			latencyCells.set(node.key, metric);
+	}
 
 	return h('tr', {},
+		// PMT [261231]: 状态列标签
+		h('td', {}, h('span', {
+			class: offline ? 'tag' : 'tag ok',
+			text: offline ? '离线' : '在线',
+		})),
 		h('td', {},
 			h('div', { class: 'key-cell' },
-				h('span', { class: 'signal' }),
 				h('code', { text: node.key }),
 				h('button', {
 					type: 'button',
@@ -1596,7 +1622,7 @@ function nodeRow(node, latencyCells) {
 				}, '复制'))),
 		h('td', { class: 'cell-mono', text: node.hostname }),
 		h('td', { class: 'cell-mono cell-muted', text: node.ip }),
-		h('td', {}, latency),
+		h('td', {}, metric),
 		h('td', { class: 'cell-list', text: (node.aliases || []).join('、') || '-' }),
 		h('td', { class: 'cell-list', text: names.join('、') || '未引用' }));
 }
@@ -1637,18 +1663,6 @@ function liveLatencies(ticket, cells) {
 				stopLive();
 		}
 	}, LATENCY_POLL_MS);
-}
-
-function offlineTable(offline) {
-	return h('div', { class: 'table-wrap' },
-		h('table', { class: 'table' },
-			h('thead', {},
-				h('tr', {},
-					h('th', { text: '别名' }),
-					h('th', { text: '主机键' }))),
-			h('tbody', {}, ...offline.map((item) => h('tr', {},
-				h('td', { class: 'cell-mono', text: item.alias }),
-				h('td', { class: 'cell-mono cell-muted', text: item.key }))))));
 }
 
 /* --------------------------------------------------------------- 账号 */
