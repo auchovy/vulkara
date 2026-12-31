@@ -2,10 +2,12 @@
 /*
  * 策略的读取、合并与查询。
  *
- * 策略文件里一行一条规则：第一个 token 是命令名，其后的 token 是该命令
- * 绝不能收到的 flag。内联规则串用分号或换行分隔，每段与文件里的一行同义。
- * 多个来源叠加而不覆盖，同名命令的 flag 禁令只增不减。全部来源合起来仍为
- * 空是硬失败：宁可什么都跑不了，也不默认放行。
+ * PMT [261231]: flag 语义从禁令黑名单反转为白名单：规则行里命令名
+ * 之后的 token 是该命令允许收到的 flag，未列出的 flag 一律拒绝。合并分
+ * 两层：同一来源内同名命令的多行规则取并集（一条白名单可以折行）；
+ * 来源之间（policy.conf、PTY_POLICY、--policy）取交集，叠加来源只会
+ * 收紧不会放松。全部来源合起来仍为空是硬失败：宁可什么都跑不了，也不
+ * 默认放行。
  */
 
 #include <errno.h>
@@ -22,32 +24,116 @@
 
 struct policy_rule {
         char *name;
-        char **deny;
-        size_t ndeny;
+        char **allow;
+        size_t nallow;
         int maxargs; /* 位置参数上限；-1 表示不限 */
 };
 
+/*
+ * PMT [261231]: 合并分两层：g_policy 存各来源交集后的最终结果；
+ * g_stage 存正在读取的一个来源，读完后按交集并入 g_policy。
+ */
 static struct policy_rule *g_policy;
 static size_t g_policy_n;
+static struct policy_rule *g_stage;
+static size_t g_stage_n;
 
-static struct policy_rule *policy_find(const char *name)
+static struct policy_rule *find_in(struct policy_rule *table, size_t n,
+                                   const char *name)
 {
-        for (size_t i = 0; i < g_policy_n; i++)
-                if (strcmp(g_policy[i].name, name) == 0)
-                        return &g_policy[i];
+        for (size_t i = 0; i < n; i++)
+                if (strcmp(table[i].name, name) == 0)
+                        return &table[i];
 
         return NULL;
 }
 
-static struct policy_rule *policy_add(const char *name)
+/* PMT [261231]: 在当前来源里登记一条新命令。 */
+static struct policy_rule *stage_add(const char *name)
 {
         struct policy_rule *rule;
 
-        g_policy = xrealloc(g_policy, sizeof(*g_policy) * (g_policy_n + 1));
-        rule = &g_policy[g_policy_n++];
+        g_stage = xrealloc(g_stage, sizeof(*g_stage) * (g_stage_n + 1));
+        rule = &g_stage[g_stage_n++];
         *rule = (struct policy_rule){.name = xstrdup(name), .maxargs = -1};
 
         return rule;
+}
+
+/* PMT [261231]: 同一来源内同名命令的 flag 取并集：一条白名单可以折成多行。 */
+static void stage_add_flag(struct policy_rule *rule, const char *p, size_t len)
+{
+        char *flag = xstrndup(p, len);
+
+        for (size_t i = 0; i < rule->nallow; i++) {
+                if (strcmp(rule->allow[i], flag) == 0) {
+                        free(flag);
+                        return;
+                }
+        }
+
+        rule->allow = xrealloc(rule->allow,
+                               sizeof(char *) * (rule->nallow + 1));
+        rule->allow[rule->nallow++] = flag;
+}
+
+/*
+ * PMT [261231]: 来源读完后并入全局表。已有命令取两边白名单的交集
+ * （叠加来源只收紧不放松），maxargs 取最小；新命令整条移入并接管字符串
+ * 所有权。交集为空时留 nallow=0 的规则：命令名仍在策略里，但任何 flag
+ * 都不可用。
+ */
+static void policy_stage_commit(void)
+{
+        for (size_t s = 0; s < g_stage_n; s++) {
+                struct policy_rule *rule = &g_stage[s];
+                struct policy_rule *cur =
+                        find_in(g_policy, g_policy_n, rule->name);
+
+                if (!cur) {
+                        g_policy = xrealloc(g_policy,
+                                            sizeof(*g_policy) *
+                                                    (g_policy_n + 1));
+                        g_policy[g_policy_n++] = *rule;
+                        continue;
+                }
+
+                size_t n = 0;
+
+                for (size_t i = 0; i < cur->nallow; i++) {
+                        bool hit = false;
+
+                        for (size_t j = 0; j < rule->nallow; j++) {
+                                if (strcmp(cur->allow[i], rule->allow[j]) ==
+                                    0) {
+                                        hit = true;
+                                        break;
+                                }
+                        }
+
+                        if (hit)
+                                cur->allow[n++] = cur->allow[i];
+                        else
+                                free(cur->allow[i]);
+                }
+
+                cur->nallow = n;
+
+                if (rule->maxargs >= 0 &&
+                    (cur->maxargs < 0 || rule->maxargs < cur->maxargs))
+                        cur->maxargs = rule->maxargs;
+
+                free(rule->name);
+
+                for (size_t j = 0; j < rule->nallow; j++)
+                        free(rule->allow[j]);
+
+                free(rule->allow);
+        }
+
+        free(g_stage);
+        g_stage = NULL;
+        g_stage_n = 0;
 }
 
 /*
@@ -88,8 +174,9 @@ static bool policy_blank(char c)
 }
 
 /*
- * 解析一条规则：第一个 token 是命令名，其后的 token 是它绝不能收到的
- * flag 或 maxargs=N 上限。策略文件的一行和内联规则串的一段走同一条路径。
+ * 解析一条规则：第一个 token 是命令名，其后的 token 是它允许收到的
+ * flag（白名单，未列出即拒绝）或 maxargs=N 上限。策略文件的一行和内联
+ * 规则串的一段走同一条路径，都写进当前来源的暂存表。
  */
 static void policy_parse_rule(char *p)
 {
@@ -128,16 +215,20 @@ static void policy_parse_rule(char *p)
         if (!name)
                 name = xstrdup(p);
 
-        rule = policy_find(name);
+        rule = find_in(g_stage, g_stage_n, name);
+
         if (!rule)
-                rule = policy_add(name);
+                rule = stage_add(name);
 
         free(name);
 
         *end = saved;
         p = end;
 
-        /* 命令之后的 token 是它绝不能收到的 flag，或者 maxargs=N 上限。 */
+        /*
+         * PMT [261231]: 命令之后的 token 是它的 flag 白名单，或
+         * maxargs=N 上限；未列出的 flag 一律拒绝。
+         */
         for (;;) {
                 while (policy_blank(*p))
                         p++;
@@ -155,11 +246,7 @@ static void policy_parse_rule(char *p)
                                     (int)(end - p),
                                     p);
 
-                        rule->deny = xrealloc(rule->deny,
-                                              sizeof(char *) *
-                                                      (rule->ndeny + 1));
-                        rule->deny[rule->ndeny++] =
-                                xstrndup(p, (size_t)(end - p));
+                        stage_add_flag(rule, p, (size_t)(end - p));
                 } else {
                         policy_parse_maxargs(rule, p, (size_t)(end - p));
                 }
@@ -177,6 +264,7 @@ static void policy_read(FILE *f)
                 policy_parse_rule(line);
 
         free(line);
+        policy_stage_commit();
 }
 
 static void policy_load(const char *path)
@@ -239,6 +327,7 @@ void policy_load_source(const char *value)
         }
 
         free(copy);
+        policy_stage_commit();
 }
 
 bool policy_empty(void)
@@ -247,47 +336,76 @@ bool policy_empty(void)
 }
 
 /*
- * 策略里的 flag 按 getopt 的视角匹配实参，取值偏保守：短选项同时匹配粘连
- * 值（-oFILE）和捆绑形式（-ro）；长选项同时匹配等号形式和唯一前缀。
- * `--` 之后的参数不是选项，不检查。
+ * PMT [261231]: 判断单个选项实参是否被白名单放行。长选项接受唯一
+ * 前缀和等号形式；短选项按捆绑串逐字母检查（`-rn` 要求 r、n 都在白名单），
+ * 粘连值 `-oFILE` 的值字母也按 flag 查，查不到就拒绝，带值的选项要写成
+ * 分离形式。`--` 由调用方先行处理，不进入这里。
  */
-static bool flag_matches(const char *rule, const char *arg)
+static bool flag_allowed(char *const *allow, size_t nallow, const char *arg)
 {
-        size_t len = strlen(rule);
-
-        if (rule[1] == '-') {
+        if (arg[1] == '-') {
                 const char *eq = strchr(arg, '=');
                 size_t alen = eq ? (size_t)(eq - arg) : strlen(arg);
 
-                /* getopt_long 接受长选项的唯一前缀。 */
-                return alen > 2 && alen <= len && strncmp(arg, rule, alen) == 0;
-        }
+                for (size_t j = 0; j < nallow; j++) {
+                        const char *rule = allow[j];
 
-        if (rule[2] == '\0') {
-                if (strncmp(arg, rule, 2) == 0)
-                        return true;
+                        if (rule[1] != '-')
+                                continue;
 
-                if (arg[0] == '-' && arg[1] != '-')
-                        for (const char *p = arg + 1; *p; p++)
-                                if (*p == rule[1])
-                                        return true;
+                        /* getopt_long 接受长选项的唯一前缀。 */
+                        if (alen > 2 && alen <= strlen(rule) &&
+                            strncmp(arg, rule, alen) == 0)
+                                return true;
+                }
 
                 return false;
         }
 
-        return strncmp(arg, rule, len) == 0 &&
-               (arg[len] == '\0' || arg[len] == '=');
+        // PMT [261231]: 单横线多字符选项（find 的 -name/-type 等）必须整串
+        // 命中白名单；它们不能进下面的短选项逐字母检查，否则长度大于 2 的
+        // 白名单规则永远匹配不到，find 被整个拒绝。
+        for (size_t j = 0; j < nallow; j++) {
+                const char *rule = allow[j];
+
+                if (rule[1] != '-' && rule[2] != '\0' && strcmp(rule, arg) == 0)
+                        return true;
+        }
+
+        for (const char *p = arg + 1; *p; p++) {
+                bool hit = false;
+
+                for (size_t j = 0; j < nallow; j++) {
+                        const char *rule = allow[j];
+
+                        if (rule[1] != '-' && rule[2] == '\0' &&
+                            rule[1] == *p) {
+                                hit = true;
+                                break;
+                        }
+                }
+
+                if (!hit)
+                        return false;
+        }
+
+        return true;
 }
 
 bool policy_allows(const char *name)
 {
-        return policy_find(name) != NULL;
+        return find_in(g_policy, g_policy_n, name) != NULL;
 }
 
-/* 返回命中的策略 flag；argv 可接受时返回 NULL。 */
-const char *policy_denied_flag(const char *name, char *const argv[], int start)
+/*
+ * PMT [261231]: 返回第一个不在白名单里的选项实参；全部放行返回
+ * NULL。同名命令只有一条最终规则：来源内多行并集、来源间交集已在加载
+ * 时合并完成。
+ */
+const char *policy_disallowed_flag(const char *name, char *const argv[],
+                                   int start)
 {
-        struct policy_rule *rule = policy_find(name);
+        struct policy_rule *rule = find_in(g_policy, g_policy_n, name);
 
         if (!rule)
                 return NULL;
@@ -296,9 +414,11 @@ const char *policy_denied_flag(const char *name, char *const argv[], int start)
                 if (strcmp(argv[i], "--") == 0)
                         break;
 
-                for (size_t j = 0; j < rule->ndeny; j++)
-                        if (flag_matches(rule->deny[j], argv[i]))
-                                return rule->deny[j];
+                if (argv[i][0] != '-' || argv[i][1] == '\0')
+                        continue;
+
+                if (!flag_allowed(rule->allow, rule->nallow, argv[i]))
+                        return argv[i];
         }
 
         return NULL;
@@ -330,7 +450,7 @@ static size_t positional_args(char *const argv[], int start)
 bool policy_too_many_args(const char *name, char *const argv[], int start,
                           size_t *max)
 {
-        struct policy_rule *rule = policy_find(name);
+        struct policy_rule *rule = find_in(g_policy, g_policy_n, name);
 
         if (!rule || rule->maxargs < 0 ||
             positional_args(argv, start) <= (size_t)rule->maxargs)
@@ -356,9 +476,9 @@ void policy_text(struct strbuf *out)
         for (size_t i = 0; i < g_policy_n; i++) {
                 str_puts(out, g_policy[i].name);
 
-                for (size_t j = 0; j < g_policy[i].ndeny; j++) {
+                for (size_t j = 0; j < g_policy[i].nallow; j++) {
                         str_putc(out, ' ');
-                        str_puts(out, g_policy[i].deny[j]);
+                        str_puts(out, g_policy[i].allow[j]);
                 }
 
                 if (g_policy[i].maxargs >= 0) {

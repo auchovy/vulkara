@@ -98,7 +98,7 @@ hub's `--node-token`; without it the hub refuses the connection.
 
 Each remote command runs in a fresh child, so `cd` and variables do not survive
 between commands. stdin is `/dev/null`, the PTY stays off, and output streams
-back as plain text. The policy, including path rules and denied flags, is the
+back as plain text. The policy, including path rules and allowed flags, is the
 one loaded at startup; edit `policy.conf` and restart the node to change it.
 
 If the hub connection drops while a command is running, pty kills the whole
@@ -111,21 +111,22 @@ the hub decides which account may reach which node.
 ## Policy
 
 Sources are loaded in order: `policy.conf` in the working directory if it
-exists, then `PTY_POLICY` if set, then `--policy`. Rules from later sources are
-added to the earlier ones, and a command's denied flags are the union of every
-rule for that name, so an external rule can add bans but never remove one.
+exists, then `PTY_POLICY` if set, then `--policy`. Within one source, rules for
+the same command are unioned (a whitelist may wrap across lines). Across
+sources, a command keeps only the flags present in every source and the
+smallest `maxargs`; a later source can only tighten, never loosen.
 
 A policy file holds one rule per line. The first token is the name; every token
-after it is a flag that command must never receive, or `maxargs=N`, a cap on
-the number of positional arguments.
+after it is a flag that command may receive (an unlisted flag is denied), or
+`maxargs=N`, a cap on the number of positional arguments.
 
 ```conf
-ls
-cat
-grep
-sort -o --output --compress-program
-uniq maxargs=1
-find -exec -execdir -ok -okdir -delete -fprint -fprint0 -fprintf -fls
+ls -a -l -h -r
+ls --all --human-readable
+grep -i -n -v -o
+sort -u -n -r -k -t
+uniq -c -d -u maxargs=1
+find -name -type -maxdepth -print
 ```
 
 `maxargs` covers the commands that write through a positional argument no flag
@@ -148,14 +149,20 @@ or flag cannot be expressed inline; put such rules in a file.
 An empty rule set after all sources is a hard failure — it refuses to run
 anything rather than defaulting to allow.
 
-Flags are matched against the command's arguments:
+Flags are matched against the command's arguments; a flag not listed for the
+command is denied:
 
-- `-o` also matches `-oFILE` and a bundled `-ro`;
-- `--output` also matches `--output=FILE` and an abbreviation such as `--outp`;
+- long options accept `--option=value` and an unambiguous prefix (`--outp` for
+  `--output`);
+- short options are checked letter by letter, so `-rn` requires both `r` and `n`
+  to be listed; a glued value (`-n10`, `-d:`) is checked the same way, so write
+  value-taking options as separate arguments (`-n 10`, `-d :`);
+- single-dash multi-letter options (`find -name`) are matched as a whole token;
 - arguments after `--` are not options and are not checked.
 
-Matching is textual, so a policy flag can also hit a value that looks like one
-(`grep -e -o`); that is the safe direction.
+Matching is textual, so an unlisted-looking value can be rejected too (a value
+starting with `-` is checked as if it were an option); that is the safe
+direction.
 
 A name that starts with `/` is a path command. Both the entry and the command
 word are resolved with `realpath(3)` before they are compared, so with
@@ -175,14 +182,15 @@ the prompt instead of exiting. An assignment-only statement takes the status
 of its last command substitution (`X=$(false)` leaves `$?` at 1).
 
 Keep out of the policy anything that can execute another program (`sh`, `env`,
-`sudo`, `xargs`, `awk`, `perl`, `python`, ...). `find` is the exception: with
-`-exec`, `-execdir`, `-ok`, `-okdir`, `-delete` and the `-fprint*` family
-denied it can only walk and report. The list only controls which program runs,
-not what that program may read or write; if `cat` is allowed, every file `cat`
-can open is readable. Commands can still write through their own options, so
-flags such as `sort -o` or `file -C` belong in the policy. A program whose
-scripts act on their own cannot be made safe this way and stays out: `sed`
-writes with `w` and executes with `s///e`, neither of which is a flag.
+`sudo`, `xargs`, `awk`, `perl`, `python`, ...). `find` is fine as long as the
+whitelist does not include `-exec`, `-execdir`, `-ok`, `-okdir`, `-delete` or
+the `-fprint*` family. The list only controls which program runs, not what that
+program may read or write; if `cat` is allowed, every file `cat` can open is
+readable. Do not list write-capable flags such as `sort -o` or `file -C`, and
+do not list `curl`: its URL and option values are free arguments, so `$()` or
+`@file` can send any readable file out. A program whose scripts act on their
+own cannot be made safe this way and stays out: `sed` writes with `w` and
+executes with `s///e`, neither of which is a flag.
 The language itself offers no `>`, so it cannot be used to write one.
 
 ## Syntax

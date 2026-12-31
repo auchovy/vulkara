@@ -721,21 +721,10 @@ static void apply_redirs(const struct expanded *ex)
         for (int i = 0; i < ex->nredirs; i++) {
                 const struct redir *r = &ex->redirs[i];
 
-                if (r->op == T_REDIR_IN || r->op == T_REDIR_OUT ||
-                    r->op == T_REDIR_APPEND) {
-                        int flags = O_WRONLY | O_CREAT;
-                        int fd;
-
-                        if (r->op == T_REDIR_IN)
-                                flags = O_RDONLY;
-
-                        if (r->op == T_REDIR_OUT)
-                                flags |= O_TRUNC;
-
-                        if (r->op == T_REDIR_APPEND)
-                                flags |= O_APPEND;
-
-                        fd = open(r->target, flags, 0666);
+                // PMT [261231]: 输出重定向已在词法阶段拒绝，这里只剩输入
+                // 重定向；删掉写文件分支，安全敏感路径上不留不可达的写文件代码。
+                if (r->op == T_REDIR_IN) {
+                        int fd = open(r->target, O_RDONLY);
 
                         if (fd < 0) {
                                 warnx("cannot open %s: %s",
@@ -1209,12 +1198,15 @@ static int exec_pipeline(struct pipeline *pl, bool child_mode)
                         goto out;
                 }
 
-                const char *denied =
-                        policy_denied_flag(name, ex[i].argv, 0);
+                // PMT [261231]: flag 白名单化——只放行 policy 里列出
+                // 的选项，未配置的一律拒绝。
+                const char *disallowed =
+                        policy_disallowed_flag(name, ex[i].argv, 0);
                 size_t maxargs;
 
-                if (denied) {
-                        warnx("denied: '%s' does not take %s", name, denied);
+                if (disallowed) {
+                        warnx("denied: '%s' does not allow %s", name,
+                              disallowed);
                         status = 126;
                         goto out;
                 }
@@ -1658,8 +1650,9 @@ int main(int argc, char **argv)
         }
 
         /*
-         * policy.conf 是默认基础；外部来源叠加在上面，同名命令的 flag 禁令
-         * 只增不减。外部值是已存在的普通文件时读文件，否则按内联规则解析。
+         * PMT [261231]: policy.conf 是默认基础；外部来源与它取交集，
+         * 同名命令只保留所有来源都允许的 flag（只会收紧）。外部值是已存在的
+         * 普通文件时读文件，否则按内联规则解析。
          */
         policy_load_default("policy.conf");
 
