@@ -4,6 +4,7 @@ import { useNavigate, useParams } from "@solidjs/router"
 import { useQuery } from "@tanstack/solid-query"
 import { createMemo, onCleanup, untrack, type ParentProps } from "solid-js"
 import { useProviders } from "@/providers/catalog/providers"
+import { usePlatform } from "@/runtime/platform/platform"
 import { LocalProvider } from "@/providers/models/selection"
 import type { ServerConnection } from "@/runtime/server/registry"
 import { sessionHref } from "@/shell/routes/session"
@@ -28,6 +29,8 @@ export function SessionUIProvider(
   const navigate = useNavigate()
   const params = useParams()
   const data = useData()
+  // PMT ISSUE [261231]: desktop platform bridge, for the native context menu markdown path links open.
+  const platform = usePlatform()
   const global = useGlobal()
   const serverSDK = useServerSDK()
   const tabs = useTabs()
@@ -157,6 +160,8 @@ export function SessionUIProvider(
           openSession={openReferencedSession}
           sessionTitle={sessionTitle}
           openProject={(directory) => settingsSurface.openProject({ server: props.server, project: directory })}
+          // PMT ISSUE [261231]: markdown path links right-click into the native OS context menu on desktop.
+          showContextMenu={platform.showContextMenu}
           projectExists={(directory) =>
             !!global
               .serverCtx(props.server)

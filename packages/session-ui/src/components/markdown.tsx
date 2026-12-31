@@ -68,7 +68,7 @@ import { markSessionLinks, setupSessionLinks } from "./markdown-session-links"
 import { markProjectLinks, setupProjectLinks } from "./markdown-project-links"
 import { markdownClipboardHtml, writeClipboard } from "./markdown-clipboard"
 // PMT ISSUE [261230]: shared path-link target resolution and the right-click copy menu setup.
-import { localLinkTarget, setupPathContextMenu, type PathContextMenu } from "./markdown-path-links"
+import { openPathContextMenu, localLinkTarget, setupPathContextMenu, type PathContextMenu } from "./markdown-path-links"
 
 type RenderedBlock =
   | (MarkdownCacheEntry & { key: string; mode: Exclude<Block["mode"], "code"> })
@@ -1205,7 +1205,15 @@ export function Markdown(
     if (!fragmentLinkCleanup) fragmentLinkCleanup = setupFragmentLinks(container)
 
     // PMT ISSUE [261230]: right-clicking a path link offers copying its full path.
-    if (!pathMenuCleanup) pathMenuCleanup = setupPathContextMenu(container, setPathMenu)
+    if (!pathMenuCleanup)
+      pathMenuCleanup = setupPathContextMenu(container, (menu) => {
+        // PMT ISSUE [261231]: the desktop host's native OS menu wins; the in-page menu stays the web fallback.
+        void openPathContextMenu(menu, markdown?.showContextMenu, i18n.t("ui.markdown.copyPath"), (path) => {
+          void writeClipboard(path)
+        }).then((shown) => {
+          if (!shown) setPathMenu(menu)
+        })
+      })
 
     container.toggleAttribute("data-local-links", !!openLocalFile)
 

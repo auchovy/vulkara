@@ -17,6 +17,17 @@ export type OpenMarkdownLocalFile = (path: string, alternate?: boolean) => void
  */
 export type MarkdownLocalFileExists = (path: string) => boolean | Promise<boolean>
 
+// PMT ISSUE [261231]: structured subset of the desktop host's native menu, so session-ui never imports the app.
+export type MarkdownContextMenuItem = {
+  id: string
+  label: string
+}
+
+export type MarkdownContextMenu = (
+  items: MarkdownContextMenuItem[],
+  position: { x: number; y: number },
+) => string | undefined | Promise<string | undefined>
+
 /** A complete fenced code block, as `MarkdownCodeBlocks` receives it. */
 export type MarkdownCodeBlock = {
   // PMT ISSUE [261225]: plugins need a stable per-block identity, so two blocks with the same source keep separate state.
@@ -71,6 +82,8 @@ const context = createContext<{
   readonly openProject?: (directory: string) => void
   readonly projectExists?: (directory: string) => boolean
   readonly codeBlocks?: MarkdownCodeBlocks
+  // PMT ISSUE [261231]: the desktop host injects Electron's native context menu; web keeps the in-page fallback.
+  readonly showContextMenu?: MarkdownContextMenu
 }>()
 
 export function MarkdownProvider(
@@ -82,6 +95,8 @@ export function MarkdownProvider(
     sessionTitle?: (id: string) => string | undefined
     openProject?: (directory: string) => void
     projectExists?: (directory: string) => boolean
+    // PMT ISSUE [261231]: a desktop host passes Electron's native context menu through to markdown path links.
+    showContextMenu?: MarkdownContextMenu
     /** Content for code blocks; inherited when omitted. `false` turns it off below, e.g. inside such content. */
     codeBlocks?: MarkdownCodeBlocks | false
   }>,
@@ -111,6 +126,10 @@ export function MarkdownProvider(
         },
         get projectExists() {
           return props.projectExists ?? parent?.projectExists
+        },
+        // PMT ISSUE [261231]: the desktop host injects Electron's native context menu; web keeps the in-page fallback.
+        get showContextMenu() {
+          return props.showContextMenu ?? parent?.showContextMenu
         },
         get codeBlocks() {
           if (props.codeBlocks === false) return undefined
