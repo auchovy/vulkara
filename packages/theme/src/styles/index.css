@@ -1,3 +1,4 @@
-/* PMT [261231]: 主题配色拆分到 themes 目录，每个主题一个独立文件。 */
+/* PMT [261231]: base 存共享结构与色板，themes 下每个主题一个独立配色文件。 */
+@import "./base.css";
 @import "./themes/vulkara.css";
 @import "./themes/vulkara-v2.css";

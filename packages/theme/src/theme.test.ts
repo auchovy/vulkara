@@ -1,32 +1,41 @@
 import { describe, expect, test } from "bun:test"
 
+// PMT [261231]: 公共色板/结构在 base.css，主题颜色在 themes/vulkara.css，测试合并两者。
 const css = (
-  // PMT [261231]: 主题配色拆到 themes 目录，测试读取 vulkara 主题文件。
-  await Bun.file(new URL("./styles/themes/vulkara.css", import.meta.url)).text()
+  await Promise.all(
+    ["./styles/base.css", "./styles/themes/vulkara.css"].map(async (path) =>
+      Bun.file(new URL(path, import.meta.url)).text(),
+    ),
+  ).then((parts) => parts.join("\n"))
 ).replace(/\/\*[\s\S]*?\*\//g, "")
 
 function tokensIn(selector: string): Record<string, string> {
-  const start = css.indexOf(`${selector} {`)
+  const tokens: Record<string, string> = {}
+  let from = 0
 
-  if (start === -1) throw new Error(`Missing ${selector} block in theme.css`)
+  while (from < css.length) {
+    const start = css.indexOf(`${selector} {`, from)
 
-  let depth = 0
-  let end = start
+    if (start === -1) break
+    from = start + 1
 
-  for (let i = css.indexOf("{", start); i < css.length; i++) {
-    if (css[i] === "{") depth++
-    else if (css[i] === "}" && --depth === 0) {
-      end = i
-      break
+    let depth = 0
+    let end = start
+
+    for (let i = css.indexOf("{", start); i < css.length; i++) {
+      if (css[i] === "{") depth++
+      else if (css[i] === "}" && --depth === 0) {
+        end = i
+        break
+      }
+    }
+
+    for (const match of css.slice(start, end).matchAll(/--(v2-[\w-]+)\s*:\s*([^;]+);/g)) {
+      tokens[match[1]!] = match[2]!.replace(/\s+/g, " ").trim()
     }
   }
 
-  return Object.fromEntries(
-    [...css.slice(start, end).matchAll(/--(v2-[\w-]+)\s*:\s*([^;]+);/g)].map((match) => [
-      match[1]!,
-      match[2]!.replace(/\s+/g, " ").trim(),
-    ]),
-  )
+  return tokens
 }
 
 const root = tokensIn(":root")

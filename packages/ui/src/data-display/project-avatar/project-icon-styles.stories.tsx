@@ -1,7 +1,8 @@
 import { createEffect, createMemo, For, on, onCleanup, onMount, Show, type JSX } from "solid-js"
 import { createStore } from "solid-js/store"
 import { Icon as Glyph } from "../../icons/icon/icon"
-// PMT [261231]: 主题配色拆到 themes 目录，默认主题读取 vulkara 文件。
+// PMT [261231]: 主题配色拆到 themes 目录，默认主题 token 需要合并 base 与 vulkara 两个文件。
+import baseCss from "@vulkara/theme/styles/base.css?raw"
 import themeCss from "@vulkara/theme/styles/themes/vulkara.css?raw"
 import { PROJECT_ICON_FAMILIES, PROJECT_ICON_STYLES, projectIconStyle, type ProjectIconStyle } from "./procedural"
 import "./project-avatar.css"
@@ -77,26 +78,33 @@ const SURFACES = {
 
 // The default theme's tokens for each scheme, so the in-context mocks show both at once whatever the lab shows.
 function themeVariables(selectors: readonly string[]) {
-  const css = themeCss.replace(/\/\*[\s\S]*?\*\//g, "")
+  // PMT [261231]: 主题色在 themes/vulkara.css，色板与结构在 base.css，两块都要取。
+  const css = `${baseCss}\n${themeCss}`.replace(/\/\*[\s\S]*?\*\//g, "")
   const declarations = new Map<string, string>()
 
   for (const selector of selectors) {
-    const start = css.indexOf(`${selector} {`)
+    let from = 0
 
-    if (start === -1) continue
-    let depth = 0
-    let end = start
+    while (from < css.length) {
+      const start = css.indexOf(`${selector} {`, from)
 
-    for (let i = css.indexOf("{", start); i < css.length; i++) {
-      if (css[i] === "{") depth++
-      else if (css[i] === "}" && --depth === 0) {
-        end = i
-        break
+      if (start === -1) break
+      from = start + 1
+
+      let depth = 0
+      let end = start
+
+      for (let i = css.indexOf("{", start); i < css.length; i++) {
+        if (css[i] === "{") depth++
+        else if (css[i] === "}" && --depth === 0) {
+          end = i
+          break
+        }
       }
-    }
 
-    for (const match of css.slice(start, end).matchAll(/--(v2-[\w-]+)\s*:\s*([^;]+);/g)) {
-      declarations.set(match[1]!, match[2]!.replace(/\s+/g, " ").trim())
+      for (const match of css.slice(start, end).matchAll(/--(v2-[\w-]+)\s*:\s*([^;]+);/g)) {
+        declarations.set(match[1]!, match[2]!.replace(/\s+/g, " ").trim())
+      }
     }
   }
 

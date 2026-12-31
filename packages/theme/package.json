@@ -26,6 +26,7 @@
     "./package.json": "./package.json",
     ".": "./src/index.ts",
     "./styles": "./src/styles/index.css",
+    "./styles/base.css": "./src/styles/base.css",
     "./styles/themes/*": "./src/styles/themes/*"
   },
   "scripts": {
