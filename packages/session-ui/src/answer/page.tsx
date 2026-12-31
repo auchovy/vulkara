@@ -3019,7 +3019,6 @@ function PromptReference(props: { file: SessionUserAttachmentReference }) {
         type="button"
         data-slot="user-message-attachment"
         data-type="file"
-        data-clickable={messageActions.actions?.openReference ? "true" : undefined}
         onClick={() => messageActions.actions?.openReference?.(props.file)}
       >
         <span data-slot="user-message-attachment-file">

@@ -277,10 +277,7 @@
   font: inherit;
   text-align: center;
   color: inherit;
-  cursor: default;
-}
-
-.answer-scope [data-slot="user-message-attachment"][data-type="file"][data-clickable] {
+  /* PMT [261231]: 卡片可点击打开文件，悬停显示手型手势。 */
   cursor: pointer;
 }
 
