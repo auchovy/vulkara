@@ -1,6 +1,8 @@
 import { createMemo, createResource, type Accessor } from "solid-js"
 import type { ColorScheme } from "@vulkara/ui/theme/context"
 import { useTheme } from "@vulkara/ui/theme/context"
+// PMT [261231]: 主题可切换，外观设置暴露主题下拉选项。
+import { THEME_IDS, type ThemeId } from "@vulkara/ui/theme"
 import { type ReduceMotion, useSettings } from "@/settings/model"
 import { usePlatform } from "@/runtime/platform/platform"
 import { desktopZoomLevels, type DesktopZoomLevel } from "@/shell/commands/desktop-menu"
@@ -66,6 +68,12 @@ export function createAppearanceSettingsController() {
   const theme = useTheme()
 
   return {
+    // PMT [261231]: 主题切换配置项，读当前主题并可切换持久化。
+    theme: {
+      options: THEME_IDS,
+      current: theme.themeId,
+      select: (value: ThemeId) => theme.setThemeId(value),
+    },
     scheme: {
       current: theme.colorScheme,
       select: (value: ColorScheme) => theme.setColorScheme(value),

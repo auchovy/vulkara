@@ -87,6 +87,13 @@ export const clientSettings: Entry<SettingsRootTab>[] = [
     target: "settings-color-scheme",
     keywords: "dark mode light mode system",
   },
+  // PMT [261231]: 主题切换配置项的设置搜索入口。
+  {
+    tab: "appearance",
+    label: "settings.appearance.row.theme.title",
+    target: "settings-theme",
+    keywords: "theme vulkara appearance",
+  },
   {
     tab: "appearance",
     label: "settings.general.row.uiFont.title",

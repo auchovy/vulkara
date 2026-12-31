@@ -55,6 +55,9 @@ export const dict = {
   "theme.scheme.system": "System",
   "theme.scheme.light": "Light",
   "theme.scheme.dark": "Dark",
+  // PMT [261231]: 主题可切换配置项的名称文案。
+  "theme.name.vulkara": "Vulkara",
+  "theme.name.vulkara-v2": "Vulkara v2",
 
   "command.project.open": "Open project",
   "command.project.copyID": "Copy Project ID",
@@ -1030,6 +1033,9 @@ export const dict = {
   "settings.appearance.row.reduceMotion.never": "Never",
   "settings.appearance.row.fontSize.title": "Font size",
   "settings.appearance.row.fontSize.description": "Change the text size of conversation content",
+  // PMT [261231]: 主题切换配置项的标题与说明。
+  "settings.appearance.row.theme.title": "Theme",
+  "settings.appearance.row.theme.description": "Choose the interface theme",
   "settings.appearance.font.default": "Default",
   "settings.appearance.font.monospace": "Monospace",
   "settings.notifications.description": "Choose when to receive notifications and hear sounds",

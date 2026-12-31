@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test"
 
 const css = (
-  await Bun.file(new URL("./styles/theme.css", import.meta.url)).text()
+  // PMT [261231]: 主题配色拆到 themes 目录，测试读取 vulkara 主题文件。
+  await Bun.file(new URL("./styles/themes/vulkara.css", import.meta.url)).text()
 ).replace(/\/\*[\s\S]*?\*\//g, "")
 
 function tokensIn(selector: string): Record<string, string> {

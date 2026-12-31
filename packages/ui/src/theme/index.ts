@@ -1,3 +1,2 @@
-export { DEFAULT_THEME_ID, withAlpha, type HexColor } from "@vulkara/theme"
-
+export { DEFAULT_THEME_ID, THEME_IDS, isThemeId, withAlpha, type HexColor, type ThemeId } from "@vulkara/theme"
 export { ThemeProvider, useTheme, type ColorScheme } from "./context"

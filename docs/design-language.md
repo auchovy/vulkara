@@ -16,7 +16,7 @@
 
 | 层 | 例子 | 谁能用 |
 | --- | --- | --- |
-| 原始色 | `--v2-grey-300`、`--v2-red-800`、`--v2-alpha-dark-8` | 只有 `packages/theme/src/styles/theme.css` |
+| 原始色 | `--v2-grey-300`、`--v2-red-800`、`--v2-alpha-dark-8` | 只有 `packages/theme/src/styles/themes/` |
 | 语义色 | `--v2-text-text-base`、`--v2-background-bg-layer-02`、`--v2-state-fg-danger` | 所有组件 |
 | 组件变量 | `--menu-v2-fg`、`--composer-code-block-surface` | 同组件的样式表内部 |
 
@@ -31,7 +31,7 @@
 
 禁止在组件里出现 `rgba()`、`#rrggbb`、`hsl()` 字面量。需要新透明度时用 `color-mix(in srgb, var(--v2-grey-1100) 8%, transparent)` 这类基于已有色的写法，而不是新造一个颜色。
 
-> 组件样式内的字面颜色已清理：样式表只引用语义 token；`mask-image` 渐变里的 `#000`/半透明黑是遮罩，不是配色。`packages/theme/src/styles/theme.css` 是唯一包含主题颜色值的文件，Vulkara 主题由它静态定义，运行时不再注入第二份主题 token。`app/src/knowledge/workspace/workspace.css` 仍有少量既有 `palette-direct` 分类色，改动该文件时顺手收口。
+> 组件样式内的字面颜色已清理：样式表只引用语义 token；`mask-image` 渐变里的 `#000`/半透明黑是遮罩，不是配色。`packages/theme/src/styles/themes/` 下的主题文件是唯一包含主题颜色值的地方，每个主题一个文件（`vulkara.css`、`vulkara-v2.css`），由 `data-theme` 选择生效，运行时不再注入第二份主题 token。`app/src/knowledge/workspace/workspace.css` 仍有少量既有 `palette-direct` 分类色，改动该文件时顺手收口。
 
 ## 3. 材质：浮层只有一种配方
 

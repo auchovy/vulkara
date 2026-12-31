@@ -42,11 +42,16 @@ describe("theme preload", () => {
     },
   )
 
-  test("ignores a stored theme id", () => {
+  // PMT [261231]: 主题可配置切换：读取已存的主题 id，未知名回退默认 vulkara-v2。
+  test("uses a stored theme id and falls back to the default for unknown ids", () => {
+    localStorage.setItem("vulkara-theme-id", "vulkara")
+    run()
+
+    expect(document.documentElement.dataset.theme).toBe("vulkara")
+
     localStorage.setItem("vulkara-theme-id", "nightowl")
     run()
 
-    // PMT [261231]: 默认主题改为 vulkara-v2。
     expect(document.documentElement.dataset.theme).toBe("vulkara-v2")
     expect(document.getElementById("vulkara-theme-preload")).toBeNull()
   })

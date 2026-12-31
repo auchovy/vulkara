@@ -17,6 +17,12 @@ const schemeOptions = [
   { value: "system", label: "theme.scheme.system", icon: "monitor" },
 ] as const
 
+// PMT [261231]: 主题可切换的选项，名称走 i18n。
+const themeOptions = [
+  { value: "vulkara" as const, label: "theme.name.vulkara" as const },
+  { value: "vulkara-v2" as const, label: "theme.name.vulkara-v2" as const },
+]
+
 const reduceMotionOptions = [
   { value: "system" as const, label: "settings.appearance.row.reduceMotion.system" as const },
   { value: "always" as const, label: "settings.appearance.row.reduceMotion.always" as const },
@@ -102,6 +108,24 @@ export const SettingsAppearance: Component = () => {
               )}
             </For>
           </div>
+          {/* PMT [261231]: 主题切换配置项，可在 vulkara 与 vulkara-v2 间切换。 */}
+          <SettingsList>
+            <SettingsRow
+              title={language.t("settings.appearance.row.theme.title")}
+              description={language.t("settings.appearance.row.theme.description")}
+            >
+              <Select
+                data-action="settings-theme"
+                options={themeOptions}
+                current={themeOptions.find((option) => option.value === appearance.theme.current())}
+                placement="bottom-end"
+                gutter={6}
+                value={(option) => option.value}
+                label={(option) => language.t(option.label)}
+                onSelect={(option) => option && appearance.theme.select(option.value)}
+              />
+            </SettingsRow>
+          </SettingsList>
         </div>
 
         <div class="settings-section">

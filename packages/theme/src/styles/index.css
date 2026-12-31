@@ -1,1 +1,3 @@
-@import "./theme.css";
+/* PMT [261231]: 主题配色拆分到 themes 目录，每个主题一个独立文件。 */
+@import "./themes/vulkara.css";
+@import "./themes/vulkara-v2.css";

@@ -94,6 +94,9 @@ export const dict = {
   "theme.scheme.system": "跟随系统",
   "theme.scheme.light": "浅色",
   "theme.scheme.dark": "深色",
+  // PMT [261231]: 主题可切换配置项的名称文案。
+  "theme.name.vulkara": "Vulkara",
+  "theme.name.vulkara-v2": "Vulkara v2",
 
   "command.project.open": "打开项目",
 
@@ -1239,6 +1242,9 @@ export const dict = {
   "settings.appearance.row.reduceMotion.never": "不减少",
   "settings.appearance.row.fontSize.title": "正文字号",
   "settings.appearance.row.fontSize.description": "调整对话正文的文字大小",
+  // PMT [261231]: 主题切换配置项的标题与说明。
+  "settings.appearance.row.theme.title": "主题",
+  "settings.appearance.row.theme.description": "选择界面主题",
   "settings.general.row.followUpBehavior.title": "后续消息行为",
   "settings.general.row.followUpBehavior.description":
     "选择将后续消息加入队列还是引导当前轮次。使用 {{keybind}} 切换。",

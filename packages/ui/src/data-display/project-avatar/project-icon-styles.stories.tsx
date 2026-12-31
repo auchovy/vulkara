@@ -1,7 +1,8 @@
 import { createEffect, createMemo, For, on, onCleanup, onMount, Show, type JSX } from "solid-js"
 import { createStore } from "solid-js/store"
 import { Icon as Glyph } from "../../icons/icon/icon"
-import themeCss from "@vulkara/theme/styles/theme.css?raw"
+// PMT [261231]: 主题配色拆到 themes 目录，默认主题读取 vulkara 文件。
+import themeCss from "@vulkara/theme/styles/themes/vulkara.css?raw"
 import { PROJECT_ICON_FAMILIES, PROJECT_ICON_STYLES, projectIconStyle, type ProjectIconStyle } from "./procedural"
 import "./project-avatar.css"
 

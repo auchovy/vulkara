@@ -780,29 +780,6 @@
     --markdown-code-block: #6F6F6F;
     --text-stronger: #171717;
   }
-  /* PMT [261231]: vulkara-v2 的浅色模式以白色为主，覆盖 :root 的暖纸底色与偏棕的 replica 表面。 */
-  :root[data-theme="vulkara-v2"]:not([data-color-scheme="dark"]) {
-    /* PMT [261231]: 浅色模式工作区背景取 rgb(0,0,0)，导航区背景取 rgb(15,15,15)。 */
-    --v2-background-bg-base: rgb(0 0 0);
-    --v2-background-bg-deep: rgb(15 15 15);
-    --v2-background-bg-layer-01: #f5f5f5;
-    --v2-background-bg-layer-02: #ffffff;
-    --v2-background-bg-layer-03: #f5f5f5;
-    --v2-background-bg-layer-04: #e8e8e8;
-    --v2-background-bg-button-neutral: #ffffff;
-    --v2-material-surface-dialog-solid: #f3f3f3;
-    --v2-replica-hover: rgb(0 0 0 / 4%);
-    --v2-replica-hover-strong: rgb(0 0 0 / 6%);
-    --v2-replica-border: rgb(0 0 0 / 12%);
-    --v2-replica-divider: rgb(0 0 0 / 7%);
-    --v2-replica-divider-strong: #dcdcdc;
-    --surface-raised-strong: #ffffff;
-    --surface-raised-strong-hover: #ffffff;
-    --surface-raised-stronger: #ffffff;
-    --surface-raised-stronger-hover: #ffffff;
-    --surface-strong: #ffffff;
-    --surface-raised-stronger-non-alpha: #ffffff;
-  }
   /* Explicit dark mode via data attribute (Storybook toggle, runtime JS) */
   [data-color-scheme="dark"] {
     color-scheme: dark;
@@ -1214,11 +1191,6 @@
     --markdown-image-text: #facffe;
     --markdown-code-block: #A0A0A0;
     --text-stronger: #EDEDED;
-  }
-  /* PMT [261231]: vulkara-v2 深色模式下工作区背景纯黑、导航区背景 rgb(15,15,15)。 */
-  :root[data-theme="vulkara-v2"][data-color-scheme="dark"] {
-    --v2-background-bg-base: rgb(0 0 0);
-    --v2-background-bg-deep: rgb(15 15 15);
   }
 
   @media (min-resolution: 2dppx) {
