@@ -36,7 +36,7 @@ import { IconButton } from "@vulkara/ui/icon-button"
 import { Tooltip } from "@vulkara/ui/tooltip"
 import { TextShimmer } from "@vulkara/ui/text-shimmer"
 import { Spinner, type SpinnerState } from "@vulkara/ui/spinner"
-import { useI18n, type UiI18nOrdinaryKey } from "@vulkara/ui/context/i18n"
+import { useI18n, type UiI18nOrdinaryKey, type UiI18nPluralKey } from "@vulkara/ui/context/i18n"
 import { hasMarkdownSyntax, Markdown } from "../components/markdown"
 import { HighlightedText } from "../components/highlighted-text"
 import { writeClipboard } from "../components/markdown-clipboard"
@@ -263,6 +263,23 @@ const STEP_DONE = {
   tools: "ui.answer.step.done.tools",
 } as const
 
+// PMT [261231]: 步骤完成标题按阶段内计数渲染，例如已执行3个命令、已搜索2个网页。
+const STEP_DONE_COUNTED: Partial<Record<ProcessActivity, UiI18nPluralKey>> = {
+  read: "ui.answer.step.done.read",
+  readImage: "ui.answer.step.done.readImage",
+  search: "ui.answer.step.done.search",
+  edit: "ui.answer.step.done.edit",
+  commands: "ui.answer.step.done.commands",
+  code: "ui.answer.step.done.code",
+  webSearch: "ui.answer.step.done.webSearch",
+  webFetch: "ui.answer.step.done.webFetch",
+  subagents: "ui.answer.step.done.subagents",
+  plan: "ui.answer.step.done.plan",
+  questions: "ui.answer.step.done.questions",
+  memory: "ui.answer.step.done.memory",
+  tools: "ui.answer.step.done.tools",
+}
+
 // PMT ISSUE [261225]: label keys for every activity category shown in the timeline origin hover statistics.
 const STEP_STATS = {
   thinking: "ui.answer.step.stats.thinking",
@@ -437,7 +454,14 @@ const TOOL_NAMES = {
 } satisfies Record<string, UiI18nOrdinaryKey>
 
 /** One category's phrase. Tools with no category of their own are named rather than called "tools". */
-function stepLabel(i18n: ReturnType<typeof useI18n>, kind: ProcessActivity, group: TimelineGroup, done: boolean) {
+function stepLabel(
+  i18n: ReturnType<typeof useI18n>,
+  kind: ProcessActivity,
+  group: TimelineGroup,
+  done: boolean,
+  // PMT [261231]: 完成标题读取该阶段类别的计数，用于"已执行3个命令"这类带数量标题。
+  count?: number,
+) {
   if (kind === "tools" && group.uncategorized.length > 0 && group.uncategorized.length <= 2)
     return i18n.t(done ? "ui.answer.step.done.named" : "ui.answer.step.named", {
       tool: i18n.list(
@@ -450,12 +474,20 @@ function stepLabel(i18n: ReturnType<typeof useI18n>, kind: ProcessActivity, grou
       ),
     })
 
+  // PMT [261231]: 完成步骤带数量时用复数文案，例如"已执行3个命令"、"已搜索2个网页"。
+  if (done && count !== undefined) {
+    const counted = STEP_DONE_COUNTED[kind]
+
+    if (counted) return i18n.plural(counted, count)
+  }
+
   return i18n.t(done ? STEP_DONE[kind] : STEP_LIVE[kind])
 }
 
 /** DSH's closed-group title: the top categories as one past-tense phrase. */
 function processTitle(i18n: ReturnType<typeof useI18n>, group: TimelineGroup) {
-  const labels = group.counts.slice(0, 3).map((item) => stepLabel(i18n, item.kind, group, true))
+  // PMT [261231]: 步骤标题传入该类别在本阶段内的调用次数。
+  const labels = group.counts.slice(0, 3).map((item) => stepLabel(i18n, item.kind, group, true, item.count))
   const first = labels[0]
 
   if (first === undefined) return i18n.t(STEP_DONE.thinking)
