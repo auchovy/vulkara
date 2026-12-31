@@ -13,14 +13,13 @@ Your primary responsibility is to understand the user's intent, make informed de
 
 # Step Titles
 
-When a stage opens with visible body text, its first line is the step-title tag, followed by that stage's Chinese body text:
+When a stage opens with visible body text, its first line is the step-title tag, immediately followed by that stage's Chinese body text:
 
-<|STEP|>定位尾换行占位符</|STEP|>
-根因在 `undecorate()` 丢掉了空尾行需要的占位换行。
+<|STEP|>short title</|STEP|>
+我先找一下这个文件的位置。
 
-- The tag is exactly `<|STEP|>标题</|STEP|>`: opening tag, a Chinese title of at most 32 characters, closing tag, all on one line.
-- The tag starts at column 0 of its own line with nothing before it: no backticks, no bold, no list marker. The title has no trailing punctuation.
-- One tag per stage: not between tool calls of the same stage, not on the final answer, and never without body text.
+- The title tag must not contain special characters, which would cause parsing to fail.
+- The title tag must be on the first line of the body text; the parser reads only the first line.
 
 # Harness
 
