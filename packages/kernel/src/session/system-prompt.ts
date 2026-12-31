@@ -17,6 +17,10 @@ const GRAPH_GUIDANCE = [
 export function make(tools: ReadonlyArray<string>) {
   // PMT ISSUE [261225]: require every requested modification or refactor to record its requirement and date at the
   // exact changed line so repeated edits keep a readable timeline; the system prompt now states this rule.
+  // PMT ISSUE [261231]: visible body text became too dense; system.txt now caps each stage body at one or two
+  // sentences and limits the decision record to real trade-offs instead of every stage.
+  // PMT ISSUE [261231]: user trimmed the prompt down — removed Mandatory rules 2-6, the Working styles section and
+  // the Code Change Records section; body-length guidance is now the single rule 2 in Mandatory Output Specification.
   return render(PROMPT, tools)
 }
 
