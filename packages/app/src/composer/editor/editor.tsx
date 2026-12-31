@@ -32,7 +32,7 @@ import { Tooltip } from "@vulkara/ui/tooltip"
 import { ProgressCircle } from "@vulkara/ui/progress-circle"
 import type { Upload } from "../attachments/uploads"
 import { CommentCard, commentCardTarget, quoteTooltip } from "@vulkara/session-ui/comment-card"
-import { typeLabel } from "@vulkara/session-ui/message-file"
+import { formatBytes, textBytes, typeLabel } from "@vulkara/session-ui/message-file"
 import { Skill } from "@vulkara/schema/skill"
 import { mentionType } from "@vulkara/util/mention"
 import type {
@@ -1017,6 +1017,8 @@ function ComposerAttachments(props: {
             {(attachment) => {
               const image = attachment.mime.startsWith("image/")
               const pasted = attachment.type === "path" ? attachment.pastedText : undefined
+              // PMT [261231]: 粘贴长文本转成的 txt 附件要显示文本大小，让用户看出粘贴内容的体量。
+              const pastedSize = pasted === undefined ? undefined : formatBytes(textBytes(pasted))
               // Restored drafts and history carry image ids only, and path attachments carry no bytes; both load when shown.
               const [url] = createResource(() => image && attachment, props.preview)
               // Read state rather than the resource so loading never suspends; the route boundary would detach the screen and drop editor focus.
@@ -1059,6 +1061,10 @@ function ComposerAttachments(props: {
                           <span data-slot="composer-attachment-file-label">
                             {typeLabel(attachment.filename, attachment.mime, i18n.t("ui.common.file"))}
                           </span>
+                          <Show when={pastedSize}>
+                            {/* PMT [261231]: 粘贴转成 txt 的附件在卡片上显示文本大小。 */}
+                            <span data-slot="composer-attachment-file-size">{pastedSize}</span>
+                          </Show>
                         </div>
                       }
                     >

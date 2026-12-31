@@ -125,3 +125,17 @@ export function typeLabel(filename: string, mime: string, fallback: string) {
 
   return LANGUAGE_NAMES.get(suffix) ?? suffix.toUpperCase()
 }
+
+// PMT [261231]: 粘贴长文本转成的 txt 附件要显示文本大小，这里统一字节数的展示格式。
+export function formatBytes(size: number) {
+  if (size < 1024) return `${size} B`
+
+  if (size < 1024 * 1024) return `${Math.max(1, Math.round(size / 1024))} KB`
+
+  return `${(size / (1024 * 1024)).toFixed(1)} MB`
+}
+
+// PMT [261231]: txt 附件的文本大小按 UTF-8 字节数计算，与落盘的文件大小一致。
+export function textBytes(text: string) {
+  return new TextEncoder().encode(text).byteLength
+}

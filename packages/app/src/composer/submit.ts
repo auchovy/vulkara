@@ -1,7 +1,7 @@
 import { SessionMessage } from "@vulkara/schema/session-message"
 import type { SessionMessageUser } from "@vulkara/client/promise"
 import { createEffect, createSignal, onCleanup, untrack, type Accessor } from "solid-js"
-import type { PromptComment } from "./comment-note"
+import { attachmentReference, type PromptComment } from "./comment-note"
 import type { PromptHistoryComment } from "./history/entry"
 import { isCommentItem, type ContextItem, type Prompt } from "./state"
 import { appendPrompt, clonePrompt, isAttachment, promptLength, serializePrompt } from "./prompt-parts"
@@ -409,9 +409,7 @@ function handoffMessage(value: ComposerSubmission): SessionMessageUser {
     })),
     metadata: {
       displayText: text,
-      attachments: value.prompt.flatMap((part) =>
-        part.type === "path" ? [{ name: part.filename, mime: part.mime, path: part.path }] : [],
-      ),
+      attachments: value.prompt.flatMap((part) => (part.type === "path" ? [attachmentReference(part)] : [])),
       comments: value.context.flatMap((item): PromptComment[] => {
         if (item.type === "quote") return [quoteComment(item)]
 

@@ -1,6 +1,7 @@
 import type { JsonValue, PromptAttachment, SessionMessageInfo, SessionMessageUser } from "@vulkara/client/promise"
 import { parseStepTitle } from "@vulkara/util/step-title"
 import { Option, Schema } from "effect"
+import type { SessionUserAttachmentReference } from "../actions"
 import { changedFileDiff } from "../components/apply-patch-file"
 import {
   currentToolMetadata,
@@ -331,7 +332,10 @@ function reusePayload(previous: NodePayload | undefined, next: NodePayload): Nod
   // over to the other, and an unchecked field read would be a lie.
   switch (next.kind) {
     case "input":
-      return previous.kind === "input" && previous.text === next.text && sameFiles(previous.files, next.files)
+      return previous.kind === "input" &&
+        previous.text === next.text &&
+        sameFiles(previous.files, next.files) &&
+        sameReferences(previous.references, next.references)
         ? previous
         : next
     case "assistant":
@@ -364,6 +368,27 @@ function reusePayload(previous: NodePayload | undefined, next: NodePayload): Nod
         ? previous
         : next
   }
+}
+
+// PMT [261231]: 提示的路径附件列表按值比较，避免每次投影都给气泡重建附件卡片。
+function sameReferences(
+  previous: readonly SessionUserAttachmentReference[] | undefined,
+  next: readonly SessionUserAttachmentReference[] | undefined,
+) {
+  if (previous === next) return true
+
+  if (!previous || !next || previous.length !== next.length) return false
+
+  return previous.every((reference, index) => {
+    const other = next[index]!
+
+    return (
+      reference.name === other.name &&
+      reference.mime === other.mime &&
+      reference.path === other.path &&
+      reference.size === other.size
+    )
+  })
 }
 
 /**
@@ -583,15 +608,48 @@ function turnChanges(nodes: readonly TimelineNode[], turn: number): ChangedFile[
 
 const decodeDisplayText = Schema.decodeUnknownOption(Schema.Struct({ displayText: Schema.String }))
 
+// PMT [261231]: 气泡上方展示用户提示里的路径附件，读取 metadata 里客户端已保存的附件列表。
+const decodePromptAttachments = Schema.decodeUnknownOption(
+  Schema.Struct({
+    attachments: Schema.Array(
+      Schema.Struct({
+        name: Schema.String,
+        mime: Schema.String,
+        path: Schema.String,
+        size: Schema.optionalKey(Schema.Finite),
+      }),
+    ),
+  }),
+)
+
+function promptAttachments(message: SessionMessageUser) {
+  return Option.getOrUndefined(decodePromptAttachments(message.metadata))?.attachments ?? []
+}
+
+// PMT [261231]: 模型可见文本里的 `Attached file: \`path\`` 行不再显示在气泡里，由气泡上方的附件卡片代替。
+function stripAttachmentLines(text: string, references: readonly SessionUserAttachmentReference[]) {
+  if (references.length === 0) return text
+  const lines = new Set(references.map((file) => `Attached file: \`${file.path}\``))
+
+  return text
+    .split("\n")
+    .filter((line) => !lines.has(line))
+    .join("\n")
+    .trim()
+}
+
 /**
  * A cross-session delivery's model-visible text is an envelope shaped for the model, while its `displayText` is the
  * mail header and body a person reads. Only a stamped delivery gets the header: the transcript shows the prompt as it
  * was written everywhere else, including how a quoted or reviewed excerpt reached the model.
  */
 function promptText(message: SessionMessageUser) {
-  if (message.metadata?.delivery === undefined) return message.text
+  const text =
+    message.metadata?.delivery === undefined
+      ? message.text
+      : (Option.getOrUndefined(decodeDisplayText(message.metadata))?.displayText ?? message.text)
 
-  return Option.getOrUndefined(decodeDisplayText(message.metadata))?.displayText ?? message.text
+  return stripAttachmentLines(text, promptAttachments(message))
 }
 
 /**
@@ -698,6 +756,7 @@ export function projectTimeline(
           kind: "input",
           text: promptText(message),
           files: message.files,
+          references: promptAttachments(message),
           agents: message.agents,
           skills: message.skills,
           created: message.time.created,

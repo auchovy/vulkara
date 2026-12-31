@@ -42,7 +42,8 @@ import { HighlightedText } from "../components/highlighted-text"
 import { writeClipboard } from "../components/markdown-clipboard"
 import { UserMessageActions } from "../message/user-message-actions"
 import { agentLabel } from "../message/agent-label"
-import type { SessionUserActions } from "../actions"
+import { formatBytes, typeLabel } from "../components/message-file"
+import type { SessionUserActions, SessionUserAttachmentReference } from "../actions"
 import { File } from "../components/file"
 import { changedFileDiff } from "../components/apply-patch-file"
 import { resolveFileDiff } from "../components/session-diff"
@@ -2844,6 +2845,9 @@ const INPUT_FOLD = { over: 12, show: 8 }
 
 const NO_ATTACHMENTS: readonly PromptAttachment[] = []
 
+// PMT [261231]: 没有路径附件时共享的空列表。
+const NO_REFERENCES: readonly SessionUserAttachmentReference[] = []
+
 const NO_AGENTS: readonly PromptAgentAttachment[] = []
 
 const NO_SKILLS: readonly PromptSkillAttachment[] = []
@@ -2858,6 +2862,8 @@ const NO_SKILLS: readonly PromptSkillAttachment[] = []
 function InputBubble(props: {
   text: string
   attachments?: readonly PromptAttachment[]
+  // PMT [261231]: 路径附件（如粘贴长文本转成的 txt）像图片一样显示在气泡上方。
+  references?: readonly SessionUserAttachmentReference[]
   agents?: readonly PromptAgentAttachment[]
   skills?: readonly PromptSkillAttachment[]
   cacheKey: string
@@ -2875,6 +2881,8 @@ function InputBubble(props: {
   const folded = () => long() && !expanded()
 
   const attachments = () => props.attachments ?? NO_ATTACHMENTS
+  // PMT [261231]: 路径附件作为文件卡片与图片同排在气泡上方。
+  const references = () => props.references ?? NO_REFERENCES
   const pictures = () => attachments().filter((file) => file.mime.startsWith("image/"))
   const links = () => attachments().filter((file) => !file.mime.startsWith("image/") && file.mention === undefined)
   // A file the writer already named in the text keeps its mention there and gets no second link.
@@ -2913,8 +2921,13 @@ function InputBubble(props: {
 
   return (
     <div data-slot="user-message-body" class="flex w-fit max-w-[min(82%,64ch)] flex-col items-end ms-auto">
-      <Show when={pictures().length > 0}>
-        <div data-slot="user-message-attachments" data-pictures={pictures().length}>
+      <Show when={pictures().length > 0 || references().length > 0}>
+        {/* PMT [261231]: 气泡上方的附件（图片与文件卡片）共用同一尺寸阶梯，按总附件数取框。 */}
+        <div
+          data-slot="user-message-attachments"
+          data-attachments={pictures().length + references().length}
+        >
+          <For each={references()}>{(file) => <PromptReference file={file} />}</For>
           <For each={pictures()}>{(file) => <PromptPicture file={file} />}</For>
         </div>
       </Show>
@@ -2990,6 +3003,36 @@ function InputBubble(props: {
         fork={false}
       />
     </div>
+  )
+}
+
+/** A path attachment the prompt carried: a file chip above the bubble that opens the file when clicked. */
+function PromptReference(props: { file: SessionUserAttachmentReference }) {
+  const i18n = useI18n()
+  const messageActions = useContext(MessageActionsContext)
+
+  // PMT [261231]: 气泡里的路径附件与输入框附件卡片同样式，图标、类型、文本大小竖排居中。
+  // PMT [261231]: 悬停显示完整路径的 Tooltip，与输入框附件卡片一致。
+  return (
+    <Tooltip value={props.file.path} placement="top" contentClass="break-all">
+      <button
+        type="button"
+        data-slot="user-message-attachment"
+        data-type="file"
+        data-clickable={messageActions.actions?.openReference ? "true" : undefined}
+        onClick={() => messageActions.actions?.openReference?.(props.file)}
+      >
+        <span data-slot="user-message-attachment-file">
+          <FileIcon node={{ path: props.file.path, type: "file" }} />
+          <span data-slot="user-message-attachment-label">
+            {typeLabel(props.file.name, props.file.mime, i18n.t("ui.common.file"))}
+          </span>
+          <Show when={props.file.size !== undefined}>
+            <span data-slot="user-message-attachment-size">{formatBytes(props.file.size!)}</span>
+          </Show>
+        </span>
+      </button>
+    </Tooltip>
   )
 }
 
@@ -3070,6 +3113,7 @@ function Payload(props: {
         <InputBubble
           text={props.payload.text}
           attachments={props.payload.files}
+          references={props.payload.references}
           agents={props.payload.agents}
           skills={props.payload.skills}
           cacheKey={props.cacheKey}

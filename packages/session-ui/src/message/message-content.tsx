@@ -50,7 +50,7 @@ import type {
 import type { SessionUserActions, SessionUserAttachmentReference, SessionUserComment } from "../actions"
 import { agentLabel } from "./agent-label"
 import { isInterruptedError } from "../timeline/turn-phase-machine"
-import { attached, typeLabel } from "../components/message-file"
+import { attached, formatBytes, typeLabel } from "../components/message-file"
 import { UserMessageActions } from "./user-message-actions"
 import { writeClipboard } from "../components/markdown-clipboard"
 
@@ -430,6 +430,8 @@ export function CurrentUserMessageDisplay(props: {
               onClick={() => props.actions?.openReference?.(file)}
             >
               {typeLabel(file.name, file.mime, i18n.t("ui.common.file"))}
+              {/* PMT [261231]: 路径附件带文本大小时，在卡片副标题一并显示。 */}
+              {file.size === undefined ? "" : ` · ${formatBytes(file.size)}`}
             </AttachmentCard>
           )}
         </For>

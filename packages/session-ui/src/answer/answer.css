@@ -217,35 +217,103 @@
 }
 
 /* One picture reads as a preview and each extra one steps the frame down, so four still fit a single row. The corner
-   softens with the frame, keeping the same rounded read from a 200px preview down to a 58px chip. */
+   softens with the frame, keeping the same rounded read from a 200px preview down to a 58px chip. PMT [261231]:
+   the step follows every attachment (pictures and file chips together) and carries the file chip's icon and label
+   metrics at the same steps as the composer's attachment card. */
 .answer-scope [data-slot="user-message-attachments"] {
   --prompt-picture-width: 58px;
   --prompt-picture-height: 46px;
   --prompt-picture-radius: var(--radius-sm);
+  --prompt-attachment-icon: 16px;
+  --prompt-attachment-label-size: 11px;
+  --prompt-attachment-label-line: var(--line-height-tight);
+  --prompt-attachment-gap: 2px;
 }
 
-.answer-scope [data-slot="user-message-attachments"][data-pictures="1"] {
+.answer-scope [data-slot="user-message-attachments"][data-attachments="1"] {
   --prompt-picture-width: 200px;
   --prompt-picture-height: 136px;
   --prompt-picture-radius: var(--radius-lg);
+  --prompt-attachment-icon: 32px;
+  --prompt-attachment-label-size: 13px;
+  --prompt-attachment-label-line: var(--line-height-compact);
+  --prompt-attachment-gap: 6px;
 }
 
-.answer-scope [data-slot="user-message-attachments"][data-pictures="2"] {
+.answer-scope [data-slot="user-message-attachments"][data-attachments="2"] {
   --prompt-picture-width: 124px;
   --prompt-picture-height: 84px;
   --prompt-picture-radius: var(--radius-lg);
+  --prompt-attachment-icon: 24px;
+  --prompt-attachment-label-size: 12px;
+  --prompt-attachment-label-line: 16px;
+  --prompt-attachment-gap: 4px;
 }
 
-.answer-scope [data-slot="user-message-attachments"][data-pictures="3"] {
+.answer-scope [data-slot="user-message-attachments"][data-attachments="3"] {
   --prompt-picture-width: 86px;
   --prompt-picture-height: 58px;
   --prompt-picture-radius: var(--radius-md);
+  --prompt-attachment-icon: 20px;
+  --prompt-attachment-label-size: 12px;
+  --prompt-attachment-label-line: 16px;
+  --prompt-attachment-gap: 2px;
 }
 
 .answer-scope [data-slot="user-message-attachment"] {
   width: var(--prompt-picture-width, 58px);
   height: var(--prompt-picture-height, 46px);
   border-radius: var(--prompt-picture-radius, 6px);
+}
+
+/* PMT [261231]: 气泡上方的文件卡片与输入框附件卡片外观一致：图标、类型、文本大小竖排居中。 */
+.answer-scope [data-slot="user-message-attachment"][data-type="file"] {
+  display: block;
+  flex: none;
+  box-sizing: border-box;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: center;
+  color: inherit;
+  cursor: default;
+}
+
+.answer-scope [data-slot="user-message-attachment"][data-type="file"][data-clickable] {
+  cursor: pointer;
+}
+
+.answer-scope [data-slot="user-message-attachment-file"] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--prompt-attachment-gap);
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding-inline: 6px;
+  border-radius: inherit;
+  background: var(--v2-background-bg-layer-02);
+  box-shadow: inset 0 0 0 var(--hairline) var(--v2-border-border-base);
+  color: var(--v2-text-text-muted);
+  font-size: var(--prompt-attachment-label-size);
+  line-height: var(--prompt-attachment-label-line);
+}
+
+.answer-scope [data-slot="user-message-attachment-file"] [data-component="file-icon"] {
+  width: var(--prompt-attachment-icon);
+  height: var(--prompt-attachment-icon);
+  flex: none;
+}
+
+.answer-scope [data-slot="user-message-attachment-file"]
+  :is([data-slot="user-message-attachment-label"], [data-slot="user-message-attachment-size"]) {
+  max-width: calc(100% - 8px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* The loaded-skill caption an @skill mention earns: the server injects the skill body before the prompt text, and

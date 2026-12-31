@@ -16,6 +16,7 @@ import type {
   SkillPart,
 } from "@/composer/state"
 import {
+  attachmentReference,
   formatAttachmentReference,
   formatCommentNote,
   formatNoteComment,
@@ -204,9 +205,7 @@ export function buildPromptRequest(input: BuildPromptRequestInput): PromptReques
   }))
 
   // Like comments, path references reach the model as text and the message UI through metadata.
-  const attachments = input.prompt
-    .filter(isPathAttachment)
-    .map((part) => ({ name: part.filename, mime: part.mime, path: part.path }))
+  const attachments = input.prompt.filter(isPathAttachment).map(attachmentReference)
 
   return {
     text: [

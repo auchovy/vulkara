@@ -244,6 +244,17 @@
   white-space: nowrap;
 }
 
+/* PMT [261231]: 粘贴转成 txt 的附件多一行文本大小，沿用卡片自身的标签字号，超长时同样省略。 */
+[data-slot="composer-attachment-file-size"] {
+  max-width: calc(100% - 8px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--composer-attachment-label-size);
+  line-height: var(--composer-attachment-label-line);
+  color: var(--v2-text-text-muted);
+}
+
 /* The attachment strip and the draft are two rows of one card: the strip ends flush and the draft starts 6px later,
    so they read as one stack instead of two separately padded blocks. */
 [data-slot="composer-content"][data-attachments] [data-component="composer-editor"],

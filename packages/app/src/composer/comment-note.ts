@@ -1,4 +1,5 @@
 import type { SessionMessageUser } from "@vulkara/client/promise"
+import { textBytes } from "@vulkara/session-ui/message-file"
 import { Option, Schema } from "effect"
 import { Persistence } from "@/runtime/persistence/schema"
 import { uuid } from "@vulkara/util/uuid"
@@ -23,9 +24,26 @@ export const PromptAttachmentReference = Persistence.struct({
   name: Schema.String,
   mime: Schema.String,
   path: Schema.String,
+  // PMT [261231]: 粘贴长文本转成的 txt 附件携带文本大小，消息气泡的附件卡片据此显示大小。
+  size: Schema.optional(Schema.Finite),
 })
 
 export type PromptAttachmentReference = typeof PromptAttachmentReference.Type
+
+// PMT [261231]: 把输入框里的路径附件转成随消息保存的引用，粘贴文本转成的 txt 带上文本大小。
+export function attachmentReference(part: {
+  filename: string
+  mime: string
+  path: string
+  pastedText?: string
+}): PromptAttachmentReference {
+  return {
+    name: part.filename,
+    mime: part.mime,
+    path: part.path,
+    ...(part.pastedText !== undefined ? { size: textBytes(part.pastedText) } : {}),
+  }
+}
 
 // Presentation metadata needs a comments list, which prompts from other clients lack; a malformed comment or
 // attachment is skipped rather than discarding the rest.

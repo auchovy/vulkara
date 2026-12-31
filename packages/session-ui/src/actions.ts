@@ -32,6 +32,8 @@ export type SessionUserAttachmentReference = {
   name: string
   mime: string
   path: string
+  // PMT [261231]: 粘贴长文本转成的 txt 附件携带文本大小，气泡上的附件卡片据此显示大小。
+  size?: number
 }
 
 export type SessionUserActions = {

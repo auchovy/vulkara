@@ -4,6 +4,7 @@ import type {
   PromptSkillAttachment,
   SessionMessageAssistant,
 } from "@vulkara/client/promise"
+import type { SessionUserAttachmentReference } from "../actions"
 
 /** Where a node stands in the group tree, outermost first. Ported from the DSH conversation model. */
 export type GroupTree = "exchange" | "input" | "turn" | "process"
@@ -41,6 +42,8 @@ export type NodePayload =
       readonly kind: "input"
       readonly text: string
       readonly files?: readonly PromptAttachment[]
+      // PMT [261231]: 粘贴长文本转成的 txt 附件以路径附件存在 metadata 里，气泡上方按文件卡片展示。
+      readonly references?: readonly SessionUserAttachmentReference[]
       readonly agents?: readonly PromptAgentAttachment[]
       readonly skills?: readonly PromptSkillAttachment[]
       readonly created: number
