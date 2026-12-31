@@ -215,15 +215,22 @@ const assistant = (
       (item.type === "text" && item.text !== "") ||
       item.type === "tool",
   )
+  const firstTextIndex = message.content.findIndex((part) => part.type === "text" && part.text !== "")
   const content = message.content.flatMap((item, index): Array<AssistantMessage["content"][number]> => {
     if (item.type === "text") {
+      const body = parseStepTitle(item.text, false).text.replaceAll("<|STEP|>", "").replaceAll("</|STEP|>", "")
+      // PMT [261231]: 回放里把消息级 stepTitle 重新拼回首行，让后续步骤看到带标签的旁白范例来延续标题格式。
+      const title = message.metadata?.stepTitle
       return [
         {
           // PMT ISSUE [261228]: 旧消息正文里残留的标签一律剥掉，回放只保留纯正文。
           type: "text",
           // PMT ISSUE [261228]: 旧版本写下的 `<|STEP|>…</|STEP|>` 在 message 里原样保留；如果还有没闭合的
           // 裸标签，也一并从历史里抹掉，否则模型会继续照抄它们。
-          text: parseStepTitle(item.text, false).text.replaceAll("<|STEP|>", "").replaceAll("</|STEP|>", ""),
+          text:
+            typeof title === "string" && title !== "" && body !== "" && index === firstTextIndex
+              ? `<|STEP|>${title}</|STEP|>\n${body}`
+              : body,
           // Text can carry provider-bound state (e.g. Gemini thought signatures),
           // which is only replayable against the model that produced it.
           providerMetadata: reuseProviderMetadata ? providerMetadata(providerMetadataKey, item.native) : undefined,

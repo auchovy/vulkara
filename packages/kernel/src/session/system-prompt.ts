@@ -32,6 +32,10 @@ export function make(tools: ReadonlyArray<string>) {
   // stage workload itself and plan the stage count accordingly, without hardcoded counts.
   // PMT [261231]: later-stage narrations dropped the title tag, so any visible body text written while calling
   // tools now counts as a narration and must start with the tag.
+  // PMT [261231]: strict rules made the model skip narration entirely; Step Titles now follows Codex's preamble
+  // pattern — narrate a batch of related tool calls, skip trivial single reads, keep the body to one or two sentences.
+  // PMT [261231]: later-stage narrations still dropped the tag because the replayed history shows them untagged;
+  // the prompt now states the tag is stripped on replay and repeats a tag-only check at the very end.
   return render(PROMPT, tools)
 }
 
