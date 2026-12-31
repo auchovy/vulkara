@@ -21,6 +21,17 @@ export function make(tools: ReadonlyArray<string>) {
   // sentences and limits the decision record to real trade-offs instead of every stage.
   // PMT ISSUE [261231]: user trimmed the prompt down — removed Mandatory rules 2-6, the Working styles section and
   // the Code Change Records section; body-length guidance is now the single rule 2 in Mandatory Output Specification.
+  // PMT [261231]: Step Titles is now narration-driven: the client splits stage groups at each narration and merges
+  // tool calls without one into the current stage. Kept as general staging principles instead of task-specific or
+  // fixed output templates so other kinds of work are not forced into a scripted shape.
+  // PMT [261231]: a cold investigation still wrote tagless body text between most tool calls, so rules now forbid
+  // body text inside a stage and the Harness line only asks for text at real stage switches.
+  // PMT [261231]: without a stage-switch example the model went fully silent and the client fell back to generic
+  // tool labels, so Step Titles now leads the prompt with a task-agnostic example.
+  // PMT [261231]: a complex task collapsed into one stage, so Step Titles now asks the model to assess the task's
+  // stage workload itself and plan the stage count accordingly, without hardcoded counts.
+  // PMT [261231]: later-stage narrations dropped the title tag, so any visible body text written while calling
+  // tools now counts as a narration and must start with the tag.
   return render(PROMPT, tools)
 }
 
