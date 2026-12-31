@@ -20,8 +20,8 @@
 
 ## Change comments
 
-- Every modification or refactor MUST add a `// PMT ISSUE [yyMMdd]: <requirement and reason>` comment immediately above the exact changed code line; never put it only above the enclosing function or file. `yyMMdd` is the date the change is made, for example `// PMT ISSUE [261212]: ...`.
-- The description records the requirement and why the change was made. When the same code is changed again later, add another dated `// PMT ISSUE [yyMMdd]: ...` comment for that change instead of replacing the earlier rationale, so repeated edits keep a readable reason-and-timeline record.
+- Every modification or refactor MUST add a `// PMT [yyMMdd]: <requirement and reason>` comment immediately above the exact changed code line; never put it only above the enclosing function or file. `yyMMdd` is the date the change is made, for example `// PMT [261212]: ...`.
+- The description records the requirement and why the change was made. When the same code is changed again later, add another dated `// PMT [yyMMdd]: ...` comment for that change instead of replacing the earlier rationale, so repeated edits keep a readable reason-and-timeline record.
 - Small fixes, cleanups, and refactors are not exempt.
 
 ## Commits
