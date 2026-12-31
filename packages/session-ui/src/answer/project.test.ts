@@ -142,13 +142,13 @@ describe("answer projection", () => {
     })
   })
 
-  test("recovers a step title left in older message text and strips the tag", () => {
+  test("recovers a leading step title left in older message text and strips the tag", () => {
     const snapshot = projectTimeline([
       user("msg_1", "go", 1),
       assistant(
         "msg_2",
         2,
-        [reasoning("想一下"), text("`<|STEP|>正在搜索代码</|STEP|>`\n先看匹配。"), tool("tool_1", "grep")],
+        [reasoning("想一下"), text("<|STEP|>正在搜索代码</|STEP|>\n先看匹配。"), tool("tool_1", "grep")],
         9,
       ),
     ])
@@ -161,7 +161,8 @@ describe("answer projection", () => {
     })
   })
 
-  test("recovers a step title written mid-way in older message text and strips it", () => {
+  // PMT [261231]: 解析器只认首行标签，正文中段的标签按普通文本保留，不再抽为标题。
+  test("leaves a step title written mid-way in older message text as body text", () => {
     const snapshot = projectTimeline([
       user("msg_1", "go", 1),
       assistant(
@@ -173,10 +174,10 @@ describe("answer projection", () => {
     ])
 
     const groups = [...snapshot.groups.values()]
-    expect(groups.map((group) => group.title)).toEqual(["正在搜索代码", undefined])
+    expect(groups.map((group) => group.title)).toEqual([undefined, undefined])
     expect(snapshot.nodes.get("assistant:msg_2:0")?.payload).toMatchObject({
       kind: "assistant",
-      text: "先看匹配。\n继续。",
+      text: "先看匹配。\n<|STEP|>正在搜索代码</|STEP|>\n继续。",
     })
   })
 

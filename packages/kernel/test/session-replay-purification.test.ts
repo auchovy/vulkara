@@ -98,9 +98,9 @@ test("cross-provider completed turns replay no reasoning and no reasoning-turned
   ])
 })
 
-test("strips a legacy step title from the replayed body instead of replaying the tag", () => {
+test("strips a legacy leading step title from the replayed body instead of replaying the tag", () => {
   // PMT ISSUE [261228]: 回放里带着标签会让模型照抄，续写时再补一个标题，正文于是出现重复的 STEP 标签。
-  const messages = toLLMMessages([assistant("legacy", [text("`<|STEP|>检查代码</|STEP|>`\n正文")])], model)
+  const messages = toLLMMessages([assistant("legacy", [text("<|STEP|>检查代码</|STEP|>\n正文")])], model)
 
   expect(messages[0]?.content).toEqual([{ type: "text", text: "正文", providerMetadata: undefined }])
 })
@@ -112,7 +112,7 @@ test("strips a legacy step title written mid-text from the replayed body", () =>
   )
 
   expect(messages[0]?.content).toEqual([
-    { type: "text", text: "先看匹配。\n正文", providerMetadata: undefined },
+    { type: "text", text: "先看匹配。\n检查代码\n正文", providerMetadata: undefined },
   ])
 })
 

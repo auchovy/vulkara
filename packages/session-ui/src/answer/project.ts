@@ -824,7 +824,7 @@ export function projectTimeline(
         const parsed = parseStepTitle(content.text, false)
         const text = parsed.text
 
-        // Older messages can still carry the model's tag in any text block; recover its title and strip it.
+        // PMT [261231]: 解析器只认首行标签，正文里的标签字面量原样保留。
         if (stepTitle === undefined && parsed.title !== undefined && !stepTitles.has(message.id))
           stepTitles.set(message.id, parsed.title)
 

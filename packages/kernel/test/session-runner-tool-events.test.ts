@@ -528,7 +528,8 @@ test("parses a leading step title out of streamed text and emits it with the tex
   })
 })
 
-test("parses a step title written mid-text while streaming", async () => {
+// PMT [261231]: 解析器只认首行标签，正文中段与行内代码包裹的标签都按普通文本输出。
+test("keeps a step title written mid-text as body text while streaming", async () => {
   const { published, publisher } = capture()
   await Effect.runPromise(
     Effect.forEach(
@@ -544,16 +545,17 @@ test("parses a step title written mid-text while streaming", async () => {
     ),
   )
 
-  expect(
-    published.filter((event) => event.type === "session.text.delta").map((event) => event.data),
-  ).toMatchObject([{ delta: "先看匹配。\n继续读取。", stepTitle: "检查配置" }])
+  const deltas = published
+    .filter((event) => event.type === "session.text.delta")
+    .map((event) => event.data as { delta: string; stepTitle?: string })
+  expect(deltas.map((data) => data.delta).join("")).toBe("先看匹配。\n<|STEP|>检查配置</|STEP|>\n继续读取。")
+  expect(deltas.every((data) => data.stepTitle === undefined)).toBe(true)
   expect(published.find((event) => event.type === "session.text.ended.1")?.data).toMatchObject({
-    text: "先看匹配。\n继续读取。",
-    stepTitle: "检查配置",
+    text: "先看匹配。\n<|STEP|>检查配置</|STEP|>\n继续读取。",
   })
 })
 
-test("strips a step title the model wrapped in inline code", async () => {
+test("keeps a step title the model wrapped in inline code as body text", async () => {
   const { published, publisher } = capture()
   await Effect.runPromise(
     Effect.forEach(
@@ -568,12 +570,13 @@ test("strips a step title the model wrapped in inline code", async () => {
     ),
   )
 
-  expect(
-    published.filter((event) => event.type === "session.text.delta").map((event) => event.data),
-  ).toMatchObject([{ delta: "正文", stepTitle: "排查问题" }])
+  const deltas = published
+    .filter((event) => event.type === "session.text.delta")
+    .map((event) => event.data as { delta: string; stepTitle?: string })
+  expect(deltas.map((data) => data.delta).join("")).toBe("`<|STEP|>排查问题</|STEP|>`\n正文")
+  expect(deltas.every((data) => data.stepTitle === undefined)).toBe(true)
   expect(published.find((event) => event.type === "session.text.ended.1")?.data).toMatchObject({
-    text: "正文",
-    stepTitle: "排查问题",
+    text: "`<|STEP|>排查问题</|STEP|>`\n正文",
   })
 })
 
