@@ -24,6 +24,8 @@ export type ContextItem = {
 /** One source a Step injected ahead of the conversation, as the server reported it. */
 export type ContextSource = {
   readonly key: string
+  // PMT [261231]: 与 project.ts 的解码与 identity 对齐，payload 实际携带 layer 层标识。
+  readonly layer?: string
   readonly chars: number
   /** Absent on steps recorded before the transcript captured injected text. */
   readonly text?: string

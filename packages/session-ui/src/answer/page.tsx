@@ -52,7 +52,7 @@ import { localImagePath } from "../components/markdown-image"
 import { DataContext } from "../context/data"
 import { useMarkdown } from "../context/markdown"
 import type { AnswerNavItem, AnswerNavigator } from "./answer-nav"
-import { flowGapPx, projectTimeline, promptLabel } from "./project"
+import { flowGapPx, MEMORY_SAVE_ERROR_KEY, projectTimeline, promptLabel } from "./project"
 import {
   toolActivity,
   toolCommandDescription,
@@ -646,11 +646,10 @@ export function AnswerPage(props: AnswerPageProps) {
       items.push(item)
     }
 
-    if (navCache.size > items.length) {
-      const live = new Set(items.map((item) => item.key))
+    // PMT [261231]: 无论长度是否相等都按 key 差集清理，覆盖等长替换后残留的旧条目。
+    const live = new Set(items.map((item) => item.key))
 
-      for (const key of navCache.keys()) if (!live.has(key)) navCache.delete(key)
-    }
+    for (const key of navCache.keys()) if (!live.has(key)) navCache.delete(key)
 
     return items
   })
@@ -663,6 +662,8 @@ export function AnswerPage(props: AnswerPageProps) {
 
   // A click writes the offset once; that scroll event must not immediately replace the prompt the reader chose.
   let navJump = false
+  // PMT [261231]: 导航跳转的 grace 计时器，需要随重入/卸载清理。
+  let navJumpTimer: ReturnType<typeof setTimeout> | undefined
 
   // The outline sits in the gutter right of the content column. Measuring against the scrollport makes an opened side
   // panel or a narrower window shrink the outline away instead of letting it overlap the answer.
@@ -807,7 +808,14 @@ export function AnswerPage(props: AnswerPageProps) {
   // Every loaded row renders its content. A row that scrolled in therefore never swapped a guessed height for its real
   // one, so the transcript holds its final height from the first frame and switching sessions cannot shift it.
 
-  const lastTurn = () => Math.max(...[...snapshot().turns.keys()])
+  // PMT [261231]: 用 reduce 求最大 turn，避免 turns 为空时 -Infinity 和大数组 spread 风险。
+  const lastTurn = () => {
+    let last = 0
+
+    for (const turn of snapshot().turns.keys()) if (turn > last) last = turn
+
+    return last
+  }
 
   // Turns are numbered by their position in the loaded window, so paging an older page in shifts every existing
   // number. The disclosure state has to be keyed by the row's own key, which survives that shift.
@@ -874,7 +882,12 @@ export function AnswerPage(props: AnswerPageProps) {
 
     const items = navItems()
 
-    if (items.length === 0) return
+    if (items.length === 0) {
+      // PMT [261231]: 没有 outline 项时清掉旧高亮，避免选中项残留。
+      if (navActive() !== undefined) setNavActive(undefined)
+
+      return
+    }
     const frame = root.getBoundingClientRect()
     const header = root.querySelector<HTMLElement>("[data-session-title]")
     const line = frame.top + (header?.getBoundingClientRect().height ?? 0) + NAV_ANCHOR_INSET + 2
@@ -909,18 +922,34 @@ export function AnswerPage(props: AnswerPageProps) {
     root.scrollTop = Math.max(0, top)
     setNavActive(key)
     // A jump that writes no offset (the row is already under the line) fires no scroll event to consume the flag.
-    setTimeout(() => (navJump = false), 200)
+    // PMT [261231]: 记录计时器，重入或卸载时清理，避免旧计时器提前清掉新跳转的标志位。
+    if (navJumpTimer !== undefined) clearTimeout(navJumpTimer)
+    navJumpTimer = setTimeout(() => {
+      navJumpTimer = undefined
+      navJump = false
+    }, 200)
   }
 
-  onMount(() =>
-    props.setNavigator?.({
+  // PMT [261231]: 用 createEffect 跟随 props.setNavigator 变化重新注册，而不是只在挂载时注册一次。
+  createEffect(() => {
+    const register = props.setNavigator
+
+    if (!register) return
+    register({
       items: navItems,
       active: navActive,
       room: navRoom,
       navigate,
-    }),
-  )
-  onCleanup(() => props.setNavigator?.(undefined))
+    })
+    onCleanup(() => register(undefined))
+  })
+
+  // PMT [261231]: 卸载时清掉导航 grace 计时器和 miss 计时器，避免回调写到已销毁的 signal。
+  onCleanup(() => {
+    if (navJumpTimer !== undefined) clearTimeout(navJumpTimer)
+    navJumpTimer = undefined
+    cancelMiss()
+  })
 
   // A settle folds everything the turn did: no row in view and no step the reader opened keeps it open past the answer
   // they were waiting for. The next input still opens the newest turn when the reader chose "on next message".
@@ -973,6 +1002,8 @@ export function AnswerPage(props: AnswerPageProps) {
   // correction holds that screen position while anything above it keeps settling. Waiting for quiet height is what
   // made a short transcript idle on the watchdog and a folding one on the settle window.
   const attemptRestore = () => {
+    // PMT [261231]: 隐藏/非激活视图不执行恢复写入，避免抢走下一次激活的恢复或产生跳转。
+    if (props.active?.() === false) return
     const root = props.viewport?.()
 
     // A cached view reinserted for activation is not attached while the first attempt runs, and detached rows
@@ -1287,9 +1318,14 @@ export function AnswerPage(props: AnswerPageProps) {
 
     if (!root) return false
 
-    const node = [...snapshot().nodes.values()].find((value) =>
-      partID ? value.partID === partID : value.messageID === id,
-    )
+    // PMT [261231]: partID 为空时优先命中 input/assistant 目标行，避免先命中该消息的 tool/reasoning 行。
+    const nodeValues = [...snapshot().nodes.values()]
+    const node = partID
+      ? nodeValues.find((value) => value.partID === partID)
+      : (nodeValues.find(
+          (value) =>
+            value.messageID === id && (value.payload.kind === "input" || value.payload.kind === "assistant"),
+        ) ?? nodeValues.find((value) => value.messageID === id))
 
     if (!node) return false
 
@@ -1310,9 +1346,11 @@ export function AnswerPage(props: AnswerPageProps) {
 
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
-        const row = [...root.querySelectorAll<HTMLElement>("[data-timeline-part-id], [data-message-id]")].find(
-          (element) => (partID ? element.dataset.timelinePartId === partID : element.dataset.messageId === id),
-        )
+        // PMT [261231]: 用属性选择器直查目标行，避免扫描整棵时间线 DOM。
+        const selector = partID
+          ? `[data-timeline-part-id="${CSS.escape(partID)}"]`
+          : `[data-message-id="${CSS.escape(id)}"]`
+        const row = root.querySelector<HTMLElement>(selector)
 
         row?.scrollIntoView?.({ block: "center" })
       }),
@@ -1321,10 +1359,36 @@ export function AnswerPage(props: AnswerPageProps) {
     return true
   }
 
-  onMount(() => props.setReveal?.(reveal))
-  onCleanup(() => props.setReveal?.(undefined))
+  // PMT [261231]: 跟随 props.setReveal 变化重新注册。
+  createEffect(() => {
+    const register = props.setReveal
+
+    if (!register) return
+    register(reveal)
+    onCleanup(() => register(undefined))
+  })
 
   const groupScrollTops = new Map<string, number>()
+
+  // PMT [261231]: 投影里已不存在的行/组/折叠键从展开状态和滚动记忆里剪掉，避免长会话只增不减。
+  createEffect(() => {
+    const liveNodes = new Set(snapshot().nodes.keys())
+    const liveGroups = new Set<string>()
+
+    for (const group of snapshot().groups.values()) {
+      liveGroups.add(group.key)
+
+      for (const item of group.items) if (item.kind === "repeat") liveNodes.add(item.key)
+    }
+
+    for (const key in openRows) if (!liveNodes.has(key)) setOpenRows(key, undefined)
+
+    const liveEntries = new Set(keys())
+
+    for (const key in folded) if (!liveEntries.has(key)) setFolded(key, undefined)
+    for (const key in openGroups) if (!liveGroups.has(key)) setOpenGroups(key, undefined)
+    for (const key of groupScrollTops.keys()) if (!liveGroups.has(key)) groupScrollTops.delete(key)
+  })
 
   const scrollTops: GroupScrollTops = {
     get: (key) => groupScrollTops.get(key),
@@ -1521,6 +1585,8 @@ function FoldRow(props: {
   let seenGroups: readonly string[] | undefined = openingGroups.length > 0 ? openingGroups : undefined
   let freshTimer: number | undefined
   // PMT ISSUE [261228]: tracks the opening beat's timer so an unmounting fold cancels it.
+  // PMT [261231]: rAF id 与 setTimeout id 分开保存，避免混用两个 id 空间导致误取消。
+  let revealFrame: number | undefined
   let revealTimer: number | undefined
   const [freshGroups, setFreshGroups] = createSignal<ReadonlySet<string>>(new Set())
 
@@ -1547,7 +1613,8 @@ function FoldRow(props: {
 
     // PMT ISSUE [261228]: let the working row paint one frame, then release the held steps already carrying their
     // fresh flags so the opening origin's line and dot enter with animation instead of landing drawn.
-    revealTimer = window.requestAnimationFrame(() => {
+    revealFrame = window.requestAnimationFrame(() => {
+      revealFrame = undefined
       revealTimer = window.setTimeout(() => {
         revealTimer = undefined
         markFresh(blocks().flatMap((block) => (block.group ? [block.group] : [])))
@@ -1568,19 +1635,21 @@ function FoldRow(props: {
     const previous = seenGroups
     seenGroups = groups
 
-    if (groups.length <= previous.length || !previous.every((key, index) => groups[index] === key)) return
+    // PMT [261231]: 按 key 集合识别新出现的 step 组，而不是只比较长度与前缀；首组变化视为历史前置，不做动画。
+    if (previous.length > 0 && groups[0] !== previous[0]) return
+    const known = new Set(previous)
+    const fresh = groups.filter((key) => !known.has(key))
 
-    markFresh(groups.slice(previous.length))
+    if (fresh.length > 0) markFresh(fresh)
   })
 
   onCleanup(() => {
     if (freshTimer !== undefined) window.clearTimeout(freshTimer)
     // PMT ISSUE [261228]: drop the opening beat's pending release when the fold unmounts first.
 
-    if (revealTimer !== undefined) {
-      window.cancelAnimationFrame(revealTimer)
-      window.clearTimeout(revealTimer)
-    }
+    // PMT [261231]: 分别用各自正确的取消 API 清理。
+    if (revealFrame !== undefined) window.cancelAnimationFrame(revealFrame)
+    if (revealTimer !== undefined) window.clearTimeout(revealTimer)
   })
 
   return (
@@ -2177,6 +2246,10 @@ function GroupSeat(props: {
   // Follow intent, not an animation: a running group stays at its newest row while content grows, and the reader
   // takes it over simply by scrolling away from the bottom. A settled group never moves on its own.
   const [following, setFollowing] = createSignal(!props.group.closed)
+  // PMT [261231]: group 的 closed 状态变化时同步跟随意图，避免挂载后状态不更新。
+  createEffect(() => {
+    setFollowing(!props.group.closed)
+  })
 
   const stick = () => {
     const element = body
@@ -2373,7 +2446,11 @@ function GroupItemRow(props: {
   // 同 FoldRow：避免编译器把 `&&` 左侧放进 getter 内的 memo()
   const defaultOpen = () => props.view === "verbose" && props.live
 
-  onMount(() => props.hydrate?.())
+  // PMT [261231]: repeat item 的 members 增长时重新补拉，而不是只在挂载时调用一次。
+  createEffect(() => {
+    if (props.item.kind === "repeat") props.item.members.join("\u0000")
+    untrack(() => props.hydrate?.())
+  })
 
   return props.item.kind === "row" ? (
     <Show when={props.snapshot.nodes.get(props.item.key)}>
@@ -2543,30 +2620,30 @@ function NodeRow(props: {
   defaultOpen?: boolean
   leadingThought?: boolean
 }): JSX.Element | null {
-  if (props.node.hidden) return null
-
   const rows = useContext(RowDisclosureContext)
-  const key = props.node.key
 
+  // PMT [261231]: 改为 <Show> 响应式读取 hidden/key，避免组件体一次性读取 props 锁死后续状态变化。
   return (
-    <div
-      data-slot="answer-row"
-      data-kind={props.node.payload.kind}
-      data-message-id={props.node.messageID}
-      data-timeline-part-id={props.node.partID}
-    >
-      <Payload
-        node={props.node}
-        payload={props.node.payload}
-        messageID={props.node.messageID ?? ""}
-        cacheKey={key}
-        view={props.view}
-        live={props.live}
-        leadingThought={props.leadingThought}
-        rowOpen={rows?.open(key) ?? props.defaultOpen}
-        onToggleRow={rows ? (next) => rows.toggle(key, next) : undefined}
-      />
-    </div>
+    <Show when={!props.node.hidden}>
+      <div
+        data-slot="answer-row"
+        data-kind={props.node.payload.kind}
+        data-message-id={props.node.messageID}
+        data-timeline-part-id={props.node.partID}
+      >
+        <Payload
+          node={props.node}
+          payload={props.node.payload}
+          messageID={props.node.messageID ?? ""}
+          cacheKey={props.node.key}
+          view={props.view}
+          live={props.live}
+          leadingThought={props.leadingThought}
+          rowOpen={rows?.open(props.node.key) ?? props.defaultOpen}
+          onToggleRow={rows ? (next) => rows.toggle(props.node.key, next) : undefined}
+        />
+      </div>
+    </Show>
   )
 }
 
@@ -4022,13 +4099,21 @@ function ToolRow(props: {
     copyTimer = window.setTimeout(() => setCopied(false), 1200)
   }
 
-  const input = () => {
+  // PMT [261231]: 大输入每次访问都 JSON.stringify，改为 memo 缓存，避免多次访问重复序列化。
+  const input = createMemo(() => {
     const value = toolInput(props.tool)
 
     return Predicate.isString(value) ? value : JSON.stringify(value, null, 2)
+  })
+
+  // PMT [261231]: 记忆保存失败等内置文案以 i18n key 存在状态里，展示前翻译成当前语言。
+  const errorText = () => {
+    const message = toolError(props.tool)
+
+    return message === MEMORY_SAVE_ERROR_KEY ? i18n.t(message as UiI18nOrdinaryKey) : message
   }
 
-  const output = () => toolOutput(props.tool) ?? toolError(props.tool) ?? ""
+  const output = createMemo(() => toolOutput(props.tool) ?? errorText() ?? "")
 
   const outputLines = createMemo(() => {
     const text = output()
@@ -4052,7 +4137,7 @@ function ToolRow(props: {
   const memoryRow = () => toolActivity(props.tool) === "memory"
 
   const summary = () => {
-    if (failed()) return toolError(props.tool) ?? undefined
+    if (failed()) return errorText() ?? undefined
 
     // PMT ISSUE [261225]: a described command row hides the raw command after the step; the title already says it.
     if (toolCommandDescription(props.tool)) return undefined
@@ -4349,15 +4434,19 @@ function useImageUrl(source: () => { uri: string; mime: string; fallbackPath?: s
     onCleanup(() => controller.abort())
     setBroken(false)
 
+    // With `experimental.media_blob`, a stored image arrives as a `media:<hash>` ref whose bytes live on the server,
+    // not at a local path or in a data URL.
+    const mediaUri = mediaHashFromUri(current.uri)
+    const cachedMedia = mediaUri ? data?.peekMedia?.(current.uri, current.mime) : undefined
+
     if (objectUrl) {
-      URL.revokeObjectURL(objectUrl)
+      // PMT [261231]: 缓存 URL 可能正是之前创建的 object URL，不能吊销正在复用的地址。
+      if (cachedMedia !== objectUrl) URL.revokeObjectURL(objectUrl)
       objectUrl = undefined
     }
 
-    // With `experimental.media_blob`, a stored image arrives as a `media:<hash>` ref whose bytes live on the server,
-    // not at a local path or in a data URL.
-    if (mediaHashFromUri(current.uri)) {
-      const cached = data?.peekMedia?.(current.uri, current.mime)
+    if (mediaUri) {
+      const cached = cachedMedia
 
       if (cached) {
         setUrl(cached)

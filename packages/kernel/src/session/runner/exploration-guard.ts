@@ -12,6 +12,8 @@ export const EXPLORATION_SECOND_WARNING_STEPS = 16
 // PMT ISSUE [261230]: 24 steps is the final warning, not the stop; two grace steps let the model reply before the forced end.
 export const EXPLORATION_FINAL_WARNING_STEPS = 24
 export const EXPLORATION_TERMINATE_STEPS = 26
+// PMT [261231]: 限制已见结果哈希集合的保留数量，避免长会话内存无限增长。
+const SEEN_LIMIT = 1000
 
 // PMT ISSUE [261228]: strengthen warning wording so the model cannot read it as a soft suggestion.
 export const WARNING_NO_PROGRESS =
@@ -83,6 +85,11 @@ export const observe = (state: State, observation: Observation): Action => {
   const hashes = observation.tools.flatMap((tool) => (tool.resultHash === undefined ? [] : [tool.resultHash]))
   const newFacts = hashes.some((hash) => !state.seen.has(hash))
   hashes.forEach((hash) => state.seen.add(hash))
+  // PMT [261231]: seen 只增不减会随长会话无限增长，按插入顺序淘汰最旧的哈希。
+  if (state.seen.size > SEEN_LIMIT) {
+    const oldest = state.seen.values().next().value
+    if (oldest !== undefined) state.seen.delete(oldest)
+  }
   const signature = observation.tools
     .map((tool) => `${tool.fingerprint}:${tool.resultHash ?? ""}`)
     .sort()
@@ -112,6 +119,22 @@ export const observe = (state: State, observation: Observation): Action => {
     return { type: "terminate", text: EXPLORATION_TERMINATED }
   // PMT ISSUE [261228]: only compacting while the step itself made no progress signals an unproductive loop.
   if (observation.compacted && state.noProgress > 0) return { type: "terminate", text: TERMINATED_COMPACTION }
+  // PMT [261231]: 从最高阈值向低判断并补齐更低的已告警标记，避免低阈值未触发时吞掉更高阈值的告警。
+  // PMT ISSUE [261230]: the 24-step threshold warns that the next tool call ends the turn, leaving two steps of grace.
+  if (state.exploration >= EXPLORATION_FINAL_WARNING_STEPS && !state.explorationFinalWarned) {
+    state.explorationFinalWarned = true
+    state.explorationSecondWarned = true
+    state.explorationWarned = true
+    state.warned = true
+    return { type: "warn", text: EXPLORATION_WARNING_FINAL }
+  }
+  // PMT ISSUE [261228]: the 16-step threshold is a plain warning, not terminate or FINAL WARNING.
+  if (state.exploration >= EXPLORATION_SECOND_WARNING_STEPS && !state.explorationSecondWarned) {
+    state.explorationSecondWarned = true
+    state.explorationWarned = true
+    state.warned = true
+    return { type: "warn", text: EXPLORATION_WARNING_SECOND }
+  }
   // PMT ISSUE [261228]: the 8-step exploration warning takes priority and marks no-progress as warned too so one step never emits two warnings.
   if (state.exploration >= EXPLORATION_WARNING_STEPS && !state.explorationWarned) {
     state.explorationWarned = true
@@ -120,20 +143,7 @@ export const observe = (state: State, observation: Observation): Action => {
   }
   if ((state.noProgress >= WARNING_STEPS || state.repeatStreak >= REPEAT_LIMIT) && !state.warned) {
     state.warned = true
-    if (state.exploration >= EXPLORATION_WARNING_STEPS) state.explorationWarned = true
     return { type: "warn", text: WARNING_NO_PROGRESS }
-  }
-  // PMT ISSUE [261228]: the 16-step threshold is a plain warning, not terminate or FINAL WARNING.
-  if (state.exploration >= EXPLORATION_SECOND_WARNING_STEPS && !state.explorationSecondWarned) {
-    state.explorationSecondWarned = true
-    state.warned = true
-    return { type: "warn", text: EXPLORATION_WARNING_SECOND }
-  }
-  // PMT ISSUE [261230]: the 24-step threshold warns that the next tool call ends the turn, leaving two steps of grace.
-  if (state.exploration >= EXPLORATION_FINAL_WARNING_STEPS && !state.explorationFinalWarned) {
-    state.explorationFinalWarned = true
-    state.warned = true
-    return { type: "warn", text: EXPLORATION_WARNING_FINAL }
   }
   return { type: "none" }
 }

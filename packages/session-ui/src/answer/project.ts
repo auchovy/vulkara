@@ -1,4 +1,10 @@
-import type { JsonValue, PromptAttachment, SessionMessageInfo, SessionMessageUser } from "@vulkara/client/promise"
+import type {
+  JsonValue,
+  PromptAttachment,
+  PromptMention,
+  SessionMessageInfo,
+  SessionMessageUser,
+} from "@vulkara/client/promise"
 import { parseStepTitle } from "@vulkara/util/step-title"
 import { Option, Schema } from "effect"
 import type { SessionUserAttachmentReference } from "../actions"
@@ -98,6 +104,20 @@ const decodeContext = Schema.decodeUnknownOption(
 
 const decodeStoredSources = Schema.decodeUnknownOption(Schema.Array(contextSource))
 
+// PMT [261231]: 每帧对全部历史 assistant 文本重跑 parseStepTitle 是投影热路径，按 content 对象缓存并在 text 变化时失效。
+const stepTitleByContent = new WeakMap<object, { text: string; parsed: ReturnType<typeof parseStepTitle> }>()
+
+function parseStepTitleCached(content: { readonly text: string }) {
+  const cached = stepTitleByContent.get(content)
+
+  if (cached && cached.text === content.text) return cached.parsed
+
+  const parsed = parseStepTitle(content.text, false)
+  stepTitleByContent.set(content, { text: content.text, parsed })
+
+  return parsed
+}
+
 function stepTitleOf(message: SessionMessageInfo) {
   const title = Option.getOrUndefined(decodeString(message.metadata?.stepTitle))
 
@@ -108,6 +128,9 @@ function stepTitleOf(message: SessionMessageInfo) {
   return value === "" ? undefined : value
 }
 
+// PMT [261231]: 记忆保存失败的用户可见文案走 i18n key，渲染层翻译，不再在纯模块里硬编码中文。
+export const MEMORY_SAVE_ERROR_KEY = "ui.answer.tool.memorySaveFailed"
+
 /** Decodes the sources a host read on demand for one Step, whose stored rows kept only digests. */
 export const decodeContextSources = (input: readonly JsonValue[] | undefined) =>
   Option.getOrUndefined(decodeStoredSources(input))
@@ -115,26 +138,27 @@ export const decodeContextSources = (input: readonly JsonValue[] | undefined) =>
 const EMPTY_CONTEXT: readonly ContextSource[] = []
 
 // Decoding every history message on each re-projection is the transcript's dominant cost on a long
-// session. The decoded context lives on `metadata`, which a streamed delta never replaces, so one
-// WeakMap entry per metadata object removes the repeated work without holding anything alive.
-const contextByMetadata = new WeakMap<object, readonly ContextSource[]>()
+// session. Solid's store reconciles by value and mutates fields in place, so the cache also records the
+// raw context array reference and re-decodes when it changes. PMT [261231]: 缓存需随元数据变化失效。
+const contextByMetadata = new WeakMap<object, { raw: JsonValue; sources: readonly ContextSource[] }>()
 
 /** Context the Step injected ahead of the conversation, as its assistant message recorded it. */
 function injectedContext(message: SessionMessageInfo) {
   const metadata = message.metadata
+  const raw = metadata?.context
 
-  if (!metadata) return undefined
+  if (!metadata || raw === undefined) return undefined
 
   const cached = contextByMetadata.get(metadata)
 
-  if (cached) return cached.length === 0 ? undefined : cached
+  if (cached && cached.raw === raw) return cached.sources.length === 0 ? undefined : cached.sources
 
   // Memory reaches the transcript as its own settled row, so it is not also a context change here.
   const sources = (Option.getOrUndefined(decodeContext(message))?.metadata.context ?? EMPTY_CONTEXT).filter(
     (source) => source.key !== "memory",
   )
 
-  contextByMetadata.set(metadata, sources)
+  contextByMetadata.set(metadata, { raw, sources })
 
   return sources.length === 0 ? undefined : sources
 }
@@ -175,7 +199,20 @@ type NoticeCopy = {
   }[]
 }
 
-const noticeByMessage = new WeakMap<SessionMessageInfo, NoticeCopy | null>()
+// PMT [261231]: 消息对象会被 store 原地更新，缓存必须校验其依赖字段，避免内容变化后仍返回旧 notice。
+const noticeByMessage = new WeakMap<
+  SessionMessageInfo,
+  {
+    text: string | undefined
+    description: string | undefined
+    revert: unknown
+    notice: unknown
+    source: unknown
+    title: unknown
+    memories: unknown
+    copy: NoticeCopy | null
+  }
+>()
 
 /**
  * Notice copy, or undefined when the message carries none (so its type tag never reaches the reader).
@@ -183,12 +220,34 @@ const noticeByMessage = new WeakMap<SessionMessageInfo, NoticeCopy | null>()
  * reader expands, so the row keeps it instead of flattening it into the truncated summary.
  */
 function noticeCopy(message: SessionMessageInfo) {
+  const metadata = message.metadata
   const cached = noticeByMessage.get(message)
+  const text = "text" in message ? message.text : undefined
+  const description = "description" in message ? message.description : undefined
 
-  if (cached !== undefined) return cached ?? undefined
+  if (
+    cached &&
+    cached.text === text &&
+    cached.description === description &&
+    cached.revert === metadata?.revert &&
+    cached.notice === metadata?.notice &&
+    cached.source === metadata?.source &&
+    cached.title === metadata?.title &&
+    cached.memories === metadata?.memories
+  )
+    return cached.copy ?? undefined
 
   const copy = computeNoticeCopy(message)
-  noticeByMessage.set(message, copy ?? null)
+  noticeByMessage.set(message, {
+    text,
+    description,
+    revert: metadata?.revert,
+    notice: metadata?.notice,
+    source: metadata?.source,
+    title: metadata?.title,
+    memories: metadata?.memories,
+    copy: copy ?? null,
+  })
 
   return copy
 }
@@ -332,10 +391,13 @@ function reusePayload(previous: NodePayload | undefined, next: NodePayload): Nod
   // over to the other, and an unchecked field read would be a lie.
   switch (next.kind) {
     case "input":
+      // PMT [261231]: 输入气泡还需比较 @ 引用（agents/skills）与路径附件（references），避免内容变化后仍复用旧 payload。
       return previous.kind === "input" &&
         previous.text === next.text &&
         sameFiles(previous.files, next.files) &&
-        sameReferences(previous.references, next.references)
+        sameReferences(previous.references, next.references) &&
+        sameMentions(previous.agents, next.agents) &&
+        sameMentions(previous.skills, next.skills)
         ? previous
         : next
     case "assistant":
@@ -346,14 +408,16 @@ function reusePayload(previous: NodePayload | undefined, next: NodePayload): Nod
         ? previous
         : next
     case "tool":
-      // The tool record is the row's state; a different record is a different row.
-      return previous.kind === "tool" && previous.tool === next.tool ? previous : next
+      // PMT [261231]: 工具状态可能被原地更新，按引用比较会吞掉流式进度；改为比较渲染依赖的字段值。
+      return previous.kind === "tool" && sameTool(previous.tool, next.tool) ? previous : next
     case "notice":
+      // PMT [261231]: 记忆结算行的卡片内容在 memories 里，漏比它会残留旧记忆列表。
       return previous.kind === "notice" &&
         previous.text === next.text &&
         previous.detail === next.detail &&
         previous.notice === next.notice &&
-        sameWake(previous.wake, next.wake)
+        sameWake(previous.wake, next.wake) &&
+        sameMemories(previous.memories, next.memories)
         ? previous
         : next
     case "context":
@@ -411,6 +475,82 @@ function sameFileSource(previous: PromptAttachment["source"], next: PromptAttach
   if (previous.type === "uri") return next.type === "uri" && previous.uri === next.uri
 
   return next.type === "inline"
+}
+
+// PMT [261231]: @ 引用的 agents/skills 按值比较，偏移或文本变化时输入气泡要重建。
+type MentionLike = { readonly name: string; readonly id?: string; readonly text?: string; readonly mention?: PromptMention }
+
+function sameMention(previous: PromptMention | undefined, next: PromptMention | undefined) {
+  if (previous === next) return true
+
+  if (!previous || !next) return false
+
+  return previous.start === next.start && previous.end === next.end && previous.text === next.text
+}
+
+function sameMentions(previous: readonly MentionLike[] | undefined, next: readonly MentionLike[] | undefined) {
+  if (previous === next) return true
+
+  if (!previous || !next || previous.length !== next.length) return false
+
+  return previous.every((item, index) => {
+    const other = next[index]!
+
+    return (
+      item.name === other.name &&
+      item.id === other.id &&
+      item.text === other.text &&
+      sameMention(item.mention, other.mention)
+    )
+  })
+}
+
+// PMT [261231]: 记忆卡片按值比较，memories 变化时通知行必须重建。
+type MemoryLike = {
+  readonly text?: string
+  readonly tags?: readonly string[]
+  readonly scope?: string
+  readonly topic?: readonly string[]
+  readonly hash?: string
+}
+
+function sameMemories(previous: readonly MemoryLike[] | undefined, next: readonly MemoryLike[] | undefined) {
+  if (previous === next) return true
+
+  if (!previous || !next || previous.length !== next.length) return false
+
+  return previous.every((item, index) => {
+    const other = next[index]!
+
+    return (
+      item.text === other.text &&
+      item.scope === other.scope &&
+      item.hash === other.hash &&
+      sameStrings(item.tags ?? [], other.tags ?? []) &&
+      sameStrings(item.topic ?? [], other.topic ?? [])
+    )
+  })
+}
+
+// PMT [261231]: 工具行按值比较渲染依赖字段，避免用引用相等时原地更新吞掉流式进度。
+function sameTool(previous: ToolContent, next: ToolContent) {
+  if (previous === next) return true
+
+  return (
+    previous.id === next.id &&
+    previous.name === next.name &&
+    previous.icon === next.icon &&
+    previous.executed === next.executed &&
+    sameJson(previous.state, next.state)
+  )
+}
+
+function sameJson(left: unknown, right: unknown) {
+  if (left === right) return true
+
+  if (left === undefined || right === undefined) return false
+
+  return JSON.stringify(left) === JSON.stringify(right)
 }
 
 /**
@@ -688,6 +828,8 @@ export function projectTimeline(
     if (current) return current
     current = { turn: drafts.length + 1, nodes: [], startedAt }
     drafts.push(current)
+    // PMT [261231]: 每个 turn 的首个注入是它自己的基线，跨 turn 必须重置，否则基线 change 行会丢失。
+    injected = undefined
 
     return current
   }
@@ -748,6 +890,8 @@ export function projectTimeline(
       if (!current || current.idle) {
         current = { turn: drafts.length + 1, nodes: [], startedAt: message.time.created }
         drafts.push(current)
+        // PMT [261231]: 新 turn 重新计算注入基线。
+        injected = undefined
       }
 
       push(
@@ -822,6 +966,8 @@ export function projectTimeline(
 
         drafts.push(segment)
         current = segment
+        // PMT [261231]: wake 段是新的 turn，重置注入基线。
+        injected = undefined
         push(segment, { kind: "notice", ...copy, wake }, `notice:${message.id}`, message.id, "turn")
 
         continue
@@ -880,7 +1026,8 @@ export function projectTimeline(
     for (const content of message.content) {
       if (content.type === "text") {
         const ordinal = ordinals.text++
-        const parsed = parseStepTitle(content.text, false)
+        // PMT [261231]: 走按 content 缓存的解析，避免每帧重解析全部历史正文。
+        const parsed = parseStepTitleCached(content)
         const text = parsed.text
 
         // PMT [261231]: 解析器只认首行标签，正文里的标签字面量原样保留。
@@ -917,7 +1064,8 @@ export function projectTimeline(
         continue
       }
 
-      if (content.name === "execute") {
+      // PMT [261231]: execute 判断去 vulkara_ 前缀，和其他工具名归一化一致。
+      if (toolLabel(content.name) === "execute") {
         const calls = executeToolCalls(currentToolMetadata(content))
         let saves = 0
         let script = false
@@ -1009,18 +1157,26 @@ export function projectTimeline(
 
   const groups = new Map<string, TimelineGroup>()
   const entries: TimelineEntry[] = []
+  // PMT [261231]: 被丢弃的 context notice 先在全局 nodes 里标记，最后统一过滤掉，避免逐个 indexOf/splice 的 O(n²)。
+  const droppedNoticeKeys = new Set<string>()
 
   for (const draft of drafts) {
     // A context change reaches the transcript twice: as the tagged notice row the model read, and as the
     // structured sources the Step reported. They describe one event, so the sources row is the single place
     // to read it; the notice row is dropped instead of stacking a second "context change" above it.
     const contextNode = draft.nodes.find((node) => node.payload.kind === "context")
+    const contextNotices =
+      contextNode === undefined
+        ? []
+        : draft.nodes.filter((entry) => entry.payload.kind === "notice" && entry.payload.notice === "context")
 
-    if (contextNode)
-      for (const node of draft.nodes.filter(
-        (entry) => entry.payload.kind === "notice" && entry.payload.notice === "context",
-      ))
-        drop(draft, node)
+    if (contextNotices.length > 0) {
+      for (const node of contextNotices) droppedNoticeKeys.add(node.key)
+      // nodes 是只读属性但数组本身可变，原地压缩一次过滤，保持后续读取同一数组引用。
+      const kept = draft.nodes.filter((node) => !droppedNoticeKeys.has(node.key))
+      draft.nodes.length = 0
+      draft.nodes.push(...kept)
+    }
 
     // The answer is the turn's last reply that was not a step still doing work, like DSH's turn tail picks
     // its closing reply: a message that also called tools is process commentary, so the reply the reader
@@ -1281,7 +1437,8 @@ export function projectTimeline(
 
   return {
     entries: reuseEntries(previous?.entries, entries),
-    nodes: new Map(nodes.map((node) => [node.key, node] as const)),
+    // PMT [261231]: 过滤掉上面标记丢弃的 context notice。
+    nodes: new Map(nodes.filter((node) => !droppedNoticeKeys.has(node.key)).map((node) => [node.key, node] as const)),
     groups,
     turns,
     changes,
@@ -1425,7 +1582,9 @@ function repeatSignature(node: TimelineNode) {
 
   if (node.payload.kind === "reasoning") return "thinking"
 
-  if (node.payload.kind === "notice") return `context|${node.payload.text}`
+  // PMT [261231]: notice 重复签名带入类型与 detail，避免不同 notice 因 text 相同被错误折叠。
+  if (node.payload.kind === "notice")
+    return `notice|${node.payload.notice ?? ""}|${node.payload.text}|${node.payload.detail ?? ""}`
 
   return undefined
 }
@@ -1543,7 +1702,8 @@ function memoryCallPart(source: ToolPart, call: ExecuteToolCall, index: number):
   if (call.status === "error")
     return {
       ...shared,
-      state: { status: "error", input, error: { type: MEMORY_SAVE_CALL, message: "保存记忆失败。" } },
+      // PMT [261231]: 保存失败文案改用 i18n key，由 ToolRow 翻译展示。
+      state: { status: "error", input, error: { type: MEMORY_SAVE_CALL, message: MEMORY_SAVE_ERROR_KEY } },
     }
 
   if (call.status === "running") return { ...shared, state: { status: "running", input, metadata: {} } }

@@ -46,7 +46,8 @@ type InterruptReason = "user" | "shutdown"
 
 export function terminal(exit: Exit.Exit<void, SessionRunner.RunError>, reason?: InterruptReason) {
   if (Exit.isSuccess(exit)) return { type: "succeeded" as const }
-  if (Cause.hasInterrupts(exit.cause)) return { type: "interrupted" as const, reason: reason ?? "shutdown" }
+  // PMT [261231]: 只有纯中断才算 interrupted；失败后又被中断的 cause 仍要报告 failed，不能吞掉真实失败。
+  if (Cause.hasInterruptsOnly(exit.cause)) return { type: "interrupted" as const, reason: reason ?? "shutdown" }
   return { type: "failed" as const, error: toSessionError(Cause.squash(exit.cause)) }
 }
 
@@ -167,7 +168,11 @@ export const layer = Layer.effect(
           return interrupted
         }),
       resume: coordinator.run,
-      wake: coordinator.wake,
+      // PMT [261231]: 归档/回收与 wake 存在竞态窗口，启动前再确认会话未归档，避免已封存的会话被新输入重新唤起。
+      wake: (sessionID) =>
+        store.get(sessionID).pipe(
+          Effect.flatMap((session) => (session?.time.archived ? Effect.void : coordinator.wake(sessionID))),
+        ),
       awaitIdle: coordinator.awaitIdle,
     })
   }),

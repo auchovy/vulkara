@@ -97,59 +97,64 @@ export const resolve = Effect.fn("SessionContextSnapshot.resolve")(function* (
   db: DatabaseService,
   input: ResolveInput,
 ) {
-  const row = yield* db
-    .select()
-    .from(ContextSnapshotTable)
-    .where(eq(ContextSnapshotTable.session_id, input.sessionID))
-    .get()
-    .pipe(Effect.orDie)
-  if (!row) {
-    // PMT ISSUE [261226]: 首次建快照固定为 v1，原因为 initial。
-    const next = Snapshot.initial
-    yield* store(db, input, next)
-    return { parts: input.live, tools: input.tools, ...next, rebuilt: true }
-  }
-  const storedParts = yield* requireParts(row.parts)
-  const storedAgent = storedParts.find((part) => part.kind === "agent")?.text
-  const liveAgent = input.live.find((part) => part.kind === "agent")?.text
-  // The agent part carries the app's system prompt; a new build's prompt must not stay frozen behind an old
-  // snapshot until compaction or a manual advance.
-  // PMT ISSUE [261227]: 失效键比较与下一版本由上下文模块的 Snapshot.resolve 决定，core 只读写数据库行。
-  const outcome = Snapshot.resolve(
-    {
-      baselineEpoch: row.baseline_epoch,
-      agentID: row.agent_id,
-      modelID: row.model_id,
-      pendingAdvance: row.pending_advance,
-      version: row.version,
-      reason: yield* requireReason(row.reason),
-      storedAgentText: storedAgent,
-      storedTools: row.tools.length,
-    },
-    {
-      baselineEpoch: input.baselineEpoch,
-      agentID: input.agentID,
-      modelID: input.modelID,
-      liveAgentText: liveAgent,
-      liveTools: input.tools.length,
-    },
-  )
-  // PMT ISSUE [261227]: 显式收窄为本地 RebuildReason，避免推断类型跨包引用 context 内部类型名。
-  const reason: RebuildReason = outcome.reason
-  if (!outcome.rebuilt)
-    return {
-      parts: storedParts,
-      tools: yield* requireTools(row.tools),
-      // PMT ISSUE [261226]: 命中时回放存储的版本与原因。
-      version: outcome.version,
-      reason,
-      rebuilt: false,
-    }
-  // A pending advance keeps the epoch key, so it joins the agent and model switches in the "advance" bucket.
-  // PMT ISSUE [261226]: 每次重建版本 +1，原因只区分压缩重建与其余失效。
-  const next: { readonly version: number; readonly reason: RebuildReason } = { version: outcome.version, reason }
-  yield* store(db, input, next)
-  return { parts: input.live, tools: input.tools, ...next, rebuilt: true }
+  // PMT [261231]: 读取旧快照与重建写入放在同一事务里，避免并发 resolve 基于同一旧版本重复重建。
+  return yield* db.transaction((tx) =>
+    Effect.gen(function* () {
+      const row = yield* tx
+        .select()
+        .from(ContextSnapshotTable)
+        .where(eq(ContextSnapshotTable.session_id, input.sessionID))
+        .get()
+        .pipe(Effect.orDie)
+      if (!row) {
+        // PMT ISSUE [261226]: 首次建快照固定为 v1，原因为 initial。
+        const next = Snapshot.initial
+        yield* store(tx, input, next)
+        return { parts: input.live, tools: input.tools, ...next, rebuilt: true }
+      }
+      const storedParts = yield* requireParts(row.parts)
+      const storedAgent = storedParts.find((part) => part.kind === "agent")?.text
+      const liveAgent = input.live.find((part) => part.kind === "agent")?.text
+      // The agent part carries the app's system prompt; a new build's prompt must not stay frozen behind an old
+      // snapshot until compaction or a manual advance.
+      // PMT ISSUE [261227]: 失效键比较与下一版本由上下文模块的 Snapshot.resolve 决定，core 只读写数据库行。
+      const outcome = Snapshot.resolve(
+        {
+          baselineEpoch: row.baseline_epoch,
+          agentID: row.agent_id,
+          modelID: row.model_id,
+          pendingAdvance: row.pending_advance,
+          version: row.version,
+          reason: yield* requireReason(row.reason),
+          storedAgentText: storedAgent,
+          storedTools: row.tools.length,
+        },
+        {
+          baselineEpoch: input.baselineEpoch,
+          agentID: input.agentID,
+          modelID: input.modelID,
+          liveAgentText: liveAgent,
+          liveTools: input.tools.length,
+        },
+      )
+      // PMT ISSUE [261227]: 显式收窄为本地 RebuildReason，避免推断类型跨包引用 context 内部类型名。
+      const reason: RebuildReason = outcome.reason
+      if (!outcome.rebuilt)
+        return {
+          parts: storedParts,
+          tools: yield* requireTools(row.tools),
+          // PMT ISSUE [261226]: 命中时回放存储的版本与原因。
+          version: outcome.version,
+          reason,
+          rebuilt: false,
+        }
+      // A pending advance keeps the epoch key, so it joins the agent and model switches in the "advance" bucket.
+      // PMT ISSUE [261226]: 每次重建版本 +1，原因只区分压缩重建与其余失效。
+      const next: { readonly version: number; readonly reason: RebuildReason } = { version: outcome.version, reason }
+      yield* store(tx, input, next)
+      return { parts: input.live, tools: input.tools, ...next, rebuilt: true }
+    }),
+  ).pipe(Effect.orDie)
 })
 
 /**

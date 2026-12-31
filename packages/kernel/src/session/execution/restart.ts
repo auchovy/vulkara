@@ -76,6 +76,9 @@ export const layer = (options?: Options) =>
       const maxAttempts = options?.maxAttempts ?? DEFAULT_MAX_ATTEMPTS
 
       const prepareResume = Effect.fnUntraced(function* (sessionID: SessionSchema.ID) {
+        // PMT [261231]: 归档会话不应在启动恢复时被重新计入 resume 次数或唤醒，直接跳过。
+        const session = yield* store.get(sessionID)
+        if (!session || session.time.archived) return false
         // Durable before the resume runs, so a crash inside the resumed turn is
         // counted by the next sweep and the budget cannot be dodged.
         const attempts = yield* store.countResume(sessionID)
@@ -158,7 +161,11 @@ export const layer = (options?: Options) =>
             resume: false,
           })
           .pipe(
-            Effect.catchTag("Session.NotFoundError", () => Effect.void),
+            // PMT [261231]: 归档会话同样拒绝 synthetic，不能因单条通知抛错而中断整批启动恢复。
+            Effect.catchTags({
+              "Session.NotFoundError": () => Effect.void,
+              "Session.ArchivedError": () => Effect.void,
+            }),
             Effect.orDie,
           )
         yield* jobs.completeBackground(background.notificationID)
@@ -170,7 +177,9 @@ export const layer = (options?: Options) =>
         suspended: ReadonlySet<SessionSchema.ID>,
       ) {
         const child = yield* store.get(recovery.childSessionID)
-        if (!child || child.parentID !== recovery.parentSessionID || !(yield* store.get(recovery.parentSessionID))) {
+        const parent = yield* store.get(recovery.parentSessionID)
+        // PMT [261231]: 已归档父会话不再接收子会话通知，也不能被重新唤醒，直接结算背景任务。
+        if (!child || child.parentID !== recovery.parentSessionID || !parent || parent.time.archived) {
           yield* jobs.completeBackground(background.notificationID)
           return
         }

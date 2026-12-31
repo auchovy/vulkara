@@ -286,7 +286,23 @@ const layer = Layer.effect(
           .innerJoin(SessionTable, eq(SessionTable.id, SessionMessageTable.session_id))
           .where(
             and(
-              sql`(${SessionMessageTable.data} LIKE ${pattern} ESCAPE '\\' OR EXISTS (SELECT 1 FROM session_part WHERE session_part.message_id = session_message.id AND session_part.data LIKE ${pattern} ESCAPE '\\'))`,
+              // PMT [261231]: 粗筛只匹配真正会展示的文本字段，避免 JSON 里的 meta/tool input 占满候选上限、挤掉真实命中。
+              sql`(
+                json_extract(${SessionMessageTable.data}, '$.text') LIKE ${pattern} ESCAPE '\\'
+                OR json_extract(${SessionMessageTable.data}, '$.command') LIKE ${pattern} ESCAPE '\\'
+                OR json_extract(${SessionMessageTable.data}, '$.summary') LIKE ${pattern} ESCAPE '\\'
+                OR EXISTS (
+                  SELECT 1 FROM json_each(${SessionMessageTable.data}, '$.content') AS inline_part
+                  WHERE json_extract(inline_part.value, '$.type') IN ('text', 'reasoning')
+                    AND json_extract(inline_part.value, '$.text') LIKE ${pattern} ESCAPE '\\'
+                )
+                OR EXISTS (
+                  SELECT 1 FROM session_part
+                  WHERE session_part.message_id = session_message.id
+                    AND json_extract(session_part.data, '$.type') IN ('text', 'reasoning')
+                    AND json_extract(session_part.data, '$.text') LIKE ${pattern} ESCAPE '\\'
+                )
+              )`,
               projectNotTrashed,
               isNull(SessionTable.time_trashed),
             ),
