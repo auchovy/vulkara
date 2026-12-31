@@ -174,7 +174,7 @@ export const make = Effect.fn("SessionInbox.make")(function* () {
   const bus = yield* Bus.Service
 
   /** First admission wins for matching Session and type, without preparing a new payload. */
-  const reconcile = Effect.fn("SessionInbox.reconcile")(function* <Type extends Item["type"]>(request: {
+  const reconcileUnlocked = Effect.fn("SessionInbox.reconcile")(function* <Type extends Item["type"]>(request: {
     readonly id: SessionMessage.ID
     readonly sessionID: SessionSchema.ID
     readonly type: Type
@@ -188,12 +188,20 @@ export const make = Effect.fn("SessionInbox.make")(function* () {
     return existing
   })
 
-  const admit = Effect.fn("SessionInbox.admit")(function* <Type extends Item["type"]>(request: {
+  // PMT [261231]: 准入与对账必须和投递/取消共享同一 per-session 串行锁，避免并发下的 LifecycleConflict defect。
+  const reconcile = Effect.fn("SessionInbox.reconcile")(<Type extends Item["type"]>(request: {
+    readonly id: SessionMessage.ID
+    readonly sessionID: SessionSchema.ID
+    readonly type: Type
+    readonly delivery: Delivery
+  }) => serialized(request.sessionID, reconcileUnlocked(request)))
+
+  const admitUnlocked = Effect.fn("SessionInbox.admit")(function* <Type extends Item["type"]>(request: {
     readonly id: SessionMessage.ID
     readonly sessionID: SessionSchema.ID
     readonly item: Item & { readonly type: Type }
   }) {
-    const existing = yield* reconcile({ ...request, type: request.item.type, delivery: request.item.delivery })
+    const existing = yield* reconcileUnlocked({ ...request, type: request.item.type, delivery: request.item.delivery })
     if (existing !== undefined) return existing
     const admitted = yield* bus
       .publish(SessionEvent.InboxEnqueued, {
@@ -223,6 +231,13 @@ export const make = Effect.fn("SessionInbox.make")(function* () {
     return admitted
   })
 
+  // PMT [261231]: admit 与 reconcile 一样在 per-session 串行锁内执行。
+  const admit = Effect.fn("SessionInbox.admit")(<Type extends Item["type"]>(request: {
+    readonly id: SessionMessage.ID
+    readonly sessionID: SessionSchema.ID
+    readonly item: Item & { readonly type: Type }
+  }) => serialized(request.sessionID, admitUnlocked<Type>(request)))
+
   const admitCompaction = Effect.fn("SessionInbox.admitCompaction")(function* (input: {
     readonly id: SessionMessage.ID
     readonly sessionID: SessionSchema.ID
@@ -238,9 +253,17 @@ export const make = Effect.fn("SessionInbox.make")(function* () {
         }
         if (yield* promotedFromMessage(db, input.sessionID, input.id, input.delivery))
           return yield* new LifecycleConflict({ id: input.id })
-        const pending = (yield* list(db, input.sessionID)).find((item) => item.type === "compaction")
-        if (pending) return pending
-        return yield* admit({
+        // PMT [261231]: 只查 compaction 行本身，避免为找待处理 compaction 全量水合整个 inbox。
+        const pending = yield* db
+          .select()
+          .from(SessionInboxTable)
+          .where(and(eq(SessionInboxTable.session_id, input.sessionID), eq(SessionInboxTable.type, "compaction")))
+          .orderBy(asc(SessionInboxTable.enqueued_seq))
+          .limit(1)
+          .get()
+          .pipe(Effect.orDie)
+        if (pending) return fromRow(pending)
+        return yield* admitUnlocked({
           id: input.id,
           sessionID: input.sessionID,
           item: { type: "compaction", payload: {}, delivery: input.delivery },

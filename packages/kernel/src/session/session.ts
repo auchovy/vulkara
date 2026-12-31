@@ -346,7 +346,8 @@ export const make = Effect.fn("Session.make")(function* () {
     return yield* SessionContextSnapshot.advance(database.db, sessionID)
   })
   const resume = Effect.fn("Session.resume")(function* (sessionID: SessionSchema.ID) {
-    yield* get(sessionID)
+    // PMT [261231]: 归档会话不允许被恢复执行，必须走 getOpen 而不是只校验存在。
+    yield* getOpen(sessionID)
     yield* execution.resume(sessionID)
   })
   const synthetic = Effect.fn("Session.synthetic")(

@@ -18,7 +18,7 @@ import { contentFilterError } from "../to-session-error.js"
 import type { SessionContextText } from "../context-text.js"
 import type { Tool } from "../../tool.js"
 import { stringify } from "../../tool/runtime.js"
-import { parseStepTitle } from "./step-title.js"
+import { parseStepTitle, STEP_CLOSE, STEP_OPEN } from "./step-title.js"
 
 type Input = {
   readonly sessionID: SessionSchema.ID
@@ -299,7 +299,14 @@ export const createLLMEventPublisher = (bus: Pick<Bus.Interface, "publish">, inp
       true,
     )
 
-  type TextState = { raw: string; emitted: number; title?: string }
+  type TextState = {
+    raw: string
+    title?: string
+    /** prefix: 还在匹配开始标签；hidden: 已见开始标签但首行未定；plain: 无标题；afterClose: 标签刚好结束；body: 标题已定，后续都是正文 */
+    phase: "prefix" | "hidden" | "plain" | "afterClose" | "body"
+    /** hidden 阶段上次扫描到的位置，避免每来一小段都从头扫描整段前缀。 */
+    scan: number
+  }
   const textStates = new Map<string, TextState>()
   const textBase = fragments(
     "text",
@@ -329,20 +336,58 @@ export const createLLMEventPublisher = (bus: Pick<Bus.Interface, "publish">, inp
   )
   const textStart = Effect.fnUntraced(function* (id: string, native?: SessionMessage.Native) {
     const ordinal = yield* textBase.start(id, native)
-    textStates.set(id, { raw: "", emitted: 0 })
+    textStates.set(id, { raw: "", phase: "prefix", scan: STEP_OPEN.length })
     return ordinal
   })
   const textAppend = Effect.fnUntraced(function* (id: string, raw: string, native?: SessionMessage.Native) {
     const state = textStates.get(id)
     if (!state) return yield* textBase.append(id, { text: raw }, native)
+    // PMT [261231]: 标题只在消息开头解析一次；一旦确定无标题或标题已闭合，后续分片直接按正文增量输出，避免每段重解析整段前缀。
+    if (state.phase === "body" || state.phase === "plain") {
+      state.raw += raw
+      return yield* textBase.append(id, { text: raw }, native)
+    }
+    if (state.phase === "afterClose") {
+      if (raw === "") return
+      state.phase = "body"
+      const body = raw.startsWith("\n") ? raw.slice(1) : raw
+      state.raw += raw
+      if (body === "") return
+      return yield* textBase.append(id, { text: body }, native)
+    }
+    if (state.phase === "prefix") {
+      const next = state.raw + raw
+      if (next.startsWith(STEP_OPEN)) {
+        state.phase = "hidden"
+        state.scan = STEP_OPEN.length
+      } else if (STEP_OPEN.startsWith(next)) {
+        state.raw = next
+        return
+      } else {
+        state.phase = "plain"
+        state.raw = next
+        return yield* textBase.append(id, { text: next }, native)
+      }
+    }
+    // hidden: 在首行内寻找完整结束标签；一旦越行或闭合就进入稳定阶段。
     state.raw += raw
+    const from = Math.max(STEP_OPEN.length, state.scan - (STEP_CLOSE.length - 1))
+    const lineEnd = state.raw.indexOf("\n", state.scan)
+    const close = state.raw.indexOf(STEP_CLOSE, from)
+    state.scan = state.raw.length
+    if (close < 0 || (lineEnd >= 0 && close + STEP_CLOSE.length > lineEnd)) {
+      if (lineEnd < 0) return
+      // 标签不在首行：按普通正文原样输出整段。
+      state.phase = "plain"
+      return yield* textBase.append(id, { text: state.raw }, native)
+    }
     const parsed = parseStepTitle(state.raw, true)
-    const text = parsed.text.length > state.emitted ? parsed.text.slice(state.emitted) : ""
-    state.emitted = Math.max(state.emitted, parsed.text.length)
     const title = parsed.title !== undefined && parsed.title !== state.title ? parsed.title : undefined
     if (title !== undefined) state.title = title
-    if (text === "" && title === undefined) return
-    yield* textBase.append(id, { text, ...(title === undefined ? {} : { title }) }, native)
+    const bodyStarts = close + STEP_CLOSE.length
+    state.phase = bodyStarts >= state.raw.length ? "afterClose" : "body"
+    if (parsed.text === "" && title === undefined) return
+    yield* textBase.append(id, { text: parsed.text, ...(title === undefined ? {} : { title }) }, native)
   })
   const textEnd = Effect.fnUntraced(function* (id: string, native?: SessionMessage.Native, raw?: string) {
     const state = textStates.get(id)

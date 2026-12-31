@@ -148,7 +148,8 @@ export const make = <Key, E, Reason = never>(options: {
           // terminal outcome is already decided, so no reason attaches — but the interrupt
           // still claims the recorded wakes so settle does not start a dead-intent successor.
           execution.pendingWake = undefined
-          return false
+          // PMT [261231]: 结算窗口里执行仍然 active，返回 true 让调用方知道已受理停止且不会再启动后继。
+          return true
         }
         execution.stopping = true
         // Wakes recorded so far belong to the interrupted intent; the interrupt claims them.

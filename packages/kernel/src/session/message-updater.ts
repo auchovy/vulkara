@@ -21,6 +21,7 @@ export interface Adapter {
     match: {
       readonly type: T
       readonly callID?: string
+      readonly ordinal?: number
       readonly incompleteReasoning?: boolean
     },
     recipe: (draft: WritableDraft<Extract<SessionMessage.AssistantContent, { readonly type: T }>>) => void,
@@ -306,10 +307,15 @@ export function update(adapter: Adapter, event: SessionEvent.DurableEvent) {
       },
       "session.text.ended": (event) =>
         Effect.gen(function* () {
-          yield* adapter.updateAssistantPart(event.data.assistantMessageID, { type: "text" }, (match) => {
-            match.text = event.data.text
-            match.native = castDraft(event.data.native)
-          })
+          // PMT [261231]: 按事件携带的 ordinal 定位文本 part，避免并发 content 到达乱序时更新到错误的最后一段。
+          yield* adapter.updateAssistantPart(
+            event.data.assistantMessageID,
+            { type: "text", ordinal: event.data.ordinal },
+            (match) => {
+              match.text = event.data.text
+              match.native = castDraft(event.data.native)
+            },
+          )
           if (event.data.stepTitle === undefined) return
           yield* updateOwnedAssistant(event.data.assistantMessageID, (draft) => {
             draft.metadata = { ...draft.metadata, stepTitle: event.data.stepTitle }

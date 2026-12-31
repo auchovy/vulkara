@@ -230,6 +230,21 @@ export const layer = Layer.effect(
     const scope = yield* Scope.Scope
     const precomputed = new Map<SessionContext.Loaded["session"]["id"], Precomputed>()
 
+    // PMT [261231]: 会话被删除后清理其预计算摘要并中断后台 fiber，避免条目与后台任务常驻泄漏。
+    yield* bus
+      .subscribe(SessionEvent.Deleted)
+      .pipe(
+        Stream.runForEach((event) =>
+          Effect.gen(function* () {
+            const held = precomputed.get(event.data.sessionID)
+            if (!held) return
+            precomputed.delete(event.data.sessionID)
+            yield* Fiber.interrupt(held.fiber)
+          }),
+        ),
+        Effect.forkScoped({ startImmediately: true }),
+      )
+
     const state = State.create<Settings, Editor>({
       name: "session-compaction",
       initial: () => ({ auto: true, keep: 15_000, background: true }),

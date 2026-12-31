@@ -300,6 +300,8 @@ const layer = Layer.effect(
       let recoverContinuation = true
       // PMT ISSUE [261227]: report auto or overflow compaction to the guard so context exhaustion can end an unproductive turn.
       let compactedDuringStep = false
+      // PMT [261231]: 限制同一 step 内自动压缩的次数，避免压缩后上下文仍未收敛时无限循环。
+      let autoCompactions = 0
       while (true) {
         // Reuse boundary preparation once; retries refresh context without delivering more input.
         const loaded = initial ?? (yield* prepareContext(sessionID).pipe(Effect.flatMap(context.load)))
@@ -311,6 +313,14 @@ const layer = Layer.effect(
           // PMT ISSUE [261227]: mark the step as compacted for the exploration guard.
           compactedDuringStep = true
           assistantMessageID = SessionMessage.ID.create()
+          // PMT [261231]: 连续自动压缩超过上限仍未收敛时直接失败，避免死循环。
+          if (++autoCompactions > 3)
+            return yield* new StepFailedError({
+              error: {
+                type: "compaction.failed",
+                message: "Automatic compaction did not converge within the allowed attempts",
+              },
+            })
           continue
         }
         yield* compaction.precompute(Effect.succeed(loaded), estimate)

@@ -1,5 +1,6 @@
-const STEP_OPEN = "<|STEP|>"
-const STEP_CLOSE = "</|STEP|>"
+// PMT [261231]: 导出标签常量，供流式增量解析避免重复扫描整段文本。
+export const STEP_OPEN = "<|STEP|>"
+export const STEP_CLOSE = "</|STEP|>"
 
 export type ParsedStepTitle = {
   readonly title?: string

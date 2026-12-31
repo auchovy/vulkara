@@ -669,14 +669,15 @@ function messageWrites(db: DatabaseService, event: MessageEvent): Writes {
       }),
     updateAssistantPart: (messageID, match, recipe) =>
       editAssistant(messageID, (draft) => {
-        const found = draft.content.findLast(
-          (
-            item,
-          ): item is WritableDraft<Extract<SessionMessage.AssistantContent, { readonly type: typeof match.type }>> =>
-            item.type === match.type &&
-            (match.callID === undefined || (item.type === "tool" && item.id === match.callID)) &&
-            (!match.incompleteReasoning || (item.type === "reasoning" && !item.time?.completed)),
-        )
+        const matches = (
+          item: WritableDraft<SessionMessage.AssistantContent>,
+        ): item is WritableDraft<Extract<SessionMessage.AssistantContent, { readonly type: typeof match.type }>> =>
+          item.type === match.type &&
+          (match.callID === undefined || (item.type === "tool" && item.id === match.callID)) &&
+          (!match.incompleteReasoning || (item.type === "reasoning" && !item.time?.completed))
+        // PMT [261231]: 事件里的 ordinal 是该类型分片内的序号（从 0 开始），按同类型匹配项索引定位而非 content 绝对下标。
+        const found =
+          match.ordinal === undefined ? draft.content.findLast(matches) : draft.content.filter(matches)[match.ordinal]
         if (found) recipe(found)
       }),
     replaceAssistantParts: (messageID, parts) =>
@@ -812,7 +813,7 @@ function partRowWrites(db: DatabaseService, event: MessageEvent): Writes {
       return Effect.gen(function* () {
         const owner = yield* prepareAssistantParts(messageID, true)
         if (!owner) return
-        const row = yield* db
+        const rows = yield* db
           .select()
           .from(SessionPartTable)
           .where(
@@ -826,10 +827,11 @@ function partRowWrites(db: DatabaseService, event: MessageEvent): Writes {
                 : undefined,
             ),
           )
-          .orderBy(desc(SessionPartTable.ordinal))
-          .limit(1)
-          .get()
+          .orderBy(asc(SessionPartTable.ordinal))
+          .all()
           .pipe(Effect.orDie)
+        // PMT [261231]: 事件里的 ordinal 是同类型分片内的序号，按类型过滤后的顺序取第 ordinal 项。
+        const row = match.ordinal === undefined ? rows.at(-1) : rows[match.ordinal]
         if (!row) return
 
         const current = SessionHistory.decodePartRowSync(row) as Extract<
@@ -1285,7 +1287,7 @@ const layer = Layer.effectDiscard(
         // L3 is append-only: the withdrawn messages stay durable so the prompt prefix keeps its
         // bytes, and the marker `SessionRevert.commit` published names the authoritative point.
         // Only undelivered inbox items after the boundary belong to the withdrawn range and go.
-        yield* db
+        const removed = yield* db
           .delete(SessionInboxTable)
           .where(
             and(
@@ -1293,8 +1295,15 @@ const layer = Layer.effectDiscard(
               gte(SessionInboxTable.enqueued_seq, boundary.seq),
             ),
           )
-          .run()
+          .returning({ id: SessionInboxTable.id })
+          .all()
           .pipe(Effect.orDie)
+        // PMT [261231]: 清掉的撤销范围内 inbox 行还要释放其引用的 blob，否则留下孤儿引用。
+        yield* Effect.forEach(
+          removed,
+          (row) => SessionBlob.releaseMessage(db, event.data.sessionID, row.id),
+          { discard: true },
+        )
         // No instruction rewind: L1 stays frozen, so withdrawing turns must not move the baseline.
         yield* setSession(db, event.data.sessionID, { revert: null, time_updated: event.created })
       }),

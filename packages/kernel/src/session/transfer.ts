@@ -84,7 +84,7 @@ const layer = Layer.effect(
       const existing = yield* sessions.get(sessionID)
       if (yield* execution.isActive(sessionID)) return yield* new Session.BusyError({ sessionID })
       const current = yield* db
-        .select({ id: SessionMessageTable.id })
+        .select({ id: SessionMessageTable.id, seq: SessionMessageTable.seq })
         .from(SessionMessageTable)
         .where(eq(SessionMessageTable.session_id, sessionID))
         .orderBy(asc(SessionMessageTable.seq))
@@ -96,7 +96,9 @@ const layer = Layer.effect(
         prefix++
       }
       if (prefix < current.length) yield* sessions.fork({ sessionID }).pipe(Effect.orDie)
-      const messages = rows(sessionID, incoming.slice(prefix), prefix + 1)
+      // PMT [261231]: 保留前缀可能含 seq 空洞，后续新行与删除边界都应基于最后一条保留行的真实 seq 而不是前缀条数。
+      const boundarySeq = prefix === 0 ? 0 : current[prefix - 1]!.seq
+      const messages = rows(sessionID, incoming.slice(prefix), boundarySeq + 1)
       // Only inline media the share carries becomes blobs, exactly as a fresh import does.
       const split = messages.map((message) => SessionBlob.split(message.data))
       const media = split.some((row) => row.moved) && (yield* SessionBlob.enabledFor(instances, existing))
@@ -107,7 +109,7 @@ const layer = Layer.effect(
           Effect.gen(function* () {
             yield* db
               .delete(SessionMessageTable)
-              .where(and(eq(SessionMessageTable.session_id, sessionID), gt(SessionMessageTable.seq, prefix)))
+              .where(and(eq(SessionMessageTable.session_id, sessionID), gt(SessionMessageTable.seq, boundarySeq)))
               .run()
               .pipe(Effect.orDie)
             // Turn diffs are a cache keyed by the message that opened the turn; replaced rows must not keep old ones.
@@ -116,7 +118,7 @@ const layer = Layer.effect(
               .where(eq(SessionTurnDiffTable.session_id, sessionID))
               .run()
               .pipe(Effect.orDie)
-            yield* SessionBlob.releaseFrom(db, sessionID, prefix + 1)
+            yield* SessionBlob.releaseFrom(db, sessionID, boundarySeq + 1)
             if (messages.length > 0) {
               if (media) yield* Effect.forEach(split, (row) => SessionBlob.save(db, row.blobs), { discard: true })
               const stored = media
@@ -180,7 +182,7 @@ const layer = Layer.effect(
               .where(eq(SessionTable.id, sessionID))
               .run()
               .pipe(Effect.orDie)
-            yield* Bus.reserveSequence(db, sessionID, Math.max(latest, prefix) + messages.length)
+            yield* Bus.reserveSequence(db, sessionID, Math.max(latest, boundarySeq) + messages.length)
           }),
         )
         .pipe(Effect.orDie)
