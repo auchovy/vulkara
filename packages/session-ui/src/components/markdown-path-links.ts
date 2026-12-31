@@ -3,10 +3,21 @@
 // PMT ISSUE [261230]: `localLinkTarget` moved here from markdown.tsx so clicks and the context menu resolve one way.
 // PMT ISSUE [261231]: right-click prefers the host's native OS menu; the in-page menu is the fallback without one.
 
+import type { IconName } from "@vulkara/ui/icons/catalog"
 import type { MarkdownContextMenu } from "../context/markdown"
 
 /** A right-click that landed on a markdown path link, with the pointer position for an anchored menu. */
 export type PathContextMenu = { path: string; x: number; y: number }
+
+// PMT ISSUE [261231]: every path menu row (copy, open in terminal, reveal in file manager) shares one shape for the
+// native menu and the in-page fallback.
+export type PathMenuItem = {
+  readonly id: string
+  readonly label: string
+  readonly icon: IconName
+  readonly nativeIcon: string
+  readonly run: () => void
+}
 
 /** The full path a click or right-click on rendered markdown points at, if any. */
 export function localLinkTarget(target: EventTarget | null) {
@@ -28,13 +39,16 @@ export function localLinkTarget(target: EventTarget | null) {
 export async function openPathContextMenu(
   menu: PathContextMenu,
   native: MarkdownContextMenu | undefined,
-  copyLabel: string,
-  copy: (path: string) => void,
+  items: readonly PathMenuItem[],
 ) {
   if (!native) return false
-  const id = await native([{ id: "copy-path", label: copyLabel }], { x: menu.x, y: menu.y })
 
-  if (id === "copy-path") copy(menu.path)
+  const id = await native(
+    items.map((item) => ({ id: item.id, label: item.label, icon: item.nativeIcon })),
+    { x: menu.x, y: menu.y },
+  )
+
+  if (id) items.find((item) => item.id === id)?.run()
 
   return true
 }

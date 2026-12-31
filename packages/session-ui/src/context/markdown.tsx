@@ -21,6 +21,18 @@ export type MarkdownLocalFileExists = (path: string) => boolean | Promise<boolea
 export type MarkdownContextMenuItem = {
   id: string
   label: string
+  // PMT ISSUE [261231]: desktop menu glyph key, resolved by the main process' menu icon table.
+  icon?: string
+}
+
+// PMT ISSUE [261231]: host-supplied path menu rows (open in terminal, reveal in file manager) so markdown can offer
+// them beside Copy full path without knowing the platform.
+export type MarkdownPathAction = {
+  readonly id: "open-terminal" | "open-file-manager"
+  readonly label: string
+  readonly icon: IconName
+  readonly nativeIcon: string
+  readonly run: (path: string) => void
 }
 
 export type MarkdownContextMenu = (
@@ -86,6 +98,8 @@ const context = createContext<{
   readonly showContextMenu?: MarkdownContextMenu
   // PMT ISSUE [261231]: markdown paths may be workspace-relative; the host resolves them to absolute paths for copy.
   readonly resolveLocalPath?: (path: string) => string
+  // PMT ISSUE [261231]: extra path menu rows beside Copy full path, labelled and run by the host.
+  readonly pathActions?: readonly MarkdownPathAction[]
 }>()
 
 export function MarkdownProvider(
@@ -101,6 +115,8 @@ export function MarkdownProvider(
     showContextMenu?: MarkdownContextMenu
     // PMT ISSUE [261231]: resolves a workspace-relative markdown path to the absolute path "copy full path" writes.
     resolveLocalPath?: (path: string) => string
+    // PMT ISSUE [261231]: extra path menu rows beside Copy full path, e.g. open in terminal and reveal in file manager.
+    pathActions?: readonly MarkdownPathAction[]
     /** Content for code blocks; inherited when omitted. `false` turns it off below, e.g. inside such content. */
     codeBlocks?: MarkdownCodeBlocks | false
   }>,
@@ -138,6 +154,10 @@ export function MarkdownProvider(
         // PMT ISSUE [261231]: inherited like the other markdown handlers, so nested providers keep resolving paths.
         get resolveLocalPath() {
           return props.resolveLocalPath ?? parent?.resolveLocalPath
+        },
+        // PMT ISSUE [261231]: inherited like the other markdown handlers, so nested providers keep the extra path rows.
+        get pathActions() {
+          return props.pathActions ?? parent?.pathActions
         },
         get codeBlocks() {
           if (props.codeBlocks === false) return undefined

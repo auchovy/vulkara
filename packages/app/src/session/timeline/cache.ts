@@ -79,6 +79,8 @@ export function createTimelineCache(
         const showContextMenu = select(() => markdown?.showContextMenu)
         // PMT ISSUE [261231]: forward path resolution too, so cached timelines copy absolute paths rather than relative.
         const resolveLocalPath = select(() => markdown?.resolveLocalPath)
+        // PMT ISSUE [261231]: cached timelines also forward the host's extra path menu rows.
+        const pathActions = select(() => markdown?.pathActions)
         const turnDiff = select(() => data.turnDiff)
 
         // The Location's config is a query: read it in the reader and only while selected, so a pending config
@@ -164,6 +166,9 @@ export function createTimelineCache(
                     },
                     get resolveLocalPath() {
                       return resolveLocalPath()
+                    },
+                    get pathActions() {
+                      return pathActions()
                     },
                   },
                   view,

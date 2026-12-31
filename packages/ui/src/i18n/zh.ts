@@ -196,6 +196,12 @@ export const dict = {
   "ui.message.copy": "复制",
   // PMT ISSUE [261230]: context-menu item on markdown path links; copies the full path the shortened label hides.
   "ui.markdown.copyPath": "复制完整路径",
+  // PMT ISSUE [261231]: path link context menu rows to open the path in a terminal or reveal it in the file manager.
+  "ui.markdown.openTerminal": "在终端中打开",
+  "ui.markdown.openPowerShell": "在 PowerShell 中打开",
+  "ui.markdown.revealFinder": "在访达中显示",
+  "ui.markdown.revealFileExplorer": "在文件资源管理器中显示",
+  "ui.markdown.revealFileManager": "在文件管理器中显示",
   "ui.message.copyMessage": "复制消息",
   "ui.message.forkMessage": "从此消息创建新会话",
   "ui.message.forkResponse": "从此回答开分支",

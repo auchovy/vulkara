@@ -68,7 +68,13 @@ import { markSessionLinks, setupSessionLinks } from "./markdown-session-links"
 import { markProjectLinks, setupProjectLinks } from "./markdown-project-links"
 import { markdownClipboardHtml, writeClipboard } from "./markdown-clipboard"
 // PMT ISSUE [261230]: shared path-link target resolution and the right-click copy menu setup.
-import { openPathContextMenu, localLinkTarget, setupPathContextMenu, type PathContextMenu } from "./markdown-path-links"
+import {
+  openPathContextMenu,
+  localLinkTarget,
+  setupPathContextMenu,
+  type PathContextMenu,
+  type PathMenuItem,
+} from "./markdown-path-links"
 
 type RenderedBlock =
   | (MarkdownCacheEntry & { key: string; mode: Exclude<Block["mode"], "code"> })
@@ -1012,8 +1018,32 @@ export function Markdown(
   // PMT ISSUE [261230]: the right-click "copy full path" menu state; set on contextmenu, cleared on close.
   // PMT ISSUE [261231]: "copy full path" copies the host-resolved absolute path; markdown text may be relative.
   const [pathMenu, setPathMenu] = createSignal<PathContextMenu>()
-  const copyPath = (path: string) => void writeClipboard(markdown?.resolveLocalPath?.(path) ?? path)
+
+  // PMT ISSUE [261231]: build every path menu row (copy plus host actions) against the absolute path, shared by the
+  // native OS menu and the in-page fallback.
+  const pathMenuItems = (path: string): PathMenuItem[] => {
+    const resolved = markdown?.resolveLocalPath?.(path) ?? path
+
+    return [
+      {
+        id: "copy-path",
+        label: i18n.t("ui.markdown.copyPath"),
+        icon: "outline-copy",
+        nativeIcon: "copy",
+        run: () => void writeClipboard(resolved),
+      },
+      ...(markdown?.pathActions ?? []).map((action) => ({
+        id: action.id,
+        label: action.label,
+        icon: action.icon,
+        nativeIcon: action.nativeIcon,
+        run: () => action.run(resolved),
+      })),
+    ]
+  }
+
   let pathMenuCleanup: (() => void) | undefined
+
   let readImage: ReadMarkdownImage | undefined
   let images: ReturnType<typeof createMarkdownImages> | undefined
 
@@ -1210,11 +1240,9 @@ export function Markdown(
     if (!pathMenuCleanup)
       pathMenuCleanup = setupPathContextMenu(container, (menu) => {
         // PMT ISSUE [261231]: the desktop host's native OS menu wins; the in-page menu stays the web fallback.
-        void openPathContextMenu(menu, markdown?.showContextMenu, i18n.t("ui.markdown.copyPath"), copyPath).then(
-          (shown) => {
-            if (!shown) setPathMenu(menu)
-          },
-        )
+        void openPathContextMenu(menu, markdown?.showContextMenu, pathMenuItems(menu.path)).then((shown) => {
+          if (!shown) setPathMenu(menu)
+        })
       })
 
     container.toggleAttribute("data-local-links", !!openLocalFile)
@@ -1290,9 +1318,14 @@ export function Markdown(
           >
             <Menu.Portal>
               <Menu.Content>
-                <Menu.Item onSelect={() => copyPath(menu().path)}>
-                  {i18n.t("ui.markdown.copyPath")}
-                </Menu.Item>
+                <For each={pathMenuItems(menu().path)}>
+                  {(item) => (
+                    <Menu.Item onSelect={item.run}>
+                      <Icon name={item.icon} class="text-v2-icon-icon-muted" />
+                      {item.label}
+                    </Menu.Item>
+                  )}
+                </For>
               </Menu.Content>
             </Menu.Portal>
           </Menu>

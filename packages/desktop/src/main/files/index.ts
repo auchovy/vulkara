@@ -108,6 +108,18 @@ function make(fs: FileSystem.FileSystem, path: Path.Path) {
         )
       }
 
+      // PMT ISSUE [261231]: Terminal takes a directory; a path link to a file opens its containing folder instead.
+      if (process.platform === "darwin" && /^terminal$/i.test(application)) {
+        const info = yield* fs.stat(target)
+        const directory = info.type === "Directory" ? target : path.dirname(target)
+
+        return yield* Effect.tryPromise(() =>
+          new Promise<void>((resolve, reject) => {
+            execFile("open", ["-a", application, directory], (error) => (error ? reject(error) : resolve()))
+          }),
+        )
+      }
+
       yield* Effect.tryPromise(() =>
         new Promise<void>((resolve, reject) => {
           const command =

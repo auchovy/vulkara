@@ -1,5 +1,5 @@
 import { DataProvider, type TurnDiffInput } from "@vulkara/session-ui/context"
-import { MarkdownProvider, type ReadMarkdownImage } from "@vulkara/session-ui/context/markdown"
+import { MarkdownProvider, type MarkdownPathAction, type ReadMarkdownImage } from "@vulkara/session-ui/context/markdown"
 // PMT ISSUE [261231]: resolve workspace-relative markdown paths for "copy full path".
 import { resolveFilePath } from "@vulkara/util/path"
 import { useNavigate, useParams } from "@solidjs/router"
@@ -45,6 +45,51 @@ export function SessionUIProvider(
     const dir = directory()
 
     return (path, signal) => readLocalImage(serverSDK.api, dir, path, signal)
+  })
+
+  // PMT ISSUE [261231]: path link menu rows beyond copy; labels and terminal app follow the host OS.
+  const pathActions = createMemo<readonly MarkdownPathAction[]>(() => {
+    const os = platform.os
+    const windows = os === "windows"
+    const actions: MarkdownPathAction[] = []
+
+    if (platform.openPath && (os === "macos" || windows)) {
+      const openPath = platform.openPath
+
+      actions.push({
+        id: "open-terminal",
+        label: language.t(windows ? "ui.markdown.openPowerShell" : "ui.markdown.openTerminal"),
+        icon: "terminal",
+        nativeIcon: "terminal",
+        run: (path) => {
+          void openPath(path, windows ? "powershell" : "Terminal").catch(() =>
+            showToast({ title: language.t("common.requestFailed") }),
+          )
+        },
+      })
+    }
+
+    if (platform.revealPath) {
+      const revealPath = platform.revealPath
+
+      actions.push({
+        id: "open-file-manager",
+        label: language.t(
+          windows
+            ? "ui.markdown.revealFileExplorer"
+            : os === "macos"
+              ? "ui.markdown.revealFinder"
+              : "ui.markdown.revealFileManager",
+        ),
+        icon: "folder-open",
+        nativeIcon: "reveal",
+        run: (path) => {
+          void revealPath(path).catch(() => showToast({ title: language.t("common.requestFailed") }))
+        },
+      })
+    }
+
+    return actions
   })
 
   const href = (sessionID: string) => sessionHref(props.server, sessionID)
@@ -166,6 +211,8 @@ export function SessionUIProvider(
           showContextMenu={platform.showContextMenu}
           // PMT ISSUE [261231]: "copy full path" resolves workspace-relative markdown paths against this directory.
           resolveLocalPath={(path) => resolveFilePath(directory(), path)}
+          // PMT ISSUE [261231]: open-in-terminal and reveal-in-file-manager rows on markdown path link menus.
+          pathActions={pathActions()}
           projectExists={(directory) =>
             !!global
               .serverCtx(props.server)

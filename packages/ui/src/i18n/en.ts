@@ -520,6 +520,12 @@ const source = {
   "ui.message.copy": "Copy",
   // PMT ISSUE [261230]: context-menu item on markdown path links; copies the full path the shortened label hides.
   "ui.markdown.copyPath": "Copy full path",
+  // PMT ISSUE [261231]: path link context menu rows to open the path in a terminal or reveal it in the file manager.
+  "ui.markdown.openTerminal": "Open in Terminal",
+  "ui.markdown.openPowerShell": "Open in PowerShell",
+  "ui.markdown.revealFinder": "Reveal in Finder",
+  "ui.markdown.revealFileExplorer": "Reveal in File Explorer",
+  "ui.markdown.revealFileManager": "Reveal in File Manager",
   "ui.message.copyMessage": "Copy message",
   "ui.message.copyFullMessage": "Copy full message",
   "ui.message.forkMessage": "Fork from here",
