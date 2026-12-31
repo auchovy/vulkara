@@ -109,7 +109,8 @@ function make(fs: FileSystem.FileSystem, path: Path.Path) {
       }
 
       // PMT ISSUE [261231]: Terminal takes a directory; a path link to a file opens its containing folder instead.
-      if (process.platform === "darwin" && /^terminal$/i.test(application)) {
+      // PMT ISSUE [261231]: iTerm opens the same way, so it shares the directory handling.
+      if (process.platform === "darwin" && /^(?:terminal|iterm2?)$/i.test(application)) {
         const info = yield* fs.stat(target)
         const directory = info.type === "Directory" ? target : path.dirname(target)
 

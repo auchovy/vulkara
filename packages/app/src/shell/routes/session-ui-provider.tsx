@@ -62,9 +62,16 @@ export function SessionUIProvider(
         icon: "terminal",
         nativeIcon: "terminal",
         run: (path) => {
-          void openPath(path, windows ? "powershell" : "Terminal").catch(() =>
-            showToast({ title: language.t("common.requestFailed") }),
-          )
+          // PMT ISSUE [261231]: macOS prefers iTerm when installed and falls back to the default Terminal.
+          const application = windows
+            ? Promise.resolve("powershell")
+            : (platform.checkAppExists?.("iTerm").catch(() => false) ?? Promise.resolve(false)).then((installed) =>
+                installed ? "iTerm" : "Terminal",
+              )
+
+          void application
+            .then((app) => openPath(path, app))
+            .catch(() => showToast({ title: language.t("common.requestFailed") }))
         },
       })
     }
