@@ -1,7 +1,7 @@
 // PMT [261231]: 小窗独立轻量界面，不挂主客户端外壳/路由/启动动画。
 // 能力直接复用主进程已启动的 sidecar server（与主窗口共用同一数据源）。
 import { Vulkara, type SessionMetadata } from "@vulkara/client/promise"
-import { Option, Schema } from "effect"
+import { Option, Predicate, Schema } from "effect"
 // PMT [270102]: 小窗发送消息时接入 btw 宽高提示注入，并复用共享附件规则与 uuid。
 import {
   applyReminder,
@@ -17,6 +17,11 @@ import {
   quietVariant,
   readAttachmentDataUrl,
   resolveBtwReminder,
+  // PMT [270102]: 小窗时间线复用工具步骤的摘要、图标与输出读取。
+  toolError,
+  toolMark,
+  toolOutput,
+  toolSummary,
   UiI18nBridge,
   useLanguage,
   uuid,
@@ -25,9 +30,10 @@ import {
 import { DialogProvider } from "@vulkara/ui/context/dialog"
 import { Icon } from "@vulkara/ui/icon"
 import { IconButton } from "@vulkara/ui/icon-button"
+import { isIconName } from "@vulkara/ui/icons/catalog"
 import { Spinner } from "@vulkara/ui/spinner"
 import { ThemeProvider, useTheme } from "@vulkara/ui/theme/context"
-import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show, untrack } from "solid-js"
+import { createEffect, createMemo, createSignal, For, Index, onCleanup, onMount, Show, untrack } from "solid-js"
 import type { ElectronAPI } from "../api-types"
 import { createDesktopPlatform } from "../platform"
 
@@ -36,6 +42,15 @@ type Client = ReturnType<typeof Vulkara.make>
 type SessionItem = Awaited<ReturnType<Client["session"]["list"]>>["data"][number]
 
 type MessageItem = Awaited<ReturnType<Client["message"]["list"]>>["data"][number]
+
+// PMT [270102]: 小窗时间线按 assistant 消息的 part 序列渲染思考块与工具步骤。
+type AssistantMessageItem = Extract<MessageItem, { type: "assistant" }>
+
+type AssistantPart = AssistantMessageItem["content"][number]
+
+type ReasoningPart = Extract<AssistantPart, { type: "reasoning" }>
+
+type ToolPart = Extract<AssistantPart, { type: "tool" }>
 
 type ProjectItem = Awaited<ReturnType<Client["project"]["list"]>>[number]
 
@@ -129,6 +144,222 @@ function MiniBackground(props: { api: ElectronAPI }) {
   return null
 }
 
+// PMT [270102]: 小窗深度思考折叠块，进行中自动展开并显示 spinner，结束后自动收起为“已深度思考（用时）”。
+function MiniReasoning(props: {
+  part: ReasoningPart
+  live: boolean
+  open: boolean
+  now: number
+  cacheKey: string
+  onToggle: () => void
+}) {
+  const language = useLanguage()
+
+  const duration = () => {
+    const time = props.part.time
+
+    if (!time) return undefined
+
+    const end = time.completed ?? (props.live ? props.now : Date.now())
+
+    return Math.max(1, Math.round((end - time.created) / 1000))
+  }
+
+  const title = () => {
+    if (props.live) return language.t("ui.answer.deepThinkingActive")
+    const seconds = duration()
+
+    if (seconds === undefined) return language.t("ui.answer.thinking")
+
+    return language.t("ui.answer.deepThinkingDone", {
+      duration: language.t("ui.message.duration.seconds", { count: seconds }),
+    })
+  }
+
+  return (
+    <div data-slot="mini-reasoning" class="min-w-0">
+      <button
+        type="button"
+        data-slot="mini-reasoning-toggle"
+        aria-expanded={props.open}
+        class="flex h-[24px] w-full min-w-0 items-center gap-1.5 rounded-[var(--radius-md)] text-start text-[12px] leading-[18px] text-[var(--v2-text-text-muted)] hover:text-[var(--v2-text-text-base)]"
+        onClick={props.onToggle}
+      >
+        <Show when={props.live} fallback={<Icon name="answer-thinking" size="small" class="shrink-0" />}>
+          <Spinner width={14} height={14} state="working" class="shrink-0" />
+        </Show>
+        <span class="min-w-0 truncate">{title()}</span>
+        <Icon name={props.open ? "chevron-down" : "outline-chevron-right"} size="small" class="shrink-0" />
+      </button>
+      <Show when={props.open}>
+        <div
+          data-slot="mini-reasoning-content"
+          class="mb-2 mt-1 max-h-[220px] overflow-y-auto border-l border-[var(--v2-border-border-muted)] pl-2.5 text-[12px] leading-[18px] text-[var(--v2-text-text-muted)]"
+        >
+          <Markdown text={props.part.text} cacheKey={props.cacheKey} />
+        </div>
+      </Show>
+    </div>
+  )
+}
+
+// PMT [270102]: 小窗工具步骤行，运行中显示 spinner，点击展开查看输出或错误。
+function MiniTool(props: { part: ToolPart; live: boolean; open: boolean; onToggle: () => void }) {
+  // PMT [270102]: 仅运行中的会话才显示工具 spinner，避免历史中断的步骤永远转圈。
+  const running = () =>
+    props.live && (props.part.state.status === "running" || props.part.state.status === "streaming")
+
+  const error = () => props.part.state.status === "error"
+
+  const icon = () => {
+    const mark = toolMark(props.part)
+
+    return isIconName(mark) ? mark : "tool-default"
+  }
+
+  const detail = () => {
+    const failure = toolError(props.part)
+
+    if (failure) return failure
+    const output = toolOutput(props.part)
+
+    if (output) return output
+    const input = props.part.state.input
+
+    if (input === undefined) return ""
+
+    return Predicate.isString(input) ? input : JSON.stringify(input, undefined, 2)
+  }
+
+  return (
+    <div data-slot="mini-tool-step" class="min-w-0">
+      <button
+        type="button"
+        data-slot="mini-tool-toggle"
+        aria-expanded={props.open}
+        class="flex min-h-[24px] w-full min-w-0 items-center gap-1.5 rounded-[var(--radius-md)] py-0.5 text-start text-[12px] leading-[18px] text-[var(--v2-text-text-muted)] hover:text-[var(--v2-text-text-base)]"
+        onClick={props.onToggle}
+      >
+        <Show when={running()} fallback={<Icon name={icon()} size="small" class="shrink-0" />}>
+          <Spinner width={14} height={14} state="working" class="shrink-0" />
+        </Show>
+        <span class="min-w-0 flex-1 truncate" classList={{ "text-[var(--v2-state-fg-danger)]": error() }}>
+          {toolSummary(props.part)}
+        </span>
+        <Icon name={props.open ? "chevron-down" : "outline-chevron-right"} size="small" class="shrink-0" />
+      </button>
+      <Show when={props.open && detail() !== ""}>
+        <pre
+          data-slot="mini-tool-detail"
+          class="mb-2 ml-5 mt-1 max-h-[200px] overflow-auto whitespace-pre-wrap break-words rounded-[var(--radius-md)] bg-[var(--v2-background-bg-layer-02)] p-2 text-[11px] leading-[16px] text-[var(--v2-text-text-muted)] select-text"
+        >
+          {detail()}
+        </pre>
+      </Show>
+    </div>
+  )
+}
+
+// PMT [270102]: 小窗 assistant 消息按 content part 顺序渲染思考块、工具步骤与正文，形成 DeepSeek 式步骤时间线。
+function MiniAssistantMessage(props: {
+  message: () => MessageItem
+  lastAssistantID: () => string | undefined
+  busy: () => boolean
+  now: () => number
+  expanded: () => Readonly<Record<string, boolean>>
+  onToggle: (key: string, open: boolean) => void
+}) {
+  const content = createMemo(() => {
+    const message = props.message()
+
+    return message.type === "assistant" ? message.content : []
+  })
+
+  const messageID = () => props.message().id
+
+  const live = () => {
+    if (!props.busy()) return false
+    const message = props.message()
+
+    // PMT [270102]: 只有最后一条未完成的 assistant 消息视为流式，历史缺完成时间的消息不会被误判。
+    return (
+      message.type === "assistant" &&
+      message.id === props.lastAssistantID() &&
+      message.time.completed === undefined
+    )
+  }
+
+  return (
+    <div data-slot="mini-assistant" class="flex min-w-0 flex-1 flex-col gap-1">
+      {/* PMT [270102]: 按位置索引 part，流式更新只替换内容节点，不重建整条消息 DOM。 */}
+      <Index each={content()}>
+        {(part, index) => {
+          const key = () => `${messageID()}:${index}`
+
+          const reasoning = () => {
+            const value = part()
+
+            return value.type === "reasoning" ? value : undefined
+          }
+
+          const tool = () => {
+            const value = part()
+
+            return value.type === "tool" ? value : undefined
+          }
+
+          const text = () => {
+            const value = part()
+
+            return value.type === "text" ? value : undefined
+          }
+
+          return (
+            <>
+              <Show when={reasoning()}>
+                {(item) => {
+                  const streaming = () => live() && item().time?.completed === undefined
+                  const open = () => props.expanded()[key()] ?? streaming()
+
+                  return (
+                    <MiniReasoning
+                      part={item()}
+                      live={streaming()}
+                      open={open()}
+                      now={props.now()}
+                      cacheKey={key()}
+                      onToggle={() => props.onToggle(key(), !open())}
+                    />
+                  )
+                }}
+              </Show>
+              <Show when={tool()}>
+                {(item) => (
+                  <MiniTool
+                    part={item()}
+                    live={live()}
+                    open={props.expanded()[key()] === true}
+                    onToggle={() => props.onToggle(key(), props.expanded()[key()] !== true)}
+                  />
+                )}
+              </Show>
+              <Show when={text()}>
+                {(item) => (
+                  <Show when={item().text.trim() !== ""}>
+                    <div data-slot="mini-assistant-text" class="min-w-0 break-words text-[13px] leading-[20px]">
+                      <Markdown text={item().text} cacheKey={`${key()}:text`} />
+                    </div>
+                  </Show>
+                )}
+              </Show>
+            </>
+          )
+        }}
+      </Index>
+    </div>
+  )
+}
+
 function MiniShell(props: { api: ElectronAPI; platform: ReturnType<typeof createDesktopPlatform> }) {
   const language = useLanguage()
   const [url, setUrl] = createSignal<string>()
@@ -155,6 +386,10 @@ function MiniShell(props: { api: ElectronAPI; platform: ReturnType<typeof create
   const [drafting, setDrafting] = createSignal(false)
   // PMT [270102]: 是否跟随底部；用户上滚离底后不再自动滚动，避免刷新消息时跳回底部。
   const [followBottom, setFollowBottom] = createSignal(true)
+  // PMT [270102]: 小窗时间线折叠状态按 part key 记录用户手动展开/收起。
+  const [expandedParts, setExpandedParts] = createSignal<Readonly<Record<string, boolean>>>({})
+  // PMT [270102]: 运行中每秒推进时钟，驱动思考块用时实时递增。
+  const [now, setNow] = createSignal(Date.now())
 
   const client = createMemo(() => {
     const base = url()
@@ -339,6 +574,8 @@ function MiniShell(props: { api: ElectronAPI; platform: ReturnType<typeof create
 
     setError(undefined)
     setMessages([])
+    // PMT [270102]: 切换会话时清空上一条会话留下的思考块/工具步骤展开状态。
+    setExpandedParts({})
     void refreshMessages(sessionID)
   })
 
@@ -699,12 +936,7 @@ function MiniShell(props: { api: ElectronAPI; platform: ReturnType<typeof create
     // PMT [270102]: 用户消息优先显示 displayText，隐藏注入给模型的 system-reminder。
     if (message.type === "user") return displayedText(message.metadata) ?? message.text
 
-    if (message.type === "assistant")
-      return message.content
-        .filter((part) => part.type === "text")
-        .map((part) => part.text)
-        .join("")
-
+    // PMT [270102]: assistant 正文改由时间线逐 part 渲染，这里只服务用户消息气泡。
     return ""
   }
 
@@ -719,9 +951,20 @@ function MiniShell(props: { api: ElectronAPI; platform: ReturnType<typeof create
     }))
   }
 
-  // PMT [270102]: 纯附件消息也要显示，不能再按文本是否为空过滤。
+  // PMT [270102]: 纯附件消息也要显示；assistant 消息只要含思考、工具或正文 part 就进入时间线。
   const visibleMessages = createMemo(() =>
-    messages().filter((message) => messageText(message) !== "" || messageFiles(message).length > 0),
+    messages().filter((message) => {
+      if (message.type === "assistant")
+        return message.content.some((part) => {
+          if (part.type === "text") return part.text.trim() !== ""
+
+          if (part.type === "reasoning") return part.text.trim() !== ""
+
+          return true
+        })
+
+      return messageText(message) !== "" || messageFiles(message).length > 0
+    }),
   )
 
   // PMT [261231]: 发送中或当前会话正在执行时显示等待动画。
@@ -730,6 +973,39 @@ function MiniShell(props: { api: ElectronAPI; platform: ReturnType<typeof create
 
     return sending() || (sessionID !== undefined && runningIDs().has(sessionID))
   })
+
+  // PMT [270102]: 最后一条 assistant 消息用于判定流式思考/工具步骤及其 key。
+  const lastAssistantID = createMemo(() => messages().findLast((item) => item.type === "assistant")?.id)
+
+  // PMT [270102]: 当前运行中的思考块/工具步骤自带 spinner 时，底部不再重复显示等待动画。
+  const hasLivePart = createMemo(() => {
+    if (!busy()) return false
+    const message = messages().findLast((item) => item.type === "assistant")
+
+    if (!message || message.type !== "assistant" || message.time.completed !== undefined) return false
+
+    return message.content.some((part) => {
+      if (part.type === "reasoning") return part.time?.completed === undefined
+
+      if (part.type === "tool") return part.state.status === "running" || part.state.status === "streaming"
+
+      return false
+    })
+  })
+
+  // PMT [270102]: 等待期间每秒推进时钟，只更新思考块标题里的用时文本。
+  createEffect(() => {
+    if (!busy()) return
+
+    setNow(Date.now())
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+
+    onCleanup(() => window.clearInterval(timer))
+  })
+
+  const togglePart = (key: string, open: boolean) => {
+    setExpandedParts((current) => ({ ...current, [key]: open }))
+  }
 
   // PMT [270102]: SSE 事件可能漏收结束事件，等待期间定时校对活跃会话与消息，避免一直卡在思考中。
   createEffect(() => {
@@ -894,51 +1170,67 @@ function MiniShell(props: { api: ElectronAPI; platform: ReturnType<typeof create
             </div>
           }
         >
-          <For each={visibleMessages()}>
+          {/* PMT [270102]: 按消息索引渲染并按 part 索引更新，流式刷新不重建已挂载的消息 DOM。 */}
+          <Index each={visibleMessages()}>
             {(message) => (
-              <div class="mb-3 flex last:mb-0" classList={{ "justify-end": message.type === "user" }}>
-                <div
-                  class="max-w-[85%] min-w-0 break-words text-[13px] leading-[20px]"
-                  classList={{
-                    "rounded-[var(--radius-lg)] bg-[var(--v2-background-bg-layer-02)] px-3 py-2 shadow-[inset_0_0_0_0.5px_var(--v2-border-border-muted)]":
-                      message.type === "user",
-                  }}
+              <div class="mb-3 flex min-w-0 last:mb-0" classList={{ "justify-end": message().type === "user" }}>
+                <Show
+                  when={message().type === "user"}
+                  fallback={
+                    <MiniAssistantMessage
+                      message={message}
+                      lastAssistantID={lastAssistantID}
+                      busy={busy}
+                      now={now}
+                      expanded={expandedParts}
+                      onToggle={togglePart}
+                    />
+                  }
                 >
-                  {/* PMT [270102]: 用户消息附件以图片缩略图或文件标签展示。 */}
-                  <Show when={messageFiles(message).length > 0}>
-                    <div class="mb-1.5 flex flex-wrap gap-1.5 last:mb-0">
-                      <For each={messageFiles(message)}>
-                        {(file) => (
-                          <Show
-                            when={file.mime.startsWith("image/") && file.uri.startsWith("data:")}
-                            fallback={
-                              <span class="flex h-7 max-w-[180px] items-center gap-1 rounded-[var(--radius-md)] bg-[var(--v2-background-bg-layer-02)] px-2 text-[12px] leading-[16px] text-[var(--v2-text-text-muted)]">
-                                <Icon name="file-document" size="small" class="shrink-0" />
-                                <span class="min-w-0 truncate">{file.name}</span>
-                              </span>
-                            }
-                          >
-                            <img
-                              src={file.uri}
-                              alt={file.name}
-                              class="max-h-32 max-w-full rounded-[var(--radius-md)] object-cover"
-                            />
-                          </Show>
-                        )}
-                      </For>
-                    </div>
-                  </Show>
-                  <Show when={messageText(message) !== ""}>
-                    {/* PMT [261231]: 小窗消息接入主客户端共享的 Markdown 渲染组件，代码块/列表按原样式呈现。 */}
-                    <Markdown text={messageText(message)} cacheKey={`${message.id}:${message.type}`} />
-                  </Show>
-                </div>
+                  <div
+                    class="max-w-[85%] min-w-0 break-words text-[13px] leading-[20px]"
+                    classList={{
+                      "rounded-[var(--radius-lg)] bg-[var(--v2-background-bg-layer-02)] px-3 py-2 shadow-[inset_0_0_0_0.5px_var(--v2-border-border-muted)]":
+                        message().type === "user",
+                    }}
+                  >
+                    {/* PMT [270102]: 用户消息附件以图片缩略图或文件标签展示。 */}
+                    <Show when={messageFiles(message()).length > 0}>
+                      <div class="mb-1.5 flex flex-wrap gap-1.5 last:mb-0">
+                        <For each={messageFiles(message())}>
+                          {(file) => (
+                            <Show
+                              when={file.mime.startsWith("image/") && file.uri.startsWith("data:")}
+                              fallback={
+                                <span class="flex h-7 max-w-[180px] items-center gap-1 rounded-[var(--radius-md)] bg-[var(--v2-background-bg-layer-02)] px-2 text-[12px] leading-[16px] text-[var(--v2-text-text-muted)]">
+                                  <Icon name="file-document" size="small" class="shrink-0" />
+                                  <span class="min-w-0 truncate">{file.name}</span>
+                                </span>
+                              }
+                            >
+                              <img
+                                src={file.uri}
+                                alt={file.name}
+                                class="max-h-32 max-w-full rounded-[var(--radius-md)] object-cover"
+                              />
+                            </Show>
+                          )}
+                        </For>
+                      </div>
+                    </Show>
+                    <Show when={messageText(message()) !== ""}>
+                      {/* PMT [261231]: 小窗消息接入主客户端共享的 Markdown 渲染组件，代码块/列表按原样式呈现。 */}
+                      <Markdown text={messageText(message())} cacheKey={`${message().id}:user`} />
+                    </Show>
+                  </div>
+                </Show>
               </div>
             )}
-          </For>
+          </Index>
         </Show>
         {/* PMT [261231]: 等待回复时展示设计系统的 AI 活动点阵动画与状态文案。 */}
-        <Show when={busy()}>
+        {/* PMT [270102]: 思考块或工具步骤已显示运行态时不再重复展示底部等待动画。 */}
+        <Show when={busy() && !hasLivePart()}>
           <div
             role="status"
             data-slot="mini-running"

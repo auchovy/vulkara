@@ -262,6 +262,9 @@ export const dict = {
   "ui.answer.workedPrefix": "已完成，用时",
   "ui.answer.workingPrefix": "工作中，用时",
   "ui.answer.thinking": "思考",
+  // PMT [270102]: 小窗时间线的深度思考折叠块文案，对齐 DeepSeek 网页的“已深度思考（用时）”表达。
+  "ui.answer.deepThinkingActive": "正在深度思考",
+  "ui.answer.deepThinkingDone": "已深度思考（用时 {{duration}}）",
   "ui.answer.stopped": "已停止",
   "ui.answer.failed": "失败",
   "ui.answer.error.title": "回复失败",

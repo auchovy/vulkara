@@ -3,6 +3,9 @@ export { AppBaseProviders, AppInterface, preloadRoute } from "./app"
 // PMT [261231]: 小窗独立界面挂主客户端的 Markdown 消息渲染组件。
 export { Markdown } from "@vulkara/session-ui/markdown"
 
+// PMT [270102]: 小窗时间线复用主界面的工具步骤摘要、图标与输出读取，保持与主客户端一致。
+export { toolError, toolMark, toolOutput, toolSummary } from "@vulkara/session-ui/answer/tool"
+
 export { useCommand } from "./shell/commands/command"
 
 export { currentRoute, type LayoutRoute, useCurrentRoute } from "./shell/state/layout"

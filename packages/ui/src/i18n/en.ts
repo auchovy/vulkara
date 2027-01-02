@@ -160,6 +160,9 @@ const source = {
   "ui.answer.workedPrefix": "Completed in",
   "ui.answer.workingPrefix": "Working for",
   "ui.answer.thinking": "Thinking",
+  // PMT [270102]: 小窗时间线的深度思考折叠块文案，对齐 DeepSeek 网页的“Thought for”表达。
+  "ui.answer.deepThinkingActive": "Thinking deeply",
+  "ui.answer.deepThinkingDone": "Thought for {{duration}}",
   "ui.answer.failed": "Failed",
   "ui.answer.error.title": "Response failed",
   "ui.answer.retry": "Retrying · attempt {{attempt}}",
