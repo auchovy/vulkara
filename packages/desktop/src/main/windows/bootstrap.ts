@@ -7,16 +7,18 @@ import { getStore } from "../storage/store"
 // The settings store is already in memory when a window is created, so the renderer gets the
 // answers its shell gate would otherwise ask for over IPC. A fresh install has no onboarding
 // decision yet; the renderer asks once the layers have made one.
-export function windowBootstrap(id: string): WindowBootstrap {
+// PMT [261231]: 主窗口和独立小窗共用 bootstrap 参数，补上窗口类型供 renderer 区分。
+export function windowBootstrap(id: string, kind: WindowBootstrap["kind"] = "main"): WindowBootstrap {
   const complete = getStore().get(FIRST_LAUNCH_ONBOARDING_COMPLETE_KEY)
 
   return {
     id,
+    kind,
     firstLaunchPending: Predicate.isBoolean(complete) ? !complete : undefined,
     packaged: app.isPackaged,
   }
 }
 
-export function windowArguments(id: string) {
-  return [windowBootstrapArgument(windowBootstrap(id))]
+export function windowArguments(id: string, kind: WindowBootstrap["kind"] = "main") {
+  return [windowBootstrapArgument(windowBootstrap(id, kind))]
 }

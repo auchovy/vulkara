@@ -129,8 +129,9 @@ export function createSessionInbox(options: { archived?: boolean } = {}) {
       queryKey: ["inbox-sessions", item.conn] as const,
       enabled: item.ctx.sdk.connection.status() === "connected",
       queryFn: async ({ signal }: { signal: AbortSignal }) => {
+        // PMT [270102]: 收件箱首批列表在服务端排除 btw 隔离会话。
         const response = await item.ctx.sdk.api.session.list(
-          { limit: INDEX_LIMIT, order: "desc", subagent: false, archived: false },
+          { limit: INDEX_LIMIT, order: "desc", subagent: false, archived: false, btw: false },
           { signal },
         )
 
@@ -152,9 +153,10 @@ export function createSessionInbox(options: { archived?: boolean } = {}) {
     queries: connections().map((item) => ({
       queryKey: ["inbox-archived-sessions", item.conn] as const,
       enabled: !!options.archived && item.ctx.sdk.connection.status() === "connected",
+      // PMT [270102]: 收件箱归档列表在服务端排除 btw 隔离会话。
       queryFn: ({ signal }: { signal: AbortSignal }) =>
         item.ctx.sdk.api.session
-          .list({ limit: ARCHIVED_LIMIT, order: "desc", subagent: false, archived: true }, { signal })
+          .list({ limit: ARCHIVED_LIMIT, order: "desc", subagent: false, archived: true, btw: false }, { signal })
           .then((response) => response.data),
       retry: false,
       staleTime: 30_000,
@@ -390,8 +392,9 @@ export function createSessionInbox(options: { archived?: boolean } = {}) {
 
         setPaging("loading", key, true)
 
+        // PMT [270102]: 收件箱翻页同样在服务端排除 btw 隔离会话。
         const response = await item.ctx.sdk.api.session
-          .list({ limit: INDEX_LIMIT, order: "desc", subagent: false, cursor })
+          .list({ limit: INDEX_LIMIT, order: "desc", subagent: false, btw: false, cursor })
           .catch(() => undefined)
 
         setPaging("loading", key, false)

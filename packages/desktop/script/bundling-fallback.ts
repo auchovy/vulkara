@@ -259,7 +259,9 @@ export function bundlingFallback(): Plugin {
 
       if (!bundledDev) return
 
-      const probe = bundledDev as unknown as BundledDevProbe
+      const candidate: unknown = bundledDev
+      // SAFETY: Vite's BundledDev instance keeps hasBuildOutput internally even though its public type omits it.
+      const probe = candidate as BundledDevProbe
 
       // A post hook runs after Vite's own middlewares, i.e. right before its indexHtmlMiddleware serves the
       // fallback. Answering here only while the initial bundle is missing leaves the real document untouched.
@@ -282,6 +284,8 @@ export function bundlingFallback(): Plugin {
           res.statusCode = 200
           res.setHeader("Content-Type", "text/html; charset=utf-8")
           res.setHeader("Cache-Control", "no-store")
+          // PMT [270102]: 用小窗可识别的结构化响应头标记打包占位页，避免依赖页面文案。
+          res.setHeader("X-Vulkara-Bundling", "1")
           res.end(FALLBACK_PAGE)
         })
       }

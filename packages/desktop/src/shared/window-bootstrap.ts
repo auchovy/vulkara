@@ -2,6 +2,9 @@
 // preload's argv so the shell can mount before the IPC port exists. Undefined means "ask over IPC".
 export type WindowBootstrap = {
   id: string
+  // PMT [261231]: 小窗是主进程的独立小窗口，需要让 renderer 知道是否渲染小窗专用界面。
+  /** Which kind of app window this is: the normal workspace window or the standalone pinned mini window. */
+  kind: "main" | "mini"
   firstLaunchPending?: boolean
   /** The app runs packaged (`app.isPackaged`), as plugins' `App.packaged` reports in both processes. */
   packaged?: boolean

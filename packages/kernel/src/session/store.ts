@@ -29,6 +29,8 @@ const ListInputBase = {
   subagent: Schema.Boolean.pipe(Schema.optional),
   archived: Schema.Boolean.pipe(Schema.optional),
   trashed: Schema.Boolean.pipe(Schema.optional),
+  // PMT [270102]: 支持按 btw 隔离标记在服务端过滤会话列表。
+  btw: Schema.Boolean.pipe(Schema.optional),
   anchor: Session.ListAnchor.pipe(Schema.optional),
 }
 
@@ -205,6 +207,13 @@ const layer = Layer.effect(
           )
         if (input.archived !== undefined)
           conditions.push(input.archived ? isNotNull(SessionTable.time_archived) : isNull(SessionTable.time_archived))
+        // PMT [270102]: btw 隔离标记存于 metadata，直接在列表 SQL 中过滤，保证分页条数与 cursor 一致。
+        if (input.btw !== undefined)
+          conditions.push(
+            input.btw
+              ? sql`json_extract(${SessionTable.metadata}, '$.btwIsolated') = 1`
+              : sql`coalesce(json_extract(${SessionTable.metadata}, '$.btwIsolated'), 0) != 1`,
+          )
         // Trashed sessions stay out of every ordinary listing; only the trash page asks for them.
         conditions.push(input.trashed ? isNotNull(SessionTable.time_trashed) : isNull(SessionTable.time_trashed))
         if (input.anchor) {

@@ -1839,6 +1839,7 @@ export function make(options: ClientOptions) {
               archived: input?.["archived"],
               trashed: input?.["trashed"],
               subagent: input?.["subagent"],
+              btw: input?.["btw"],
               directory: input?.["directory"],
               project: input?.["project"],
               subpath: input?.["subpath"],

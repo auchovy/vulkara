@@ -32,6 +32,8 @@ import { isCommentItem } from "./state"
 import type { PromptHistoryComment } from "./history/entry"
 import { createComposerHistory } from "./history/store"
 import { createComposerSubmit } from "./submit"
+// PMT [270102]: 主工作区发送时读写跨窗口的 btw 来源标记。
+import { BTW_SURFACE_STORAGE_KEY } from "@/btw-reminder"
 import { composerSubmitView } from "./machine"
 import { useAttachmentDestination } from "./attachments/destination"
 import { parseClientSlashCommand } from "./client-slash-command"
@@ -232,8 +234,13 @@ export function createComposerModel(
     server: server.key,
     known: createKnownServerSessions(() => server.ctx),
     projects: server.ctx.projects.list,
+    // PMT [270102]: @ 会话候选在服务端排除 btw 隔离会话。
     load: async (search, signal) => {
-      const page = await serverSDK.api.session.list({ subagent: false, search, archived: false, limit: 50 }, { signal })
+      const page = await serverSDK.api.session.list(
+        { subagent: false, search, archived: false, btw: false, limit: 50 },
+        { signal },
+      )
+
       page.data.forEach(data.session.remember)
 
       return page
@@ -360,6 +367,17 @@ export function createComposerModel(
       capture: historyComments,
       clear: comments.clear,
       restore: restoreHistoryComments,
+    },
+    // PMT [270102]: 主工作区与 btw 小窗通过共享全局存储交换最近发送来源。
+    btwSurface: {
+      read: async () => {
+        const value = await platform.storage?.("vulkara.global.dat")?.getItem(BTW_SURFACE_STORAGE_KEY)
+
+        return value ?? undefined
+      },
+      write: async (value) => {
+        await platform.storage?.("vulkara.global.dat")?.setItem(BTW_SURFACE_STORAGE_KEY, value)
+      },
     },
     clientCommand: (text) => {
       const selected = parseClientSlashCommand(slashCommands(), text)

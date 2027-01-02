@@ -326,6 +326,7 @@ export type SessionListInput = {
   readonly archived?: boolean | undefined
   readonly trashed?: boolean | undefined
   readonly subagent?: boolean | undefined
+  readonly btw?: boolean | undefined
   readonly directory?: AbsolutePath | undefined
   readonly project?: Project.ID | undefined
   readonly subpath?: RelativePath | undefined

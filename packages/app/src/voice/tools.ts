@@ -84,7 +84,11 @@ export class VoiceTools {
     })
 
     if (call.name === "list_sessions") {
-      const sessions = await api.session.list({ limit: args.limit ?? 15, subagent: false, archived: false }, options)
+      // PMT [270102]: 语音工具在服务端排除 btw 隔离会话。
+      const sessions = await api.session.list(
+        { limit: args.limit ?? 15, subagent: false, archived: false, btw: false },
+        options,
+      )
 
       return sessions.data.map(row)
     }
@@ -97,9 +101,10 @@ export class VoiceTools {
       // Subagents stay searchable, but a separate non-subagent search keeps a page of matching subagents from
       // crowding out visible sessions, and only non-subagent matches decide whether to retry with the longest word.
       const lookup = async (text: string) => {
+        // PMT [270102]: 语音搜索会话在服务端排除 btw 隔离会话。
         const [roots, all] = await Promise.all([
-          api.session.list({ search: text, limit: 20, subagent: false, archived: false }, options),
-          api.session.list({ search: text, limit: 20, archived: false }, options),
+          api.session.list({ search: text, limit: 20, subagent: false, archived: false, btw: false }, options),
+          api.session.list({ search: text, limit: 20, archived: false, btw: false }, options),
         ])
 
         return { roots: roots.data, all: [...roots.data, ...all.data] }
@@ -114,8 +119,9 @@ export class VoiceTools {
         return [...found.all, ...(await lookup(term)).all]
       }
 
+      // PMT [270102]: 语音搜索的最近会话在服务端排除 btw 隔离会话。
       const [recent, found] = await Promise.all([
-        api.session.list({ limit: 100, subagent: false, archived: false }, options),
+        api.session.list({ limit: 100, subagent: false, archived: false, btw: false }, options),
         remote(),
       ])
 

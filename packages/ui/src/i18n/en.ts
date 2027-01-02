@@ -437,6 +437,8 @@ const source = {
   "ui.promptInput.label": "Prompt",
   "ui.promptInput.placeholder.shell": "Enter shell command…",
   "ui.promptInput.placeholder.normal": "Ask anything, {{slash}} for commands, {{at}} for context…",
+  // PMT [270102]: 小窗不支持命令与上下文弹层，不能提示 / 和 @。
+  "ui.promptInput.placeholder.plain": "Ask anything…",
   "ui.promptInput.placeholder.followUp": "Add follow-up, {{slash}} for commands, {{at}} for context…",
   "ui.promptInput.add": "Add images and files",
   "ui.promptInput.attachments": "Images and files",

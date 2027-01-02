@@ -1,4 +1,6 @@
 import type { Data } from "@vulkara/client/solid"
+// PMT [270102]: 主工作区会话数据过滤 btw 隔离会话。
+import { excludeBtwSessions } from "@/btw-session"
 import { isSessionNotFoundError, type VulkaraEvent, type SessionInfo } from "@vulkara/client/promise"
 import { onCleanup } from "solid-js"
 import { createStore } from "solid-js/store"
@@ -131,7 +133,8 @@ export function createDesktopData(input: {
     ...input.data,
     session: {
       ...input.data.session,
-      list: () => apply(input.data.session.list()),
+      // PMT [270102]: 主工作区的本地会话列表排除 btw 隔离会话。
+      list: () => excludeBtwSessions(apply(input.data.session.list())),
       apply,
       remove: (sessionID: string) =>
         mutation.remove(sessionID).then(() => {

@@ -20,6 +20,7 @@ import { useTheme } from "@vulkara/ui/theme/context"
 import type { BaseRouterProps } from "@solidjs/router"
 import { createEffect, createMemo, createSignal, onCleanup, Show, untrack } from "solid-js"
 import type { ElectronAPI } from "./api-types"
+import { MiniApp } from "./mini/mini-app"
 import { DesktopFirstLaunchOnboarding } from "./onboarding"
 import { createDesktopPlatform } from "./platform"
 import { bindDesktopMenu } from "./platform/menu"
@@ -47,7 +48,14 @@ import { DesktopMemoryRouter } from "./window/router"
 
 const offline = { url: "http://127.0.0.1:0" }
 
+// PMT [261231]: 小窗走小窗专用轻量界面，不启动完整客户端（无开屏动画、无主外壳/标签页/星空首页）。
 export function DesktopApp(props: { api: ElectronAPI; version: string }) {
+  if (props.api.getWindowBootstrap().kind === "mini") return <MiniApp api={props.api} version={props.version} />
+
+  return <MainApp api={props.api} version={props.version} />
+}
+
+function MainApp(props: { api: ElectronAPI; version: string }) {
   const windowState = { id: props.api.getWindowID(), version: props.version }
   const initialUrl = getLastActiveUrl(windowState.id)
   const url = new URL(initialUrl, "http://localhost")
@@ -233,6 +241,7 @@ function createStartupDriver(input: {
     // repainted. It runs beside the route being restored and does not gate the reveal.
     if (effect.type === "preload-route") {
       void preloadRoute("/new-session")
+
       return void preloadRoute(effect.url).then(
         () => dispatch({ type: "route.preloaded" }),
         () => dispatch({ type: "route.preloaded" }),

@@ -98,6 +98,11 @@ export const api: ElectronAPI = {
   setTitlebar: (theme) => invoke("WindowSetTitlebar", { theme }),
   setTitlebarControls: (color) => invoke("WindowSetTitlebarControls", color === undefined ? {} : { color }),
   setTrafficLightsPosition: (position) => invoke("WindowSetTrafficLightsPosition", position),
+  // PMT [261231]: 小窗顶栏控制按钮走当前窗口 RPC。
+  getWindowAlwaysOnTop: () => invoke("WindowGetAlwaysOnTop"),
+  setWindowAlwaysOnTop: (alwaysOnTop) => invoke("WindowSetAlwaysOnTop", { alwaysOnTop }),
+  minimizeWindow: () => invoke("WindowMinimize"),
+  closeWindow: () => invoke("WindowClose"),
   runDesktopMenuAction: (action) => invoke("MenuRunAction", { action }),
   showContextMenu: (items, position) =>
     invoke("MenuShowContext", { items, x: position?.x, y: position?.y }).then((result) => result.id),

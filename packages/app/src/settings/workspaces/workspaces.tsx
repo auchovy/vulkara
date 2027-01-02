@@ -129,13 +129,14 @@ export const SettingsWorkspaces: Component<{
 
   // Fetch sessions per workspace directory instead of paging through every session on the server.
   const loadSessions = async (directories: readonly string[], context = captureDeleteContext()) => {
+    // PMT [270102]: 工作区会话统计在服务端排除 btw 隔离会话。
     const fetched = await Promise.all(
-      directories.map((directory) => listAllSessions(context.sdk.api.session, { order: "desc", directory })),
+      directories.map((directory) =>
+        listAllSessions(context.sdk.api.session, { order: "desc", directory, btw: false }),
+      ),
     )
 
-    const sessions = fetched.flat()
-
-    return mergeWorkspaceSessionInventory(sessions, context.data.session.list())
+    return mergeWorkspaceSessionInventory(fetched.flat(), context.data.session.list())
   }
 
   const workspaceDirectories = createMemo(() => workspaces().map((workspace) => workspace.directory))
@@ -355,6 +356,8 @@ export const SettingsWorkspaces: Component<{
           onDelete={() => {
             // The dialog releases the confirm transaction as it closes; claim it again before running the removal.
             setStore("transaction", "confirm")
+
+            // PMT [270102]: 与相邻语句保持空行间隔，满足可读性间距规则。
             return transact(() => remove(workspace, true, context))
           }}
         />
@@ -585,8 +588,11 @@ function WorkspacePath(props: { directory: string }) {
   const [nameTruncated, setNameTruncated] = createSignal(false)
   const truncated = () => directoryTruncated() || nameTruncated()
   const name = () => getFilename(props.directory)
+
   // The inserted separator is the path's own, so a Windows path keeps "\" and a POSIX one "/".
   const separator = () => (props.directory.includes("\\") ? "\\" : "/")
+
+  // PMT [270102]: 与相邻语句保持空行间隔，满足可读性间距规则。
   // Both segments ellipsize inside the row, so measure each: a long file name alone still truncates the path.
   const measure = (set: (value: boolean) => void) => (element: HTMLElement) =>
     createResizeObserver(element, () => set(element.scrollWidth > element.clientWidth))

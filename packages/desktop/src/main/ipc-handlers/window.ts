@@ -75,6 +75,26 @@ export const windowHandlers = WindowRpcs.toLayer(
 
           if (win) setTrafficLightsPosition(win, position)
         }),
+      // PMT [261231]: 小窗顶栏控制当前发起请求的窗口（置顶切换/最小化/关闭），而不是焦点窗口。
+      WindowGetAlwaysOnTop: (_args, context) =>
+        Effect.sync(() => BrowserWindow.fromWebContents(sender(handoff, context))?.isAlwaysOnTop() ?? false),
+      WindowSetAlwaysOnTop: ({ alwaysOnTop }, context) =>
+        Effect.sync(() => {
+          const win = BrowserWindow.fromWebContents(sender(handoff, context))
+
+          if (!win) return false
+          win.setAlwaysOnTop(alwaysOnTop, "floating")
+
+          return win.isAlwaysOnTop()
+        }),
+      WindowMinimize: (_args, context) =>
+        Effect.sync(() => {
+          BrowserWindow.fromWebContents(sender(handoff, context))?.minimize()
+        }),
+      WindowClose: (_args, context) =>
+        Effect.sync(() => {
+          BrowserWindow.fromWebContents(sender(handoff, context))?.close()
+        }),
     })
   }),
 )

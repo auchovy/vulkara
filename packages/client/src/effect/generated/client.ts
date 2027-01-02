@@ -620,6 +620,7 @@ const EndpointSessionList = (raw: RawClient["server.session"]) => (input?: Sessi
         archived: input?.["archived"],
         trashed: input?.["trashed"],
         subagent: input?.["subagent"],
+        btw: input?.["btw"],
         directory: input?.["directory"],
         project: input?.["project"],
         subpath: input?.["subpath"],

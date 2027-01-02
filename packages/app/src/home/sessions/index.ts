@@ -1,4 +1,6 @@
 import type { SessionInfo, SessionsResponse } from "@vulkara/client/promise"
+// PMT [270102]: 首页会话索引过滤 btw 隔离会话。
+import { excludeBtwSessions } from "@/btw-session"
 import { pathKey } from "@/workspaces/path-key"
 import { SESSION_RECENT_LIMIT, SESSION_RECENT_WINDOW } from "@/runtime/server/global-sync/types"
 
@@ -19,6 +21,8 @@ export async function loadHomeSessionIndex(
       limit: number
       order: "desc"
       subagent: false
+      // PMT [270102]: 首页会话索引查询携带 btw 过滤参数。
+      btw?: false
       cursor?: string
     },
     options: { signal?: AbortSignal },
@@ -31,11 +35,13 @@ export async function loadHomeSessionIndex(
 
   for (;;) {
     const response = await list(
+      // PMT [270102]: 首页索引在服务端排除 btw 隔离会话，避免过滤破坏分页条数。
       {
         limit: HOME_V2_SESSION_PAGE_LIMIT,
         order: "desc",
         subagent: false,
-        ...(cursor ? { cursor } : {}),
+        btw: false,
+        cursor,
       },
       { signal },
     )
@@ -52,7 +58,8 @@ export async function loadHomeSessionIndex(
 
 // Keep this filter for locally known sessions merged into the fetched index.
 export function parseHomeSessionIndex(sessions: SessionInfo[]) {
-  return sessions.filter((session) => !session.subagent && typeof session.time.archived !== "number")
+  // PMT [270102]: 首页会话索引排除 btw 隔离会话。
+  return excludeBtwSessions(sessions.filter((session) => !session.subagent && session.time.archived === undefined))
 }
 
 export function mergeHomeSessionIndex(fetched: SessionInfo[], known: SessionInfo[]) {

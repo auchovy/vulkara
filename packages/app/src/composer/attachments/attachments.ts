@@ -2,6 +2,8 @@ import { onCleanup, onMount } from "solid-js"
 import { createStore } from "solid-js/store"
 import { makeEventListener } from "@solid-primitives/event-listener"
 import { createBlobReference } from "@/runtime/persistence/drafts"
+// PMT [270102]: 附件 MIME 与内联大小规则和小窗共享同一实现。
+import { ATTACHMENT_IMAGE_MIMES, attachmentMime, MAX_INLINE_ATTACHMENT_BYTES } from "@/attachments"
 import { getFilename } from "@vulkara/util/path"
 import { uuid } from "@vulkara/util/uuid"
 import type { ComposerPrompt } from "../types"
@@ -73,7 +75,7 @@ export function createComposerAttachments(
       throw error
     })
 
-    if (native(mime, destination.input) && file.size <= MAX_INLINE_BYTES)
+    if (native(mime, destination.input) && file.size <= MAX_INLINE_ATTACHMENT_BYTES)
       return addInline(file, mime, target, clipboard, destination.local ? sourcePath : undefined)
 
     if (destination.local && sourcePath) return addPath(target, { filename: file.name, mime, path: sourcePath })
@@ -356,63 +358,13 @@ function dragType(data: DataTransfer | null) {
 
 const DIRECTORY_MIME = "application/x-directory"
 
-const imageMimes = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"])
-
-// The server rejects inline attachments above this size, so larger media takes the path route.
-const MAX_INLINE_BYTES = 20 * 1024 * 1024
-
 // Mirrors the media the server forwards to the model as message content.
 function native(mime: string, input: AttachmentDestination["input"]) {
-  if (imageMimes.has(mime)) return input.image
+  if (ATTACHMENT_IMAGE_MIMES.has(mime)) return input.image
 
   if (mime === "application/pdf") return input.pdf
 
   return false
-}
-
-const imageExtensions = new Map([
-  ["gif", "image/gif"],
-  ["jpeg", "image/jpeg"],
-  ["jpg", "image/jpeg"],
-  ["png", "image/png"],
-  ["webp", "image/webp"],
-])
-
-const textMimes = new Set([
-  "application/json",
-  "application/ld+json",
-  "application/toml",
-  "application/x-toml",
-  "application/x-yaml",
-  "application/xml",
-  "application/yaml",
-])
-
-// Text-like files normalize to text/plain so the chip labels them as text; every other file keeps
-// a binary type. Delivery is decided separately: native media inline, everything else by path.
-async function attachmentMime(file: File) {
-  const type = file.type.split(";", 1)[0]?.trim().toLowerCase() ?? ""
-
-  if (imageMimes.has(type) || type === "application/pdf") return type
-  const index = file.name.lastIndexOf(".")
-  const suffix = index === -1 ? "" : file.name.slice(index + 1).toLowerCase()
-  const fallback = imageExtensions.get(suffix) ?? (suffix === "pdf" ? "application/pdf" : undefined)
-
-  if ((!type || type === "application/octet-stream") && fallback) return fallback
-
-  if (type.startsWith("text/") || textMimes.has(type) || type.endsWith("+json") || type.endsWith("+xml")) {
-    return "text/plain"
-  }
-
-  const binary = type || "application/octet-stream"
-  const bytes = new Uint8Array(await file.slice(0, 4096).arrayBuffer())
-
-  if (bytes.some((byte) => byte === 0)) return binary
-  const control = bytes.filter((byte) => byte < 9 || (byte > 13 && byte < 32)).length
-
-  if (bytes.length > 0 && control / bytes.length > 0.3) return binary
-
-  return "text/plain"
 }
 
 function cursorPosition(editor: HTMLElement) {

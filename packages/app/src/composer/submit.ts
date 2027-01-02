@@ -13,6 +13,8 @@ import type {
   ComposerSubmissionHandle,
 } from "./adapter"
 import { buildPromptRequest, noteComment, quoteComment } from "./request"
+// PMT [270102]: 主工作区发送前复用 btw 系统提示注入与切换提示规则。
+import { applyReminder, parseBtwSurface, resolveMainReminder } from "@/btw-reminder"
 import { setCursorPosition } from "./editor/dom"
 import { blobDataUrl, resolveBlobUrl } from "@/runtime/persistence/drafts"
 import type { ModelSelection } from "@/providers/models/selection"
@@ -54,6 +56,11 @@ type ComposerSubmitInput = {
     capture: () => PromptHistoryComment[]
     clear: () => void
     restore: (comments: PromptHistoryComment[]) => void
+  }
+  // PMT [270102]: 记录跨窗口最近一次发送来源（btw 小窗或主工作区），用于切回主工作区时注入提示。
+  btwSurface?: {
+    read: () => Promise<string | undefined>
+    write: (value: "btw" | "main") => Promise<void>
   }
 }
 
@@ -469,7 +476,12 @@ function dispatchPrompt(input: ComposerSubmitInput, session: ComposerSession, va
 
   if (optimisticBusy) session.data.session.setStatus(session.id, "running")
 
-  const sending = sendPrompt(session, value, input.adapter.controls().model.selection.trackSessionCommit).then(
+  const sending = sendPrompt(
+    input,
+    session,
+    value,
+    input.adapter.controls().model.selection.trackSessionCommit,
+  ).then(
     () => ({ ok: true as const }),
     (error) => ({ ok: false as const, error }),
   )
@@ -658,11 +670,15 @@ async function applySelection(
 }
 
 async function sendPrompt(
+  input: ComposerSubmitInput,
   session: ComposerSession,
   value: ComposerSubmission,
   track: ModelSelection["trackSessionCommit"] | undefined,
 ) {
   const request = await buildSubmissionRequest(session, value)
+  // PMT [270102]: 主工作区发送前读取共享来源状态，从 btw 切回时注入一次正常回答提示。
+  const previousSurface = parseBtwSurface(await input.btwSurface?.read())
+  const modelText = applyReminder(request.text, resolveMainReminder(previousSurface))
 
   // Switching agent or model reconfigures the session immediately, and with it
   // the remainder of a running turn. A steer targets that turn, so its
@@ -690,7 +706,8 @@ async function sendPrompt(
     id: value.id,
     sessionID: session.id,
     delivery: value.delivery,
-    text: request.text,
+    // PMT [270102]: 使用注入提示后的模型可见文本，displayText 仍保持用户原文。
+    text: modelText,
     files: request.files.map((file) => ({
       uri: file.uri,
       name: file.name,
@@ -710,6 +727,9 @@ async function sendPrompt(
   }
 
   await session.data.session.prompt(admission).catch(() => session.data.session.prompt(admission))
+
+  // PMT [270102]: 仅在发送成功后记录来源，失败重试时仍能注入切回提示。
+  if (previousSurface === "btw") await input.btwSurface?.write("main").catch(() => undefined)
 }
 
 async function buildSubmissionRequest(session: ComposerSession, value: ComposerSubmission) {

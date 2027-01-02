@@ -21,6 +21,10 @@ export function createWindowRegistry<W>(persistence: {
 
   return {
     persisted,
+    // PMT [261231]: 小窗关闭只隐藏不销毁，真正退出时需据此判断是否放行关闭。
+    isQuitting() {
+      return quitting
+    },
     setQuitting(value = true) {
       quitting = value
     },

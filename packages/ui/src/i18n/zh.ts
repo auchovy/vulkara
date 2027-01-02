@@ -132,6 +132,8 @@ export const dict = {
   "ui.promptInput.label": "提示词",
   "ui.promptInput.placeholder.shell": "输入 shell 命令…",
   "ui.promptInput.placeholder.normal": "随便问点什么， {{slash}} 可查看命令， {{at}} 可添加上下文…",
+  // PMT [270102]: 小窗不支持命令与上下文弹层，不能提示 / 和 @。
+  "ui.promptInput.placeholder.plain": "问点什么…",
   "ui.promptInput.add": "添加图片和文件",
   "ui.promptInput.attachments": "图片和文件",
   "ui.promptInput.context": "上下文",

@@ -1,6 +1,6 @@
 export * as ApplicationLifecycle from "./index"
 
-import { app, BrowserWindow } from "electron"
+import { app, BrowserWindow, globalShortcut } from "electron"
 import type { Event } from "electron"
 import { Context, Effect, Layer, Path } from "effect"
 import { DeepLinks } from "../deep-links"
@@ -10,7 +10,14 @@ import { DesktopStorage } from "../storage"
 import { safeWebContentsURL } from "../windows/state"
 import { iconPath } from "../windows/appearance"
 import { createTray } from "../windows/tray"
-import { getLastFocusedWindow, mainWindows, onMainWindow, setAppQuitting, setRelaunchHandler } from "../windows"
+import {
+  getLastFocusedWindow,
+  getMainWindows,
+  mainWindows,
+  onMainWindow,
+  setAppQuitting,
+  setRelaunchHandler,
+} from "../windows"
 import type { Scope } from "@vulkara/vkx/gui/host"
 import { marks } from "./marks"
 import {
@@ -37,6 +44,8 @@ export interface Interface {
   readonly restart: (keep: Scope, handoff?: Handoff) => Promise<void>
   readonly createWindow: () => BrowserWindow
   readonly restoreWindows: () => BrowserWindow[]
+  // PMT [261231]: 唤起或新建始终置顶的独立小窗（Option+Space）。
+  readonly openMiniWindow: () => BrowserWindow
 }
 
 export class Service extends Context.Service<Service, Interface>()("vulkara/desktop/ApplicationLifecycle") {}
@@ -51,6 +60,12 @@ const runtime = Layer.effect(
     const windows = yield* mainWindows()
     const createWindow = windows.create
     const restoreWindows = windows.restore
+    // PMT [261231]: 全局快捷键唤起小窗，应用失去焦点时也能打开。
+    const openMiniWindow = windows.openMini
+    const miniShortcut = process.platform === "darwin" ? "Option+Space" : "Alt+Space"
+
+    if (!globalShortcut.register(miniShortcut, openMiniWindow))
+      runFork(scoped("window", Effect.logWarning("failed to register mini window shortcut", { shortcut: miniShortcut })))
     const exits = new Set<NodeJS.Immediate>()
 
     // A hung step would otherwise leave every quit, or the app after a failed handoff, waiting on it forever.
@@ -148,7 +163,8 @@ const runtime = Layer.effect(
     const activate = () => {
       if (!restoresWindows(driver.state())) return
 
-      if (BrowserWindow.getAllWindows().length === 0) restoreWindows()
+      // PMT [261231]: 常驻隐藏小窗不计入主窗口，activate 需按主窗口判断是否恢复。
+      if (getMainWindows().length === 0) restoreWindows()
     }
 
     // Closing a window hides it instead of quitting: on Windows the app lives in the tray, and the tray menu is
@@ -159,6 +175,12 @@ const runtime = Layer.effect(
 
         event.preventDefault()
         win.hide()
+      })
+      // PMT [261231]: 常驻小窗让 Electron 的 window-all-closed 不再触发，主窗口全关时在此补发一次。
+      win.on("closed", () => {
+        if (getMainWindows().some((item) => !item.isDestroyed())) return
+
+        windowAllClosed()
       })
     })
 
@@ -196,6 +218,8 @@ const runtime = Layer.effect(
         process.off("SIGTERM", signal)
         resetRelaunchHandler()
         closeToTray()
+        // PMT [261231]: 生命周期结束时注销小窗快捷键，避免残留。
+        globalShortcut.unregister(miniShortcut)
         tray?.dispose()
         exits.forEach(clearImmediate)
         exits.clear()
@@ -208,6 +232,8 @@ const runtime = Layer.effect(
       state: driver.state,
       restart: driver.restart,
       createWindow,
+      // PMT [261231]: 暴露小窗入口给生命周期调用方。
+      openMiniWindow,
       restoreWindows: () => {
         // A quit that started while the layers loaded (the user closed the first window) opens no new window.
         if (!restoresWindows(driver.state())) return []
@@ -216,6 +242,8 @@ const runtime = Layer.effect(
           windowsWired = true
           app.on("window-all-closed", windowAllClosed)
           app.on("activate", activate)
+          // PMT [261231]: 启动时预建隐藏小窗，快捷键仅显示聚焦，避免每次唤起重新加载。
+          windows.prepareMini()
         }
 
         return restoreWindows()

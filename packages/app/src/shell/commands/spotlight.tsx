@@ -148,8 +148,9 @@ export function Spotlight() {
           ? () => ctx.data.session.list().filter((session) => !session.subagent)
           : createKnownServerSessions(() => ctx),
         projects: ctx.projects.list,
+        // PMT [270102]: Spotlight 会话搜索在服务端排除 btw 隔离会话。
         load: (search, signal) =>
-          ctx.sdk.api.session.list({ subagent: false, search, archived, limit: 50 }, { signal }),
+          ctx.sdk.api.session.list({ subagent: false, search, archived, btw: false, limit: 50 }, { signal }),
         get: (sessionID, signal) => ctx.sdk.api.session.get({ sessionID }, { signal }),
         untitled: () => language.t("command.session.new"),
         category: () => language.t("spotlight.group.sessions"),

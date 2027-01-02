@@ -158,6 +158,19 @@ const ListFilterFields = {
         "Filter by child-agent state. Use true to return only sessions spawned by the subagent tool, or false to exclude them. Omit to include both.",
     })
     .pipe(Schema.optional),
+  // PMT [270102]: btw 隔离会话的可见性由服务端过滤，避免客户端先截断再过滤破坏分页与条数。
+  btw: Schema.Literals(["true", "false"])
+    .pipe(
+      Schema.decodeTo(Schema.Boolean, {
+        decode: SchemaGetter.transform((value) => value === "true"),
+        encode: SchemaGetter.transform((value): "true" | "false" => (value ? "true" : "false")),
+      }),
+    )
+    .annotate({
+      description:
+        "Filter by btw mini-window isolation state. Use true to return only isolated btw sessions, or false to exclude them. Omit to include both.",
+    })
+    .pipe(Schema.optional),
 }
 
 export const ListFilter = Schema.Struct({

@@ -53,6 +53,18 @@ export const WindowSetTitlebarControls = Rpc.make("WindowSetTitlebarControls", {
   payload: { color: Schema.optionalKey(Schema.String) },
 })
 
+// PMT [261231]: 小窗顶栏需要读/切当前窗口的始终置顶状态，并最小化/关闭自身。
+export const WindowGetAlwaysOnTop = Rpc.make("WindowGetAlwaysOnTop", { success: Schema.Boolean })
+
+export const WindowSetAlwaysOnTop = Rpc.make("WindowSetAlwaysOnTop", {
+  payload: { alwaysOnTop: Schema.Boolean },
+  success: Schema.Boolean,
+})
+
+export const WindowMinimize = Rpc.make("WindowMinimize")
+
+export const WindowClose = Rpc.make("WindowClose")
+
 export const WindowRpcs = RpcGroup.make(
   WindowRequestMicrophone,
   WindowSetVoiceCallActive,
@@ -70,4 +82,8 @@ export const WindowRpcs = RpcGroup.make(
   WindowSetTitlebar,
   WindowSetTitlebarControls,
   WindowSetTrafficLightsPosition,
+  WindowGetAlwaysOnTop,
+  WindowSetAlwaysOnTop,
+  WindowMinimize,
+  WindowClose,
 )

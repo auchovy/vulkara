@@ -173,6 +173,11 @@ export type ElectronAPI = {
   setTitlebar(theme: TitlebarTheme): Promise<void>
   setTitlebarControls(color: string | undefined): Promise<void>
   setTrafficLightsPosition(position: { x: number; y: number }): Promise<void>
+  // PMT [261231]: 小窗顶栏的置顶/最小化/关闭控制。
+  getWindowAlwaysOnTop(): Promise<boolean>
+  setWindowAlwaysOnTop(alwaysOnTop: boolean): Promise<boolean>
+  minimizeWindow(): Promise<void>
+  closeWindow(): Promise<void>
   runDesktopMenuAction(action: DesktopMenuAction): Promise<void>
   setMenuToggle(toggle: DesktopMenuToggle, enabled: boolean): Promise<void>
   showContextMenu(items: ContextMenuItem[], position?: { x: number; y: number }): Promise<string | undefined>

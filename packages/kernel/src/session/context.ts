@@ -1,6 +1,8 @@
 export * as SessionContext from "./context.js"
 
 import { Model } from "../model.js"
+// PMT [270102]: 关闭思考档位规则统一由 schema 模型模块提供。
+import { lowerReasoningVariant, MinimalReasoningVariants } from "@vulkara/schema/model"
 import { Permission } from "../permission.js"
 // PMT ISSUE [261227]: 基线来源顺序由上下文模块声明。
 import { Assemble } from "@vulkara/context"
@@ -230,20 +232,12 @@ const layer = Layer.effect(
   }),
 )
 
-/** Variant IDs that minimize reasoning output, in preference order. */
-const MINIMAL_REASONING_VARIANTS = ["none", "minimal", "low"].map((id) => Model.VariantID.make(id))
-
+// PMT [270102]: 复用 schema 中共享的关闭思考档位规则，避免与 app 侧出现漂移。
 const minimalVariant = (info: Model.Info) =>
-  MINIMAL_REASONING_VARIANTS.find((id) => info.variants.some((item) => item.id === id))
+  MinimalReasoningVariants.find((id) => info.variants.some((item) => item.id === id))
 
-/**
- * `none` and `minimal` always reduce reasoning. `low` can enable reasoning on a model whose default
- * does not reason, so it is only used when it ranks below the variant the session selected.
- */
-const lowerVariant = (info: Model.Info, selected: Model.VariantID | undefined) => {
-  const rank = (id: Model.VariantID | undefined) => info.variants.findIndex((item) => item.id === id)
-  return MINIMAL_REASONING_VARIANTS.find((id) => rank(id) !== -1 && (id !== "low" || rank(id) < rank(selected)))
-}
+const lowerVariant = (info: Model.Info, selected: Model.VariantID | undefined) =>
+  lowerReasoningVariant(info.variants, selected)
 
 export const node = makeLocationNode({
   service: Service,

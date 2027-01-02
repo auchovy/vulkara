@@ -37,6 +37,8 @@ export type AgentColor = string
 
 export type PermissionEffect = "allow" | "deny" | "ask"
 
+export type AgentCodemode = { enabled?: boolean; fetch?: boolean }
+
 export type PluginID = string
 
 export type PluginSource =
@@ -2923,6 +2925,8 @@ export type AgentInfo = {
   color?: AgentColor
   steps?: number
   permissions: PermissionRuleset
+  tools?: Array<string>
+  codemode?: AgentCodemode
 }
 
 export type SessionsResponse = {
@@ -3656,6 +3660,7 @@ export type SessionListInput = {
   readonly archived?: boolean | undefined
   readonly trashed?: boolean | undefined
   readonly subagent?: boolean | undefined
+  readonly btw?: boolean | undefined
   readonly directory?: string | undefined
   readonly project?: string | undefined
   readonly subpath?: string | undefined

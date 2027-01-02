@@ -26,7 +26,9 @@ import {
   wireReload,
   wireZoom,
 } from "./appearance"
+// PMT [261231]: 小窗与主窗口共用焦点工具，并引入独立小窗创建模块。
 import { focusWindow } from "./focus"
+import { createMiniWindow } from "./mini"
 import { registerRendererProtocol, setProtocolReporter } from "./protocol"
 import { loadWindow } from "./scheme"
 import { createWindowRegistry } from "./registry"
@@ -256,5 +258,48 @@ export const mainWindows = Effect.fn("Window.make")(function* () {
     opened.forEach((listener) => listener(win, id))
   }
 
-  return { create, restore }
+  // PMT [261231]: 小窗常驻：启动时预建隐藏，快捷键只负责显示聚焦；关闭只隐藏，不进 registry。
+  let mini: { win: BrowserWindow; show: () => void; hide: () => void } | undefined
+
+  const ensureMini = () => {
+    if (mini && !mini.win.isDestroyed()) return mini
+
+    const created = createMiniWindow({
+      path,
+      paths,
+      displays,
+      openExternal: (url) => runFork(openExternalURL(url)),
+      isQuitting: () => registry.isQuitting(),
+    })
+
+    mini = created
+    created.win.on("closed", () => {
+      if (mini === created) mini = undefined
+    })
+
+    return created
+  }
+
+  const prepareMini = () => {
+    ensureMini()
+  }
+
+  const openMini = () => {
+    const created = ensureMini()
+
+    // PMT [261231]: 快捷键改为切换显隐：小窗可见时再次按下直接隐藏。
+    if (created.win.isVisible() && !created.win.isMinimized()) {
+      created.hide()
+
+      return created.win
+    }
+
+    created.show()
+    focusWindow(created.win, app)
+
+    return created.win
+  }
+
+  // PMT [261231]: 暴露 openMini 与 prepareMini 给生命周期注册快捷键并在启动时预热小窗。
+  return { create, restore, openMini, prepareMini }
 })

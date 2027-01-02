@@ -153,8 +153,9 @@ export function createCommandPaletteModel(props: { filesOnly?: () => boolean; on
     server: ServerConnection.key(serverSDK.server),
     known: createKnownServerSessions(() => serverCtx),
     projects: serverCtx.projects.list,
+    // PMT [270102]: 命令面板会话搜索在服务端排除 btw 隔离会话。
     load: (search, signal) =>
-      serverSDK.api.session.list({ subagent: false, search, archived: false, limit: 50 }, { signal }),
+      serverSDK.api.session.list({ subagent: false, search, archived: false, btw: false, limit: 50 }, { signal }),
     get: (sessionID, signal) => serverSDK.api.session.get({ sessionID }, { signal }),
     untitled: () => language.t("command.session.new"),
     category: () => language.t("command.category.session"),

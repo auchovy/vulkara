@@ -118,6 +118,8 @@ export function manageWindowState(
   id: string,
   initial: WindowState,
   displays: Displays,
+  // PMT [261231]: 小窗关闭被拦截为隐藏而非销毁，不会触发 closed，需要每次 close 就落盘尺寸。
+  persistOnClose = false,
 ) {
   const state = { ...initial }
 
@@ -147,19 +149,34 @@ export function manageWindowState(
     timer = setTimeout(update, 100)
   }
 
+  // PMT [270102]: 关闭与隐藏前落盘共用同一份序列化逻辑。
+  const save = () => {
+    // JSON drops the unset optional fields, and the store keeps JSON values only.
+    store.set(windowStateKey(id), JSON.parse(JSON.stringify(state)))
+  }
+
   const closed = () => {
     clearTimeout(timer)
     win.off("resize", changed)
     win.off("move", changed)
     win.off("close", update)
     win.off("closed", closed)
-    // JSON drops the unset optional fields, and the store keeps JSON values only.
-    store.set(windowStateKey(id), JSON.parse(JSON.stringify(state)))
+    save()
   }
 
   win.on("resize", changed)
   win.on("move", changed)
-  win.on("close", update)
+  // PMT [261231]: 隐藏式关闭时提前保存尺寸位置，避免只隐藏不销毁导致恢复不到上次位置。
+  // PMT [270102]: 落盘逻辑抽成 save，避免与 closed 重复序列化。
+  win.on(
+    "close",
+    persistOnClose
+      ? () => {
+          update()
+          save()
+        }
+      : update,
+  )
   win.on("closed", closed)
 }
 

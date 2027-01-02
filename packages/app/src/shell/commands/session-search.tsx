@@ -34,8 +34,12 @@ export function DialogSessionSearch(props: { archived?: boolean }) {
         : createKnownServerSessions(() => ctx),
       apply: ctx.data.session.apply,
       projects: ctx.projects.list,
+      // PMT [270102]: 会话搜索在服务端排除 btw 隔离会话。
       load: (search, signal) =>
-        ctx.sdk.api.session.list({ subagent: false, search, archived: !!props.archived, limit: 50 }, { signal }),
+        ctx.sdk.api.session.list(
+          { subagent: false, search, archived: !!props.archived, btw: false, limit: 50 },
+          { signal },
+        ),
       get: (sessionID, signal) => ctx.sdk.api.session.get({ sessionID }, { signal }),
       untitled: () => language.t("command.session.new"),
       category: () => language.t(props.archived ? "sidebar.inbox.archived.title" : "command.category.session"),

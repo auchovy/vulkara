@@ -19,6 +19,19 @@ export const VariantID = Schema.String.pipe(
 )
 export type VariantID = typeof VariantID.Type
 
+// PMT [270102]: 关闭思考的档位常量与判定统一在 schema 共享，避免 app 与 kernel 各维护一套规则。
+/** Variant IDs that minimize reasoning output, in preference order. */
+export const MinimalReasoningVariants = ["none", "minimal", "low"].map((id) => VariantID.make(id))
+
+/**
+ * `none` and `minimal` always reduce reasoning. `low` can enable reasoning on a model whose default
+ * does not reason, so it is only used when it ranks below the selected variant.
+ */
+export const lowerReasoningVariant = (variants: ReadonlyArray<{ id: string }>, selected?: string) => {
+  const rank = (id: string | undefined) => variants.findIndex((item) => item.id === id)
+  return MinimalReasoningVariants.find((id) => rank(id) !== -1 && (id !== "low" || rank(id) < rank(selected)))
+}
+
 export const Ref = Schema.Struct({
   id: ID,
   providerID: Provider.ID,

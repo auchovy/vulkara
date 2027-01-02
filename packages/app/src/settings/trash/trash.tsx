@@ -75,10 +75,12 @@ export const SettingsTrash: Component<{ server: ServerConnection.Any; headerActi
 
         // The newest hundred, the same cap the sidebar's archived list uses: past that, the trash would page more
         // than it is worth for the one action a row offers.
+        // PMT [270102]: 回收站在服务端排除 btw 隔离会话，不占用百条上限。
         const response = await ctx.sdk.api.session.list({
           trashed: true,
           order: "desc",
           subagent: false,
+          btw: false,
           limit: 100,
         })
 
